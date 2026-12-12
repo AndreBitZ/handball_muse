@@ -658,8 +658,9 @@ $("exportBtn").onclick = () => {
   const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,situacao,sistema_defensivo,gr_lusitano,xg\n";
   const body = game.events.map(e => [e.t,Math.floor(e.t/60),e.parte??"",e.equipa,e.numero??"",e.jogadora??"",
     e.resultado,e.tipo??"",e.zona??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",xgOf(e)??""].join(",")).join("\n");
-  download("muse_andebol_"+game.date+".csv", head+body, "text/csv"); };
-$("jsonBtn").onclick = () => download("muse_andebol_"+game.date+".json",
+  const slug = semAcentos(game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  download("muse_andebol_"+game.date+"_"+slug+".csv", head+body, "text/csv"); };
+$("jsonBtn").onclick = () => download("muse_andebol_"+game.date+"_"+semAcentos(game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+".json",
   JSON.stringify(game,null,2), "application/json");
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = e => {
