@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>muse_andebol — registo ao vivo</title>
+<style>
+  :root{--bg:#f4f6fa;--card:#fff;--text:#14213d;--muted:#5b6b82;--border:#d7dee9;
+        --lus:#1d4ed8;--adv:#b91c1c;--accent:#f59e0b;--ok:#15803d}
+  @media (prefers-color-scheme:dark){
+    :root{--bg:#0d1526;--card:#16213a;--text:#eef2f9;--muted:#9fb0c9;--border:#2b3a5c;
+          --lus:#3b82f6;--adv:#ef4444;--accent:#fbbf24;--ok:#22c55e}}
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text)}
+  header{display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--card);
+         border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5}
+  .score{font-size:30px;font-weight:800}
+  .score .lus{color:var(--lus)} .score .adv{color:var(--adv)}
+  #clock{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
+  button{font:inherit;border:1px solid var(--border);background:var(--card);color:var(--text);
+         border-radius:12px;padding:12px 10px;cursor:pointer}
+  button:active{transform:scale(.98)}
+  .primary{background:var(--lus);color:#fff;border-color:var(--lus);font-weight:700}
+  main{padding:12px;display:grid;gap:12px;max-width:1100px;margin:0 auto}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px}
+  .card h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .row{display:flex;gap:8px;flex-wrap:wrap}
+  .teamBtn{flex:1;font-size:18px;font-weight:700;padding:16px}
+  .teamBtn.sel-lus{background:var(--lus);color:#fff}
+  .teamBtn.sel-adv{background:var(--adv);color:#fff}
+  .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
+  .player{padding:12px 4px;text-align:center}
+  .player b{font-size:20px;display:block}
+  .player span{font-size:11px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden}
+  .player.sel{outline:3px solid var(--accent);font-weight:700}
+  .res{flex:1 1 30%;font-size:16px;font-weight:600;padding:16px 6px}
+  .res.sel{outline:3px solid var(--accent)}
+  .sit{flex:1;padding:12px 4px;font-weight:600}
+  .sit.sel{background:var(--accent);color:#111}
+  svg{width:100%;height:auto;display:block}
+  .zone{fill:#dbeafe;stroke:#93c5fd;cursor:pointer}
+  @media (prefers-color-scheme:dark){.zone{fill:#1e3a5f;stroke:#3b82f6}}
+  .zone:active{fill:var(--accent)}
+  .zlabel{font-size:13px;font-weight:700;fill:var(--text);pointer-events:none;text-anchor:middle}
+  table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+  th,td{padding:7px 6px;text-align:right;border-bottom:1px solid var(--border)}
+  th:first-child,td:first-child{text-align:left}
+  #events{max-height:220px;overflow:auto;font-size:14px}
+  #events div{padding:6px 2px;border-bottom:1px solid var(--border)}
+  .hint{color:var(--muted);font-size:14px}
+  .warn{background:#fef3c7;color:#92400e;border-radius:10px;padding:8px 10px;font-weight:600}
+  @media (prefers-color-scheme:dark){.warn{background:#451a03;color:#fcd34d}}
+</style>
+</head>
+<body>
+<header>
+  <div class="score"><span class="lus" id="scoreLus">0</span> – <span class="adv" id="scoreAdv">0</span></div>
+  <div id="clock">00:00</div>
+  <button id="clockBtn" class="primary">Iniciar</button>
+  <button id="undoBtn">Desfazer</button>
+  <button id="exportBtn">Exportar CSV</button>
+</header>
+<main>
+  <section class="card">
+    <h2>1 · Equipa e jogadora</h2>
+    <div class="row">
+      <button class="teamBtn" id="teamLus">Lusitano</button>
+      <button class="teamBtn" id="teamAdv">Adversário</button>
+    </div>
+    <div class="grid" id="players" style="margin-top:10px"></div>
+    <div class="row" style="margin-top:10px" id="situacao"></div>
+    <p class="hint">GR Lusitano em campo:
+      <button id="grBtn">— escolher —</button>
+      <span class="hint">(muda só na substituição)</span></p>
+  </section>
+
+  <section class="card">
+    <h2>2 · Resultado</h2>
+    <div class="row" id="results"></div>
+    <p class="hint" id="flowHint">Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa.</p>
+  </section>
+
+  <section class="card" id="courtCard">
+    <h2>3 · Onde foi o remate</h2>
+    <svg viewBox="0 0 600 340" id="court" aria-label="Mapa do campo"></svg>
+    <div class="row" style="margin-top:8px" id="specialShots"></div>
+  </section>
+
+  <section class="card">
+    <h2>Confronto ao vivo</h2>
+    <div id="summary"></div>
+    <div id="indexTable" style="margin-top:10px"></div>
+  </section>
+
+  <section class="card">
+    <h2>Eventos</h2>
+    <div id="events"></div>
+    <p><button id="resetBtn">Novo jogo (apaga o registo guardado)</button></p>
+  </section>
+</main>
+<script>
+"use strict";
+// Plantéis de exemplo (J7: Lusitano x Monte). Editáveis numa versão seguinte.
+const ROSTERS = {
+  Lusitano: [[1,"Gabriella"],[12,"Ana Leonor"],[5,"Catarina Páscoa"],[6,"Maria Beatriz"],[11,"Mafalda Mota"],[14,"Lara Santos"],[17,"Leonor Basílio"],[20,"Carolina Carvalho"],[22,"Margarida Teixeira"],[25,"Closette"],[27,"Lara Capela"],[29,"Julia Felisberto"],[31,"Sara Gomes"],[32,"Beatriz Neves"],[34,"Joana Francisco"],[83,"Carlota Gonçalves"],[84,"Camila Coelho"],[99,"Matilde Dias"]],
+  "Adversário": [[4,"Sara Rebelo"],[6,"Ana Pinho"],[7,"Inês Tavares"],[8,"Mafalda Fonte"],[9,"Beatriz Valente"],[10,"Ana Rocha"],[11,"Luna Couras"],[12,"Mariana Oliveira"],[14,"Daniela Resende"],[18,"Joana Soares"],[20,"Ana Vaz"],[22,"Alice Oliveira"],[23,"Bárbara Almeida"],[77,"Maria Tavares"],[99,"Joana Tavares"]]
+};
+const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","7m","Exclusão 2'","Time-out","Desqualificação"];
+const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
+const SITUACOES = ["Igualdade","Superioridade","Inferioridade","7x6"];
+// xG por categoria (modelo/xgolo.md)
+const XG = {"CA":0.838,"Pivot Centro":0.833,"7m":0.740,"BA":0.654,"Penetração Dir":0.635,"6m Dir":0.635,
+  "Penetração Esq":0.583,"6m Esq":0.583,"Ponta Esq":0.577,"Penetração Centro":0.544,"6m Centro":0.544,
+  "Pivot Esq":0.500,"Ponta Dir":0.427,"9m Centro":0.411,"9m Dir":0.250,"9m Esq":0.214,"Pivot Dir":0.950};
+// Zonas do mapa: [rótulo, tipo, zona, x, y, largura, altura]
+const ZONES = [
+  ["Ponta Esq","Ponta","Esq",10,10,90,90],["9m Esq","9m","Esq",110,10,120,90],
+  ["9m Centro","9m","Centro",240,10,120,90],["9m Dir","9m","Dir",370,10,120,90],
+  ["Ponta Dir","Ponta","Dir",500,10,90,90],
+  ["Penetração Esq","Penetração","Esq",110,110,120,90],["Penetração Centro","Penetração","Centro",240,110,120,90],
+  ["Penetração Dir","Penetração","Dir",370,110,120,90],
+  ["Pivot Esq","Pivot","Esq",150,210,90,70],["Pivot Centro","Pivot","Centro",255,210,90,70],
+  ["Pivot Dir","Pivot","Dir",360,210,90,70],
+  ["6m Esq","6m","Esq",40,210,90,70],["6m Centro","6m","Centro",255,290,90,40],["6m Dir","6m","Dir",470,210,90,70]
+];
+const SPECIAL = [["CA 1ª","CA"],["CA 2ª","CA"],["CA 3ª","CA"],["7m","7m"],["BA","BA"]];
+
+let state = JSON.parse(localStorage.getItem("muse_andebol_app") || "null") ||
+  {events:[], team:"Lusitano", player:null, situacao:"Igualdade", gr:null, clockStart:null, clockElapsed:0};
+let pendingResult = null;
+const $ = id => document.getElementById(id);
+const save = () => localStorage.setItem("muse_andebol_app", JSON.stringify(state));
+const clockSec = () => state.clockElapsed + (state.clockStart ? (Date.now()-state.clockStart)/1000 : 0);
+const fmtClock = s => String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
+
+function xgOf(ev){
+  if(!SHOT_RESULTS.includes(ev.resultado)) return null;
+  if(ev.tipo && ev.tipo.startsWith("CA")) return XG["CA"];
+  return XG[ev.tipo+" "+ev.zona] ?? XG[ev.tipo] ?? null;
+}
+function pointsOf(ev, priorExclusions){
+  const xg = xgOf(ev);
+  switch(ev.resultado){
+    case "Golo": return xg==null?0:10*(1-xg)+1;
+    case "Defesa": case "Fora / Poste": return xg==null?0:1-10*xg;
+    case "Falha Técnica": case "Perda Bola": return -6;
+    case "Roubo Sofrido": return -8;
+    case "Falta Sofrida": return 1;
+    case "7m": return 4;
+    case "Exclusão 2'": return -[3,4,6][Math.min(priorExclusions,2)];
+    case "Desqualificação": return -12;
+    default: return 0;
+  }
+}
+function addEvent(tipo, zona){
+  if(!state.player && pendingResult!=="Time-out"){ alert("Escolhe primeiro a jogadora."); return; }
+  state.events.push({t:Math.round(clockSec()), equipa:state.team,
+    numero:state.player?state.player[0]:null, jogadora:state.player?state.player[1]:null,
+    resultado:pendingResult, tipo:tipo||null, zona:zona||null,
+    situacao:state.situacao, gr:state.gr});
+  pendingResult=null; save(); render();
+}
+function renderPlayers(){
+  $("teamLus").className = "teamBtn" + (state.team==="Lusitano"?" sel-lus":"");
+  $("teamAdv").className = "teamBtn" + (state.team==="Adversário"?" sel-adv":"");
+  $("players").innerHTML = ROSTERS[state.team].map(p =>
+    `<button class="player ${state.player&&state.player[0]===p[0]?"sel":""}" data-n="${p[0]}"><b>${p[0]}</b><span>${p[1]}</span></button>`).join("");
+  document.querySelectorAll(".player").forEach(b => b.onclick = () => {
+    state.player = ROSTERS[state.team].find(p => p[0]==b.dataset.n); save(); renderPlayers(); });
+  $("situacao").innerHTML = SITUACOES.map(s =>
+    `<button class="sit ${state.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("");
+  document.querySelectorAll(".sit").forEach(b => b.onclick = () => { state.situacao=b.dataset.s; save(); renderPlayers(); });
+  $("grBtn").textContent = state.gr || "— escolher —";
+}
+function renderResults(){
+  $("results").innerHTML = RESULTS.map(r =>
+    `<button class="res ${pendingResult===r?"sel":""}" data-r="${r}">${r}</button>`).join("");
+  document.querySelectorAll(".res").forEach(b => b.onclick = () => {
+    pendingResult = b.dataset.r;
+    if(SHOT_RESULTS.includes(pendingResult)){ renderResults();
+      $("flowHint").innerHTML = '<span class="warn">Agora toca no mapa onde foi o remate.</span>';
+      $("courtCard").scrollIntoView({behavior:"smooth",block:"center"});
+    } else addEvent(null,null);
+  });
+}
+function renderCourt(){
+  $("court").innerHTML = ZONES.map(z =>
+    `<rect class="zone" x="${z[3]}" y="${z[4]}" width="${z[5]}" height="${z[6]}" rx="10" data-tipo="${z[1]}" data-zona="${z[2]}"></rect>
+     <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}">${z[0]}</text>`).join("");
+  document.querySelectorAll(".zone").forEach(r => r.onclick = () => {
+    if(!pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
+    addEvent(r.dataset.tipo, r.dataset.zona); });
+  $("specialShots").innerHTML = SPECIAL.map(s => `<button class="res" data-tipo="${s[0]}">${s[0]}</button>`).join("");
+  document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {
+    if(!pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
+    addEvent(b.dataset.tipo, null); });
+}
+function teamStats(team){
+  const evs = state.events.filter(e => e.equipa===team);
+  const shots = evs.filter(e => SHOT_RESULTS.includes(e.resultado));
+  const goals = evs.filter(e => e.resultado==="Golo").length;
+  const xg = shots.reduce((a,e)=>a+(xgOf(e)||0),0);
+  const perdas = evs.filter(e => ["Perda Bola","Falha Técnica"].includes(e.resultado)).length;
+  const paceSimples = shots.length + evs.filter(e =>
+    ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado)).length;
+  const paceCompleto = evs.filter(e =>
+    !["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado)).length;
+  return {goals, shots:shots.length, efic:shots.length?Math.round(100*goals/shots.length)+"%":"—",
+          xg:xg.toFixed(2), perdas, paceSimples, paceCompleto};
+}
+function renderSummary(){
+  const L = teamStats("Lusitano"), A = teamStats("Adversário");
+  $("scoreLus").textContent = L.goals; $("scoreAdv").textContent = A.goals;
+  const rows = [["Golos","goals"],["Remates","shots"],["Eficácia","efic"],["xG total","xg"],
+    ["Perdas (PB+FT)","perdas"],["PACE simples","paceSimples"],["PACE completo","paceCompleto"]];
+  $("summary").innerHTML = "<table><tr><th></th><th>Lusitano</th><th>Adversário</th><th>Diferença</th></tr>" +
+    rows.map(([label,k]) => {
+      const d = (typeof L[k]==="number" && typeof A[k]==="number") ? L[k]-A[k] : "—";
+      return `<tr><td>${label}</td><td>${L[k]}</td><td>${A[k]}</td><td>${d}</td></tr>`; }).join("") + "</table>";
+  // Índice por jogadora
+  const idx = {};
+  state.events.forEach(ev => {
+    if(!ev.jogadora) return;
+    const key = ev.equipa+"|"+ev.numero+" "+ev.jogadora;
+    idx[key] = idx[key] || {pts:100, excl:0};
+    idx[key].pts += pointsOf(ev, idx[key].excl);
+    if(ev.resultado==="Exclusão 2'") idx[key].excl++;
+  });
+  const sorted = Object.entries(idx).sort((a,b)=>b[1].pts-a[1].pts);
+  $("indexTable").innerHTML = sorted.length ?
+    "<table><tr><th>Jogadora</th><th>Pontos (índice)</th></tr>" +
+    sorted.map(([k,v])=>`<tr><td>${k.replace("|"," · ")}</td><td>${v.pts.toFixed(1)}</td></tr>`).join("") + "</table>" : "";
+  $("events").innerHTML = [...state.events].reverse().map(e =>
+    `<div>${fmtClock(e.t)} · ${e.equipa} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>` +
+    `${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""} · ${e.situacao}</div>`).join("");
+}
+function render(){ renderPlayers(); renderResults(); renderCourt(); renderSummary();
+  $("flowHint").textContent = "Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa."; }
+
+$("teamLus").onclick = () => { state.team="Lusitano"; state.player=null; save(); renderPlayers(); };
+$("teamAdv").onclick = () => { state.team="Adversário"; state.player=null; save(); renderPlayers(); };
+$("grBtn").onclick = () => {
+  state.gr = state.gr==="Gabriella" ? "Ana Leonor" : "Gabriella"; save(); renderPlayers(); };
+$("clockBtn").onclick = () => {
+  if(state.clockStart){ state.clockElapsed = clockSec(); state.clockStart=null; $("clockBtn").textContent="Retomar"; }
+  else { state.clockStart = Date.now(); $("clockBtn").textContent="Pausar"; }
+  save(); };
+$("undoBtn").onclick = () => { state.events.pop(); save(); render(); };
+$("resetBtn").onclick = () => { if(confirm("Apagar o registo guardado e começar novo jogo?")){
+  state = {events:[],team:"Lusitano",player:null,situacao:"Igualdade",gr:null,clockStart:null,clockElapsed:0};
+  save(); render(); } };
+$("exportBtn").onclick = () => {
+  const head = "segundos,minuto,equipa,numero,jogadora,resultado,tipo,zona,situacao,gr_lusitano,xg\n";
+  const body = state.events.map(e => [e.t,Math.floor(e.t/60),e.equipa,e.numero??"",e.jogadora??"",
+    e.resultado,e.tipo??"",e.zona??"",e.situacao,e.gr??"",xgOf(e)??""].join(",")).join("\n");
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([head+body],{type:"text/csv"}));
+  a.download = "muse_andebol_jogo.csv"; a.click(); };
+setInterval(() => $("clock").textContent = fmtClock(clockSec()), 500);
+render();
+</script>
+</body>
+</html>

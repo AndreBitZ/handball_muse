@@ -1,0 +1,50 @@
+# Definições fixadas pelo André
+
+Aplicam-se à letra na folha muse_andebol, na web app e em todos os relatórios. Não reinterpretar.
+
+## Leitura dos eventos
+
+- **Falta** e **Roubo de Bola** lêem-se como **sofridos** pela equipa nomeada: "Lusitano — Roubo" significa que o adversário roubou a bola ao Lusitano.
+- **BA** = Baliza Aberta.
+- **Situação numérica**: Igualdade, Superioridade, Inferioridade, 7x6. Depois de uma exclusão, a equipa excluída joga em Inferioridade e a outra em Superioridade até ao regresso da jogadora.
+
+## PACE
+
+- Um ataque é o registo de cada linha.
+- **PACE simples** = remates (Golo, Defesa, Fora/Poste) + perdas sem remate (Perda Bola, Falha Técnica, Roubo Sofrido). É a contagem usada nas análises das primeiras jornadas.
+- **PACE completo** = todas as linhas da equipa, **excepto** Time-out e linhas de Exclusão 2'/Desqualificação. Inclui faltas sofridas e 7m.
+- A diferença (completo − simples) mede a influência das faltas e paragens.
+- Nunca comparar PACE completo com contagens de ataques anteriores sem dizer qual se usa.
+
+## Sequência 7m com exclusão (3 linhas, por esta ordem)
+
+1. A equipa que ganha o 7m: Resultado = 7m, Situação = Igualdade, Tipo/Zona vazios.
+2. A exclusão: equipa e número da jogadora excluída, Resultado = Exclusão 2' (ou Desqualificação), Situação = Igualdade. **Não conta para o PACE.**
+3. O 7m executado: marcadora, Resultado = Golo/Defesa/Fora-Poste, Tipo = 7m, Situação = Superioridade.
+
+PACE completo conta as linhas 1 e 3; PACE simples só a linha 3.
+
+## Índice de pontos por jogadora
+
+Baseado no Handball Performance Index da HBL, mas com os remates pontuados pelo xGolo do André. Cada jogadora começa nos 100.
+
+| Evento | Pontos |
+|---|---|
+| Golo | 10 × (1 − xG) + 1 |
+| Remate falhado (Defesa, Fora/Poste) | 1 − 10 × xG |
+| Falha Técnica | −6 |
+| Perda Bola | −6 |
+| Roubo Sofrido | −8 |
+| Falta Sofrida | +1 |
+| 7m conquistado | +4 |
+| Exclusão 2' | −3 / −4 / −6 (1.ª / 2.ª / 3.ª) |
+| Desqualificação | −12 |
+
+- **Pontos GR** = 100 + 10 × (xG dos remates enquadrados sofridos − golos sofridos).
+- Assistências, blocos e quem roubou a bola não contam, porque não são registados.
+- A escala 50–100 por posição (como no HPI) fica para quando houver distribuição suficiente de jogadora-jogo para calibrar.
+- Um jogo é ruído: o índice lê-se acumulado, nunca como ranking de um jogo só.
+
+## xGolo
+
+Ver `modelo/xgolo.md`. Apresentação: só xG por remate, 0 a 1, sempre positivo. Sem golos menos xG, sem β negativos nos relatórios.
