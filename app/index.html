@@ -191,7 +191,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.6.9 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6.10 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -600,6 +600,9 @@ function renderEvents(){
   $("events").innerHTML = fixHtml + [...game.events].map((e,i) => ({e,i})).reverse().map(({e,i}) =>
     `<div class="ev"><span>${fmtClock(e.t)} · ${e.equipa==="Lusitano"?"Lusitano":oppLabel()} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>` +
     `${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""} · ${e.situacao}</span>` +
+    (e.resultado==="Golo" ?
+      ["CA 1ª","CA 2ª","CA 3ª","7m","BA"].filter(t=>t!==e.tipo).map(t =>
+        `<button class="chip" data-tipo="${i}" data-t="${t}">é ${t}</button>`).join("") : "") +
     `<button class="del" data-i="${i}">✕</button></div>`).join("");
   const fixAll = $("fixAllGoals");
   if(fixAll) fixAll.onclick = () => {
@@ -611,6 +614,11 @@ function renderEvents(){
     if(opt.startsWith("Golo ")){ ev.resultado="Golo"; ev.tipo=opt.slice(5); }
     else if(opt==="Defesa CA"){ ev.resultado="Defesa"; ev.tipo="CA 1ª"; }
     else { ev.resultado="Fora / Poste"; ev.tipo="CA 1ª"; }
+    if(ev.tipo==="7m") ev.situacao="Superioridade";
+    save(); render(); });
+  document.querySelectorAll("[data-tipo]").forEach(b => b.onclick = () => {
+    const ev = game.events[+b.dataset.tipo];
+    ev.tipo = b.dataset.t; ev.zona = null;
     if(ev.tipo==="7m") ev.situacao="Superioridade";
     save(); render(); });
   document.querySelectorAll(".del").forEach(b => b.onclick = () => {
