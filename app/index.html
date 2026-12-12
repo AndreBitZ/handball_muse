@@ -160,6 +160,9 @@
   <section class="card"><h2>Blocos de 5 minutos — golos e PACE</h2><div id="blocks"></div></section>
   <section class="card"><h2>Marcadoras · disciplina · guarda-redes</h2><div id="scorers"></div></section>
   <section class="card"><h2>Índice de pontos</h2><div id="indexTable"></div></section>
+  <section class="card"><h2>Estatística individual completa</h2>
+    <p class="hint">Toca numa jogadora para ver a ficha por tipo, zona e situação.</p>
+    <div id="individual"></div><div id="individualDetail"></div></section>
 
   <section class="card">
     <h2>Timeline do jogo</h2>
@@ -188,7 +191,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.6.3 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6.4 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -527,6 +530,60 @@ function renderIndex(){
       `<td>${v.pts.toFixed(1)}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1):"—"}</td><td>${v.perdas}</td></tr>`).join("") +
     "</table>" : '<p class="hint">Sem eventos ainda.</p>';
 }
+let indSel = null;
+function playerStats(){
+  const m = {};
+  game.events.forEach(ev => {
+    if(!ev.jogadora) return;
+    const key = ev.equipa+"|"+ev.numero+" "+ev.jogadora;
+    const v = m[key] = m[key] || {equipa:ev.equipa, nome:ev.numero+" "+ev.jogadora, pts:100, excl:0,
+      eventos:0, golos:0, remates:0, xg:0, perdas:0, faltas:0, sete:0, exclN:0, tipos:{}, zonas:{}, sits:{}};
+    v.pts += pointsOf(ev, v.excl);
+    if(ev.resultado==="Exclusão 2'"){ v.excl++; v.exclN++; }
+    if(ev.resultado==="Desqualificação") v.exclN++;
+    if(ev.resultado!=="Time-out") v.eventos++;
+    if(SHOT_RESULTS.includes(ev.resultado)){
+      v.remates++; if(ev.resultado==="Golo") v.golos++;
+      v.xg += xgOf(ev)||0;
+      const t = ev.tipo||"—"; v.tipos[t]=v.tipos[t]||[0,0]; v.tipos[t][1]++;
+      if(ev.resultado==="Golo") v.tipos[t][0]++;
+      const z = ev.zona||"—"; v.zonas[z]=v.zonas[z]||[0,0]; v.zonas[z][1]++;
+      if(ev.resultado==="Golo") v.zonas[z][0]++;
+      const si = ev.situacao||"—"; v.sits[si]=v.sits[si]||[0,0]; v.sits[si][1]++;
+      if(ev.resultado==="Golo") v.sits[si][0]++;
+    }
+    if(["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado)) v.perdas++;
+    if(ev.resultado==="Falta Sofrida") v.faltas++;
+    if(ev.resultado==="7m") v.sete++;
+  });
+  return m;
+}
+function renderIndividual(){
+  const m = playerStats();
+  const rows = Object.entries(m).sort((a,b)=>b[1].pts-a[1].pts);
+  if(!rows.length){ $("individual").innerHTML='<p class="hint">Sem eventos ainda.</p>';
+    $("individualDetail").innerHTML=""; return; }
+  $("individual").innerHTML =
+    "<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos</th><th>/10 ev.</th></tr>" +
+    rows.map(([k,v])=>`<tr data-ind="${k}" style="cursor:pointer${indSel===k?";font-weight:700":""}">`+
+      `<td>${v.equipa==="Lusitano"?"Lusitano":oppLabel()} · ${v.nome}</td><td>${v.golos}</td><td>${v.remates}</td>`+
+      `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2)}</td>`+
+      `<td>${v.perdas}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.exclN}</td>`+
+      `<td>${v.pts.toFixed(1)}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1):"—"}</td></tr>`).join("") +
+    "</table>";
+  document.querySelectorAll("[data-ind]").forEach(r => r.onclick = () => {
+    indSel = indSel===r.dataset.ind ? null : r.dataset.ind; renderIndividual(); });
+  if(indSel && m[indSel]){
+    const v = m[indSel];
+    const tab = (title,obj) => `<p style="margin:8px 0 2px"><b>${title}</b></p><table>`+
+      Object.entries(obj).map(([k,[g,t]])=>`<tr><td>${k}</td><td>${g}/${t}</td><td>${t?Math.round(100*g/t)+"%":"—"}</td></tr>`).join("")+"</table>";
+    $("individualDetail").innerHTML =
+      `<p style="margin:12px 0 2px"><b>Ficha: ${v.equipa==="Lusitano"?"Lusitano":oppLabel()} · ${v.nome}</b> — `+
+      `${v.golos} golos em ${v.remates} remates, xG ${v.xg.toFixed(2)}, ${v.perdas} perdas, `+
+      `${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${v.pts.toFixed(1)} pontos.</p>`+
+      tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
+  } else $("individualDetail").innerHTML = "";
+}
 function renderEvents(){
   $("events").innerHTML = [...game.events].map((e,i) => ({e,i})).reverse().map(({e,i}) =>
     `<div class="ev"><span>${fmtClock(e.t)} · ${e.equipa==="Lusitano"?"Lusitano":oppLabel()} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>` +
@@ -634,7 +691,7 @@ function renderIntervalo(){
     (pontosGR===null?"":linha(pontosGR>=92, `Pontos GR <b>${pontosGR}</b> — ${pontosGR<92?"quase 1 golo sofrido acima do xG":"guarda-redes ao nível ou acima do esperado"}`));
 }
 function render(){ renderGames(); renderAlerts(); renderIntervalo(); renderDefSystems(); renderTimers(); renderPlayers(); renderSystems(); renderResults(); renderCourt();
-  renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderEvents(); renderTimeline();
+  renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderIndividual(); renderEvents(); renderTimeline();
   $("flowHint").textContent = "Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa."; }
 
 $("seteGuiado").onclick = () => {
