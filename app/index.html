@@ -175,7 +175,8 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.5 · dados guardados neste aparelho até apagares</footer>
+<footer>muse_andebol app · v0.5.2 · dados guardados neste aparelho até apagares
+  <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
 const DEFAULT_ROSTERS = {
@@ -652,6 +653,19 @@ $("importFile").onchange = e => {
   }).catch(()=>alert("Ficheiro JSON não reconhecido.")); };
 setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers(); }, 500);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+$("updateBtn").onclick = async () => {
+  try{
+    if("serviceWorker" in navigator){
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+    }
+    if(window.caches){
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+  }catch(e){}
+  location.reload(true);
+};
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 render();
