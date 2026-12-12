@@ -191,7 +191,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.6.6 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6.7 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -312,6 +312,8 @@ function addEvent(tipo, zona){
 }
 function renderGames(){
   $("partLabel").textContent = game.part===1 ? "1.ª parte" : "2.ª parte";
+  $("clockBtn").textContent = game.clockStart ? "Pausar" :
+    (game.clockElapsed>0 ? "Retomar" : (game.part===2 ? "Iniciar 2.ª parte" : "Iniciar"));
   $("gameSel").innerHTML = store.games.map(g =>
     `<option value="${g.id}" ${g.id===game.id?"selected":""}>${g.date} · ${g.name}</option>`).join("");
   $("gameInfo").textContent = `${game.name} · ${game.events.length} eventos registados · guardado neste aparelho`;
