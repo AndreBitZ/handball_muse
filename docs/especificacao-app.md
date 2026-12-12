@@ -21,6 +21,9 @@ Registar um evento em 3 toques, sem perder informação face à folha:
 8. **Desfazer** o último evento num toque. Lista de eventos visível e editável.
 9. **Exportação** CSV/JSON no fim do jogo, compatível com a análise e com a folha da época.
 10. **Definições do André à letra** (ver `definicoes.md`): PACE, sequência do 7m, leitura de sofridos, índice com xGolo.
+11. **Campo que vira ao intervalo.** As equipas trocam de campo e esquerda/direita do ecrã trocam com elas, para os corredores da 2.ª parte não ficarem invertidos. Vira automaticamente no botão Intervalo e pode ser forçado à mão.
+12. **Sistema defensivo em campo** das duas equipas (6-0, 5-1, 3-2-1, 4-2, Individual, Outra) como estado: muda só quando o sistema muda e fica registado em cada evento, sem toques extra. Permite avaliar o que cada sistema concede em remates, golos e xG.
+13. **Alertas ao vivo por limiar**, os mesmos da leitura de intervalo, sem esperar pelo intervalo: diferença de xG estrutural, perdas por parte, exclusões, peso do trio adversário, Pontos GR e 7m concedidos. Com amostras mínimas para não alertar sobre ruído.
 
 ## Fora de âmbito, por agora
 
