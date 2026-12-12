@@ -191,7 +191,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.6.7 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6.8 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -587,10 +587,26 @@ function renderIndividual(){
   } else $("individualDetail").innerHTML = "";
 }
 function renderEvents(){
-  $("events").innerHTML = [...game.events].map((e,i) => ({e,i})).reverse().map(({e,i}) =>
+  const broken = game.events.map((e,i)=>({e,i})).filter(({e})=>!RESULTS.includes(e.resultado));
+  const fixHtml = broken.length ?
+    `<p class="warn">${broken.length} evento(s) sem resultado por causa do erro dos CA/7m. Corrige cada um:</p>` +
+    broken.map(({e,i}) =>
+      `<div class="ev"><span>${fmtClock(e.t)} · ${e.equipa==="Lusitano"?"Lusitano":oppLabel()} · ${e.numero??""} ${e.jogadora??""}</span></div>` +
+      `<div class="row" style="flex-wrap:wrap;margin:4px 0 10px">` +
+      ["Golo CA 1ª","Golo CA 2ª","Golo CA 3ª","Golo 7m","Golo BA","Defesa CA","Fora CA"].map(opt =>
+        `<button class="chip" data-fix="${i}" data-opt="${opt}">${opt}</button>`).join("") + `</div>`).join("")
+    : "";
+  $("events").innerHTML = fixHtml + [...game.events].map((e,i) => ({e,i})).reverse().map(({e,i}) =>
     `<div class="ev"><span>${fmtClock(e.t)} · ${e.equipa==="Lusitano"?"Lusitano":oppLabel()} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>` +
     `${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""} · ${e.situacao}</span>` +
     `<button class="del" data-i="${i}">✕</button></div>`).join("");
+  document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => {
+    const ev = game.events[+b.dataset.fix], opt = b.dataset.opt;
+    if(opt.startsWith("Golo ")){ ev.resultado="Golo"; ev.tipo=opt.slice(5); }
+    else if(opt==="Defesa CA"){ ev.resultado="Defesa"; ev.tipo="CA 1ª"; }
+    else { ev.resultado="Fora / Poste"; ev.tipo="CA 1ª"; }
+    if(ev.tipo==="7m") ev.situacao="Superioridade";
+    save(); render(); });
   document.querySelectorAll(".del").forEach(b => b.onclick = () => {
     if(confirm("Apagar este evento?")){ game.events.splice(+b.dataset.i,1); save(); render(); } });
 }
