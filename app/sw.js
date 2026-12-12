@@ -1,5 +1,6 @@
-// muse_andebol — offline primeiro: a app abre sem rede no pavilhão.
-const CACHE = "muse-andebol-v0.5.1";
+// muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
+// HTML: rede primeiro, cache como recurso. Restantes ficheiros: cache primeiro.
+const CACHE = "muse-andebol-v0.5.2";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", e => {
@@ -11,11 +12,20 @@ self.addEventListener("activate", e => {
     .then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", e => {
+  const isPage = e.request.mode === "navigate" || e.request.url.endsWith(".html");
+  if (isPage) {
+    e.respondWith(fetch(e.request).then(res => {
+      const copy = res.clone();
+      caches.open(CACHE).then(c => c.put("./index.html", copy));
+      return res;
+    }).catch(() => caches.match("./index.html")));
+    return;
+  }
   e.respondWith(
     caches.match(e.request, {ignoreSearch: true}).then(hit => hit || fetch(e.request).then(res => {
       const copy = res.clone();
       caches.open(CACHE).then(c => c.put(e.request, copy));
       return res;
-    }).catch(() => caches.match("./index.html")))
+    }))
   );
 });
