@@ -21,4 +21,4 @@ Ferramentas de análise ao vivo de andebol do Lusitano sénior feminino, constru
 ## Estado
 
 - Folha muse_andebol: congelada para teste em jogo real (12 dez 2026). Melhorias de redução de toques adiadas para depois do teste.
-- Web app: protótipo v0.1 neste repositório, para testar em treino e correr em paralelo com a folha antes de ser a ferramenta principal.
+- Web app: v0.2 neste repositório (offline/PWA, ecrã sempre aceso, vários jogos guardados, plantéis editáveis, temporizadores de exclusão com situação numérica automática, apagar eventos, confronto completo, blocos de 5 minutos, índice com pontos por 10 eventos, exportação CSV/JSON). Publicada em https://andrebitz.github.io/handball_muse/ para testar em treino e correr em paralelo com a folha antes de ser a ferramenta principal.
