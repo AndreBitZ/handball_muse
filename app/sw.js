@@ -1,5 +1,5 @@
 // muse_andebol — offline primeiro: a app abre sem rede no pavilhão.
-const CACHE = "muse-andebol-v0.2";
+const CACHE = "muse-andebol-v0.3";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", e => {

@@ -25,7 +25,9 @@
          border-radius:12px;padding:12px 10px;cursor:pointer}
   button:active{transform:scale(.98)}
   .primary{background:var(--lus);color:#fff;border-color:var(--lus);font-weight:700}
-  main{padding:12px;display:grid;gap:12px;max-width:1100px;margin:0 auto}
+  main{padding:12px;display:grid;gap:12px;max-width:1400px;margin:0 auto}
+  .col{display:grid;gap:12px;align-content:start}
+  @media (min-width:980px){main{grid-template-columns:1.15fr .85fr}}
   .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px}
   .card h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
   .row{display:flex;gap:8px;flex-wrap:wrap}
@@ -72,12 +74,15 @@
 <header>
   <div class="score"><span class="lus" id="scoreLus">0</span> – <span class="adv" id="scoreAdv">0</span></div>
   <div id="clock">00:00</div>
+  <span id="partLabel" style="font-weight:800">1.ª parte</span>
   <button id="clockBtn" class="primary">Iniciar</button>
+  <button id="partBtn">Intervalo</button>
   <button id="undoBtn">Desfazer</button>
   <button id="exportBtn">CSV</button>
   <button id="jsonBtn">JSON</button>
 </header>
 <main>
+  <div class="col">
   <section class="card">
     <h2>Jogo</h2>
     <div class="row">
@@ -104,6 +109,8 @@
   <section class="card">
     <h2>2 · Resultado</h2>
     <div class="row" id="results"></div>
+    <p><button id="seteGuiado" class="primary" style="width:100%;padding:16px">7m + exclusão (guiado, 3 linhas)</button></p>
+    <p class="hint" id="wizardHint"></p>
     <p class="hint" id="flowHint">Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa.</p>
   </section>
 
@@ -113,6 +120,9 @@
     <div class="row" style="margin-top:8px" id="specialShots"></div>
   </section>
 
+  </div>
+  <div class="col">
+  <section class="card"><h2>Leitura de intervalo — decisão em 30 segundos</h2><div id="intervalo"></div></section>
   <section class="card"><h2>Confronto ao vivo</h2><div id="summary"></div></section>
   <section class="card"><h2>Eficácia por tipo · corredor · situação</h2><div id="efficacy"></div></section>
   <section class="card"><h2>Blocos de 5 minutos — golos e PACE</h2><div id="blocks"></div></section>
@@ -138,6 +148,7 @@
          <input type="file" id="importFile" accept=".json" hidden></p>
     </details>
   </section>
+  </div>
 </main>
 <script>
 "use strict";
@@ -167,7 +178,7 @@ function newGame(name){
   return {id:Date.now().toString(36), name:name||"Jogo sem nome", date:new Date().toISOString().slice(0,10),
     oppName:"Adversário", rosters:JSON.parse(JSON.stringify(DEFAULT_ROSTERS)),
     events:[], team:"Lusitano", player:null, situacao:"Igualdade", situacaoManual:false,
-    gr:null, clockStart:null, clockElapsed:0};
+    gr:null, clockStart:null, clockElapsed:0, part:1};
 }
 let store = JSON.parse(localStorage.getItem("muse_andebol_v2") || "null");
 if(!store || !store.games || !store.games.length){
@@ -175,10 +186,11 @@ if(!store || !store.games || !store.games.length){
   store = {games:[g], current:g.id};
 }
 let game = store.games.find(g => g.id===store.current) || store.games[0];
-let pendingResult = null, wakeLock = null;
+let pendingResult = null, wakeLock = null, wizard = null;
 const $ = id => document.getElementById(id);
 const save = () => localStorage.setItem("muse_andebol_v2", JSON.stringify(store));
-const clockSec = () => game.clockElapsed + (game.clockStart ? (Date.now()-game.clockStart)/1000 : 0);
+const partSec = () => game.clockElapsed + (game.clockStart ? (Date.now()-game.clockStart)/1000 : 0);
+const clockSec = () => (game.part-1)*1800 + partSec();
 const fmtClock = s => String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
 const oppLabel = () => game.oppName || "Adversário";
 // Regra do André: nomes de jogadoras nunca levam acentos nem letras especiais,
@@ -227,10 +239,13 @@ function addEvent(tipo, zona){
   game.events.push({t:Math.round(clockSec()), equipa:game.team,
     numero:game.player?game.player[0]:null, jogadora:game.player?semAcentos(game.player[1]):null,
     resultado:pendingResult, tipo:tipo||null, zona:zona||null,
-    situacao:game.situacao, gr:game.gr});
+    situacao:(tipo==="7m" ? "Superioridade" : game.situacao), gr:game.gr});
+  const wasTimeout = pendingResult==="Time-out";
   pendingResult=null; game.situacaoManual=false; autoSituacao(); save(); flash(); render();
+  if(wasTimeout && game.clockStart) $("clockBtn").click();
 }
 function renderGames(){
+  $("partLabel").textContent = game.part===1 ? "1.ª parte" : "2.ª parte";
   $("gameSel").innerHTML = store.games.map(g =>
     `<option value="${g.id}" ${g.id===game.id?"selected":""}>${g.date} · ${g.name}</option>`).join("");
   $("gameInfo").textContent = `${game.name} · ${game.events.length} eventos registados · guardado neste aparelho`;
@@ -407,10 +422,52 @@ function renderEvents(){
   document.querySelectorAll(".del").forEach(b => b.onclick = () => {
     if(confirm("Apagar este evento?")){ game.events.splice(+b.dataset.i,1); save(); render(); } });
 }
-function render(){ renderGames(); renderTimers(); renderPlayers(); renderResults(); renderCourt();
+function renderIntervalo(){
+  const L=teamStats("Lusitano"), A=teamStats("Adversário");
+  const xgDiff=+(L.xg-A.xg).toFixed(2), scoreDiff=L.goals-A.goals;
+  const exclL=game.events.filter(e=>e.equipa==="Lusitano"&&["Exclusão 2'","Desqualificação"].includes(e.resultado)).length;
+  const scorers={}; game.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo"&&e.jogadora)
+    .forEach(e=>scorers[e.jogadora]=(scorers[e.jogadora]||0)+1);
+  const trio=Object.values(scorers).sort((a,b)=>b-a).slice(0,3).reduce((a,b)=>a+b,0);
+  const trioPct=A.goals?Math.round(100*trio/A.goals):0;
+  const faced=game.events.filter(e=>e.equipa==="Adversário"&&["Golo","Defesa"].includes(e.resultado));
+  const xgFaced=faced.reduce((a,e)=>a+(xgOf(e)||0),0);
+  const pontosGR=faced.length?+(100+10*(xgFaced-A.goals)).toFixed(1):null;
+  const linha=(ok,txt)=>`<p>${ok?"🟢":"🔴"} ${txt}</p>`;
+  $("intervalo").innerHTML =
+    linha(xgDiff>=0, `Diferença xG <b>${xgDiff>=0?"+":""}${xgDiff}</b> — ${xgDiff>=0?"estrutura a criar mais que o adversário":"problema estrutural: muda o sistema"}`) +
+    linha(scoreDiff>=xgDiff-2, `Resultado ${L.goals}–${A.goals} contra xG ${L.xg}–${A.xg} — ${scoreDiff<xgDiff-2?"finalização/GR adversária a custar: não desmontar o plano":"resultado alinhado com o criado"}`) +
+    linha(L.perdas+L.roubos<10, `Perdas sem remate <b>${L.perdas+L.roubos}</b> — ${L.perdas+L.roubos>=10?"acima do limiar: proteger a bola":"dentro do normal"}`) +
+    linha(exclL<3, `Exclusões <b>${exclL}</b> — ${exclL>=3?"disciplina a custar o jogo":"disciplina controlada"}`) +
+    linha(trioPct<60, `Trio adversário <b>${trioPct}%</b> dos golos — ${trioPct>=60?"defesa a falhar nas referências: ajustar marcações":"golos adversários repartidos"}`) +
+    (pontosGR===null?"":linha(pontosGR>=92, `Pontos GR <b>${pontosGR}</b> — ${pontosGR<92?"quase 1 golo sofrido acima do xG":"guarda-redes ao nível ou acima do esperado"}`));
+}
+function render(){ renderGames(); renderIntervalo(); renderTimers(); renderPlayers(); renderResults(); renderCourt();
   renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderEvents();
   $("flowHint").textContent = "Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa."; }
 
+$("seteGuiado").onclick = () => {
+  if(wizard && (wizard.step===1 || wizard.step===2)){ wizardAdvance(); return; }
+  wizard = {step:1, team:game.team};
+  $("wizardHint").innerHTML = '<span class="warn">Passo 1 de 3: escolhe a jogadora que ganhou o 7m e toca outra vez no botão.</span>';
+  $("seteGuiado").textContent = "Confirmar quem ganhou o 7m"; };
+function wizardAdvance(){
+  if(!game.player){ alert("Escolhe primeiro a jogadora."); return true; }
+  if(wizard.step===1){
+    pendingResult="7m"; const t=game.team; addEvent(null,null);
+    wizard={step:2, team:t};
+    game.team = t==="Lusitano" ? "Adversário" : "Lusitano"; game.player=null; save(); render();
+    $("wizardHint").innerHTML = '<span class="warn">Passo 2 de 3: escolhe a jogadora excluída e confirma.</span>';
+    $("seteGuiado").textContent = "Confirmar jogadora excluída";
+  } else if(wizard.step===2){
+    pendingResult="Exclusão 2'"; addEvent(null,null);
+    game.team = wizard.team; game.player=null; wizard={step:3, team:wizard.team}; save(); render();
+    $("wizardHint").innerHTML = '<span class="warn">Passo 3 de 3: escolhe quem executa o 7m, depois Golo, Defesa ou Fora / Poste, e toca em 7m no mapa.</span>';
+    $("seteGuiado").textContent = "7m + exclusão (guiado, 3 linhas)";
+    wizard=null;
+  }
+  return true;
+}
 $("teamLus").onclick = () => { game.team="Lusitano"; game.player=null; save(); renderPlayers(); };
 $("teamAdv").onclick = () => { game.team="Adversário"; game.player=null; save(); renderPlayers(); };
 $("grBtn").onclick = () => {
@@ -424,6 +481,12 @@ $("clockBtn").onclick = () => {
     $("clockBtn").textContent="Retomar"; setWakeLock(false); }
   else { game.clockStart = Date.now(); $("clockBtn").textContent="Pausar"; setWakeLock(true); }
   save(); };
+$("partBtn").onclick = () => {
+  if(game.part===1){ game.part=2; game.clockElapsed=0; game.clockStart=null;
+    $("clockBtn").textContent="Iniciar 2.ª parte"; $("partBtn").textContent="Fim do jogo"; setWakeLock(false); }
+  else { game.clockElapsed = partSec(); game.clockStart=null;
+    $("clockBtn").textContent="Retomar"; setWakeLock(false); }
+  save(); render(); };
 $("undoBtn").onclick = () => { game.events.pop(); save(); render(); };
 $("gameSel").onchange = e => { store.current = e.target.value;
   game = store.games.find(g=>g.id===store.current); pendingResult=null; save(); render(); };
@@ -461,7 +524,7 @@ $("importFile").onchange = e => {
     if(!g.events) throw new Error("formato");
     g.id = Date.now().toString(36); store.games.push(g); store.current=g.id; game=g; save(); render();
   }).catch(()=>alert("Ficheiro JSON não reconhecido.")); };
-setInterval(() => { $("clock").textContent = fmtClock(clockSec()); renderTimers(); }, 500);
+setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers(); }, 500);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
