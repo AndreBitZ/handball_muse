@@ -159,6 +159,12 @@
   <section class="card"><h2>Índice de pontos</h2><div id="indexTable"></div></section>
 
   <section class="card">
+    <h2>Timeline do jogo</h2>
+    <div class="row" id="tlFilters"></div>
+    <div id="timeline"></div>
+  </section>
+
+  <section class="card">
     <h2>Eventos</h2>
     <div id="events"></div>
   </section>
@@ -179,7 +185,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.6 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6.1 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -504,6 +510,33 @@ function renderEvents(){
   document.querySelectorAll(".del").forEach(b => b.onclick = () => {
     if(confirm("Apagar este evento?")){ game.events.splice(+b.dataset.i,1); save(); render(); } });
 }
+let tlFilter = "Todos";
+function renderTimeline(){
+  const filters = ["Todos","Golos","Exclusões","Time-outs"];
+  $("tlFilters").innerHTML = filters.map(f =>
+    `<button class="chip ${tlFilter===f?"sel":""}" data-tl="${f}">${f}</button>`).join("");
+  document.querySelectorAll("[data-tl]").forEach(b => b.onclick = () => { tlFilter=b.dataset.tl; renderTimeline(); });
+  let gl=0, ga=0, lastBlock=-1, html="";
+  const evs=[...game.events].sort((a,b)=>a.t-b.t);
+  for(const e of evs){
+    if(e.resultado==="Golo"){ if(e.equipa==="Lusitano") gl++; else ga++; }
+    const show = tlFilter==="Todos" ||
+      (tlFilter==="Golos" && e.resultado==="Golo") ||
+      (tlFilter==="Exclusões" && ["Exclusão 2'","Desqualificação"].includes(e.resultado)) ||
+      (tlFilter==="Time-outs" && e.resultado==="Time-out");
+    if(!show) continue;
+    const block=Math.floor(e.t/300);
+    if(block!==lastBlock){ lastBlock=block;
+      html+=`<p class="hint" style="margin:10px 0 4px"><b>${block*5}–${block*5+5} min</b></p>`; }
+    const cor = e.equipa==="Lusitano" ? "var(--lus)" : "var(--adv)";
+    const score = e.resultado==="Golo" ? ` <b>${gl}–${ga}</b>` : "";
+    const xg = xgOf(e);
+    html+=`<div class="ev"><span><span style="color:${cor}">●</span> ${fmtClock(e.t)} · `+
+      `${e.equipa==="Lusitano"?"Lusitano":oppLabel()} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>`+
+      `${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${xg!==null?" · xG "+xg.toFixed(2):""}${score}</span></div>`;
+  }
+  $("timeline").innerHTML = html || '<p class="hint">Sem eventos ainda. A timeline constrói-se à medida que registas.</p>';
+}
 function renderAlerts(){
   const L=teamStats("Lusitano"), A=teamStats("Adversário");
   const out=[];
@@ -576,7 +609,7 @@ function renderIntervalo(){
     (pontosGR===null?"":linha(pontosGR>=92, `Pontos GR <b>${pontosGR}</b> — ${pontosGR<92?"quase 1 golo sofrido acima do xG":"guarda-redes ao nível ou acima do esperado"}`));
 }
 function render(){ renderGames(); renderAlerts(); renderIntervalo(); renderDefSystems(); renderTimers(); renderPlayers(); renderSystems(); renderResults(); renderCourt();
-  renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderEvents();
+  renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderEvents(); renderTimeline();
   $("flowHint").textContent = "Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa."; }
 
 $("seteGuiado").onclick = () => {
