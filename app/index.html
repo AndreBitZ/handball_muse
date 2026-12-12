@@ -108,6 +108,10 @@
       <button id="newGameBtn" style="flex:1">Novo jogo</button>
       <button id="deleteGameBtn" style="flex:1;color:var(--adv);font-weight:700">Apagar este jogo</button>
     </div>
+    <p><button id="prepareTodayBtn" class="primary" style="width:100%;padding:16px">Preparar jogo de hoje: Lusitano x ACD Monte (J7)</button></p>
+    <div id="preGame"></div>
+    <div class="row" style="display:none">
+    </div>
     <p class="hint" id="gameInfo"></p>
     <div id="timers"></div>
   </section>
@@ -175,7 +179,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.5.2 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -299,6 +303,10 @@ function renderGames(){
   $("gameSel").innerHTML = store.games.map(g =>
     `<option value="${g.id}" ${g.id===game.id?"selected":""}>${g.date} · ${g.name}</option>`).join("");
   $("gameInfo").textContent = `${game.name} · ${game.events.length} eventos registados · guardado neste aparelho`;
+  $("preGame").innerHTML = game.events.length ? "" :
+    `<p class="hint"><b>Antes do apito:</b> 1) confirmar plantéis e números do ${oppLabel()} no boletim, ` +
+    `2) escolher a GR Lusitano em campo, 3) confirmar os sistemas defensivos das duas equipas, ` +
+    `4) iPad carregado e app aberta, 5) carregar <b>Iniciar</b> no apito inicial.</p>`;
   $("oppName").value = game.oppName;
   $("rosterLus").value = game.rosters.Lusitano.map(p=>p[0]+" "+p[1]).join("\n");
   $("rosterAdv").value = game.rosters["Adversário"].map(p=>p[0]+" "+p[1]).join("\n");
@@ -617,6 +625,15 @@ $("undoBtn").onclick = () => { game.events.pop(); save(); render(); };
 $("lastUndo").onclick = () => { game.events.pop(); $("lastEvent").style.display="none"; save(); render(); };
 $("gameSel").onchange = e => { store.current = e.target.value;
   game = store.games.find(g=>g.id===store.current); pendingResult=null; save(); render(); };
+$("prepareTodayBtn").onclick = () => {
+  let g = store.games.find(x => x.name==="Lusitano x ACD Monte — J7" && !x.events.length);
+  if(!g){ g = newGame("Lusitano x ACD Monte — J7"); g.oppName="ACD Monte"; g.date="2026-12-12";
+    store.games.push(g); }
+  game = g; store.current = g.id;
+  game.part=1; game.clockStart=null; game.clockElapsed=0; game.courtFlip=false;
+  game.team="Lusitano"; game.player=null; game.situacao="Igualdade"; game.situacaoManual=false;
+  pendingResult=null; save(); render();
+  alert("Jogo de hoje preparado: Lusitano x ACD Monte, plantéis carregados, relógio a zero.\n\nFalta só: confirmar a guarda-redes em campo, os sistemas defensivos e carregar Iniciar no apito inicial."); };
 $("newGameBtn").onclick = () => {
   const name = prompt("Nome do jogo:", "Lusitano x "); if(!name) return;
   const g = newGame(name); store.games.push(g); store.current = g.id; game = g; save(); render(); };
