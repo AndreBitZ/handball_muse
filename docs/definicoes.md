@@ -45,6 +45,10 @@ Baseado no Handball Performance Index da HBL, mas com os remates pontuados pelo 
 - A escala 50–100 por posição (como no HPI) fica para quando houver distribuição suficiente de jogadora-jogo para calibrar.
 - Um jogo é ruído: o índice lê-se acumulado, nunca como ranking de um jogo só.
 
+## Nomes de jogadoras
+
+Nunca levam acentos nem letras especiais (Pascoa, Basilio, Ines, Barbara), para os ficheiros criados não terem erros nos nomes. A app remove acentos automaticamente ao guardar plantéis e ao registar eventos.
+
 ## xGolo
 
 Ver `modelo/xgolo.md`. Apresentação: só xG por remate, 0 a 1, sempre positivo. Sem golos menos xG, sem β negativos nos relatórios.

@@ -142,8 +142,8 @@
 <script>
 "use strict";
 const DEFAULT_ROSTERS = {
-  Lusitano: [[1,"Gabriella"],[12,"Ana Leonor"],[5,"Catarina Páscoa"],[6,"Maria Beatriz"],[11,"Mafalda Mota"],[14,"Lara Santos"],[17,"Leonor Basílio"],[20,"Carolina Carvalho"],[22,"Margarida Teixeira"],[25,"Closette"],[27,"Lara Capela"],[29,"Julia Felisberto"],[31,"Sara Gomes"],[32,"Beatriz Neves"],[34,"Joana Francisco"],[83,"Carlota Gonçalves"],[84,"Camila Coelho"],[99,"Matilde Dias"]],
-  "Adversário": [[4,"Sara Rebelo"],[6,"Ana Pinho"],[7,"Inês Tavares"],[8,"Mafalda Fonte"],[9,"Beatriz Valente"],[10,"Ana Rocha"],[11,"Luna Couras"],[12,"Mariana Oliveira"],[14,"Daniela Resende"],[18,"Joana Soares"],[20,"Ana Vaz"],[22,"Alice Oliveira"],[23,"Bárbara Almeida"],[77,"Maria Tavares"],[99,"Joana Tavares"]]
+  Lusitano: [[1,"Gabriella"],[12,"Ana Leonor"],[5,"Catarina Pascoa"],[6,"Maria Beatriz"],[11,"Mafalda Mota"],[14,"Lara Santos"],[17,"Leonor Basilio"],[20,"Carolina Carvalho"],[22,"Margarida Teixeira"],[25,"Closette"],[27,"Lara Capela"],[29,"Julia Felisberto"],[31,"Sara Gomes"],[32,"Beatriz Neves"],[34,"Joana Francisco"],[83,"Carlota Gonçalves"],[84,"Camila Coelho"],[99,"Matilde Dias"]],
+  "Adversário": [[4,"Sara Rebelo"],[6,"Ana Pinho"],[7,"Ines Tavares"],[8,"Mafalda Fonte"],[9,"Beatriz Valente"],[10,"Ana Rocha"],[11,"Luna Couras"],[12,"Mariana Oliveira"],[14,"Daniela Resende"],[18,"Joana Soares"],[20,"Ana Vaz"],[22,"Alice Oliveira"],[23,"Barbara Almeida"],[77,"Maria Tavares"],[99,"Joana Tavares"]]
 };
 const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","7m","Exclusão 2'","Time-out","Desqualificação"];
 const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -181,6 +181,10 @@ const save = () => localStorage.setItem("muse_andebol_v2", JSON.stringify(store)
 const clockSec = () => game.clockElapsed + (game.clockStart ? (Date.now()-game.clockStart)/1000 : 0);
 const fmtClock = s => String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
 const oppLabel = () => game.oppName || "Adversário";
+// Regra do André: nomes de jogadoras nunca levam acentos nem letras especiais,
+// para os ficheiros criados não terem erros nos nomes.
+const semAcentos = txt => (txt||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+  .replace(/[^A-Za-z0-9 .'-]/g,"").replace(/\s+/g," ").trim();
 
 function xgOf(ev){
   if(!SHOT_RESULTS.includes(ev.resultado)) return null;
@@ -221,7 +225,7 @@ function flash(){ const f=$("flash"); f.style.opacity=.18; setTimeout(()=>f.styl
 function addEvent(tipo, zona){
   if(!game.player && pendingResult!=="Time-out"){ alert("Escolhe primeiro a jogadora."); return; }
   game.events.push({t:Math.round(clockSec()), equipa:game.team,
-    numero:game.player?game.player[0]:null, jogadora:game.player?game.player[1]:null,
+    numero:game.player?game.player[0]:null, jogadora:game.player?semAcentos(game.player[1]):null,
     resultado:pendingResult, tipo:tipo||null, zona:zona||null,
     situacao:game.situacao, gr:game.gr});
   pendingResult=null; game.situacaoManual=false; autoSituacao(); save(); flash(); render();
@@ -434,7 +438,7 @@ $("deleteGameBtn").onclick = () => {
   game = store.games[0]; store.current = game.id; pendingResult=null; save(); render(); };
 $("saveRosters").onclick = () => {
   const parse = txt => txt.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
-    const m = l.match(/^(\d+)\s+(.+)$/); return m ? [+m[1], m[2]] : null; }).filter(Boolean);
+    const m = l.match(/^(\d+)\s+(.+)$/); return m ? [+m[1], semAcentos(m[2])] : null; }).filter(Boolean);
   game.oppName = $("oppName").value.trim() || "Adversário";
   const lus = parse($("rosterLus").value), adv = parse($("rosterAdv").value);
   if(lus.length) game.rosters.Lusitano = lus;
