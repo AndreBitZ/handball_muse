@@ -130,7 +130,8 @@
     <p class="hint">GR Lusitano em campo: <button id="grBtn">— escolher —</button>
       <span class="hint">(muda só na substituição)</span></p>
     <p class="hint">GR adversária em campo: <button id="grAdvBtn">— escolher —</button>
-      <span class="hint">(toca para percorrer o plantel adversário; muda só na substituição)</span></p>
+      <span class="hint">(toca para escolher no plantel adversário; muda só na substituição)</span></p>
+    <div class="grid" id="grAdvGrid" style="display:none;margin-top:8px"></div>
   </section>
 
   <section class="card">
@@ -187,7 +188,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.6.2 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6.3 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -664,10 +665,16 @@ $("teamAdv").onclick = () => { game.team="Adversário"; game.player=null; save()
 $("grBtn").onclick = () => {
   game.gr = game.gr==="Gabriella" ? "Ana Leonor" : "Gabriella"; save(); renderPlayers(); };
 $("grAdvBtn").onclick = () => {
-  const roster = game.rosters["Adversário"].map(([n,name]) => n+" "+name);
-  const i = roster.indexOf(game.grAdv);
-  game.grAdv = roster[(i+1) % roster.length];
-  save(); renderPlayers(); };
+  const grid = $("grAdvGrid");
+  if(grid.style.display !== "none"){ grid.style.display = "none"; return; }
+  grid.innerHTML = game.rosters["Adversário"].map(p =>
+    `<button class="player ${game.grAdv===p[0]+" "+p[1]?"sel":""}" data-gr="${p[0]}"><b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
+  grid.querySelectorAll("[data-gr]").forEach(b => b.onclick = () => {
+    const p = game.rosters["Adversário"].find(x => x[0]==b.dataset.gr);
+    game.grAdv = p[0]+" "+p[1];
+    grid.style.display = "none";
+    save(); renderPlayers(); });
+  grid.style.display = "grid"; };
 async function setWakeLock(on){
   try{ if(on && "wakeLock" in navigator) wakeLock = await navigator.wakeLock.request("screen");
        else if(wakeLock){ await wakeLock.release(); wakeLock=null; } }catch(e){}
