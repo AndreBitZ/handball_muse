@@ -37,10 +37,21 @@
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
   .player{padding:12px 4px;text-align:center}
   .player b{font-size:20px;display:block}
-  .player span{font-size:11px;color:var(--muted);display:block;white-space:nowrap;overflow:hidden}
+  .player span{font-size:12px;color:var(--muted);display:block;line-height:1.15}
   .player.sel{outline:3px solid var(--accent);font-weight:700}
   .res{flex:1 1 30%;font-size:16px;font-weight:600;padding:16px 6px}
   .res.sel{outline:3px solid var(--accent)}
+  .res.golo{flex:1 1 46%;font-size:20px;padding:20px 6px;background:var(--ok);color:#fff;border-color:var(--ok)}
+  .res.remate{flex:1 1 46%}
+  .res.perda{border-color:var(--adv)}
+  .res.raro{flex:1 1 22%;font-size:14px;padding:12px 4px;color:var(--muted)}
+  #lastEvent{display:none;background:var(--ok);color:#fff;border-radius:12px;padding:12px;
+    font-size:17px;font-weight:700;margin-bottom:10px;justify-content:space-between;align-items:center;gap:10px}
+  #lastEvent button{background:#fff;color:#111;border:none;font-weight:700}
+  .chip{display:inline-block;padding:5px 10px;border-radius:999px;background:var(--border);
+    font-weight:700;font-size:14px}
+  #savedAt{color:var(--muted);font-size:13px}
+  footer{padding:14px;text-align:center;color:var(--muted);font-size:13px}
   .sit{flex:1;padding:12px 4px;font-weight:600}
   .sit.sel{background:var(--accent);color:#111}
   svg{width:100%;height:auto;display:block}
@@ -85,6 +96,8 @@
   <button id="undoBtn">Desfazer</button>
   <button id="exportBtn">CSV</button>
   <button id="jsonBtn">JSON</button>
+  <span class="chip" id="xgChip">xG 0 – 0</span>
+  <span id="savedAt"></span>
 </header>
 <main>
   <div class="col">
@@ -115,7 +128,8 @@
   </section>
 
   <section class="card">
-    <h2>2 · Resultado</h2>
+    <div id="lastEvent"><span id="lastEventTxt"></span><button id="lastUndo">Desfazer</button></div>
+    <h2>2 · Resultado <span id="selPlayer" style="text-transform:none;letter-spacing:0;color:var(--text)"></span></h2>
     <div class="row" id="results"></div>
     <p><button id="seteGuiado" class="primary" style="width:100%;padding:16px">7m + exclusão (guiado, 3 linhas)</button></p>
     <p class="hint" id="wizardHint"></p>
@@ -161,6 +175,7 @@
   </section>
   </div>
 </main>
+<footer>muse_andebol app · v0.5 · dados guardados neste aparelho até apagares</footer>
 <script>
 "use strict";
 const DEFAULT_ROSTERS = {
@@ -204,7 +219,9 @@ if(game.defLus===undefined) game.defLus = "6-0";
 if(game.defAdv===undefined) game.defAdv = "6-0";
 if(game.courtFlip===undefined) game.courtFlip = game.part===2;
 const $ = id => document.getElementById(id);
-const save = () => localStorage.setItem("muse_andebol_v2", JSON.stringify(store));
+const save = () => { localStorage.setItem("muse_andebol_v2", JSON.stringify(store));
+  const el=document.getElementById("savedAt");
+  if(el) el.textContent = "✓ guardado " + new Date().toLocaleTimeString("pt-PT"); };
 const partSec = () => game.clockElapsed + (game.clockStart ? (Date.now()-game.clockStart)/1000 : 0);
 const clockSec = () => (game.part-1)*1800 + partSec();
 const fmtClock = s => String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
@@ -250,7 +267,12 @@ function autoSituacao(){
 }
 function flash(){ const f=$("flash"); f.style.opacity=.18; setTimeout(()=>f.style.opacity=0,120);
   if(navigator.vibrate) navigator.vibrate(30); }
+let lastAddAt = 0, lastAddKey = "";
 function addEvent(tipo, zona){
+  const key = [game.team, game.player&&game.player[0], pendingResult, tipo, zona].join("|");
+  const nowMs = Date.now();
+  if(key===lastAddKey && nowMs-lastAddAt<600) return; // anti-duplo-toque
+  lastAddKey = key; lastAddAt = nowMs;
   if(!game.player && pendingResult!=="Time-out"){ alert("Escolhe primeiro a jogadora."); return; }
   game.events.push({t:Math.round(clockSec()), equipa:game.team,
     numero:game.player?game.player[0]:null, jogadora:game.player?semAcentos(game.player[1]):null,
@@ -259,7 +281,15 @@ function addEvent(tipo, zona){
     sistemaDefensivo: game.team==="Lusitano" ? game.defAdv : game.defLus,
     campoVirado: !!game.courtFlip});
   const wasTimeout = pendingResult==="Time-out";
+  const ev = game.events[game.events.length-1];
+  // A posse muda quase sempre nestes eventos: pré-seleccionar a outra equipa.
+  if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado) && !wizard){
+    game.team = game.team==="Lusitano" ? "Adversário" : "Lusitano"; game.player=null; }
   pendingResult=null; game.situacaoManual=false; autoSituacao(); save(); flash(); render();
+  const le=$("lastEvent");
+  $("lastEventTxt").textContent = `${ev.equipa==="Lusitano"?"Lusitano":oppLabel()} nº${ev.numero??""} ${ev.jogadora??""} · ${ev.resultado}` +
+    (ev.tipo ? " · "+ev.tipo+(ev.zona?" "+ev.zona:"") : "");
+  le.style.display="flex"; clearTimeout(le._t); le._t=setTimeout(()=>le.style.display="none",3500);
   if(wasTimeout && game.clockStart) $("clockBtn").click();
 }
 function renderGames(){
@@ -277,13 +307,15 @@ function renderTimers(){
     `<span class="timer ${e.equipa==="Lusitano"?"lus":"adv"} ${e.resta<10?"done":""}">` +
     `${e.equipa==="Lusitano"?"Lusitano":oppLabel()} nº${e.numero} — ${fmtClock(Math.max(0,e.resta))}</span>`).join("");
 }
+const nomeCurto = n => { const w=semAcentos(n).split(" ");
+  return w.length>1 ? w[0]+" "+w[w.length-1] : w[0]; };
 function renderPlayers(){
   autoSituacao();
   $("teamLus").className = "teamBtn" + (game.team==="Lusitano"?" sel-lus":"");
   $("teamAdv").className = "teamBtn" + (game.team==="Adversário"?" sel-adv":"");
   $("teamAdv").textContent = oppLabel();
   $("players").innerHTML = game.rosters[game.team].map(p =>
-    `<button class="player ${game.player&&game.player[0]===p[0]?"sel":""}" data-n="${p[0]}"><b>${p[0]}</b><span>${p[1]}</span></button>`).join("");
+    `<button class="player ${game.player&&game.player[0]===p[0]?"sel":""}" data-n="${p[0]}"><b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
   document.querySelectorAll(".player").forEach(b => b.onclick = () => {
     game.player = game.rosters[game.team].find(p => p[0]==b.dataset.n); save(); renderPlayers(); });
   $("situacao").innerHTML = SITUACOES.map(s =>
@@ -291,6 +323,9 @@ function renderPlayers(){
   document.querySelectorAll(".sit").forEach(b => b.onclick = () => {
     game.situacao=b.dataset.s; game.situacaoManual=true; save(); renderPlayers(); });
   $("grBtn").textContent = game.gr || "— escolher —";
+  $("selPlayer").textContent = game.player
+    ? "· " + (game.team==="Lusitano"?"Lusitano":oppLabel()) + " nº" + game.player[0] + " " + nomeCurto(game.player[1])
+    : "· escolhe a jogadora";
 }
 function renderSystems(){
   const row = (elId, label, current, set) => {
@@ -302,8 +337,11 @@ function renderSystems(){
   row("defAdvRow","Defesa "+oppLabel(),game.defAdv,v=>game.defAdv=v);
 }
 function renderResults(){
+  const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
+    ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(r) ? "perda" :
+    ["Exclusão 2'","Desqualificação","Time-out"].includes(r) ? "raro" : "";
   $("results").innerHTML = RESULTS.map(r =>
-    `<button class="res ${pendingResult===r?"sel":""}" data-r="${r}">${r}</button>`).join("");
+    `<button class="res ${cls(r)} ${pendingResult===r?"sel":""}" data-r="${r}">${r}</button>`).join("");
   document.querySelectorAll(".res").forEach(b => b.onclick = () => {
     pendingResult = b.dataset.r;
     if(SHOT_RESULTS.includes(pendingResult)){ renderResults();
@@ -317,7 +355,7 @@ function renderCourt(){
   $("flipHint").textContent = game.courtFlip
     ? "Campo virado (2.ª parte): esquerda e direita do ecrã estão trocadas, o registo fica correcto."
     : "Campo na orientação da 1.ª parte. Ao intervalo vira sozinho.";
-  $("court").innerHTML = ZONES.map(z => {
+  $("court").innerHTML = `<rect x="255" y="330" width="90" height="8" fill="var(--adv)"></rect>` + ZONES.map(z => {
     const zona = flipZona(z[2]);
     const label = z[1]+" "+zona;
     return `<rect class="zone" x="${z[3]}" y="${z[4]}" width="${z[5]}" height="${z[6]}" rx="10" data-tipo="${z[1]}" data-zona="${zona}"></rect>
@@ -357,7 +395,8 @@ function confrontoTable(rows, L, A){
 function renderSummary(){
   const L = teamStats("Lusitano"), A = teamStats("Adversário");
   $("scoreLus").textContent = L.goals; $("scoreAdv").textContent = A.goals;
-  $("summary").innerHTML = confrontoTable(
+  $("xgChip").textContent = `xG ${L.xg} – ${A.xg} (${L.xg-A.xg>=0?"+":""}${(L.xg-A.xg).toFixed(2)})`;
+  $("summary").innerHTML = !game.events.length ? '<p class="hint">Sem dados ainda. Regista o primeiro evento.</p>' : confrontoTable(
     [["Golos","goals"],["Remates","shots"],["Eficácia","efic"],["xG total","xg"],
      ["Perdas (PB+FT)","perdas"],["Roubos sofridos","roubos"],["Faltas sofridas","faltas"],
      ["7m (tent. / golos)","sete"],["PACE simples","paceSimples"],["PACE completo","paceCompleto"],
@@ -573,6 +612,7 @@ $("partBtn").onclick = () => {
     $("clockBtn").textContent="Retomar"; setWakeLock(false); }
   save(); render(); };
 $("undoBtn").onclick = () => { game.events.pop(); save(); render(); };
+$("lastUndo").onclick = () => { game.events.pop(); $("lastEvent").style.display="none"; save(); render(); };
 $("gameSel").onchange = e => { store.current = e.target.value;
   game = store.games.find(g=>g.id===store.current); pendingResult=null; save(); render(); };
 $("newGameBtn").onclick = () => {
