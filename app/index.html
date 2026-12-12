@@ -191,7 +191,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.6.5 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6.6 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -365,7 +365,7 @@ function renderResults(){
     ["Exclusão 2'","Desqualificação","Time-out"].includes(r) ? "raro" : "";
   $("results").innerHTML = RESULTS.map(r =>
     `<button class="res ${cls(r)} ${pendingResult===r?"sel":""}" data-r="${r}">${r}</button>`).join("");
-  document.querySelectorAll(".res").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     pendingResult = b.dataset.r;
     if(SHOT_RESULTS.includes(pendingResult)){ renderResults();
       $("flowHint").innerHTML = '<span class="warn">Agora toca no mapa onde foi o remate.</span>';
