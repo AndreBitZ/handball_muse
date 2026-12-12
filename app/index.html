@@ -83,6 +83,7 @@
     <div class="row">
       <select id="gameSel" style="flex:2"></select>
       <button id="newGameBtn" style="flex:1">Novo jogo</button>
+      <button id="deleteGameBtn" style="flex:1;color:var(--adv);font-weight:700">Apagar este jogo</button>
     </div>
     <p class="hint" id="gameInfo"></p>
     <div id="timers"></div>
@@ -425,6 +426,12 @@ $("gameSel").onchange = e => { store.current = e.target.value;
 $("newGameBtn").onclick = () => {
   const name = prompt("Nome do jogo:", "Lusitano x "); if(!name) return;
   const g = newGame(name); store.games.push(g); store.current = g.id; game = g; save(); render(); };
+$("deleteGameBtn").onclick = () => {
+  if(!confirm(`Apagar definitivamente "${game.name}" e os ${game.events.length} eventos registados?`)) return;
+  if(!confirm("Tens a certeza? Exporta o JSON antes se quiseres guardar uma cópia.")) return;
+  store.games = store.games.filter(g => g.id !== game.id);
+  if(!store.games.length) store.games.push(newGame("Jogo sem nome"));
+  game = store.games[0]; store.current = game.id; pendingResult=null; save(); render(); };
 $("saveRosters").onclick = () => {
   const parse = txt => txt.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
     const m = l.match(/^(\d+)\s+(.+)$/); return m ? [+m[1], m[2]] : null; }).filter(Boolean);
@@ -452,6 +459,8 @@ $("importFile").onchange = e => {
   }).catch(()=>alert("Ficheiro JSON não reconhecido.")); };
 setInterval(() => { $("clock").textContent = fmtClock(clockSec()); renderTimers(); }, 500);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+// Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 render();
 </script>
 </body>
