@@ -93,6 +93,7 @@
   <span id="partLabel" style="font-weight:800">1.ª parte</span>
   <button id="clockBtn" class="primary">Iniciar</button>
   <button id="partBtn">Intervalo</button>
+  <button id="endBtn" style="font-weight:800">Fim do jogo</button>
   <button id="undoBtn">Desfazer</button>
   <button id="exportBtn">CSV</button>
   <button id="jsonBtn">JSON</button>
@@ -191,7 +192,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.6.11 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.6.12 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -311,7 +312,7 @@ function addEvent(tipo, zona){
   if(wasTimeout && game.clockStart) $("clockBtn").click();
 }
 function renderGames(){
-  $("partLabel").textContent = game.part===1 ? "1.ª parte" : "2.ª parte";
+  $("partLabel").textContent = game.finished ? "Fim do jogo" : (game.part===1 ? "1.ª parte" : "2.ª parte");
   $("clockBtn").textContent = game.clockStart ? "Pausar" :
     (game.clockElapsed>0 ? "Retomar" : (game.part===2 ? "Iniciar 2.ª parte" : "Iniciar"));
   $("gameSel").innerHTML = store.games.map(g =>
@@ -779,6 +780,12 @@ $("partBtn").onclick = () => {
   else { game.clockElapsed = partSec(); game.clockStart=null;
     $("clockBtn").textContent="Retomar"; setWakeLock(false); }
   save(); render(); };
+$("endBtn").onclick = () => {
+  if(!confirm("Terminar o jogo? O cronómetro pára e o jogo fica marcado como terminado. Os dados ficam guardados.")) return;
+  game.clockElapsed = partSec(); game.clockStart = null; game.finished = true;
+  setWakeLock(false); save(); render();
+  const L=teamStats("Lusitano"), A=teamStats("Adversário");
+  alert(`Fim do jogo: Lusitano ${L.goals}–${A.goals} ${oppLabel()}.\n\nExporta agora o CSV e o JSON no topo da app e guarda os dois ficheiros na pasta handballmuse/jogos da Drive. Não apagues o jogo até a exportação estar confirmada.`); };
 $("undoBtn").onclick = () => { game.events.pop(); save(); render(); };
 $("lastUndo").onclick = () => { game.events.pop(); $("lastEvent").style.display="none"; save(); render(); };
 $("gameSel").onchange = e => { store.current = e.target.value;
