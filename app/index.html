@@ -110,7 +110,7 @@
       <button id="deleteGameBtn" style="flex:1;color:var(--adv);font-weight:700">Apagar este jogo</button>
     </div>
     <p><button id="prepareTodayBtn" class="primary" style="width:100%;padding:16px">Preparar jogo de hoje: Lusitano x ACD Monte (J7)</button></p>
-    <p><button id="prepareSub18Btn" style="width:100%;padding:16px;font-weight:800">Preparar jogo Sub18 feminino de hoje</button></p>
+    <p><button id="prepareSub18Btn" style="width:100%;padding:16px;font-weight:800">Preparar jogo Sub18 de hoje: ACD Monte x Lusitano (15h00)</button></p>
     <div id="preGame"></div>
     <div class="row" style="display:none">
     </div>
@@ -196,7 +196,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.7 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.7.1 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -816,8 +816,8 @@ $("prepareTodayBtn").onclick = () => {
 $("prepareSub18Btn").onclick = () => {
   const today = new Date().toISOString().slice(0,10);
   let g = store.games.find(x => x.homeName==="Lusitano Sub18" && x.date===today && !x.events.length);
-  if(!g){ g = newGame("Lusitano Sub18 x Adversário — "+today);
-    g.homeName="Lusitano Sub18"; g.oppName="Adversário"; g.date=today;
+  if(!g){ g = newGame("ACD Monte x Lusitano Sub18 — J9");
+    g.homeName="Lusitano Sub18"; g.oppName="ACD Monte"; g.date=today;
     g.rosters.Lusitano=[]; g.rosters["Adversário"]=[];
     store.games.push(g); }
   game = g; store.current = g.id;
