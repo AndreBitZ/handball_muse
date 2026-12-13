@@ -196,7 +196,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.7.1 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.7.2 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -814,17 +814,28 @@ $("prepareTodayBtn").onclick = () => {
   pendingResult=null; save(); render();
   alert("Jogo de hoje preparado: Lusitano x ACD Monte, plantéis carregados, relógio a zero.\n\nFalta só: confirmar a guarda-redes em campo, os sistemas defensivos e carregar Iniciar no apito inicial."); };
 $("prepareSub18Btn").onclick = () => {
+  // Plantéis oficiais do boletim FPA, jogo n.º 995 (13 dez 2026), nomes sem acentos.
+  const SUB18_LUSITANO = [[2,"Leonor Pereira"],[6,"Maria Leao"],[7,"Margarida Branco"],[11,"Beatriz Costa"],[14,"Lara Santos"],[18,"Gabriela Valente"],[20,"Carolina Carvalho"],[35,"Matilde Silva"],[53,"Carlota Goncalves"],[63,"Etianny Correia"],[88,"Lia Veiros"]];
+  const SUB18_MONTE = [[1,"Joana Tavares"],[3,"Alexandra Almeida"],[4,"Matilde Freitas"],[10,"Clara Ferreira"],[15,"Helena Arrojado"],[17,"Maria Cardoso"],[20,"Denise Matos"],[24,"Ana Pinho"],[77,"Maria Tavares"],[97,"Juliana Santos"],[99,"Ana Rocha"]];
   const today = new Date().toISOString().slice(0,10);
   let g = store.games.find(x => x.homeName==="Lusitano Sub18" && x.date===today && !x.events.length);
   if(!g){ g = newGame("ACD Monte x Lusitano Sub18 — J9");
     g.homeName="Lusitano Sub18"; g.oppName="ACD Monte"; g.date=today;
     g.rosters.Lusitano=[]; g.rosters["Adversário"]=[];
     store.games.push(g); }
+  // Jogo novo ou já criado vazio: preencher só plantéis vazios, nunca sobrescrever
+  // plantéis já preenchidos nem tocar em jogos com eventos (o find acima exclui-os).
+  if(!g.rosters) g.rosters = {Lusitano:[], "Adversário":[]};
+  if(!g.rosters.Lusitano || !g.rosters.Lusitano.length)
+    g.rosters.Lusitano = JSON.parse(JSON.stringify(SUB18_LUSITANO));
+  if(!g.rosters["Adversário"] || !g.rosters["Adversário"].length)
+    g.rosters["Adversário"] = JSON.parse(JSON.stringify(SUB18_MONTE));
+  if(!g.oppName || g.oppName==="Adversário") g.oppName="ACD Monte";
   game = g; store.current = g.id;
   game.part=1; game.clockStart=null; game.clockElapsed=0; game.courtFlip=false; game.finished=false;
   game.team="Lusitano"; game.player=null; game.situacao="Igualdade"; game.situacaoManual=false;
   pendingResult=null; save(); render();
-  alert("Jogo Sub18 preparado.\n\nFalta: na secção Plantéis, escrever o nome do adversário e colar os dois planteis (número nome, uma jogadora por linha) e Guardar plantéis. Depois escolher as GR das duas equipas e carregar Iniciar no apito inicial."); };
+  alert("Jogo Sub18 preparado: ACD Monte x Lusitano Sub18, plantéis oficiais carregados, relógio a zero.\n\nFalta só: escolher as GR das duas equipas e carregar Iniciar no apito inicial."); };
 $("newGameBtn").onclick = () => {
   const name = prompt("Nome do jogo:", "Lusitano x "); if(!name) return;
   const g = newGame(name); store.games.push(g); store.current = g.id; game = g; save(); render(); };
