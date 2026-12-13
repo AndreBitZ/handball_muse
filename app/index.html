@@ -196,7 +196,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.7.2 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.7.3 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -763,6 +763,7 @@ $("teamAdv").onclick = () => { game.team="Adversário"; game.player=null; save()
 $("grBtn").onclick = () => {
   const grid = $("grGrid");
   if(grid.style.display !== "none"){ grid.style.display = "none"; return; }
+  grid.style.display = "grid";
   grid.innerHTML = game.rosters.Lusitano.map(p =>
     `<button class="player ${game.gr===p[1]?"sel":""}" data-grhome="${p[0]}"><b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
   grid.querySelectorAll("[data-grhome]").forEach(b => b.onclick = () => {
@@ -771,6 +772,7 @@ $("grBtn").onclick = () => {
 $("grAdvBtn").onclick = () => {
   const grid = $("grAdvGrid");
   if(grid.style.display !== "none"){ grid.style.display = "none"; return; }
+  grid.style.display = "grid";
   grid.innerHTML = game.rosters["Adversário"].map(p =>
     `<button class="player ${game.grAdv===p[0]+" "+p[1]?"sel":""}" data-gr="${p[0]}"><b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
   grid.querySelectorAll("[data-gr]").forEach(b => b.onclick = () => {
