@@ -10,7 +10,9 @@ const baseGame = (id, name, updatedAt, events = []) => ({
   gr: null, grAdv: null, clockStart: null, clockElapsed: 0, part: 1,
   defLus: "6-0", defAdv: "6-0", courtFlip: false
 });
-const localGame = baseGame("local1", "Jogo local antigo", "2026-12-14T10:00:00.000Z");
+const localGame = Object.assign(baseGame("local1", "Lusitano FC x ACD Monte", "2026-12-14T10:00:00.000Z"),
+  {season:"2026-27",escalao:"Sénior Feminino",teamName:"Lusitano FC",
+   competition:"PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2",jornada:"J07",date:"2026-12-12"});
 const deletedGame = baseGame("deleted1", "Jogo apagado", "2026-12-14T09:00:00.000Z");
 const remoteGame = baseGame("remote1", "Jogo de outro aparelho", "2026-12-14T11:00:00.000Z");
 const remoteLocalNewer = baseGame("local1", "Jogo local mais recente na Drive", "2026-12-14T12:00:00.000Z",
@@ -19,7 +21,11 @@ const remoteDb = {
   schema: "handball_muse_database", version: 1, revision: 7,
   updatedAt: "2026-12-14T12:00:00.000Z", deviceId: "outro", current: "remote1",
   games: [remoteLocalNewer, remoteGame, deletedGame],
-  deletedGames: { deleted1: "2026-12-14T12:30:00.000Z" }
+  deletedGames: { deleted1: "2026-12-14T12:30:00.000Z" },
+  atletas: { "999999": { cipa:"999999", nomeCompleto:"Mafalda Torres Mota", nomeCurto:"Mafalda Mota",
+    dataNascimento:"2001-01-29", updatedAt:"2026-12-14T12:00:00.000Z",
+    inscricoes:[{epoca:"2026-27",escalao:"Sénior Feminino",equipa:"Lusitano FC",
+      campeonato:"PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2",jornada:"J07",numero:11}] } }
 };
 const dom = new JSDOM(html, {
   url: "https://andrebitz.github.io/handball_muse/app/index.html",
@@ -37,8 +43,8 @@ const dom = new JSDOM(html, {
     window.localStorage.setItem("muse_andebol_drive_v1", JSON.stringify({
       clientId: "123456789-abc123.apps.googleusercontent.com",
       apiKey: "AIzaTeste12345678901234567890",
-      folderId: "1VRbJQdQqAeK5qTX-OCmB2WTNXtJkdqA7",
-      folderName: "handballmuse/jogos", folderChosen: true, database: true
+      folderId: "18hMjcpaMXkJ3BgdiW5DqTj-K7c5Po1-H",
+      folderName: "handballmuse", folderChosen: true, database: true
     }));
   }
 });
@@ -58,6 +64,8 @@ w.fetch = async (url, options = {}) => {
     data = q.includes("handball_muse_base_dados.json")
       ? { files: [{ id: "db1", name: "handball_muse_base_dados.json" }] }
       : { files: [] };
+  } else if (u.includes("/drive/v3/files?fields=")) {
+    const meta = JSON.parse(body); data = { id: "folder-" + meta.name, name: meta.name, mimeType: meta.mimeType };
   } else if (u.includes("/drive/v3/files/db1?alt=media")) {
     data = remoteDb;
   } else {
@@ -78,14 +86,18 @@ w.fetch = async (url, options = {}) => {
     ["jogo apagado não regressa", !saved.games.some(g => g.id === "deleted1") && !!saved.deletedGames.deleted1],
     ["base de dados gravada na Drive com revisão seguinte", !!dbUpload && dbUpload.body.includes('"revision": 8') && dbUpload.body.includes("remote1")],
     ["sincronização deixa de estar pendente", saved.pendingDriveSync === false],
-    ["estado mostra base sincronizada", d.getElementById("driveStatus").textContent.includes("Base de dados sincronizada")]
+    ["estado mostra base sincronizada", d.getElementById("driveStatus").textContent.includes("Base de dados sincronizada")],
+    ["CIPA ligado ao plantel sem aparecer no ecrã", JSON.stringify(saved).includes("999999") && !d.body.textContent.includes("999999")],
+    ["data de nascimento oculta no ecrã", !d.body.textContent.includes("2001-01-29")],
+    ["classificação época/escalão/equipa/campeonato visível", d.getElementById("gameInfo").textContent.includes("2026-27 · Sénior Feminino · Lusitano FC · PO10")]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   await new Promise(r => setTimeout(r, 200));
   const uploads = calls.filter(c => c.url.includes("/upload/drive/v3/files"));
   checks.push(
-    ["CSV do jogo guardado", uploads.some(c => c.body.includes(".csv"))],
-    ["JSON do jogo guardado", uploads.some(c => c.body.includes("muse_andebol_") && c.body.includes(".json"))],
+    ["eventos.csv guardado na pasta do jogo", uploads.some(c => c.body.includes("eventos.csv"))],
+    ["jogo.json guardado na pasta do jogo", uploads.some(c => c.body.includes("jogo.json"))],
+    ["estrutura de pastas criada", calls.some(c => c.body.includes("2026-27")) && calls.some(c => c.body.includes("Sénior Feminino")) && calls.some(c => c.body.includes("Jogos"))],
     ["sem erros JS", errors.length === 0]
   );
   let fail = 0;

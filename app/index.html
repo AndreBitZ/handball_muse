@@ -181,7 +181,7 @@
 
   <section class="card" id="driveCard">
     <details id="driveDetails">
-      <summary>Google Drive — base de dados handballmuse/jogos</summary>
+      <summary>Google Drive — base de dados handballmuse</summary>
       <p class="hint" id="driveStatus">A verificar ligação…</p>
       <p class="hint">Configuração única neste aparelho. O Client ID e a API key ficam guardados só aqui; a palavra-passe Google nunca entra na app.</p>
       <p class="hint">Google OAuth Client ID</p>
@@ -194,26 +194,44 @@
       </p>
       <p><label style="font-weight:800"><input type="checkbox" id="driveDatabase" style="width:auto"> Drive como base de dados (sincronização automática)</label></p>
       <p class="row">
-        <button id="driveFolderBtn">Escolher pasta jogos</button>
+        <button id="driveFolderBtn">Escolher pasta handballmuse</button>
         <button id="driveSyncBtn" class="primary">Sincronizar agora</button>
       </p>
       <p class="row">
         <button id="driveUploadBtn">Guardar CSV + JSON do jogo</button>
       </p>
-      <p class="hint">Base de dados: <b>handball_muse_base_dados.json</b> em <b>handballmuse/jogos</b>, com todos os jogos. O aparelho guarda uma cópia local para registar offline; quando há rede e conta Google ligada, as alterações sincronizam automaticamente. CSV + JSON por jogo continuam como ficheiros de análise.</p>
+      <p class="hint">Estrutura: <b>handballmuse / época / escalão / equipa / campeonato / Jogos / jogo</b>. A base central fica em <b>00 - Base de Dados</b>. CIPA, nome completo e data de nascimento ficam só na base privada; na app vês número, primeiro e último nome.</p>
     </details>
   </section>
 
   <section class="card">
     <details>
       <summary>Plantéis e adversário (editar antes do jogo)</summary>
-      <p class="hint">A tua equipa neste jogo (escalão)</p>
+      <p class="hint">Classificação na Drive — época · escalão · equipa · campeonato · jogo</p>
+      <div class="row">
+        <input id="season" placeholder="Época: 2026-27" style="flex:1">
+        <select id="escalao" style="flex:1">
+          <option>Sénior Feminino</option><option>Sub18 Feminino</option><option>Sub16 Feminino</option>
+          <option>Sénior Masculino</option><option>Sub18 Masculino</option><option>Sub16 Masculino</option>
+        </select>
+      </div>
+      <div class="row" style="margin-top:6px">
+        <input id="teamName" placeholder="Equipa: Lusitano FC" style="flex:1">
+        <input id="jornada" placeholder="Jornada: J07" style="flex:1">
+      </div>
+      <p class="hint">Campeonato</p>
+      <input id="competition" placeholder="PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2">
+      <div class="row" style="margin-top:6px">
+        <input id="gameDate" type="date" style="flex:1">
+        <input id="fpaGame" placeholder="Jogo FPA: 1188 / 328869" style="flex:1">
+      </div>
+      <p class="hint">Nome curto da tua equipa na app</p>
       <input id="homeName" placeholder="Ex.: Lusitano Sub18">
       <p class="hint">Nome do adversário</p>
       <input id="oppName" placeholder="Ex.: ACD Monte">
-      <p class="hint">Plantel da tua equipa — uma jogadora por linha: número nome</p>
+      <p class="hint">Plantel da tua equipa — na app só número, primeiro e último nome. Importação FPA opcional por linha: número nome | CIPA | nome completo | AAAA-MM-DD</p>
       <textarea id="rosterLus" rows="10"></textarea>
-      <p class="hint">Plantel adversário — uma jogadora por linha: número nome</p>
+      <p class="hint">Plantel adversário — mesmo formato; CIPA/nascimento ficam ocultos na app</p>
       <textarea id="rosterAdv" rows="10"></textarea>
       <p><button id="saveRosters" class="primary">Guardar plantéis</button>
          <button id="importBtn">Importar JSON</button>
@@ -222,13 +240,13 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.9 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
 const DEFAULT_ROSTERS = {
-  Lusitano: [[1,"Gabriella"],[5,"Catarina Pascoa"],[6,"Maria Beatriz"],[11,"Mafalda Mota"],[12,"Ana Leonor"],[14,"Lara Santos"],[17,"Leonor Basilio"],[22,"Margarida Teixeira"],[27,"Lara Capela"],[29,"Julia Felisberto"],[31,"Sara Gomes"],[32,"Beatriz Neves"],[34,"Joana Francisco"],[83,"Carlota Goncalves"],[84,"Camila Coelho"],[99,"Matilde Dias"]],
-  "Adversário": [[1,"Joana Tavares"],[5,"Beatriz Valente"],[7,"Ines Tavares"],[10,"Ana Afonso"],[12,"Mafalda Fonte"],[13,"Joana Soares"],[18,"Mariana Oliveira"],[20,"Alice Oliveira"],[24,"Ana Pinho"],[29,"Luna Couras"],[33,"Barbara Almeida"],[72,"Ana Rocha"],[77,"Maria Tavares"]]
+  Lusitano: [[1,"Gabriella Almeida"],[5,"Catarina Pascoa"],[6,"Maria Leao"],[11,"Mafalda Mota"],[12,"Ana Baptista"],[14,"Lara Santos"],[17,"Leonor Basilio"],[22,"Margarida Teixeira"],[27,"Lara Capela"],[29,"Julia Felisberto"],[31,"Sara Gomes"],[32,"Beatriz Neves"],[34,"Joana Francisco"],[83,"Carlota Goncalves"],[84,"Camila Coelho"],[99,"Matilde Dias"]],
+  "Adversário": [[1,"Joana Tavares"],[5,"Beatriz Valente"],[7,"Ines Tavares"],[10,"Ana Vaz"],[12,"Mafalda Fonte"],[13,"Joana Soares"],[18,"Mariana Oliveira"],[20,"Alice Oliveira"],[24,"Ana Pinho"],[29,"Luna Couras"],[33,"Barbara Almeida"],[72,"Ana Rocha"],[77,"Maria Tavares"]]
 };
 const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","7m","Exclusão 2'","Time-out","Desqualificação"];
 const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -250,10 +268,28 @@ const ZONES = [
 const SPECIAL = ["CA 1ª","CA 2ª","CA 3ª","7m","BA"];
 const SISTEMAS = ["6-0","5-1","3-2-1","4-2","Individual","Outra"];
 
+const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
+  const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
+const COMPETITIONS = {
+  "Sénior Feminino":"PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2",
+  "Sub18 Feminino":"PO12 - Campeonato Nacional Sub18 Feminino - Zona 2"
+};
+function classifyGame(g){
+  const sub18 = /sub18/i.test((g.homeName||"")+" "+(g.name||""));
+  g.season = g.season || seasonOf(g.date);
+  g.escalao = g.escalao || (sub18 ? "Sub18 Feminino" : "Sénior Feminino");
+  g.teamName = g.teamName || "Lusitano FC";
+  g.competition = g.competition || COMPETITIONS[g.escalao] || "Campeonato";
+  g.jornada = g.jornada || ((g.name||"").match(/\bJ\d+\b/i)||[""])[0].toUpperCase();
+  g.fpaGame = g.fpaGame || "";
+  return g;
+}
 function newGame(name){
   const now = new Date().toISOString();
   return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:name||"Jogo sem nome", date:now.slice(0,10), createdAt:now, updatedAt:now,
-    oppName:"Adversário", rosters:JSON.parse(JSON.stringify(DEFAULT_ROSTERS)),
+    homeName:"Lusitano", oppName:"Adversário", season:seasonOf(now.slice(0,10)),
+    escalao:"Sénior Feminino", teamName:"Lusitano FC", competition:COMPETITIONS["Sénior Feminino"],
+    jornada:"", fpaGame:"", rosters:JSON.parse(JSON.stringify(DEFAULT_ROSTERS)),
     events:[], team:"Lusitano", player:null, situacao:"Igualdade", situacaoManual:false,
     gr:null, grAdv:null, clockStart:null, clockElapsed:0, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
@@ -265,7 +301,8 @@ if(!store || !store.games || !store.games.length){
 if(!store.deletedGames) store.deletedGames = {};
 if(store.pendingDriveSync===undefined) store.pendingDriveSync = true;
 if(!store.deviceId) store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
-store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; });
+if(!store.atletas) store.atletas = {};
+store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; classifyGame(g); });
 let game = store.games.find(g => g.id===store.current) || store.games[0];
 let applyingRemote = false, localChangeCounter = 0;
 let pendingResult = null, wakeLock = null, wizard = null;
@@ -340,6 +377,7 @@ function addEvent(tipo, zona){
   if(!game.player && pendingResult!=="Time-out"){ alert("Escolhe primeiro a jogadora."); return; }
   game.events.push({t:Math.round(clockSec()), equipa:game.team,
     numero:game.player?game.player[0]:null, jogadora:game.player?semAcentos(game.player[1]):null,
+    cipa:game.player&&game.player[2]?String(game.player[2]):null,
     resultado:pendingResult, tipo:tipo||null, zona:zona||null,
     situacao:(tipo==="7m" ? "Superioridade" : game.situacao), gr:game.gr, grAdv:game.grAdv, parte:game.part,
     sistemaDefensivo: game.team==="Lusitano" ? game.defAdv : game.defLus,
@@ -362,11 +400,15 @@ function renderGames(){
     (game.clockElapsed>0 ? "Retomar" : (game.part===2 ? "Iniciar 2.ª parte" : "Iniciar"));
   $("gameSel").innerHTML = store.games.map(g =>
     `<option value="${g.id}" ${g.id===game.id?"selected":""}>${g.date} · ${g.name}</option>`).join("");
-  $("gameInfo").textContent = `${game.name} · ${game.events.length} eventos registados · guardado neste aparelho`;
+  classifyGame(game);
+  $("gameInfo").textContent = `${game.season} · ${game.escalao} · ${game.teamName} · ${game.competition}${game.jornada?" · "+game.jornada:""} · ${game.events.length} eventos`;
   $("preGame").innerHTML = game.events.length ? "" :
     `<p class="hint"><b>Antes do apito:</b> 1) confirmar plantéis e números do ${oppLabel()} no boletim, ` +
     `2) escolher as GR em campo das duas equipas, 3) confirmar os sistemas defensivos das duas equipas, ` +
     `4) iPad carregado e app aberta, 5) carregar <b>Iniciar</b> no apito inicial.</p>`;
+  $("season").value = game.season; $("escalao").value = game.escalao;
+  $("teamName").value = game.teamName; $("competition").value = game.competition;
+  $("jornada").value = game.jornada; $("gameDate").value = game.date; $("fpaGame").value = game.fpaGame;
   $("oppName").value = game.oppName;
   $("homeName").value = game.homeName || "Lusitano";
   $("rosterLus").value = game.rosters.Lusitano.map(p=>p[0]+" "+p[1]).join("\n");
@@ -841,15 +883,18 @@ $("endBtn").onclick = () => {
   game.clockElapsed = partSec(); game.clockStart = null; game.finished = true;
   setWakeLock(false); save(); render();
   const L=teamStats("Lusitano"), A=teamStats("Adversário");
-  alert(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nCarrega Sincronizar Drive no topo da app para enviar o CSV e o JSON para handballmuse/jogos. Não apagues o jogo até a exportação estar confirmada.`); };
+  alert(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nCarrega Sincronizar Drive no topo da app para sincronizar a base de dados e guardar o jogo na pasta da época/escalão/equipa/campeonato. Não apagues o jogo até a exportação estar confirmada.`); };
 $("undoBtn").onclick = () => { game.events.pop(); save(); render(); };
 $("lastUndo").onclick = () => { game.events.pop(); $("lastEvent").style.display="none"; save(); render(); };
 $("gameSel").onchange = e => { store.current = e.target.value;
   game = store.games.find(g=>g.id===store.current); pendingResult=null; save(); render(); };
 $("prepareTodayBtn").onclick = () => {
   let g = store.games.find(x => x.name==="Lusitano x ACD Monte — J7" && !x.events.length);
-  if(!g){ g = newGame("Lusitano x ACD Monte — J7"); g.oppName="ACD Monte"; g.date="2026-12-12";
-    store.games.push(g); }
+  const isNew = !g;
+  if(!g){ g = newGame("Lusitano x ACD Monte — J7"); g.oppName="ACD Monte"; g.date="2026-12-12"; }
+  Object.assign(g,{season:"2026-27",escalao:"Sénior Feminino",teamName:"Lusitano FC",
+    competition:COMPETITIONS["Sénior Feminino"],jornada:"J07",fpaGame:"1188 / 328869"});
+  if(isNew) store.games.push(g);
   game = g; store.current = g.id;
   game.part=1; game.clockStart=null; game.clockElapsed=0; game.courtFlip=false;
   game.team="Lusitano"; game.player=null; game.situacao="Igualdade"; game.situacaoManual=false;
@@ -857,12 +902,12 @@ $("prepareTodayBtn").onclick = () => {
   alert("Jogo de hoje preparado: Lusitano x ACD Monte, plantéis carregados, relógio a zero.\n\nFalta só: confirmar a guarda-redes em campo, os sistemas defensivos e carregar Iniciar no apito inicial."); };
 $("prepareSub18Btn").onclick = () => {
   // Plantéis oficiais do boletim FPA, jogo n.º 995 (13 dez 2026), nomes sem acentos.
-  const SUB18_LUSITANO = [[2,"Leonor Pereira"],[6,"Maria Leao"],[7,"Margarida Branco"],[11,"Beatriz Costa"],[14,"Lara Santos"],[18,"Gabriela Valente"],[20,"Carolina Carvalho"],[35,"Matilde Silva"],[53,"Carlota Goncalves"],[63,"Etianny Correia"],[88,"Lia Veiros"]];
+  const SUB18_LUSITANO = [[28,"Leonor Pereira"],[6,"Maria Leao"],[7,"Margarida Branco"],[11,"Beatriz Costa"],[14,"Lara Santos"],[18,"Gabriela Valente"],[20,"Carolina Carvalho"],[35,"Matilde Silva"],[53,"Carlota Goncalves"],[63,"Etianny Correia"],[88,"Lia Veiros"]];
   const SUB18_MONTE = [[1,"Joana Tavares"],[3,"Alexandra Almeida"],[4,"Matilde Freitas"],[10,"Clara Ferreira"],[15,"Helena Arrojado"],[17,"Maria Cardoso"],[20,"Denise Matos"],[24,"Ana Pinho"],[77,"Maria Tavares"],[97,"Juliana Santos"],[99,"Ana Rocha"]];
   const today = new Date().toISOString().slice(0,10);
   let g = store.games.find(x => x.homeName==="Lusitano Sub18" && x.date===today && !x.events.length);
   if(!g){ g = newGame("ACD Monte x Lusitano Sub18 — J9");
-    g.homeName="Lusitano Sub18"; g.oppName="ACD Monte"; g.date=today;
+    g.homeName="Lusitano Sub18"; g.oppName="ACD Monte"; g.date="2026-12-13";
     g.rosters.Lusitano=[]; g.rosters["Adversário"]=[];
     store.games.push(g); }
   // Jogo novo ou já criado vazio: preencher só plantéis vazios, nunca sobrescrever
@@ -873,6 +918,8 @@ $("prepareSub18Btn").onclick = () => {
   if(!g.rosters["Adversário"] || !g.rosters["Adversário"].length)
     g.rosters["Adversário"] = JSON.parse(JSON.stringify(SUB18_MONTE));
   if(!g.oppName || g.oppName==="Adversário") g.oppName="ACD Monte";
+  Object.assign(g,{season:"2026-27",escalao:"Sub18 Feminino",teamName:"Lusitano FC",
+    competition:COMPETITIONS["Sub18 Feminino"],jornada:"J09",fpaGame:"995 / 324884",date:"2026-12-13"});
   game = g; store.current = g.id;
   game.part=1; game.clockStart=null; game.clockElapsed=0; game.courtFlip=false; game.finished=false;
   game.team="Lusitano"; game.player=null; game.situacao="Igualdade"; game.situacaoManual=false;
@@ -889,21 +936,44 @@ $("deleteGameBtn").onclick = () => {
   if(!store.games.length) store.games.push(newGame("Jogo sem nome"));
   game = store.games[0]; store.current = game.id; pendingResult=null; save(); render(); };
 $("saveRosters").onclick = () => {
-  const parse = txt => txt.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
-    const m = l.match(/^(\d+)\s+(.+)$/); return m ? [+m[1], semAcentos(m[2])] : null; }).filter(Boolean);
+  const shortName = full => { const w=semAcentos(full).split(/\s+/).filter(Boolean);
+    return w.length>1 ? w[0]+" "+w[w.length-1] : (w[0]||""); };
+  const parse = (txt, oldRoster, teamLabel) => txt.split("\n").map(l=>l.trim()).filter(Boolean).map(l=>{
+    const parts = l.split("|").map(x=>x.trim());
+    const m = parts[0].match(/^(\d+)\s+(.+)$/); if(!m) return null;
+    const numero=+m[1], nomeCurto=shortName(m[2]);
+    const old=(oldRoster||[]).find(p=>p[0]===numero);
+    const cipa=(parts[1]||(old&&old[2])||"").replace(/\D/g,"");
+    const nomeCompleto=parts[2]||"";
+    const dataNascimento=/^\d{4}-\d{2}-\d{2}$/.test(parts[3]||"")?parts[3]:"";
+    if(cipa){
+      const prev=store.atletas[cipa]||{};
+      store.atletas[cipa]=Object.assign({},prev,{cipa,
+        nomeCompleto:nomeCompleto||prev.nomeCompleto||"",
+        nomeCurto, dataNascimento:dataNascimento||prev.dataNascimento||"",
+        updatedAt:new Date().toISOString()});
+    }
+    return cipa ? [numero,nomeCurto,cipa] : [numero,nomeCurto];
+  }).filter(Boolean);
+  game.season=$("season").value.trim()||seasonOf(game.date);
+  game.escalao=$("escalao").value; game.teamName=$("teamName").value.trim()||"Lusitano FC";
+  game.competition=$("competition").value.trim()||COMPETITIONS[game.escalao]||"Campeonato";
+  game.jornada=$("jornada").value.trim().toUpperCase(); game.date=$("gameDate").value||game.date;
+  game.fpaGame=$("fpaGame").value.trim();
   game.oppName = $("oppName").value.trim() || "Adversário";
   game.homeName = semAcentos($("homeName").value.trim()) || "Lusitano";
-  const lus = parse($("rosterLus").value), adv = parse($("rosterAdv").value);
+  const lus = parse($("rosterLus").value,game.rosters.Lusitano,game.teamName);
+  const adv = parse($("rosterAdv").value,game.rosters["Adversário"],game.oppName);
   if(lus.length) game.rosters.Lusitano = lus;
   if(adv.length) game.rosters["Adversário"] = adv;
-  game.player = null; save(); render(); alert("Plantéis guardados."); };
+  game.player = null; save(); render(); alert("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
 function download(name, content, type){
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([content],{type})); a.download = name; a.click(); }
 const gameFileBase = () => "muse_andebol_"+game.date+"_"+semAcentos(game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 function csvContent(){
-  const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,situacao,sistema_defensivo,gr_lusitano,gr_adversario,xg\n";
-  const body = game.events.map(e => [e.t,Math.floor(e.t/60),e.parte??"",e.equipa,e.numero??"",e.jogadora??"",
+  const head = "segundos,minuto,parte,equipa,numero,cipa,jogadora,resultado,tipo,zona,situacao,sistema_defensivo,gr_lusitano,gr_adversario,xg\n";
+  const body = game.events.map(e => [e.t,Math.floor(e.t/60),e.parte??"",e.equipa,e.numero??"",e.cipa??"",e.jogadora??"",
     e.resultado,e.tipo??"",e.zona??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",xgOf(e)??""].join(",")).join("\n");
   return head+body;
 }
@@ -912,7 +982,7 @@ $("exportBtn").onclick = () => download(gameFileBase()+".csv", csvContent(), "te
 $("jsonBtn").onclick = () => download(gameFileBase()+".json", jsonContent(), "application/json");
 
 // Google Drive: OAuth no browser (drive.file), sem segredos na app publicada.
-// A pasta existente handballmuse/jogos é autorizada uma vez no Google Picker.
+// A pasta raiz handballmuse é autorizada uma vez no Google Picker; a app cria a estrutura.
 const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 const DRIVE_PARENT_ID = "18hMjcpaMXkJ3BgdiW5DqTj-K7c5Po1-H"; // handballmuse
 const DRIVE_FOLDER_ID = "1VRbJQdQqAeK5qTX-OCmB2WTNXtJkdqA7"; // handballmuse/jogos
@@ -922,6 +992,8 @@ let driveToken = null, driveTokenExpiry = 0;
 const DRIVE_DATABASE_NAME = "handball_muse_base_dados.json";
 let driveSyncPromise = null, driveSyncTimer = null;
 if(driveConfig.database===undefined) driveConfig.database = true;
+if(driveConfig.folderId && driveConfig.folderId !== DRIVE_PARENT_ID) driveConfig.folderChosen = false;
+if(!driveConfig.folderIds) driveConfig.folderIds = {};
 const driveStatus = msg => { $("driveStatus").textContent = msg; };
 function saveDriveConfig(){
   localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(driveConfig));
@@ -933,11 +1005,11 @@ function renderDrive(){
   if(!driveConfig.clientId || !driveConfig.apiKey)
     driveStatus("Base de dados Drive por ligar: falta a configuração única do Google, Client ID e API key. Os jogos estão guardados neste aparelho.");
   else if(!driveConfig.folderChosen)
-    driveStatus("Configuração guardada. Falta ligar a conta Google e escolher a pasta jogos dentro de handballmuse.");
+    driveStatus("Configuração guardada. Falta ligar a conta Google e escolher a pasta raiz handballmuse.");
   else if(store.pendingDriveSync)
-    driveStatus("Base de dados: handballmuse/jogos/"+DRIVE_DATABASE_NAME+". Há alterações neste aparelho por sincronizar"+(driveConfig.lastSync ? " (última sincronização: "+driveConfig.lastSync+")" : "")+".");
+    driveStatus("Base de dados: handballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+". Há alterações neste aparelho por sincronizar"+(driveConfig.lastSync ? " (última sincronização: "+driveConfig.lastSync+")" : "")+".");
   else
-    driveStatus("Base de dados sincronizada com handballmuse/jogos/"+DRIVE_DATABASE_NAME+(driveConfig.lastSync ? ". Última sincronização: "+driveConfig.lastSync+"." : "."));
+    driveStatus("Base de dados sincronizada com handballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+(driveConfig.lastSync ? ". Última sincronização: "+driveConfig.lastSync+"." : "."));
 }
 function readDriveConfigFromInputs(){
   driveConfig.clientId = $("driveClientId").value.trim();
@@ -983,10 +1055,10 @@ async function chooseDriveFolder(){
     .setIncludeFolders(true)
     .setSelectFolderEnabled(true)
     .setMimeTypes("application/vnd.google-apps.folder")
-    .setParent(DRIVE_PARENT_ID);
+    .setQuery("handballmuse");
   const appId = driveConfig.clientId.split("-")[0];
   const picker = new google.picker.PickerBuilder()
-    .setTitle("Escolhe a pasta jogos dentro de handballmuse")
+    .setTitle("Escolhe a pasta raiz handballmuse")
     .setAppId(appId)
     .setDeveloperKey(driveConfig.apiKey)
     .setOAuthToken(token)
@@ -995,17 +1067,17 @@ async function chooseDriveFolder(){
       if(data.action !== google.picker.Action.PICKED) return;
       const doc = data.docs && data.docs[0];
       if(!doc) return;
-      if(doc.id !== DRIVE_FOLDER_ID){
-        driveStatus("Escolheste outra pasta ("+(doc.name || "sem nome")+"). Volta a escolher jogos dentro de handballmuse.");
-        alert("Essa não é a pasta jogos de handballmuse. Escolhe a pasta jogos.");
+      if(doc.id !== DRIVE_PARENT_ID){
+        driveStatus("Escolheste outra pasta ("+(doc.name || "sem nome")+"). Volta a escolher a pasta raiz handballmuse.");
+        alert("Essa não é a pasta raiz handballmuse.");
         return;
       }
       driveConfig.folderId = doc.id;
-      driveConfig.folderName = "handballmuse/jogos";
+      driveConfig.folderName = "handballmuse";
       driveConfig.folderChosen = true;
       driveConfig.database = true;
       saveDriveConfig(); renderDrive();
-      alert("Pasta handballmuse/jogos ligada. A sincronizar a base de dados…");
+      alert("Pasta handballmuse ligada. A criar a estrutura e sincronizar a base de dados…");
       driveAction(() => syncDriveDatabase(true))();
     })
     .build();
@@ -1025,15 +1097,43 @@ async function driveFetch(url, options){
   }
   return data;
 }
-async function findDriveFile(name){
-  const folderId = driveConfig.folderId || DRIVE_FOLDER_ID;
+async function findDriveChild(name,parentId,mimeType){
+  const q = "name = '"+name.replace(/'/g,"\\'")+"' and '"+parentId+"' in parents and trashed = false"+
+    (mimeType ? " and mimeType = '"+mimeType+"'" : "");
+  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,mimeType,webViewLink,modifiedTime)&pageSize=10");
+  return found.files && found.files[0];
+}
+async function ensureDrivePath(parts){
+  let parentId = driveConfig.folderId || DRIVE_PARENT_ID;
+  const walked=[];
+  for(const name of parts){
+    walked.push(name);
+    const key=walked.join("/");
+    let folder = driveConfig.folderIds[key] ? {id:driveConfig.folderIds[key],name} : null;
+    if(!folder) folder = await findDriveChild(name,parentId,"application/vnd.google-apps.folder");
+    if(!folder){
+      folder = await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink",{
+        method:"POST",headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parentId]})
+      });
+    }
+    driveConfig.folderIds[key]=folder.id;
+    parentId=folder.id;
+  }
+  saveDriveConfig();
+  return parentId;
+}
+const driveGamePath = g => { classifyGame(g); return [g.season,g.escalao,g.teamName,g.competition,"Jogos",
+  g.date+" - "+(g.jornada||"Jogo")+" - "+g.name.replace(/\s+—\s+J\d+$/,"")]; };
+async function findDriveFile(name,folderId){
+  folderId = folderId || driveConfig.folderId || DRIVE_PARENT_ID;
   const q = "name = '"+name.replace(/'/g,"\\'")+"' and '"+folderId+"' in parents and trashed = false";
   const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime)&pageSize=10");
   return found.files && found.files[0];
 }
-async function uploadDriveFile(name, content, mimeType, existingFile){
-  const folderId = driveConfig.folderId || DRIVE_FOLDER_ID;
-  const existing = existingFile === undefined ? await findDriveFile(name) : existingFile;
+async function uploadDriveFile(name, content, mimeType, existingFile, folderId){
+  folderId = folderId || driveConfig.folderId || DRIVE_PARENT_ID;
+  const existing = existingFile === undefined ? await findDriveFile(name,folderId) : existingFile;
   const boundary = "muse_andebol_"+Date.now().toString(36);
   const metadata = existing ? {name} : {name, parents:[folderId]};
   const body = "--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+
@@ -1049,6 +1149,23 @@ async function uploadDriveFile(name, content, mimeType, existingFile){
   });
 }
 
+function linkAthletesToRosters(){
+  const atletas=Object.values(store.atletas||{});
+  if(!atletas.length) return;
+  store.games.forEach(g=>{
+    classifyGame(g);
+    [["Lusitano",g.teamName],["Adversário",g.oppName]].forEach(([key,team])=>{
+      if(!g.rosters || !Array.isArray(g.rosters[key])) return;
+      g.rosters[key]=g.rosters[key].map(p=>{
+        const numero=p[0];
+        const found=atletas.find(a=>(a.inscricoes||[]).some(i=>
+          i.epoca===g.season && i.escalao===g.escalao && i.equipa===team && i.numero===numero &&
+          (!g.jornada || i.jornada===g.jornada)));
+        return found ? [numero,found.nomeCurto,found.cipa] : p;
+      });
+    });
+  });
+}
 function mergeDriveDatabase(remote){
   if(!remote || remote.schema !== "handball_muse_database" || !Array.isArray(remote.games))
     throw new Error("O ficheiro de base de dados na Drive não tem formato reconhecido. Nada foi apagado.");
@@ -1075,23 +1192,36 @@ function mergeDriveDatabase(remote){
   }
   const currentId = games.some(g => g.id === store.current) ? store.current :
     (games.some(g => g.id === remote.current) ? remote.current : games[0].id);
+  const atletas=Object.assign({},store.atletas||{});
+  Object.entries(remote.atletas||{}).forEach(([cipa,a])=>{
+    if(!atletas[cipa] || (a.updatedAt||"")>=(atletas[cipa].updatedAt||"")) atletas[cipa]=a;
+  });
+  games.forEach(classifyGame);
   applyingRemote = true;
+  store.atletas = atletas;
   store.games = games;
   store.deletedGames = deleted;
   store.current = currentId;
+  linkAthletesToRosters();
   game = games.find(g => g.id === currentId) || games[0];
   save();
   applyingRemote = false;
   render();
 }
 function driveDatabasePayload(revision){
+  store.games.forEach(classifyGame);
+  const uniq = key => [...new Set(store.games.map(g=>g[key]).filter(Boolean))].sort();
   return JSON.stringify({
     schema: "handball_muse_database",
-    version: 1,
+    version: 2,
+    estrutura: "handballmuse/epoca/escalao/equipa/campeonato/Jogos/jogo",
+    epocas: uniq("season"), escaloes: uniq("escalao"), equipas: uniq("teamName"),
+    campeonatos: uniq("competition"),
     revision,
     updatedAt: new Date().toISOString(),
     deviceId: store.deviceId,
     current: store.current,
+    atletas: store.atletas || {},
     games: store.games,
     deletedGames: store.deletedGames || {}
   }, null, 2);
@@ -1106,8 +1236,10 @@ async function syncDriveDatabase(manual){
   }
   if(driveSyncPromise) return driveSyncPromise;
   driveSyncPromise = (async () => {
-    driveStatus("A sincronizar a base de dados com handballmuse/jogos…");
-    const existing = await findDriveFile(DRIVE_DATABASE_NAME);
+    driveStatus("A sincronizar a base de dados com handballmuse/00 - Base de Dados…");
+    const databaseFolderId = await ensureDrivePath(["00 - Base de Dados"]);
+    let existing = await findDriveFile(DRIVE_DATABASE_NAME,databaseFolderId);
+    if(!existing) existing = await findDriveFile(DRIVE_DATABASE_NAME,DRIVE_FOLDER_ID);
     let revision = 1;
     if(existing){
       const remote = await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existing.id)+"?alt=media");
@@ -1116,13 +1248,13 @@ async function syncDriveDatabase(manual){
     }
     const snapshotCounter = localChangeCounter;
     const payload = driveDatabasePayload(revision);
-    const saved = await uploadDriveFile(DRIVE_DATABASE_NAME, payload, "application/json", existing || null);
+    const saved = await uploadDriveFile(DRIVE_DATABASE_NAME, payload, "application/json", existing || null, databaseFolderId);
     driveConfig.databaseFileId = saved.id;
     driveConfig.lastSync = new Date().toLocaleString("pt-PT");
     if(localChangeCounter === snapshotCounter) store.pendingDriveSync = false;
     applyingRemote = true; save(); applyingRemote = false;
     saveDriveConfig(); renderDrive();
-    if(manual) alert("Base de dados sincronizada com a Drive:\nhandballmuse/jogos/"+DRIVE_DATABASE_NAME+"\n\n"+store.games.length+" jogo(s) na base de dados.");
+    if(manual) alert("Base de dados sincronizada com a Drive:\nhandballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+"\n\n"+store.games.length+" jogo(s) na base de dados.");
     return saved;
   })();
   try { return await driveSyncPromise; }
@@ -1148,18 +1280,19 @@ async function uploadGameToDrive(){
   if(!driveConfig.folderChosen){
     $("driveDetails").open = true;
     await chooseDriveFolder();
-    driveStatus("Pasta escolhida. Carrega outra vez em Guardar CSV + JSON na Drive para enviar este jogo.");
+    driveStatus("Pasta escolhida. Carrega outra vez para guardar este jogo na estrutura.");
     return;
   }
   await syncDriveDatabase(false);
-  driveStatus("A enviar CSV + JSON do jogo para handballmuse/jogos…");
-  const base = gameFileBase();
-  const csv = await uploadDriveFile(base+".csv", csvContent(), "text/csv");
-  const json = await uploadDriveFile(base+".json", jsonContent(), "application/json");
+  const path = driveGamePath(game);
+  driveStatus("A guardar o jogo em handballmuse/"+path.join("/")+"…");
+  const folderId = await ensureDrivePath(path);
+  const csv = await uploadDriveFile("eventos.csv", csvContent(), "text/csv", undefined, folderId);
+  const json = await uploadDriveFile("jogo.json", jsonContent(), "application/json", undefined, folderId);
   driveConfig.lastUpload = new Date().toLocaleString("pt-PT");
   saveDriveConfig(); renderDrive();
   game.driveSavedAt = new Date().toISOString(); save();
-  alert("Base de dados sincronizada e jogo guardado na Drive, em handballmuse/jogos:\n\n"+DRIVE_DATABASE_NAME+"\n"+csv.name+"\n"+json.name);
+  alert("Base de dados sincronizada.\n\nJogo guardado em:\nhandballmuse/"+path.join("/")+"\n\n"+csv.name+"\n"+json.name);
 }
 const driveAction = fn => async () => {
   try { await fn(); }
@@ -1178,8 +1311,8 @@ $("driveConnectBtn").onclick = driveAction(async () => {
   if(driveConfig.folderChosen){
     await syncDriveDatabase(true);
   } else {
-    driveStatus("Conta Google ligada nesta sessão. Agora escolhe a pasta jogos.");
-    alert("Conta Google ligada. Agora carrega Escolher pasta jogos.");
+    driveStatus("Conta Google ligada nesta sessão. Agora escolhe a pasta raiz handballmuse.");
+    alert("Conta Google ligada. Agora carrega Escolher pasta handballmuse.");
   }
 });
 $("driveDatabase").onchange = driveAction(async () => {
