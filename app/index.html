@@ -81,6 +81,17 @@
   .alert{border-radius:10px;padding:10px 12px;font-weight:700;margin:0 0 8px}
   .alert.red{background:#fee2e2;color:#991b1b}
   .alert.amber{background:#fef3c7;color:#92400e}
+  #tabNav{display:flex;gap:6px;padding:8px 12px;background:var(--card);border-bottom:1px solid var(--border);
+    position:sticky;top:0;z-index:6;overflow-x:auto}
+  .tabBtn{flex:1;min-width:104px;font-weight:800;padding:14px 8px}
+  .tabBtn.sel{background:var(--lus);color:#fff;border-color:var(--lus)}
+  .tabBtn:disabled{opacity:.38;cursor:not-allowed}
+  .tabPanel{padding:12px;display:grid;gap:12px;max-width:1400px;margin:0 auto}
+  .tabPanel[hidden],main[hidden]{display:none!important}
+  .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+  .tableWrap{overflow-x:auto}
+  .gameRow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
+  #liveLockBar{display:none;background:var(--accent);color:#111;font-weight:800;padding:10px 14px;text-align:center}
   @media (prefers-color-scheme:dark){.alert.red{background:#450a0a;color:#fca5a5}
     .alert.amber{background:#451a03;color:#fcd34d}}
 </style>
@@ -101,7 +112,19 @@
   <span class="chip" id="xgChip">xG 0 – 0</span>
   <span id="savedAt"></span>
 </header>
-<main>
+<nav id="tabNav" aria-label="Áreas da app">
+  <button class="tabBtn" data-tab="criar">Criar jogo</button>
+  <button class="tabBtn" data-tab="live">Ao vivo</button>
+  <button class="tabBtn" data-tab="jogos">Jogos</button>
+  <button class="tabBtn" data-tab="equipas">Equipas</button>
+  <button class="tabBtn" data-tab="jogadoras">Jogadoras</button>
+</nav>
+<div id="liveLockBar">Modo Ao vivo bloqueado — foco no registo. As outras abas desbloqueiam no Fim do jogo.</div>
+<section class="tabPanel" id="panel-criar" hidden></section>
+<section class="tabPanel" id="panel-jogos" hidden></section>
+<section class="tabPanel" id="panel-equipas" hidden></section>
+<section class="tabPanel" id="panel-jogadoras" hidden></section>
+<main id="panel-live">
   <div class="col">
   <section class="card">
     <h2>Jogo</h2>
@@ -116,7 +139,9 @@
     <div class="row" style="display:none">
     </div>
     <p class="hint" id="gameInfo"></p>
+    <div id="preGameSnapshot"></div>
     <div id="timers"></div>
+    <p><button id="exitLiveBtn" style="width:100%;color:var(--adv);font-weight:800">Sair sem terminar (emergência)</button></p>
   </section>
 
   <section class="card">
@@ -257,7 +282,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.2 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.3 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -300,7 +325,7 @@ function classifyGame(g){
   const sub18 = /sub18/i.test((g.homeName||"")+" "+(g.name||""));
   const seasonRaw = String(g.season || seasonOf(g.date)).trim().replace("/","-");
   const sm = seasonRaw.match(/(20\d{2})\s*-\s*(\d{2}|20\d{2})/);
-  g.season = sm ? sm[1]+"-"+String(sm[2]).slice(2) : seasonOf(g.date);
+  g.season = sm ? sm[1]+"-"+String(sm[2]).slice(-2) : seasonOf(g.date);
   const escRaw = semAcentos(g.escalao || (sub18 ? "Sub18 Feminino" : "Sénior Feminino")).toLowerCase();
   g.escalao = escRaw.includes("sub18") ? (escRaw.includes("masc")?"Sub18 Masculino":"Sub18 Feminino") :
     escRaw.includes("sub16") ? (escRaw.includes("masc")?"Sub16 Masculino":"Sub16 Feminino") :
@@ -868,7 +893,7 @@ function renderIntervalo(){
     linha(trioPct<60, `Trio adversário <b>${trioPct}%</b> dos golos — ${trioPct>=60?"defesa a falhar nas referências: ajustar marcações":"golos adversários repartidos"}`) +
     (pontosGR===null?"":linha(pontosGR>=92, `Pontos GR <b>${pontosGR}</b> — ${pontosGR<92?"quase 1 golo sofrido acima do xG":"guarda-redes ao nível ou acima do esperado"}`));
 }
-function render(){ renderGames(); renderAlerts(); renderIntervalo(); renderDefSystems(); renderTimers(); renderPlayers(); renderSystems(); renderResults(); renderCourt();
+function render(){ renderTabs(); renderGames(); renderAlerts(); renderIntervalo(); renderDefSystems(); renderTimers(); renderPlayers(); renderSystems(); renderResults(); renderCourt();
   renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderIndividual(); renderEvents(); renderTimeline();
   $("flowHint").textContent = "Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa."; }
 
@@ -934,16 +959,17 @@ $("partBtn").onclick = () => {
     $("clockBtn").textContent="Retomar"; setWakeLock(false); }
   save(); render(); };
 $("endBtn").onclick = () => {
-  if(!confirm("Terminar o jogo? O cronómetro pára e o jogo fica marcado como terminado. Os dados ficam guardados.")) return;
-  game.clockElapsed = partSec(); game.clockStart = null; game.finished = true;
-  setWakeLock(false); save(); render();
   const L=teamStats("Lusitano"), A=teamStats("Adversário");
-  alert(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nCarrega Sincronizar Drive no topo da app para sincronizar a base de dados e guardar o jogo na pasta da época/escalão/equipa/campeonato. Não apagues o jogo até a exportação estar confirmada.`); };
+  if(!confirm(`Terminar o jogo?\n\n${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}\n${game.events.length} eventos registados.\n\nAs outras abas desbloqueiam e o jogo abre em Jogos.`)) return;
+  game.clockElapsed = partSec(); game.clockStart = null; game.finished = true;
+  store.activeGameId=null; selectedGameId=game.id;
+  setWakeLock(false); save(); render(); setTab("jogos");
+  alert(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`); };
 $("undoBtn").onclick = () => { const ev=game.events.pop();
   if(ev && ev.id) game.deletedEventIds=[...new Set([...(game.deletedEventIds||[]),ev.id])]; save(); render(); };
 $("lastUndo").onclick = () => { const ev=game.events.pop();
   if(ev && ev.id) game.deletedEventIds=[...new Set([...(game.deletedEventIds||[]),ev.id])]; $("lastEvent").style.display="none"; save(); render(); };
-$("gameSel").onchange = e => { store.current = e.target.value;
+$("gameSel").onchange = e => { if(isLiveLocked()){renderGames();return;} store.current = e.target.value;
   game = store.games.find(g=>g.id===store.current); pendingResult=null; save(); render(); };
 $("prepareTodayBtn").onclick = () => {
   let g = store.games.find(x => x.name==="Lusitano x ACD Monte — J7" && !x.events.length);
@@ -955,7 +981,7 @@ $("prepareTodayBtn").onclick = () => {
   game = g; store.current = g.id;
   game.part=1; game.clockStart=null; game.clockElapsed=0; game.courtFlip=false;
   game.team="Lusitano"; game.player=null; game.situacao="Igualdade"; game.situacaoManual=false;
-  pendingResult=null; save(); render();
+  pendingResult=null; store.activeGameId=game.id; save(); setTab("live"); render();
   alert("Jogo de hoje preparado: Lusitano x ACD Monte, plantéis carregados, relógio a zero.\n\nFalta só: confirmar a guarda-redes em campo, os sistemas defensivos e carregar Iniciar no apito inicial."); };
 $("prepareSub18Btn").onclick = () => {
   // Plantéis oficiais do boletim FPA, jogo n.º 995 (13 dez 2026), nomes sem acentos.
@@ -980,14 +1006,13 @@ $("prepareSub18Btn").onclick = () => {
   game = g; store.current = g.id;
   game.part=1; game.clockStart=null; game.clockElapsed=0; game.courtFlip=false; game.finished=false;
   game.team="Lusitano"; game.player=null; game.situacao="Igualdade"; game.situacaoManual=false;
-  pendingResult=null; save(); render();
+  pendingResult=null; store.activeGameId=game.id; save(); setTab("live"); render();
   alert("Jogo Sub18 preparado: ACD Monte x Lusitano Sub18, plantéis oficiais carregados, relógio a zero.\n\nFalta só: escolher as GR das duas equipas e carregar Iniciar no apito inicial."); };
-$("newGameBtn").onclick = () => {
-  const name = prompt("Nome do jogo:", "Lusitano x "); if(!name) return;
-  const g = newGame(name); store.games.push(g); store.current = g.id; game = g; save(); render(); };
+$("newGameBtn").onclick = () => setTab("criar");
 $("deleteGameBtn").onclick = () => {
   if(!confirm(`Apagar definitivamente "${game.name}" e os ${game.events.length} eventos registados?`)) return;
   if(!confirm("Tens a certeza? Exporta o JSON antes se quiseres guardar uma cópia.")) return;
+  if(store.activeGameId===game.id)store.activeGameId=null;
   store.deletedGames[game.id] = new Date().toISOString();
   store.games = store.games.filter(g => g.id !== game.id);
   if(!store.games.length) store.games.push(newGame("Jogo sem nome"));
@@ -1059,6 +1084,333 @@ const driveStatus = msg => { $("driveStatus").textContent = msg; };
 function saveDriveConfig(){
   localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(driveConfig));
 }
+// Cinco abas com bloqueio Ao vivo.
+let currentTab = "criar";
+let selectedGameId = null;
+const TABS = ["criar","live","jogos","equipas","jogadoras"];
+function teamCatalog(){
+  const map=new Map();
+  const add=(name,season,escalao,competition)=>{
+    if(!name) return;
+    const key=[season||"",escalao||"",slugId(name)].join("|");
+    if(!map.has(key)) map.set(key,{id:slugId(name),name,season:season||"",escalao:escalao||"",competition:competition||""});
+  };
+  (store.equipas||[]).forEach(t=>add(t.name,t.season,t.escalao,t.competition));
+  store.games.forEach(g=>{ classifyGame(g);
+    add(g.teamName,g.season,g.escalao,g.competition);
+    add(g.oppName,g.season,g.escalao,g.competition);
+  });
+  Object.values(store.atletas||{}).forEach(a=>(a.inscricoes||[]).forEach(i=>add(i.equipa,i.epoca,i.escalao,i.campeonato)));
+  if(!map.size){ add("Lusitano FC","2026-27","Sénior Feminino",COMPETITIONS["Sénior Feminino"]);
+    add("ACD Monte","2026-27","Sénior Feminino",COMPETITIONS["Sénior Feminino"]); }
+  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
+}
+function rosterForTeam(team,season,escalao){
+  const byCipa=new Map();
+  Object.values(store.atletas||{}).forEach(a=>{
+    const ins=(a.inscricoes||[]).filter(i=>i.equipa===team&&i.epoca===season&&i.escalao===escalao)
+      .sort((x,y)=>String(y.data||"").localeCompare(String(x.data||"")))[0];
+    if(ins) byCipa.set(a.cipa,[ins.numero,a.nomeCurto,a.cipa]);
+  });
+  if(byCipa.size) return [...byCipa.values()].sort((a,b)=>a[0]-b[0]);
+  const last=[...store.games].filter(g=>g.season===season&&g.escalao===escalao&&
+    (g.teamName===team||g.oppName===team)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  if(last) return JSON.parse(JSON.stringify(last.teamName===team?last.rosters.Lusitano:last.rosters["Adversário"]));
+  return [];
+}
+function aggregateEvents(games){
+  const teams={}, players={}, goalkeepers={};
+  const blankTeam=name=>({name,games:0,wins:0,draws:0,losses:0,goals:0,conceded:0,shots:0,xg:0,
+    perdas:0,roubos:0,faltas:0,seteWon:0,seteShots:0,seteGoals:0,excl:0,paceSimples:0,paceCompleto:0});
+  games.forEach(g=>{
+    classifyGame(g);
+    const sides=[["Lusitano",g.teamName],["Adversário",g.oppName]];
+    const score={Lusitano:0,"Adversário":0};
+    g.events.forEach(e=>{ if(e.resultado==="Golo") score[e.equipa]++; });
+    sides.forEach(([side,name])=>{
+      const t=teams[name]=teams[name]||blankTeam(name); t.games++;
+      const other=side==="Lusitano"?"Adversário":"Lusitano";
+      if(score[side]>score[other])t.wins++; else if(score[side]<score[other])t.losses++; else t.draws++;
+      t.goals+=score[side]; t.conceded+=score[other];
+    });
+    const exclByPlayer={};
+    g.events.forEach(e=>{
+      const teamName=e.equipa==="Lusitano"?g.teamName:g.oppName;
+      const t=teams[teamName];
+      if(SHOT_RESULTS.includes(e.resultado)){ t.shots++; t.xg+=xgOf(e)||0;
+        if(e.tipo==="7m"){t.seteShots++; if(e.resultado==="Golo")t.seteGoals++;} }
+      if(["Perda Bola","Falha Técnica"].includes(e.resultado))t.perdas++;
+      if(e.resultado==="Roubo Sofrido")t.roubos++;
+      if(e.resultado==="Falta Sofrida")t.faltas++;
+      if(e.resultado==="7m")t.seteWon++;
+      if(["Exclusão 2'","Desqualificação"].includes(e.resultado))t.excl++;
+      if(SHOT_RESULTS.includes(e.resultado)||["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado))t.paceSimples++;
+      if(!["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado))t.paceCompleto++;
+      if(e.jogadora){
+        const key=e.cipa||(teamName+"|"+e.numero+"|"+e.jogadora);
+        const p=players[key]=players[key]||{key,cipa:e.cipa||"",name:e.jogadora,team:teamName,
+          numero:e.numero,games:new Set(),events:0,goals:0,shots:0,xg:0,perdas:0,faltas:0,sete:0,excl:0,pts:100};
+        p.games.add(g.id); p.team=teamName; p.numero=e.numero; p.name=e.jogadora;
+        const exclKey=g.id+"|"+key; exclByPlayer[exclKey]=exclByPlayer[exclKey]||0;
+        p.pts+=pointsOf(e,exclByPlayer[exclKey]);
+        if(e.resultado==="Exclusão 2'"){exclByPlayer[exclKey]++;p.excl++;}
+        if(e.resultado==="Desqualificação")p.excl++;
+        if(e.resultado!=="Time-out")p.events++;
+        if(SHOT_RESULTS.includes(e.resultado)){p.shots++;p.xg+=xgOf(e)||0;if(e.resultado==="Golo")p.goals++;}
+        if(["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado))p.perdas++;
+        if(e.resultado==="Falta Sofrida")p.faltas++;
+        if(e.resultado==="7m")p.sete++;
+      }
+      if(["Golo","Defesa"].includes(e.resultado)){
+        const grName=e.equipa==="Lusitano"?e.grAdv:e.gr;
+        const grTeam=e.equipa==="Lusitano"?g.oppName:g.teamName;
+        if(grName){
+          const key=grTeam+"|"+grName;
+          const gr=goalkeepers[key]=goalkeepers[key]||{name:grName,team:grTeam,faced:0,saves:0,conceded:0,xgFaced:0};
+          gr.faced++; gr.xgFaced+=xgOf(e)||0;
+          if(e.resultado==="Defesa")gr.saves++; else gr.conceded++;
+        }
+      }
+    });
+  });
+  return {teams,players,goalkeepers};
+}
+function filterValues(prefix){
+  return {season:$(prefix+"Season").value,escalao:$(prefix+"Escalao").value,
+    competition:$(prefix+"Competition").value};
+}
+function filteredGames(prefix,finishedOnly){
+  const f=filterValues(prefix);
+  return store.games.filter(g=>{ classifyGame(g);
+    return (!finishedOnly||g.finished) &&
+      (!f.season||g.season===f.season)&&(!f.escalao||g.escalao===f.escalao)&&
+      (!f.competition||g.competition===f.competition);
+  }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+}
+function filterHtml(prefix){
+  const seasons=[...new Set(store.games.map(g=>g.season).concat("2026-27"))].sort().reverse();
+  const escaloes=["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"];
+  const comps=[...new Set(store.games.map(g=>g.competition).concat(Object.values(COMPETITIONS)))];
+  const defEsc=game&&game.escalao?game.escalao:"Sénior Feminino";
+  return `<div class="filters">
+    <select id="${prefix}Season">${seasons.map(x=>`<option ${x==="2026-27"?"selected":""}>${x}</option>`).join("")}</select>
+    <select id="${prefix}Escalao">${escaloes.map(x=>`<option ${x===defEsc?"selected":""}>${x}</option>`).join("")}</select>
+    <select id="${prefix}Competition"><option value="">Todos os campeonatos</option>${comps.map(x=>`<option>${x}</option>`).join("")}</select>
+  </div>`;
+}
+function scoreOf(g){
+  return [g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo").length,
+          g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length];
+}
+function renderCreateTab(){
+  const existingDriveCard=$("driveCard");
+  if(existingDriveCard)existingDriveCard.remove();
+  const teams=teamCatalog();
+  const names=[...new Set(teams.map(t=>t.name))];
+  $("panel-criar").innerHTML=`
+  <section class="card"><h2>Criar jogo</h2>
+    <p class="hint">Equipas e plantéis vêm da base de dados sincronizada da Drive. Ao criar, abre logo o Ao vivo e bloqueia as outras abas.</p>
+    <div class="filters">
+      <select id="createSeason"><option>2026-27</option><option>2027-28</option></select>
+      <select id="createEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option><option>Sub16 Feminino</option><option>Sénior Masculino</option><option>Sub18 Masculino</option><option>Sub16 Masculino</option></select>
+      <select id="createCompetition"><option>${COMPETITIONS["Sénior Feminino"]}</option><option>${COMPETITIONS["Sub18 Feminino"]}</option></select>
+      <input id="createJornada" placeholder="Jornada: J08">
+      <input id="createDate" type="date" value="${new Date().toISOString().slice(0,10)}">
+      <input id="createFpa" placeholder="Jogo FPA: número / ID">
+    </div>
+    <div class="filters" style="margin-top:8px">
+      <select id="createHome">${names.map(n=>`<option ${n==="Lusitano FC"?"selected":""}>${n}</option>`).join("")}</select>
+      <select id="createAway">${names.map(n=>`<option ${n==="ACD Monte"?"selected":""}>${n}</option>`).join("")}</select>
+      <input id="createNewTeam" placeholder="Nova equipa, se não existir">
+      <button id="createTeamBtn">Criar equipa na base</button>
+    </div>
+    <div id="createRosterPreview" class="hint" style="margin:10px 0"></div>
+    <button id="createGameBtn" class="primary" style="width:100%;padding:18px;font-size:18px">Criar jogo e abrir Ao vivo</button>
+  </section><div id="createDriveSlot"></div>`;
+  if(existingDriveCard) $("createDriveSlot").appendChild(existingDriveCard);
+  const preview=()=>{
+    const season=$("createSeason").value,esc=$("createEscalao").value;
+    const home=$("createHome").value,away=$("createAway").value;
+    $("createCompetition").value=COMPETITIONS[esc]||$("createCompetition").value;
+    const rh=rosterForTeam(home,season,esc),ra=rosterForTeam(away,season,esc);
+    $("createRosterPreview").innerHTML=
+      `<b>${home}:</b> ${rh.length} atleta(s) na base · <b>${away}:</b> ${ra.length} atleta(s) na base.`+
+      (rh.length&&ra.length?" Plantéis serão carregados por CIPA.":" Plantel em falta será editável no Ao vivo antes do apito.");
+  };
+  ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=preview);
+  preview();
+  $("createTeamBtn").onclick=()=>{
+    const name=$("createNewTeam").value.trim(); if(!name)return alert("Escreve o nome da nova equipa.");
+    store.equipas=store.equipas||[];
+    const rec={id:slugId(name),name,season:$("createSeason").value,escalao:$("createEscalao").value,
+      competition:$("createCompetition").value};
+    if(!store.equipas.some(t=>t.id===rec.id&&t.season===rec.season&&t.escalao===rec.escalao))
+      store.equipas.push(rec);
+    save(); renderCreateTab(); renderTabs();
+    alert("Equipa criada na base local e marcada para sincronizar com a Drive: "+name);
+  };
+  $("createGameBtn").onclick=()=>{
+    const season=$("createSeason").value,esc=$("createEscalao").value;
+    const home=$("createHome").value,away=$("createAway").value;
+    if(home===away)return alert("As duas equipas têm de ser diferentes.");
+    const jornada=($("createJornada").value.match(/\d+/)||[""])[0];
+    const g=newGame(home+" x "+away+(jornada?" — J"+String(+jornada).padStart(2,"0"):""));
+    Object.assign(g,{season,escalao:esc,teamName:home,oppName:away,
+      homeName:esc.includes("Sub18")&&home==="Lusitano FC"?"Lusitano Sub18":home.replace(/ FC$/,""),
+      competition:$("createCompetition").value,jornada:jornada?"J"+String(+jornada).padStart(2,"0"):"",
+      date:$("createDate").value||g.date,fpaGame:$("createFpa").value.trim()});
+    g.rosters.Lusitano=rosterForTeam(home,season,esc);
+    g.rosters["Adversário"]=rosterForTeam(away,season,esc);
+    classifyGame(g);
+    const prior=store.games.filter(x=>x.season===season&&x.escalao===esc&&x.finished);
+    const agg=aggregateEvents(prior).teams[away];
+    g.preGameSnapshot=agg?`Resumo ${away} antes do jogo: ${agg.games} jogo(s), ${agg.goals} golos marcados, ${agg.conceded} sofridos, xG ${agg.xg.toFixed(2)}, ${agg.perdas+agg.roubos} perdas/roubos sofridos.`:
+      `Sem jogos terminados de ${away} nesta época/escalão na base.`;
+    store.games.push(g); store.current=g.id; store.activeGameId=g.id; game=g;
+    save(); setTab("live"); render();
+  };
+}
+function renderGamesTab(){
+  $("panel-jogos").innerHTML=`<section class="card"><h2>Jogos realizados</h2>
+    <p class="hint">Consulta da base sincronizada da Drive. Última sincronização: ${driveConfig.lastSync||"ainda não confirmada"}${store.pendingDriveSync?" · alterações por enviar":""}.</p>
+    ${filterHtml("games")}<div id="gamesList"></div><div id="gameDetail"></div></section>`;
+  const draw=()=>{
+    const games=filteredGames("games",false);
+    $("gamesList").innerHTML=games.length?games.map(g=>{
+      const [a,b]=scoreOf(g);
+      return `<div class="gameRow"><div><b>${g.date} · ${g.jornada||""} · ${g.teamName} ${a}–${b} ${g.oppName}</b>
+        <div class="hint">${g.season} · ${g.escalao} · ${g.competition} · ${g.events.length} eventos · ${g.finished?"terminado":"por terminar"}</div></div>
+        <div class="row">${g.finished?`<button data-open-game="${g.id}">Consultar</button>`:
+          `<button class="primary" data-resume-game="${g.id}">Retomar Ao vivo</button>`}</div></div>`;
+    }).join(""):'<p class="hint">Sem jogos nestes filtros.</p>';
+    document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{selectedGameId=btn.dataset.openGame;drawDetail();});
+    document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
+      game=store.games.find(g=>g.id===btn.dataset.resumeGame); store.current=game.id;
+      store.activeGameId=game.id; save(); setTab("live"); render();
+    });
+    drawDetail();
+  };
+  const drawDetail=()=>{
+    const g=store.games.find(x=>x.id===selectedGameId);
+    if(!g){$("gameDetail").innerHTML="";return;}
+    const agg=aggregateEvents([g]);
+    const rows=Object.values(agg.teams).map(t=>`<tr><td>${t.name}</td><td>${t.goals}</td><td>${t.shots}</td>
+      <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)}</td>
+      <td>${t.perdas+t.roubos}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
+    const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
+      `<tr><td>${p.team} · ${p.numero} ${p.name}</td><td>${p.goals}</td><td>${p.shots}</td>
+       <td>${p.xg.toFixed(2)}</td><td>${p.perdas}</td><td>${p.pts.toFixed(1)}</td></tr>`).join("");
+    const timeline=g.events.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${
+      e.equipa==="Lusitano"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${
+      e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}</span></div>`).join("");
+    $("gameDetail").innerHTML=`<h3>${g.teamName} ${scoreOf(g)[0]}–${scoreOf(g)[1]} ${g.oppName}</h3>
+      <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
+      <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
+      <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}`;
+  };
+  ["gamesSeason","gamesEscalao","gamesCompetition"].forEach(id=>$(id).onchange=draw);
+  draw();
+}
+function renderTeamsTab(){
+  $("panel-equipas").innerHTML=`<section class="card"><h2>Equipas — estatísticas acumuladas</h2>
+    <p class="hint">Só jogos terminados, por época/escalão/campeonato. Sénior e Sub18 não se misturam.</p>
+    ${filterHtml("teams")}<div id="teamsAgg"></div></section>`;
+  const draw=()=>{
+    const games=filteredGames("teams",true);
+    const agg=aggregateEvents(games);
+    const rows=Object.values(agg.teams).sort((a,b)=>b.wins-a.wins||b.goals-a.goals).map(t=>
+      `<tr><td>${t.name}</td><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td>
+       <td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td>
+       <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)}</td>
+       <td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td>
+       <td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td>
+       <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr>`).join("");
+    $("teamsAgg").innerHTML=games.length?`<p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
+      <div class="tableWrap"><table><tr><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th>
+      <th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>${rows}</table></div>`
+      :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
+  };
+  ["teamsSeason","teamsEscalao","teamsCompetition"].forEach(id=>$(id).onchange=draw);
+  draw();
+}
+function renderPlayersTab(){
+  $("panel-jogadoras").innerHTML=`<section class="card"><h2>Jogadoras — estatísticas acumuladas</h2>
+    <p class="hint">Acumulado por CIPA quando existe. Sem minutos jogados: usa pontos/10 eventos com cuidado.</p>
+    ${filterHtml("players")}<div id="playersAgg"></div></section>`;
+  const draw=()=>{
+    const games=filteredGames("players",true);
+    const agg=aggregateEvents(games);
+    const rows=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
+      `<tr><td>${p.team} · ${p.numero} ${p.name}</td><td>${p.games.size}</td><td>${p.goals}</td>
+       <td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
+       <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
+       <td>${p.sete}</td><td>${p.excl}</td><td>${p.pts.toFixed(1)}</td>
+       <td>${p.events?((p.pts-100)/p.events*10).toFixed(1):"—"}</td></tr>`).join("");
+    const grs=Object.values(agg.goalkeepers).sort((a,b)=>b.saves-a.saves).map(gr=>
+      `<tr><td>${gr.team} · ${gr.name}</td><td>${gr.saves}</td><td>${gr.faced}</td>
+       <td>${gr.faced?Math.round(100*gr.saves/gr.faced)+"%":"—"}</td>
+       <td>${(100+10*(gr.xgFaced-gr.conceded)).toFixed(1)}</td></tr>`).join("");
+    $("playersAgg").innerHTML=games.length?`<p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
+      <div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th>
+      <th>xG/rem.</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos</th><th>/10 ev.</th></tr>${rows}</table></div>
+      ${grs?`<h3>Guarda-redes</h3><div class="tableWrap"><table><tr><th>GR</th><th>Defesas</th><th>Sofridos</th><th>Efic.</th><th>Pontos GR</th></tr>${grs}</table></div>`:""}`
+      :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
+  };
+  ["playersSeason","playersEscalao","playersCompetition"].forEach(id=>$(id).onchange=draw);
+  draw();
+}
+function isLiveLocked(){
+  const active=store.games.find(g=>g.id===store.activeGameId);
+  return !!(active&&!active.finished);
+}
+function setTab(tab){
+  if(isLiveLocked()&&tab!=="live") tab="live";
+  if(tab==="live"&&!isLiveLocked()) tab="criar";
+  currentTab=tab; store.uiTab=tab;
+  renderTabs();
+  if(tab==="criar")renderCreateTab();
+  if(tab==="jogos")renderGamesTab();
+  if(tab==="equipas")renderTeamsTab();
+  if(tab==="jogadoras")renderPlayersTab();
+  window.scrollTo({top:0,behavior:"smooth"});
+}
+function renderTabs(){
+  const locked=isLiveLocked();
+  if(locked)currentTab="live";
+  if(currentTab==="live"&&!locked)currentTab="criar";
+  document.querySelectorAll(".tabBtn").forEach(btn=>{
+    const tab=btn.dataset.tab;
+    btn.classList.toggle("sel",tab===currentTab);
+    btn.disabled=locked?tab!=="live":tab==="live";
+    btn.textContent=(tab==="criar"?"Criar jogo":tab==="live"?"Ao vivo":tab==="jogos"?"Jogos":tab==="equipas"?"Equipas":"Jogadoras")+
+      ((locked&&tab!=="live")||(!locked&&tab==="live")?" 🔒":"");
+  });
+  $("liveLockBar").style.display=locked?"block":"none";
+  $("panel-live").hidden=currentTab!=="live";
+  $("panel-criar").hidden=currentTab!=="criar";
+  $("panel-jogos").hidden=currentTab!=="jogos";
+  $("panel-equipas").hidden=currentTab!=="equipas";
+  $("panel-jogadoras").hidden=currentTab!=="jogadoras";
+  ["clockBtn","partBtn","endBtn","undoBtn","exportBtn","jsonBtn"].forEach(id=>{
+    if($(id))$(id).disabled=currentTab!=="live";
+  });
+  const snap=$("preGameSnapshot");
+  if(snap)snap.innerHTML=game&&game.preGameSnapshot?`<p class="hint"><b>Antes do jogo:</b> ${game.preGameSnapshot}</p>`:"";
+}
+function setupTabs(){
+  if(!store.equipas)store.equipas=[];
+  const active=store.games.find(g=>g.id===store.activeGameId&&!g.finished);
+  if(active){game=active;store.current=active.id;currentTab="live";}
+  else{store.activeGameId=null;currentTab=TABS.includes(store.uiTab)&&store.uiTab!=="live"?store.uiTab:"criar";}
+  document.querySelectorAll(".tabBtn").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.tab));
+  $("exitLiveBtn").onclick=()=>{
+    if(!confirm("Sair do Ao vivo sem terminar?\n\nO jogo fica guardado por terminar e pode ser retomado na aba Jogos. As outras abas desbloqueiam."))return;
+    if(!confirm("Confirmas a saída de emergência? O relógio pára neste momento."))return;
+    game.clockElapsed=partSec();game.clockStart=null;setWakeLock(false);
+    store.activeGameId=null;save();setTab("criar");render();
+  };
+  renderCreateTab();renderTabs();
+}
 function renderDrive(){
   $("driveClientId").value = driveConfig.clientId || "";
   $("driveApiKey").value = driveConfig.apiKey || "";
@@ -1110,7 +1462,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.2",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.3",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -1389,7 +1741,12 @@ function mergeDriveDatabase(remote){
     if(a.dataNascimento){ a.anoNascimento=a.anoNascimento||String(a.dataNascimento).slice(0,4); delete a.dataNascimento; }
   });
   games.forEach(classifyGame);
+  const equipas=new Map();
+  [...(store.equipas||[]),...(remote.equipas||[])].forEach(t=>{
+    if(t&&t.name)equipas.set([t.season||"",t.escalao||"",slugId(t.name)].join("|"),t);
+  });
   applyingRemote = true;
+  store.equipas=[...equipas.values()];
   store.atletas = atletas;
   store.games = games;
   store.deletedGames = deleted;
@@ -1432,7 +1789,7 @@ async function driveDatabasePayload(revision){
     fonteCanonica: true,
     nota: "Esta base manda. jogo.json e eventos.csv nas pastas dos jogos são derivados.",
     estrutura: "handballmuse/epoca/escalao/equipa/campeonato/Jogos/jogo",
-    epocas: uniq("season"), escaloes: uniq("escalao"), equipas: uniq("teamName"),
+    epocas: uniq("season"), escaloes: uniq("escalao"), equipas: teamCatalog(),
     campeonatos: uniq("competition"), adversarios, validacao,
     revision, checksum,
     updatedAt: new Date().toISOString(),
@@ -1497,6 +1854,7 @@ async function syncDriveDatabase(manual){
 }
 function scheduleDriveSync(){
   if(!driveConfig || driveConfig.database === false || !driveConfig.folderChosen) return;
+  if(isLiveLocked() && game && game.clockStart) return;
   if(!driveConfig.lastSync){
     if(document.getElementById("driveStatus"))
       driveStatus("Primeira sincronização aguarda a tua confirmação manual em Sincronizar agora.");
@@ -1569,8 +1927,12 @@ $("driveFolderBtn").onclick = driveAction(chooseDriveFolder);
 $("driveSyncBtn").onclick = driveAction(() => syncDriveDatabase(true));
 $("driveUploadBtn").onclick = driveAction(uploadGameToDrive);
 $("driveBtn").onclick = () => {
+  if(isLiveLocked()){
+    alert("Modo Ao vivo bloqueado. A sincronização fica pendente e pode ser feita no intervalo com relógio parado ou no Fim do jogo.");
+    return;
+  }
   if(!driveConfig.clientId || !driveConfig.apiKey || !driveConfig.folderChosen){
-    $("driveDetails").open = true;
+    setTab("criar"); $("driveDetails").open = true;
     $("driveCard").scrollIntoView({behavior:"smooth", block:"start"});
     renderDrive();
     return;
@@ -1598,7 +1960,7 @@ $("importDatabaseFile").onchange=e=>{
     const data=JSON.parse(txt);
     if(data.schema==="handball_muse_local_backup") restoreStore(data.store,"o backup local importado");
     else if(data.schema==="handball_muse_database")
-      restoreStore({games:data.games,current:data.current,atletas:data.atletas||{},
+      restoreStore({games:data.games,current:data.current,atletas:data.atletas||{},equipas:data.equipas||[],
         deletedGames:data.deletedGames||{},deviceId:store.deviceId,pendingDriveSync:true},"a base de dados importada");
     else throw new Error("formato");
   }).catch(()=>alert("Ficheiro de base/backup não reconhecido. Nada foi alterado."));
@@ -1630,6 +1992,7 @@ $("updateBtn").onclick = async () => {
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+setupTabs();
 render();
 </script>
 </body>

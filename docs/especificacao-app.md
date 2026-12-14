@@ -36,3 +36,13 @@ Registar um evento em 3 toques, sem perder informação face à folha:
 1. Protótipo testado em treino.
 2. Um a dois jogos em paralelo com a folha, comparando registos.
 3. Só depois passa a ferramenta principal. Julgar depois de três jogos, não depois de um.
+
+## v1.3 — cinco abas com bloqueio Ao vivo
+
+- Abas: Criar jogo, Ao vivo, Jogos, Equipas, Jogadoras.
+- Sem jogo activo, Ao vivo está bloqueada e as restantes desbloqueadas.
+- Criar/preparar/retomar um jogo abre Ao vivo e bloqueia as restantes até Fim do jogo.
+- Fim do jogo pede confirmação com marcador/eventos, desbloqueia e abre o jogo em Jogos.
+- Salvaguardas: retoma automática de jogo activo ao reabrir, saída de emergência com dupla confirmação sem terminar, resumo do adversário antes do bloqueio, sincronização Drive adiada enquanto o relógio corre.
+- Criar jogo usa catálogo de equipas da base e carrega plantéis por CIPA quando existem.
+- Jogos/Equipas/Jogadoras consultam a cópia local sincronizada da Drive, com filtros época/escalão/campeonato; acumulados só de jogos terminados e sem misturar escalões.
