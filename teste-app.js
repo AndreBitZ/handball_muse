@@ -19,7 +19,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v0.8", d.body.textContent.includes("v0.8"));
+  check("rodapé v0.9", d.body.textContent.includes("v0.9"));
   click(d.getElementById("prepareTodayBtn"));
   // Escolher GR adversária: percorrer plantel até 18 Mariana Oliveira
   click(d.getElementById("grAdvBtn"));
@@ -87,8 +87,8 @@ try {
   check("sem duplicar jogo Sub18 vazio", saved2.games.length === 1
     && saved2.games[0].rosters.Lusitano.length === 11
     && saved2.games[0].rosters["Adversário"].length === 11);
-  check("botão Guardar na Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Guardar na Drive"));
-  check("secção Google Drive presente", d.body.textContent.includes("Google Drive — handballmuse/jogos"));
+  check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
+  check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse/jogos"));
   d.getElementById("driveClientId").value = "123456789-abc123.apps.googleusercontent.com";
   d.getElementById("driveApiKey").value = "AIzaTeste12345678901234567890";
   click(d.getElementById("driveSaveConfigBtn"));

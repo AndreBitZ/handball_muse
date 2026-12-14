@@ -1,6 +1,6 @@
-# Ligação da app ao Google Drive
+# Google Drive como base de dados da app
 
-Destino fixo: pasta `jogos` dentro de `handballmuse`.
+Destino fixo: `handball_muse_base_dados.json` na pasta `jogos`, dentro de `handballmuse`. Esse ficheiro é a base de dados da app e contém todos os jogos, plantéis, eventos e registos de jogos apagados.
 
 A app é estática e pública, por isso não guarda segredos no código. A ligação usa OAuth no browser, com o âmbito restrito `drive.file`: a app só acede aos ficheiros que criar e à pasta que o André escolher no Google Picker.
 
@@ -24,14 +24,17 @@ A app é estática e pública, por isso não guarda segredos no código. A liga�
 6. Na app, abrir **Google Drive — handballmuse/jogos**, colar Client ID e API key e carregar **Guardar configuração**.
 7. Carregar **Ligar conta Google** e autorizar.
 8. Carregar **Escolher pasta jogos** e seleccionar `jogos` dentro de `handballmuse`.
-9. Carregar **Guardar CSV + JSON na Drive** para o primeiro envio de teste.
+9. A primeira sincronização cria a base de dados na Drive, fundindo os jogos do aparelho com os que já existirem na Drive, sem apagar nenhum dos lados.
+10. Carregar **Guardar CSV + JSON do jogo** quando forem precisos os ficheiros de análise desse jogo.
 
 O Client ID e a API key ficam apenas no `localStorage` do aparelho. O token OAuth fica só em memória durante a sessão; fechar a app obriga a nova autorização silenciosa ou novo login, conforme o Google decidir.
 
 ## Comportamento
 
-- O botão **Guardar na Drive** no topo envia CSV e JSON do jogo seleccionado.
-- Os nomes mantêm o formato sem acentos já usado na exportação manual.
-- Se a app já tiver criado um ficheiro com o mesmo nome em `handballmuse/jogos`, actualiza esse ficheiro em vez de criar duplicado.
+- O botão **Sincronizar Drive** no topo lê primeiro a base de dados remota, funde-a com a cópia do aparelho e grava o resultado na Drive.
+- Com a conta ligada, cada alteração agenda sincronização automática passados 3 segundos. Sem rede ou sem sessão Google válida, fica marcada como pendente e nada se perde no aparelho.
+- A fusão é por jogo, usando a data da última alteração. Jogos diferentes criados em aparelhos diferentes ficam todos. Se o mesmo jogo for alterado em dois aparelhos, fica a versão alterada mais tarde.
+- Apagar um jogo grava uma marca de apagado na base de dados, para ele não regressar na sincronização seguinte.
+- O aparelho mantém uma cópia local completa para registar offline no pavilhão. Essa cópia é cache de trabalho; a fonte partilhada é a base de dados na Drive.
+- **Guardar CSV + JSON do jogo** sincroniza primeiro a base de dados e depois actualiza os dois ficheiros de análise do jogo seleccionado, sem duplicados.
 - CSV e JSON manuais continuam disponíveis como recurso offline.
-- Sem rede, o registo do jogo continua offline; o envio para a Drive espera por rede.
