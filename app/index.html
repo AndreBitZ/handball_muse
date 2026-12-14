@@ -183,6 +183,23 @@
     <details id="driveDetails">
       <summary>Google Drive — base de dados handballmuse</summary>
       <p class="hint" id="driveStatus">A verificar ligação…</p>
+      <div id="driveChecklist" class="hint"></div>
+      <h3 style="margin:14px 0 6px">Pré-configuração e primeira sincronização</h3>
+      <div id="preflightInventory" class="hint">A inventariar jogos deste aparelho…</div>
+      <p class="row">
+        <button id="preflightBtn">Actualizar inventário</button>
+        <button id="localBackupBtn">Descarregar backup completo</button>
+      </p>
+      <p class="row">
+        <button id="driveTestBtn">Testar ligação</button>
+        <button id="driveDryRunBtn">Simular sincronização</button>
+      </p>
+      <div id="dryRunResult" class="hint"></div>
+      <p class="row">
+        <button id="restoreLocalBtn">Restaurar cópia local</button>
+        <button id="importDatabaseBtn">Importar base/backup</button>
+        <input type="file" id="importDatabaseFile" accept=".json" hidden>
+      </p>
       <p class="hint">Configuração única neste aparelho. O Client ID e a API key ficam guardados só aqui; a palavra-passe Google nunca entra na app.</p>
       <p class="hint">Google OAuth Client ID</p>
       <input id="driveClientId" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…apps.googleusercontent.com">
@@ -240,7 +257,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.1 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.2 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -1046,6 +1063,13 @@ function renderDrive(){
   $("driveClientId").value = driveConfig.clientId || "";
   $("driveApiKey").value = driveConfig.apiKey || "";
   $("driveDatabase").checked = driveConfig.database !== false;
+  const check=(ok,label)=>`<div>${ok?"✓":"○"} ${label}</div>`;
+  $("driveChecklist").innerHTML =
+    check(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(driveConfig.clientId||""),"Client ID guardado")+
+    check((driveConfig.apiKey||"").length>=20,"API key guardada")+
+    check(!!driveToken && Date.now()<driveTokenExpiry-60000,"Conta Google ligada nesta sessão")+
+    check(!!driveConfig.folderChosen && driveConfig.folderId===DRIVE_PARENT_ID,"Pasta raiz handballmuse escolhida")+
+    check(!!driveConfig.lastSync,"Primeira sincronização confirmada"+(driveConfig.lastSync?": "+driveConfig.lastSync:""));
   if(!driveConfig.clientId || !driveConfig.apiKey)
     driveStatus("Base de dados Drive por ligar: falta a configuração única do Google, Client ID e API key. Os jogos estão guardados neste aparelho.");
   else if(!driveConfig.folderChosen)
@@ -1054,6 +1078,115 @@ function renderDrive(){
     driveStatus("Base de dados: handballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+". Há alterações neste aparelho por sincronizar"+(driveConfig.lastSync ? " (última sincronização: "+driveConfig.lastSync+")" : "")+".");
   else
     driveStatus("Base de dados sincronizada com handballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+(driveConfig.lastSync ? ". Última sincronização: "+driveConfig.lastSync+"." : "."));
+}
+
+function gameInventory(){
+  const seen=new Map(), duplicates=[];
+  const rows=store.games.map(g=>{
+    classifyGame(g);
+    const key=g.fpaGameId ? "fpa:"+g.fpaGameId :
+      [g.date,g.escalao,g.teamId,g.oppTeamId,g.jornada].join("|");
+    if(seen.has(key)) duplicates.push(g.name+" ↔ "+seen.get(key));
+    else seen.set(key,g.name);
+    const roster=[...(g.rosters.Lusitano||[]),...(g.rosters["Adversário"]||[])];
+    const withCipa=roster.filter(p=>p[2]).length;
+    const goalsL=g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo").length;
+    const goalsA=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
+    return {g,goalsL,goalsA,roster:roster.length,withCipa,issues:validateGame(g)};
+  });
+  return {rows,duplicates,totalEvents:rows.reduce((n,r)=>n+r.g.events.length,0),
+    empty:rows.filter(r=>!r.g.events.length).length};
+}
+function renderPreflight(){
+  const inv=gameInventory();
+  $("preflightInventory").innerHTML =
+    `<b>Inventário deste aparelho:</b> ${inv.rows.length} jogo(s), ${inv.totalEvents} eventos, `+
+    `${Object.keys(store.atletas||{}).length} atleta(s) com CIPA na cópia local, ${inv.empty} jogo(s) vazio(s).`+
+    inv.rows.map(r=>`<div>• ${r.g.date} · ${r.g.season} · ${r.g.escalao} · ${r.g.jornada||"sem jornada"} · `+
+      `${r.g.teamName} ${r.goalsL}–${r.goalsA} ${r.g.oppName} · ${r.g.events.length} eventos · `+
+      `CIPA ${r.withCipa}/${r.roster}${r.issues.length?" · ⚠ "+r.issues.length+" aviso(s)":" · ✓"}</div>`).join("")+
+    (inv.duplicates.length?`<div><b>⚠ Possíveis duplicados:</b> ${inv.duplicates.join("; ")}</div>`:"<div>✓ Sem duplicados detectados.</div>");
+  return inv;
+}
+function localBackupContent(){
+  return JSON.stringify({schema:"handball_muse_local_backup",version:1,
+    exportedAt:new Date().toISOString(),appVersion:"v1.2",store},null,2);
+}
+function snapshotBeforeRestore(){
+  try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
+    JSON.stringify({savedAt:new Date().toISOString(),store})); }catch(e){}
+}
+function restoreStore(newStore,label){
+  if(!newStore || !Array.isArray(newStore.games) || !newStore.games.length)
+    throw new Error("Backup sem jogos reconhecidos. Nada foi alterado.");
+  if(!confirm("Restaurar "+label+"?\n\nJogos no backup: "+newStore.games.length+
+    "\nEventos: "+newStore.games.reduce((n,g)=>n+(g.events||[]).length,0)+
+    "\n\nA cópia actual fica guardada como backup antes do restauro.")) return false;
+  snapshotBeforeRestore();
+  store=newStore;
+  if(!store.deletedGames) store.deletedGames={};
+  if(!store.atletas) store.atletas={};
+  if(!store.deviceId) store.deviceId=Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+  store.pendingDriveSync=true;
+  store.games.forEach(classifyGame);
+  game=store.games.find(g=>g.id===store.current)||store.games[0];
+  store.current=game.id;
+  applyingRemote=true; save(); applyingRemote=false;
+  store.pendingDriveSync=true; localStorage.setItem("muse_andebol_v2",JSON.stringify(store));
+  render(); renderDrive(); renderPreflight();
+  alert("Restauro concluído: "+store.games.length+" jogo(s). Sincroniza com a Drive quando confirmares que está correcto.");
+  return true;
+}
+async function testDriveConnection(){
+  readDriveConfigFromInputs();
+  await driveAccessToken(false);
+  const root=await driveFetch("https://www.googleapis.com/drive/v3/files/"+DRIVE_PARENT_ID+"?fields=id,name,mimeType");
+  if(root.id!==DRIVE_PARENT_ID) throw new Error("A pasta acessível não é a raiz handballmuse esperada.");
+  const baseFolder=await findDriveChild("00 - Base de Dados",DRIVE_PARENT_ID,"application/vnd.google-apps.folder");
+  const dbFile=baseFolder ? await findDriveFile(DRIVE_DATABASE_NAME,baseFolder.id) : null;
+  driveConfig.lastTest=new Date().toLocaleString("pt-PT"); saveDriveConfig(); renderDrive();
+  const msg="Ligação OK: conta Google autorizada, pasta handballmuse acessível"+
+    (dbFile?", base de dados encontrada.":", base de dados ainda não encontrada.");
+  driveStatus(msg); alert(msg);
+  return {root,baseFolder,dbFile};
+}
+async function dryRunDriveSync(){
+  const inv=renderPreflight();
+  const paths=[...new Set(store.games.map(g=>"handballmuse/"+driveGamePath(g).join("/")))];
+  let remoteInfo="Conta/pasta ainda não ligadas: simulação local apenas, sem ler nem gravar na Drive.";
+  if(driveConfig.clientId && driveConfig.apiKey && driveConfig.folderChosen){
+    await driveAccessToken(false);
+    const baseFolder=await findDriveChild("00 - Base de Dados",DRIVE_PARENT_ID,"application/vnd.google-apps.folder");
+    const dbFile=baseFolder ? await findDriveFile(DRIVE_DATABASE_NAME,baseFolder.id) : null;
+    if(dbFile){
+      const remote=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(dbFile.id)+"?alt=media");
+      const localIds=new Set(store.games.map(g=>g.id));
+      const remoteIds=new Set((remote.games||[]).map(g=>g.id));
+      const onlyLocal=[...localIds].filter(id=>!remoteIds.has(id)).length;
+      const onlyRemote=[...remoteIds].filter(id=>!localIds.has(id)).length;
+      const both=[...localIds].filter(id=>remoteIds.has(id)).length;
+      remoteInfo=`Drive lida sem gravar: revisão ${remote.revision||0}, ${(remote.games||[]).length} jogo(s), `+
+        `${Object.keys(remote.atletas||{}).length} atleta(s). Fusão prevista: ${onlyLocal} só neste aparelho, `+
+        `${onlyRemote} só na Drive, ${both} nos dois lados; nova revisão ${(Number(remote.revision)||0)+1}.`;
+    } else remoteInfo="Drive lida sem gravar: base central ainda não existe; a primeira sincronização vai criá-la.";
+  }
+  const html=`<b>Simulação sem gravar:</b> ${inv.rows.length} jogo(s) locais, ${inv.totalEvents} eventos, `+
+    `${inv.duplicates.length} possível(is) duplicado(s).<div>${remoteInfo}</div>`+
+    `<div>Pastas de jogo previstas:</div>`+paths.map(p=>`<div>• ${p}</div>`).join("");
+  $("dryRunResult").innerHTML=html;
+  return html;
+}
+function translateDriveError(e){
+  const msg=e.message||String(e);
+  if(/origin|redirect_uri|idpiframe|not.*allowed/i.test(msg))
+    return "Origem não autorizada no Google Cloud. Confirma a origem JavaScript https://andrebitz.github.io no cliente OAuth. Detalhe: "+msg;
+  if(/access_denied|not.*test user|verification/i.test(msg))
+    return "Google recusou o acesso. Confirma que andretojal91@gmail.com está como utilizador de teste no ecrã de consentimento OAuth. Detalhe: "+msg;
+  if(/api.*not.*enabled|SERVICE_DISABLED|has not been used/i.test(msg))
+    return "API Google não activada. Activa Google Drive API e Google Picker API no projecto. Detalhe: "+msg;
+  if(/popup|interrompido/i.test(msg))
+    return "Login Google interrompido ou janela fechada. Tenta outra vez sem fechar a janela de autorização. Detalhe: "+msg;
+  return msg;
 }
 function readDriveConfigFromInputs(){
   driveConfig.clientId = $("driveClientId").value.trim();
@@ -1312,6 +1445,14 @@ async function driveDatabasePayload(revision){
 }
 async function syncDriveDatabase(manual){
   readDriveConfigFromInputs();
+  if(manual && !driveConfig.lastSync){
+    const inv=renderPreflight();
+    if(!confirm("Primeira sincronização com a Drive\n\n"+
+      inv.rows.length+" jogo(s) neste aparelho, "+inv.totalEvents+" eventos, "+
+      inv.duplicates.length+" possível(is) duplicado(s).\n\n"+
+      "A app vai ler a base da Drive, fundir sem apagar jogos e gravar a nova revisão. Continuar?"))
+      return null;
+  }
   if(driveConfig.database === false) throw new Error("A sincronização automática está desligada. Activa Drive como base de dados.");
   if(!driveConfig.folderChosen){
     $("driveDetails").open = true;
@@ -1356,6 +1497,11 @@ async function syncDriveDatabase(manual){
 }
 function scheduleDriveSync(){
   if(!driveConfig || driveConfig.database === false || !driveConfig.folderChosen) return;
+  if(!driveConfig.lastSync){
+    if(document.getElementById("driveStatus"))
+      driveStatus("Primeira sincronização aguarda a tua confirmação manual em Sincronizar agora.");
+    return;
+  }
   if(!driveToken || Date.now() >= driveTokenExpiry - 60000 || !navigator.onLine){
     if(typeof renderDrive === "function" && document.getElementById("driveStatus")) renderDrive();
     return;
@@ -1398,8 +1544,8 @@ const driveAction = fn => async () => {
   try { await fn(); }
   catch(e){
     $("driveDetails").open = true;
-    driveStatus(e.message || String(e));
-    alert(e.message || String(e));
+    const msg=translateDriveError(e);
+    driveStatus(msg); alert(msg);
   }
 };
 $("driveSaveConfigBtn").onclick = driveAction(async () => {
@@ -1431,7 +1577,33 @@ $("driveBtn").onclick = () => {
   }
   driveAction(() => syncDriveDatabase(true))();
 };
-renderDrive();
+$("preflightBtn").onclick=()=>{ renderPreflight(); alert("Inventário actualizado."); };
+$("localBackupBtn").onclick=()=>{
+  const stamp=new Date().toISOString().slice(0,16).replace("T","_").replace(":","");
+  download("handball_muse_backup_local_"+stamp+".json",localBackupContent(),"application/json");
+  alert("Backup completo descarregado. Guarda-o fora do browser antes da primeira sincronização.");
+};
+$("driveTestBtn").onclick=driveAction(testDriveConnection);
+$("driveDryRunBtn").onclick=driveAction(dryRunDriveSync);
+$("restoreLocalBtn").onclick=driveAction(async()=>{
+  const raw=localStorage.getItem("muse_andebol_backup_local");
+  if(!raw) throw new Error("Ainda não há cópia local anterior a uma fusão neste aparelho.");
+  const parsed=JSON.parse(raw);
+  restoreStore(parsed.store||parsed,"a cópia local anterior à fusão");
+});
+$("importDatabaseBtn").onclick=()=>$("importDatabaseFile").click();
+$("importDatabaseFile").onchange=e=>{
+  const f=e.target.files[0]; if(!f) return;
+  f.text().then(txt=>{
+    const data=JSON.parse(txt);
+    if(data.schema==="handball_muse_local_backup") restoreStore(data.store,"o backup local importado");
+    else if(data.schema==="handball_muse_database")
+      restoreStore({games:data.games,current:data.current,atletas:data.atletas||{},
+        deletedGames:data.deletedGames||{},deviceId:store.deviceId,pendingDriveSync:true},"a base de dados importada");
+    else throw new Error("formato");
+  }).catch(()=>alert("Ficheiro de base/backup não reconhecido. Nada foi alterado."));
+};
+renderDrive(); renderPreflight();
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = e => {
   const f = e.target.files[0]; if(!f) return;

@@ -19,7 +19,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v1.1", d.body.textContent.includes("v1.1"));
+  check("rodapé v1.2", d.body.textContent.includes("v1.2"));
   click(d.getElementById("prepareTodayBtn"));
   // Escolher GR adversária: percorrer plantel até 18 Mariana Oliveira
   click(d.getElementById("grAdvBtn"));

@@ -77,11 +77,17 @@ w.fetch = async (url, options = {}) => {
   return { ok: true, status: 200, text: async () => JSON.stringify(data) };
 };
 (async () => {
+  d.getElementById("driveDryRunBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
+  await new Promise(r => setTimeout(r, 150));
+  const dryUploads = calls.filter(c => c.url.includes("/upload/")).length;
   d.getElementById("driveSyncBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   await new Promise(r => setTimeout(r, 150));
   const saved = JSON.parse(w.localStorage.getItem("muse_andebol_v2"));
   const dbUpload = calls.find(c => c.url.includes("/upload/drive/v3/files/db1"));
   const checks = [
+    ["inventário pré-configuração visível", d.getElementById("preflightInventory").textContent.includes("Inventário deste aparelho")],
+    ["simulação não grava na Drive", dryUploads === 0 && d.getElementById("dryRunResult").textContent.includes("Simulação sem gravar")],
+    ["checklist de configuração visível", d.getElementById("driveChecklist").textContent.includes("Client ID guardado")],
     ["fusão mantém jogo local e jogo remoto", saved.games.some(g => g.id === "local1") && saved.games.some(g => g.id === "remote1")],
     ["conflito fica com versão mais recente", saved.games.find(g => g.id === "local1").name.includes("mais recente")],
     ["jogo apagado não regressa", !saved.games.some(g => g.id === "deleted1") && !!saved.deletedGames.deleted1],
