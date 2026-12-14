@@ -97,6 +97,7 @@
   <button id="undoBtn">Desfazer</button>
   <button id="exportBtn">CSV</button>
   <button id="jsonBtn">JSON</button>
+  <button id="driveBtn" class="primary">Guardar na Drive</button>
   <span class="chip" id="xgChip">xG 0 – 0</span>
   <span id="savedAt"></span>
 </header>
@@ -178,6 +179,27 @@
     <div id="events"></div>
   </section>
 
+  <section class="card" id="driveCard">
+    <details id="driveDetails">
+      <summary>Google Drive — handballmuse/jogos</summary>
+      <p class="hint" id="driveStatus">A verificar ligação…</p>
+      <p class="hint">Configuração única neste aparelho. O Client ID e a API key ficam guardados só aqui; a palavra-passe Google nunca entra na app.</p>
+      <p class="hint">Google OAuth Client ID</p>
+      <input id="driveClientId" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…apps.googleusercontent.com">
+      <p class="hint">Google API key</p>
+      <input id="driveApiKey" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="AIza…">
+      <p class="row">
+        <button id="driveSaveConfigBtn">Guardar configuração</button>
+        <button id="driveConnectBtn">Ligar conta Google</button>
+      </p>
+      <p class="row">
+        <button id="driveFolderBtn">Escolher pasta jogos</button>
+        <button id="driveUploadBtn" class="primary">Guardar CSV + JSON na Drive</button>
+      </p>
+      <p class="hint">Destino: pasta <b>jogos</b> dentro de <b>handballmuse</b>. Se já existir ficheiro com o mesmo nome criado pela app, ele é actualizado; não cria duplicados.</p>
+    </details>
+  </section>
+
   <section class="card">
     <details>
       <summary>Plantéis e adversário (editar antes do jogo)</summary>
@@ -196,7 +218,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v0.7.3 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v0.8 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -801,7 +823,7 @@ $("endBtn").onclick = () => {
   game.clockElapsed = partSec(); game.clockStart = null; game.finished = true;
   setWakeLock(false); save(); render();
   const L=teamStats("Lusitano"), A=teamStats("Adversário");
-  alert(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nExporta agora o CSV e o JSON no topo da app e guarda os dois ficheiros na pasta handballmuse/jogos da Drive. Não apagues o jogo até a exportação estar confirmada.`); };
+  alert(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nCarrega Guardar na Drive no topo da app para enviar o CSV e o JSON para handballmuse/jogos. Não apagues o jogo até a exportação estar confirmada.`); };
 $("undoBtn").onclick = () => { game.events.pop(); save(); render(); };
 $("lastUndo").onclick = () => { game.events.pop(); $("lastEvent").style.display="none"; save(); render(); };
 $("gameSel").onchange = e => { store.current = e.target.value;
@@ -859,14 +881,189 @@ $("saveRosters").onclick = () => {
 function download(name, content, type){
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([content],{type})); a.download = name; a.click(); }
-$("exportBtn").onclick = () => {
+const gameFileBase = () => "muse_andebol_"+game.date+"_"+semAcentos(game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+function csvContent(){
   const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,situacao,sistema_defensivo,gr_lusitano,gr_adversario,xg\n";
   const body = game.events.map(e => [e.t,Math.floor(e.t/60),e.parte??"",e.equipa,e.numero??"",e.jogadora??"",
     e.resultado,e.tipo??"",e.zona??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",xgOf(e)??""].join(",")).join("\n");
-  const slug = semAcentos(game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-  download("muse_andebol_"+game.date+"_"+slug+".csv", head+body, "text/csv"); };
-$("jsonBtn").onclick = () => download("muse_andebol_"+game.date+"_"+semAcentos(game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")+".json",
-  JSON.stringify(game,null,2), "application/json");
+  return head+body;
+}
+const jsonContent = () => JSON.stringify(game,null,2);
+$("exportBtn").onclick = () => download(gameFileBase()+".csv", csvContent(), "text/csv");
+$("jsonBtn").onclick = () => download(gameFileBase()+".json", jsonContent(), "application/json");
+
+// Google Drive: OAuth no browser (drive.file), sem segredos na app publicada.
+// A pasta existente handballmuse/jogos é autorizada uma vez no Google Picker.
+const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+const DRIVE_PARENT_ID = "18hMjcpaMXkJ3BgdiW5DqTj-K7c5Po1-H"; // handballmuse
+const DRIVE_FOLDER_ID = "1VRbJQdQqAeK5qTX-OCmB2WTNXtJkdqA7"; // handballmuse/jogos
+let driveConfig = {};
+try { driveConfig = JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}"); } catch(e) { driveConfig = {}; }
+let driveToken = null, driveTokenExpiry = 0;
+const driveStatus = msg => { $("driveStatus").textContent = msg; };
+function saveDriveConfig(){
+  localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(driveConfig));
+}
+function renderDrive(){
+  $("driveClientId").value = driveConfig.clientId || "";
+  $("driveApiKey").value = driveConfig.apiKey || "";
+  if(!driveConfig.clientId || !driveConfig.apiKey)
+    driveStatus("Falta a configuração única do Google: Client ID e API key.");
+  else if(!driveConfig.folderChosen)
+    driveStatus("Configuração guardada. Falta ligar a conta Google e escolher a pasta jogos dentro de handballmuse.");
+  else if(driveConfig.lastUpload)
+    driveStatus("Pasta ligada: handballmuse/jogos. Último envio: "+driveConfig.lastUpload+".");
+  else
+    driveStatus("Pasta ligada: handballmuse/jogos. Pronto para guardar CSV + JSON.");
+}
+function readDriveConfigFromInputs(){
+  driveConfig.clientId = $("driveClientId").value.trim();
+  driveConfig.apiKey = $("driveApiKey").value.trim();
+  if(!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(driveConfig.clientId))
+    throw new Error("Client ID inválido. Tem de terminar em .apps.googleusercontent.com.");
+  if(driveConfig.apiKey.length < 20)
+    throw new Error("API key inválida ou incompleta.");
+  saveDriveConfig(); renderDrive();
+}
+const loadScriptOnce = src => new Promise((resolve,reject) => {
+  if(document.querySelector('script[src="'+src+'"]')) return resolve();
+  const sc = document.createElement("script");
+  sc.src = src; sc.async = true; sc.onload = resolve;
+  sc.onerror = () => reject(new Error("Sem rede para carregar o login Google."));
+  document.head.appendChild(sc);
+});
+async function driveAccessToken(forceConsent){
+  readDriveConfigFromInputs();
+  if(driveToken && Date.now() < driveTokenExpiry - 60000 && !forceConsent) return driveToken;
+  await loadScriptOnce("https://accounts.google.com/gsi/client");
+  return new Promise((resolve,reject) => {
+    const client = google.accounts.oauth2.initTokenClient({
+      client_id: driveConfig.clientId,
+      scope: DRIVE_SCOPE,
+      callback: resp => {
+        if(resp.error) return reject(new Error("Google recusou a autorização: "+resp.error));
+        driveToken = resp.access_token;
+        driveTokenExpiry = Date.now() + ((resp.expires_in || 3600) * 1000);
+        resolve(driveToken);
+      },
+      error_callback: err => reject(new Error("Login Google interrompido"+(err && err.type ? " ("+err.type+")" : "")+"."))
+    });
+    client.requestAccessToken({prompt: forceConsent ? "consent" : ""});
+  });
+}
+async function chooseDriveFolder(){
+  const token = await driveAccessToken(false);
+  await loadScriptOnce("https://apis.google.com/js/api.js");
+  await new Promise(resolve => gapi.load("picker", resolve));
+  const view = new google.picker.DocsView(google.picker.ViewId.DOCS)
+    .setIncludeFolders(true)
+    .setSelectFolderEnabled(true)
+    .setMimeTypes("application/vnd.google-apps.folder")
+    .setParent(DRIVE_PARENT_ID);
+  const appId = driveConfig.clientId.split("-")[0];
+  const picker = new google.picker.PickerBuilder()
+    .setTitle("Escolhe a pasta jogos dentro de handballmuse")
+    .setAppId(appId)
+    .setDeveloperKey(driveConfig.apiKey)
+    .setOAuthToken(token)
+    .addView(view)
+    .setCallback(data => {
+      if(data.action !== google.picker.Action.PICKED) return;
+      const doc = data.docs && data.docs[0];
+      if(!doc) return;
+      if(doc.id !== DRIVE_FOLDER_ID){
+        driveStatus("Escolheste outra pasta ("+(doc.name || "sem nome")+"). Volta a escolher jogos dentro de handballmuse.");
+        alert("Essa não é a pasta jogos de handballmuse. Escolhe a pasta jogos.");
+        return;
+      }
+      driveConfig.folderId = doc.id;
+      driveConfig.folderName = "handballmuse/jogos";
+      driveConfig.folderChosen = true;
+      saveDriveConfig(); renderDrive();
+      alert("Pasta handballmuse/jogos ligada.");
+    })
+    .build();
+  picker.setVisible(true);
+}
+async function driveFetch(url, options){
+  const token = await driveAccessToken(false);
+  const res = await fetch(url, Object.assign({}, options || {}, {
+    headers: Object.assign({Authorization: "Bearer "+token}, (options && options.headers) || {})
+  }));
+  const text = await res.text();
+  let data = {};
+  try { data = text ? JSON.parse(text) : {}; } catch(e) {}
+  if(!res.ok){
+    const detail = data.error && data.error.message ? data.error.message : ("HTTP "+res.status);
+    throw new Error("Drive: "+detail);
+  }
+  return data;
+}
+async function uploadDriveFile(name, content, mimeType){
+  const folderId = driveConfig.folderId || DRIVE_FOLDER_ID;
+  const q = "name = '"+name.replace(/'/g,"\\'")+"' and '"+folderId+"' in parents and trashed = false";
+  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink)&pageSize=10");
+  const existing = found.files && found.files[0];
+  const boundary = "muse_andebol_"+Date.now().toString(36);
+  const metadata = existing ? {name} : {name, parents:[folderId]};
+  const body = "--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+
+    JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"; charset=UTF-8\r\n\r\n"+
+    content+"\r\n--"+boundary+"--";
+  const url = existing
+    ? "https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(existing.id)+"?uploadType=multipart&fields=id,name,webViewLink"
+    : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink";
+  return driveFetch(url, {
+    method: existing ? "PATCH" : "POST",
+    headers: {"Content-Type": "multipart/related; boundary="+boundary},
+    body
+  });
+}
+async function uploadGameToDrive(){
+  readDriveConfigFromInputs();
+  if(!driveConfig.folderChosen){
+    $("driveDetails").open = true;
+    await chooseDriveFolder();
+    driveStatus("Pasta escolhida. Carrega outra vez em Guardar CSV + JSON na Drive para enviar este jogo.");
+    return;
+  }
+  driveStatus("A enviar CSV + JSON para handballmuse/jogos…");
+  const base = gameFileBase();
+  const csv = await uploadDriveFile(base+".csv", csvContent(), "text/csv");
+  const json = await uploadDriveFile(base+".json", jsonContent(), "application/json");
+  driveConfig.lastUpload = new Date().toLocaleString("pt-PT");
+  saveDriveConfig(); renderDrive();
+  game.driveSavedAt = new Date().toISOString(); save();
+  alert("Guardado na Drive, em handballmuse/jogos:\n\n"+csv.name+"\n"+json.name);
+}
+const driveAction = fn => async () => {
+  try { await fn(); }
+  catch(e){
+    $("driveDetails").open = true;
+    driveStatus(e.message || String(e));
+    alert(e.message || String(e));
+  }
+};
+$("driveSaveConfigBtn").onclick = driveAction(async () => {
+  readDriveConfigFromInputs();
+  alert("Configuração Google guardada neste aparelho.");
+});
+$("driveConnectBtn").onclick = driveAction(async () => {
+  await driveAccessToken(true);
+  driveStatus("Conta Google ligada nesta sessão. Agora escolhe a pasta jogos.");
+  alert("Conta Google ligada. Agora carrega Escolher pasta jogos.");
+});
+$("driveFolderBtn").onclick = driveAction(chooseDriveFolder);
+$("driveUploadBtn").onclick = driveAction(uploadGameToDrive);
+$("driveBtn").onclick = () => {
+  if(!driveConfig.clientId || !driveConfig.apiKey || !driveConfig.folderChosen){
+    $("driveDetails").open = true;
+    $("driveCard").scrollIntoView({behavior:"smooth", block:"start"});
+    renderDrive();
+    return;
+  }
+  driveAction(uploadGameToDrive)();
+};
+renderDrive();
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = e => {
   const f = e.target.files[0]; if(!f) return;
