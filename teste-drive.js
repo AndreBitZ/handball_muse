@@ -10,13 +10,14 @@ const baseGame = (id, name, updatedAt, events = []) => ({
   gr: null, grAdv: null, clockStart: null, clockElapsed: 0, part: 1,
   defLus: "6-0", defAdv: "6-0", courtFlip: false
 });
-const localGame = Object.assign(baseGame("local1", "Lusitano FC x ACD Monte", "2026-12-14T10:00:00.000Z"),
+const localGame = Object.assign(baseGame("local1", "Lusitano FC x ACD Monte", "2026-12-14T10:00:00.000Z",
+  [{id:"local-ev",t:30,parte:1,equipa:"Lusitano",numero:11,jogadora:"Mafalda Mota",resultado:"Perda Bola",situacao:"Igualdade"}]),
   {season:"2026-27",escalao:"Sénior Feminino",teamName:"Lusitano FC",
    competition:"PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2",jornada:"J07",date:"2026-12-12"});
 const deletedGame = baseGame("deleted1", "Jogo apagado", "2026-12-14T09:00:00.000Z");
 const remoteGame = baseGame("remote1", "Jogo de outro aparelho", "2026-12-14T11:00:00.000Z");
 const remoteLocalNewer = baseGame("local1", "Jogo local mais recente na Drive", "2026-12-14T12:00:00.000Z",
-  [{ t: 60, parte: 1, equipa: "Lusitano", numero: 11, jogadora: "Mafalda Mota", resultado: "Golo", tipo: "Penetração", zona: "Centro", situacao: "Igualdade" }]);
+  [{ id:"remote-ev", t: 60, parte: 1, equipa: "Lusitano", numero: 11, jogadora: "Mafalda Mota", resultado: "Golo", tipo: "Penetração", zona: "Centro", situacao: "Igualdade" }]);
 const remoteDb = {
   schema: "handball_muse_database", version: 1, revision: 7,
   updatedAt: "2026-12-14T12:00:00.000Z", deviceId: "outro", current: "remote1",
@@ -89,7 +90,11 @@ w.fetch = async (url, options = {}) => {
     ["estado mostra base sincronizada", d.getElementById("driveStatus").textContent.includes("Base de dados sincronizada")],
     ["CIPA ligado ao plantel sem aparecer no ecrã", JSON.stringify(saved).includes("999999") && !d.body.textContent.includes("999999")],
     ["data de nascimento oculta no ecrã", !d.body.textContent.includes("2001-01-29")],
-    ["classificação época/escalão/equipa/campeonato visível", d.getElementById("gameInfo").textContent.includes("2026-27 · Sénior Feminino · Lusitano FC · PO10")]
+    ["classificação época/escalão/equipa/campeonato visível", d.getElementById("gameInfo").textContent.includes("2026-27 · Sénior Feminino · Lusitano FC · PO10")],
+    ["fusão por eventos não perde nenhum aparelho", saved.games.find(g=>g.id==="local1").events.length===2],
+    ["backup datado antes de sobrescrever", calls.some(c=>c.body.includes("handball_muse_base_dados_")&&c.body.includes("_rev7.json"))],
+    ["payload sem data de nascimento completa", !!dbUpload && !dbUpload.body.includes("dataNascimento") && dbUpload.body.includes("anoNascimento")],
+    ["índice de adversários na base", !!dbUpload && dbUpload.body.includes("adversarios") && dbUpload.body.includes("caminhoCanonico")]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   await new Promise(r => setTimeout(r, 200));
@@ -98,6 +103,7 @@ w.fetch = async (url, options = {}) => {
     ["eventos.csv guardado na pasta do jogo", uploads.some(c => c.body.includes("eventos.csv"))],
     ["jogo.json guardado na pasta do jogo", uploads.some(c => c.body.includes("jogo.json"))],
     ["estrutura de pastas criada", calls.some(c => c.body.includes("2026-27")) && calls.some(c => c.body.includes("Sénior Feminino")) && calls.some(c => c.body.includes("Jogos"))],
+    ["índice apontador na pasta adversária", uploads.some(c => c.body.includes("indice_jogos.json"))],
     ["sem erros JS", errors.length === 0]
   );
   let fail = 0;
