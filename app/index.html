@@ -327,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.1.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.1.1 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -1566,8 +1566,14 @@ function filteredGames(prefix,finishedOnly){
 function filterHtml(prefix){
   const seasons=[...new Set(store.games.map(g=>g.season).concat("2026-27"))].sort().reverse();
   const escaloes=["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"];
-  const comps=[...new Set(store.games.map(g=>g.competition).concat(Object.values(COMPETITIONS)))];
   const defEsc=game&&game.escalao?game.escalao:"Sénior Feminino";
+  const compsFor=esc=>[...new Set(store.games.filter(g=>g.escalao===esc).map(g=>g.competition)
+    .concat(COMPETITIONS[esc]?[COMPETITIONS[esc]]:[]))];
+  const comps=compsFor(defEsc);
+  setTimeout(()=>{const e=$(prefix+"Escalao"),c=$(prefix+"Competition");if(!e||!c)return;
+    e.addEventListener("change",()=>{const cur=c.value;
+      c.innerHTML=`<option value="">Todos os campeonatos</option>`+compsFor(e.value).map(x=>`<option ${x===cur?"selected":""}>${x}</option>`).join("");});
+  },0);
   return `<div class="filters">
     <select id="${prefix}Season">${seasons.map(x=>`<option ${x==="2026-27"?"selected":""}>${x}</option>`).join("")}</select>
     <select id="${prefix}Escalao">${escaloes.map(x=>`<option ${x===defEsc?"selected":""}>${x}</option>`).join("")}</select>
@@ -1584,7 +1590,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.1.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.1.1 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1771,10 +1777,14 @@ function renderPlayersTab(){
        <td>${gr.faced?Math.round(100*gr.saves/gr.faced)+"%":"—"}</td>
        <td>${(100+10*(gr.xgFaced-gr.conceded)).toFixed(1)}</td></tr>`).join("");
     const plist=Object.values(agg.players).sort((a,b)=>b.pts-a.pts);
-    const opts=sel=>plist.map(pl=>`<option value="${pl.cipa}" ${pl.cipa===sel?"selected":""}>${pl.team} · ${pl.numero} ${pl.name}</option>`).join("");
+    const teams=[...new Set(plist.map(pl=>pl.team))].sort();
+    const teamOpts=sel=>teams.map(t=>`<option ${t===sel?"selected":""}>${t}</option>`).join("");
+    const opts=(sel,team)=>plist.filter(pl=>!team||pl.team===team).map(pl=>`<option value="${pl.cipa}" ${pl.cipa===sel?"selected":""}>${pl.numero} ${pl.name}</option>`).join("");
     $("playersAgg").innerHTML=games.length?`<h3>Comparar atletas</h3>
-      <div class="row"><select id="cmpA" style="flex:1;font-size:16px;padding:12px">${opts(plist[0]&&plist[0].cipa)}</select>
-      <select id="cmpB" style="flex:1;font-size:16px;padding:12px">${opts(plist[1]&&plist[1].cipa)}</select></div>
+      <div class="row"><select id="cmpTeamA" style="flex:1;font-size:16px;padding:12px">${teamOpts(plist[0]&&plist[0].team)}</select>
+      <select id="cmpTeamB" style="flex:1;font-size:16px;padding:12px">${teamOpts(plist[1]&&plist[1].team)}</select></div>
+      <div class="row"><select id="cmpA" style="flex:1;font-size:16px;padding:12px">${opts(plist[0]&&plist[0].cipa,plist[0]&&plist[0].team)}</select>
+      <select id="cmpB" style="flex:1;font-size:16px;padding:12px">${opts(plist[1]&&plist[1].cipa,plist[1]&&plist[1].team)}</select></div>
       <div id="cmpResult"></div>
       <p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
       <div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th>
@@ -1798,7 +1808,13 @@ function renderPlayersTab(){
       +vsBarHtml("7m ganhos",A.sete,B.sete);
   };
   let agg0=aggregateEvents(filteredGames("players",true));
-  if($("cmpA")){$("cmpA").onchange=cmpDraw;$("cmpB").onchange=cmpDraw;cmpDraw();}
+  if($("cmpA")){
+    const refill=(teamId,selId)=>{const team=$(teamId).value;
+      $(selId).innerHTML=Object.values(agg0.players).filter(pl=>pl.team===team)
+        .sort((a,b)=>b.pts-a.pts).map(pl=>`<option value="${pl.cipa}">${pl.numero} ${pl.name}</option>`).join("");};
+    $("cmpTeamA").onchange=()=>{refill("cmpTeamA","cmpA");cmpDraw();};
+    $("cmpTeamB").onchange=()=>{refill("cmpTeamB","cmpB");cmpDraw();};
+    $("cmpA").onchange=cmpDraw;$("cmpB").onchange=cmpDraw;cmpDraw();}
 }
 function isLiveLocked(){
   const active=store.games.find(g=>g.id===store.activeGameId);
@@ -1911,7 +1927,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.1.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.1.1",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
