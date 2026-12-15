@@ -327,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.9.2 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.9.3 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -827,17 +827,28 @@ function relatorioVisual(tipo){
     const g=games.find(x=>x.id===$("reportGame").value)||games[0]; if(!g)return alert("Sem jogos terminados.");
     const agg=aggregateEvents([g]);const ts=Object.values(agg.teams);
     titulo=g.teamName+" x "+g.oppName; sub=g.date+" · "+(g.jornada||"")+" · "+g.escalao+" · "+g.competition;
+    const A=ts.find(t=>t.name===g.teamName)||ts[0]||{},B=ts.find(t=>t.name===g.oppName)||ts[1]||{};
     body=`<div class="relScore">${scoreOf(g).join(" – ")}</div>
+    ${vsBarHtml("Golos",A.goals||0,B.goals||0)}
+    ${vsBarHtml("Remates",A.shots||0,B.shots||0)}
+    ${vsBarHtml("xG",A.xg||0,B.xg||0)}
+    ${vsBarHtml("Perdas",A.perdas||0,B.perdas||0)}
     <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>
     ${ts.map(t=>`<tr><td>${t.name}</td><td>${t.goals}</td><td>${t.shots}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)}</td><td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("")}</table></div>
-    <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>
-    ${Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("")}</table></div>`;
+    <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>
+    ${Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</td><td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("")}</table></div>`;
   }else{
     const team=$("reportTeam").value,esc=$("reportEscalao").value;
     const gs=games.filter(g=>g.escalao===esc&&(g.teamName===team||g.oppName===team));
     const agg=aggregateEvents(gs);const t=agg.teams[team];
     titulo="Ficha de adversário — "+team;sub=esc+" · "+gs.length+" jogo(s) registado(s)";
-    body=(t?`<div class="tableWrap"><table><tr><th>Jogos</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th><th>xG</th><th>Perdas</th><th>PACE s./jogo</th></tr>
+    body=(t?`<div class="kpiGrid">
+      <div class="kpi" style="background:var(--lus)"><b>${t.games}</b><span>Jogos</span></div>
+      <div class="kpi" style="background:#15803d"><b>${t.games?(t.goals/t.games).toFixed(1):0}</b><span>Golos/jogo</span></div>
+      <div class="kpi" style="background:var(--adv)"><b>${t.games?(t.conceded/t.games).toFixed(1):0}</b><span>Sofridos/jogo</span></div>
+      <div class="kpi" style="background:#7c3aed"><b>${t.xg.toFixed(2)}</b><span>xG total</span></div>
+      <div class="kpi" style="background:#b45309"><b>${t.games?(t.paceSimples/t.games).toFixed(1):0}</b><span>PACE simples</span></div>
+    </div><div class="tableWrap"><table><tr><th>Jogos</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th><th>xG</th><th>Perdas</th><th>PACE s./jogo</th></tr>
     <tr><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td><td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td><td>${t.xg.toFixed(2)}</td><td>${t.perdas+t.roubos}</td><td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td></tr></table></div>`:"")
     +`<h3>Principais jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Golos</th><th>Jogos</th><th>Rem.</th><th>xG</th></tr>
     ${Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.numero} ${pl.name}</td><td>${pl.goals}</td><td>${pl.games.size}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td></tr>`).join("")}</table></div>`;
@@ -1559,7 +1570,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v1.9.2 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v1.9.3 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1865,7 +1876,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.9.2",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.9.3",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
