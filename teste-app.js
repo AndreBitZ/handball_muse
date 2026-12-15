@@ -19,9 +19,9 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v1.3.5", d.body.textContent.includes("v1.3.5"));
+  check("rodapé v1.4.0", d.body.textContent.includes("v1.4.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
-  check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="criar"]').disabled);
+  check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
     d.getElementById("clockBtn").style.display==="none" &&
     d.getElementById("endBtn").style.display==="none" &&
@@ -66,15 +66,15 @@ try {
   check("acumulado equipas visível", d.getElementById("panel-equipas").textContent.includes("Lusitano FC"));
   click(d.querySelector('[data-tab="jogadoras"]'));
   check("acumulado jogadoras visível", d.getElementById("panel-jogadoras").textContent.includes("Mafalda Mota"));
-  click(d.querySelector('[data-tab="criar"]'));
-  check("aba criar jogo com catálogo", d.getElementById("panel-criar").textContent.includes("Criar jogo e abrir Ao vivo"));
+  click(d.querySelector('[data-tab="inicio"]'));
+  check("aba criar jogo com catálogo", d.getElementById("panel-inicio").textContent.includes("Criar jogo e abrir Ao vivo"));
   d.getElementById("createJornada").value="J08";
   click(d.getElementById("createGameBtn"));
   check("criar jogo do catálogo abre Ao vivo bloqueado",
-    !d.getElementById("panel-live").hidden && d.querySelector('[data-tab="criar"]').disabled);
+    !d.getElementById("panel-live").hidden && d.querySelector('[data-tab="inicio"]').disabled);
   click(d.getElementById("exitLiveBtn"));
   check("saída de emergência desbloqueia sem terminar",
-    !d.getElementById("panel-criar").hidden && !d.querySelector('[data-tab="jogos"]').disabled);
+    !d.getElementById("panel-inicio").hidden && !d.querySelector('[data-tab="jogos"]').disabled);
   click(d.querySelector('[data-tab="jogos"]'));
   click(d.querySelector("[data-resume-game]"));
   check("retomar jogo por terminar volta ao Ao vivo bloqueado",
