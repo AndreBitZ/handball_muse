@@ -339,7 +339,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.6.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.7.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -655,6 +655,7 @@ function abrirPerfilJogadora(cipa,backTeam){
       </div>
       ${a.objectivoGolos?`<p class="hint">Objectivo golos: ${pl.goals}/${a.objectivoGolos}</p><div style="background:var(--border);border-radius:999px;height:18px;overflow:hidden"><div style="width:${Math.min(100,Math.round(100*pl.goals/a.objectivoGolos))}%;height:100%;background:#15803d"></div></div>`:""}
       ${a.objectivoRating?`<p class="hint">Objectivo rating: ${ratingOf(pl.pts).toFixed(1).replace(".",",")} / ${String(a.objectivoRating).replace(".",",")}</p><div style="background:var(--border);border-radius:999px;height:18px;overflow:hidden"><div style="width:${Math.min(100,Math.round(100*ratingOf(pl.pts)/a.objectivoRating))}%;height:100%;background:#b45309"></div></div>`:""}
+      <p class="hint">Minutos registados: ${Math.floor(games.reduce((n,g)=>n+((g.minutesByCipa||{})[cipa]||0),0)/60)}' ${games.some(g=>(g.minutesByCipa||{})[cipa])?"":"(sem registo de minutos ainda)"}</p>
       <p class="hint">Forma recente (golos por jogo)</p><div class="formDots">${form}</div>
       ${vsBarHtml("Golos / Remates",pl.goals,Math.max(0,pl.shots-pl.goals))}
       ${vsBarHtml("xG / Perdas",Math.round(pl.xg*10)/10,pl.perdas)}
@@ -1720,7 +1721,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.6.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.7.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1813,12 +1814,13 @@ function renderGamesTab(){
       const [a,b]=scoreOf(g);
       const agg=aggregateEvents([g]);const ts=Object.values(agg.teams);
       return `<div class="gameCard" ${g.finished?`onclick="abrirJogo('${g.id}')"`:''}>
-        <div class="hint">${g.date} · ${g.jornada||""} · ${g.escalao}</div>
+        <div class="hint">${g.teste?'<b style="color:#fff;background:#b45309;padding:2px 8px;border-radius:999px">TESTE</b> ':""}${g.date} · ${g.jornada||""} · ${g.escalao}</div>
         <div class="teams"><span>${g.teamName}</span><span>${g.oppName}</span></div>
         <div class="scoreBig"><span style="color:var(--lus)">${a}</span> – <span style="color:var(--adv)">${b}</span></div>
         ${ts.length===2?vsBarHtml("Remates",ts[0].shots,ts[1].shots)+vsBarHtml("xG",ts[0].xg,ts[1].xg):""}
         <div class="hint">${g.events.length} eventos · ${g.finished?"toca para abrir o jogo":"por terminar"}</div>
         ${g.finished?"":`<button class="primary" data-resume-game="${g.id}">Retomar Ao vivo</button>`}
+        ${g.teste?`<button data-delete-test="${g.id}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
       </div>`;
     }).join(""):'<p class="hint">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{selectedGameId=btn.dataset.openGame;drawDetail();});
@@ -1826,6 +1828,12 @@ function renderGamesTab(){
       game=store.games.find(g=>g.id===btn.dataset.resumeGame); store.current=game.id;
       store.activeGameId=game.id; save(); setTab("live"); render();
     });
+    document.querySelectorAll("[data-delete-test]").forEach(btn=>btn.onclick=ev=>{
+      ev.stopPropagation();
+      if(!confirm("Apagar este jogo TESTE?"))return;
+      store.games=store.games.filter(x=>x.id!==btn.dataset.deleteTest);
+      if(store.current===btn.dataset.deleteTest)store.current=store.games[0]&&store.games[0].id;
+      save();draw();});
     drawDetail();
   };
   const drawDetail=()=>{
@@ -2058,7 +2066,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.6.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.7.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -2624,6 +2632,14 @@ $("importFile").onchange = e => {
 let lastMinuteTick=Date.now();
 setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers();
   const now=Date.now(),delta=(now-lastMinuteTick)/1000;lastMinuteTick=now;
+  if(game&&game.clockStart&&!game.finished){
+    const last=game.events.length?game.events[game.events.length-1].t:0;
+    const idle=clockSec()-last;
+    const el=$("alerts");
+    if(el&&idle>180&&!game._idleWarned){game._idleWarned=true;
+      el.innerHTML='<div class="dashCard" style="border-color:#b45309"><b>Sem registo há '+Math.floor(idle/60)+' min</b><p class="hint">Relógio a correr e nenhum evento. Confirma se estás a registar.</p></div>'+el.innerHTML;}
+    if(idle<=180)game._idleWarned=false;
+  }
   if(game&&game.clockStart&&game.onCourt&&game.onCourt.length){
     if(!game.minutesByCipa)game.minutesByCipa={};
     game.onCourt.forEach(k=>game.minutesByCipa[k]=(game.minutesByCipa[k]||0)+delta);
