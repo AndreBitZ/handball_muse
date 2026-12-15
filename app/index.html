@@ -297,7 +297,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.4.1 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.4.2 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -521,7 +521,7 @@ function fotoHtml(cipa,name,grande){
   return "";
 }
 function fecharPerfil(){$("perfilOverlay").hidden=true;$("perfilOverlay").innerHTML="";}
-function abrirPerfilJogadora(cipa){
+function abrirPerfilJogadora(cipa,backTeam){
   const a=store.atletas&&store.atletas[cipa]; if(!a)return;
   const insc=a.inscricoes||[];
   const escSet=[...new Set(insc.map(i=>i.escalao))];
@@ -540,13 +540,26 @@ function abrirPerfilJogadora(cipa){
       <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${p.pts.toFixed(1)}</td></tr></table></div>
       <h3>Histórico de jogos</h3>${hist||'<p class="hint">Sem jogos registados.</p>'}`:'<p class="hint">Sem eventos registados neste escalão.</p>');
   }).join("");
+  const equipasHist=[...new Map(insc.map(i=>[i.epoca+"|"+i.escalao+"|"+i.equipa,i])).values()]
+    .sort((x,y)=>String(y.epoca).localeCompare(String(x.epoca)))
+    .map(i=>`<div class="gameRow"><span><b>${i.equipa}</b></span><span class="hint">${i.escalao} · ${i.epoca} · nº ${i.numero}</span></div>`).join("");
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
-    <div class="perfilTopo">${a.fotoUrl?`<img class="perfilFoto" src="${a.fotoUrl}" alt="">`:""}
+    ${backTeam?`<p><button onclick="abrirPerfilEquipa('${backTeam.team}','${backTeam.season}','${backTeam.escalao}')" style="font-weight:800">← Retroceder para a equipa</button></p>`:""}
+    <div class="perfilTopo">${a.fotoUrl?`<img class="perfilFoto" src="${a.fotoUrl}" alt="" onerror="this.outerHTML='<div class=perfilFoto style=display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800>${a.nomeCurto.split(" ").map(w=>w[0]).join("")}</div>'">`:`<div class="perfilFoto" style="display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800">${a.nomeCurto.split(" ").map(w=>w[0]).join("")}</div>`}
       <div style="flex:1"><h2 style="margin:0">${a.nomeCurto}</h2>
       <p class="hint">${insc.map(i=>i.equipa+" · "+i.escalao+" · nº "+i.numero+" · "+i.epoca).join("<br>")}
       ${a.anoNascimento?"<br>Ano de nascimento: "+a.anoNascimento:""}</p></div>
       <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
-    ${sections}</div>`;
+    <div class="row" style="margin:12px 0">
+      <button id="perfilTabJogos" class="primary" style="flex:1;padding:14px">Histórico de jogos</button>
+      <button id="perfilTabEquipas" style="flex:1;padding:14px">Histórico de equipas</button>
+    </div>
+    <div id="perfilHistJogos">${sections}</div>
+    <div id="perfilHistEquipas" hidden><h3>Equipas onde jogou</h3>${equipasHist||'<p class="hint">Sem inscrições registadas.</p>'}</div>
+  </div>`;
+  const tabJogos=$("perfilTabJogos"),tabEquipas=$("perfilTabEquipas");
+  tabJogos.onclick=()=>{$("perfilHistJogos").hidden=false;$("perfilHistEquipas").hidden=true;tabJogos.classList.add("primary");tabEquipas.classList.remove("primary");};
+  tabEquipas.onclick=()=>{$("perfilHistJogos").hidden=true;$("perfilHistEquipas").hidden=false;tabEquipas.classList.add("primary");tabJogos.classList.remove("primary");};
   $("perfilOverlay").hidden=false;
 }
 function abrirPerfilEquipa(teamName,season,escalao){
@@ -567,7 +580,7 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td><td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td>
     <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr></table></div>`:'<p class="hint">Sem jogos terminados registados.</p>'}
     <h3>Plantel</h3>
-    ${roster.map(i=>`<div class="gameRow"><span class="nomeClicavel" onclick="abrirPerfilJogadora('${i.a.cipa}')">${fotoHtml(i.a.cipa,i.a.nomeCurto)}<b>${i.numero}</b> ${i.a.nomeCurto}</span></div>`).join("")||'<p class="hint">Plantel por carregar na base.</p>'}
+    ${roster.map(i=>`<div class="gameRow"><span class="nomeClicavel" onclick="abrirPerfilJogadora('${i.a.cipa}',{team:'${teamName}',season:'${season}',escalao:'${escalao}'})">${fotoHtml(i.a.cipa,i.a.nomeCurto)}<b>${i.numero}</b> ${i.a.nomeCurto}</span></div>`).join("")||'<p class="hint">Plantel por carregar na base.</p>'}
     <h3>Jogos</h3>
     ${games.sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(g=>`<div class="gameRow"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span class="hint">${g.events.length} eventos</span></div>`).join("")||'<p class="hint">Sem jogos.</p>'}
   </div>`;
@@ -1564,7 +1577,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.4.1",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.4.2",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
