@@ -93,6 +93,10 @@
   .gameRow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
   .foto{width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;background:var(--border)}
   .fotoGrande{width:56px;height:56px}
+  img{max-width:100%}
+  .fotoMini{width:44px;height:44px;object-fit:contain;border-radius:10px;background:#fff;padding:3px;vertical-align:middle;margin-right:8px}
+  .foto{width:36px;height:36px;object-fit:cover;border-radius:50%;vertical-align:middle}
+  .dashCard h3 img{width:44px;height:44px;object-fit:contain}
   .player .foto{width:40px;height:40px;margin:0 auto 4px;display:block}
   .dashGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
   .dashCard{border:1px solid var(--border);border-radius:14px;padding:14px}
@@ -196,6 +200,9 @@
       <button class="teamBtn" id="teamAdv">Adversário</button>
     </div>
     <div class="grid" id="players" style="margin-top:10px"></div>
+    <p class="hint" style="margin:12px 0 4px">Em campo / substituições (toca para entrar ou sair; minutos contam com o relógio a correr)</p>
+    <div class="grid" id="onCourt"></div>
+    <p class="hint" id="minutesHint"></p>
     <div class="row" style="margin-top:10px" id="situacao"></div>
     <p class="hint" style="margin:12px 0 4px">Sistema defensivo em campo (muda só quando o sistema muda; fica registado em cada evento)</p>
     <div class="row" id="defLusRow"></div>
@@ -327,7 +334,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.4.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.5.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -990,6 +997,16 @@ function renderPlayers(){
     game.situacao=b.dataset.s; game.situacaoManual=true; save(); renderPlayers(); });
   $("grBtn").textContent = game.gr || "— escolher —";
   $("grAdvBtn").textContent = game.grAdv || "— escolher —";
+  if(!game.onCourt)game.onCourt=[]; if(!game.minutesByCipa)game.minutesByCipa={};
+  $("onCourt").innerHTML=game.rosters.Lusitano.map(pl=>{
+    const key=pl[2]||pl[1];const on=game.onCourt.includes(key);
+    const mins=Math.floor((game.minutesByCipa[key]||0)/60);
+    return `<button class="player ${on?"sel":""}" data-court="${key}"><b>${pl[0]}</b><span>${nomeCurto(pl[1])}</span><small>${on?"EM CAMPO":"banco"} · ${mins}'</small></button>`;}).join("");
+  document.querySelectorAll("[data-court]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.court;
+    game.onCourt=game.onCourt.includes(key)?game.onCourt.filter(x=>x!==key):[...game.onCourt,key];
+    save();renderPlayers();});
+  $("minutesHint").textContent=game.onCourt.length+" em campo (Lusitano). Minutos por atleta no perfil e no jogo.";
   $("selPlayer").textContent = game.player
     ? "· " + (game.team==="Lusitano"?homeLabel():oppLabel()) + " nº" + game.player[0] + " " + nomeCurto(game.player[1])
     : "· escolhe a jogadora";
@@ -1687,7 +1704,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.4.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.5.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -2025,7 +2042,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.4.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.5.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -2588,7 +2605,14 @@ $("importFile").onchange = e => {
     g.updatedAt = new Date().toISOString(); delete store.deletedGames[g.id];
     store.games.push(g); store.current=g.id; game=g; save(); render();
   }).catch(()=>alert("Ficheiro JSON não reconhecido.")); };
-setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers(); }, 500);
+let lastMinuteTick=Date.now();
+setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers();
+  const now=Date.now(),delta=(now-lastMinuteTick)/1000;lastMinuteTick=now;
+  if(game&&game.clockStart&&game.onCourt&&game.onCourt.length){
+    if(!game.minutesByCipa)game.minutesByCipa={};
+    game.onCourt.forEach(k=>game.minutesByCipa[k]=(game.minutesByCipa[k]||0)+delta);
+  }
+}, 500);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 $("updateBtn").onclick = async () => {
   try{
