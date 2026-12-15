@@ -184,6 +184,7 @@
     </div>
     <p><button id="prepareTodayBtn" class="primary" style="width:100%;padding:16px">Preparar jogo de hoje: Lusitano x ACD Monte (J7)</button></p>
     <p><button id="prepareSub18Btn" style="width:100%;padding:16px;font-weight:800">Preparar jogo Sub18 de hoje: ACD Monte x Lusitano (15h00)</button></p>
+    <p><button id="testGameBtn" style="width:100%;padding:16px;font-weight:800;border:2px dashed #b45309">Criar jogo TESTE (não conta para estatísticas)</button></p>
     <div id="preGame"></div>
     <div class="row" style="display:none">
     </div>
@@ -261,6 +262,10 @@
       <summary>Google Drive — base de dados handballmuse</summary>
       <p class="hint" id="driveStatus">A verificar ligação…</p>
       <div id="driveChecklist" class="hint"></div>
+      <h3 style="margin:14px 0 6px">A minha equipa</h3>
+      <p class="hint">A app não é só do Lusitano. Define a tua equipa actual; os dados antigos ficam guardados e úteis a longo prazo, separados por equipa, época e escalão.</p>
+      <p class="row"><input id="minhaEquipaInput" placeholder="Ex.: Lusitano FC" style="flex:2;font-size:16px;padding:10px">
+      <button id="minhaEquipaBtn" class="primary">Guardar a minha equipa</button></p>
       <h3 style="margin:14px 0 6px">Pré-configuração e primeira sincronização</h3>
       <div id="preflightInventory" class="hint">A inventariar jogos deste aparelho…</div>
       <p class="row">
@@ -334,7 +339,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.5.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.6.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -418,8 +423,8 @@ function validateGame(g){
 function newGame(name){
   const now = new Date().toISOString();
   return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:name||"Jogo sem nome", date:now.slice(0,10), createdAt:now, updatedAt:now,
-    homeName:"Lusitano", oppName:"Adversário", season:seasonOf(now.slice(0,10)),
-    escalao:"Sénior Feminino", teamName:"Lusitano FC", competition:COMPETITIONS["Sénior Feminino"],
+    homeName:(typeof store!=="undefined"&&store&&store.minhaEquipa)||"Lusitano FC", oppName:"Adversário", season:seasonOf(now.slice(0,10)),
+    escalao:"Sénior Feminino", teamName:(typeof store!=="undefined"&&store&&store.minhaEquipa)||"Lusitano FC", competition:COMPETITIONS["Sénior Feminino"],
     jornada:"", fpaGame:"", rosters:JSON.parse(JSON.stringify(DEFAULT_ROSTERS)),
     events:[], team:"Lusitano", player:null, situacao:"Igualdade", situacaoManual:false,
     gr:null, grAdv:null, clockStart:null, clockElapsed:0, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
@@ -981,11 +986,13 @@ function relatorioVisual(tipo){
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
 }
 function renderPlayers(){
+  $("teamLus").textContent=game.teamName||store.minhaEquipa||"A minha equipa";
+  $("teamAdv").textContent=game.oppName||"Adversário";
   autoSituacao();
   $("teamLus").className = "teamBtn" + (game.team==="Lusitano"?" sel-lus":"");
   $("teamAdv").className = "teamBtn" + (game.team==="Adversário"?" sel-adv":"");
   $("teamAdv").textContent = oppLabel();
-  $("teamLus").textContent = homeLabel();
+  X = homeLabel();
   $("grHomeLabel").textContent = "GR "+homeLabel()+" em campo:";
   $("players").innerHTML = game.rosters[game.team].map(p =>
     `<button class="player ${game.player&&game.player[0]===p[0]?"sel":""}" data-n="${p[0]}">${fotoHtml(p[2],p[1])}<b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
@@ -1461,6 +1468,15 @@ $("lastUndo").onclick = () => { const ev=game.events.pop();
   if(ev && ev.id) game.deletedEventIds=[...new Set([...(game.deletedEventIds||[]),ev.id])]; $("lastEvent").style.display="none"; save(); render(); };
 $("gameSel").onchange = e => { if(isLiveLocked()){renderGames();return;} store.current = e.target.value;
   game = store.games.find(g=>g.id===store.current); pendingResult=null; save(); render(); };
+$("minhaEquipaInput").value=store.minhaEquipa||"Lusitano FC";
+$("minhaEquipaBtn").onclick=()=>{store.minhaEquipa=$("minhaEquipaInput").value.trim()||"Lusitano FC";save();alert("A minha equipa: "+store.minhaEquipa+". Jogos novos nascem com esta equipa; dados antigos intactos.");render();};
+$("testGameBtn").onclick=()=>{
+  const g=newGame("TESTE "+new Date().toISOString().slice(0,16).replace("T"," "));
+  g.teste=true;g.oppName="Equipa Teste";g.jornada="TESTE";
+  store.games.push(g);game=g;store.current=g.id;store.activeGameId=g.id;
+  save();setTab("live");render();
+  alert("Jogo TESTE criado. Regista à vontade: não conta para estatísticas, relatórios nem perfis. Apaga no fim em Jogos, ou fica guardado marcado TESTE.");
+};
 $("prepareTodayBtn").onclick = () => {
   let g = store.games.find(x => x.name==="Lusitano x ACD Monte — J7" && !x.events.length);
   const isNew = !g;
@@ -1608,7 +1624,7 @@ function rosterForTeam(team,season,escalao){
   if(last) return JSON.parse(JSON.stringify(last.teamName===team?last.rosters.Lusitano:last.rosters["Adversário"]));
   return [];
 }
-function aggregateEvents(games){
+function aggregateEvents(games){games=games.filter(g=>!g.teste);
   const teams={}, players={}, goalkeepers={};
   const blankTeam=name=>({name,games:0,wins:0,draws:0,losses:0,goals:0,conceded:0,shots:0,xg:0,
     perdas:0,roubos:0,faltas:0,seteWon:0,seteShots:0,seteGoals:0,excl:0,paceSimples:0,paceCompleto:0});
@@ -1704,7 +1720,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.5.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.6.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -2042,7 +2058,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.5.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.6.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
