@@ -131,10 +131,12 @@
   <button class="tabBtn" data-tab="jogos">Jogos</button>
   <button class="tabBtn" data-tab="equipas">Equipas</button>
   <button class="tabBtn" data-tab="jogadoras">Jogadoras</button>
+  <button class="tabBtn" data-tab="relatorios">Relatórios</button>
   <button class="tabBtn" data-tab="definicoes">Definições</button>
 </nav>
 <div id="liveLockBar">Modo Ao vivo bloqueado — foco no registo. As outras abas desbloqueiam no Fim do jogo.</div>
 <section class="tabPanel" id="panel-inicio" hidden></section>
+<section class="tabPanel" id="panel-relatorios" hidden></section>
 <section class="tabPanel" id="panel-definicoes" hidden></section>
 <section class="tabPanel" id="panel-jogos" hidden></section>
 <section class="tabPanel" id="panel-equipas" hidden></section>
@@ -297,7 +299,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.4.2 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.5.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -532,7 +534,7 @@ function abrirPerfilJogadora(cipa,backTeam){
       const ev=g.events.filter(e=>e.cipa===cipa);
       const golos=ev.filter(e=>e.resultado==="Golo").length;
       const rem=ev.filter(e=>SHOT_RESULTS.includes(e.resultado)).length;
-      return `<div class="gameRow"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span><b>${golos} G</b> · ${rem} rem.</span></div>`;
+      return `<div class="gameRow nomeClicavel" onclick="abrirJogo('${g.id}','${cipa}')"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span><b>${golos} G</b> · ${rem} rem. ›</span></div>`;
     }).join("");
     return `<h3>${esc} — acumulado</h3>`+(p?`<div class="tableWrap"><table>
       <tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG/rem.</th><th>Perdas</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th><th>Pontos</th></tr>
@@ -582,9 +584,87 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <h3>Plantel</h3>
     ${roster.map(i=>`<div class="gameRow"><span class="nomeClicavel" onclick="abrirPerfilJogadora('${i.a.cipa}',{team:'${teamName}',season:'${season}',escalao:'${escalao}'})">${fotoHtml(i.a.cipa,i.a.nomeCurto)}<b>${i.numero}</b> ${i.a.nomeCurto}</span></div>`).join("")||'<p class="hint">Plantel por carregar na base.</p>'}
     <h3>Jogos</h3>
-    ${games.sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(g=>`<div class="gameRow"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span class="hint">${g.events.length} eventos</span></div>`).join("")||'<p class="hint">Sem jogos.</p>'}
+    ${games.sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(g=>`<div class="gameRow nomeClicavel" onclick="abrirJogo('${g.id}')"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span class="hint">${g.events.length} eventos ›</span></div>`).join("")||'<p class="hint">Sem jogos.</p>'}
   </div>`;
   $("perfilOverlay").hidden=false;
+}
+function abrirJogo(id,backCipa){
+  const g=store.games.find(x=>x.id===id); if(!g)return;
+  const agg=aggregateEvents([g]);
+  const rows=Object.values(agg.teams).map(t=>`<tr><td>${t.name}</td><td>${t.goals}</td><td>${t.shots}</td>
+    <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)}</td>
+    <td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td>
+    <td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
+  const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>
+    `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${pl.cipa}')">${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</span></td>
+     <td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("");
+  const timeline=[...g.events].sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t).map(e=>
+    `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${e.equipa==="Lusitano"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${e.situacao?" · "+e.situacao:""}</span></div>`).join("");
+  $("perfilOverlay").innerHTML=`<div class="perfilCard">
+    ${backCipa?`<p><button onclick="abrirPerfilJogadora('${backCipa}')" style="font-weight:800">← Retroceder para a jogadora</button></p>`:""}
+    <div class="perfilTopo"><div style="flex:1"><h2 style="margin:0">${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</h2>
+    <p class="hint">${g.date} · ${g.jornada||""} · ${g.escalao} · ${g.competition} · ${g.events.length} eventos</p></div>
+    <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
+    <h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
+    <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
+    <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}
+  </div>`;
+  $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
+}
+function relatorioTexto(tipo){
+  const games=store.games.filter(g=>g.finished).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  if(tipo==="jogo"){
+    const g=games.find(x=>x.id===$("reportGame").value)||games[0]; if(!g)return "Sem jogos terminados.";
+    const agg=aggregateEvents([g]);
+    const lines=[`FICHA DE JOGO — ${g.teamName} ${scoreOf(g).join("-")} ${g.oppName}`,
+      `${g.date} · ${g.jornada||""} · ${g.escalao} · ${g.competition}`,""];
+    Object.values(agg.teams).forEach(t=>lines.push(`${t.name}: ${t.goals} golos, ${t.shots} remates (${t.shots?Math.round(100*t.goals/t.shots):0}%), xG ${t.xg.toFixed(2)}, ${t.perdas+t.roubos} perdas/roubos, 7m ${t.seteGoals}/${t.seteShots}, ${t.excl} exclusoes, PACE simples ${t.paceSimples}, PACE completo ${t.paceCompleto}`));
+    lines.push("","Jogadoras (pontos):");
+    Object.values(agg.players).sort((a,b)=>b.pts-a.pts).forEach(pl=>lines.push(`- ${pl.team} ${pl.numero} ${pl.name}: ${pl.goals}G/${pl.shots} rem., xG ${pl.xg.toFixed(2)}, ${pl.perdas} perdas, ${pl.pts.toFixed(1)} pts`));
+    return lines.join("\n");
+  }
+  if(tipo==="adversario"){
+    const team=$("reportTeam").value,esc=$("reportEscalao").value;
+    const gs=games.filter(g=>g.escalao===esc&&(g.teamName===team||g.oppName===team));
+    const agg=aggregateEvents(gs);const t=agg.teams[team];
+    const lines=[`FICHA DE ADVERSARIO — ${team} (${esc})`,""];
+    if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG ${t.xg.toFixed(2)}, ${t.perdas+t.roubos} perdas/roubos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1):"-"}`);
+    lines.push("","Principais jogadoras:");
+    Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals)
+      .forEach(pl=>lines.push(`- ${pl.numero} ${pl.name}: ${pl.goals} golos em ${pl.games.size} jogo(s), ${pl.shots} remates, xG ${pl.xg.toFixed(2)}`));
+    return lines.join("\n");
+  }
+  const lines=["RESUMO DA SEMANA",""];
+  ["Sénior Feminino","Sub18 Feminino"].forEach(esc=>{
+    const g=games.find(x=>x.escalao===esc);
+    lines.push(esc+": "+(g?`${g.date} ${g.teamName} ${scoreOf(g).join("-")} ${g.oppName} (${g.events.length} eventos)`:"sem jogo registado"));
+  });
+  return lines.join("\n");
+}
+function renderReportsTab(){
+  const games=store.games.filter(g=>g.finished).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const teams=[...new Set(store.games.flatMap(g=>[g.teamName,g.oppName]))];
+  $("panel-relatorios").innerHTML=`<section class="card"><h2>Relatórios</h2>
+    <p class="hint">Gerados a partir da base sincronizada. Sénior e Sub18 sempre separados.</p>
+    <h3>Ficha de jogo</h3>
+    <div class="filters"><select id="reportGame">${games.map(g=>`<option value="${g.id}">${g.date} · ${g.escalao} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</option>`).join("")}</select>
+    <button id="reportGameBtn" class="primary">Gerar ficha de jogo</button></div>
+    <h3>Ficha de adversário</h3>
+    <div class="filters"><select id="reportTeam">${teams.map(t=>`<option ${t!=="Lusitano FC"?"selected":""}>${t}</option>`).join("")}</select>
+    <select id="reportEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option></select>
+    <button id="reportTeamBtn" class="primary">Gerar ficha de adversário</button></div>
+    <h3>Resumo da semana</h3>
+    <button id="reportWeekBtn" class="primary" style="width:100%;padding:14px">Gerar resumo da semana</button>
+    <h3>Resultado</h3>
+    <textarea id="reportOut" rows="16" readonly placeholder="O relatório aparece aqui, pronto a copiar ou descarregar."></textarea>
+    <p class="row"><button id="reportCopyBtn">Copiar</button><button id="reportDownloadBtn">Descarregar .txt</button></p>
+  </section>`;
+  const show=tipo=>{$("reportOut").value=relatorioTexto(tipo);};
+  $("reportGameBtn").onclick=()=>show("jogo");
+  $("reportTeamBtn").onclick=()=>show("adversario");
+  $("reportWeekBtn").onclick=()=>show("semana");
+  $("reportCopyBtn").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($("reportOut").value);alert("Relatório copiado.");};
+  $("reportDownloadBtn").onclick=()=>download("relatorio_handball_muse.txt",$("reportOut").value,"text/plain");
 }
 function renderPlayers(){
   autoSituacao();
@@ -1173,7 +1253,7 @@ function saveDriveConfig(){
 // Cinco abas com bloqueio Ao vivo.
 let currentTab = "inicio";
 let selectedGameId = null;
-const TABS = ["inicio","live","jogos","equipas","jogadoras","definicoes"];
+const TABS = ["inicio","live","jogos","equipas","jogadoras","relatorios","definicoes"];
 function teamCatalog(){
   const map=new Map();
   const add=(name,season,escalao,competition)=>{
@@ -1478,6 +1558,7 @@ function setTab(tab){
   currentTab=tab; store.uiTab=tab;
   renderTabs();
   if(tab==="inicio")renderCreateTab();
+  if(tab==="relatorios")renderReportsTab();
   if(tab==="definicoes")renderSettingsTab();
   if(tab==="jogos")renderGamesTab();
   if(tab==="equipas")renderTeamsTab();
@@ -1492,12 +1573,13 @@ function renderTabs(){
     const tab=btn.dataset.tab;
     btn.classList.toggle("sel",tab===currentTab);
     btn.disabled=locked?tab!=="live":tab==="live";
-    btn.textContent=({inicio:"Início",live:"Ao vivo",jogos:"Jogos",equipas:"Equipas",jogadoras:"Jogadoras",definicoes:"Definições"}[tab]||tab)+
+    btn.textContent=({inicio:"Início",live:"Ao vivo",jogos:"Jogos",equipas:"Equipas",jogadoras:"Jogadoras",relatorios:"Relatórios",definicoes:"Definições"}[tab]||tab)+
       ((locked&&tab!=="live")||(!locked&&tab==="live")?" 🔒":"");
   });
   $("liveLockBar").style.display=locked?"block":"none";
   $("panel-live").hidden=currentTab!=="live";
   $("panel-inicio").hidden=currentTab!=="inicio";
+  $("panel-relatorios").hidden=currentTab!=="relatorios";
   $("panel-definicoes").hidden=currentTab!=="definicoes";
   $("panel-jogos").hidden=currentTab!=="jogos";
   $("panel-equipas").hidden=currentTab!=="equipas";
@@ -1577,7 +1659,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.4.2",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.5.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
