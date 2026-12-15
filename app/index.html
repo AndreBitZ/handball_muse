@@ -282,7 +282,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.3.3 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.3.4 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -1466,7 +1466,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.3.3",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.3.4",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -1724,13 +1724,20 @@ function mergeDriveDatabase(remote){
       const counts=new Map();
       g.events.forEach(e=>{
         if(deletedIds.has(e.id))return;
-        const k=eventKey(e); counts.set(k,(counts.get(k)||0)+1);
+        const k=eventKey(e);
+        if(!counts.has(k))counts.set(k,{cipa:0,semCipa:0});
+        counts.get(k)[e.cipa?"cipa":"semCipa"]++;
         if(!groups.has(k))groups.set(k,{max:0,items:[]});
         const grp=groups.get(k);
+        // Cópia com CIPA e cópia antiga sem CIPA do mesmo evento contam uma vez.
         if(e.cipa&&!grp.items.some(x=>x.cipa))grp.items.unshift(e);
-        else if(grp.items.length<counts.get(k))grp.items.push(e);
+        else if(!e.cipa&&grp.items.some(x=>x.cipa))return;
+        else if(grp.items.length<Math.max(counts.get(k).cipa,counts.get(k).semCipa))grp.items.push(e);
       });
-      counts.forEach((n,k)=>{groups.get(k).max=Math.max(groups.get(k).max,n);});
+      counts.forEach((n,k)=>{
+        const effective=(n.cipa&&n.semCipa)?Math.max(n.cipa,n.semCipa):n.cipa+n.semCipa;
+        groups.get(k).max=Math.max(groups.get(k).max,effective);
+      });
     });
     const mergedEvents=[...groups.values()].flatMap(grp=>grp.items.slice(0,grp.max));
     const merged=Object.assign({},latest,{
