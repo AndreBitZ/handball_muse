@@ -327,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.2.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.3.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -808,7 +808,7 @@ function renderReportsTab(){
     <h3>Ficha de adversário</h3>
     <div class="filters"><select id="reportTeam">${teams.map(t=>`<option ${t!=="Lusitano FC"?"selected":""}>${t}</option>`).join("")}</select>
     <select id="reportEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option></select>
-    <button id="reportTeamBtn" class="primary">Gerar ficha de adversário</button><button id="reportTeamVisualBtn">Visual com fotos e logo</button></div>
+    <button id="reportTeamBtn" class="primary">Gerar ficha de adversário</button><button id="reportTeamVisualBtn">Visual com fotos e logo</button><button id="reportScoutBtn" class="primary">Scouting pré-jogo</button></div>
     <h3>Resumo da semana</h3>
     <button id="reportWeekBtn" class="primary" style="width:100%;padding:14px">Gerar resumo da semana</button>
     <h3>Resultado</h3>
@@ -821,6 +821,7 @@ function renderReportsTab(){
   $("reportWeekBtn").onclick=()=>show("semana");
   $("reportGameVisualBtn").onclick=()=>relatorioVisual("jogo");
   $("reportTeamVisualBtn").onclick=()=>relatorioVisual("adversario");
+  $("reportScoutBtn").onclick=()=>scoutingVisual();
   $("reportCopyBtn").onclick=()=>{navigator.clipboard&&navigator.clipboard.writeText($("reportOut").value);alert("Relatório copiado.");};
   $("reportDownloadBtn").onclick=()=>download("relatorio_handball_muse.txt",$("reportOut").value,"text/plain");
 }
@@ -862,6 +863,41 @@ function fapHistoricoHtml(team,escalao){
     <p><b>${f.classificacao}</b></p>
     ${f.jogos.map(j=>`<div class="gameRow"><span>${j.jornada} · ${j.casa} x ${j.fora}</span><b>${j.resultado}</b></div>`).join("")}
     <p class="hint">Fonte: ${fapData().fonte}, actualizado ${fapData().actualizado}. Separado dos dados obtidos na app.</p>`;
+}
+function scoutingVisual(){
+  const team=$("reportTeam").value,esc=$("reportEscalao").value;
+  const games=store.games.filter(g=>g.finished&&g.escalao===esc&&(g.teamName===team||g.oppName===team));
+  const agg=aggregateEvents(games);const t=agg.teams[team];
+  const threats=Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals).slice(0,5);
+  const totalGoals=threats.reduce((n,pl)=>n+pl.goals,0);
+  const zones=["Ponta Esq","Penetração Centro","Ponta Dir","Pivot Centro","6m Centro","9m Centro","CA","7m"];
+  const conceded=z=>games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo"&&e.equipa!=="Lusitano"&&false).length;
+  const oppGoalsByZone=z=>games.flatMap(g=>g.events).filter(e=>{
+    const isTeam=(g.teamName===team&&e.equipa==="Lusitano")||(g.oppName===team&&e.equipa==="Adversário");
+    return isTeam&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z);}).length;
+  const fapEsc=fapData().escaloes&&fapData().escaloes[esc==="Sub18 Feminino"?"sub18":"senior"];
+  const fapTeam=fapEsc&&(fapEsc.equipas||[]).find(x=>x.nome.toLowerCase().includes(team.toLowerCase().replace(" fc",""))||team.toLowerCase().includes(x.nome.toLowerCase()));
+  const fapThreats=fapTeam?(fapTeam.plantel||[]).slice().sort((a,b)=>(b.golosFAP||0)-(a.golosFAP||0)).slice(0,5):[];
+  $("perfilOverlay").innerHTML=`<div class="relVisual">
+    <div class="relTopo"><img class="perfilLogo" src="${LOGO_LUSITANO}" alt="Lusitano">
+    <div style="flex:1"><h2 style="margin:0">Scouting pré-jogo — ${team}</h2><p class="hint">${esc} · dados obtidos: ${games.length} jogo(s) registado(s)</p></div></div>
+    ${t?`<div class="kpiGrid">
+      <div class="kpi" style="background:var(--lus)"><b>${t.games}</b><span>Jogos</span></div>
+      <div class="kpi" style="background:#15803d"><b>${(t.goals/t.games).toFixed(1)}</b><span>Golos/jogo</span></div>
+      <div class="kpi" style="background:var(--adv)"><b>${(t.conceded/t.games).toFixed(1)}</b><span>Sofridos/jogo</span></div>
+      <div class="kpi" style="background:#7c3aed"><b>${t.shots?Math.round(100*t.goals/t.shots):0}%</b><span>Eficácia</span></div>
+      <div class="kpi" style="background:#b45309"><b>${(t.paceSimples/t.games).toFixed(1)}</b><span>PACE simples</span></div></div>`:'<p class="hint">Sem jogos registados contra esta equipa nos dados obtidos. Usa os dados FAP abaixo.</p>'}
+    <h3>Principais ameaças (dados obtidos)</h3>
+    ${threats.map(pl=>`<div class="gameRow"><span>${fotoHtml(pl.cipa,pl.name)}<b>${pl.numero}</b> ${pl.name}</span><span>${ratingHtml(pl.pts)} <b>${pl.goals} golos</b> · ${pl.shots} rem.</span></div>`).join("")||'<p class="hint">Sem ameaças registadas.</p>'}
+    ${t&&t.goals?`<p class="hint">Top 5 = ${Math.round(100*totalGoals/t.goals)}% dos golos registados da equipa.</p>`:""}
+    <h3>De onde marca (golos por zona)</h3>
+    <div class="zoneGrid">${zones.map(z=>{const n=oppGoalsByZone(z);return `<div class="zoneCell" style="background:${n?"hsl("+Math.max(0,120-n*12)+" 70% 72%)":"var(--border)"}">${n}<small>${z}</small></div>`;}).join("")}</div>
+    <h3>Dados FAP (oficial)</h3>
+    ${fapThreats.length?fapThreats.map(pl=>`<div class="gameRow"><span><b>${pl.numero}</b> ${pl.nomeCurto||pl.nome}</span><b>${pl.golosFAP||0} golos FAP</b></div>`).join(""):'<p class="hint">Plantel FAP desta equipa entra com a recolha completa dos boletins.</p>'}
+    ${fapHistoricoHtml(team,esc)}
+    <p class="row noPrint"><button class="primary" onclick="window.print()" style="flex:1;padding:14px">Imprimir / guardar PDF</button>
+    <button onclick="fecharPerfil()" style="flex:1;padding:14px;font-weight:800">Fechar</button></p></div>`;
+  $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
 }
 function relatorioVisual(tipo){
   const games=store.games.filter(g=>g.finished).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -1620,7 +1656,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.2.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.3.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1958,7 +1994,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.2.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.3.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
