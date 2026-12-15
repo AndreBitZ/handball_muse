@@ -327,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.1.2 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.1.3 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -1607,7 +1607,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.1.2 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.1.3 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1945,7 +1945,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.1.2",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.1.3",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -2339,13 +2339,22 @@ async function syncDriveDatabase(manual){
   }
   if(driveSyncPromise) return driveSyncPromise;
   driveSyncPromise = (async () => {
-    driveStatus("A sincronizar a base de dados com handballmuse/00 - Base de Dados…");
-    const databaseFolderId = await ensureDrivePath(["00 - Base de Dados"]);
+    const syncStart=Date.now();
+    const progress=(pct,label)=>{
+      const elapsed=(Date.now()-syncStart)/1000;
+      const eta=pct>0&&pct<100?Math.max(1,Math.round(elapsed/pct*(100-pct))):0;
+      const txt=`Sincronizar Drive · ${pct}%`+(eta?` · ~${eta}s`:"");
+      const btn=$("driveBtn"); if(btn)btn.textContent=txt;
+      driveStatus(`A sincronizar ${pct}%`+(eta?` · tempo estimado ~${eta}s`:"")+` · ${label}`);
+    };
+    progress(5,"a preparar");
+    const databaseFolderId = await ensureDrivePath(["00 - Base de Dados"]); progress(15,"pasta da base");
     let existing = await findDriveFile(DRIVE_DATABASE_NAME,databaseFolderId);
     if(!existing) existing = await findDriveFile(DRIVE_DATABASE_NAME,DRIVE_FOLDER_ID);
     let revision = 1;
     if(existing){
-      const remote = await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existing.id)+"?alt=media");
+      progress(30,"a ler a base da Drive");
+      const remote = await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existing.id)+"?alt=media"); progress(45,"base lida");
       try{ localStorage.setItem("muse_andebol_backup_local",JSON.stringify({savedAt:new Date().toISOString(),store})); }catch(e){}
       const today=new Date().toISOString().slice(0,10);
       if(manual || driveConfig.lastBackupDate !== today){
@@ -2355,15 +2364,15 @@ async function syncDriveDatabase(manual){
           JSON.stringify(remote,null,2),"application/json",null,backupFolderId);
         driveConfig.lastBackupDate=today; saveDriveConfig();
       }
-      mergeDriveDatabase(remote);
+      progress(60,"a fundir dados"); mergeDriveDatabase(remote);
       revision = (Number(remote.revision) || 0) + 1;
     }
     const snapshotCounter = localChangeCounter;
-    const payload = await driveDatabasePayload(revision);
+    progress(75,"a preparar gravação"); const payload = await driveDatabasePayload(revision);
     const saved = await uploadDriveFile(DRIVE_DATABASE_NAME, payload, "application/json", existing || null, databaseFolderId);
-    driveConfig.databaseFileId = saved.id;
+    progress(85,"base gravada"); driveConfig.databaseFileId = saved.id;
     driveConfig.lastRevision = revision;
-    await writeDerivedGames(revision);
+    progress(92,"a gravar ficheiros dos jogos"); await writeDerivedGames(revision); progress(100,"concluído");
     driveConfig.lastSync = new Date().toLocaleString("pt-PT");
     if(localChangeCounter === snapshotCounter) store.pendingDriveSync = false;
     applyingRemote = true; save(); applyingRemote = false;
@@ -2372,7 +2381,7 @@ async function syncDriveDatabase(manual){
     return saved;
   })();
   try { return await driveSyncPromise; }
-  finally { driveSyncPromise = null; }
+  finally { driveSyncPromise = null; const btn=$("driveBtn"); if(btn)btn.textContent="Sincronizar Drive"; }
 }
 function scheduleDriveSync(){
   if(!driveConfig || driveConfig.database === false || !driveConfig.folderChosen) return;
