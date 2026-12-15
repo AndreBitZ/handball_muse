@@ -107,6 +107,22 @@
   .relTopo{display:flex;align-items:center;gap:16px;border-bottom:3px solid #1d4ed8;padding-bottom:12px}
   .relScore{font-size:44px;font-weight:900;text-align:center;margin:14px 0}
   @media print{body>*{display:none!important}#perfilOverlay{display:block!important;position:static;background:#fff;padding:0}.noPrint{display:none!important}}
+  .teamCards{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}
+  .rosterGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(76px,1fr));gap:8px}
+  .rosterCard{text-align:center;padding:8px 4px;border:1px solid var(--border);border-radius:12px;cursor:pointer}
+  .rosterCard img{width:52px;height:52px;border-radius:50%;object-fit:cover;display:block;margin:0 auto 4px}
+  .rosterCard b{display:block;font-size:18px}.rosterCard span{font-size:12px;color:var(--muted)}
+  .vsBar{margin:10px 0}.vsBar .labels{display:flex;justify-content:space-between;font-weight:800}
+  .vsTrack{display:flex;height:22px;border-radius:11px;overflow:hidden;background:var(--border);margin-top:4px}
+  .vsL{background:var(--lus);color:#fff;text-align:center;font-weight:800;line-height:22px}
+  .vsA{background:var(--adv);color:#fff;text-align:center;font-weight:800;line-height:22px}
+  .blocksChart{display:flex;align-items:flex-end;gap:6px;height:120px;margin:10px 0}
+  .blockCol{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:2px}
+  .blockBarL{width:100%;background:var(--lus);border-radius:4px 4px 0 0;min-height:2px}
+  .blockBarA{width:100%;background:var(--adv);border-radius:4px 4px 0 0;min-height:2px}
+  .zoneGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
+  .zoneCell{border-radius:10px;padding:10px 4px;text-align:center;font-weight:800;color:#111}
+  .zoneCell small{display:block;font-weight:600}
   #liveLockBar{display:none;background:var(--accent);color:#111;font-weight:800;padding:10px 14px;text-align:center}
   @media (prefers-color-scheme:dark){.alert.red{background:#450a0a;color:#fca5a5}
     .alert.amber{background:#451a03;color:#fcd34d}}
@@ -303,7 +319,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.6.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.7.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -631,6 +647,11 @@ function abrirPerfilEquipa(teamName,season,escalao){
   </div>`;
   $("perfilOverlay").hidden=false;
 }
+function vsBarHtml(label,a,b){
+  const total=a+b||1,pa=Math.round(100*a/total);
+  return `<div class="vsBar"><div class="labels"><span>${a}</span><span>${label}</span><span>${b}</span></div>
+  <div class="vsTrack"><div class="vsL" style="width:${pa}%">${pa}%</div><div class="vsA" style="width:${100-pa}%">${100-pa}%</div></div></div>`;
+}
 function abrirJogo(id,backCipa){
   const g=store.games.find(x=>x.id===id); if(!g)return;
   const agg=aggregateEvents([g]);
@@ -648,6 +669,23 @@ function abrirJogo(id,backCipa){
     <div class="perfilTopo"><div style="flex:1"><h2 style="margin:0">${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</h2>
     <p class="hint">${g.date} · ${g.jornada||""} · ${g.escalao} · ${g.competition} · ${g.events.length} eventos</p></div>
     <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
+    <h3>Confronto visual</h3>
+    ${(()=>{const ts=Object.values(agg.teams);const A=ts[0]||{},B=ts[1]||{};
+      const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
+      const zc=z=>g.events.filter(e=>e.equipa==="Lusitano"&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+      const zg=z=>g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+      const blocks=Array.from({length:12},(_,i)=>{const lo=i*300,hi=lo+300;
+        return [g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo"&&((e.parte-1)*1800+e.t)>=lo&&((e.parte-1)*1800+e.t)<hi).length,
+                g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo"&&((e.parte-1)*1800+e.t)>=lo&&((e.parte-1)*1800+e.t)<hi).length];});
+      const maxB=Math.max(1,...blocks.flat());
+      return vsBarHtml("Golos",A.goals||0,B.goals||0)+vsBarHtml("Remates",A.shots||0,B.shots||0)
+        +vsBarHtml("xG x100",Math.round((A.xg||0)*100),Math.round((B.xg||0)*100))
+        +vsBarHtml("Perdas (menos é melhor)",A.perdas+A.roubos||0,B.perdas+B.roubos||0)
+        +`<h3>Golos por bloco de 5 minutos</h3><div class="blocksChart">${blocks.map((bl,i)=>`<div class="blockCol"><span class="hint">${bl[0]}-${bl[1]}</span><div class="blockBarL" style="height:${Math.round(70*bl[0]/maxB)}px"></div><div class="blockBarA" style="height:${Math.round(70*bl[1]/maxB)}px"></div><span class="hint">${i*5}'</span></div>`).join("")}</div>`
+        +`<h3>Mapa de remates ${g.teamName} (golos/remates)</h3><div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
+          const bg=n?`hsl(${Math.round(eff*120)} 70% 72%)`:"var(--border)";
+          return `<div class="zoneCell" style="background:${bg}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div>`;
+    })()}
     <h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
     <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
     <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}
@@ -1451,7 +1489,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v1.6.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v1.7.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1593,11 +1631,18 @@ function renderTeamsTab(){
       <div class="tableWrap"><table><tr><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th>
       <th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>${rows}</table></div>`
       :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
-    const rosterHtml=Object.values(store.atletas||{}).flatMap(a=>(a.inscricoes||[]).map(i=>({...i,a})))
-      .filter(i=>i.epoca===filterValues("teams").season&&i.escalao===filterValues("teams").escalao)
-      .sort((x,y)=>x.equipa.localeCompare(y.equipa)||x.numero-y.numero)
-      .map(i=>`<div class="gameRow"><span class="nomeClicavel" onclick="abrirPerfilJogadora('${i.a.cipa}')">${fotoHtml(i.a.cipa,i.a.nomeCurto)}<b>${i.numero}</b> ${i.a.nomeCurto}</span><span class="hint nomeClicavel" onclick="abrirPerfilEquipa('${i.equipa}','${i.epoca}','${i.escalao}')">${i.equipa}</span></div>`).join("");
-    if(rosterHtml)$("teamsAgg").innerHTML+=`<h3>Plantéis na base</h3>${rosterHtml}`;
+    const f=filterValues("teams");
+    const byTeam={};
+    Object.values(store.atletas||{}).forEach(a=>(a.inscricoes||[]).forEach(i=>{
+      if(i.epoca===f.season&&i.escalao===f.escalao){(byTeam[i.equipa]=byTeam[i.equipa]||[]).push({...i,a});}
+    }));
+    const cards=Object.entries(byTeam).sort().map(([team,list])=>`
+      <div class="dashCard"><h3 class="nomeClicavel" onclick="abrirPerfilEquipa('${team}','${f.season}','${f.escalao}')">${team} ›</h3>
+      <div class="rosterGrid">${list.sort((x,y)=>x.numero-y.numero).map(i=>`
+        <div class="rosterCard" onclick="abrirPerfilJogadora('${i.a.cipa}',{team:'${team}',season:'${f.season}',escalao:'${f.escalao}'})">
+        ${i.a.fotoUrl?`<img src="${i.a.fotoUrl}" alt="" loading="lazy">`:""}<b>${i.numero}</b><span>${i.a.nomeCurto}</span></div>`).join("")}
+      </div></div>`).join("");
+    if(cards)$("teamsAgg").innerHTML+=`<h3>Plantéis</h3><div class="teamCards">${cards}</div>`;
   };
   ["teamsSeason","teamsEscalao","teamsCompetition"].forEach(id=>$(id).onchange=draw);
   draw();
@@ -1739,7 +1784,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.6.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.7.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
