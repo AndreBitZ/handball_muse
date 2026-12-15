@@ -327,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.9.1 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.9.2 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -637,6 +637,12 @@ function abrirPerfilJogadora(cipa,backTeam){
         <div class="kpi" style="background:var(--adv)"><b>${pl.perdas}</b><span>Perdas</span></div>
       </div>
       <p class="hint">Forma recente (golos por jogo)</p><div class="formDots">${form}</div>
+      ${vsBarHtml("Golos / Remates",pl.goals,Math.max(0,pl.shots-pl.goals))}
+      ${vsBarHtml("xG / Perdas",Math.round(pl.xg*10)/10,pl.perdas)}
+      <p class="hint">Rating por jogo</p><div class="formDots">${games.sort((x,y)=>String(x.date).localeCompare(String(y.date))).map(g=>{
+        const ga=aggregateEvents([g]);const gp=ga.players[cipa];const r=gp?ratingOf(gp.pts):6.5;
+        const col=r>=8?"#15803d":r>=7?"#65a30d":r>=6?"#f59e0b":"#b91c1c";
+        return `<div class="formDot" style="background:${col};width:auto;padding:0 10px" title="${g.date} ${g.oppName}">${r.toFixed(1).replace(".",",")}</div>`;}).join("")}</div>
       <p class="hint">Onde remata e marca (golos/remates)</p>
       <div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const e2=n?gl/n:0;
         return `<div class="zoneCell" style="background:${n?`hsl(${Math.round(e2*120)} 70% 72%)`:"var(--border)"}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div>`;
@@ -1553,7 +1559,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v1.9.1 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v1.9.2 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1859,7 +1865,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.9.1",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.9.2",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
