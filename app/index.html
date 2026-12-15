@@ -339,7 +339,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.7.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.7.1 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -993,7 +993,7 @@ function renderPlayers(){
   $("teamLus").className = "teamBtn" + (game.team==="Lusitano"?" sel-lus":"");
   $("teamAdv").className = "teamBtn" + (game.team==="Adversário"?" sel-adv":"");
   $("teamAdv").textContent = oppLabel();
-  X = homeLabel();
+  $("teamLus").textContent = homeLabel();
   $("grHomeLabel").textContent = "GR "+homeLabel()+" em campo:";
   $("players").innerHTML = game.rosters[game.team].map(p =>
     `<button class="player ${game.player&&game.player[0]===p[0]?"sel":""}" data-n="${p[0]}">${fotoHtml(p[2],p[1])}<b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
@@ -1721,7 +1721,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.7.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.7.1 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -2066,7 +2066,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.7.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.7.1",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
