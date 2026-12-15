@@ -123,6 +123,14 @@
   .zoneGrid{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
   .zoneCell{border-radius:10px;padding:10px 4px;text-align:center;font-weight:800;color:#111}
   .zoneCell small{display:block;font-weight:600}
+  .kpiGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:10px;margin:12px 0}
+  .kpi{border-radius:14px;padding:14px;text-align:center;color:#fff}
+  .kpi b{font-size:28px;display:block}.kpi span{font-size:12px;text-transform:uppercase;letter-spacing:.05em}
+  .gameCard{border:1px solid var(--border);border-radius:16px;padding:14px;margin:10px 0;cursor:pointer}
+  .gameCard .scoreBig{font-size:34px;font-weight:900;text-align:center}
+  .gameCard .teams{display:flex;justify-content:space-between;font-weight:800}
+  .formDots{display:flex;gap:6px;margin:8px 0}
+  .formDot{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:900;text-align:center;line-height:30px}
   #liveLockBar{display:none;background:var(--accent);color:#111;font-weight:800;padding:10px 14px;text-align:center}
   @media (prefers-color-scheme:dark){.alert.red{background:#450a0a;color:#fca5a5}
     .alert.amber{background:#451a03;color:#fcd34d}}
@@ -319,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.7.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.8.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -611,6 +619,28 @@ function abrirPerfilJogadora(cipa,backTeam){
       <p class="hint">${insc.map(i=>i.equipa+" · "+i.escalao+" · nº "+i.numero+" · "+i.epoca).join("<br>")}
       ${a.anoNascimento?"<br>Ano de nascimento: "+a.anoNascimento:""}</p></div>
       <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
+    ${(()=>{const games=store.games.filter(g=>g.finished&&g.events.some(e=>e.cipa===cipa));
+      const agg=aggregateEvents(games);const pl=agg.players[cipa];if(!pl)return "";
+      const eff=pl.shots?Math.round(100*pl.goals/pl.shots):0;
+      const form=games.sort((x,y)=>String(x.date).localeCompare(String(y.date))).slice(-5).map(g=>{
+        const ev=g.events.filter(e=>e.cipa===cipa);const gl=ev.filter(e=>e.resultado==="Golo").length;
+        const col=gl>=5?"#15803d":gl>=3?"#65a30d":gl>=1?"#f59e0b":"#b91c1c";
+        return `<div class="formDot" style="background:${col}" title="${g.date}">${gl}</div>`;}).join("");
+      const zones=["Ponta Esq","Penetração Centro","Ponta Dir","Pivot Centro","6m Centro","9m Centro","CA","7m","BA"];
+      const zc=z=>games.flatMap(g=>g.events).filter(e=>e.cipa===cipa&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+      const zg=z=>games.flatMap(g=>g.events).filter(e=>e.cipa===cipa&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+      return `<div class="kpiGrid">
+        <div class="kpi" style="background:var(--lus)"><b>${pl.goals}</b><span>Golos</span></div>
+        <div class="kpi" style="background:#15803d"><b>${eff}%</b><span>Eficácia</span></div>
+        <div class="kpi" style="background:#7c3aed"><b>${pl.shots?(pl.xg/pl.shots).toFixed(2):"—"}</b><span>xG/remate</span></div>
+        <div class="kpi" style="background:#b45309"><b>${pl.pts.toFixed(0)}</b><span>Pontos</span></div>
+        <div class="kpi" style="background:var(--adv)"><b>${pl.perdas}</b><span>Perdas</span></div>
+      </div>
+      <p class="hint">Forma recente (golos por jogo)</p><div class="formDots">${form}</div>
+      <p class="hint">Onde remata e marca (golos/remates)</p>
+      <div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const e2=n?gl/n:0;
+        return `<div class="zoneCell" style="background:${n?`hsl(${Math.round(e2*120)} 70% 72%)`:"var(--border)"}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div>`;
+    })()}
     <div class="row" style="margin:12px 0">
       <button id="perfilTabJogos" class="primary" style="flex:1;padding:14px">Histórico de jogos</button>
       <button id="perfilTabEquipas" style="flex:1;padding:14px">Histórico de equipas</button>
@@ -1489,7 +1519,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v1.7.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v1.8.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1580,10 +1610,15 @@ function renderGamesTab(){
     const games=filteredGames("games",false);
     $("gamesList").innerHTML=games.length?games.map(g=>{
       const [a,b]=scoreOf(g);
-      return `<div class="gameRow"><div><b>${g.date} · ${g.jornada||""} · ${g.teamName} ${a}–${b} ${g.oppName}</b>
-        <div class="hint">${g.season} · ${g.escalao} · ${g.competition} · ${g.events.length} eventos · ${g.finished?"terminado":"por terminar"}</div></div>
-        <div class="row">${g.finished?`<button data-open-game="${g.id}">Consultar</button>`:
-          `<button class="primary" data-resume-game="${g.id}">Retomar Ao vivo</button>`}</div></div>`;
+      const agg=aggregateEvents([g]);const ts=Object.values(agg.teams);
+      return `<div class="gameCard" ${g.finished?`onclick="abrirJogo('${g.id}')"`:''}>
+        <div class="hint">${g.date} · ${g.jornada||""} · ${g.escalao}</div>
+        <div class="teams"><span>${g.teamName}</span><span>${g.oppName}</span></div>
+        <div class="scoreBig"><span style="color:var(--lus)">${a}</span> – <span style="color:var(--adv)">${b}</span></div>
+        ${ts.length===2?vsBarHtml("Remates",ts[0].shots,ts[1].shots)+vsBarHtml("xG x100",Math.round(ts[0].xg*100),Math.round(ts[1].xg*100)):""}
+        <div class="hint">${g.events.length} eventos · ${g.finished?"toca para abrir o jogo":"por terminar"}</div>
+        ${g.finished?"":`<button class="primary" data-resume-game="${g.id}">Retomar Ao vivo</button>`}
+      </div>`;
     }).join(""):'<p class="hint">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{selectedGameId=btn.dataset.openGame;drawDetail();});
     document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
@@ -1784,7 +1819,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.7.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.8.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
