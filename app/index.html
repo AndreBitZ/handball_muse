@@ -327,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.1.3 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.2.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -842,6 +842,19 @@ const FAP_SEED={"fonte":"FPA portal oficial","actualizado":"2026-12-15","equipas
 "Catarina Pascoa":{"golos":17,"nota":"ate J6"}},
 "atletasNota":"Golos oficiais FAP por atleta entram por boletim; nao misturar com eventos da app."};
 function fapData(){return store.fap||FAP_SEED;}
+function fapEscalaoHtml(escalao){
+  const esc=fapData().escaloes&&fapData().escaloes[escalao==="Sub18 Feminino"?"sub18":"senior"];
+  if(!esc)return "";
+  const teams=(esc.equipas||[]).map(t=>`<div class="dashCard"><h3>${t.logoUrl?`<img class="fotoMini" src="${t.logoUrl}" alt="">`:""}${t.nome}</h3>
+    ${(t.plantel||[]).slice().sort((a,b)=>a.numero-b.numero).map(pl=>`<div class="gameRow"><span><b>${pl.numero}</b> ${pl.nomeCurto||pl.nome}</span><span>${pl.golosFAP!=null?pl.golosFAP+" golos FAP":""}</span></div>`).join("")}</div>`).join("");
+  const jogos=(esc.jogos||[]).map(j=>`<div class="gameRow"><span>${j.jornada} · ${j.data||""} · ${j.casa} x ${j.fora}</span><b>${j.golosCasa}-${j.golosFora}</b></div>`).join("");
+  const clas=(esc.classificacao||[]).map(c=>`<div class="gameRow"><span>${c.posicao||""}. ${c.equipa||c.nome||""}</span><b>${c.pontos!=null?c.pontos+" pts":""}</b></div>`).join("");
+  return `<h3>Dados FAP (oficial) — ${esc.competicao||escalao}</h3>
+    ${clas?`<h4>Classificação FAP</h4>${clas}`:""}
+    <h4>Equipas e plantéis FAP</h4><div class="teamCards">${teams}</div>
+    <h4>Jogos e resultados FAP</h4>${jogos}
+    <p class="hint">Fonte: portal FPA, boletins oficiais na Drive handballmuse/00 - Base de Dados/FAP. Separado dos dados obtidos na app.</p>`;
+}
 function fapHistoricoHtml(team,escalao){
   const f=fapData().equipas[team+"|"+escalao];
   if(!f)return `<h3>Dados FAP (oficial)</h3><p class="hint">Sem historial FAP carregado para ${team} ${escalao}. Entra por boletim/portal, separado dos dados registados.</p>`;
@@ -1607,7 +1620,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.1.3 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.2.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1772,7 +1785,7 @@ function renderTeamsTab(){
         ${i.a.fotoUrl?`<img src="${i.a.fotoUrl}" alt="" loading="lazy">`:""}<b>${i.numero}</b><span>${i.a.nomeCurto}</span></div>`).join("")}
       </div></div>`).join("");
     if(cards)$("teamsAgg").innerHTML+=`<h3>Plantéis</h3><div class="teamCards">${cards}</div>`;
-    $("teamsAgg").innerHTML+=fapHistoricoHtml("Lusitano FC",f.escalao);
+    $("teamsAgg").innerHTML+=fapEscalaoHtml(f.escalao)||fapHistoricoHtml("Lusitano FC",f.escalao);
   };
   ["teamsSeason","teamsEscalao","teamsCompetition"].forEach(id=>$(id).onchange=draw);
   draw();
@@ -1945,7 +1958,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.1.3",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.2.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
