@@ -282,7 +282,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.3.4 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.3.5 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -1053,17 +1053,17 @@ function download(name, content, type){
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([content],{type})); a.download = name; a.click(); }
 const gameFileBase = () => "muse_andebol_"+game.date+"_"+semAcentos(game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-function csvContent(){
+function csvContent(g){ g=g||game;
   const head = "segundos,minuto,parte,equipa,numero,cipa,jogadora,resultado,tipo,zona,situacao,sistema_defensivo,gr_lusitano,gr_adversario,xg\n";
-  const body = game.events.map(e => [e.t,Math.floor(e.t/60),e.parte??"",e.equipa,e.numero??"",e.cipa??"",e.jogadora??"",
+  const body = g.events.map(e => [e.t,Math.floor(e.t/60),e.parte??"",e.equipa,e.numero??"",e.cipa??"",e.jogadora??"",
     e.resultado,e.tipo??"",e.zona??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",xgOf(e)??""].join(",")).join("\n");
   return head+body;
 }
-const jsonContent = () => JSON.stringify(Object.assign({},game,{
+const jsonContent = g => { g=g||game; return JSON.stringify(Object.assign({},g,{
   _meta:{fonteCanonica:"handballmuse/00 - Base de Dados/handball_muse_base_dados.json",
     derivadoEm:new Date().toISOString(), revisaoBase:driveConfig.lastRevision||null,
-    caminhoDrive:"handballmuse/"+driveGamePath(game).join("/")}
-}),null,2);
+    caminhoDrive:"handballmuse/"+driveGamePath(g).join("/")}
+}),null,2); };
 $("exportBtn").onclick = () => download(gameFileBase()+".csv", csvContent(), "text/csv");
 $("jsonBtn").onclick = () => download(gameFileBase()+".json", jsonContent(), "application/json");
 
@@ -1466,7 +1466,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.3.4",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.3.5",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -1823,6 +1823,23 @@ async function driveDatabasePayload(revision){
     deletedGames: store.deletedGames || {}
   }, null, 2);
 }
+async function writeDerivedGames(revision){
+  for(const g of store.games){
+    classifyGame(g);
+    const key=[g.updatedAt||"",g.events.length,g.events.filter(e=>e.resultado==="Golo").length].join("|");
+    if(g.derivedKey===key) continue;
+    const folderId=await ensureDrivePath(driveGamePath(g));
+    await uploadDriveFile("eventos.csv",csvContent(g),"text/csv",undefined,folderId);
+    await uploadDriveFile("jogo.json",jsonContent(g),"application/json",undefined,folderId);
+    const oppPath=[g.season,g.escalao,g.oppName,g.competition,"Jogos"];
+    const oppFolderId=await ensureDrivePath(oppPath);
+    const pointer={equipa:g.oppName,nota:"Índice de apontadores. O registo canónico vive na pasta da equipa do André e na base central.",
+      jogos:store.games.filter(x=>x.oppName===g.oppName&&x.escalao===g.escalao).map(x=>({id:x.id,data:x.date,jornada:x.jornada,
+        caminhoCanonico:"handballmuse/"+driveGamePath(x).join("/")}))};
+    await uploadDriveFile("indice_jogos.json",JSON.stringify(pointer,null,2),"application/json",undefined,oppFolderId);
+    g.derivedKey=key; g.derivedRevision=revision;
+  }
+}
 async function syncDriveDatabase(manual){
   readDriveConfigFromInputs();
   if(manual && !driveConfig.lastSync){
@@ -1865,6 +1882,7 @@ async function syncDriveDatabase(manual){
     const saved = await uploadDriveFile(DRIVE_DATABASE_NAME, payload, "application/json", existing || null, databaseFolderId);
     driveConfig.databaseFileId = saved.id;
     driveConfig.lastRevision = revision;
+    await writeDerivedGames(revision);
     driveConfig.lastSync = new Date().toLocaleString("pt-PT");
     if(localChangeCounter === snapshotCounter) store.pendingDriveSync = false;
     applyingRemote = true; save(); applyingRemote = false;
