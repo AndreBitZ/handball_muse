@@ -282,7 +282,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.3.1 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.3.2 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -1466,7 +1466,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.3.1",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.3.2",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -1610,8 +1610,8 @@ async function chooseDriveFolder(){
       driveConfig.folderChosen = true;
       driveConfig.database = true;
       saveDriveConfig(); renderDrive();
-      alert("Pasta handballmuse ligada. A criar a estrutura e sincronizar a base de dados…");
-      driveAction(() => syncDriveDatabase(true))();
+      driveStatus("Pasta handballmuse escolhida. Nada foi sincronizado: carrega Testar ligação e Simular sincronização.");
+      alert("Pasta handballmuse escolhida. Nada foi sincronizado ainda.\n\nCarrega Testar ligação e depois Simular sincronização.");
     })
     .build();
   picker.setVisible(true);
@@ -1917,7 +1917,8 @@ $("driveSaveConfigBtn").onclick = driveAction(async () => {
 $("driveConnectBtn").onclick = driveAction(async () => {
   await driveAccessToken(true);
   if(driveConfig.folderChosen){
-    await syncDriveDatabase(true);
+    driveStatus("Conta Google ligada nesta sessão. Nada foi sincronizado: testa e simula antes de Sincronizar agora.");
+    alert("Conta Google ligada. Nada foi sincronizado ainda.\n\nCarrega Testar ligação e Simular sincronização.");
   } else {
     driveStatus("Conta Google ligada nesta sessão. Agora escolhe a pasta raiz handballmuse.");
     alert("Conta Google ligada. Agora carrega Escolher pasta handballmuse.");
@@ -1925,7 +1926,8 @@ $("driveConnectBtn").onclick = driveAction(async () => {
 });
 $("driveDatabase").onchange = driveAction(async () => {
   readDriveConfigFromInputs();
-  if(driveConfig.database && driveConfig.folderChosen) await syncDriveDatabase(true);
+  if(driveConfig.database && driveConfig.folderChosen)
+    driveStatus("Sincronização automática activa só depois da primeira sincronização manual confirmada.");
 });
 $("driveFolderBtn").onclick = driveAction(chooseDriveFolder);
 $("driveSyncBtn").onclick = driveAction(() => syncDriveDatabase(true));
