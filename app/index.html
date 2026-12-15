@@ -327,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.9.3 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v2.0.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -604,9 +604,9 @@ function abrirPerfilJogadora(cipa,backTeam){
       return `<div class="gameRow nomeClicavel" onclick="abrirJogo('${g.id}','${cipa}')"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span><b>${golos} G</b> · ${rem} rem. ›</span></div>`;
     }).join("");
     return `<h3>${esc} — acumulado</h3>`+(p?`<div class="tableWrap"><table>
-      <tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG/rem.</th><th>Perdas</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th><th>Pontos</th></tr>
+      <tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG/rem.</th><th>Perdas</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th><th>Rating</th></tr>
       <tr><td>${p.games.size}</td><td>${p.goals}</td><td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
-      <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${p.pts.toFixed(1)}</td></tr></table></div>
+      <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.pts)}</td></tr></table></div>
       <h3>Histórico de jogos</h3>${hist||'<p class="hint">Sem jogos registados.</p>'}`:'<p class="hint">Sem eventos registados neste escalão.</p>');
   }).join("");
   const equipasHist=[...new Map(insc.map(i=>[i.epoca+"|"+i.escalao+"|"+i.equipa,i])).values()]
@@ -617,7 +617,10 @@ function abrirPerfilJogadora(cipa,backTeam){
     <div class="perfilTopo">${a.fotoUrl?`<img class="perfilFoto" src="${a.fotoUrl}" alt="" onerror="this.outerHTML='<div class=perfilFoto style=display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800>${a.nomeCurto.split(" ").map(w=>w[0]).join("")}</div>'">`:`<div class="perfilFoto" style="display:flex;align-items:center;justify-content:center;font-size:34px;font-weight:800">${a.nomeCurto.split(" ").map(w=>w[0]).join("")}</div>`}
       <div style="flex:1"><h2 style="margin:0">${a.nomeCurto}</h2>
       <p class="hint">${insc.map(i=>i.equipa+" · "+i.escalao+" · nº "+i.numero+" · "+i.epoca).join("<br>")}
-      ${a.anoNascimento?"<br>Ano de nascimento: "+a.anoNascimento:""}</p></div>
+      ${a.anoNascimento?"<br>Ano de nascimento: "+a.anoNascimento:""}</p>
+      <label>Posição principal <select id="perfilPosicao" style="font-size:16px;padding:8px">
+      ${["","GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(x=>`<option ${a.posicao===x?"selected":""}>${x}</option>`).join("")}
+      </select></label></div>
       <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
     ${(()=>{const games=store.games.filter(g=>g.finished&&g.events.some(e=>e.cipa===cipa));
       const agg=aggregateEvents(games);const pl=agg.players[cipa];if(!pl)return "";
@@ -654,6 +657,7 @@ function abrirPerfilJogadora(cipa,backTeam){
     <div id="perfilHistJogos">${sections}</div>
     <div id="perfilHistEquipas" hidden><h3>Equipas onde jogou</h3>${equipasHist||'<p class="hint">Sem inscrições registadas.</p>'}</div>
   </div>`;
+  const posSel=$("perfilPosicao"); if(posSel)posSel.onchange=()=>{a.posicao=posSel.value;save();};
   const tabJogos=$("perfilTabJogos"),tabEquipas=$("perfilTabEquipas");
   tabJogos.onclick=()=>{$("perfilHistJogos").hidden=false;$("perfilHistEquipas").hidden=true;tabJogos.classList.add("primary");tabEquipas.classList.remove("primary");};
   tabEquipas.onclick=()=>{$("perfilHistJogos").hidden=true;$("perfilHistEquipas").hidden=false;tabEquipas.classList.add("primary");tabJogos.classList.remove("primary");};
@@ -1570,7 +1574,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v1.9.3 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v2.0.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1750,13 +1754,19 @@ function renderPlayersTab(){
       `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${p.cipa}')">${fotoHtml(p.cipa,p.name)}${p.team} · ${p.numero} ${p.name}</span></td><td>${p.games.size}</td><td>${p.goals}</td>
        <td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
        <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
-       <td>${p.sete}</td><td>${p.excl}</td><td>${p.pts.toFixed(1)}</td>
+       <td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.pts)}</td>
        <td>${p.events?((p.pts-100)/p.events*10).toFixed(1):"—"}</td></tr>`).join("");
     const grs=Object.values(agg.goalkeepers).sort((a,b)=>b.saves-a.saves).map(gr=>
       `<tr><td>${gr.team} · ${gr.name}</td><td>${gr.saves}</td><td>${gr.faced}</td>
        <td>${gr.faced?Math.round(100*gr.saves/gr.faced)+"%":"—"}</td>
        <td>${(100+10*(gr.xgFaced-gr.conceded)).toFixed(1)}</td></tr>`).join("");
-    $("playersAgg").innerHTML=games.length?`<p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
+    const plist=Object.values(agg.players).sort((a,b)=>b.pts-a.pts);
+    const opts=sel=>plist.map(pl=>`<option value="${pl.cipa}" ${pl.cipa===sel?"selected":""}>${pl.team} · ${pl.numero} ${pl.name}</option>`).join("");
+    $("playersAgg").innerHTML=games.length?`<h3>Comparar atletas</h3>
+      <div class="row"><select id="cmpA" style="flex:1;font-size:16px;padding:12px">${opts(plist[0]&&plist[0].cipa)}</select>
+      <select id="cmpB" style="flex:1;font-size:16px;padding:12px">${opts(plist[1]&&plist[1].cipa)}</select></div>
+      <div id="cmpResult"></div>
+      <p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
       <div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th>
       <th>xG/rem.</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos</th><th>/10 ev.</th></tr>${rows}</table></div>
       ${grs?`<h3>Guarda-redes</h3><div class="tableWrap"><table><tr><th>GR</th><th>Defesas</th><th>Sofridos</th><th>Efic.</th><th>Pontos GR</th></tr>${grs}</table></div>`:""}`
@@ -1764,6 +1774,21 @@ function renderPlayersTab(){
   };
   ["playersSeason","playersEscalao","playersCompetition"].forEach(id=>$(id).onchange=draw);
   draw();
+  const cmpDraw=()=>{
+    const A=agg0.players[$("cmpA")&&$("cmpA").value],B=agg0.players[$("cmpB")&&$("cmpB").value];
+    if(!A||!B||!$("cmpResult"))return;
+    const pos=c=>{const a=store.atletas&&store.atletas[c];return a&&a.posicao?a.posicao:"posição por definir";};
+    $("cmpResult").innerHTML=`<div class="row" style="align-items:center;margin:10px 0">
+      <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name)}<b>${A.name}</b><br><span class="hint">${pos(A.cipa)}</span><br>${ratingHtml(A.pts)}</div>
+      <b>VS</b>
+      <div style="flex:1;text-align:center">${fotoHtml(B.cipa,B.name)}<b>${B.name}</b><br><span class="hint">${pos(B.cipa)}</span><br>${ratingHtml(B.pts)}</div></div>`
+      +vsBarHtml("Golos",A.goals,B.goals)+vsBarHtml("Remates",A.shots,B.shots)
+      +vsBarHtml("xG",Math.round(A.xg*100)/100,Math.round(B.xg*100)/100)
+      +vsBarHtml("Perdas",A.perdas,B.perdas)+vsBarHtml("Faltas sofridas",A.faltas,B.faltas)
+      +vsBarHtml("7m ganhos",A.sete,B.sete);
+  };
+  let agg0=aggregateEvents(filteredGames("players",true));
+  if($("cmpA")){$("cmpA").onchange=cmpDraw;$("cmpB").onchange=cmpDraw;cmpDraw();}
 }
 function isLiveLocked(){
   const active=store.games.find(g=>g.id===store.activeGameId);
@@ -1876,7 +1901,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.9.3",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v2.0.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
