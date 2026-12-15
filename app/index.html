@@ -327,7 +327,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.8.1 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.9.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -633,7 +633,7 @@ function abrirPerfilJogadora(cipa,backTeam){
         <div class="kpi" style="background:var(--lus)"><b>${pl.goals}</b><span>Golos</span></div>
         <div class="kpi" style="background:#15803d"><b>${eff}%</b><span>Eficácia</span></div>
         <div class="kpi" style="background:#7c3aed"><b>${pl.shots?(pl.xg/pl.shots).toFixed(2):"—"}</b><span>xG/remate</span></div>
-        <div class="kpi" style="background:#b45309"><b>${pl.pts.toFixed(0)}</b><span>Pontos</span></div>
+        <div class="kpi" style="background:#b45309"><b>${ratingOf(pl.pts).toFixed(1).replace(".",",")}</b><span>Rating</span></div>
         <div class="kpi" style="background:var(--adv)"><b>${pl.perdas}</b><span>Perdas</span></div>
       </div>
       <p class="hint">Forma recente (golos por jogo)</p><div class="formDots">${form}</div>
@@ -677,6 +677,9 @@ function abrirPerfilEquipa(teamName,season,escalao){
   </div>`;
   $("perfilOverlay").hidden=false;
 }
+function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));}
+function ratingHtml(pts){const r=ratingOf(pts);const col=r>=8?"#15803d":r>=7?"#65a30d":r>=6?"#f59e0b":"#b91c1c";
+  return `<span style="background:${col};color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">${r.toFixed(1).replace(".",",")}</span>`;}
 function vsBarHtml(label,a,b){
   const total=a+b||1,pa=Math.round(100*a/total);
   const fmt=v=>Number.isInteger(v)?v:String(v.toFixed(2)).replace(".",",");
@@ -692,7 +695,7 @@ function abrirJogo(id,backCipa){
     <td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
   const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>
     `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${pl.cipa}')">${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</span></td>
-     <td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("");
+     <td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("");
   const timeline=[...g.events].sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t).map(e=>
     `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${e.equipa==="Lusitano"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${e.situacao?" · "+e.situacao:""}</span></div>`).join("");
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
@@ -713,12 +716,31 @@ function abrirJogo(id,backCipa){
         +vsBarHtml("xG",A.xg||0,B.xg||0)
         +vsBarHtml("Perdas (menos é melhor)",A.perdas+A.roubos||0,B.perdas+B.roubos||0)
         +`<h3>Golos por bloco de 5 minutos</h3><div class="blocksChart">${blocks.map((bl,i)=>`<div class="blockCol"><span class="hint">${bl[0]}-${bl[1]}</span><div class="blockBarL" style="height:${Math.round(70*bl[0]/maxB)}px"></div><div class="blockBarA" style="height:${Math.round(70*bl[1]/maxB)}px"></div><span class="hint">${i*5}'</span></div>`).join("")}</div>`
-        +`<h3>Mapa de remates ${g.teamName} (golos/remates)</h3><div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
+        +(()=>{let gd=0,xd=0;const pts=blocks.map((bl,i)=>{gd+=bl[0]-bl[1];
+        const lo=i*300,hi=lo+300;
+        xd+=g.events.filter(e=>e.t>=lo&&e.t<hi&&SHOT_RESULTS.includes(e.resultado))
+          .reduce((n,e)=>n+(e.equipa==="Lusitano"?1:-1)*(xgOf(e)||0),0);
+        return {gd,xd};});
+      const max=Math.max(3,...pts.map(x=>Math.abs(x.gd)),...pts.map(x=>Math.abs(x.xd)));
+      const X=i=>30+i*(540/11),Y=v=>80-(v/max)*65;
+      const line=key=>pts.map((x,i)=>`${X(i)},${Y(x[key])}`).join(" ");
+      return `<h3>Momentum — diferença de golos e xG acumulado</h3>
+      <svg viewBox="0 0 600 170" style="background:var(--card);border:1px solid var(--border);border-radius:12px">
+      <line x1="30" y1="80" x2="570" y2="80" stroke="var(--border)" stroke-width="2"/>
+      <line x1="300" y1="10" x2="300" y2="150" stroke="var(--border)" stroke-dasharray="4"/>
+      <polyline points="${line("gd")}" fill="none" stroke="var(--lus)" stroke-width="4"/>
+      <polyline points="${line("xd")}" fill="none" stroke="#7c3aed" stroke-width="3" stroke-dasharray="7 4"/>
+      ${pts.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.gd)}" r="5" fill="var(--lus)"><title>${i*5}' dif. golos ${x.gd}</title></circle>`).join("")}
+      <text x="34" y="164" fill="var(--muted)" font-size="13">0'</text>
+      <text x="288" y="164" fill="var(--muted)" font-size="13">intervalo</text>
+      <text x="545" y="164" fill="var(--muted)" font-size="13">60'</text></svg>
+      <p class="hint"><span style="color:var(--lus);font-weight:900">—</span> diferença de golos · <span style="color:#7c3aed;font-weight:900">- -</span> diferença de xG acumulado. Acima da linha, Lusitano por cima.</p>`;})()
+      +`<h3>Mapa de remates ${g.teamName} (golos/remates)</h3><div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
           const bg=n?`hsl(${Math.round(eff*120)} 70% 72%)`:"var(--border)";
           return `<div class="zoneCell" style="background:${bg}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div>`;
     })()}
     <h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
-    <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
+    <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
     <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}
   </div>`;
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
@@ -1520,7 +1542,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v1.8.1 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v1.9.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1643,7 +1665,7 @@ function renderGamesTab(){
       e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}</span></div>`).join("");
     $("gameDetail").innerHTML=`<h3>${g.teamName} ${scoreOf(g)[0]}–${scoreOf(g)[1]} ${g.oppName}</h3>
       <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
-      <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
+      <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
       <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}`;
   };
   ["gamesSeason","gamesEscalao","gamesCompetition"].forEach(id=>$(id).onchange=draw);
@@ -1820,7 +1842,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.8.1",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.9.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
