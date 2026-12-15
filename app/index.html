@@ -282,7 +282,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.3 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.3.1 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -1394,6 +1394,10 @@ function renderTabs(){
   ["clockBtn","partBtn","endBtn","undoBtn","exportBtn","jsonBtn"].forEach(id=>{
     if($(id))$(id).disabled=currentTab!=="live";
   });
+  // Controlos do jogo só existem visualmente na aba Ao vivo.
+  const liveHeader=[document.querySelector(".score"),$("clock"),$("partLabel"),
+    $("clockBtn"),$("partBtn"),$("endBtn"),$("undoBtn"),$("exportBtn"),$("jsonBtn"),$("xgChip")];
+  liveHeader.forEach(el=>{ if(el)el.style.display=currentTab==="live"?"":"none"; });
   const snap=$("preGameSnapshot");
   if(snap)snap.innerHTML=game&&game.preGameSnapshot?`<p class="hint"><b>Antes do jogo:</b> ${game.preGameSnapshot}</p>`:"";
 }
@@ -1462,7 +1466,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.3",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.3.1",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",

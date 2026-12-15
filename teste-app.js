@@ -19,12 +19,18 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v1.3", d.body.textContent.includes("v1.3"));
+  check("rodapé v1.3.1", d.body.textContent.includes("v1.3.1"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="criar"]').disabled);
+  check("controlos ao vivo escondidos fora da aba Ao vivo",
+    d.getElementById("clockBtn").style.display==="none" &&
+    d.getElementById("endBtn").style.display==="none" &&
+    d.getElementById("clock").style.display==="none" &&
+    d.getElementById("driveBtn").style.display!=="none");
   click(d.getElementById("prepareTodayBtn"));
   check("criar/preparar abre Ao vivo e bloqueia restantes",
-    !d.getElementById("panel-live").hidden && d.querySelector('[data-tab="jogos"]').disabled &&
+    !d.getElementById("panel-live").hidden && d.getElementById("clockBtn").style.display!=="none" &&
+    d.querySelector('[data-tab="jogos"]').disabled &&
     d.querySelector('[data-tab="equipas"]').disabled && d.querySelector('[data-tab="jogadoras"]').disabled);
   // Escolher GR adversária: percorrer plantel até 18 Mariana Oliveira
   click(d.getElementById("grAdvBtn"));
