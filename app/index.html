@@ -282,7 +282,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v1.3.2 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v1.3.3 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -1466,7 +1466,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v1.3.2",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v1.3.3",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -1714,15 +1714,27 @@ function mergeDriveDatabase(remote){
     if(!versionsById.has(g.id)) versionsById.set(g.id,[]);
     versionsById.get(g.id).push(g);
   });
-  const eventKey = e => e.id || [e.t,e.parte,e.equipa,e.cipa||e.numero,e.resultado,e.tipo,e.zona].join("|");
+  const eventKey = e => e.id || [e.t,e.parte,e.equipa,e.numero,e.resultado,e.tipo,e.zona,e.situacao].join("|");
   const byId = new Map();
   versionsById.forEach((versions,id)=>{
     const latest=[...versions].sort((a,b)=>String(a.updatedAt||"").localeCompare(String(b.updatedAt||""))).pop();
     const deletedIds=new Set(versions.flatMap(g=>g.deletedEventIds||[]));
-    const eventsByKey=new Map();
-    versions.forEach(g=>g.events.forEach(e=>{ if(!deletedIds.has(e.id)) eventsByKey.set(eventKey(e),e); }));
+    const groups=new Map();
+    versions.forEach(g=>{
+      const counts=new Map();
+      g.events.forEach(e=>{
+        if(deletedIds.has(e.id))return;
+        const k=eventKey(e); counts.set(k,(counts.get(k)||0)+1);
+        if(!groups.has(k))groups.set(k,{max:0,items:[]});
+        const grp=groups.get(k);
+        if(e.cipa&&!grp.items.some(x=>x.cipa))grp.items.unshift(e);
+        else if(grp.items.length<counts.get(k))grp.items.push(e);
+      });
+      counts.forEach((n,k)=>{groups.get(k).max=Math.max(groups.get(k).max,n);});
+    });
+    const mergedEvents=[...groups.values()].flatMap(grp=>grp.items.slice(0,grp.max));
     const merged=Object.assign({},latest,{
-      events:[...eventsByKey.values()].sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t),
+      events:mergedEvents.sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t),
       deletedEventIds:[...deletedIds]
     });
     byId.set(id,merged);
