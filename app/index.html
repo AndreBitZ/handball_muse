@@ -986,7 +986,7 @@ function relatorioVisual(tipo){
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
 }
 function renderPlayers(){
-  $("teamLus").textContent=game.teamName||store.minhaEquipa||"A minha equipa";
+  $("teamLus").textContent=(game.homeName&&game.homeName!=="Lusitano")?game.homeName:(game.teamName||store.minhaEquipa||"A minha equipa");
   $("teamAdv").textContent=game.oppName||"Adversário";
   autoSituacao();
   $("teamLus").className = "teamBtn" + (game.team==="Lusitano"?" sel-lus":"");
