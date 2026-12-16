@@ -1,10 +1,26 @@
 const fs = require("fs");
 const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
 const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
+// Fase 2: JSDOM nao executa ES modules/imports. O harness inline o nucleo
+// ES transformado (exports/imports removidos, contratos/posses em IIFE para
+// espelhar o ambito de modulo) e depois os classicos na ordem de main.mjs.
+// Os exports reais sao provados separadamente em teste-core.mjs (Node).
+function inlineCore(){
+  const read=f=>fs.readFileSync(APP_DIR+"js/"+f,"utf8");
+  const strip=s=>s.replace(/^import[^;]+;\s*$/gm,"").replace(/^export\s+/gm,"");
+  const main=read("main.mjs");
+  const classic=[...main.matchAll(/"([0-9][^"]+\.js)"/g)].map(m=>m[1]);
+  const parts=[
+    "(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\n})();",
+    strip(read("01-utils-xg.mjs")),
+    "(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\n})();",
+    ...classic.map(read)
+  ];
+  return parts.map(c=>"<script>"+c+"</"+"script>").join("\n");
+}
 const html = fs.readFileSync(APP_DIR + "index.html", "utf8")
   .replace(/<link rel="stylesheet"[^>]*>/, "")
-  .replace(/<script src="js\/([^"]+)"><\/script>/g,
-    (m, f) => "<script>" + fs.readFileSync(APP_DIR + "js/" + f, "utf8") + "</" + "script>");
+  .replace(/<script type="module" src="js\/main\.mjs"><\/script>/, inlineCore);
 const errors = [];
 const dom = new JSDOM(html, {
   url: "https://andrebitz.github.io/handball_muse/app/index.html",
@@ -23,7 +39,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.8.0", d.body.textContent.includes("v5.8.0"));
+  check("rodapé v5.9.0", d.body.textContent.includes("v5.9.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -138,7 +154,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.8.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.9.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -238,7 +254,7 @@ try {
       .includes("fonte Sheets antiga"));
   check("modulo posses encapsulado com interface congelada e helpers privados",
     Object.isFrozen(w.HandballPossessions) && typeof w.HandballPossessions.stats==="function" &&
-    typeof w.buildPossessions==="undefined" && w.HandballModules["12-etapa4-posses"].includes("HandballPossessions"));
+    typeof w.buildPossessions==="undefined" && w.HandballModules["12-etapa4-posses.mjs"].includes("HandballPossessions"));
   // Fase 1 camadas: contratos versionados com fixtures sintéticas.
   const HC=w.HandballContracts;
   const fixture={games:[{id:"g1",date:"2026-01-10",season:"2025-26",escalao:"Sénior Feminino",

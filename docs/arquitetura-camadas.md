@@ -51,3 +51,19 @@ compatibilidade e só depois reconcilia com IndexedDB. Tornar o IndexedDB a
 
 Regras permanentes: app publicada sem dados de equipas; sénior e Sub18
 nunca misturados; vídeo só pós-jogo; API key só troca por decisão do André.
+
+## Fase 2 (v5.9.0) — ES modules no núcleo, parcial segura
+
+- `app/js/main.mjs` é a entrada única. Importa contratos, utilidades/xG e
+  posses como ES modules reais, com exports explícitos; posses importa
+  `escHtml`/`xgOf` de `01-utils-xg.mjs`.
+- Depois do núcleo, `main.mjs` carrega os clássicos restantes um a um na
+  ordem exacta anterior. Comportamento, dados e sincronização intactos;
+  globais de compatibilidade só para clássicos ainda não convertidos.
+- Onde parou, frio: consulta, Drive, relatórios/FAP, treino/voz e registo
+  ao vivo continuam clássicos com globais partilhados. Lazy de
+  relatórios/FAP/treino não foi forçado porque arranque, perfis e voz ao
+  vivo chamam essas funções; converter um a um com testes próprios.
+- Offline: cache versionada inclui `main.mjs`, os três `.mjs` do núcleo e
+  todos os clássicos; fallback offline de assets já não devolve HTML a um
+  pedido JS/MJS/CSS.

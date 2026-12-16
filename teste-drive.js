@@ -1,10 +1,26 @@
 const fs = require("fs");
 const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
 const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
+// Fase 2: JSDOM nao executa ES modules/imports. O harness inline o nucleo
+// ES transformado (exports/imports removidos, contratos/posses em IIFE para
+// espelhar o ambito de modulo) e depois os classicos na ordem de main.mjs.
+// Os exports reais sao provados separadamente em teste-core.mjs (Node).
+function inlineCore(){
+  const read=f=>fs.readFileSync(APP_DIR+"js/"+f,"utf8");
+  const strip=s=>s.replace(/^import[^;]+;\s*$/gm,"").replace(/^export\s+/gm,"");
+  const main=read("main.mjs");
+  const classic=[...main.matchAll(/"([0-9][^"]+\.js)"/g)].map(m=>m[1]);
+  const parts=[
+    "(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\n})();",
+    strip(read("01-utils-xg.mjs")),
+    "(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\n})();",
+    ...classic.map(read)
+  ];
+  return parts.map(c=>"<script>"+c+"</"+"script>").join("\n");
+}
 const html = fs.readFileSync(APP_DIR + "index.html", "utf8")
   .replace(/<link rel="stylesheet"[^>]*>/, "")
-  .replace(/<script src="js\/([^"]+)"><\/script>/g,
-    (m, f) => "<script>" + fs.readFileSync(APP_DIR + "js/" + f, "utf8") + "</" + "script>");
+  .replace(/<script type="module" src="js\/main\.mjs"><\/script>/, inlineCore);
 const errors = [], calls = [];
 const baseGame = (id, name, updatedAt, events = []) => ({
   id, name, date: "2026-12-14", createdAt: updatedAt, updatedAt,

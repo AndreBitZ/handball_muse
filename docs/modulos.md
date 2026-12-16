@@ -73,3 +73,19 @@ confiança, validação e migração aditiva não destrutiva, schema futuro
 preservado. IndexedDB v2 por entidades com índices época/escalão/equipa/
 jogo/CIPA; loja kv antiga e localStorage ficam como rollback/compatibilidade.
 Ver `docs/arquitetura-camadas.md` para as fases seguintes.
+
+## v5.9.0 — fase 2 ES modules no núcleo
+
+Entrada única `<script type="module" src="js/main.mjs">`. Núcleo isolado em
+ES modules com imports/exports explícitos: `00-contratos-dados.mjs`,
+`01-utils-xg.mjs` (inclui `xgOf` puro) e `12-etapa4-posses.mjs` (importa
+`escHtml`/`xgOf` de utilidades). `main.mjs` importa o núcleo primeiro e só
+depois carrega sequencialmente os módulos clássicos restantes na ordem
+exacta anterior; globais de compatibilidade existem apenas para esses
+clássicos ainda não convertidos. Relatórios/FAP e treino/voz não ficaram
+lazy nesta fase: funções deles são chamadas no arranque, perfis e registo
+ao vivo (voz), por isso carregar tarde arriscava partir render/boot.
+Service worker guarda `.mjs` e clássicos na mesma cache versionada;
+HTML/JS/MJS/CSS rede-primeiro com cache offline. Testes: `teste-core.mjs`
+prova exports reais em Node; `teste-app.js`/`teste-drive.js` inline o núcleo
+transformado porque JSDOM não executa ES modules.

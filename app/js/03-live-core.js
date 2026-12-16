@@ -7,11 +7,7 @@ const fmtClock = s => String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.f
 const oppLabel = () => game.oppName || "Adversário";
 const homeLabel = () => game.homeName || "MinhaEquipa";
 
-function xgOf(ev){
-  if(!SHOT_RESULTS.includes(ev.resultado)) return null;
-  if(ev.tipo && ev.tipo.startsWith("CA")) return XG["CA"];
-  return XG[ev.tipo+" "+ev.zona] ?? XG[ev.tipo] ?? null;
-}
+// xgOf vive no nucleo ES 01-utils-xg.mjs (importado por main.mjs).
 function pointsOf(ev, priorExclusions){
   const xg = xgOf(ev);
   switch(ev.resultado){
