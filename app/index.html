@@ -203,6 +203,7 @@
       <button class="teamBtn" id="teamAdv">Adversário</button>
     </div>
     <div class="grid" id="players" style="margin-top:10px"></div>
+    <p><button id="fastModeBtn" style="width:100%;padding:12px;font-weight:800">Modo registo rápido: desligado</button></p>
     <p class="hint" style="margin:12px 0 4px">Em campo / substituições (toca para entrar ou sair; minutos contam com o relógio a correr)</p>
     <div class="grid" id="onCourt"></div>
     <p class="hint" id="minutesHint"></p>
@@ -341,7 +342,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v2.9.1 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v3.0.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -659,6 +660,7 @@ function abrirPerfilJogadora(cipa,backTeam){
       </div>
       ${a.objectivoGolos?`<p class="hint">Objectivo golos: ${pl.goals}/${a.objectivoGolos}</p><div style="background:var(--border);border-radius:999px;height:18px;overflow:hidden"><div style="width:${Math.min(100,Math.round(100*pl.goals/a.objectivoGolos))}%;height:100%;background:#15803d"></div></div>`:""}
       ${a.objectivoRating?`<p class="hint">Objectivo rating: ${ratingOf(pl.pts).toFixed(1).replace(".",",")} / ${String(a.objectivoRating).replace(".",",")}</p><div style="background:var(--border);border-radius:999px;height:18px;overflow:hidden"><div style="width:${Math.min(100,Math.round(100*ratingOf(pl.pts)/a.objectivoRating))}%;height:100%;background:#b45309"></div></div>`:""}
+      <p class="hint">Rating por 10 min: ${(()=>{const mins=games.reduce((n,g)=>n+((g.minutesByCipa||{})[cipa]||0),0)/60;return mins>=5?ratingOf(100+(pl.pts-100)*10/mins).toFixed(1).replace(".",","):"sem minutos suficientes";})()}</p>
       <p class="hint">Minutos registados: ${Math.floor(games.reduce((n,g)=>n+((g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]||0),0)/60)}' ${games.some(g=>(g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto])?"":"(sem registo de minutos ainda)"}</p>
       <p class="hint">Forma recente (golos por jogo)</p><div class="formDots">${form}</div>
       ${vsBarHtml("Golos / Remates",pl.goals,Math.max(0,pl.shots-pl.goals))}
@@ -1030,6 +1032,9 @@ function renderPlayers(){
     const key=b.dataset.court;
     game.onCourt=game.onCourt.includes(key)?game.onCourt.filter(x=>x!==key):[...game.onCourt,key];
     save();renderPlayers();});
+  $("fastModeBtn").textContent="Modo registo rápido: "+(game.fastMode?"LIGADO (sem minutos/defesa individual)":"desligado");
+  $("fastModeBtn").onclick=()=>{game.fastMode=!game.fastMode;save();renderPlayers();renderResults();};
+  $("onCourt").style.display=game.fastMode?"none":"";
   $("minutesHint").textContent=game.onCourt.length+" em campo ("+homeLabel()+"). Minutos por atleta no perfil e no jogo.";
   $("selPlayer").textContent = game.player
     ? "· " + (game.team==="Lusitano"?homeLabel():oppLabel()) + " nº" + game.player[0] + " " + nomeCurto(game.player[1])
@@ -1048,7 +1053,7 @@ function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
     ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(r) ? "perda" :
     ["Exclusão 2'","Desqualificação","Time-out"].includes(r) ? "raro" : "";
-  $("results").innerHTML = RESULTS.map(r =>
+  $("results").innerHTML = RESULTS.filter(r=>!(game.fastMode&&(r==="Bloco"||r==="Roubo Feito"))).map(r =>
     `<button class="res ${cls(r)} ${pendingResult===r?"sel":""}" data-r="${r}">${r}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     pendingResult = b.dataset.r;
@@ -1737,7 +1742,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v2.9.1 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v3.0.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -2086,7 +2091,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v2.9.1",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v3.0.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
@@ -2663,6 +2668,8 @@ setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers()
   if(game&&game.clockStart&&game.onCourt&&game.onCourt.length){
     if(!game.minutesByCipa)game.minutesByCipa={};
     game.onCourt.forEach(k=>game.minutesByCipa[k]=(game.minutesByCipa[k]||0)+delta);
+    game._minSave=(game._minSave||0)+delta;
+    if(game._minSave>=15){game._minSave=0;save();}
   }
 }, 500);
 if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
