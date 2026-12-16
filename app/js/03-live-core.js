@@ -61,7 +61,7 @@ function addEvent(tipo, zona, extra){
     jogada:(store.playEnabled&&game.currentPlay)?game.currentPlay:null,
     situacao:(tipo==="7m" ? "Superioridade" : game.situacao), gr:game.gr, grAdv:game.grAdv, parte:game.part,
     sistemaDefensivo: game.team==="MinhaEquipa" ? game.defAdv : game.defLus,
-    campoVirado: !!game.courtFlip});
+    campoVirado: !!game.courtFlip, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
   const wasTimeout = pendingResult==="Time-out";
   const ev = game.events[game.events.length-1];
   // A posse muda quase sempre nestes eventos: pré-seleccionar a outra equipa.

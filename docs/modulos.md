@@ -65,3 +65,11 @@ aparelho sem jogos reais e só com cascas fica bloqueada até serem apagadas.
 ## v5.7.0 — etapa 4
 
 Posses ligadas derivadas sem toques novos, confronto das duas equipas, desfechos, denominadores e cobertura/confiança. Módulo de posses encapsulado; encapsulamento total dos módulos antigos continua parcial por segurança. Ver `docs/etapa4-posses-encapsulamento.md`.
+
+## v5.8.0 — fase 1 arquitectura por camadas
+Contratos de dados versionados (`00-contratos-dados.js`, interface congelada
+`HandballContracts`): jogo/evento/atleta/treino com schemaVersion, origem e
+confiança, validação e migração aditiva não destrutiva, schema futuro
+preservado. IndexedDB v2 por entidades com índices época/escalão/equipa/
+jogo/CIPA; loja kv antiga e localStorage ficam como rollback/compatibilidade.
+Ver `docs/arquitetura-camadas.md` para as fases seguintes.

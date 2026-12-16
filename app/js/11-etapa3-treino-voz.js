@@ -79,7 +79,7 @@ function saveTrainingSession(session){
       presente:!!p.presente,carga:Math.min(10,Math.max(1,Number(p.carga)||5)),
       duracaoMin:p.presente?Math.max(0,Number(p.duracaoMin)||Number(session.durationMin)||0):0
     })),
-    createdAt:session.createdAt||now,updatedAt:now
+    createdAt:session.createdAt||now,updatedAt:now,schemaVersion:1,origem:"app",confianca:"alta",confiancaScore:0.9
   };
   clean.presencas.forEach(p=>p.cargaTotal=trainingLoadOf(p));
   const i=store.treinos.findIndex(s=>s.id===clean.id);

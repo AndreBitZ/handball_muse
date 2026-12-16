@@ -23,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.7.0", d.body.textContent.includes("v5.7.0"));
+  check("rodapé v5.8.0", d.body.textContent.includes("v5.8.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -138,7 +138,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.7.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.8.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -239,6 +239,50 @@ try {
   check("modulo posses encapsulado com interface congelada e helpers privados",
     Object.isFrozen(w.HandballPossessions) && typeof w.HandballPossessions.stats==="function" &&
     typeof w.buildPossessions==="undefined" && w.HandballModules["12-etapa4-posses"].includes("HandballPossessions"));
+  // Fase 1 camadas: contratos versionados com fixtures sintéticas.
+  const HC=w.HandballContracts;
+  const fixture={games:[{id:"g1",date:"2026-01-10",season:"2025-26",escalao:"Sénior Feminino",
+      teamName:"Equipa A",oppName:"Equipa B",teamId:"equipa-a",oppTeamId:"equipa-b",jornada:"J01",
+      rosters:{MinhaEquipa:[[11,"Jogadora Um","123"]],"Adversário":[]},
+      events:[{id:"e1",t:60,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"123",resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"},
+              {id:"e2",t:150,parte:1,equipa:"Adversário",resultado:"Golo",fonte:"Sheets"}]}],
+    atletas:{"123":{cipa:"123",nomeCurto:"Jogadora Um",inscricoes:[{equipa:"Equipa A",epoca:"2025-26",escalao:"Sénior Feminino"}]}},
+    treinos:[{id:"t1",date:"2026-01-09",season:"2025-26",escalao:"Sénior Feminino",teamName:"Equipa A",
+      presencas:[{cipa:"123",nome:"Jogadora Um",presente:true,carga:7,duracaoMin:70,cargaTotal:490}]}],
+    current:"g1",deletedGames:{},deletedTreinos:{}};
+  const mig=HC.migrateStore(fixture);
+  check("contratos v1 migram jogo evento atleta treino com origem e confiança",
+    mig.ok && fixture.schemaVersion===1 && fixture.games[0].schemaVersion===1 &&
+    fixture.games[0].events[0].origem==="app" && fixture.games[0].events[0].confiancaScore>0.8 &&
+    fixture.games[0].events[1].origem==="sheets" && fixture.games[0].events[1].confiancaScore<=0.65 &&
+    fixture.atletas["123"].origem==="fap" && fixture.treinos[0].origem==="app" &&
+    mig.counts.eventos===2 && mig.counts.atletas===1);
+  check("contratos validam erros sem apagar campos desconhecidos",
+    HC.validateEvent({equipa:"Outra",t:-1}).ok===false &&
+    HC.validateTraining({id:"x",presencas:[{carga:99}]}).ok===false &&
+    HC.validateAthlete({cipa:"999"},"123").ok===false);
+  const futureGame={id:"gf",schemaVersion:99,events:[{id:"ef",schemaVersion:99,resultado:"Golo"}],campoFuturo:{a:1}};
+  HC.migrateGame(futureGame);
+  check("schema futuro fica intacto para rollback leitura antiga",
+    futureGame.schemaVersion===99 && futureGame.events[0].schemaVersion===99 && futureGame.campoFuturo.a===1 &&
+    HC.validateGame(futureGame).warnings.some(x=>x.includes("schema futuro")));
+  const ent=HC.projectEntities(fixture);
+  const rebuilt=HC.reconstructStore(ent,{minhaEquipa:"Equipa A"});
+  check("projecção entidades IndexedDB separa eventos e reconstrói sem perder",
+    ent.games.length===1 && !("events" in ent.games[0]) && ent.events.length===2 &&
+    ent.events[0].gameId==="g1" && ent.events[0].cipa==="123" && ent.events[0].season==="2025-26" &&
+    ent.athletes[0]._key==="123" && ent.trainings.length===1 &&
+    rebuilt.games[0].events.length===2 && rebuilt.games[0].events[0].jogadora==="Jogadora Um" &&
+    rebuilt.atletas["123"].nomeCurto==="Jogadora Um" && rebuilt.treinos[0].id==="t1");
+  check("schema IndexedDB v2 tem índices época escalão equipa jogo CIPA",
+    HC.IDB_SCHEMA.version===2 &&
+    ["season","escalao","teamName","jornada"].every(i=>HC.IDB_SCHEMA.stores.games.indexes.includes(i)) &&
+    ["gameId","cipa","season","escalao","teamName"].every(i=>HC.IDB_SCHEMA.stores.events.indexes.includes(i)) &&
+    HC.IDB_SCHEMA.stores.athletes.indexes.includes("cipa") &&
+    !!HC.IDB_SCHEMA.stores.kv && Object.isFrozen(HC));
+  check("store guardado leva contratos e evento novo origem app",
+    JSON.parse(w.localStorage.getItem("muse_andebol_v2")).schemaVersion===1 &&
+    evs.every(e=>e.schemaVersion===1&&e.origem==="app"&&e.confiancaScore>0));
   click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="definicoes"]'));
   const fmd=d.getElementById("fastModeDefault");
   check("modo rápido por defeito configurável nas Definições", !!fmd);
