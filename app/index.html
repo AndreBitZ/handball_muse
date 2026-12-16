@@ -340,10 +340,11 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v4.0.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v4.1.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
+const APP_VERSION="v4.1.0";
 const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -441,10 +442,27 @@ function newGame(name){
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
     gr:null, grAdv:null, clockStart:null, clockElapsed:0, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
-let store = JSON.parse(localStorage.getItem("muse_andebol_v2") || "null");
+const _rawStore = localStorage.getItem("muse_andebol_v2");
+let store = null;
+try{ store = JSON.parse(_rawStore || "null"); }catch(e){ store = null; }
+if(store && Array.isArray(store.games) && store.appVersion !== APP_VERSION){
+  // Snapshot datado ANTES de qualquer migração de formato/versão.
+  // Nunca apaga snapshots anteriores: guarda também em lista (máx. 3).
+  try{
+    const snap={savedAt:new Date().toISOString(),fromVersion:store.appVersion||"anterior a v4.1.0",
+      toVersion:APP_VERSION,raw:_rawStore};
+    const list=JSON.parse(localStorage.getItem("muse_andebol_snapshots_migracao")||"[]");
+    if(!list.length || list[list.length-1].raw!==_rawStore){
+      list.push(snap);
+      localStorage.setItem("muse_andebol_snapshots_migracao",JSON.stringify(list.slice(-3)));
+    }
+    localStorage.setItem("muse_andebol_snapshot_antes_migracao",JSON.stringify(snap));
+  }catch(e){}
+}
 if(!store || !Array.isArray(store.games)){
   store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:""};
 }
+store.appVersion = APP_VERSION;
 if(!store.deletedGames) store.deletedGames = {};
 if(store.pendingDriveSync===undefined) store.pendingDriveSync = true;
 if(!store.deviceId) store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
@@ -1715,10 +1733,29 @@ function renderSettingsTab(){
   $("panel-definicoes").innerHTML=`<section class="card"><h2>Definições</h2>
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
+    <h3>Snapshot antes de migração</h3>
+    <p class="hint" id="snapshotInfo"></p>
+    <p class="row"><button id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
+    <button id="snapshotRestoreBtn">Restaurar snapshot pré-migração</button></p>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v4.0.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v4.1.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
+  const snapRaw=localStorage.getItem("muse_andebol_snapshot_antes_migracao");
+  let snap=null; try{snap=snapRaw?JSON.parse(snapRaw):null;}catch(e){}
+  $("snapshotInfo").textContent=snap?
+    ("Snapshot guardado em "+new Date(snap.savedAt).toLocaleString("pt-PT")+
+     " ("+snap.fromVersion+" → "+snap.toVersion+"). Descarregável e restaurável; restaurar não apaga a cópia actual, que fica guardada como backup antes do restauro."):
+    "Ainda sem snapshot de migração neste aparelho. É criado automaticamente, datado, antes de qualquer mudança de formato/versão.";
+  $("snapshotDownloadBtn").disabled=!snap;
+  $("snapshotRestoreBtn").disabled=!snap;
+  $("snapshotDownloadBtn").onclick=()=>{ if(!snap)return;
+    download("handball_muse_snapshot_pre_migracao_"+snap.savedAt.slice(0,16).replace("T","_").replace(":","")+".json",
+      JSON.stringify({schema:"handball_muse_local_backup",version:1,exportedAt:new Date().toISOString(),
+        appVersion:APP_VERSION,snapshot:{savedAt:snap.savedAt,fromVersion:snap.fromVersion,toVersion:snap.toVersion},
+        store:JSON.parse(snap.raw)},null,2),"application/json"); };
+  $("snapshotRestoreBtn").onclick=()=>{ if(!snap)return;
+    restoreStore(JSON.parse(snap.raw),"o snapshot pré-migração de "+new Date(snap.savedAt).toLocaleString("pt-PT")); };
   renderDrive();
 }
 function renderCreateTab(){
@@ -1728,7 +1765,15 @@ function renderCreateTab(){
   const names=[...new Set(teams.map(t=>t.name))];
   const finished=store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const last=finished[0];
+  const baseVazia=!store.games.length && !Object.keys(store.atletas||{}).length &&
+    !(store.fap && store.fap.escaloes && Object.keys(store.fap.escaloes).length);
   $("panel-inicio").innerHTML=`
+  ${baseVazia?`<section class="card" style="border:2px solid #b45309"><h2>Base vazia neste aparelho</h2>
+    <p><b>Sincroniza com a Drive antes de criar o jogo</b> para carregar equipas, plantéis e dados FAP,
+    ou escreve as equipas e os plantéis à mão ao criar o jogo. A app não traz dados de equipa nenhuma embutidos:
+    só tem o que estiver neste aparelho ou vier da Drive.</p>
+    <p class="row"><button class="primary" id="emptySyncBtn" style="flex:1;padding:14px">Ir sincronizar com a Drive</button></p>
+  </section>`:""}
   <section class="card"><h2>Início</h2>
     <div class="dashGrid">
       <div class="dashCard"><span class="hint">Jogos na base</span><b>${store.games.filter(g=>!g.teste).length}</b><span class="hint">${store.games.filter(g=>!g.teste).reduce((n,g)=>n+g.events.length,0)} eventos registados (teste excluído)</span></div>
@@ -1767,6 +1812,8 @@ function renderCreateTab(){
   };
   ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=preview);
   preview();
+  const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
+    const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};
   $("createTeamBtn").onclick=()=>{
     const name=$("createNewTeam").value.trim(); if(!name)return alert("Escreve o nome da nova equipa.");
     store.equipas=store.equipas||[];
@@ -1802,9 +1849,13 @@ function renderCreateTab(){
 function renderGamesTab(){
   $("panel-jogos").innerHTML=`<section class="card"><h2>Jogos realizados</h2>
     <p class="hint">Consulta da base sincronizada da Drive. Última sincronização: ${driveConfig.lastSync||"ainda não confirmada"}${store.pendingDriveSync?" · alterações por enviar":""}.</p>
-    ${filterHtml("games")}<div id="gamesList"></div><div id="gameDetail"></div></section>`;
+    ${filterHtml("games")}
+    <div class="filters"><input id="gamesSearch" type="search" placeholder="Pesquisar por equipa, jornada ou data (ex.: J07, 2026-12)" style="flex:1;font-size:16px;padding:12px"></div>
+    <div id="gamesList"></div><div id="gameDetail"></div></section>`;
   const draw=()=>{
-    const games=filteredGames("games",false);
+    const q=semAcentos(($("gamesSearch")&&$("gamesSearch").value)||"").toLowerCase();
+    const games=filteredGames("games",false).filter(g=>!q ||
+      semAcentos([g.teamName,g.oppName,g.jornada,g.date,g.name,g.competition,g.escalao].join(" ")).toLowerCase().includes(q));
     $("gamesList").innerHTML=games.length?games.map(g=>{
       const [a,b]=scoreOf(g);
       const agg=aggregateEvents([g]);const ts=Object.values(agg.teams);
@@ -1864,6 +1915,7 @@ function renderGamesTab(){
       <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}`;
   };
   ["gamesSeason","gamesEscalao","gamesCompetition"].forEach(id=>$(id).onchange=draw);
+  $("gamesSearch").oninput=draw;
   draw();
 }
 function renderTeamsTab(){
@@ -2069,7 +2121,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v4.0.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v4.1.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",

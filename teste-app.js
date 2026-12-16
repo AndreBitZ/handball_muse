@@ -19,7 +19,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v4.0.0", d.body.textContent.includes("v4.0.0"));
+  check("rodapé v4.1.0", d.body.textContent.includes("v4.1.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -27,6 +27,10 @@ try {
     d.getElementById("endBtn").style.display==="none" &&
     d.getElementById("clock").style.display==="none" &&
     d.getElementById("driveBtn").style.display!=="none");
+  check("aviso arranque vazio sincroniza Drive ou escreve plantéis",
+    d.getElementById("panel-inicio").textContent.includes("Base vazia neste aparelho") &&
+    d.getElementById("panel-inicio").textContent.includes("Sincroniza com a Drive antes de criar o jogo") &&
+    !!d.getElementById("emptySyncBtn"));
   check("arranque vazio sem equipas embutidas",
     d.getElementById("panel-inicio").textContent.includes("0") &&
     !d.body.textContent.includes("Preparar jogo de hoje"));
@@ -68,6 +72,14 @@ try {
   check("fim do jogo desbloqueia e abre Jogos",
     !d.getElementById("panel-jogos").hidden && !d.querySelector('[data-tab="equipas"]').disabled &&
     d.querySelector('[data-tab="live"]').disabled);
+  const gs=d.getElementById("gamesSearch");
+  check("pesquisa arquivo Jogos presente", !!gs);
+  gs.value="equipa b"; gs.dispatchEvent(new w.Event("input",{bubbles:true}));
+  check("pesquisa por equipa encontra jogo", d.getElementById("gamesList").textContent.includes("Equipa A"));
+  gs.value="zzz-sem-resultado"; gs.dispatchEvent(new w.Event("input",{bubbles:true}));
+  check("pesquisa sem resultado esvazia lista", d.getElementById("gamesList").textContent.includes("Sem jogos nestes filtros"));
+  gs.value="J01"; gs.dispatchEvent(new w.Event("input",{bubbles:true}));
+  check("pesquisa por jornada encontra jogo", d.getElementById("gamesList").textContent.includes("Equipa A"));
   click(d.querySelector('[data-tab="equipas"]'));
   check("acumulado equipas visível", d.getElementById("panel-equipas").textContent.includes("Equipa A"));
   click(d.querySelector('[data-tab="jogadoras"]'));
@@ -97,6 +109,10 @@ try {
   check("dados antigos migram chave neutra sem perder golo",
     d2.getElementById("scoreLus").textContent==="1" &&
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
+  const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
+  check("snapshot pré-migração criado datado sem apagar dados",
+    !!snap && !!snap.savedAt && snap.toVersion==="v4.1.0" &&
+    JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
   check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
   check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse"));
   d.getElementById("driveClientId").value = "123456789-abc123.apps.googleusercontent.com";
