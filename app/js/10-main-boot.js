@@ -1,6 +1,7 @@
 // Interface explicita dos modulos (scripts classicos, ordem deterministica).
 window.HandballModules=Object.freeze({
-  "01-utils-xg":["possessionStats","possessionText","xgOf"],
+  "01-utils-xg":["semAcentos","slugId"],
+  "12-etapa4-posses":["HandballPossessions","possessionStats","possessionText","possessionHtml"],
   "02-store-migracao":["save","restoreStore","normalizeGameKeys"],
   "03-live-core":["clockSec","pointsOf","addEvent"],
   "04-jogos-equipas-perfis":["abrirJogo","abrirPerfilJogadora","abrirPerfilEquipa"],

@@ -12,6 +12,7 @@ nesta fase para não arriscar ordem de arranque nem globais:
 1. `01-utils-xg.js` — constantes, utilidades, tabela xGolo
 2. `02-store-migracao.js` — store local, migração, snapshot, IndexedDB, save
 3. `03-live-core.js` — relógio, xG por remate, pontos, registo de eventos
+12. `12-etapa4-posses.js` — posses ligadas derivadas e cobertura, módulo encapsulado com interface congelada
 4. `04-jogos-equipas-perfis.js` — jogos, perfis de atleta/equipa, página do jogo
 5. `05-relatorios-fap.js` — relatórios, dados FAP da Drive, scouting, treino
 6. `06-live-render.js` — jogadoras, resultados, mapa e sistemas do Ao vivo
@@ -60,3 +61,7 @@ próprio **Apagar jogo teste**, também com dupla confirmação e tombstone.
 Início separa **jogos reais** de **vazios por terminar** e avisa para não
 sincronizar cascas vazias antes de as apagar; a primeira sincronização de um
 aparelho sem jogos reais e só com cascas fica bloqueada até serem apagadas.
+
+## v5.7.0 — etapa 4
+
+Posses ligadas derivadas sem toques novos, confronto das duas equipas, desfechos, denominadores e cobertura/confiança. Módulo de posses encapsulado; encapsulamento total dos módulos antigos continua parcial por segurança. Ver `docs/etapa4-posses-encapsulamento.md`.

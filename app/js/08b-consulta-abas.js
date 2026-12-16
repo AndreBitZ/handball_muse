@@ -61,8 +61,7 @@ function renderGamesTab(){
       e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}</span></div>`).join("");
     $("gameDetail").innerHTML=`<h3>${g.teamName} ${scoreOf(g)[0]}–${scoreOf(g)[1]} ${g.oppName}</h3>
       <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
-      <h3>Posses estimadas</h3>
-    <p class="hint">${possessionText(g)}</p>
+      ${possessionHtml(g)}
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>

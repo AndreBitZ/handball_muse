@@ -249,8 +249,7 @@ function abrirJogo(id,backCipa){
       +playSummaryHtml();
     })()}</section>
     <section data-game-section="resumo"><h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
-    <h3>Posses estimadas</h3>
-    <p class="hint">${possessionText(g)}</p></section>
+    ${possessionHtml(g)}</section>
     <section data-game-section="jogadoras" hidden><h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>

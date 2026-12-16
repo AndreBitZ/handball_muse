@@ -23,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.6.0", d.body.textContent.includes("v5.6.0"));
+  check("rodapé v5.7.0", d.body.textContent.includes("v5.7.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -138,7 +138,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.6.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.7.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -213,6 +213,32 @@ try {
       {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"},
       {t:70,parte:1,equipa:"MinhaEquipa",resultado:"Defesa",tipo:"9m",zona:"Centro"}]})
       .includes("ataque médio 20s"));
+  const linked=w.HandballPossessions.stats({teamName:"Equipa A",oppName:"Equipa B",events:[
+    {t:0,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Falta Sofrida",situacao:"Igualdade"},
+    {t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"},
+    {t:50,parte:1,equipa:"MinhaEquipa",numero:31,jogadora:"Jogadora Dois",resultado:"Perda Bola",situacao:"Igualdade"},
+    {t:80,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Defesa",tipo:"Ponta",zona:"Esq",situacao:"Igualdade"},
+    {t:90,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Golo",tipo:"Ponta",zona:"Esq",situacao:"Igualdade"}]});
+  check("posses ligadas separam desfecho terminal mesmo sem mudanca de equipa",
+    linked.MinhaEquipa.posses===2 && linked["Adversário"].posses===1 &&
+    linked.possessions[0].desfecho==="Golo" && linked.possessions[1].desfecho==="Perda de bola" &&
+    linked.possessions[2].ressaltoDesconhecido===true && linked.possessions[2].remates===2);
+  check("posses ligadas confronto duas equipas com denominadores e cobertura",
+    w.HandballPossessions.html({teamName:"Equipa A",oppName:"Equipa B",events:[
+      {t:10,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro"},
+      {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"}]})
+      .includes("Equipa A") &&
+    w.HandballPossessions.html({teamName:"Equipa A",oppName:"Equipa B",events:[
+      {t:10,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro"},
+      {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"}]})
+      .includes("Denominadores: golos / posses ligadas"));
+  check("cobertura assinala dados antigos Sheets incompletos",
+    w.HandballPossessions.text({teamName:"Equipa A",oppName:"Equipa B",events:[
+      {t:150,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro",fonte:"Sheets"}]})
+      .includes("fonte Sheets antiga"));
+  check("modulo posses encapsulado com interface congelada e helpers privados",
+    Object.isFrozen(w.HandballPossessions) && typeof w.HandballPossessions.stats==="function" &&
+    typeof w.buildPossessions==="undefined" && w.HandballModules["12-etapa4-posses"].includes("HandballPossessions"));
   click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="definicoes"]'));
   const fmd=d.getElementById("fastModeDefault");
   check("modo rápido por defeito configurável nas Definições", !!fmd);
