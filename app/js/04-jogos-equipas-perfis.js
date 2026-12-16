@@ -72,6 +72,7 @@ function abrirPerfilJogadora(cipa,backTeam){
       <div style="margin-top:10px"><label>Objectivo golos época <input id="perfilObjGolos" type="number" min="0" value="${a.objectivoGolos||""}" style="width:80px;font-size:16px;padding:8px"></label>
       <label>Objectivo rating <input id="perfilObjRating" type="number" min="4" max="10" step="0.1" value="${a.objectivoRating||""}" style="width:80px;font-size:16px;padding:8px"></label></div></div>
       <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
+    <p class="row"><button id="athleteReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios</button></p>
     ${(()=>{const games=store.games.filter(g=>g.finished&&!g.teste&&(g.events.some(e=>e.cipa===cipa)||(g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]));
       const agg=aggregateEvents(games);const pl=agg.players[cipa];if(!pl)return "";
       const eff=pl.shots?Math.round(100*pl.goals/pl.shots):0;
@@ -112,6 +113,7 @@ function abrirPerfilJogadora(cipa,backTeam){
     <h3>Dados FAP (oficial)</h3><p class="hint">${(()=>{const fa=fapData().atletas&&fapData().atletas[a.nomeCurto];return fa?`Golos oficiais FAP: <b>${fa.golos}</b> (${fa.nota}). `:"";})()}${fapData().atletasNota} Os números acima são dados obtidos na app.</p>
     <div id="perfilHistEquipas" hidden><h3>Equipas onde jogou</h3>${equipasHist||'<p class="hint">Sem inscrições registadas.</p>'}</div>
   </div>`;
+  const arb=$("athleteReportBtn"); if(arb)arb.onclick=()=>abrirRelatorios("","","");
   const posSel=$("perfilPosicao"); if(posSel)posSel.onchange=()=>{a.posicao=posSel.value;save();};
   const og=$("perfilObjGolos"),or=$("perfilObjRating");
   if(og)og.onchange=()=>{a.objectivoGolos=Number(og.value)||null;save();abrirPerfilJogadora(cipa,backTeam);};
@@ -132,6 +134,7 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <div class="perfilTopo">${logo}<div style="flex:1"><h2 style="margin:0">${teamName}</h2>
     <p class="hint">${escalao} · ${season} · ${roster.length} atleta(s) no plantel</p></div>
     <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
+    <p class="row"><button id="teamReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios / scouting desta equipa</button></p>
     <h3>Estatísticas acumuladas</h3>
     ${t?`<div class="tableWrap"><table><tr><th>Jogos</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>
     <tr><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td><td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td>
@@ -147,6 +150,7 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <h3>Jogos</h3>
     ${games.sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(g=>`<div class="gameRow nomeClicavel" onclick="abrirJogo('${g.id}')"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span class="hint">${g.events.length} eventos ›</span></div>`).join("")||'<p class="hint">Sem jogos.</p>'}
   </div>`;
+  const trb=$("teamReportBtn"); if(trb)trb.onclick=()=>abrirRelatorios("",teamName,escalao);
   $("perfilOverlay").hidden=false;
 }
 function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));}
@@ -175,7 +179,15 @@ function abrirJogo(id,backCipa){
     <div class="perfilTopo"><div style="flex:1"><h2 style="margin:0">${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</h2>
     <p class="hint">${g.date} · ${g.jornada||""} · ${g.escalao} · ${g.competition} · ${g.events.length} eventos</p></div>
     <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
-    <h3>Confronto visual</h3>
+    <p class="row"><button id="gameReportBtn" style="flex:1;padding:14px;font-weight:800">Relatório deste jogo</button></p>
+    <div class="innerTabs" role="tablist" aria-label="Secções do jogo">
+      <button class="primary" data-game-tab="resumo">Resumo</button>
+      <button data-game-tab="jogadoras">Jogadoras</button>
+      <button data-game-tab="mapas">Mapas</button>
+      <button data-game-tab="eventos">Eventos</button>
+      <button data-game-tab="fap">FAP</button>
+    </div>
+    <section data-game-section="resumo"><h3>Confronto visual</h3>
     ${(()=>{const ts=Object.values(agg.teams);const A=ts[0]||{},B=ts[1]||{};
       const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
       const zc=z=>g.events.filter(e=>e.equipa==="MinhaEquipa"&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
@@ -187,7 +199,7 @@ function abrirJogo(id,backCipa){
       return vsBarHtml("Golos",A.goals||0,B.goals||0)+vsBarHtml("Remates",A.shots||0,B.shots||0)
         +vsBarHtml("xG",A.xg||0,B.xg||0)
         +vsBarHtml("Perdas (menos é melhor)",A.perdas+A.roubos||0,B.perdas+B.roubos||0)
-        +`<h3>Golos por bloco de 5 minutos</h3><div class="blocksChart">${blocks.map((bl,i)=>`<div class="blockCol"><span class="hint">${bl[0]}-${bl[1]}</span><div class="blockBarL" style="height:${Math.round(70*bl[0]/maxB)}px"></div><div class="blockBarA" style="height:${Math.round(70*bl[1]/maxB)}px"></div><span class="hint">${i*5}'</span></div>`).join("")}</div>`
+        +`</section><section data-game-section="mapas" hidden><h3>Golos por bloco de 5 minutos</h3><div class="blocksChart">${blocks.map((bl,i)=>`<div class="blockCol"><span class="hint">${bl[0]}-${bl[1]}</span><div class="blockBarL" style="height:${Math.round(70*bl[0]/maxB)}px"></div><div class="blockBarA" style="height:${Math.round(70*bl[1]/maxB)}px"></div><span class="hint">${i*5}'</span></div>`).join("")}</div>`
         +(()=>{let gd=0,xd=0;const pts=blocks.map((bl,i)=>{gd+=bl[0]-bl[1];
         const lo=i*300,hi=lo+300;
         xd+=g.events.filter(e=>e.t>=lo&&e.t<hi&&SHOT_RESULTS.includes(e.resultado))
@@ -210,20 +222,26 @@ function abrirJogo(id,backCipa){
       +`<h3>Mapa de remates ${g.teamName} (golos/remates)</h3><div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
           const bg=n?`hsl(${Math.round(eff*120)} 70% 72%)`:"var(--border)";
           return `<div class="zoneCell" style="background:${bg}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div>`;
-    })()}
-    <h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
+    })()}</section>
+    <section data-game-section="resumo"><h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
     <h3>Posses estimadas</h3>
-    <p class="hint">${possessionText(g)}</p>
-    <h3>Jogadoras</h3>
+    <p class="hint">${possessionText(g)}</p></section>
+    <section data-game-section="jogadoras" hidden><h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
       <button data-player-tab="${g.teamName}" style="flex:1;padding:12px">${g.teamName}</button>
       <button data-player-tab="${g.oppName}" style="flex:1;padding:12px">${g.oppName}</button>
     </div>
-    <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
-    <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}
+    <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div></section>
+    <section data-game-section="eventos" hidden><h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}</section>
+    <section data-game-section="fap" hidden>${fapHistoricoHtml(g.teamName,g.escalao)}${fapHistoricoHtml(g.oppName,g.escalao)}</section>
   </div>`;
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
+  const grb=$("gameReportBtn"); if(grb)grb.onclick=()=>abrirRelatorios(g.id,g.oppName,g.escalao);
+  document.querySelectorAll("[data-game-tab]").forEach(btn=>btn.onclick=()=>{
+    document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("primary",b===btn));
+    document.querySelectorAll("[data-game-section]").forEach(sec=>sec.hidden=sec.dataset.gameSection!==btn.dataset.gameTab);
+  });
   document.querySelectorAll("[data-player-tab]").forEach(btn=>btn.onclick=()=>{
     document.querySelectorAll("[data-player-tab]").forEach(b=>b.classList.toggle("primary",b===btn));
     document.querySelectorAll("#gamePlayersTable tr[data-team]").forEach(tr=>{

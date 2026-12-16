@@ -1,4 +1,4 @@
-// handball_muse modulo 08b-consulta-abas.js - Jogos, equipas, jogadoras e bloqueio de abas.
+// handball_muse modulo 08b-consulta-abas.js - Jogos, equipas, Mais e bloqueio de abas.
 "use strict";
 function renderGamesTab(){
   $("panel-jogos").innerHTML=`<section class="card"><h2>Jogos realizados</h2>
@@ -168,6 +168,36 @@ function renderPlayersTab(){
     $("cmpTeamB").onchange=()=>{refill("cmpTeamB","cmpB");cmpDraw();};
     $("cmpA").onchange=cmpDraw;$("cmpB").onchange=cmpDraw;cmpDraw();}
 }
+
+function renderMaisTab(){
+  $("panel-mais").innerHTML=`<section class="card"><h2>Mais</h2>
+    <p class="hint">Áreas de consulta e configuração. O registo continua só em Ao vivo.</p>
+    <div class="maisGrid">
+      <button class="maisBtn" data-mais-tab="jogadoras">Atletas<small>Jogadoras, comparação, guarda-redes e perfis</small></button>
+      <button class="maisBtn" data-mais-tab="relatorios">Relatórios<small>Ficha de jogo, adversário e scouting pré-jogo</small></button>
+      <button class="maisBtn" data-mais-tab="treino">Treino / Foco<small>Foco da semana a partir do último jogo</small></button>
+      <button class="maisBtn" data-mais-tab="definicoes">Definições<small>Drive, backup, importação e diagnóstico</small></button>
+    </div></section>`;
+  document.querySelectorAll("[data-mais-tab]").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.maisTab));
+}
+function renderTreinoTab(){
+  const last=store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  $("panel-treino").innerHTML=`<section class="card"><h2>Treino / Foco</h2>
+    <p class="hint">O foco da semana nasce do último jogo terminado registado, separado por escalão nos dados de origem.</p>
+    ${last?`<p><b>Último jogo:</b> ${last.date} · ${last.escalao} · ${last.teamName} ${scoreOf(last).join("–")} ${last.oppName}</p>
+    <p class="row"><button class="primary" id="treinoFocoBtn" style="flex:1;padding:16px">Gerar foco de treino do último jogo</button></p>`
+    :'<p class="hint">Sem jogos terminados registados. Sincroniza com a Drive ou regista um jogo.</p>'}
+    <p class="row"><button id="treinoRelatoriosBtn" style="flex:1;padding:14px">Abrir Relatórios e scouting</button></p>
+  </section>`;
+  const fb=$("treinoFocoBtn"); if(fb)fb.onclick=()=>treinoVisual();
+  $("treinoRelatoriosBtn").onclick=()=>setTab("relatorios");
+}
+function abrirRelatorios(gameId,teamName,escalao){
+  fecharPerfil(); setTab("relatorios");
+  if(gameId&&$("reportGame"))$("reportGame").value=gameId;
+  if(teamName&&$("reportTeam"))$("reportTeam").value=teamName;
+  if(escalao&&$("reportEscalao"))$("reportEscalao").value=escalao;
+}
 function isLiveLocked(){
   const active=store.games.find(g=>g.id===store.activeGameId);
   return !!(active&&!active.finished);
@@ -183,17 +213,21 @@ function setTab(tab){
   if(tab==="jogos")renderGamesTab();
   if(tab==="equipas")renderTeamsTab();
   if(tab==="jogadoras")renderPlayersTab();
+  if(tab==="mais")renderMaisTab();
+  if(tab==="treino")renderTreinoTab();
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function renderTabs(){
   const locked=isLiveLocked();
   if(locked)currentTab="live";
   if(currentTab==="live"&&!locked)currentTab="inicio";
+  const mainTab=["mais","jogadoras","relatorios","treino","definicoes"].includes(currentTab)?"mais":currentTab;
   document.querySelectorAll(".tabBtn").forEach(btn=>{
     const tab=btn.dataset.tab;
-    btn.classList.toggle("sel",tab===currentTab);
+    btn.classList.toggle("sel",tab===mainTab);
+    btn.setAttribute("aria-current",tab===mainTab?"page":"false");
     btn.disabled=locked?tab!=="live":tab==="live";
-    btn.textContent=({inicio:"Início",live:"Ao vivo",jogos:"Jogos",equipas:"Equipas",jogadoras:"Jogadoras",relatorios:"Relatórios",definicoes:"Definições"}[tab]||tab)+
+    btn.textContent=({inicio:"Hoje",live:"Ao vivo",jogos:"Jogos",equipas:"Equipas",mais:"Mais"}[tab]||tab)+
       ((locked&&tab!=="live")||(!locked&&tab==="live")?" 🔒":"");
   });
   $("liveLockBar").style.display=locked?"block":"none";
@@ -204,6 +238,8 @@ function renderTabs(){
   $("panel-jogos").hidden=currentTab!=="jogos";
   $("panel-equipas").hidden=currentTab!=="equipas";
   $("panel-jogadoras").hidden=currentTab!=="jogadoras";
+  $("panel-mais").hidden=currentTab!=="mais";
+  $("panel-treino").hidden=currentTab!=="treino";
   ["clockBtn","partBtn","endBtn","undoBtn","exportBtn","jsonBtn"].forEach(id=>{
     if($(id))$(id).disabled=currentTab!=="live";
   });
@@ -227,4 +263,11 @@ function setupTabs(){
     store.activeGameId=null;save();setTab("inicio");render();
   };
   renderCreateTab();renderTabs();
+  if(currentTab==="mais")renderMaisTab();
+  if(currentTab==="treino")renderTreinoTab();
+  if(currentTab==="jogadoras")renderPlayersTab();
+  if(currentTab==="relatorios")renderReportsTab();
+  if(currentTab==="definicoes")renderSettingsTab();
+  if(currentTab==="jogos")renderGamesTab();
+  if(currentTab==="equipas")renderTeamsTab();
 }

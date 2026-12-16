@@ -27,14 +27,12 @@
   <span class="chip" id="xgChip">xG 0 – 0</span>
   <span id="savedAt"></span>
 </header>
-<nav id="tabNav" aria-label="Áreas da app">
-  <button class="tabBtn" data-tab="inicio">Início</button>
+<nav id="tabNav" aria-label="Navegação principal">
+  <button class="tabBtn" data-tab="inicio">Hoje</button>
   <button class="tabBtn" data-tab="live">Ao vivo</button>
   <button class="tabBtn" data-tab="jogos">Jogos</button>
   <button class="tabBtn" data-tab="equipas">Equipas</button>
-  <button class="tabBtn" data-tab="jogadoras">Jogadoras</button>
-  <button class="tabBtn" data-tab="relatorios">Relatórios</button>
-  <button class="tabBtn" data-tab="definicoes">Definições</button>
+  <button class="tabBtn" data-tab="mais">Mais</button>
 </nav>
 <div id="liveLockBar">Modo Ao vivo bloqueado — foco no registo. As outras abas desbloqueiam no Fim do jogo.</div>
 <section class="tabPanel" id="panel-inicio" hidden></section>
@@ -43,6 +41,8 @@
 <section class="tabPanel" id="panel-jogos" hidden></section>
 <section class="tabPanel" id="panel-equipas" hidden></section>
 <section class="tabPanel" id="panel-jogadoras" hidden></section>
+<section class="tabPanel" id="panel-mais" hidden></section>
+<section class="tabPanel" id="panel-treino" hidden></section>
 <main id="panel-live">
   <div class="col">
   <section class="card">
@@ -208,7 +208,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v5.2.1 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v5.3.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script src="js/01-utils-xg.js"></script>
 <script src="js/02-store-migracao.js"></script>

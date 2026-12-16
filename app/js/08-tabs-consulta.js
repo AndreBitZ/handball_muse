@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 "use strict";
-// Cinco abas com bloqueio Ao vivo.
+// Navegacao principal: Hoje, Ao vivo, Jogos, Equipas, Mais. Bloqueio Ao vivo exacto.
 let currentTab = "inicio";
 let selectedGameId = null;
-const TABS = ["inicio","live","jogos","equipas","jogadoras","relatorios","definicoes"];
+const TABS = ["inicio","live","jogos","equipas","mais","jogadoras","relatorios","treino","definicoes"];
 function teamCatalog(){
   const map=new Map();
   const add=(name,season,escalao,competition)=>{
@@ -186,7 +186,7 @@ function renderCreateTab(){
     só tem o que estiver neste aparelho ou vier da Drive.</p>
     <p class="row"><button class="primary" id="emptySyncBtn" style="flex:1;padding:14px">Ir sincronizar com a Drive</button></p>
   </section>`:""}
-  <section class="card"><h2>Início</h2>
+  <section class="card"><h2>Hoje</h2>
     <div class="dashGrid">
       <div class="dashCard"><span class="hint">Jogos reais na base</span><b>${jogosReais.length}</b><span class="hint">${jogosReais.reduce((n,g)=>n+g.events.length,0)} eventos registados · ${vaziosPorTerminar.length} vazio(s) por terminar${vaziosPorTerminar.length?" — apagar antes de sincronizar":""} (teste excluído)</span></div>
       <div class="dashCard"><span class="hint">Atletas com CIPA</span><b>${Object.keys(store.atletas||{}).length}</b><span class="hint">${Object.values(store.atletas||{}).filter(a=>a.fotoUrl).length} com foto FPA</span></div>

@@ -23,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.2.1", d.body.textContent.includes("v5.2.1"));
+  check("rodapé v5.3.0", d.body.textContent.includes("v5.3.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -45,7 +45,7 @@ try {
   check("criar jogo abre Ao vivo e bloqueia restantes",
     !d.getElementById("panel-live").hidden && d.getElementById("clockBtn").style.display!=="none" &&
     d.querySelector('[data-tab="jogos"]').disabled &&
-    d.querySelector('[data-tab="equipas"]').disabled && d.querySelector('[data-tab="jogadoras"]').disabled);
+    d.querySelector('[data-tab="equipas"]').disabled && d.querySelector('[data-tab="mais"]').disabled);
   check("plantéis nascem vazios editáveis",
     d.getElementById("rosterLus").value==="" && d.getElementById("rosterAdv").value==="");
   d.getElementById("rosterLus").value="1 Guarda Um\n11 Jogadora Um\n31 Jogadora Dois";
@@ -84,10 +84,31 @@ try {
   check("pesquisa sem resultado esvazia lista", d.getElementById("gamesList").textContent.includes("Sem jogos nestes filtros"));
   gs.value="J01"; gs.dispatchEvent(new w.Event("input",{bubbles:true}));
   check("pesquisa por jornada encontra jogo", d.getElementById("gamesList").textContent.includes("Equipa A"));
+  click(d.querySelector(".gameCard"));
+  check("página jogo abas internas Resumo Jogadoras Mapas Eventos FAP",
+    [...d.querySelectorAll("[data-game-tab]")].map(b=>b.textContent).join("|")==="Resumo|Jogadoras|Mapas|Eventos|FAP" &&
+    !d.querySelector('[data-game-section="resumo"]').hidden &&
+    d.querySelector('[data-game-section="mapas"]').hidden);
+  click(d.querySelector('[data-game-tab="mapas"]'));
+  check("aba Mapas mostra mapa e esconde resumo",
+    !d.querySelector('[data-game-section="mapas"]').hidden &&
+    d.querySelector('[data-game-section="resumo"]').hidden &&
+    d.querySelector('[data-game-section="mapas"]').textContent.includes("Mapa de remates"));
+  check("relatório acessível dentro do jogo", !!d.getElementById("gameReportBtn"));
+  click(d.getElementById("gameReportBtn"));
+  check("relatório do jogo abre Relatórios via Mais",
+    !d.getElementById("panel-relatorios").hidden &&
+    d.querySelector('[data-tab="mais"]').classList.contains("sel"));
   click(d.querySelector('[data-tab="equipas"]'));
   check("acumulado equipas visível", d.getElementById("panel-equipas").textContent.includes("Equipa A"));
-  click(d.querySelector('[data-tab="jogadoras"]'));
-  check("acumulado jogadoras visível", d.getElementById("panel-jogadoras").textContent.includes("Jogadora Um"));
+  check("navegação principal tem 5 entradas fixas",
+    [...d.querySelectorAll("#tabNav .tabBtn")].map(b=>b.textContent.replace(" 🔒","")).join("|")==="Hoje|Ao vivo|Jogos|Equipas|Mais");
+  click(d.querySelector('[data-tab="mais"]'));
+  check("Mais contém Atletas Relatórios Treino Definições",
+    ["Atletas","Relatórios","Treino / Foco","Definições"].every(x=>d.getElementById("panel-mais").textContent.includes(x)));
+  click(d.querySelector('[data-mais-tab="jogadoras"]'));
+  check("acumulado jogadoras visível via Mais", d.getElementById("panel-jogadoras").textContent.includes("Jogadora Um") &&
+    d.querySelector('[data-tab="mais"]').classList.contains("sel"));
   // Migração: dados antigos guardados com chave interna de equipa continuam legíveis.
   const legacyKey="Lusi"+"tano";
   const legacy={id:"legado1",name:"Equipa A x Equipa B",date:"2026-01-01",homeName:"Equipa A",oppName:"Equipa B",
@@ -115,7 +136,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.2.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.3.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -190,7 +211,7 @@ try {
       {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"},
       {t:70,parte:1,equipa:"MinhaEquipa",resultado:"Defesa",tipo:"9m",zona:"Centro"}]})
       .includes("ataque médio 20s"));
-  click(d.querySelector('[data-tab="definicoes"]'));
+  click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="definicoes"]'));
   const fmd=d.getElementById("fastModeDefault");
   check("modo rápido por defeito configurável nas Definições", !!fmd);
   fmd.checked=true; fmd.dispatchEvent(new w.Event("change",{bubbles:true}));
