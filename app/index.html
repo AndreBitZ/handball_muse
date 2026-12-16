@@ -342,7 +342,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v3.0.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v3.1.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -784,7 +784,9 @@ function abrirJogo(id,backCipa){
     <h3>Posses estimadas</h3>
     <p class="hint">${(()=>{let poss={Lusitano:0,"Adversário":0},last=null;
       g.events.forEach(e=>{if(e.equipa!==last){poss[e.equipa]=(poss[e.equipa]||0)+1;last=e.equipa;}});
-      return g.teamName+": "+poss.Lusitano+" posses · "+g.oppName+": "+poss["Adversário"]+" posses (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
+      const gl=g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo").length;
+      const ga=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
+      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
@@ -975,7 +977,9 @@ function relatorioVisual(tipo){
     <h3>Posses estimadas</h3>
     <p class="hint">${(()=>{let poss={Lusitano:0,"Adversário":0},last=null;
       g.events.forEach(e=>{if(e.equipa!==last){poss[e.equipa]=(poss[e.equipa]||0)+1;last=e.equipa;}});
-      return g.teamName+": "+poss.Lusitano+" posses · "+g.oppName+": "+poss["Adversário"]+" posses (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
+      const gl=g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo").length;
+      const ga=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
+      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
     <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>
     ${Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</td><td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("")}</table></div>`;
   }else{
@@ -1742,7 +1746,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v3.0.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v3.1.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1875,7 +1879,9 @@ function renderGamesTab(){
       <h3>Posses estimadas</h3>
     <p class="hint">${(()=>{let poss={Lusitano:0,"Adversário":0},last=null;
       g.events.forEach(e=>{if(e.equipa!==last){poss[e.equipa]=(poss[e.equipa]||0)+1;last=e.equipa;}});
-      return g.teamName+": "+poss.Lusitano+" posses · "+g.oppName+": "+poss["Adversário"]+" posses (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
+      const gl=g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo").length;
+      const ga=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
+      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
@@ -2091,7 +2097,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v3.0.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v3.1.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
