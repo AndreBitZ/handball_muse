@@ -3,10 +3,15 @@
 function renderGamesTab(){
   $("panel-jogos").innerHTML=`<section class="card"><h2>Jogos realizados</h2>
     <p class="hint">Consulta da base sincronizada da Drive. Última sincronização: ${driveConfig.lastSync||"ainda não confirmada"}${store.pendingDriveSync?" · alterações por enviar":""}.</p>
+    <div id="emptyGamesWarning"></div>
     ${filterHtml("games")}
     <div class="filters"><input id="gamesSearch" type="search" placeholder="Pesquisar por equipa, jornada ou data (ex.: J07, 2026-12)" style="flex:1;font-size:16px;padding:12px"></div>
     <div id="gamesList"></div><div id="gameDetail"></div></section>`;
   const draw=()=>{
+    const vazios=emptyUnfinishedGames();
+    $("emptyGamesWarning").innerHTML=vazios.length?`<p style="border:2px solid #b45309;border-radius:12px;padding:12px"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar neste aparelho (0 eventos).</b><br>
+    <b>Não sincronizes com a Drive antes de os apagar</b>, senão estas cascas entram na base central.
+    Carrega <b>Apagar jogo vazio</b> em cada uma. Jogos com eventos não têm esse botão.</p>`:"";
     const q=semAcentos(($("gamesSearch")&&$("gamesSearch").value)||"").toLowerCase();
     const games=filteredGames("games",false).filter(g=>!q ||
       semAcentos([g.teamName,g.oppName,g.jornada,g.date,g.name,g.competition,g.escalao].join(" ")).toLowerCase().includes(q));
@@ -20,7 +25,8 @@ function renderGamesTab(){
         ${ts.length===2?vsBarHtml("Remates",ts[0].shots,ts[1].shots)+vsBarHtml("xG",ts[0].xg,ts[1].xg):""}
         <div class="hint">${g.events.length} eventos · ${g.finished?"toca para abrir o jogo":"por terminar"}</div>
         ${g.finished?"":`<button class="primary" data-resume-game="${g.id}">Retomar Ao vivo</button>`}
-        ${g.teste?`<button data-delete-test="${g.id}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
+        ${isEmptyGame(g)?`<button data-delete-empty-game="${g.id}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
+        ${g.teste&&!isEmptyGame(g)?`<button data-delete-test="${g.id}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
       </div>`;
     }).join(""):'<p class="hint">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{selectedGameId=btn.dataset.openGame;drawDetail();});
@@ -28,12 +34,16 @@ function renderGamesTab(){
       game=store.games.find(g=>g.id===btn.dataset.resumeGame); store.current=game.id;
       store.activeGameId=game.id; save(); setTab("live"); render();
     });
+    document.querySelectorAll("[data-delete-empty-game]").forEach(btn=>btn.onclick=ev=>{
+      ev.stopPropagation();
+      if(deleteEmptyGame(btn.dataset.deleteEmptyGame))draw();});
     document.querySelectorAll("[data-delete-test]").forEach(btn=>btn.onclick=ev=>{
       ev.stopPropagation();
-      if(!confirm("Apagar este jogo TESTE?"))return;
-      store.games=store.games.filter(x=>x.id!==btn.dataset.deleteTest);
-      if(store.current===btn.dataset.deleteTest)store.current=store.games[0]&&store.games[0].id;
-      save();draw();});
+      const tg=store.games.find(x=>x.id===btn.dataset.deleteTest);
+      if(!tg||!tg.teste)return;
+      if(!confirm("Apagar este jogo TESTE e os "+tg.events.length+" eventos de teste?"))return;
+      if(!confirm("Confirmas apagar definitivamente o jogo TESTE? Fica marcado como apagado para não voltar na sincronização."))return;
+      deleteGameWithTombstone(tg.id);draw();});
     drawDetail();
   };
   const drawDetail=()=>{

@@ -50,3 +50,13 @@ Interface explícita `window.HandballModules` no arranque. Encapsulamento total
 com globais mutáveis partilhados (store/game) não foi forçado antes de sábado:
 seria reescrever o arranque sem prova no aparelho. Segundo registador por
 exportação/importação do mesmo jogo com fusão de eventos sem duplicar.
+
+## v5.2.1 — apagar jogos vazios na lista
+
+Na aba Jogos, jogos com 0 eventos têm botão **Apagar jogo vazio** com dupla
+confirmação e tombstone (`deletedGames`), para não voltarem na sincronização.
+Jogos com eventos não têm esse botão; jogo TESTE com eventos mantém o caminho
+próprio **Apagar jogo teste**, também com dupla confirmação e tombstone.
+Início separa **jogos reais** de **vazios por terminar** e avisa para não
+sincronizar cascas vazias antes de as apagar; a primeira sincronização de um
+aparelho sem jogos reais e só com cascas fica bloqueada até serem apagadas.

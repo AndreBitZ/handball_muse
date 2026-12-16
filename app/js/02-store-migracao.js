@@ -76,7 +76,7 @@ if(store && Array.isArray(store.games) && store.appVersion !== APP_VERSION){
   // Snapshot datado ANTES de qualquer migração de formato/versão.
   // Nunca apaga snapshots anteriores: guarda também em lista (máx. 3).
   try{
-    const snap={savedAt:new Date().toISOString(),fromVersion:store.appVersion||"anterior a v5.2.0",
+    const snap={savedAt:new Date().toISOString(),fromVersion:store.appVersion||"versão anterior",
       toVersion:APP_VERSION,raw:_rawStore};
     const list=JSON.parse(localStorage.getItem("muse_andebol_snapshots_migracao")||"[]");
     if(!list.length || list[list.length-1].raw!==_rawStore){
@@ -153,3 +153,31 @@ const save = () => {
   if(el) el.textContent = "✓ guardado " + new Date().toLocaleTimeString("pt-PT");
   if(!applyingRemote && typeof scheduleDriveSync === "function") scheduleDriveSync();
 };
+
+// Cascas vazias: jogos guardados sem nenhum evento (preparações antigas).
+// Só estes podem ser apagados na lista Jogos; jogo com eventos nunca entra aqui.
+function isEmptyGame(g){ return !!g && (!Array.isArray(g.events) || g.events.length===0); }
+function emptyUnfinishedGames(){
+  return store.games.filter(g=>!g.teste && !g.finished && isEmptyGame(g));
+}
+function realGames(){ return store.games.filter(g=>!g.teste && !isEmptyGame(g)); }
+function deleteGameWithTombstone(id){
+  if(!store.deletedGames) store.deletedGames={};
+  store.deletedGames[id]=new Date().toISOString(); // tombstone: não volta no sync
+  store.games=store.games.filter(g=>g.id!==id);
+  if(store.activeGameId===id) store.activeGameId=null;
+  if(store.current===id) store.current=store.games[0]?store.games[0].id:null;
+  if(typeof selectedGameId!=="undefined" && selectedGameId===id) selectedGameId=null;
+  if(game && game.id===id){ game=store.games[0]||newGame("Sem jogo"); pendingResult=null; }
+  save();
+}
+function deleteEmptyGame(id){
+  const g=store.games.find(x=>x.id===id);
+  if(!g) return false;
+  if(!isEmptyGame(g)){ alert("Este jogo tem eventos registados e não pode ser apagado como jogo vazio."); return false; }
+  const label=(g.date||"")+" · "+(g.jornada?g.jornada+" · ":"")+(g.teamName||"A minha equipa")+" x "+(g.oppName||"Adversário");
+  if(!confirm("Apagar este jogo vazio?\n\n"+label+"\n0 eventos registados. Não se perde nenhum registo.")) return false;
+  if(!confirm("Confirmas apagar definitivamente esta casca vazia?\n\nFica marcada como apagada para não voltar na sincronização.")) return false;
+  deleteGameWithTombstone(id);
+  return true;
+}

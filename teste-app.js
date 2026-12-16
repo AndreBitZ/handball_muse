@@ -23,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.2.0", d.body.textContent.includes("v5.2.0"));
+  check("rodapé v5.2.1", d.body.textContent.includes("v5.2.1"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -115,8 +115,74 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.2.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.2.1" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
+
+  // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
+  const mkGame=(id,extra)=>Object.assign({id,name:"Equipa A x Equipa B",date:"2026-12-12",
+    teamName:"Equipa A",oppName:"Equipa B",homeName:"Equipa A",season:"2026-27",
+    escalao:"Sénior Feminino",competition:"Campeonato",jornada:"J07",
+    rosters:{MinhaEquipa:[],"Adversário":[]},events:[],team:"MinhaEquipa",player:null,
+    situacao:"Igualdade",situacaoManual:false,gr:null,grAdv:null,clockStart:null,
+    clockElapsed:0,part:1,defLus:"6-0",defAdv:"6-0",courtFlip:false,finished:false},extra||{});
+  const ev1={id:"ev-real",t:60,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",
+    resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"};
+  const dom3=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts:"dangerously",pretendToBeVisual:true,
+    beforeParse(window){
+      window.__alerts=[]; window.__confirmCalls=0;
+      window.alert=m=>window.__alerts.push(String(m));
+      window.confirm=()=>{window.__confirmCalls++;return true;};
+      window.navigator.vibrate=()=>{}; window.URL.createObjectURL=()=>"blob:x";
+      window.HTMLElement.prototype.scrollIntoView=()=>{};
+      window.addEventListener("error",e=>errors.push(e.message));
+      window.localStorage.setItem("muse_andebol_v2",JSON.stringify({
+        games:[mkGame("casca1",{oppName:"Adversário",jornada:""}),mkGame("casca2"),
+          mkGame("real1",{finished:true,events:[ev1]}),
+          mkGame("teste-eventos",{teste:true,events:[Object.assign({},ev1,{id:"ev-teste"})]}),
+          mkGame("teste-vazio",{teste:true})],
+        current:"real1",activeGameId:null,atletas:{},equipas:[],fap:null,minhaEquipa:"Equipa A",deletedGames:{}}));
+    }});
+  const w3=dom3.window,d3=w3.document; globalThis.__w3alerts=w3.__alerts;
+  const click3=el=>el.dispatchEvent(new w3.MouseEvent("click",{bubbles:true}));
+  check("dashboard separa jogos reais de vazios por terminar",
+    d3.getElementById("panel-inicio").textContent.includes("Jogos reais na base") &&
+    d3.getElementById("panel-inicio").textContent.includes("2 vazio(s) por terminar") &&
+    d3.getElementById("panel-inicio").textContent.includes("Não sincronizes com a Drive antes de apagar"));
+  click3(d3.querySelector('[data-tab="jogos"]'));
+  const emptyBtns=[...d3.querySelectorAll("[data-delete-empty-game]")];
+  check("Apagar jogo vazio só em jogos com 0 eventos",
+    emptyBtns.map(b=>b.dataset.deleteEmptyGame).sort().join(",")==="casca1,casca2,teste-vazio" &&
+    d3.querySelectorAll("[data-delete-test]").length===1 &&
+    d3.querySelector("[data-delete-test]").dataset.deleteTest==="teste-eventos");
+  check("aviso na lista Jogos para não sincronizar cascas",
+    d3.getElementById("emptyGamesWarning").textContent.includes("Não sincronizes com a Drive antes de os apagar"));
+  w3.__confirmCalls=0;
+  click3(emptyBtns.find(b=>b.dataset.deleteEmptyGame==="casca1"));
+  let saved3=JSON.parse(w3.localStorage.getItem("muse_andebol_v2"));
+  check("apagar casca pede dupla confirmação e deixa tombstone",
+    w3.__confirmCalls===2 && !saved3.games.some(g=>g.id==="casca1") &&
+    !!saved3.deletedGames.casca1 && saved3.games.some(g=>g.id==="casca2") &&
+    saved3.games.some(g=>g.id==="real1"));
+  const dom4=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts:"dangerously",pretendToBeVisual:true,
+    beforeParse(window){
+      window.__alerts=[]; window.alert=m=>window.__alerts.push(String(m));
+      window.confirm=()=>true; window.navigator.vibrate=()=>{};
+      window.URL.createObjectURL=()=>"blob:x";
+      window.HTMLElement.prototype.scrollIntoView=()=>{};
+      window.addEventListener("error",e=>errors.push(e.message));
+      window.localStorage.setItem("muse_andebol_v2",JSON.stringify({
+        games:[mkGame("so-casca1"),mkGame("so-casca2")],current:"so-casca1",activeGameId:null,
+        atletas:{},equipas:[],fap:null,minhaEquipa:"",deletedGames:{}}));
+    }});
+  globalThis.__w3alerts=dom4.window.__alerts;
+  dom4.window.syncDriveDatabase(true);
+  click3([...d3.querySelectorAll("[data-delete-empty-game]")].find(b=>b.dataset.deleteEmptyGame==="casca2"));
+  saved3=JSON.parse(w3.localStorage.getItem("muse_andebol_v2"));
+  check("segunda casca apagada e aviso desaparece",
+    !saved3.games.some(g=>g.id==="casca2") && !!saved3.deletedGames.casca2 &&
+    d3.getElementById("emptyGamesWarning").textContent.trim()==="");
   check("posses estimadas com duração média de ataque",
     w.possessionText({teamName:"Equipa A",oppName:"Equipa B",events:[
       {t:0,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro"},
@@ -140,7 +206,14 @@ try {
   check("estado Drive pede escolher pasta", d.getElementById("driveStatus").textContent.includes("escolher a pasta"));
   check("grAdv guardado nos eventos", evs.every(e => e.grAdv === "18 Guarda Dois"));
 } catch (e) { fail.push("excepção: " + e.message); }
+setTimeout(()=>{
+  try{
+    const w3alerts=globalThis.__w3alerts||[];
+    check("sync bloqueado enquanto houver casca vazia por terminar",
+      w3alerts.some(m=>m.includes("Sincronização parada")));
+  }catch(e){ fail.push("excepção sync guard: "+e.message); }
 console.log("OK:", ok.length); ok.forEach(x => console.log("  ✓", x));
 console.log("FALHAS:", fail.length); fail.forEach(x => console.log("  ✗", x));
 console.log("ERROS JS:", errors.length); errors.forEach(x => console.log("  !", x));
 process.exit(fail.length || errors.length ? 1 : 0);
+},50);

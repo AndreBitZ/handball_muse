@@ -141,7 +141,7 @@ function renderSettingsTab(){
     <p class="row"><button id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
     <button id="snapshotRestoreBtn">Restaurar snapshot pré-migração</button></p>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v5.2.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão ${APP_VERSION} · ${realGames().length} jogo(s) real(is) · ${emptyUnfinishedGames().length} vazio(s) por terminar · ${store.games.length} no total · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   const snapRaw=localStorage.getItem("muse_andebol_snapshot_antes_migracao");
@@ -170,9 +170,16 @@ function renderCreateTab(){
   const names=[...new Set(teams.map(t=>t.name))];
   const finished=store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const last=finished[0];
+  const jogosReais=realGames();
+  const vaziosPorTerminar=emptyUnfinishedGames();
   const baseVazia=!store.games.length && !Object.keys(store.atletas||{}).length &&
     !(store.fap && store.fap.escaloes && Object.keys(store.fap.escaloes).length);
   $("panel-inicio").innerHTML=`
+  ${vaziosPorTerminar.length?`<section class="card" style="border:2px solid #b45309"><h2>⚠ ${vaziosPorTerminar.length} jogo(s) vazio(s) por terminar</h2>
+    <p><b>Não sincronizes com a Drive antes de apagar estas cascas vazias</b> (0 eventos), senão entram na base central.
+    Vai a <b>Jogos</b> e carrega <b>Apagar jogo vazio</b> em cada uma. Jogos com eventos não são tocados.</p>
+    <p class="row"><button class="primary" id="emptyGamesBtn" style="flex:1;padding:14px">Ir a Jogos apagar os vazios</button></p>
+  </section>`:""}
   ${baseVazia?`<section class="card" style="border:2px solid #b45309"><h2>Base vazia neste aparelho</h2>
     <p><b>Sincroniza com a Drive antes de criar o jogo</b> para carregar equipas, plantéis e dados FAP,
     ou escreve as equipas e os plantéis à mão ao criar o jogo. A app não traz dados de equipa nenhuma embutidos:
@@ -181,7 +188,7 @@ function renderCreateTab(){
   </section>`:""}
   <section class="card"><h2>Início</h2>
     <div class="dashGrid">
-      <div class="dashCard"><span class="hint">Jogos na base</span><b>${store.games.filter(g=>!g.teste).length}</b><span class="hint">${store.games.filter(g=>!g.teste).reduce((n,g)=>n+g.events.length,0)} eventos registados (teste excluído)</span></div>
+      <div class="dashCard"><span class="hint">Jogos reais na base</span><b>${jogosReais.length}</b><span class="hint">${jogosReais.reduce((n,g)=>n+g.events.length,0)} eventos registados · ${vaziosPorTerminar.length} vazio(s) por terminar${vaziosPorTerminar.length?" — apagar antes de sincronizar":""} (teste excluído)</span></div>
       <div class="dashCard"><span class="hint">Atletas com CIPA</span><b>${Object.keys(store.atletas||{}).length}</b><span class="hint">${Object.values(store.atletas||{}).filter(a=>a.fotoUrl).length} com foto FPA</span></div>
       <div class="dashCard"><span class="hint">Último jogo</span><b>${last?scoreOf(last).join("–"):"—"}</b><span class="hint">${last?last.date+" · "+last.teamName+" x "+last.oppName:"Sem jogos terminados"}</span></div>
       <div class="dashCard"><span class="hint">Sincronização Drive</span><b>${driveConfig.lastSync?"✓":"○"}</b><span class="hint">${driveConfig.lastSync||"ainda não confirmada"}${store.pendingDriveSync?" · alterações por enviar":""}</span></div>
@@ -217,6 +224,7 @@ function renderCreateTab(){
   };
   ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=preview);
   preview();
+  const egb=$("emptyGamesBtn"); if(egb)egb.onclick=()=>setTab("jogos");
   const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
     const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};
   $("createTeamBtn").onclick=()=>{

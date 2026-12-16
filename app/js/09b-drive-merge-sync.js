@@ -189,7 +189,23 @@ async function writeDerivedGames(revision){
     g.derivedKey=key; g.derivedRevision=revision;
   }
 }
+function shellSyncBlock(){
+  // Bloqueio só no caso perigoso: primeira sincronização deste aparelho,
+  // sem nenhum jogo real e só com cascas vazias por terminar. Um jogo
+  // preparado vazio num aparelho já sincronizado/com jogos reais não bloqueia.
+  if(driveConfig.lastSync || realGames().length) return [];
+  return emptyUnfinishedGames().filter(g=>g.id!==store.activeGameId);
+}
 async function syncDriveDatabase(manual){
+  const cascas=shellSyncBlock();
+  if(cascas.length){
+    const msg="Sincronização parada: tens "+cascas.length+" jogo(s) vazio(s) por terminar neste aparelho (0 eventos).\n\n"+
+      "Não sincronizes antes de os apagar, senão estas cascas entram na base central.\n"+
+      "Vai a Jogos e carrega Apagar jogo vazio em cada uma. Depois sincroniza.";
+    if(manual)alert(msg);
+    if(typeof driveStatus==="function"&&document.getElementById("driveStatus"))driveStatus(msg.replace(/\n+/g," "));
+    return null;
+  }
   readDriveConfigFromInputs();
   if(manual && !driveConfig.lastSync){
     const inv=renderPreflight();
@@ -303,7 +319,11 @@ async function uploadGameToDrive(){
     driveStatus("Pasta escolhida. Carrega outra vez para guardar este jogo na estrutura.");
     return;
   }
-  await syncDriveDatabase(false);
+  const synced=await syncDriveDatabase(false);
+  if(!synced && shellSyncBlock().length){
+    alert("Não guardado na Drive: apaga primeiro os jogos vazios por terminar em Jogos (Apagar jogo vazio).");
+    return;
+  }
   const path = driveGamePath(game);
   driveStatus("A guardar o jogo em handballmuse/"+path.join("/")+"…");
   const folderId = await ensureDrivePath(path);
