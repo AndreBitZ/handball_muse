@@ -1,6 +1,6 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
 // HTML: rede primeiro, cache como recurso. Restantes ficheiros: cache primeiro.
-const CACHE = "muse-andebol-v3.2.0";
+const CACHE = "muse-andebol-v4.0.0";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
 
 self.addEventListener("install", e => {

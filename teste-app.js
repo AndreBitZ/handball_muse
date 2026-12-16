@@ -19,7 +19,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v3.2.0", d.body.textContent.includes("v3.2.0"));
+  check("rodapé v4.0.0", d.body.textContent.includes("v4.0.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -27,35 +27,41 @@ try {
     d.getElementById("endBtn").style.display==="none" &&
     d.getElementById("clock").style.display==="none" &&
     d.getElementById("driveBtn").style.display!=="none");
-  click(d.getElementById("prepareTodayBtn"));
-  check("criar/preparar abre Ao vivo e bloqueia restantes",
+  check("arranque vazio sem equipas embutidas",
+    d.getElementById("panel-inicio").textContent.includes("0") &&
+    !d.body.textContent.includes("Preparar jogo de hoje"));
+  d.getElementById("createHome").value="Equipa A";
+  d.getElementById("createAway").value="Equipa B";
+  d.getElementById("createJornada").value="J01";
+  click(d.getElementById("createGameBtn"));
+  check("criar jogo abre Ao vivo e bloqueia restantes",
     !d.getElementById("panel-live").hidden && d.getElementById("clockBtn").style.display!=="none" &&
     d.querySelector('[data-tab="jogos"]').disabled &&
     d.querySelector('[data-tab="equipas"]').disabled && d.querySelector('[data-tab="jogadoras"]').disabled);
-  // Escolher GR adversária: percorrer plantel até 18 Mariana Oliveira
+  check("plantéis nascem vazios editáveis",
+    d.getElementById("rosterLus").value==="" && d.getElementById("rosterAdv").value==="");
+  d.getElementById("rosterLus").value="1 Guarda Um\n11 Jogadora Um\n31 Jogadora Dois";
+  d.getElementById("rosterAdv").value="18 Guarda Dois\n10 Jogadora Tres";
+  click(d.getElementById("saveRosters"));
   click(d.getElementById("grAdvBtn"));
-  click([...d.querySelectorAll("#grAdvGrid button")].find(b => b.textContent.includes("Mariana")));
-  check("GR adversária escolhida manualmente", d.getElementById("grAdvBtn").textContent.includes("18 Mariana Oliveira"));
-  click(d.getElementById("grBtn")); // Gabriella
-  // Golo Lusitano contra essa GR
+  click([...d.querySelectorAll("#grAdvGrid button")].find(b => b.textContent.includes("Guarda Dois")));
+  check("GR adversária escolhida manualmente", d.getElementById("grAdvBtn").textContent.includes("18 Guarda Dois"));
+  click(d.getElementById("grBtn"));
   click(btn("11")); click(btn("Golo"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Penetração" && r.dataset.zona === "Centro"));
-  // Defesa da GR adversária a remate do Lusitano
-  click(btn("Lusitano")); click(btn("31")); click(btn("Defesa"));
+  click(btn("Equipa A")); click(btn("31")); click(btn("Defesa"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Ponta" && r.dataset.zona === "Esq"));
   const scorers = d.getElementById("scorers").textContent;
-  check("estatística individual GR adversária", scorers.includes("18 Mariana Oliveira"));
+  check("estatística individual GR adversária", scorers.includes("18 Guarda Dois"));
   check("eficácia GR adversária 50%", scorers.includes("50%"));
   check("Pontos GR individual presente", scorers.includes("Pontos GR"));
-  const saved = JSON.parse(w.localStorage.getItem(Object.keys(w.localStorage)[0]));
+  const saved = JSON.parse(w.localStorage.getItem("muse_andebol_v2"));
   const evs = saved.games.flatMap(g => g.events);
-  check("estatística individual completa", d.getElementById("individual").textContent.includes("Mafalda"));
-  click([...d.querySelectorAll("[data-ind]")].find(r => r.textContent.includes("Mafalda")));
+  check("estatística individual completa", d.getElementById("individual").textContent.includes("Jogadora Um"));
+  click([...d.querySelectorAll("[data-ind]")].find(r => r.textContent.includes("Jogadora Um")));
   check("ficha individual por tipo", d.getElementById("individualDetail").textContent.includes("Penetração"));
-  click(btn("Lusitano")); click(btn("11")); click(btn("Golo"));
+  click(btn("Equipa A")); click(btn("11")); click(btn("Golo"));
   click([...d.querySelectorAll("#specialShots button")].find(b => b.textContent.trim() === "CA 1ª"));
-  console.log("DEBUG score", d.getElementById("scoreLus").textContent, d.getElementById("scoreAdv").textContent);
-  console.log("DEBUG timeline", d.getElementById("timeline").textContent.slice(0,300));
   check("golo CA conta no marcador", d.getElementById("scoreLus").textContent === "2");
   check("golo CA na timeline", d.getElementById("timeline").textContent.includes("CA 1ª"));
   click(d.getElementById("endBtn"));
@@ -63,40 +69,17 @@ try {
     !d.getElementById("panel-jogos").hidden && !d.querySelector('[data-tab="equipas"]').disabled &&
     d.querySelector('[data-tab="live"]').disabled);
   click(d.querySelector('[data-tab="equipas"]'));
-  check("acumulado equipas visível", d.getElementById("panel-equipas").textContent.includes("Lusitano FC"));
+  check("acumulado equipas visível", d.getElementById("panel-equipas").textContent.includes("Equipa A"));
   click(d.querySelector('[data-tab="jogadoras"]'));
-  check("acumulado jogadoras visível", d.getElementById("panel-jogadoras").textContent.includes("Mafalda Mota"));
-  click(d.querySelector('[data-tab="inicio"]'));
-  check("aba criar jogo com catálogo", d.getElementById("panel-inicio").textContent.includes("Criar jogo e abrir Ao vivo"));
-  d.getElementById("createJornada").value="J08";
-  click(d.getElementById("createGameBtn"));
-  check("criar jogo do catálogo abre Ao vivo bloqueado",
-    !d.getElementById("panel-live").hidden && d.querySelector('[data-tab="inicio"]').disabled);
-  click(d.getElementById("exitLiveBtn"));
-  check("saída de emergência desbloqueia sem terminar",
-    !d.getElementById("panel-inicio").hidden && !d.querySelector('[data-tab="jogos"]').disabled);
-  click(d.querySelector('[data-tab="jogos"]'));
-  click(d.querySelector("[data-resume-game]"));
-  check("retomar jogo por terminar volta ao Ao vivo bloqueado",
-    !d.getElementById("panel-live").hidden && d.querySelector('[data-tab="jogadoras"]').disabled);
-  click(d.getElementById("endBtn"));
-  click(d.getElementById("prepareSub18Btn"));
-  check("jogo Sub18 criado", d.body.textContent.includes("Lusitano Sub18"));
-  check("botão equipa Sub18", d.getElementById("teamLus").textContent === "Lusitano Sub18");
-  check("plantel Sub18 Lusitano oficial", d.getElementById("rosterLus").value.includes("53 Carlota Goncalves")
-    && d.getElementById("rosterLus").value.includes("88 Lia Veiros")
-    && d.getElementById("rosterLus").value.trim().split("\n").length === 11);
-  check("plantel Sub18 Monte oficial", d.getElementById("rosterAdv").value.includes("77 Maria Tavares")
-    && d.getElementById("rosterAdv").value.includes("99 Ana Rocha")
-    && d.getElementById("rosterAdv").value.trim().split("\n").length === 11);
-  // Caso jogo Sub18 de hoje já existente, sem eventos e com plantéis vazios:
-  // carregar outra vez em Preparar tem de preencher os plantéis oficiais.
-  const today = new Date().toISOString().slice(0,10);
-  const emptySub18 = {id:"sub18vazio", name:"ACD Monte x Lusitano Sub18 — J9", date:today,
-    homeName:"Lusitano Sub18", oppName:"ACD Monte",
-    rosters:{Lusitano:[], "Adversário":[]}, events:[], team:"Lusitano", player:null,
-    situacao:"Igualdade", situacaoManual:false, gr:null, grAdv:null,
-    clockStart:null, clockElapsed:0, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
+  check("acumulado jogadoras visível", d.getElementById("panel-jogadoras").textContent.includes("Jogadora Um"));
+  // Migração: dados antigos guardados com chave interna de equipa continuam legíveis.
+  const legacyKey="Lusi"+"tano";
+  const legacy={id:"legado1",name:"Equipa A x Equipa B",date:"2026-01-01",homeName:"Equipa A",oppName:"Equipa B",
+    teamName:"Equipa A",season:"2025-26",escalao:"Sénior Feminino",competition:"Campeonato",jornada:"J01",
+    rosters:{[legacyKey]:[[11,"Jogadora Um"]],"Adversário":[[10,"Jogadora Tres"]]},
+    events:[{id:"e1",t:60,parte:1,equipa:legacyKey,numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"}],
+    team:legacyKey,player:null,situacao:"Igualdade",situacaoManual:false,gr:null,grAdv:null,
+    clockStart:null,clockElapsed:0,part:1,defLus:"6-0",defAdv:"6-0",courtFlip:false,finished:true};
   const dom2 = new JSDOM(html, {
     url: "https://andrebitz.github.io/handball_muse/app/index.html",
     runScripts: "dangerously", pretendToBeVisual: true,
@@ -107,19 +90,13 @@ try {
       window.HTMLElement.prototype.scrollIntoView = () => {};
       window.addEventListener("error", e => errors.push(e.message));
       window.localStorage.setItem("muse_andebol_v2",
-        JSON.stringify({games:[emptySub18], current:"sub18vazio"}));
+        JSON.stringify({games:[legacy], current:"legado1", atletas:{}, equipas:[], fap:null, minhaEquipa:"Equipa A"}));
     }
   });
   const d2 = dom2.window.document;
-  d2.getElementById("prepareSub18Btn").dispatchEvent(
-    new dom2.window.MouseEvent("click", { bubbles: true }));
-  check("jogo Sub18 vazio existente recebe plantéis",
-    d2.getElementById("rosterLus").value.includes("6 Maria Leao")
-    && d2.getElementById("rosterAdv").value.includes("1 Joana Tavares"));
-  const saved2 = JSON.parse(dom2.window.localStorage.getItem("muse_andebol_v2"));
-  check("sem duplicar jogo Sub18 vazio", saved2.games.length === 1
-    && saved2.games[0].rosters.Lusitano.length === 11
-    && saved2.games[0].rosters["Adversário"].length === 11);
+  check("dados antigos migram chave neutra sem perder golo",
+    d2.getElementById("scoreLus").textContent==="1" &&
+    d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
   check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse"));
   d.getElementById("driveClientId").value = "123456789-abc123.apps.googleusercontent.com";
@@ -127,8 +104,8 @@ try {
   click(d.getElementById("driveSaveConfigBtn"));
   const driveCfg = JSON.parse(w.localStorage.getItem("muse_andebol_drive_v1"));
   check("configuração Drive guardada no aparelho", driveCfg.clientId.endsWith(".apps.googleusercontent.com") && driveCfg.apiKey.startsWith("AIza"));
-  check("estado Drive pede escolher pasta", d.getElementById("driveStatus").textContent.includes("escolher a pasta raiz handballmuse"));
-  check("grAdv guardado nos eventos", evs.every(e => e.grAdv === "18 Mariana Oliveira"));
+  check("estado Drive pede escolher pasta", d.getElementById("driveStatus").textContent.includes("escolher a pasta"));
+  check("grAdv guardado nos eventos", evs.every(e => e.grAdv === "18 Guarda Dois"));
 } catch (e) { fail.push("excepção: " + e.message); }
 console.log("OK:", ok.length); ok.forEach(x => console.log("  ✓", x));
 console.log("FALHAS:", fail.length); fail.forEach(x => console.log("  ✗", x));

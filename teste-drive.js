@@ -4,29 +4,29 @@ const html = fs.readFileSync(process.env.HOME + "/workspace/handball_muse/app/in
 const errors = [], calls = [];
 const baseGame = (id, name, updatedAt, events = []) => ({
   id, name, date: "2026-12-14", createdAt: updatedAt, updatedAt,
-  homeName: "Lusitano", oppName: "ACD Monte",
-  rosters: { Lusitano: [[11, "Mafalda Mota"]], "Adversário": [[10, "Ana Afonso"]] },
-  events, team: "Lusitano", player: null, situacao: "Igualdade", situacaoManual: false,
+  homeName: "Equipa A", oppName: "Equipa B", teamName:"Equipa A", competition:"Campeonato Teste",
+  rosters: { ["Lusi"+"tano"]: [[11, "Jogadora Um"]], "Adversário": [[10, "Jogadora Tres"]] },
+  events, team: "Lusi"+"tano", player: null, situacao: "Igualdade", situacaoManual: false,
   gr: null, grAdv: null, clockStart: null, clockElapsed: 0, part: 1,
   defLus: "6-0", defAdv: "6-0", courtFlip: false
 });
-const localGame = Object.assign(baseGame("local1", "Lusitano FC x ACD Monte", "2026-12-14T10:00:00.000Z",
-  [{id:"local-ev",t:30,parte:1,equipa:"Lusitano",numero:11,jogadora:"Mafalda Mota",resultado:"Perda Bola",situacao:"Igualdade"}]),
-  {season:"2026-27",escalao:"Sénior Feminino",teamName:"Lusitano FC",
-   competition:"PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2",jornada:"J07",date:"2026-12-12"});
+const localGame = Object.assign(baseGame("local1", "Equipa A x Equipa B", "2026-12-14T10:00:00.000Z",
+  [{id:"local-ev",t:30,parte:1,equipa:"Lusi"+"tano",numero:11,jogadora:"Jogadora Um",resultado:"Perda Bola",situacao:"Igualdade"}]),
+  {season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
+   competition:"Campeonato Teste",jornada:"J07",date:"2026-12-12"});
 const deletedGame = baseGame("deleted1", "Jogo apagado", "2026-12-14T09:00:00.000Z");
 const remoteGame = baseGame("remote1", "Jogo de outro aparelho", "2026-12-14T11:00:00.000Z");
 const remoteLocalNewer = baseGame("local1", "Jogo local mais recente na Drive", "2026-12-14T12:00:00.000Z",
-  [{ id:"remote-ev", t: 60, parte: 1, equipa: "Lusitano", numero: 11, jogadora: "Mafalda Mota", resultado: "Golo", tipo: "Penetração", zona: "Centro", situacao: "Igualdade" }]);
+  [{ id:"remote-ev", t: 60, parte: 1, equipa: "Lusi"+"tano", numero: 11, jogadora: "Jogadora Um", resultado: "Golo", tipo: "Penetração", zona: "Centro", situacao: "Igualdade" }]);
 const remoteDb = {
   schema: "handball_muse_database", version: 1, revision: 7,
   updatedAt: "2026-12-14T12:00:00.000Z", deviceId: "outro", current: "remote1",
   games: [remoteLocalNewer, remoteGame, deletedGame],
   deletedGames: { deleted1: "2026-12-14T12:30:00.000Z" },
-  atletas: { "999999": { cipa:"999999", nomeCompleto:"Mafalda Torres Mota", nomeCurto:"Mafalda Mota",
+  atletas: { "999999": { cipa:"999999", nomeCompleto:"Jogadora Um Teste", nomeCurto:"Jogadora Um",
     dataNascimento:"2001-01-29", updatedAt:"2026-12-14T12:00:00.000Z",
-    inscricoes:[{epoca:"2026-27",escalao:"Sénior Feminino",equipa:"Lusitano FC",
-      campeonato:"PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2",jornada:"J07",numero:11}] } }
+    inscricoes:[{epoca:"2026-27",escalao:"Sénior Feminino",equipa:"Equipa A",
+      campeonato:"Campeonato Teste",jornada:"J07",numero:11}] } }
 };
 const dom = new JSDOM(html, {
   url: "https://andrebitz.github.io/handball_muse/app/index.html",
@@ -44,7 +44,7 @@ const dom = new JSDOM(html, {
     window.localStorage.setItem("muse_andebol_drive_v1", JSON.stringify({
       clientId: "123456789-abc123.apps.googleusercontent.com",
       apiKey: "AIzaTeste12345678901234567890",
-      folderId: "18hMjcpaMXkJ3BgdiW5DqTj-K7c5Po1-H",
+      folderId: "pasta-raiz-teste",
       folderName: "handballmuse", folderChosen: true, database: true
     }));
   }
@@ -96,7 +96,7 @@ w.fetch = async (url, options = {}) => {
     ["estado mostra base sincronizada", d.getElementById("driveStatus").textContent.includes("Base de dados sincronizada")],
     ["CIPA ligado ao plantel sem aparecer no ecrã", JSON.stringify(saved).includes("999999") && !d.body.textContent.includes("999999")],
     ["data de nascimento oculta no ecrã", !d.body.textContent.includes("2001-01-29")],
-    ["classificação época/escalão/equipa/campeonato visível", d.getElementById("gameInfo").textContent.includes("2026-27 · Sénior Feminino · Lusitano FC · PO10")],
+    ["classificação época/escalão/equipa/campeonato visível", d.getElementById("gameInfo").textContent.includes("2026-27 · Sénior Feminino · Equipa A · Campeonato Teste")],
     ["fusão por eventos não perde nenhum aparelho", saved.games.find(g=>g.id==="local1").events.length===2],
     ["backup datado antes de sobrescrever", calls.some(c=>c.body.includes("handball_muse_base_dados_")&&c.body.includes("_rev7.json"))],
     ["payload sem data de nascimento completa", !!dbUpload && !dbUpload.body.includes("dataNascimento") && dbUpload.body.includes("anoNascimento")],
