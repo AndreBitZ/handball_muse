@@ -87,3 +87,71 @@ nunca misturados; vídeo só pós-jogo; API key só troca por decisão do André
   inicial não é lazy — limite assumido e documentado.
 - Testes 0 falhas: core 18/18, app 76/76, drive 31/31. Fase 3 (Drive
   fragmentada/delta) só depois de prova no aparelho.
+
+## Fase 3 (v6.1.0) — Drive fragmentada/delta, opt-in com espelho central
+
+Segurança máxima nesta fase de prova: a escrita fragmentada **não** está
+activa por defeito. Só liga pela opção "Drive fragmentada" nas Definições
+Drive (`driveConfig.fragmented`, desligada por defeito). A base central
+`handball_muse_base_dados.json` continua a ser escrita em todas as
+sincronizações, como espelho/rollback, mesmo com a fragmentada ligada.
+Nada é apagado na Drive, nunca.
+
+- Módulo puro `app/js/13-fragmentos-drive.mjs` (`HandballFragments`, eager:
+  a sincronização precisa dele; pequeno e sem DOM/rede). API:
+  `buildFragments(store, revision)`, `buildManifest`, `validateManifest`,
+  `diffFragments`, `assembleFragments`, `pendingEntries`, checksums
+  SHA-256 sobre JSON canónico.
+- Fragmentos: `atletas`, `fap`, `treinos`, `meta` (current/deviceId/
+  minhaEquipa/equipas/tombstones/prefs) em
+  `00 - Base de Dados/fragmentos/`, e um fragmento por jogo na pasta
+  canónica época/escalão/equipa/campeonato/Jogos/jogo. Cada fragmento leva
+  revisão + checksum; o checksum cobre `{kind,key,data}`, nunca a revisão,
+  senão o delta desaparecia.
+- Fragmentos imutáveis: o nome do ficheiro leva o checksum
+  (`fragmento_jogo_<sha256>.json`). Conteúdo novo é ficheiro novo; o antigo
+  fica órfão na Drive. É isto que torna o manifesto antigo válido se a
+  sincronização for interrompida antes de o manifesto novo ser escrito.
+- Manifesto pequeno `handball_muse_manifesto.json` em
+  `00 - Base de Dados/`: só entradas key/kind/path/checksum/bytes/revisão,
+  com checksum próprio. Escrito por último, depois dos fragmentos
+  alterados e antes da base central espelho.
+- Leitura: manifesto válido + checksums de todos os fragmentos a bater +
+  revisão do manifesto ≥ revisão da central (metadado `appProperties.
+  hmRevision` da central; central antiga sem metadado é descarregada uma
+  vez para comparar) → base montada dos fragmentos, compatível com
+  `mergeDriveDatabase`. Qualquer falha → fallback para a base central
+  antiga. Manifesto inválido sem central → recusa sem sobrescrever.
+  Aparelho novo descarrega manifesto + fragmentos, sem descarregar a
+  central. Restore/import de base central antiga continua igual.
+- Delta: `diffFragments` contra o manifesto anterior; só fragmentos
+  alterados (ou em falta na Drive) são gravados. Fragmento que falhou a
+  validação na leitura fica registado para reparação e é regravado na
+  próxima escrita fragmentada mesmo que o diff o desse como inalterado.
+- Falha de escrita fragmentada não bloqueia a central: a fila fica
+  persistida em `driveConfig.pendingFragments`, visível nas Definições
+  Drive, e a sincronização seguinte retoma pelo diff recalculado (a fila
+  é registo/aviso; a correcção não depende dela). O manifesto antigo
+  continua válido até um novo ser escrito por completo.
+- UI: checkbox desligada por defeito + estado da fila/revisão fragmentada
+  nas Definições Drive. Ligar/desligar não sincroniza nada por si só.
+
+Limites frios da fase 3:
+
+- Com o espelho central obrigatório, ainda não há poupança de tráfego:
+  escreve-se delta + manifesto + central completa, e a leitura fragmentada
+  faz um pedido por fragmento. A fase prova correcção; retirar o espelho
+  é decisão futura, depois de prova no aparelho e sincronizações reais.
+- Fragmentos órfãos acumulam-se na Drive (cada alteração de um jogo deixa
+  o ficheiro anterior). Nunca apagar é a regra; limpeza futura teria de
+  ser opt-in e separada.
+- Misturar aparelhos com fragmentada ligada e desligada ao mesmo tempo
+  não é suportado: o aparelho desligado avança só a central e o manifesto
+  fica para trás (a leitura prefere então a central mais nova, sem perda,
+  mas o delta recomeça do manifesto antigo). Ligar em todos ou em nenhum.
+- Sem `crypto.subtle` (contexto não seguro) a escrita fragmentada recusa
+  e fica pendente; a central continua. No GitHub Pages (HTTPS) existe.
+- Testes simulados 0 falhas: core 35/35 (fragmentos puros incluídos),
+  app 76/76, drive 31/31, fragmentos integração 20/20
+  (`teste-fragmentos.js`, Drive falsa em memória). Prova no aparelho real
+  continua em falta: v6.1.0 por confirmar, fragmentada por ligar.

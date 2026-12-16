@@ -20,6 +20,17 @@ function renderDrive(){
   $("driveClientId").value = ctx.driveConfig.clientId || "";
   $("driveApiKey").value = ctx.driveConfig.apiKey || "";
   $("driveDatabase").checked = ctx.driveConfig.database !== false;
+  const fragBox=$("driveFragmented"), fragStatus=$("driveFragmentStatus");
+  if(fragBox) fragBox.checked = ctx.driveConfig.fragmented === true;
+  if(fragStatus){
+    const pending=(ctx.driveConfig.pendingFragments||[]).length;
+    fragStatus.textContent = ctx.driveConfig.fragmented === true
+      ? "Fragmentada ligada: fragmentos alterados + manifesto, base central como espelho"+
+        (ctx.driveConfig.lastFragmentRevision ? " · última revisão fragmentada "+ctx.driveConfig.lastFragmentRevision : "")+
+        (pending ? " · ⚠ "+pending+" fragmento(s) pendente(s) da última tentativa — sincroniza outra vez para retomar" : " · sem fragmentos pendentes")+"."
+      : "Fragmentada desligada: sincroniza só a base central"+
+        (pending ? " · ⚠ "+pending+" fragmento(s) pendente(s) registado(s); liga a fragmentada e sincroniza para os retomar" : "")+".";
+  }
   const check=(ok,label)=>`<div>${ok?"✓":"○"} ${label}</div>`;
   $("driveChecklist").innerHTML =
     check(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(ctx.driveConfig.clientId||""),"Client ID guardado")+
@@ -150,6 +161,8 @@ function readDriveConfigFromInputs(){
   ctx.driveConfig.clientId = $("driveClientId").value.trim();
   ctx.driveConfig.apiKey = $("driveApiKey").value.trim();
   ctx.driveConfig.database = $("driveDatabase").checked;
+  const fragBox=$("driveFragmented");
+  if(fragBox) ctx.driveConfig.fragmented = fragBox.checked === true;
   if(!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(ctx.driveConfig.clientId))
     throw new Error("Client ID inválido. Tem de terminar em .apps.googleusercontent.com.");
   if(ctx.driveConfig.apiKey.length < 20)
@@ -230,7 +243,7 @@ async function driveFetch(url, options){
 async function findDriveChild(name,parentId,mimeType){
   const q = "name = '"+name.replace(/'/g,"\\'")+"' and '"+parentId+"' in parents and trashed = false"+
     (mimeType ? " and mimeType = '"+mimeType+"'" : "");
-  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,mimeType,webViewLink,modifiedTime)&pageSize=10");
+  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,mimeType,webViewLink,modifiedTime,appProperties)&pageSize=10");
   return found.files && found.files[0];
 }
 async function ensureDrivePath(parts){
@@ -258,14 +271,14 @@ const driveGamePath = g => { classifyGame(g); return [g.season,g.escalao,g.teamN
 async function findDriveFile(name,folderId){
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
   const q = "name = '"+name.replace(/'/g,"\\'")+"' and '"+folderId+"' in parents and trashed = false";
-  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime)&pageSize=10");
+  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime,appProperties)&pageSize=10");
   return found.files && found.files[0];
 }
-async function uploadDriveFile(name, content, mimeType, existingFile, folderId){
+async function uploadDriveFile(name, content, mimeType, existingFile, folderId, metadataExtra){
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
   const existing = existingFile === undefined ? await findDriveFile(name,folderId) : existingFile;
   const boundary = "muse_andebol_"+Date.now().toString(36);
-  const metadata = existing ? {name} : {name, parents:[folderId]};
+  const metadata = Object.assign(existing ? {name} : {name, parents:[folderId]}, metadataExtra || {});
   const body = "--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+
     JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"; charset=UTF-8\r\n\r\n"+
     content+"\r\n--"+boundary+"--";

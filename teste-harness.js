@@ -18,6 +18,7 @@ function inlineModules() {
     "const HandballContracts=(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\nreturn HandballContracts;})();",
     strip(read("01-utils-xg.mjs")),
     "const HandballPossessions=(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\nreturn HandballPossessions;})();",
+    "const HandballFragments=(()=>{\n"+strip(read("13-fragmentos-drive.mjs"))+"\nreturn HandballFragments;})();",
     wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),
     wrap("04-jogos-equipas-perfis.mjs"), wrap("05-relatorios-fap.mjs"),
     wrap("06-live-render.mjs"), wrap("06b-live-leitura.mjs"),

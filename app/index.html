@@ -175,6 +175,9 @@
         <button id="driveConnectBtn">Ligar conta Google</button>
       </p>
       <p><label style="font-weight:800"><input type="checkbox" id="driveDatabase" style="width:auto"> Drive como base de dados (sincronização automática)</label></p>
+      <p><label style="font-weight:800"><input type="checkbox" id="driveFragmented" style="width:auto"> Drive fragmentada (experimental, desligada por defeito)</label></p>
+      <p class="hint" id="driveFragmentStatus">Fragmentada desligada: sincroniza só a base central.</p>
+      <p class="hint">Com a fragmentada ligada, cada sincronização grava só os fragmentos alterados (atletas, FAP, treinos, meta e um por jogo), depois o manifesto, e a seguir a base central completa como espelho de rollback. Nunca apaga nada na Drive. Liga-a em todos os aparelhos que sincronizam, ou em nenhum.</p>
       <p class="row">
         <button id="driveFolderBtn">Escolher pasta handballmuse</button>
         <button id="driveSyncBtn" class="primary">Sincronizar agora</button>
@@ -222,7 +225,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v6.0.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v6.1.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script type="module" src="js/main.mjs"></script>
 </body>

@@ -2,6 +2,7 @@
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { slugId } from "./01-utils-xg.mjs";
+import { HandballFragments } from "./13-fragmentos-drive.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -17,6 +18,7 @@ const driveStatus = (...args) => callModule("driveStatus", ...args);
 const dryRunDriveSync = (...args) => callModule("dryRunDriveSync", ...args);
 const emptyUnfinishedGames = (...args) => callModule("emptyUnfinishedGames", ...args);
 const ensureDrivePath = (...args) => callModule("ensureDrivePath", ...args);
+const findDriveChild = (...args) => callModule("findDriveChild", ...args);
 const findDriveFile = (...args) => callModule("findDriveFile", ...args);
 const isLiveLocked = (...args) => callModule("isLiveLocked", ...args);
 const jsonContent = (...args) => callModule("jsonContent", ...args);
@@ -137,6 +139,7 @@ function mergeDriveDatabase(remote){
     if(t&&t.name)equipas.set([t.season||"",t.escalao||"",slugId(t.name)].join("|"),t);
   });
   ctx.applyingRemote = true;
+  if(!ctx.store.minhaEquipa && remote.minhaEquipa) ctx.store.minhaEquipa=remote.minhaEquipa;
   ctx.store.equipas=[...equipas.values()];
   ctx.store.atletas = atletas;
   ctx.store.fap = (remote.fap && remote.fap.escaloes) ? remote.fap
@@ -266,6 +269,124 @@ function shellSyncBlock(){
   if(ctx.driveConfig.lastSync || realGames().length) return [];
   return emptyUnfinishedGames().filter(g=>g.id!==ctx.store.activeGameId);
 }
+
+// ---- Fase 3: Drive fragmentada/delta (opt-in, central continua espelho) ----
+// Leitura por caminho sem criar pastas: ler nunca escreve na Drive.
+async function findDrivePathFile(parts){
+  let parentId = ctx.driveConfig.folderId; if(!parentId) return null;
+  const walked=[];
+  for(let i=0;i<parts.length-1;i++){
+    walked.push(parts[i]);
+    const cached = ctx.driveConfig.folderIds[walked.join("/")];
+    const folder = cached ? {id:cached}
+      : await findDriveChild(parts[i],parentId,"application/vnd.google-apps.folder");
+    if(!folder) return null;
+    parentId = folder.id;
+  }
+  return (await findDriveFile(parts[parts.length-1],parentId)) || null;
+}
+async function resolveRemoteFap(remote,databaseFolderId){
+  if(remote.fap && remote.fap.ref && !remote.fap.escaloes){
+    const fapFile=await findDriveFile(DRIVE_FAP_NAME,databaseFolderId);
+    if(!fapFile){
+      if(!(ctx.store.fap && ctx.store.fap.escaloes))
+        throw new Error("Integridade: base referencia FAP separado mas o ficheiro falta na Drive. Nada foi sobrescrito.");
+    }else{
+      const fapDoc=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fapFile.id)+"?alt=media");
+      if(!fapDoc || !fapDoc.fap || !fapDoc.fap.escaloes)
+        throw new Error("Integridade: ficheiro FAP separado inválido. Nada foi sobrescrito.");
+      remote.fap=fapDoc.fap;
+    }
+  }
+  return remote;
+}
+// Le manifesto+fragmentos se existirem e forem validos. Devolve remote null
+// (com manifesto, para diff) se a central for mais nova. Lanca erro com
+// .manifestFile/.manifest se o manifesto existir mas nao validar: quem
+// chama cai para a central antiga, ou recusa se nao houver central.
+async function readFragmentedRemote(databaseFolderId,existingCentral){
+  const manifestFile=await findDriveFile(HandballFragments.MANIFEST_NAME,databaseFolderId);
+  if(!manifestFile) return {remote:null,manifest:null,manifestFile:null,source:null};
+  let manifest=null;
+  try{
+    manifest=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(manifestFile.id)+"?alt=media");
+    await HandballFragments.validateManifest(manifest);
+    const hint=existingCentral && existingCentral.appProperties
+      ? Number(existingCentral.appProperties.hmRevision) : NaN;
+    if(existingCentral && Number.isFinite(hint) && manifest.revision < hint)
+      return {remote:null,manifest,manifestFile,source:"central-mais-nova"};
+    const byKey={};
+    for(const entry of manifest.fragments){
+      const file=await findDrivePathFile(entry.path);
+      if(!file){ const err=new Error("Fragmento em falta na Drive: "+entry.key+" ("+entry.path.join("/")+")");
+        err.fragmentKey=entry.key; throw err; }
+      byKey[entry.key]=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media");
+    }
+    let assembled;
+    try{ assembled=await HandballFragments.assembleFragments(manifest,byKey); }
+    catch(e){
+      const bad=manifest.fragments.find(en=>String(e.message||"").includes(en.key));
+      if(bad) e.fragmentKey=bad.key;
+      throw e;
+    }
+    await verifyDatabaseChecksum(assembled,"base montada dos fragmentos");
+    if(existingCentral && !Number.isFinite(hint)){
+      // Central antiga sem appProperties: comparar revisoes descarregando-a
+      // uma vez. Depois desta sincronizacao a central passa a trazer a
+      // revisao nos metadados e deixa de ser descarregada neste caminho.
+      const central=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existingCentral.id)+"?alt=media");
+      await verifyDatabaseChecksum(central,"base lida da Drive");
+      if((Number(central.revision)||0) > manifest.revision){
+        await resolveRemoteFap(central,databaseFolderId);
+        return {remote:central,manifest,manifestFile,source:"central"};
+      }
+    }
+    return {remote:assembled,manifest,manifestFile,source:"fragmentos"};
+  }catch(e){ e.manifestFile=manifestFile; e.manifest=manifest; throw e; }
+}
+// Escreve so fragmentos alterados (ficheiros imutaveis por checksum; um ja
+// presente de tentativa interrompida e reutilizado), manifesto por ultimo.
+// Nunca apaga nem sobrescreve fragmento antigo. Em falha, o erro leva
+// .pendingFragments para a fila persistida; o manifesto antigo fica valido.
+async function writeFragmentedDrive(revision,previousManifest,manifestFile,databaseFolderId,repairKeys){
+  ctx.store.games.forEach(classifyGame);
+  let built;
+  try{ built=await HandballFragments.buildFragments(ctx.store,revision,{gamePathParts:driveGamePath}); }
+  catch(e){ e.pendingFragments=HandballFragments.pendingEntries(null,revision,e); throw e; }
+  const diff=HandballFragments.diffFragments(built.fragments,previousManifest);
+  const repair=new Set(repairKeys||[]);
+  const toWrite=[...diff.changed];
+  for(const f of diff.unchanged){
+    if(repair.has(f.key) || !await findDrivePathFile(f.path)) toWrite.push(f);
+  }
+  const remaining=[...toWrite];
+  try{
+    for(const f of toWrite){
+      const already=await findDrivePathFile(f.path);
+      if(!already){
+        const folderId=await ensureDrivePath(f.path.slice(0,-1));
+        await uploadDriveFile(f.fileName,f.content,"application/json",null,folderId);
+      }else if(repair.has(f.key)){
+        // Ficheiro existe mas nao validou: sobrescrever com o conteudo
+        // correcto do mesmo checksum (reparacao, nao apagar).
+        const folderId=await ensureDrivePath(f.path.slice(0,-1));
+        await uploadDriveFile(f.fileName,f.content,"application/json",already,folderId);
+      }
+      remaining.splice(remaining.indexOf(f),1);
+    }
+    const manifest=await HandballFragments.buildManifest(built.fragments,revision,previousManifest);
+    await uploadDriveFile(HandballFragments.MANIFEST_NAME,JSON.stringify(manifest,null,2),
+      "application/json",manifestFile||null,databaseFolderId,
+      {appProperties:{hmRevision:String(revision)}});
+    return {changed:toWrite.length,unchanged:built.fragments.length-toWrite.length,
+      removed:diff.removed.length,manifest};
+  }catch(e){
+    const pending=remaining.length ? remaining
+      : [{key:"manifesto",path:["00 - Base de Dados",HandballFragments.MANIFEST_NAME],checksum:null}];
+    e.pendingFragments=HandballFragments.pendingEntries(pending,revision,e);
+    throw e;
+  }
+}
 async function syncDriveDatabase(manual){
   const cascas=shellSyncBlock();
   if(cascas.length){
@@ -305,22 +426,41 @@ async function syncDriveDatabase(manual){
     const databaseFolderId = await ensureDrivePath(["00 - Base de Dados"]); progress(15,"pasta da base");
     let existing = await findDriveFile(DRIVE_DATABASE_NAME,databaseFolderId);
     let revision = 1;
-    if(existing){
-      progress(30,"a ler a base da Drive");
-      const remote = await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existing.id)+"?alt=media"); progress(45,"base lida");
-      await verifyDatabaseChecksum(remote,"base lida da Drive");
-      if(remote.fap && remote.fap.ref && !remote.fap.escaloes){
-        const fapFile=await findDriveFile(DRIVE_FAP_NAME,databaseFolderId);
-        if(!fapFile){
-          if(!(ctx.store.fap && ctx.store.fap.escaloes))
-            throw new Error("Integridade: base referencia FAP separado mas o ficheiro falta na Drive. Nada foi sobrescrito.");
-        }else{
-          const fapDoc=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fapFile.id)+"?alt=media");
-          if(!fapDoc || !fapDoc.fap || !fapDoc.fap.escaloes)
-            throw new Error("Integridade: ficheiro FAP separado inválido. Nada foi sobrescrito.");
-          remote.fap=fapDoc.fap;
-        }
+    // Fase 3: manifesto/fragmentos validos mandam na leitura; qualquer
+    // falha de manifesto/checksum cai para a base central antiga. Sem
+    // central e com manifesto invalido, recusa sem sobrescrever.
+    let previousManifest=null, manifestFile=null, fragmentNote="";
+    let remote=null;
+    try{
+      progress(25,"a ler manifesto/fragmentos");
+      const fragRead=await readFragmentedRemote(databaseFolderId,existing);
+      previousManifest=fragRead.manifest; manifestFile=fragRead.manifestFile;
+      remote=fragRead.remote;
+      if(fragRead.source==="fragmentos")
+        fragmentNote=" Base lida dos fragmentos (manifesto revisão "+previousManifest.revision+").";
+    }catch(e){
+      previousManifest=e.manifest||null; manifestFile=e.manifestFile||null;
+      if(!existing)
+        throw new Error("Manifesto/fragmentos inválidos ("+(e.message||e)+") e sem base central para cair. Sincronização parada, nada foi sobrescrito.");
+      fragmentNote=" ⚠ Manifesto/fragmentos inválidos ("+(e.message||e)+"); usada a base central antiga.";
+      if(e.fragmentKey){
+        // Proxima escrita fragmentada regrava este fragmento mesmo que o
+        // diff o desse como inalterado: existir nao chega, tem de validar.
+        const repair=new Set(ctx.driveConfig.fragmentRepairKeys||[]);
+        repair.add(e.fragmentKey);
+        ctx.driveConfig.fragmentRepairKeys=[...repair];
+        ctx.driveConfig.pendingFragments=HandballFragments.pendingEntries(
+          [{key:e.fragmentKey,path:[],checksum:null}],(previousManifest||{}).revision||0,e);
+        saveDriveConfig();
       }
+    }
+    if(!remote && existing){
+      progress(30,"a ler a base da Drive");
+      remote = await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existing.id)+"?alt=media"); progress(45,"base lida");
+      await verifyDatabaseChecksum(remote,"base lida da Drive");
+      await resolveRemoteFap(remote,databaseFolderId);
+    }
+    if(remote){
       try{ localStorage.setItem("muse_andebol_backup_local",JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store})); }catch(e){}
       const today=new Date().toISOString().slice(0,10);
       if(manual || ctx.driveConfig.lastBackupDate !== today){
@@ -344,9 +484,28 @@ async function syncDriveDatabase(manual){
         "application/json",existingFap||null,databaseFolderId);
       ctx.store._fapSeparateSaved=true; // só depois disto a base central pode omitir escaloes
     }
+    if(ctx.driveConfig.fragmented === true){
+      progress(78,"a gravar fragmentos alterados");
+      try{
+        const fw=await writeFragmentedDrive(revision,previousManifest,manifestFile,databaseFolderId,ctx.driveConfig.fragmentRepairKeys);
+        ctx.driveConfig.pendingFragments=[]; ctx.driveConfig.fragmentRepairKeys=[];
+        ctx.driveConfig.lastFragmentRevision=revision;
+        saveDriveConfig();
+        fragmentNote+=" Fragmentada: "+fw.changed+" fragmento(s) gravado(s), "+
+          fw.unchanged+" reutilizado(s), manifesto na revisão "+revision+".";
+      }catch(e){
+        ctx.driveConfig.pendingFragments=e.pendingFragments ||
+          HandballFragments.pendingEntries(null,revision,e);
+        saveDriveConfig();
+        fragmentNote+=" ⚠ Fragmentada falhou ("+(e.message||e)+"); "+
+          ctx.driveConfig.pendingFragments.length+" pendente(s) registado(s). "+
+          "O manifesto antigo continua válido e a base central é gravada a seguir como espelho.";
+      }
+    }
     const payload = await driveDatabasePayload(revision);
     await verifyDatabaseChecksum(JSON.parse(payload),"base preparada para gravar");
-    const saved = await uploadDriveFile(DRIVE_DATABASE_NAME, payload, "application/json", existing || null, databaseFolderId);
+    const saved = await uploadDriveFile(DRIVE_DATABASE_NAME, payload, "application/json", existing || null, databaseFolderId,
+      {appProperties:{hmRevision:String(revision)}});
     progress(85,"base gravada"); ctx.driveConfig.databaseFileId = saved.id;
     ctx.driveConfig.lastRevision = revision;
     progress(92,"a gravar ficheiros dos jogos"); await writeDerivedGames(revision); progress(100,"concluído");
@@ -354,7 +513,7 @@ async function syncDriveDatabase(manual){
     if(ctx.localChangeCounter === snapshotCounter) ctx.store.pendingDriveSync = false;
     ctx.applyingRemote = true; save(); ctx.applyingRemote = false;
     saveDriveConfig(); renderDrive();
-    if(manual) alert("Base de dados sincronizada com a Drive:\nhandballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+"\n\n"+ctx.store.games.length+" jogo(s) na base de dados.");
+    if(manual) alert("Base de dados sincronizada com a Drive:\nhandballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+"\n\n"+ctx.store.games.length+" jogo(s) na base de dados."+fragmentNote);
     return saved;
   })();
   try { return await ctx.driveSyncPromise; }
@@ -437,6 +596,14 @@ $("driveDatabase").onchange = driveAction(async () => {
   if(ctx.driveConfig.database && ctx.driveConfig.folderChosen)
     driveStatus("Sincronização automática activa só depois da primeira sincronização manual confirmada.");
 });
+const driveFragmentedBox=$("driveFragmented");
+if(driveFragmentedBox) driveFragmentedBox.onchange = () => {
+  ctx.driveConfig.fragmented = driveFragmentedBox.checked === true;
+  saveDriveConfig(); renderDrive();
+  driveStatus(ctx.driveConfig.fragmented
+    ? "Fragmentada ligada. Nada foi sincronizado agora: na próxima sincronização grava fragmentos alterados + manifesto e continua a gravar a base central como espelho."
+    : "Fragmentada desligada. A sincronização volta a ser só a base central; manifesto e fragmentos ficam na Drive, nada é apagado.");
+};
 $("driveFolderBtn").onclick = driveAction(chooseDriveFolder);
 $("driveSyncBtn").onclick = driveAction(() => syncDriveDatabase(true));
 $("driveUploadBtn").onclick = driveAction(uploadGameToDrive);
@@ -493,5 +660,5 @@ $("importFile").onchange = e => {
   }).catch(()=>alert("Ficheiro JSON/sessão não reconhecido. Nada foi alterado."));
   e.target.value="";
 };
-export const api = registerModule("09b-drive-merge-sync.mjs", { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, sha256Hex, driveDatabasePayload, writeDerivedGames, shellSyncBlock, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction });
-export { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, sha256Hex, driveDatabasePayload, writeDerivedGames, shellSyncBlock, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction };
+export const api = registerModule("09b-drive-merge-sync.mjs", { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, sha256Hex, driveDatabasePayload, writeDerivedGames, shellSyncBlock, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, writeFragmentedDrive, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction });
+export { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, sha256Hex, driveDatabasePayload, writeDerivedGames, shellSyncBlock, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, writeFragmentedDrive, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction };

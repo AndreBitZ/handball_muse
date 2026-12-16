@@ -1,0 +1,277 @@
+// handball_muse modulo 13-fragmentos-drive.mjs - Fase 3: Drive fragmentada/delta.
+// Modulo PURO: sem DOM, sem ctx, sem rede. So transforma store <-> fragmentos
+// + manifesto e valida checksums. Quem fala com a Drive e o 09b.
+//
+// Seguranca (maxima, fase de prova):
+// - A escrita fragmentada e opt-in (driveConfig.fragmented, desligada por
+//   defeito); este modulo nunca decide escrever.
+// - Cada fragmento e imutavel: o nome do ficheiro leva o SHA-256 do conteudo
+//   (fragmento_jogo_<checksum>.json). Conteudo novo = ficheiro novo; o antigo
+//   nunca e sobrescrito nem apagado. Por isso uma sincronizacao interrompida
+//   antes do manifesto deixa o manifesto antigo valido e legivel.
+// - O manifesto e pequeno (so entradas key/kind/path/checksum/revisao) e e
+//   escrito por ultimo; a base central antiga continua a ser escrita depois
+//   como espelho/rollback. Leitura fragmentada so com manifesto e checksums
+//   validos; qualquer falha cai para a base central (ver 09b).
+// - O checksum de um fragmento cobre {kind,key,data} canonico, NUNCA a
+//   revisao: senao todos os fragmentos mudavam em cada sincronizacao e o
+//   delta desaparecia. A revisao guardada na entrada e a revisao em que
+//   aquele conteudo foi escrito pela primeira vez.
+
+export const FRAGMENT_SCHEMA = "handball_muse_fragmento";
+export const MANIFEST_SCHEMA = "handball_muse_manifesto";
+export const MANIFEST_NAME = "handball_muse_manifesto.json";
+export const FRAGMENT_VERSION = 1;
+const REQUIRED_KINDS = ["atletas", "fap", "treinos", "meta"];
+
+// JSON canonico: chaves ordenadas recursivamente, para o checksum nao
+// depender da ordem de insercao dos campos.
+export function canonicalJson(value) {
+  if (value === null || typeof value !== "object") return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return "[" + value.map(canonicalJson).join(",") + "]";
+  const keys = Object.keys(value).filter(k => value[k] !== undefined).sort();
+  return "{" + keys.map(k => JSON.stringify(k) + ":" + canonicalJson(value[k])).join(",") + "}";
+}
+
+export async function sha256Hex(text) {
+  const subtle = globalThis.crypto && globalThis.crypto.subtle;
+  if (!subtle) throw new Error("SHA-256 indisponivel neste contexto (sem crypto.subtle). Fragmentos recusados; a base central continua.");
+  const buf = await subtle.digest("SHA-256", new TextEncoder().encode(text));
+  return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, "0")).join("");
+}
+
+const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
+const byteLen = s => new TextEncoder().encode(s).length;
+
+export async function fragmentChecksum(kind, key, data) {
+  return sha256Hex(canonicalJson({ kind, key, data }));
+}
+
+function sanitizeAtletas(atletas) {
+  const out = {};
+  Object.entries(atletas || {}).forEach(([cipa, a]) => {
+    const copy = Object.assign({}, a);
+    // Igual ao payload central: data de nascimento completa nunca entra na
+    // copia de trabalho sincronizada, so o ano.
+    if (copy.dataNascimento) {
+      copy.anoNascimento = copy.anoNascimento || String(copy.dataNascimento).slice(0, 4);
+      delete copy.dataNascimento;
+    }
+    out[cipa] = copy;
+  });
+  return out;
+}
+
+function defaultGameFolderParts(g) {
+  const leaf = g.date + " - " + (g.jornada || "Jogo") + " - " +
+    String(g.name || "").replace(/\s+—\s+J\d+$/, "");
+  return [g.season, g.escalao, g.teamName, g.competition, "Jogos", leaf];
+}
+
+// buildFragments(store, revision, opts?) -> { revision, fragments: [...] }
+// Cada fragmento: { key, kind, path (partes, incl. nome do ficheiro),
+// fileName, revision, checksum, bytes, data, content (JSON do ficheiro) }.
+// opts.gamePathParts(g) pode injectar o caminho canonico da app
+// (driveGamePath); sem ele usa a mesma convencao epoca/escalao/equipa/
+// campeonato/Jogos/jogo.
+export async function buildFragments(store, revision, opts) {
+  if (!store || !Array.isArray(store.games))
+    throw new Error("Fragmentos: store sem jogos reconhecidos. Nada foi gravado.");
+  const rev = Number(revision);
+  if (!Number.isInteger(rev) || rev < 1)
+    throw new Error("Fragmentos: revisao invalida (" + revision + "). Nada foi gravado.");
+  const seen = new Set();
+  store.games.forEach(g => {
+    if (!g || !g.id || !Array.isArray(g.events))
+      throw new Error("Fragmentos: jogo invalido sem id/eventos. Nada foi gravado.");
+    if (seen.has(g.id))
+      throw new Error("Fragmentos: jogo duplicado (" + g.id + "). Nada foi gravado.");
+    seen.add(g.id);
+  });
+
+  const specs = [
+    { kind: "atletas", key: "atletas", data: { atletas: sanitizeAtletas(store.atletas) } },
+    { kind: "fap", key: "fap", data: { fap: clone(store.fap || null) } },
+    { kind: "treinos", key: "treinos", data: { treinos: clone(store.treinos || []) } },
+    { kind: "meta", key: "meta", data: {
+        current: store.current || null,
+        deviceId: store.deviceId || null,
+        minhaEquipa: store.minhaEquipa || "",
+        equipas: clone(store.equipas || []),
+        // Tombstones vivem no meta: jogo/treino apagado nao regressa mesmo
+        // que o fragmento antigo continue na Drive (nunca se apaga Drive).
+        deletedGames: clone(store.deletedGames || {}),
+        deletedTreinos: clone(store.deletedTreinos || {}),
+        prefs: {
+          fastModeDefault: !!store.fastModeDefault,
+          goalZoneEnabled: !!store.goalZoneEnabled,
+          playEnabled: !!store.playEnabled,
+          plays: clone(store.plays || []),
+          voiceEnabled: store.voiceEnabled !== false
+        }
+      } }
+  ];
+  store.games.forEach(g => {
+    const game = clone(g);
+    // Marcadores locais de derivados: nao fazem parte do conteudo do jogo;
+    // inclui-los fazia o fragmento mudar sem o jogo mudar.
+    delete game.derivedKey; delete game.derivedRevision;
+    specs.push({ kind: "jogo", key: "jogo:" + g.id, data: { game }, game: g });
+  });
+
+  const fragments = [];
+  for (const spec of specs) {
+    const checksum = await fragmentChecksum(spec.kind, spec.key, spec.data);
+    const fileName = "fragmento_" + spec.kind + "_" + checksum + ".json";
+    let folder;
+    if (spec.kind === "jogo") {
+      folder = (opts && typeof opts.gamePathParts === "function")
+        ? opts.gamePathParts(spec.game) : defaultGameFolderParts(spec.game);
+      if (!Array.isArray(folder) || folder.some(p => !String(p || "").trim()))
+        throw new Error("Fragmentos: classificacao incompleta do jogo " + spec.game.id +
+          " (epoca/escalao/equipa/campeonato). Nada foi gravado.");
+    } else {
+      folder = ["00 - Base de Dados", "fragmentos"];
+    }
+    const fileObject = { schema: FRAGMENT_SCHEMA, version: FRAGMENT_VERSION,
+      kind: spec.kind, key: spec.key, revision: rev, checksum, data: spec.data };
+    const content = JSON.stringify(fileObject, null, 2);
+    fragments.push({ key: spec.key, kind: spec.kind, path: [...folder, fileName],
+      fileName, revision: rev, checksum, bytes: byteLen(content),
+      data: spec.data, content });
+  }
+  return { revision: rev, fragments };
+}
+
+// Manifesto pequeno: so o indice. Entrada reutilizada (checksum igual ao do
+// manifesto anterior) mantem a revisao em que foi escrita; entrada nova ou
+// alterada fica com a revisao actual.
+export async function buildManifest(fragments, revision, previousManifest, updatedAt) {
+  const prev = new Map(((previousManifest && previousManifest.fragments) || [])
+    .map(e => [e.key, e]));
+  const entries = fragments.map(f => {
+    const old = prev.get(f.key);
+    return { key: f.key, kind: f.kind, path: [...f.path], checksum: f.checksum,
+      bytes: f.bytes, revision: (old && old.checksum === f.checksum) ? old.revision : revision };
+  });
+  const checksum = await sha256Hex(canonicalJson({ revision, fragments: entries }));
+  return { schema: MANIFEST_SCHEMA, version: FRAGMENT_VERSION, revision,
+    updatedAt: updatedAt || new Date().toISOString(), fragments: entries, checksum };
+}
+
+const HEX64 = /^[0-9a-f]{64}$/;
+
+export async function validateManifest(manifest) {
+  const fail = msg => { throw new Error("Manifesto invalido: " + msg + " Nada foi sobrescrito."); };
+  if (!manifest || manifest.schema !== MANIFEST_SCHEMA) fail("schema nao reconhecido.");
+  if ((Number(manifest.version) || 0) > FRAGMENT_VERSION)
+    fail("versao mais nova (" + manifest.version + "). Actualiza a app antes de sincronizar.");
+  if (!Number.isInteger(manifest.revision) || manifest.revision < 1) fail("revisao invalida.");
+  if (!Array.isArray(manifest.fragments) || !manifest.fragments.length) fail("sem fragmentos.");
+  const keys = new Set(), kinds = {};
+  manifest.fragments.forEach(e => {
+    if (!e || !e.key || !e.kind || !Array.isArray(e.path) || !e.path.length ||
+        e.path.some(p => typeof p !== "string" || !p) || !HEX64.test(e.checksum || ""))
+      fail("entrada invalida (" + (e && e.key) + ").");
+    if (keys.has(e.key)) fail("chave duplicada (" + e.key + ").");
+    keys.add(e.key); kinds[e.kind] = (kinds[e.kind] || 0) + 1;
+    if (e.kind === "jogo" && e.key !== "jogo:" + e.key.slice(5)) fail("chave de jogo invalida.");
+  });
+  REQUIRED_KINDS.forEach(k => {
+    if (kinds[k] !== 1) fail("fragmento obrigatorio " + k + " em falta ou duplicado.");
+  });
+  if (!HEX64.test(manifest.checksum || "")) fail("sem checksum.");
+  const calc = await sha256Hex(canonicalJson(
+    { revision: manifest.revision, fragments: manifest.fragments }));
+  if (calc !== manifest.checksum) fail("checksum nao bate.");
+  return true;
+}
+
+// diffFragments(fragments, previousManifest) -> { changed, unchanged, removed }
+// removed = entradas do manifesto anterior que ja nao existem (ex.: jogo
+// apagado). O ficheiro fica na Drive como orfao; nunca se apaga.
+export function diffFragments(fragments, previousManifest) {
+  const prev = new Map(((previousManifest && previousManifest.fragments) || [])
+    .map(e => [e.key, e]));
+  const changed = [], unchanged = [];
+  fragments.forEach(f => {
+    const old = prev.get(f.key);
+    if (old && old.checksum === f.checksum &&
+        JSON.stringify(old.path) === JSON.stringify(f.path)) unchanged.push(f);
+    else changed.push(f);
+  });
+  const now = new Set(fragments.map(f => f.key));
+  const removed = [...prev.values()].filter(e => !now.has(e.key));
+  return { changed, unchanged, removed };
+}
+
+// assembleFragments(manifest, fragmentsByKey) -> objecto de base remota com
+// o mesmo formato que mergeDriveDatabase consome da base central.
+// fragmentsByKey: Map ou objecto simples key -> objecto do ficheiro.
+// Qualquer checksum que nao bata lanca erro; quem chama cai para a central
+// ou recusa sem sobrescrever.
+export async function assembleFragments(manifest, fragmentsByKey) {
+  await validateManifest(manifest);
+  const get = key => (fragmentsByKey instanceof Map)
+    ? fragmentsByKey.get(key) : (fragmentsByKey || {})[key];
+  const byKind = {}, games = [];
+  for (const entry of manifest.fragments) {
+    const frag = get(entry.key);
+    if (!frag) throw new Error("Fragmento em falta: " + entry.key + ". Nada foi sobrescrito.");
+    if (frag.schema !== FRAGMENT_SCHEMA || frag.kind !== entry.kind || frag.key !== entry.key)
+      throw new Error("Fragmento nao corresponde ao manifesto: " + entry.key + ". Nada foi sobrescrito.");
+    if ((Number(frag.version) || 0) > FRAGMENT_VERSION)
+      throw new Error("Fragmento de versao mais nova: " + entry.key + ". Actualiza a app; nada foi sobrescrito.");
+    const calc = await fragmentChecksum(frag.kind, frag.key, frag.data);
+    if (calc !== entry.checksum || frag.checksum !== entry.checksum)
+      throw new Error("Checksum nao bate no fragmento " + entry.key + ". Nada foi sobrescrito.");
+    if (entry.kind === "jogo") {
+      const g = frag.data && frag.data.game;
+      if (!g || g.id !== entry.key.slice(5) || !Array.isArray(g.events))
+        throw new Error("Fragmento de jogo invalido: " + entry.key + ". Nada foi sobrescrito.");
+      games.push(clone(g));
+    } else {
+      byKind[entry.kind] = frag.data || {};
+    }
+  }
+  const meta = byKind.meta || {}, prefs = meta.prefs || {};
+  const atletas = clone((byKind.atletas || {}).atletas || {});
+  const treinos = clone((byKind.treinos || {}).treinos || []);
+  const deletedGames = clone(meta.deletedGames || {});
+  const deletedTreinos = clone(meta.deletedTreinos || {});
+  // Checksum no mesmo formato da base central, para verifyDatabaseChecksum
+  // validar o objecto montado exactamente como valida a central.
+  const core = { revision: manifest.revision, current: meta.current || null,
+    atletas, games, deletedGames, treinos, deletedTreinos };
+  const checksum = await sha256Hex(JSON.stringify(core));
+  return {
+    schema: "handball_muse_database", version: 2, fonteFragmentos: true,
+    revision: manifest.revision, checksum, updatedAt: manifest.updatedAt || null,
+    deviceId: meta.deviceId || null, current: meta.current || null,
+    minhaEquipa: meta.minhaEquipa || "", equipas: clone(meta.equipas || []),
+    atletas, fap: clone((byKind.fap || {}).fap || null),
+    fastModeDefault: !!prefs.fastModeDefault, goalZoneEnabled: !!prefs.goalZoneEnabled,
+    playEnabled: !!prefs.playEnabled, plays: clone(prefs.plays || []),
+    voiceEnabled: prefs.voiceEnabled !== false,
+    treinos, deletedTreinos, games, deletedGames
+  };
+}
+
+// Entradas da fila de pendentes (persistida em driveConfig.pendingFragments
+// pelo 09b quando uma escrita fragmentada falha). A fila e registo/aviso:
+// a correccao nao depende dela, porque cada sincronizacao recalcula o diff
+// contra o manifesto que esta na Drive.
+export function pendingEntries(fragments, revision, error, queuedAt) {
+  const at = queuedAt || new Date().toISOString();
+  const msg = String((error && error.message) || error || "falha desconhecida");
+  if (!fragments || !fragments.length)
+    return [{ key: "fragmentos", path: [], checksum: null, revision, queuedAt: at, error: msg }];
+  return fragments.map(f => ({ key: f.key, path: [...(f.path || [])],
+    checksum: f.checksum || null, revision, queuedAt: at, error: msg }));
+}
+
+export const HandballFragments = Object.freeze({
+  FRAGMENT_SCHEMA, MANIFEST_SCHEMA, MANIFEST_NAME, FRAGMENT_VERSION,
+  canonicalJson, sha256Hex, fragmentChecksum, buildFragments, buildManifest,
+  validateManifest, diffFragments, assembleFragments, pendingEntries
+});

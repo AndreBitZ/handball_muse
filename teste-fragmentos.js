@@ -1,0 +1,302 @@
+// Testes simulados fase 3: Drive fragmentada/delta com Drive falsa em memoria.
+// Cobre: opt-in desligado por defeito, ordem fragmentos->manifesto->central,
+// delta so alterado, checksum adulterado com fallback central + reparacao,
+// sync interrompido antes do manifesto, aparelho novo via manifesto,
+// restore antigo central, tombstones, cascas vazias bloqueiam primeira sync.
+const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
+const { appHtml } = require("./teste-harness.js");
+const FOLDER = "application/vnd.google-apps.folder";
+
+class FakeDrive {
+  constructor() {
+    this.files = new Map(); this.seq = 0; this.calls = [];
+    this.failUploadName = null;
+    this.root = this.add({ name: "handballmuse", mimeType: FOLDER, parents: [] });
+  }
+  add(o) { const id = "f" + (++this.seq); const f = { id, ...o }; this.files.set(id, f); return f; }
+  byName(name) { return [...this.files.values()].filter(f => f.name === name); }
+  find(name, parentId) {
+    return [...this.files.values()].filter(f => f.name === name && f.parents.includes(parentId));
+  }
+  pub(f) { return { id: f.id, name: f.name, mimeType: f.mimeType, appProperties: f.appProperties }; }
+  resp(data, ok = true) {
+    return { ok, status: ok ? 200 : 500,
+      text: async () => typeof data === "string" ? data : JSON.stringify(data) };
+  }
+  fetch = async (url, options = {}) => {
+    const u = String(url), method = options.method || "GET", body = String(options.body || "");
+    const call = { url: u, method, uploadName: null, downloadName: null };
+    this.calls.push(call);
+    if (u.includes("/drive/v3/files?q=")) {
+      const q = decodeURIComponent(u.split("q=")[1].split("&")[0]);
+      const name = (q.match(/name = '([^']+)'/) || [])[1];
+      const parent = (q.match(/'([^']+)' in parents/) || [])[1];
+      return this.resp({ files: this.find(name, parent).map(f => this.pub(f)) });
+    }
+    if (u.includes("/upload/drive/v3/files")) {
+      const boundary = (options.headers["Content-Type"].match(/boundary=(.+)$/) || [])[1];
+      const parts = body.split("--" + boundary).filter(p => p.includes("\r\n\r\n"));
+      const meta = JSON.parse(parts[0].split("\r\n\r\n")[1]);
+      const content = parts[1].split("\r\n\r\n").slice(1).join("\r\n\r\n").replace(/\r\n$/, "");
+      call.uploadName = meta.name;
+      if (this.failUploadName === meta.name)
+        return this.resp({ error: { message: "falha simulada no upload" } }, false);
+      const patchId = (u.match(/\/upload\/drive\/v3\/files\/([^?]+)/) || [])[1];
+      if (patchId && this.files.has(patchId)) {
+        const f = this.files.get(patchId);
+        f.name = meta.name; f.content = content;
+        if (meta.appProperties) f.appProperties = meta.appProperties;
+        return this.resp(this.pub(f));
+      }
+      const f = this.add({ name: meta.name, mimeType: "application/json",
+        parents: meta.parents || [], content, appProperties: meta.appProperties });
+      return this.resp(this.pub(f));
+    }
+    if (u.includes("alt=media")) {
+      const id = (u.match(/\/files\/([^?]+)\?alt=media/) || [])[1];
+      const f = this.files.get(id);
+      if (!f) return this.resp({ error: { message: "nao encontrado" } }, false);
+      call.downloadName = f.name;
+      return this.resp(f.content || "{}");
+    }
+    if (method === "POST" && u.includes("/drive/v3/files?fields=")) {
+      const meta = JSON.parse(body);
+      const f = this.add({ name: meta.name, mimeType: meta.mimeType, parents: meta.parents || [] });
+      return this.resp(this.pub(f));
+    }
+    const id = (u.match(/\/files\/([^?]+)/) || [])[1];
+    const f = this.files.get(id);
+    return f ? this.resp(this.pub(f)) : this.resp({ error: { message: "nao encontrado" } }, false);
+  };
+  uploadsSince(mark) { return this.calls.slice(mark).filter(c => c.uploadName).map(c => c.uploadName); }
+  downloadsSince(mark) { return this.calls.slice(mark).filter(c => c.downloadName).map(c => c.downloadName); }
+  contentOf(name) { const f = this.byName(name)[0]; return f ? JSON.parse(f.content) : null; }
+}
+
+const game = (id, escalao, jornada, opp) => ({
+  id, name: "Equipa A x " + opp, date: "2026-12-12", season: "2026-27", escalao,
+  teamName: "Equipa A", oppName: opp, competition: "Campeonato Teste", jornada,
+  homeName: "Equipa A", createdAt: "2026-12-12T10:00:00.000Z", updatedAt: "2026-12-12T10:00:00.000Z",
+  rosters: { MinhaEquipa: [[11, "Jogadora Um", "111111"]], "Adversário": [[10, "Jogadora Tres"]] },
+  events: [{ id: id + "-e1", t: 30, parte: 1, equipa: "MinhaEquipa", numero: 11,
+    jogadora: "Jogadora Um", resultado: "Golo", tipo: "Penetração", zona: "Centro", situacao: "Igualdade" }],
+  team: "MinhaEquipa", player: null, situacao: "Igualdade", situacaoManual: false,
+  gr: null, grAdv: null, clockStart: null, clockElapsed: 0, part: 1,
+  defLus: "6-0", defAdv: "6-0", courtFlip: false, finished: true
+});
+const seedStore = () => ({
+  games: [game("g1", "Sénior Feminino", "J07", "Equipa B"), game("g2", "Sub18 Feminino", "J09", "Equipa C")],
+  current: "g1", minhaEquipa: "Equipa A", equipas: [], pendingDriveSync: true, deviceId: "dev-teste",
+  atletas: { "111111": { cipa: "111111", nomeCurto: "Jogadora Um", anoNascimento: "2001",
+    updatedAt: "2026-12-12T00:00:00.000Z", inscricoes: [] } },
+  fap: { escaloes: { senior: { equipas: [{ nome: "Equipa A" }] } } },
+  treinos: [{ id: "t1", date: "2026-12-14", season: "2026-27", escalao: "Sénior Feminino",
+    teamName: "Equipa A", presencas: [], updatedAt: "2026-12-14T00:00:00.000Z" }],
+  deletedGames: { "jogo-apagado": "2026-12-01T00:00:00.000Z" }, deletedTreinos: {}
+});
+const emptyStore = () => ({ games: [], current: null, atletas: {}, equipas: [], fap: null,
+  minhaEquipa: "", treinos: [], deletedGames: {}, deletedTreinos: {}, pendingDriveSync: true,
+  deviceId: "dev-novo" });
+
+function makeDevice(drive, store, configExtra) {
+  const alerts = [], errors = [];
+  const config = Object.assign({
+    clientId: "123456789-abc123.apps.googleusercontent.com",
+    apiKey: "AIza" + "x".repeat(30),
+    folderId: drive.root.id, folderName: "handballmuse", folderChosen: true,
+    database: true, folderIds: {}, lastSync: "2026-12-16 10:00"
+  }, configExtra || {});
+  const dom = new JSDOM(appHtml(), {
+    url: "https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts: "dangerously", pretendToBeVisual: true,
+    beforeParse(w) {
+      w.alert = m => alerts.push(String(m)); w.confirm = () => true;
+      w.navigator.vibrate = () => {};
+      w.URL.createObjectURL = () => "blob:x";
+      w.HTMLElement.prototype.scrollIntoView = () => {};
+      Object.defineProperty(w, "crypto", { value: require("crypto").webcrypto, configurable: true });
+      w.addEventListener("error", e => errors.push(e.message));
+      w.localStorage.setItem("muse_andebol_v2", JSON.stringify(store));
+      w.localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(config));
+    }
+  });
+  const w = dom.window;
+  const fake = w.document.createElement("script");
+  fake.src = "https://accounts.google.com/gsi/client";
+  w.document.head.appendChild(fake);
+  w.google = { accounts: { oauth2: { initTokenClient: cfg => ({
+    requestAccessToken: () => cfg.callback({ access_token: "token-teste", expires_in: 3600 })
+  }) } } };
+  w.fetch = drive.fetch;
+  return { w, d: w.document, ctx: w.__ctx, alerts, errors };
+}
+const savedConfig = dev => JSON.parse(dev.w.localStorage.getItem("muse_andebol_drive_v1"));
+const setFragmented = (dev, on) => {
+  const box = dev.d.getElementById("driveFragmented");
+  box.checked = on;
+  box.dispatchEvent(new dev.w.MouseEvent("change", { bubbles: true }));
+};
+
+(async () => {
+  const checks = [];
+  const check = (name, ok) => checks.push([name, !!ok]);
+  const drive = new FakeDrive();
+  const dev = makeDevice(drive, seedStore(), {}); // sem campo fragmented: defeito
+
+  // A: desligada por defeito, so central
+  check("fragmentada desligada por defeito na UI",
+    dev.d.getElementById("driveFragmented").checked === false &&
+    dev.d.getElementById("driveFragmentStatus").textContent.includes("desligada"));
+  await dev.ctx.syncDriveDatabase(true);
+  check("desligada: grava central, sem manifesto nem fragmentos",
+    drive.byName("handball_muse_base_dados.json").length === 1 &&
+    drive.byName("handball_muse_manifesto.json").length === 0 &&
+    ![...drive.files.values()].some(f => f.name.startsWith("fragmento_")));
+
+  // B: ligar opcao e sincronizar: fragmentos -> manifesto -> central espelho
+  setFragmented(dev, true);
+  check("ligar opcao guarda config sem sincronizar",
+    savedConfig(dev).fragmented === true &&
+    drive.byName("handball_muse_manifesto.json").length === 0);
+  let mark = drive.calls.length;
+  await dev.ctx.syncDriveDatabase(true);
+  const upsB = drive.uploadsSince(mark);
+  const iFrag = upsB.findIndex(n => n.startsWith("fragmento_"));
+  const iMan = upsB.indexOf("handball_muse_manifesto.json");
+  const iCentral = upsB.lastIndexOf("handball_muse_base_dados.json");
+  check("ordem: fragmentos alterados, manifesto por ultimo, central espelho depois",
+    upsB.filter(n => n.startsWith("fragmento_")).length === 6 &&
+    iFrag >= 0 && iMan > iFrag && iCentral > iMan);
+  const manifestB = drive.contentOf("handball_muse_manifesto.json");
+  const centralB = drive.contentOf("handball_muse_base_dados.json");
+  check("manifesto e central na mesma revisao, central espelho completo",
+    manifestB.revision === centralB.revision && centralB.games.length === 2 &&
+    manifestB.fragments.length === 6);
+  check("fila pendentes vazia apos sucesso",
+    (savedConfig(dev).pendingFragments || []).length === 0 &&
+    dev.d.getElementById("driveFragmentStatus").textContent.includes("sem fragmentos pendentes"));
+
+  // C: delta, um evento num jogo -> so esse fragmento (+manifesto+central)
+  const g1 = dev.ctx.store.games.find(g => g.id === "g1");
+  g1.events.push({ id: "g1-e2", t: 90, parte: 1, equipa: "MinhaEquipa", numero: 11,
+    jogadora: "Jogadora Um", resultado: "Golo", tipo: "7m", situacao: "Igualdade" });
+  g1.updatedAt = "2026-12-16T12:00:00.000Z";
+  mark = drive.calls.length;
+  await dev.ctx.syncDriveDatabase(true);
+  const fragUpsC = drive.uploadsSince(mark).filter(n => n.startsWith("fragmento_"));
+  check("delta: so o fragmento do jogo alterado e gravado",
+    fragUpsC.length === 1 && fragUpsC[0].startsWith("fragmento_jogo_"));
+
+  // E: checksum adulterado -> fallback central sem sobrescrever dados bons,
+  // depois reparacao na proxima escrita fragmentada
+  const manifestC = drive.contentOf("handball_muse_manifesto.json");
+  const g1FileName = manifestC.fragments.find(e => e.key === "jogo:g1").path.slice(-1)[0];
+  const g1File = drive.byName(g1FileName)[0];
+  const tampered = JSON.parse(g1File.content);
+  tampered.data.game.events[0].resultado = "Defesa";
+  g1File.content = JSON.stringify(tampered);
+  setFragmented(dev, false);
+  const alertsBefore = dev.alerts.length;
+  await dev.ctx.syncDriveDatabase(true);
+  check("checksum adulterado: fallback para a central antiga, sync conclui",
+    dev.alerts.slice(alertsBefore).join(" ").includes("usada a base central antiga") &&
+    dev.ctx.store.games.find(g => g.id === "g1").events.length === 2);
+  check("checksum adulterado: reparacao registada na fila pendentes",
+    (savedConfig(dev).pendingFragments || []).some(p => p.key === "jogo:g1"));
+  setFragmented(dev, true);
+  await dev.ctx.syncDriveDatabase(true);
+  const repaired = JSON.parse(drive.byName(g1FileName)[0].content);
+  check("reparacao: fragmento regravado correcto e fila limpa",
+    repaired.data.game.events[0].resultado === "Golo" &&
+    (savedConfig(dev).pendingFragments || []).length === 0);
+
+  // F: interrompido no manifesto: manifesto antigo valido, central espelho
+  // gravada na mesma, pendentes persistidos; retomar conclui
+  const manifestBeforeF = drive.contentOf("handball_muse_manifesto.json");
+  const g2 = dev.ctx.store.games.find(g => g.id === "g2");
+  g2.events.push({ id: "g2-e2", t: 120, parte: 1, equipa: "MinhaEquipa", numero: 11,
+    jogadora: "Jogadora Um", resultado: "Golo", tipo: "Ponta", zona: "Dir", situacao: "Igualdade" });
+  g2.updatedAt = "2026-12-16T13:00:00.000Z";
+  drive.failUploadName = "handball_muse_manifesto.json";
+  const alertsF = dev.alerts.length;
+  await dev.ctx.syncDriveDatabase(true);
+  const manifestAfterF = drive.contentOf("handball_muse_manifesto.json");
+  const centralAfterF = drive.contentOf("handball_muse_base_dados.json");
+  check("interrompido antes do manifesto: manifesto antigo intacto",
+    manifestAfterF.revision === manifestBeforeF.revision);
+  check("interrompido: central espelho gravada e pendentes persistidos",
+    centralAfterF.revision > manifestAfterF.revision &&
+    centralAfterF.games.find(g => g.id === "g2").events.length === 2 &&
+    (savedConfig(dev).pendingFragments || []).length >= 1 &&
+    dev.alerts.slice(alertsF).join(" ").includes("Fragmentada falhou"));
+  const byKeyOld = {};
+  manifestAfterF.fragments.forEach(e => {
+    byKeyOld[e.key] = JSON.parse(drive.byName(e.path.slice(-1)[0])[0].content);
+  });
+  const assembledOld = await dev.ctx.HandballFragments.assembleFragments(manifestAfterF, byKeyOld);
+  check("interrompido: manifesto antigo ainda monta a base antiga",
+    assembledOld.games.find(g => g.id === "g2").events.length === 1);
+  drive.failUploadName = null;
+  await dev.ctx.syncDriveDatabase(true);
+  check("retomar: manifesto actualizado e fila limpa",
+    drive.contentOf("handball_muse_manifesto.json").revision ===
+      drive.contentOf("handball_muse_base_dados.json").revision &&
+    (savedConfig(dev).pendingFragments || []).length === 0);
+
+  // G: aparelho novo descarrega tudo via manifesto, sem descarregar central
+  mark = drive.calls.length;
+  const devNovo = makeDevice(drive, emptyStore(), { lastSync: undefined });
+  await devNovo.ctx.syncDriveDatabase(true);
+  const downloadsG = drive.downloadsSince(mark);
+  check("aparelho novo: le manifesto+fragmentos, nao descarrega a central",
+    downloadsG.includes("handball_muse_manifesto.json") &&
+    downloadsG.some(n => n.startsWith("fragmento_jogo_")) &&
+    !downloadsG.includes("handball_muse_base_dados.json"));
+  check("aparelho novo: jogos/eventos/atletas/FAP/tombstones/minhaEquipa montados",
+    devNovo.ctx.store.games.length === 2 &&
+    devNovo.ctx.store.games.find(g => g.id === "g1").events.length === 2 &&
+    devNovo.ctx.store.games.find(g => g.id === "g2").events.length === 2 &&
+    !!devNovo.ctx.store.atletas["111111"] &&
+    !!(devNovo.ctx.store.fap && devNovo.ctx.store.fap.escaloes) &&
+    !!devNovo.ctx.store.deletedGames["jogo-apagado"] &&
+    devNovo.ctx.store.minhaEquipa === "Equipa A");
+
+  // H: restore antigo central continua (formato pre-fragmentos)
+  const oldCentralStore = { games: [game("g-antigo", "Sénior Feminino", "J01", "Equipa Z")],
+    current: "g-antigo", atletas: {}, deletedGames: { "apagado-antigo": "2026-11-01T00:00:00.000Z" } };
+  const restored = devNovo.ctx.restoreStore(JSON.parse(JSON.stringify(oldCentralStore)), "a base antiga");
+  check("restore antigo central continua a funcionar",
+    restored === true && devNovo.ctx.store.games.some(g => g.id === "g-antigo") &&
+    !!devNovo.ctx.store.deletedGames["apagado-antigo"]);
+
+  // I: tombstone atravessa fragmentos; aparelho novo nao ve o jogo apagado
+  dev.ctx.deleteGameWithTombstone("g2");
+  clearTimeout(dev.ctx.driveSyncTimer);
+  await dev.ctx.syncDriveDatabase(true);
+  const devNovo2 = makeDevice(drive, emptyStore(), { lastSync: undefined, deviceId: "dev-novo-2" });
+  await devNovo2.ctx.syncDriveDatabase(true);
+  check("tombstone preservado via fragmentos: jogo apagado nao regressa",
+    !devNovo2.ctx.store.games.some(g => g.id === "g2") &&
+    !!devNovo2.ctx.store.deletedGames["g2"] &&
+    devNovo2.ctx.store.games.some(g => g.id === "g1"));
+
+  // J: casca vazia bloqueia primeira sincronizacao (sem escrever Drive)
+  const shellStore = emptyStore();
+  shellStore.games = [Object.assign(game("casca", "Sénior Feminino", "J08", "Equipa B"),
+    { events: [], finished: false })];
+  shellStore.current = "casca";
+  const devCasca = makeDevice(drive, shellStore, { lastSync: undefined, deviceId: "dev-casca" });
+  mark = drive.calls.length;
+  const shellResult = await devCasca.ctx.syncDriveDatabase(true);
+  check("cascas vazias bloqueiam primeira sync sem escrever",
+    shellResult === null && drive.uploadsSince(mark).length === 0);
+
+  check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
+    devNovo2.errors.length === 0 && devCasca.errors.length === 0);
+
+  let fail = 0;
+  checks.forEach(([name, ok]) => { console.log((ok ? "  ✓ " : "  ✗ ") + name); if (!ok) fail++; });
+  if (fail) console.log("ALERTS", dev.alerts, "ERRORS", dev.errors, devNovo.errors);
+  console.log((checks.length - fail) + "/" + checks.length + " testes fragmentos OK");
+  process.exit(fail ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });

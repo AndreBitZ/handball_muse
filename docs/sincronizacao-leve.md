@@ -27,3 +27,27 @@ ficheiro pára sem sobrescrever se o aparelho não tiver FAP completo. Merge
 prefere sempre FAP com escaloes (remoto ou local), restore antigo inline
 continua legível. Interrupção antes da base central deixa base antiga intacta;
 depois da base central, o ficheiro FAP já existe. Testado em simulação.
+
+## v6.1.0 — fase 3: Drive fragmentada/delta (opt-in, espelho central)
+
+Escrita fragmentada desligada por defeito (opção nas Definições Drive).
+Ligada: fragmentos alterados primeiro (ficheiros imutáveis por checksum
+SHA-256: atletas/FAP/treinos/meta-tombstones-prefs + um por jogo na pasta
+época/escalão/equipa/campeonato/Jogos), manifesto pequeno por último,
+base central completa a seguir como espelho/rollback. Nunca apaga Drive.
+
+Leitura só aceita manifesto válido com todos os checksums a bater e
+revisão ≥ central; falha cai para a base central antiga; manifesto
+inválido sem central recusa sem sobrescrever. Interrupção antes do
+manifesto deixa o manifesto antigo válido (fragmentos novos ficam órfãos
+e são reutilizados na retoma). Falha de escrita fragmentada persiste a
+fila em `driveConfig.pendingFragments`, mostra-a nas Definições e não
+bloqueia a central. Aparelho novo monta a base do manifesto sem
+descarregar a central; restore de base antiga continua.
+
+Gates simulados (`teste-fragmentos.js`, 20/20): desligada por defeito,
+ordem de escrita, delta só alterado, checksum adulterado com fallback +
+reparação, interrompido antes do manifesto, aparelho novo via manifesto,
+restore antigo, tombstones, cascas vazias bloqueiam primeira sync.
+Falta a prova no aparelho real antes de confiar e antes de pensar em
+retirar o espelho central. Ver `docs/arquitetura-camadas.md` (fase 3).

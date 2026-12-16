@@ -38,6 +38,10 @@ const DRIVE_DATABASE_NAME = "handball_muse_base_dados.json";
 const DRIVE_FAP_NAME = "handball_muse_fap.json";
 ctx.driveSyncPromise= null; ctx.driveSyncTimer= null;
 if(ctx.driveConfig.database===undefined) ctx.driveConfig.database = true;
+// Fase 3: escrita fragmentada NAO activa por defeito. So liga por opcao
+// explicita em Definicoes Drive; a base central continua espelho/rollback.
+if(ctx.driveConfig.fragmented===undefined) ctx.driveConfig.fragmented = false;
+if(!Array.isArray(ctx.driveConfig.pendingFragments)) ctx.driveConfig.pendingFragments = [];
 if(!ctx.driveConfig.folderIds) ctx.driveConfig.folderIds = {};
 const driveStatus = msg => { $("driveStatus").textContent = msg; };
 function saveDriveConfig(){

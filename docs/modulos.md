@@ -124,3 +124,14 @@ clássico em `app/js/`; são 19 ficheiros `.mjs`.
   `teste-drive.js` 31/31, 0 falhas. JSDOM não executa ES modules, por
   isso `teste-harness.js` inline os módulos em IIFE espelhando o âmbito
   de módulo. Publicação verificada não é prova no aparelho do André.
+
+## v6.1.0 — fase 3 Drive fragmentada
+
+`13-fragmentos-drive.mjs` — módulo puro `HandballFragments` (sem DOM/rede):
+buildFragments/buildManifest/validateManifest/diffFragments/
+assembleFragments/pendingEntries, checksums SHA-256. Eager em `main.mjs`
+(a sincronização em `09b` importa-o directamente), registado em
+`ctx.modules`, na cache do service worker. Escrita fragmentada opt-in
+desligada por defeito; central continua espelho. Testes:
+`teste-fragmentos.js` (integração simulada) + fragmentos no
+`teste-core.mjs`. Ver `docs/arquitetura-camadas.md` fase 3.
