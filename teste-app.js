@@ -1,6 +1,10 @@
 const fs = require("fs");
 const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
-const html = fs.readFileSync(process.env.HOME + "/workspace/handball_muse/app/index.html", "utf8");
+const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
+const html = fs.readFileSync(APP_DIR + "index.html", "utf8")
+  .replace(/<link rel="stylesheet"[^>]*>/, "")
+  .replace(/<script src="js\/([^"]+)"><\/script>/g,
+    (m, f) => "<script>" + fs.readFileSync(APP_DIR + "js/" + f, "utf8") + "</" + "script>");
 const errors = [];
 const dom = new JSDOM(html, {
   url: "https://andrebitz.github.io/handball_muse/app/index.html",
@@ -19,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v4.1.0", d.body.textContent.includes("v4.1.0"));
+  check("rodapé v5.0.0", d.body.textContent.includes("v5.0.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -111,7 +115,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v4.1.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.0.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
   check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
   check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse"));

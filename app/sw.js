@@ -1,7 +1,11 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
 // HTML: rede primeiro, cache como recurso. Restantes ficheiros: cache primeiro.
-const CACHE = "muse-andebol-v4.1.0";
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg"];
+const CACHE = "muse-andebol-v5.0.0";
+const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./css/app.css",
+  "./js/01-utils-xg.js", "./js/02-store-migracao.js", "./js/03-live-core.js",
+  "./js/04-jogos-equipas-perfis.js", "./js/05-relatorios-fap.js", "./js/06-live-render.js",
+  "./js/07-export-drive-config.js", "./js/08-tabs-consulta.js", "./js/09-drive.js",
+  "./js/10-main-boot.js"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -13,11 +17,11 @@ self.addEventListener("activate", e => {
 });
 self.addEventListener("fetch", e => {
   if (new URL(e.request.url).origin !== self.location.origin) return;
-  const isPage = e.request.mode === "navigate" || e.request.url.endsWith(".html");
+  const isPage = e.request.mode === "navigate" || /\.(html|js|css)(\?|$)/.test(e.request.url);
   if (isPage) {
     e.respondWith(fetch(e.request).then(res => {
       const copy = res.clone();
-      caches.open(CACHE).then(c => c.put("./index.html", copy));
+      caches.open(CACHE).then(c => c.put(e.request.mode === "navigate" ? "./index.html" : e.request, copy));
       return res;
     }).catch(() => caches.match("./index.html")));
     return;

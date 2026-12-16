@@ -1,0 +1,155 @@
+// handball_muse modulo 02-store-migracao.js - Store local, migracao de formato, snapshot, IndexedDB e save.
+// Script classico: partilha globais, ordem de carregamento deterministica em index.html.
+"use strict";
+// Chave interna antiga dos dados guardados (nome de equipa) -> chave neutra.
+// Migra em memória ao ler aparelho/Drive/import; não apaga nem altera resultados.
+const LEGACY_HOME_KEY = "Lusi"+"tano";
+function normalizeGameKeys(g){
+  if(!g) return g;
+  if(!g.rosters) g.rosters=EMPTY_ROSTERS();
+  if(Array.isArray(g.rosters[LEGACY_HOME_KEY])){
+    if(!Array.isArray(g.rosters.MinhaEquipa)||!g.rosters.MinhaEquipa.length)
+      g.rosters.MinhaEquipa=g.rosters[LEGACY_HOME_KEY];
+    delete g.rosters[LEGACY_HOME_KEY];
+  }
+  if(!Array.isArray(g.rosters.MinhaEquipa)) g.rosters.MinhaEquipa=[];
+  if(!Array.isArray(g.rosters["Adversário"])) g.rosters["Adversário"]=[];
+  if(g.team===LEGACY_HOME_KEY) g.team="MinhaEquipa";
+  (g.events||[]).forEach(e=>{ if(e.equipa===LEGACY_HOME_KEY) e.equipa="MinhaEquipa"; });
+  return g;
+}
+function classifyGame(g){
+  normalizeGameKeys(g);
+  const sub18 = /sub18/i.test((g.homeName||"")+" "+(g.name||""));
+  const seasonRaw = String(g.season || seasonOf(g.date)).trim().replace("/","-");
+  const sm = seasonRaw.match(/(20\d{2})\s*-\s*(\d{2}|20\d{2})/);
+  g.season = sm ? sm[1]+"-"+String(sm[2]).slice(-2) : seasonOf(g.date);
+  const escRaw = semAcentos(g.escalao || (sub18 ? "Sub18 Feminino" : "Sénior Feminino")).toLowerCase();
+  g.escalao = escRaw.includes("sub18") ? (escRaw.includes("masc")?"Sub18 Masculino":"Sub18 Feminino") :
+    escRaw.includes("sub16") ? (escRaw.includes("masc")?"Sub16 Masculino":"Sub16 Feminino") :
+    escRaw.includes("masc") ? "Sénior Masculino" : "Sénior Feminino";
+  g.teamName = (g.teamName || store?.minhaEquipa || "A minha equipa").trim();
+  g.oppName = (g.oppName||"Adversário").trim();
+  g.competition = (g.competition || "Campeonato").trim();
+  const jm = String(g.jornada || ((g.name||"").match(/\bJ\d+\b/i)||[""])[0]).match(/\d+/);
+  g.jornada = jm ? "J"+String(+jm[0]).padStart(2,"0") : "";
+  g.fpaGame = g.fpaGame || "";
+  g.competitionId = (g.competition.match(/^PO\d+/)||[slugId(g.competition)])[0];
+  g.fpaProvaId = g.fpaProvaId||null;
+  const fpaNums = String(g.fpaGame).match(/\d+/g)||[];
+  g.fpaGameNumber = fpaNums[0] ? +fpaNums[0] : (g.fpaGameNumber||null);
+  g.fpaGameId = fpaNums[1] ? +fpaNums[1] : (g.fpaGameId||null);
+  g.teamId = slugId(g.teamName); g.oppTeamId = slugId(g.oppName);
+  if(!Array.isArray(g.deletedEventIds)) g.deletedEventIds=[];
+  return g;
+}
+function validateGame(g){
+  classifyGame(g); const issues=[];
+  if(!g.season || !g.escalao || !g.teamName || !g.competition) issues.push("classificação incompleta");
+  if(!g.jornada) issues.push("jornada em falta");
+  if(!g.fpaGameId) issues.push("ID FPA do jogo em falta");
+  [["MinhaEquipa",g.teamName],["Adversário",g.oppName]].forEach(([key,team])=>{
+    const roster=(g.rosters&&g.rosters[key])||[]; const nums=new Set(), cipas=new Set();
+    if(!roster.length) issues.push("plantel vazio: "+team);
+    roster.forEach(p=>{
+      if(nums.has(p[0])) issues.push("número duplicado "+p[0]+" em "+team); nums.add(p[0]);
+      if(!p[2]) issues.push("sem CIPA: "+team+" nº"+p[0]+" "+p[1]);
+      else { if(cipas.has(p[2])) issues.push("CIPA duplicado em "+team+" nº"+p[0]); cipas.add(p[2]); }
+    });
+  });
+  return [...new Set(issues)];
+}
+function newGame(name){
+  const now = new Date().toISOString();
+  const mine=(typeof store!=="undefined"&&store&&store.minhaEquipa)||"";
+  return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:name||"Jogo sem nome", date:now.slice(0,10), createdAt:now, updatedAt:now,
+    homeName:mine, oppName:"Adversário", season:seasonOf(now.slice(0,10)),
+    escalao:"Sénior Feminino", teamName:mine||"A minha equipa", competition:"Campeonato",
+    jornada:"", fpaGame:"", rosters:EMPTY_ROSTERS(),
+    events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
+    gr:null, grAdv:null, clockStart:null, clockElapsed:0, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
+}
+const _rawStore = localStorage.getItem("muse_andebol_v2");
+let store = null;
+try{ store = JSON.parse(_rawStore || "null"); }catch(e){ store = null; }
+if(store && Array.isArray(store.games) && store.appVersion !== APP_VERSION){
+  // Snapshot datado ANTES de qualquer migração de formato/versão.
+  // Nunca apaga snapshots anteriores: guarda também em lista (máx. 3).
+  try{
+    const snap={savedAt:new Date().toISOString(),fromVersion:store.appVersion||"anterior a v5.0.0",
+      toVersion:APP_VERSION,raw:_rawStore};
+    const list=JSON.parse(localStorage.getItem("muse_andebol_snapshots_migracao")||"[]");
+    if(!list.length || list[list.length-1].raw!==_rawStore){
+      list.push(snap);
+      localStorage.setItem("muse_andebol_snapshots_migracao",JSON.stringify(list.slice(-3)));
+    }
+    localStorage.setItem("muse_andebol_snapshot_antes_migracao",JSON.stringify(snap));
+  }catch(e){}
+}
+if(!store || !Array.isArray(store.games)){
+  store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:""};
+}
+store.appVersion = APP_VERSION;
+if(!store.deletedGames) store.deletedGames = {};
+if(store.pendingDriveSync===undefined) store.pendingDriveSync = true;
+if(!store.deviceId) store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+if(!store.atletas) store.atletas = {};
+store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; classifyGame(g); });
+let game = store.games.find(g => g.id===store.current) || store.games[0] || newGame("Sem jogo");
+let applyingRemote = false, localChangeCounter = 0;
+let pendingResult = null, wakeLock = null, wizard = null;
+// Migração de jogos guardados por versões anteriores
+if(game.defLus===undefined) game.defLus = "6-0";
+if(game.defAdv===undefined) game.defAdv = "6-0";
+if(game.courtFlip===undefined) game.courtFlip = game.part===2;
+const $ = id => document.getElementById(id);
+// Fase 3: IndexedDB como espelho durável (localStorage continua como cópia rápida/backup).
+let idbPromise=null;
+function idbOpen(){
+  if(!("indexedDB" in window))return Promise.resolve(null);
+  if(idbPromise)return idbPromise;
+  idbPromise=new Promise(resolve=>{
+    const req=indexedDB.open("handball_muse",1);
+    req.onupgradeneeded=()=>{req.result.createObjectStore("kv");};
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>resolve(null);
+  });
+  return idbPromise;
+}
+async function idbMirror(){
+  try{
+    const db=await idbOpen(); if(!db)return;
+    const tx=db.transaction("kv","readwrite");
+    tx.objectStore("kv").put(JSON.stringify(store),"store");
+  }catch(e){}
+}
+async function idbRestoreIfNeeded(){
+  try{
+    const db=await idbOpen(); if(!db)return;
+    const raw=await new Promise(resolve=>{
+      const req=db.transaction("kv").objectStore("kv").get("store");
+      req.onsuccess=()=>resolve(req.result||null); req.onerror=()=>resolve(null);
+    });
+    if(!raw)return;
+    const idbStore=JSON.parse(raw);
+    const localEvents=store.games.reduce((n,g)=>n+g.events.length,0);
+    const idbEvents=(idbStore.games||[]).reduce((n,g)=>n+(g.events||[]).length,0);
+    if(idbEvents>localEvents){
+      store=idbStore; store.games.forEach(normalizeGameKeys); game=store.games.find(g=>g.id===store.current)||store.games[0]||newGame("Sem jogo");
+      localStorage.setItem("muse_andebol_v2",JSON.stringify(store));
+      setupTabs(); render();
+    }
+  }catch(e){}
+}
+const save = () => {
+  if(!applyingRemote){
+    if(game) game.updatedAt = new Date().toISOString();
+    store.pendingDriveSync = true;
+    localChangeCounter++;
+  }
+  localStorage.setItem("muse_andebol_v2", JSON.stringify(store));
+  if(typeof idbMirror==="function")idbMirror();
+  const el=document.getElementById("savedAt");
+  if(el) el.textContent = "✓ guardado " + new Date().toLocaleTimeString("pt-PT");
+  if(!applyingRemote && typeof scheduleDriveSync === "function") scheduleDriveSync();
+};

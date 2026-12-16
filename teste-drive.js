@@ -1,6 +1,10 @@
 const fs = require("fs");
 const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
-const html = fs.readFileSync(process.env.HOME + "/workspace/handball_muse/app/index.html", "utf8");
+const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
+const html = fs.readFileSync(APP_DIR + "index.html", "utf8")
+  .replace(/<link rel="stylesheet"[^>]*>/, "")
+  .replace(/<script src="js\/([^"]+)"><\/script>/g,
+    (m, f) => "<script>" + fs.readFileSync(APP_DIR + "js/" + f, "utf8") + "</" + "script>");
 const errors = [], calls = [];
 const baseGame = (id, name, updatedAt, events = []) => ({
   id, name, date: "2026-12-14", createdAt: updatedAt, updatedAt,
