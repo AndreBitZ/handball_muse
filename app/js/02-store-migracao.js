@@ -89,7 +89,7 @@ if(store && Array.isArray(store.games) && store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!store || !Array.isArray(store.games)){
-  store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[]};
+  store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:true};
 }
 store.appVersion = APP_VERSION;
 if(!store.deletedGames) store.deletedGames = {};
@@ -99,6 +99,9 @@ if(!store.atletas) store.atletas = {};
 if(store.goalZoneEnabled===undefined) store.goalZoneEnabled=false;
 if(store.playEnabled===undefined) store.playEnabled=false;
 if(!Array.isArray(store.plays)) store.plays=[];
+if(!Array.isArray(store.treinos)) store.treinos=[];
+if(!store.deletedTreinos||typeof store.deletedTreinos!=="object") store.deletedTreinos={};
+if(store.voiceEnabled===undefined) store.voiceEnabled=true;
 store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; classifyGame(g); });
 let game = store.games.find(g => g.id===store.current) || store.games[0] || newGame("Sem jogo");
 let applyingRemote = false, localChangeCounter = 0;

@@ -175,7 +175,7 @@ function renderMaisTab(){
     <div class="maisGrid">
       <button class="maisBtn" data-mais-tab="jogadoras">Atletas<small>Jogadoras, comparação, guarda-redes e perfis</small></button>
       <button class="maisBtn" data-mais-tab="relatorios">Relatórios<small>Ficha de jogo, adversário e scouting pré-jogo</small></button>
-      <button class="maisBtn" data-mais-tab="treino">Treino / Foco<small>Foco da semana a partir do último jogo</small></button>
+      <button class="maisBtn" data-mais-tab="treino">Treino / Foco<small>Sessões, presença, carga e foco da semana</small></button>
       <button class="maisBtn" data-mais-tab="definicoes">Definições<small>Drive, backup, importação e diagnóstico</small></button>
     </div></section>`;
   document.querySelectorAll("[data-mais-tab]").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.maisTab));
@@ -188,9 +188,10 @@ function renderTreinoTab(){
     <p class="row"><button class="primary" id="treinoFocoBtn" style="flex:1;padding:16px">Gerar foco de treino do último jogo</button></p>`
     :'<p class="hint">Sem jogos terminados registados. Sincroniza com a Drive ou regista um jogo.</p>'}
     <p class="row"><button id="treinoRelatoriosBtn" style="flex:1;padding:14px">Abrir Relatórios e scouting</button></p>
-  </section>`;
+  </section><div id="trainingSessions"></div>`;
   const fb=$("treinoFocoBtn"); if(fb)fb.onclick=()=>treinoVisual();
   $("treinoRelatoriosBtn").onclick=()=>setTab("relatorios");
+  if(typeof renderTrainingSessions==="function")renderTrainingSessions();
 }
 function abrirRelatorios(gameId,teamName,escalao){
   fecharPerfil(); setTab("relatorios");

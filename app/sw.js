@@ -1,11 +1,11 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
 // HTML: rede primeiro, cache como recurso. Restantes ficheiros: cache primeiro.
-const CACHE = "muse-andebol-v5.5.0";
+const CACHE = "muse-andebol-v5.6.0";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./css/app.css",
   "./js/01-utils-xg.js", "./js/02-store-migracao.js", "./js/03-live-core.js",
   "./js/04-jogos-equipas-perfis.js", "./js/05-relatorios-fap.js", "./js/06-live-render.js", "./js/06b-live-leitura.js",
   "./js/07-export-drive-config.js", "./js/08-tabs-consulta.js", "./js/08b-consulta-abas.js", "./js/09-drive.js", "./js/09b-drive-merge-sync.js",
-  "./js/10-main-boot.js"];
+  "./js/11-etapa3-treino-voz.js", "./js/10-main-boot.js"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));

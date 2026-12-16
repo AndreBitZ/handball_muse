@@ -143,6 +143,8 @@ function renderSettingsTab(){
     <p class="hint">Jogadas editáveis (uma por linha, nomes teus):</p>
     <textarea id="playsList" rows="4" placeholder="Jogada 1&#10;Jogada 2">${(store.plays||[]).join("\n")}</textarea>
     <p class="row"><button id="playsSaveBtn">Guardar jogadas</button></p>
+    <p class="hint"><label><input type="checkbox" id="voiceEnabled" ${store.voiceEnabled!==false?"checked":""}>
+    Voz opcional no Ao vivo (pt-PT, só com confirmação visual; nunca substitui o toque). No iOS/Safari pode ficar indisponível.</label></p>
     <h3>Snapshot antes de migração</h3>
     <p class="hint" id="snapshotInfo"></p>
     <p class="row"><button id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
@@ -172,6 +174,8 @@ function renderSettingsTab(){
   if(gze)gze.onchange=()=>{store.goalZoneEnabled=!!gze.checked;save();render();};
   const ple=$("playEnabled");
   if(ple)ple.onchange=()=>{store.playEnabled=!!ple.checked;save();render();};
+  const ven=$("voiceEnabled");
+  if(ven)ven.onchange=()=>{store.voiceEnabled=!!ven.checked;save();if(typeof renderVoicePanel==="function")renderVoicePanel();};
   const psb=$("playsSaveBtn");
   if(psb)psb.onclick=()=>{store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);save();render();alert("Jogadas guardadas: "+store.plays.length);};
   renderDrive();

@@ -70,6 +70,20 @@ function mergeDriveDatabase(remote){
   });
   const currentId = games.some(g => g.id === store.current) ? store.current :
     (games.some(g => g.id === remote.current) ? remote.current : (games[0]?games[0].id:null));
+  const deletedTreinos=Object.assign({},store.deletedTreinos||{});
+  Object.entries(remote.deletedTreinos||{}).forEach(([id,when])=>{
+    if(!deletedTreinos[id]||when>deletedTreinos[id])deletedTreinos[id]=when;
+  });
+  const treinoById=new Map();
+  [...(store.treinos||[]),...(remote.treinos||[])].forEach(t=>{
+    if(!t||!t.id||!t.date||!t.escalao||!t.teamName)return;
+    const prev=treinoById.get(t.id);
+    if(!prev||String(t.updatedAt||"")>=String(prev.updatedAt||""))treinoById.set(t.id,t);
+  });
+  const treinos=[...treinoById.values()].filter(t=>{
+    const deletedAt=deletedTreinos[t.id];
+    return !deletedAt||String(t.updatedAt||"")>deletedAt;
+  }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const atletas=Object.assign({},store.atletas||{});
   Object.entries(remote.atletas||{}).forEach(([cipa,a])=>{
     if(!atletas[cipa] || (a.updatedAt||"")>=(atletas[cipa].updatedAt||"")) atletas[cipa]=a;
@@ -92,6 +106,9 @@ function mergeDriveDatabase(remote){
   if(remote.goalZoneEnabled!==undefined && !store.goalZoneEnabled) store.goalZoneEnabled=!!remote.goalZoneEnabled;
   if(remote.playEnabled!==undefined && !store.playEnabled) store.playEnabled=!!remote.playEnabled;
   if(Array.isArray(remote.plays) && remote.plays.length && !(store.plays||[]).length) store.plays=remote.plays;
+  if(remote.voiceEnabled!==undefined && store.voiceEnabled===undefined) store.voiceEnabled=!!remote.voiceEnabled;
+  store.treinos=treinos;
+  store.deletedTreinos=deletedTreinos;
   store.games = games;
   store.deletedGames = deleted;
   store.current = currentId;
@@ -115,6 +132,10 @@ function validateDatabaseObject(db,label){
   });
   if(db.atletas && (typeof db.atletas!=="object" || Array.isArray(db.atletas)))
     throw new Error("Integridade: atletas inválidos em "+label+". Nada foi gravado.");
+  if(db.treinos!==undefined && !Array.isArray(db.treinos))
+    throw new Error("Integridade: treinos inválidos em "+label+". Nada foi gravado.");
+  (db.treinos||[]).forEach(t=>{ if(!t||!t.id||!t.date||!t.escalao||!t.teamName||!Array.isArray(t.presencas))
+    throw new Error("Integridade: sessão de treino inválida em "+label+". Nada foi gravado."); });
   return true;
 }
 async function verifyDatabaseChecksum(db,label){
@@ -122,6 +143,9 @@ async function verifyDatabaseChecksum(db,label){
   if(!db.checksum) return true; // bases antigas sem checksum continuam legíveis
   const core={revision:db.revision,current:db.current,atletas:db.atletas||{},
     games:db.games,deletedGames:db.deletedGames||{}};
+  if(db.treinos!==undefined||db.deletedTreinos!==undefined){
+    core.treinos=db.treinos||[];core.deletedTreinos=db.deletedTreinos||{};
+  }
   const calc=await sha256Hex(JSON.stringify(core));
   if(calc && calc!==db.checksum)
     throw new Error("Integridade: checksum não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
@@ -151,7 +175,8 @@ async function driveDatabasePayload(revision){
   });
   const validacao={};
   store.games.forEach(g=>{ const issues=validateGame(g); if(issues.length) validacao[g.id]=issues; });
-  const core={revision,current:store.current,atletas,games:store.games,deletedGames:store.deletedGames||{}};
+  const core={revision,current:store.current,atletas,games:store.games,deletedGames:store.deletedGames||{},
+    treinos:store.treinos||[],deletedTreinos:store.deletedTreinos||{}};
   const checksum=await sha256Hex(JSON.stringify(core));
   return JSON.stringify({
     schema: "handball_muse_database",
@@ -171,7 +196,8 @@ async function driveDatabasePayload(revision){
          equipas:store.fap.equipas||{},atletas:store.fap.atletas||{}}
       : store.fap) : null,
     fastModeDefault: !!store.fastModeDefault, goalZoneEnabled: !!store.goalZoneEnabled,
-    playEnabled: !!store.playEnabled, plays: store.plays||[],
+    playEnabled: !!store.playEnabled, plays: store.plays||[], voiceEnabled: store.voiceEnabled!==false,
+    treinos: store.treinos||[], deletedTreinos: store.deletedTreinos||{},
     games: store.games,
     deletedGames: store.deletedGames || {}
   }, null, 2);

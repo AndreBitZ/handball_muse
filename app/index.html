@@ -92,6 +92,18 @@
     <p><button id="seteGuiado" class="primary" style="width:100%;padding:16px">7m + exclusão (guiado, 3 linhas)</button></p>
     <p class="hint" id="wizardHint"></p>
     <p class="hint" id="flowHint">Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa.</p>
+    <div id="voicePanel" style="border:2px dashed var(--border);border-radius:14px;padding:12px;margin-top:12px">
+      <p class="row"><button id="voiceBtn" style="flex:1;padding:16px;font-weight:900">🎙 Dizer evento (opcional)</button></p>
+      <p class="hint" id="voiceStatus">Voz alternativa em pt-PT. Nunca substitui o toque e nunca grava sem confirmação visual. Ex.: “onze golo penetração centro”.</p>
+      <div class="row"><input id="voiceTextInput" placeholder="Ou escreve o comando para interpretar" style="flex:2;font-size:16px;padding:12px">
+      <button id="voiceTextBtn" style="flex:1">Interpretar</button></div>
+      <div id="voicePreview" hidden style="margin-top:10px">
+        <p id="voiceTranscript" style="font-weight:800"></p>
+        <p id="voiceParsed" style="white-space:pre-line"></p>
+        <p class="row"><button class="primary" id="voiceConfirmBtn" style="flex:1;padding:16px">Confirmar e gravar evento</button>
+        <button id="voiceCancelBtn" style="flex:1;padding:16px">Cancelar</button></p>
+      </div>
+    </div>
   </section>
 
   <section class="card" id="courtCard">
@@ -210,7 +222,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v5.5.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v5.6.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script src="js/01-utils-xg.js"></script>
 <script src="js/02-store-migracao.js"></script>
@@ -224,6 +236,7 @@
 <script src="js/08b-consulta-abas.js"></script>
 <script src="js/09-drive.js"></script>
 <script src="js/09b-drive-merge-sync.js"></script>
+<script src="js/11-etapa3-treino-voz.js"></script>
 <script src="js/10-main-boot.js"></script>
 </body>
 </html>

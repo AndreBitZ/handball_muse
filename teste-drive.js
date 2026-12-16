@@ -27,6 +27,14 @@ const remoteDb = {
   updatedAt: "2026-12-14T12:00:00.000Z", deviceId: "outro", current: "remote1",
   games: [remoteLocalNewer, remoteGame, deletedGame],
   deletedGames: { deleted1: "2026-12-14T12:30:00.000Z" },
+  treinos: [
+    {id:"treino-remoto",date:"2026-12-15",season:"2026-27",escalao:"Sub18 Feminino",teamName:"Equipa A",
+     focus:"Transicao",durationMin:75,createdAt:"2026-12-15T18:00:00.000Z",updatedAt:"2026-12-15T19:00:00.000Z",
+     presencas:[{cipa:"999999",numero:11,nome:"Jogadora Um",presente:true,carga:6,duracaoMin:70,cargaTotal:420}]},
+    {id:"treino-apagado",date:"2026-12-14",season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
+     focus:"Defesa",durationMin:60,createdAt:"2026-12-14T18:00:00.000Z",updatedAt:"2026-12-14T19:00:00.000Z",presencas:[]}
+  ],
+  deletedTreinos: {},
   fap: { escaloes: { senior: { equipas: [{nome:"Equipa A"}], jogos: [], classificacao: [] } } },
   atletas: { "999999": { cipa:"999999", nomeCompleto:"Jogadora Um Teste", nomeCurto:"Jogadora Um",
     dataNascimento:"2001-01-29", updatedAt:"2026-12-14T12:00:00.000Z",
@@ -44,6 +52,10 @@ const dom = new JSDOM(html, {
     window.addEventListener("error", e => errors.push(e.message));
     window.localStorage.setItem("muse_andebol_v2", JSON.stringify({
       games: [localGame, deletedGame], current: "local1",
+      treinos: [{id:"treino-local",date:"2026-12-13",season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
+        focus:"Finalizacao",durationMin:80,createdAt:"2026-12-13T18:00:00.000Z",updatedAt:"2026-12-13T19:00:00.000Z",
+        presencas:[{cipa:"999999",numero:11,nome:"Jogadora Um",presente:true,carga:7,duracaoMin:70,cargaTotal:490}]}],
+      deletedTreinos: {"treino-apagado":"2026-12-15T20:00:00.000Z"},
       deletedGames: {}, pendingDriveSync: true, deviceId: "teste"
     }));
     window.localStorage.setItem("muse_andebol_drive_v1", JSON.stringify({
@@ -112,6 +124,9 @@ w.fetch = async (url, options = {}) => {
     ["sync leve: FAP separado gravado antes da base central", (()=>{const fi=calls.findIndex(c=>c.body.includes("handball_muse_fap.json"));const di=calls.findIndex(c=>c.url.includes("/upload/drive/v3/files/db1"));return fi>=0&&di>fi;})()],
     ["sync leve: base central sem escaloes pesados, com referencia FAP", !!dbUpload && dbUpload.body.includes('"ref": "handball_muse_fap.json"') && !dbUpload.body.includes('"senior"')],
     ["aparelho novo: merge com referencia resolvida preserva FAP", !!(saved.fap&&saved.fap.escaloes)],
+    ["treinos fundem local e remoto sem misturar escaloes", saved.treinos.some(t=>t.id==="treino-local"&&t.escalao==="Sénior Feminino") && saved.treinos.some(t=>t.id==="treino-remoto"&&t.escalao==="Sub18 Feminino")],
+    ["treino apagado nao regressa no merge", !saved.treinos.some(t=>t.id==="treino-apagado") && !!saved.deletedTreinos["treino-apagado"]],
+    ["payload Drive inclui treinos e carga", !!dbUpload && dbUpload.body.includes('"treinos"') && dbUpload.body.includes('"cargaTotal": 490')],
     ["interface explicita de modulos", !!(w.HandballModules&&w.HandballModules["09b-drive-merge-sync"].includes("syncDriveDatabase"))]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));

@@ -23,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.5.0", d.body.textContent.includes("v5.5.0"));
+  check("rodapé v5.6.0", d.body.textContent.includes("v5.6.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -138,7 +138,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.5.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.6.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -240,6 +240,30 @@ try {
   click(d.querySelector('[data-goal-zone="Alto Esq"]'));
   const evExtra=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).find(e=>e.zonaBaliza==="Alto Esq");
   check("evento guarda zona baliza e jogada", !!evExtra && evExtra.jogada==="Jogada Um" && evExtra.resultado==="Golo");
+  check("voz indisponivel tem fallback claro sem substituir toque",
+    d.getElementById("voiceBtn").disabled &&
+    d.getElementById("voiceStatus").textContent.includes("iOS/Safari") &&
+    d.getElementById("voiceStatus").textContent.includes("toque continua completo"));
+  const voiceCmd=w.parseVoiceCommand("onze golo penetração centro");
+  check("voz interpreta numero resultado tipo e zona",
+    voiceCmd.valid && voiceCmd.numero===11 && voiceCmd.resultado==="Golo" &&
+    voiceCmd.tipo==="Penetração" && voiceCmd.zona==="Centro");
+  const eventsBeforeVoice=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).length;
+  d.getElementById("goalZoneEnabled").checked=false;
+  d.getElementById("goalZoneEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
+  w.showVoicePreview("onze defesa penetração centro");
+  check("voz mostra transcricao e nao grava antes de confirmar",
+    d.getElementById("voiceTranscript").textContent.includes("onze defesa") &&
+    d.getElementById("voiceParsed").textContent.includes("Confirma visualmente") &&
+    JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).length===eventsBeforeVoice);
+  click(d.getElementById("voiceConfirmBtn"));
+  check("voz so grava apos confirmacao visual",
+    JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).length===eventsBeforeVoice+1);
+  const badVoice=w.showVoicePreview("noventa e nove golo");
+  check("voz incompleta nao pode confirmar",
+    !badVoice.valid && d.getElementById("voiceConfirmBtn").disabled &&
+    d.getElementById("voiceParsed").textContent.includes("Não gravei nada"));
+  click(d.getElementById("voiceCancelBtn"));
 
   check("video YouTube abre no segundo do evento com desfasamento",
     w.videoUrlAt({videoUrl:"https://www.youtube.com/watch?v=abc123",videoOffsetSeconds:750},{t:60},5).includes("t=805"));
@@ -279,6 +303,29 @@ try {
     d.getElementById("clipList").innerHTML.includes("t="));
   w.fecharPerfil();
   click(d.getElementById("endBtn"));
+  click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="treino"]'));
+  check("treino tem sessao presenca carga e historico separados por escalao",
+    d.getElementById("panel-treino").textContent.includes("Sessões de treino e carga") &&
+    d.getElementById("panel-treino").textContent.includes("Sénior e Sub18 sempre separados"));
+  d.getElementById("trainingTeam").value="Equipa A";
+  d.getElementById("trainingTeam").dispatchEvent(new w.Event("change",{bubbles:true}));
+  d.getElementById("trainingFocus").value="Defesa e transicao";
+  d.getElementById("trainingDuration").value="80";
+  const rpeInput=d.querySelector('[data-training-rpe="Jogadora Um"]');
+  const minInput=d.querySelector('[data-training-min="Jogadora Um"]');
+  check("treino lista atletas da equipa sem dados embutidos", !!rpeInput && !!minInput);
+  rpeInput.value="7"; minInput.value="70";
+  rpeInput.dispatchEvent(new w.Event("change",{bubbles:true}));
+  click(d.getElementById("trainingSaveBtn"));
+  const savedTraining=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).treinos[0];
+  check("sessao treino guarda presenca RPE minutos e carga total",
+    savedTraining.escalao==="Sénior Feminino" && savedTraining.teamName==="Equipa A" &&
+    savedTraining.presencas.some(x=>x.nome==="Jogadora Um"&&x.presente&&x.carga===7&&x.duracaoMin===70&&x.cargaTotal===490) &&
+    d.getElementById("panel-treino").textContent.includes("carga total acumulada 1240"));
+  check("historico carga atleta por escalao sem misturar Sub18",
+    w.trainingStatsForAthlete("","Jogadora Um","Sénior Feminino").load===490 &&
+    w.trainingStatsForAthlete("","Jogadora Um","Sub18 Feminino").total===0 &&
+    w.trainingHistoryHtml("","Jogadora Um","Sénior Feminino").includes("Minutos de carga"));
   check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
   check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse"));
   d.getElementById("driveClientId").value = "123456789-abc123.apps.googleusercontent.com";

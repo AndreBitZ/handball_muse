@@ -12,6 +12,7 @@ window.HandballModules=Object.freeze({
   "08b-consulta-abas":["renderGamesTab","renderTeamsTab","setTab"],
   "09-drive":["driveFetch","findDriveFile","uploadDriveFile","ensureDrivePath"],
   "09b-drive-merge-sync":["mergeDriveDatabase","driveDatabasePayload","syncDriveDatabase"],
+  "11-etapa3-treino-voz":["saveTrainingSession","trainingStatsForAthlete","parseVoiceCommand","confirmVoicePreview"],
   "10-main-boot":["render"]
 });
 // handball_muse modulo 10-main-boot.js - Arranque: relogio visual, service worker e armazenamento persistente.
