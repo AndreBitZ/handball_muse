@@ -1,26 +1,8 @@
 const fs = require("fs");
 const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
 const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
-// Fase 2: JSDOM nao executa ES modules/imports. O harness inline o nucleo
-// ES transformado (exports/imports removidos, contratos/posses em IIFE para
-// espelhar o ambito de modulo) e depois os classicos na ordem de main.mjs.
-// Os exports reais sao provados separadamente em teste-core.mjs (Node).
-function inlineCore(){
-  const read=f=>fs.readFileSync(APP_DIR+"js/"+f,"utf8");
-  const strip=s=>s.replace(/^import[^;]+;\s*$/gm,"").replace(/^export\s+/gm,"");
-  const main=read("main.mjs");
-  const classic=[...main.matchAll(/"([0-9][^"]+\.js)"/g)].map(m=>m[1]);
-  const parts=[
-    "(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\n})();",
-    strip(read("01-utils-xg.mjs")),
-    "(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\n})();",
-    ...classic.map(read)
-  ];
-  return parts.map(c=>"<script>"+c+"</"+"script>").join("\n");
-}
-const html = fs.readFileSync(APP_DIR + "index.html", "utf8")
-  .replace(/<link rel="stylesheet"[^>]*>/, "")
-  .replace(/<script type="module" src="js\/main\.mjs"><\/script>/, inlineCore);
+const { appHtml } = require("./teste-harness.js");
+const html = appHtml();
 const errors = [], calls = [];
 const baseGame = (id, name, updatedAt, events = []) => ({
   id, name, date: "2026-12-14", createdAt: updatedAt, updatedAt,
@@ -135,7 +117,7 @@ w.fetch = async (url, options = {}) => {
     ["payload sem data de nascimento completa", !!dbUpload && !dbUpload.body.includes("dataNascimento") && dbUpload.body.includes("anoNascimento")],
     ["FAP remoto preservado no merge (aparelho sem FAP não apaga)", !!(saved.fap && saved.fap.escaloes && saved.fap.escaloes.senior)],
     ["payload com checksum de integridade", !!dbUpload && dbUpload.body.includes('"checksum"')],
-    ["integridade rejeita jogo duplicado", (()=>{try{w.validateDatabaseObject({schema:"handball_muse_database",games:[{id:"x",events:[]},{id:"x",events:[]}]} ,"teste");return false;}catch(e){return true;}})()],
+    ["integridade rejeita jogo duplicado", (()=>{try{w.__ctx.validateDatabaseObject({schema:"handball_muse_database",games:[{id:"x",events:[]},{id:"x",events:[]}]} ,"teste");return false;}catch(e){return true;}})()],
     ["índice de adversários na base", !!dbUpload && dbUpload.body.includes("adversarios") && dbUpload.body.includes("caminhoCanonico")],
     ["sync leve: FAP separado gravado antes da base central", (()=>{const fi=calls.findIndex(c=>c.body.includes("handball_muse_fap.json"));const di=calls.findIndex(c=>c.url.includes("/upload/drive/v3/files/db1"));return fi>=0&&di>fi;})()],
     ["sync leve: base central sem escaloes pesados, com referencia FAP", !!dbUpload && dbUpload.body.includes('"ref": "handball_muse_fap.json"') && !dbUpload.body.includes('"senior"')],
@@ -143,7 +125,7 @@ w.fetch = async (url, options = {}) => {
     ["treinos fundem local e remoto sem misturar escaloes", saved.treinos.some(t=>t.id==="treino-local"&&t.escalao==="Sénior Feminino") && saved.treinos.some(t=>t.id==="treino-remoto"&&t.escalao==="Sub18 Feminino")],
     ["treino apagado nao regressa no merge", !saved.treinos.some(t=>t.id==="treino-apagado") && !!saved.deletedTreinos["treino-apagado"]],
     ["payload Drive inclui treinos e carga", !!dbUpload && dbUpload.body.includes('"treinos"') && dbUpload.body.includes('"cargaTotal": 490')],
-    ["interface explicita de modulos", !!(w.HandballModules&&w.HandballModules["09b-drive-merge-sync"].includes("syncDriveDatabase"))]
+    ["interface explicita de modulos", !!(w.HandballModules&&w.HandballModules["09b-drive-merge-sync.mjs"].includes("syncDriveDatabase"))]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   await new Promise(r => setTimeout(r, 200));

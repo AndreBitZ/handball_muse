@@ -89,3 +89,38 @@ Service worker guarda `.mjs` e clássicos na mesma cache versionada;
 HTML/JS/MJS/CSS rede-primeiro com cache offline. Testes: `teste-core.mjs`
 prova exports reais em Node; `teste-app.js`/`teste-drive.js` inline o núcleo
 transformado porque JSDOM não executa ES modules.
+
+## v6.0.0 — fase 2 completa: todos ES modules
+
+Todos os scripts clássicos foram convertidos, módulo a módulo: consulta/
+jogos/equipas/perfis, Drive/sincronização, relatórios/FAP/scouting,
+treino, voz e registo ao vivo (por último). Não resta nenhum `.js`
+clássico em `app/js/`; são 19 ficheiros `.mjs`.
+
+- `contexto.mjs` é a interface explícita partilhada: `ctx` guarda o estado
+  mutável (store, game, driveConfig, …), `registerModule(nome, api)`
+  regista os exports de cada módulo em `ctx.modules` (diagnóstico
+  `HandballModules`) e `callModule(nome, …)` resolve dependências entre
+  módulos pelo registo. Cada módulo declara as dependências no topo,
+  importa o núcleo (`00-contratos-dados.mjs`, `01-utils-xg.mjs`,
+  `12-etapa4-posses.mjs`) com imports explícitos e exporta a sua API.
+  Sem globais partilhados entre módulos.
+- Ponte global mínima e documentada, só em `main.mjs`, para os `onclick`
+  inline do HTML gerado: `abrirJogo`, `abrirPerfilJogadora`,
+  `abrirPerfilEquipa`, `fecharPerfil`, `filterValues` e o diagnóstico
+  `HandballModules`. Nada mais é exposto em `window`.
+- Lazy: `05-relatorios-fap.mjs` (relatórios/FAP/scouting) e
+  `11-etapa3-treino.mjs` (treino) só executam quando abertos
+  (Equipas/Relatórios/Treino, relatório ou perfil), via `ensureLazy` em
+  `contexto.mjs`. Voz (`11b-etapa3-voz.mjs`) fica eager porque o registo
+  ao vivo a usa. Limite frio: o service worker pré-guarda os ficheiros
+  lazy na cache versionada para offline — a execução é lazy, o download
+  na instalação do service worker não é.
+- Comportamento, dados, sincronização, navegação, bloqueio ao vivo,
+  mapas das duas equipas, posses, treino, voz e vídeo pós-jogo
+  preservados. App publicada continua vazia de dados de equipas.
+- Testes: `teste-core.mjs` 18/18 (inclui carregamento lazy real em Node,
+  ponte mínima exacta e ausência de clássicos), `teste-app.js` 76/76,
+  `teste-drive.js` 31/31, 0 falhas. JSDOM não executa ES modules, por
+  isso `teste-harness.js` inline os módulos em IIFE espelhando o âmbito
+  de módulo. Publicação verificada não é prova no aparelho do André.

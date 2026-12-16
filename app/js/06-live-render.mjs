@@ -1,0 +1,144 @@
+// handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
+// Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
+import { ctx, registerModule, callModule } from "./contexto.mjs";
+import { RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf } from "./01-utils-xg.mjs";
+// Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
+const $ = (...args) => callModule("$", ...args);
+const addEvent = (...args) => callModule("addEvent", ...args);
+const autoSituacao = (...args) => callModule("autoSituacao", ...args);
+const fotoHtml = (...args) => callModule("fotoHtml", ...args);
+const homeLabel = (...args) => callModule("homeLabel", ...args);
+const nomeCurto = (...args) => callModule("nomeCurto", ...args);
+const oppLabel = (...args) => callModule("oppLabel", ...args);
+const save = (...args) => callModule("save", ...args);
+// handball_muse modulo 06-live-render.js - Jogadoras, resultados, mapa e sistemas do Ao vivo.
+// Script classico: partilha globais, ordem de carregamento deterministica em index.html.
+function renderPlayers(){
+  $("teamLus").textContent=(ctx.game.homeName&&ctx.game.homeName!=="MinhaEquipa")?ctx.game.homeName:(ctx.game.teamName||ctx.store.minhaEquipa||"A minha equipa");
+  $("teamAdv").textContent=ctx.game.oppName||"Adversário";
+  autoSituacao();
+  $("teamLus").className = "teamBtn" + (ctx.game.team==="MinhaEquipa"?" sel-lus":"");
+  $("teamAdv").className = "teamBtn" + (ctx.game.team==="Adversário"?" sel-adv":"");
+  $("teamAdv").textContent = oppLabel();
+  $("teamLus").textContent = homeLabel();
+  $("grHomeLabel").textContent = "GR "+homeLabel()+" em campo:";
+  $("players").innerHTML = ctx.game.rosters[ctx.game.team].map(p =>
+    `<button class="player ${ctx.game.player&&ctx.game.player[0]===p[0]?"sel":""}" data-n="${p[0]}">${fotoHtml(p[2],p[1])}<b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
+  document.querySelectorAll(".player").forEach(b => b.onclick = () => {
+    ctx.game.player = ctx.game.rosters[ctx.game.team].find(p => p[0]==b.dataset.n); save(); renderPlayers(); });
+  $("situacao").innerHTML = SITUACOES.map(s =>
+    `<button class="sit ${ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("");
+  document.querySelectorAll(".sit").forEach(b => b.onclick = () => {
+    ctx.game.situacao=b.dataset.s; ctx.game.situacaoManual=true; save(); renderPlayers(); });
+  $("grBtn").textContent = ctx.game.gr || "— escolher —";
+  $("grAdvBtn").textContent = ctx.game.grAdv || "— escolher —";
+  if(!ctx.game.onCourt)ctx.game.onCourt=[]; if(!ctx.game.minutesByCipa)ctx.game.minutesByCipa={};
+  $("onCourt").innerHTML=ctx.game.rosters.MinhaEquipa.map(pl=>{
+    const key=pl[2]||pl[1];const on=ctx.game.onCourt.includes(key);
+    const mins=Math.floor((ctx.game.minutesByCipa[key]||0)/60);
+    return `<button class="player ${on?"sel":""}" data-court="${key}"><b>${pl[0]}</b><span>${nomeCurto(pl[1])}</span><small>${on?"EM CAMPO":"banco"} · ${mins}'</small></button>`;}).join("");
+  document.querySelectorAll("[data-court]").forEach(b=>b.onclick=()=>{
+    const key=b.dataset.court;
+    ctx.game.onCourt=ctx.game.onCourt.includes(key)?ctx.game.onCourt.filter(x=>x!==key):[...ctx.game.onCourt,key];
+    save();renderPlayers();});
+  $("fastModeBtn").textContent="Modo registo rápido: "+(ctx.game.fastMode?"LIGADO (sem minutos/defesa individual)":"desligado");
+  $("fastModeBtn").onclick=()=>{ctx.game.fastMode=!ctx.game.fastMode;save();renderPlayers();renderResults();};
+  $("onCourt").style.display=ctx.game.fastMode?"none":"";
+  $("minutesHint").textContent=ctx.game.onCourt.length+" em campo ("+homeLabel()+"). Minutos por atleta no perfil e no jogo.";
+  renderPlayPicker();
+  $("selPlayer").textContent = ctx.game.player
+    ? "· " + (ctx.game.team==="MinhaEquipa"?homeLabel():oppLabel()) + " nº" + ctx.game.player[0] + " " + nomeCurto(ctx.game.player[1])
+    : "· escolhe a jogadora";
+}
+function renderSystems(){
+  const row = (elId, label, current, set) => {
+    $(elId).innerHTML = `<span class="hint" style="align-self:center;min-width:110px">${label}</span>` +
+      SISTEMAS.map(sy=>`<button class="sit ${current===sy?"sel":""}" data-sy="${sy}">${sy}</button>`).join("");
+    $(elId).querySelectorAll(".sit").forEach(b=>b.onclick=()=>{ set(b.dataset.sy); save(); renderSystems(); });
+  };
+  row("defLusRow","Defesa "+homeLabel(),ctx.game.defLus,v=>ctx.game.defLus=v);
+  row("defAdvRow","Defesa "+oppLabel(),ctx.game.defAdv,v=>ctx.game.defAdv=v);
+}
+function renderPlayPicker(){
+  const el=$("playPicker"); if(!el)return;
+  if(!ctx.store.playEnabled){el.innerHTML="";return;}
+  const plays=(ctx.store.plays||[]).filter(Boolean);
+  el.innerHTML=`<p class="hint" style="margin:12px 0 4px">Jogada ofensiva (opcional, fica registada nos eventos até mudares)</p>
+    <div class="row"><button class="sit ${!ctx.game.currentPlay?"sel":""}" data-play="">Sem jogada</button>
+    ${plays.map(pl=>`<button class="sit ${ctx.game.currentPlay===pl?"sel":""}" data-play="${pl}">${pl}</button>`).join("")}</div>
+    ${plays.length?"":'<p class="hint">Sem jogadas definidas. Edita a lista em Mais → Definições.</p>'}`;
+  el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{ctx.game.currentPlay=b.dataset.play||null;save();renderPlayPicker();});
+}
+const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
+function finishShot(tipo,zona){
+  if(ctx.store.goalZoneEnabled && ["Golo","Defesa"].includes(ctx.pendingResult)){
+    ctx.pendingShot={tipo,zona};
+    $("goalZonePicker").innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>Zona da baliza (opcional)</b> — onde entrou / foi defendida. Podes saltar.</p>
+      <div class="goalGrid">${GOAL_ZONES.map(z=>`<button data-goal-zone="${z}">${z}</button>`).join("")}</div>
+      <p><button id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
+    $("goalZonePicker").scrollIntoView({behavior:"smooth",block:"center"});
+    $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>b.onclick=()=>{
+      const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,{zonaBaliza:b.dataset.goalZone});});
+    $("goalZoneSkip").onclick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona);};
+    return;
+  }
+  addEvent(tipo,zona);
+}
+function renderResults(){
+  const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
+    ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(r) ? "perda" :
+    ["Exclusão 2'","Desqualificação","Time-out"].includes(r) ? "raro" : "";
+  $("results").innerHTML = RESULTS.filter(r=>!(ctx.game.fastMode&&(r==="Bloco"||r==="Roubo Feito"))).map(r =>
+    `<button class="res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}">${r}</button>`).join("");
+  document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
+    ctx.pendingResult = b.dataset.r;
+    if(SHOT_RESULTS.includes(ctx.pendingResult)){ renderResults();
+      $("flowHint").innerHTML = '<span class="warn">Agora toca no mapa onde foi o remate.</span>';
+      $("courtCard").scrollIntoView({behavior:"smooth",block:"center"});
+    } else addEvent(null,null);
+  });
+}
+function renderCourt(){
+  const flipZona = z => !ctx.game.courtFlip ? z : z==="Esq" ? "Dir" : z==="Dir" ? "Esq" : z;
+  $("flipHint").textContent = ctx.game.courtFlip
+    ? "Campo virado (2.ª parte): esquerda e direita do ecrã estão trocadas, o registo fica correcto."
+    : "Campo na orientação da 1.ª parte. Ao intervalo vira sozinho.";
+  $("court").innerHTML = `<rect x="255" y="372" width="90" height="8" fill="var(--adv)"></rect>` + ZONES.map(z => {
+    const zona = flipZona(z[2]);
+    const label = z[0].replace(/ (Esq|Centro|Dir)$/, " " + zona);
+    return `<rect class="zone" x="${z[3]}" y="${z[4]}" width="${z[5]}" height="${z[6]}" rx="10" data-tipo="${z[1]}" data-zona="${zona}"></rect>
+     <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}">${label}</text>`; }).join("");
+  document.querySelectorAll(".zone").forEach(r => r.onclick = () => {
+    if(!ctx.pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
+    finishShot(r.dataset.tipo, r.dataset.zona); });
+  $("specialShots").innerHTML = SPECIAL.map(s => `<button class="res" data-tipo="${s}">${s}</button>`).join("");
+  document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {
+    if(!ctx.pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
+    finishShot(b.dataset.tipo, null); });
+}
+function teamStats(team){
+  const evs = ctx.game.events.filter(e => e.equipa===team);
+  const shots = evs.filter(e => SHOT_RESULTS.includes(e.resultado));
+  const goals = evs.filter(e => e.resultado==="Golo").length;
+  const xg = shots.reduce((a,e)=>a+(xgOf(e)||0),0);
+  const perdas = evs.filter(e => ["Perda Bola","Falha Técnica"].includes(e.resultado)).length;
+  const roubos = evs.filter(e => e.resultado==="Roubo Sofrido").length;
+  const faltas = evs.filter(e => e.resultado==="Falta Sofrida").length;
+  const seteTent = shots.filter(e=>e.tipo==="7m").length;
+  const seteGolos = shots.filter(e=>e.tipo==="7m"&&e.resultado==="Golo").length;
+  const paceSimples = shots.length + evs.filter(e =>
+    ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado)).length;
+  const paceCompleto = evs.filter(e =>
+    !["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado)).length;
+  return {goals, shots:shots.length, efic:shots.length?Math.round(100*goals/shots.length)+"%":"—",
+          xg:+xg.toFixed(2), perdas, roubos, faltas, sete:seteTent+" / "+seteGolos,
+          paceSimples, paceCompleto, paragens:paceCompleto-paceSimples};
+}
+function confrontoTable(rows, L, A){
+  return `<table><tr><th></th><th>${homeLabel()}</th><th>${oppLabel()}</th><th>Diferença</th></tr>` +
+    rows.map(([label,k]) => {
+      const d = (typeof L[k]==="number" && typeof A[k]==="number") ? +(L[k]-A[k]).toFixed(2) : "—";
+      return `<tr><td>${label}</td><td>${L[k]}</td><td>${A[k]}</td><td>${d}</td></tr>`; }).join("") + "</table>";
+}
+export const api = registerModule("06-live-render.mjs", { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderCourt, teamStats, confrontoTable });
+export { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderCourt, teamStats, confrontoTable };

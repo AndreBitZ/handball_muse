@@ -219,8 +219,3 @@ export const HandballPossessions=Object.freeze({
     html:possessionHtml,
     coverageText:coverageText
   });
-globalThis.HandballPossessions=HandballPossessions;
-// Compatibilidade explicita com os ecras existentes.
-globalThis.possessionStats=HandballPossessions.stats;
-globalThis.possessionText=HandballPossessions.text;
-globalThis.possessionHtml=HandballPossessions.html;

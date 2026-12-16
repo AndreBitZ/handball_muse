@@ -1,26 +1,8 @@
 const fs = require("fs");
 const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
 const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
-// Fase 2: JSDOM nao executa ES modules/imports. O harness inline o nucleo
-// ES transformado (exports/imports removidos, contratos/posses em IIFE para
-// espelhar o ambito de modulo) e depois os classicos na ordem de main.mjs.
-// Os exports reais sao provados separadamente em teste-core.mjs (Node).
-function inlineCore(){
-  const read=f=>fs.readFileSync(APP_DIR+"js/"+f,"utf8");
-  const strip=s=>s.replace(/^import[^;]+;\s*$/gm,"").replace(/^export\s+/gm,"");
-  const main=read("main.mjs");
-  const classic=[...main.matchAll(/"([0-9][^"]+\.js)"/g)].map(m=>m[1]);
-  const parts=[
-    "(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\n})();",
-    strip(read("01-utils-xg.mjs")),
-    "(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\n})();",
-    ...classic.map(read)
-  ];
-  return parts.map(c=>"<script>"+c+"</"+"script>").join("\n");
-}
-const html = fs.readFileSync(APP_DIR + "index.html", "utf8")
-  .replace(/<link rel="stylesheet"[^>]*>/, "")
-  .replace(/<script type="module" src="js\/main\.mjs"><\/script>/, inlineCore);
+const { appHtml } = require("./teste-harness.js");
+const html = appHtml();
 const errors = [];
 const dom = new JSDOM(html, {
   url: "https://andrebitz.github.io/handball_muse/app/index.html",
@@ -39,7 +21,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.9.0", d.body.textContent.includes("v5.9.0"));
+  check("rodapé v6.0.0", d.body.textContent.includes("v6.0.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -154,7 +136,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.9.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v6.0.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -216,20 +198,20 @@ try {
         atletas:{},equipas:[],fap:null,minhaEquipa:"",deletedGames:{}}));
     }});
   globalThis.__w3alerts=dom4.window.__alerts;
-  dom4.window.syncDriveDatabase(true);
+  dom4.window.__ctx.syncDriveDatabase(true);
   click3([...d3.querySelectorAll("[data-delete-empty-game]")].find(b=>b.dataset.deleteEmptyGame==="casca2"));
   saved3=JSON.parse(w3.localStorage.getItem("muse_andebol_v2"));
   check("segunda casca apagada e aviso desaparece",
     !saved3.games.some(g=>g.id==="casca2") && !!saved3.deletedGames.casca2 &&
     d3.getElementById("emptyGamesWarning").textContent.trim()==="");
   check("posses estimadas com duração média de ataque",
-    w.possessionText({teamName:"Equipa A",oppName:"Equipa B",events:[
+    w.__ctx.possessionText({teamName:"Equipa A",oppName:"Equipa B",events:[
       {t:0,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro"},
       {t:30,parte:1,equipa:"Adversário",resultado:"Time-out"},
       {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"},
       {t:70,parte:1,equipa:"MinhaEquipa",resultado:"Defesa",tipo:"9m",zona:"Centro"}]})
       .includes("ataque médio 20s"));
-  const linked=w.HandballPossessions.stats({teamName:"Equipa A",oppName:"Equipa B",events:[
+  const linked=w.__ctx.HandballPossessions.stats({teamName:"Equipa A",oppName:"Equipa B",events:[
     {t:0,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Falta Sofrida",situacao:"Igualdade"},
     {t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"},
     {t:50,parte:1,equipa:"MinhaEquipa",numero:31,jogadora:"Jogadora Dois",resultado:"Perda Bola",situacao:"Igualdade"},
@@ -240,23 +222,23 @@ try {
     linked.possessions[0].desfecho==="Golo" && linked.possessions[1].desfecho==="Perda de bola" &&
     linked.possessions[2].ressaltoDesconhecido===true && linked.possessions[2].remates===2);
   check("posses ligadas confronto duas equipas com denominadores e cobertura",
-    w.HandballPossessions.html({teamName:"Equipa A",oppName:"Equipa B",events:[
+    w.__ctx.HandballPossessions.html({teamName:"Equipa A",oppName:"Equipa B",events:[
       {t:10,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro"},
       {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"}]})
       .includes("Equipa A") &&
-    w.HandballPossessions.html({teamName:"Equipa A",oppName:"Equipa B",events:[
+    w.__ctx.HandballPossessions.html({teamName:"Equipa A",oppName:"Equipa B",events:[
       {t:10,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro"},
       {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"}]})
       .includes("Denominadores: golos / posses ligadas"));
   check("cobertura assinala dados antigos Sheets incompletos",
-    w.HandballPossessions.text({teamName:"Equipa A",oppName:"Equipa B",events:[
+    w.__ctx.HandballPossessions.text({teamName:"Equipa A",oppName:"Equipa B",events:[
       {t:150,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro",fonte:"Sheets"}]})
       .includes("fonte Sheets antiga"));
   check("modulo posses encapsulado com interface congelada e helpers privados",
-    Object.isFrozen(w.HandballPossessions) && typeof w.HandballPossessions.stats==="function" &&
+    Object.isFrozen(w.__ctx.HandballPossessions) && typeof w.__ctx.HandballPossessions.stats==="function" &&
     typeof w.buildPossessions==="undefined" && w.HandballModules["12-etapa4-posses.mjs"].includes("HandballPossessions"));
   // Fase 1 camadas: contratos versionados com fixtures sintéticas.
-  const HC=w.HandballContracts;
+  const HC=w.__ctx.HandballContracts;
   const fixture={games:[{id:"g1",date:"2026-01-10",season:"2025-26",escalao:"Sénior Feminino",
       teamName:"Equipa A",oppName:"Equipa B",teamId:"equipa-a",oppTeamId:"equipa-b",jornada:"J01",
       rosters:{MinhaEquipa:[[11,"Jogadora Um","123"]],"Adversário":[]},
@@ -304,7 +286,7 @@ try {
   check("modo rápido por defeito configurável nas Definições", !!fmd);
   fmd.checked=true; fmd.dispatchEvent(new w.Event("change",{bubbles:true}));
   check("preferência modo rápido guardada", JSON.parse(w.localStorage.getItem("muse_andebol_v2")).fastModeDefault===true);
-  check("jogo novo nasce em modo rápido se defeito ligado", w.newGame("Teste rápido").fastMode===true);
+  check("jogo novo nasce em modo rápido se defeito ligado", w.__ctx.newGame("Teste rápido").fastMode===true);
   check("zona baliza e jogada desligadas por defeito",
     d.getElementById("goalZoneEnabled").checked===false && d.getElementById("playEnabled").checked===false);
   d.getElementById("goalZoneEnabled").checked=true;
@@ -330,14 +312,14 @@ try {
     d.getElementById("voiceBtn").disabled &&
     d.getElementById("voiceStatus").textContent.includes("iOS/Safari") &&
     d.getElementById("voiceStatus").textContent.includes("toque continua completo"));
-  const voiceCmd=w.parseVoiceCommand("onze golo penetração centro");
+  const voiceCmd=w.__ctx.parseVoiceCommand("onze golo penetração centro");
   check("voz interpreta numero resultado tipo e zona",
     voiceCmd.valid && voiceCmd.numero===11 && voiceCmd.resultado==="Golo" &&
     voiceCmd.tipo==="Penetração" && voiceCmd.zona==="Centro");
   const eventsBeforeVoice=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).length;
   d.getElementById("goalZoneEnabled").checked=false;
   d.getElementById("goalZoneEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
-  w.showVoicePreview("onze defesa penetração centro");
+  w.__ctx.showVoicePreview("onze defesa penetração centro");
   check("voz mostra transcricao e nao grava antes de confirmar",
     d.getElementById("voiceTranscript").textContent.includes("onze defesa") &&
     d.getElementById("voiceParsed").textContent.includes("Confirma visualmente") &&
@@ -345,36 +327,36 @@ try {
   click(d.getElementById("voiceConfirmBtn"));
   check("voz so grava apos confirmacao visual",
     JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).length===eventsBeforeVoice+1);
-  const badVoice=w.showVoicePreview("noventa e nove golo");
+  const badVoice=w.__ctx.showVoicePreview("noventa e nove golo");
   check("voz incompleta nao pode confirmar",
     !badVoice.valid && d.getElementById("voiceConfirmBtn").disabled &&
     d.getElementById("voiceParsed").textContent.includes("Não gravei nada"));
   click(d.getElementById("voiceCancelBtn"));
 
   check("video YouTube abre no segundo do evento com desfasamento",
-    w.videoUrlAt({videoUrl:"https://www.youtube.com/watch?v=abc123",videoOffsetSeconds:750},{t:60},5).includes("t=805"));
+    w.__ctx.videoUrlAt({videoUrl:"https://www.youtube.com/watch?v=abc123",videoOffsetSeconds:750},{t:60},5).includes("t=805"));
   check("video generico usa fragmento e rejeita link invalido",
-    w.videoUrlAt({videoUrl:"https://example.com/jogo.mp4",videoOffsetSeconds:0},{t:125},5).endsWith("#t=120") &&
-    w.validVideoUrl("javascript:alert(1)")==="");
+    w.__ctx.videoUrlAt({videoUrl:"https://example.com/jogo.mp4",videoOffsetSeconds:0},{t:125},5).endsWith("#t=120") &&
+    w.__ctx.validVideoUrl("javascript:alert(1)")==="");
   check("clips filtram por jogadora resultado e tipo",
-    w.clipEvents({events:[
+    w.__ctx.clipEvents({events:[
       {t:10,parte:1,equipa:"MinhaEquipa",jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração"},
       {t:20,parte:1,equipa:"MinhaEquipa",jogadora:"Jogadora Dois",resultado:"Golo",tipo:"Ponta"},
       {t:30,parte:1,equipa:"Adversário",jogadora:"Jogadora Tres",resultado:"Defesa",tipo:"Penetração"}]},
       {jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração"}).length===1);
   const sessGame=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.events.length);
-  const sess=JSON.parse(w.sessionContent(sessGame));
+  const sess=JSON.parse(w.__ctx.sessionContent(sessGame));
   check("sessao segundo registador tem schema codigo e mesmo jogo",
-    sess.schema==="handball_muse_session" && sess.code===w.sessionCode(sessGame) && sess.game.id===sessGame.id);
+    sess.schema==="handball_muse_session" && sess.code===w.__ctx.sessionCode(sessGame) && sess.game.id===sessGame.id);
   const beforeMerge=sessGame.events.length;
   const dup=JSON.parse(JSON.stringify(sess));
   dup.game.events.push({id:"ev-segundo",t:180,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Perda Bola",situacao:"Igualdade"});
-  const mergeRes=w.mergeSessionGame(dup);
-  const mergeRes2=w.mergeSessionGame(JSON.parse(JSON.stringify(dup)));
+  const mergeRes=w.__ctx.mergeSessionGame(dup);
+  const mergeRes2=w.__ctx.mergeSessionGame(JSON.parse(JSON.stringify(dup)));
   check("fusao sessao adiciona novo e nao duplica ao repetir",
     mergeRes.added===1 && mergeRes2.added===0 &&
     JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.id===sessGame.id).events.length>=beforeMerge);
-  w.abrirJogo(sessGame.id);
+  w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="eventos"]'));
   check("pagina jogo Eventos tem video clips e segundo registador",
     !!d.getElementById("videoUrlInput") && !!d.getElementById("clipJogadora") &&
@@ -387,7 +369,7 @@ try {
   check("link video e desfasamento guardados no jogo para Drive",
     savedVideo.videoUrl.includes("youtu.be/abc123") && savedVideo.videoOffsetSeconds===750 &&
     d.getElementById("clipList").innerHTML.includes("t="));
-  w.fecharPerfil();
+  w.__ctx.fecharPerfil();
   click(d.getElementById("endBtn"));
   click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="treino"]'));
   check("treino tem sessao presenca carga e historico separados por escalao",
@@ -409,9 +391,9 @@ try {
     savedTraining.presencas.some(x=>x.nome==="Jogadora Um"&&x.presente&&x.carga===7&&x.duracaoMin===70&&x.cargaTotal===490) &&
     d.getElementById("panel-treino").textContent.includes("carga total acumulada 1240"));
   check("historico carga atleta por escalao sem misturar Sub18",
-    w.trainingStatsForAthlete("","Jogadora Um","Sénior Feminino").load===490 &&
-    w.trainingStatsForAthlete("","Jogadora Um","Sub18 Feminino").total===0 &&
-    w.trainingHistoryHtml("","Jogadora Um","Sénior Feminino").includes("Minutos de carga"));
+    w.__ctx.trainingStatsForAthlete("","Jogadora Um","Sénior Feminino").load===490 &&
+    w.__ctx.trainingStatsForAthlete("","Jogadora Um","Sub18 Feminino").total===0 &&
+    w.__ctx.trainingHistoryHtml("","Jogadora Um","Sénior Feminino").includes("Minutos de carga"));
   check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
   check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse"));
   d.getElementById("driveClientId").value = "123456789-abc123.apps.googleusercontent.com";

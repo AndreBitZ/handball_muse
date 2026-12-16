@@ -67,3 +67,23 @@ nunca misturados; vídeo só pós-jogo; API key só troca por decisão do André
 - Offline: cache versionada inclui `main.mjs`, os três `.mjs` do núcleo e
   todos os clássicos; fallback offline de assets já não devolve HTML a um
   pedido JS/MJS/CSS.
+
+## Fase 2 completa (v6.0.0) — todos os módulos ES
+
+- Conversão módulo a módulo de todos os clássicos restantes: consulta/
+  jogos/equipas/perfis, Drive/sincronização, relatórios/FAP/scouting,
+  treino, voz e registo ao vivo por último. Zero scripts clássicos em
+  `app/js/` (19 `.mjs`).
+- Interface explícita: `contexto.mjs` exporta `ctx` (estado mutável),
+  `registerModule` e `callModule`; cada módulo declara dependências no
+  topo, importa o núcleo explicitamente e regista a sua API. Sem globais
+  partilhados entre módulos.
+- Ponte global mínima só em `main.mjs` para `onclick` inline:
+  `abrirJogo`, `abrirPerfilJogadora`, `abrirPerfilEquipa`, `fecharPerfil`,
+  `filterValues`, `HandballModules`.
+- Lazy de execução: relatórios/FAP/scouting e treino só executam quando
+  abertos (`ensureLazy`); voz eager para o registo ao vivo. O service
+  worker pré-guarda os ficheiros lazy para offline, por isso o download
+  inicial não é lazy — limite assumido e documentado.
+- Testes 0 falhas: core 18/18, app 76/76, drive 31/31. Fase 3 (Drive
+  fragmentada/delta) só depois de prova no aparelho.

@@ -1,0 +1,56 @@
+// handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
+// Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
+import { ctx, registerModule, callModule } from "./contexto.mjs";
+// Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
+const $ = (...args) => callModule("$", ...args);
+const clockSec = (...args) => callModule("clockSec", ...args);
+const fmtClock = (...args) => callModule("fmtClock", ...args);
+const idbMirror = (...args) => callModule("idbMirror", ...args);
+const idbRestoreIfNeeded = (...args) => callModule("idbRestoreIfNeeded", ...args);
+const partSec = (...args) => callModule("partSec", ...args);
+const render = (...args) => callModule("render", ...args);
+const renderTimers = (...args) => callModule("renderTimers", ...args);
+const save = (...args) => callModule("save", ...args);
+const setupTabs = (...args) => callModule("setupTabs", ...args);
+// Registo de modulos: ctx.modules (contexto.mjs), exposto como HandballModules na ponte de main.mjs.
+// handball_muse modulo 10-main-boot.js - Arranque: relogio visual, service worker e armazenamento persistente.
+// Script classico: partilha globais, ordem de carregamento deterministica em index.html.
+ctx.lastMinuteTick=Date.now();
+setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers();
+  const now=Date.now(),delta=(now-ctx.lastMinuteTick)/1000;ctx.lastMinuteTick=now;
+  if(ctx.game&&ctx.game.clockStart&&!ctx.game.finished){
+    const last=ctx.game.events.length?ctx.game.events[ctx.game.events.length-1].t:0;
+    const idle=clockSec()-last;
+    const el=$("alerts");
+    if(el&&idle>180&&!ctx.game._idleWarned){ctx.game._idleWarned=true;
+      el.innerHTML='<div class="dashCard" style="border-color:#b45309"><b>Sem registo há '+Math.floor(idle/60)+' min</b><p class="hint">Relógio a correr e nenhum evento. Confirma se estás a registar.</p></div>'+el.innerHTML;}
+    if(idle<=180)ctx.game._idleWarned=false;
+  }
+  if(ctx.game&&ctx.game.clockStart&&ctx.game.onCourt&&ctx.game.onCourt.length){
+    if(!ctx.game.minutesByCipa)ctx.game.minutesByCipa={};
+    ctx.game.onCourt.forEach(k=>ctx.game.minutesByCipa[k]=(ctx.game.minutesByCipa[k]||0)+delta);
+    ctx.game._minSave=(ctx.game._minSave||0)+delta;
+    if(ctx.game._minSave>=15){ctx.game._minSave=0;save();}
+  }
+}, 500);
+if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+$("updateBtn").onclick = async () => {
+  try{
+    if("serviceWorker" in navigator){
+      const regs = await navigator.serviceWorker.getRegistrations();
+      await Promise.all(regs.map(r => r.unregister()));
+    }
+    if(window.caches){
+      const keys = await caches.keys();
+      await Promise.all(keys.map(k => caches.delete(k)));
+    }
+  }catch(e){}
+  location.reload(true);
+};
+// Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
+if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+setupTabs();
+render();
+idbMirror();
+idbRestoreIfNeeded();
+export const api = registerModule("10-main-boot.mjs", {});

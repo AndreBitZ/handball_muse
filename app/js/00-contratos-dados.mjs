@@ -249,4 +249,3 @@ export const HandballContracts=Object.freeze({
     migrateStore:migrateStore,projectEntities:projectEntities,
     reconstructStore:reconstructStore
   });
-globalThis.HandballContracts=HandballContracts;

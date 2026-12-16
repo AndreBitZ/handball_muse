@@ -1,0 +1,37 @@
+// Harness JSDOM (fase 2 completa): JSDOM nao executa ES modules/imports.
+// Inline todos os .mjs na ordem de main.mjs, cada modulo de ecra em IIFE para
+// espelhar o ambito de modulo; contexto/nucleo ficam lexicais partilhados.
+// Lazy (relatorios/treino) entra pre-carregado e marcado, como apos ensureLazy.
+// Exports reais e lazy sao provados em teste-core.mjs (Node).
+const fs = require("fs");
+const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
+function inlineModules() {
+  const read = f => fs.readFileSync(APP_DIR + "js/" + f, "utf8");
+  const strip = s => s
+    .replace(/^import[^;]+;\s*$/gm, "")
+    .replace(/^export\s*\{[^}]*\};\s*$/gm, "")
+    .replace(/^export\s+/gm, "");
+  const wrap = f => "(()=>{\n" + strip(read(f)) + "\n})();";
+  const parts = [
+    strip(read("contexto.mjs")),
+    "ctx.lazyLoaded={relatorios:true,treino:true}; window.__ctx=ctx;",
+    "const HandballContracts=(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\nreturn HandballContracts;})();",
+    strip(read("01-utils-xg.mjs")),
+    "const HandballPossessions=(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\nreturn HandballPossessions;})();",
+    wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),
+    wrap("04-jogos-equipas-perfis.mjs"), wrap("05-relatorios-fap.mjs"),
+    wrap("06-live-render.mjs"), wrap("06b-live-leitura.mjs"),
+    wrap("07-export-drive-config.mjs"), wrap("08-tabs-consulta.mjs"),
+    wrap("08b-consulta-abas.mjs"), wrap("09-drive.mjs"),
+    wrap("09b-drive-merge-sync.mjs"), wrap("11-etapa3-treino.mjs"),
+    wrap("11b-etapa3-voz.mjs"), wrap("10-main-boot.mjs"),
+    strip(read("main.mjs"))
+  ];
+  return parts.map(c => "<script>" + c + "</" + "script>").join("\n");
+}
+function appHtml() {
+  return fs.readFileSync(APP_DIR + "index.html", "utf8")
+    .replace(/<link rel="stylesheet"[^>]*>/, "")
+    .replace(/<script type="module" src="js\/main\.mjs"><\/script>/, inlineModules);
+}
+module.exports = { inlineModules, appHtml };

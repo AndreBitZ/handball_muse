@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v5.9.0";
+export const APP_VERSION="v6.0.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -41,5 +41,3 @@ export function xgOf(ev){
   if(ev.tipo && ev.tipo.startsWith("CA")) return XG["CA"];
   return XG[ev.tipo+" "+ev.zona] ?? XG[ev.tipo] ?? null;
 }
-Object.assign(globalThis,{APP_VERSION,EMPTY_ROSTERS,RESULTS,SHOT_RESULTS,SITUACOES,XG,ZONES,
-  SPECIAL,SISTEMAS,semAcentos,seasonOf,COMPETITIONS,slugId,escHtml,xgOf});
