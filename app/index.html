@@ -342,7 +342,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v3.1.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v3.2.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script>
 "use strict";
@@ -618,7 +618,8 @@ function abrirPerfilJogadora(cipa,backTeam){
       const ev=g.events.filter(e=>e.cipa===cipa);
       const golos=ev.filter(e=>e.resultado==="Golo").length;
       const rem=ev.filter(e=>SHOT_RESULTS.includes(e.resultado)).length;
-      return `<div class="gameRow nomeClicavel" onclick="abrirJogo('${g.id}','${cipa}')"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span><b>${golos} G</b> · ${rem} rem. ›</span></div>`;
+      const mins=Math.floor(((g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]||0)/60);
+      return `<div class="gameRow nomeClicavel" onclick="abrirJogo('${g.id}','${cipa}')"><span>${g.date} · ${g.jornada||""} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</span><span><b>${golos} G</b> · ${rem} rem.${mins?" · "+mins+"'":""} ›</span></div>`;
     }).join("");
     return `<h3>${esc} — acumulado</h3>`+(p?`<div class="tableWrap"><table>
       <tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG/rem.</th><th>Perdas</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th><th>Rating</th></tr>
@@ -786,7 +787,9 @@ function abrirJogo(id,backCipa){
       g.events.forEach(e=>{if(e.equipa!==last){poss[e.equipa]=(poss[e.equipa]||0)+1;last=e.equipa;}});
       const gl=g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo").length;
       const ga=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
-      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
+      const xl=g.events.filter(e=>e.equipa==="Lusitano").reduce((n,e)=>n+(xgOf(e)||0),0);
+      const xa=g.events.filter(e=>e.equipa==="Adversário").reduce((n,e)=>n+(xgOf(e)||0),0);
+      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse, xG/posse "+(poss.Lusitano?(xl/poss.Lusitano).toFixed(2):"0")+" · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse, xG/posse "+(poss["Adversário"]?(xa/poss["Adversário"]).toFixed(2):"0")+" (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
@@ -882,6 +885,19 @@ const FAP_SEED={"fonte":"FPA portal oficial","actualizado":"2026-12-15","equipas
 "Catarina Pascoa":{"golos":17,"nota":"ate J6"}},
 "atletasNota":"Golos oficiais FAP por atleta entram por boletim; nao misturar com eventos da app."};
 function fapData(){return store.fap||FAP_SEED;}
+function logoEquipaUrl(nome){
+  const esc=fapData().escaloes||{};
+  for(const k of Object.keys(esc)){const t=(esc[k].equipas||[]).find(x=>x.nome===nome||nome.includes(x.nome)||x.nome.includes(nome.replace(" FC","")));
+    if(t&&t.logoUrl)return t.logoUrl;}
+  return null;
+}
+function logoMinhaEquipaHtml(){
+  const nome=store.minhaEquipa||"Lusitano FC";
+  const url=logoEquipaUrl(nome);
+  if(url)return `<img class="perfilLogo" src="${url}" alt="${nome}" onerror="this.remove()">`;
+  if(nome==="Lusitano FC")return `<img class="perfilLogo" src="${LOGO_LUSITANO}" alt="${nome}">`;
+  return "";
+}
 function fapEscalaoHtml(escalao){
   const esc=fapData().escaloes&&fapData().escaloes[escalao==="Sub18 Feminino"?"sub18":"senior"];
   if(!esc)return "";
@@ -915,7 +931,7 @@ function treinoVisual(){
   if((A.conceded||0)>25)focus.push(["Defesa","Sofreste "+A.conceded+". Treino: bloco central, ajuda ao pivot, transição defensiva."]);
   if(!focus.length)focus.push(["Manter nível","Último jogo controlado nos indicadores principais. Treino: ritmo, contra-ataque e finalização."]);
   $("perfilOverlay").innerHTML=`<div class="relVisual">
-    <div class="relTopo">${(store.minhaEquipa||"Lusitano FC")==="Lusitano FC"?`<img class="perfilLogo" src="${LOGO_LUSITANO}" alt="Equipa">`:""}
+    <div class="relTopo">${logoMinhaEquipaHtml()}
     <div style="flex:1"><h2 style="margin:0">Foco da semana de treino</h2>
     <p class="hint">A partir do último jogo: ${g.date} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName} · ${g.escalao}</p></div></div>
     ${vsBarHtml("Golos",A.goals||0,B.goals||0)}${vsBarHtml("xG",A.xg||0,B.xg||0)}${vsBarHtml("Perdas",A.perdas||0,B.perdas||0)}
@@ -939,7 +955,7 @@ function scoutingVisual(){
   const fapTeam=fapEsc&&(fapEsc.equipas||[]).find(x=>x.nome.toLowerCase().includes(team.toLowerCase().replace(" fc",""))||team.toLowerCase().includes(x.nome.toLowerCase()));
   const fapThreats=fapTeam?(fapTeam.plantel||[]).slice().sort((a,b)=>(b.golosFAP||0)-(a.golosFAP||0)).slice(0,5):[];
   $("perfilOverlay").innerHTML=`<div class="relVisual">
-    <div class="relTopo">${(store.minhaEquipa||"Lusitano FC")==="Lusitano FC"?`<img class="perfilLogo" src="${LOGO_LUSITANO}" alt="Equipa">`:""}
+    <div class="relTopo">${logoMinhaEquipaHtml()}
     <div style="flex:1"><h2 style="margin:0">Scouting pré-jogo — ${team}</h2><p class="hint">${esc} · dados obtidos: ${games.length} jogo(s) registado(s)</p></div></div>
     ${t?`<div class="kpiGrid">
       <div class="kpi" style="background:var(--lus)"><b>${t.games}</b><span>Jogos</span></div>
@@ -979,7 +995,9 @@ function relatorioVisual(tipo){
       g.events.forEach(e=>{if(e.equipa!==last){poss[e.equipa]=(poss[e.equipa]||0)+1;last=e.equipa;}});
       const gl=g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo").length;
       const ga=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
-      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
+      const xl=g.events.filter(e=>e.equipa==="Lusitano").reduce((n,e)=>n+(xgOf(e)||0),0);
+      const xa=g.events.filter(e=>e.equipa==="Adversário").reduce((n,e)=>n+(xgOf(e)||0),0);
+      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse, xG/posse "+(poss.Lusitano?(xl/poss.Lusitano).toFixed(2):"0")+" · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse, xG/posse "+(poss["Adversário"]?(xa/poss["Adversário"]).toFixed(2):"0")+" (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
     <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>
     ${Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</td><td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("")}</table></div>`;
   }else{
@@ -999,7 +1017,7 @@ function relatorioVisual(tipo){
     ${Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.numero} ${pl.name}</td><td>${pl.goals}</td><td>${pl.games.size}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td></tr>`).join("")}</table></div>`;
   }
   $("perfilOverlay").innerHTML=`<div class="relVisual">
-    <div class="relTopo">${(store.minhaEquipa||"Lusitano FC")==="Lusitano FC"?`<img class="perfilLogo" src="${LOGO_LUSITANO}" alt="Equipa">`:""}
+    <div class="relTopo">${logoMinhaEquipaHtml()}
     <div style="flex:1"><h2 style="margin:0">${titulo}</h2><p class="hint">${sub}</p></div></div>
     ${body}
     ${tipo==="jogo"?fapHistoricoHtml(games.find(x=>x.id===$("reportGame").value)?.teamName||"Lusitano FC",games.find(x=>x.id===$("reportGame").value)?.escalao||"Sénior Feminino"):fapHistoricoHtml($("reportTeam").value,$("reportEscalao").value)}
@@ -1731,7 +1749,7 @@ function filterHtml(prefix){
       c.innerHTML=`<option value="">Todos os campeonatos</option>`+compsFor(e.value).map(x=>`<option ${x===cur?"selected":""}>${x}</option>`).join("");});
   },0);
   return `<div class="filters">
-    <select id="${prefix}Season">${seasons.map(x=>`<option ${x==="2026-27"?"selected":""}>${x}</option>`).join("")}</select>
+    <select id="${prefix}Season"><option value="">Todas as épocas</option>${seasons.map(x=>`<option ${x==="2026-27"?"selected":""}>${x}</option>`).join("")}</select>
     <select id="${prefix}Escalao">${escaloes.map(x=>`<option ${x===defEsc?"selected":""}>${x}</option>`).join("")}</select>
     <select id="${prefix}Competition"><option value="">Todos os campeonatos</option>${comps.map(x=>`<option>${x}</option>`).join("")}</select>
   </div>`;
@@ -1746,7 +1764,7 @@ function renderSettingsTab(){
     <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
     <div id="settingsDriveSlot"></div>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v3.1.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v3.2.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   renderDrive();
@@ -1881,7 +1899,9 @@ function renderGamesTab(){
       g.events.forEach(e=>{if(e.equipa!==last){poss[e.equipa]=(poss[e.equipa]||0)+1;last=e.equipa;}});
       const gl=g.events.filter(e=>e.equipa==="Lusitano"&&e.resultado==="Golo").length;
       const ga=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
-      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
+      const xl=g.events.filter(e=>e.equipa==="Lusitano").reduce((n,e)=>n+(xgOf(e)||0),0);
+      const xa=g.events.filter(e=>e.equipa==="Adversário").reduce((n,e)=>n+(xgOf(e)||0),0);
+      return g.teamName+": "+poss.Lusitano+" posses, "+(poss.Lusitano?(gl/poss.Lusitano).toFixed(2):"0")+" golos/posse, xG/posse "+(poss.Lusitano?(xl/poss.Lusitano).toFixed(2):"0")+" · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse, xG/posse "+(poss["Adversário"]?(xa/poss["Adversário"]).toFixed(2):"0")+" (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
@@ -2097,7 +2117,7 @@ function renderPreflight(){
 }
 function localBackupContent(){
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:"v3.1.0",store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:"v3.2.0",store},null,2);
 }
 function snapshotBeforeRestore(){
   try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
