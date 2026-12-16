@@ -213,13 +213,7 @@ function abrirJogo(id,backCipa){
     })()}
     <h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
     <h3>Posses estimadas</h3>
-    <p class="hint">${(()=>{let poss={MinhaEquipa:0,"Adversário":0},last=null;
-      g.events.forEach(e=>{if(e.equipa!==last){poss[e.equipa]=(poss[e.equipa]||0)+1;last=e.equipa;}});
-      const gl=g.events.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo").length;
-      const ga=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
-      const xl=g.events.filter(e=>e.equipa==="MinhaEquipa").reduce((n,e)=>n+(xgOf(e)||0),0);
-      const xa=g.events.filter(e=>e.equipa==="Adversário").reduce((n,e)=>n+(xgOf(e)||0),0);
-      return g.teamName+": "+poss.MinhaEquipa+" posses, "+(poss.MinhaEquipa?(gl/poss.MinhaEquipa).toFixed(2):"0")+" golos/posse, xG/posse "+(poss.MinhaEquipa?(xl/poss.MinhaEquipa).toFixed(2):"0")+" · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse, xG/posse "+(poss["Adversário"]?(xa/poss["Adversário"]).toFixed(2):"0")+" (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
+    <p class="hint">${possessionText(g)}</p>
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>

@@ -167,13 +167,7 @@ function relatorioVisual(tipo){
     <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>
     ${ts.map(t=>`<tr><td>${t.name}</td><td>${t.goals}</td><td>${t.shots}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)}</td><td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("")}</table></div>
     <h3>Posses estimadas</h3>
-    <p class="hint">${(()=>{let poss={MinhaEquipa:0,"Adversário":0},last=null;
-      g.events.forEach(e=>{if(e.equipa!==last){poss[e.equipa]=(poss[e.equipa]||0)+1;last=e.equipa;}});
-      const gl=g.events.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo").length;
-      const ga=g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
-      const xl=g.events.filter(e=>e.equipa==="MinhaEquipa").reduce((n,e)=>n+(xgOf(e)||0),0);
-      const xa=g.events.filter(e=>e.equipa==="Adversário").reduce((n,e)=>n+(xgOf(e)||0),0);
-      return g.teamName+": "+poss.MinhaEquipa+" posses, "+(poss.MinhaEquipa?(gl/poss.MinhaEquipa).toFixed(2):"0")+" golos/posse, xG/posse "+(poss.MinhaEquipa?(xl/poss.MinhaEquipa).toFixed(2):"0")+" · "+g.oppName+": "+poss["Adversário"]+" posses, "+(poss["Adversário"]?(ga/poss["Adversário"]).toFixed(2):"0")+" golos/posse, xG/posse "+(poss["Adversário"]?(xa/poss["Adversário"]).toFixed(2):"0")+" (estimativa por mudança de equipa nos eventos, não posse oficial)";})()}</p>
+    <p class="hint">${possessionText(g)}</p>
     <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>
     ${Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</td><td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("")}</table></div>`;
   }else{

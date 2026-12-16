@@ -67,7 +67,7 @@ function newGame(name){
     escalao:"Sénior Feminino", teamName:mine||"A minha equipa", competition:"Campeonato",
     jornada:"", fpaGame:"", rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
-    gr:null, grAdv:null, clockStart:null, clockElapsed:0, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
+    fastMode:!!(typeof store!=="undefined"&&store&&store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
 const _rawStore = localStorage.getItem("muse_andebol_v2");
 let store = null;
@@ -76,7 +76,7 @@ if(store && Array.isArray(store.games) && store.appVersion !== APP_VERSION){
   // Snapshot datado ANTES de qualquer migração de formato/versão.
   // Nunca apaga snapshots anteriores: guarda também em lista (máx. 3).
   try{
-    const snap={savedAt:new Date().toISOString(),fromVersion:store.appVersion||"anterior a v5.0.0",
+    const snap={savedAt:new Date().toISOString(),fromVersion:store.appVersion||"anterior a v5.1.0",
       toVersion:APP_VERSION,raw:_rawStore};
     const list=JSON.parse(localStorage.getItem("muse_andebol_snapshots_migracao")||"[]");
     if(!list.length || list[list.length-1].raw!==_rawStore){
@@ -87,7 +87,7 @@ if(store && Array.isArray(store.games) && store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!store || !Array.isArray(store.games)){
-  store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:""};
+  store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false};
 }
 store.appVersion = APP_VERSION;
 if(!store.deletedGames) store.deletedGames = {};

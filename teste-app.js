@@ -23,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.0.0", d.body.textContent.includes("v5.0.0"));
+  check("rodapé v5.1.0", d.body.textContent.includes("v5.1.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -115,8 +115,21 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.0.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.1.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
+  check("posses estimadas com duração média de ataque",
+    w.possessionText({teamName:"Equipa A",oppName:"Equipa B",events:[
+      {t:0,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro"},
+      {t:30,parte:1,equipa:"Adversário",resultado:"Time-out"},
+      {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"},
+      {t:70,parte:1,equipa:"MinhaEquipa",resultado:"Defesa",tipo:"9m",zona:"Centro"}]})
+      .includes("ataque médio 20s"));
+  click(d.querySelector('[data-tab="definicoes"]'));
+  const fmd=d.getElementById("fastModeDefault");
+  check("modo rápido por defeito configurável nas Definições", !!fmd);
+  fmd.checked=true; fmd.dispatchEvent(new w.Event("change",{bubbles:true}));
+  check("preferência modo rápido guardada", JSON.parse(w.localStorage.getItem("muse_andebol_v2")).fastModeDefault===true);
+  check("jogo novo nasce em modo rápido se defeito ligado", w.newGame("Teste rápido").fastMode===true);
   check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
   check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse"));
   d.getElementById("driveClientId").value = "123456789-abc123.apps.googleusercontent.com";

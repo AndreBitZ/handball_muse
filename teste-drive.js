@@ -27,6 +27,7 @@ const remoteDb = {
   updatedAt: "2026-12-14T12:00:00.000Z", deviceId: "outro", current: "remote1",
   games: [remoteLocalNewer, remoteGame, deletedGame],
   deletedGames: { deleted1: "2026-12-14T12:30:00.000Z" },
+  fap: { escaloes: { senior: { equipas: [{nome:"Equipa A"}], jogos: [], classificacao: [] } } },
   atletas: { "999999": { cipa:"999999", nomeCompleto:"Jogadora Um Teste", nomeCurto:"Jogadora Um",
     dataNascimento:"2001-01-29", updatedAt:"2026-12-14T12:00:00.000Z",
     inscricoes:[{epoca:"2026-27",escalao:"Sénior Feminino",equipa:"Equipa A",
@@ -104,6 +105,9 @@ w.fetch = async (url, options = {}) => {
     ["fusão por eventos não perde nenhum aparelho", saved.games.find(g=>g.id==="local1").events.length===2],
     ["backup datado antes de sobrescrever", calls.some(c=>c.body.includes("handball_muse_base_dados_")&&c.body.includes("_rev7.json"))],
     ["payload sem data de nascimento completa", !!dbUpload && !dbUpload.body.includes("dataNascimento") && dbUpload.body.includes("anoNascimento")],
+    ["FAP remoto preservado no merge (aparelho sem FAP não apaga)", !!(saved.fap && saved.fap.escaloes && saved.fap.escaloes.senior)],
+    ["payload com checksum de integridade", !!dbUpload && dbUpload.body.includes('"checksum"')],
+    ["integridade rejeita jogo duplicado", (()=>{try{w.validateDatabaseObject({schema:"handball_muse_database",games:[{id:"x",events:[]},{id:"x",events:[]}]} ,"teste");return false;}catch(e){return true;}})()],
     ["índice de adversários na base", !!dbUpload && dbUpload.body.includes("adversarios") && dbUpload.body.includes("caminhoCanonico")]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
