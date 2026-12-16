@@ -141,7 +141,7 @@ function renderSettingsTab(){
     <p class="row"><button id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
     <button id="snapshotRestoreBtn">Restaurar snapshot pré-migração</button></p>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão v5.1.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
+    <p class="hint">Versão v5.2.0 · ${store.games.length} jogo(s) · ${store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(store.atletas||{}).length} atletas · armazenamento: localStorage + IndexedDB (espelho) + Drive (base canónica).</p>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   const snapRaw=localStorage.getItem("muse_andebol_snapshot_antes_migracao");

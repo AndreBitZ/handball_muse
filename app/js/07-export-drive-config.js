@@ -26,6 +26,7 @@ let driveConfig = {};
 try { driveConfig = JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}"); } catch(e) { driveConfig = {}; }
 let driveToken = null, driveTokenExpiry = 0;
 const DRIVE_DATABASE_NAME = "handball_muse_base_dados.json";
+const DRIVE_FAP_NAME = "handball_muse_fap.json";
 let driveSyncPromise = null, driveSyncTimer = null;
 if(driveConfig.database===undefined) driveConfig.database = true;
 if(!driveConfig.folderIds) driveConfig.folderIds = {};

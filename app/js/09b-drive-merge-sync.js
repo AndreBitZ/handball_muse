@@ -85,7 +85,8 @@ function mergeDriveDatabase(remote){
   applyingRemote = true;
   store.equipas=[...equipas.values()];
   store.atletas = atletas;
-  store.fap = remote.fap || store.fap || null;
+  store.fap = (remote.fap && remote.fap.escaloes) ? remote.fap
+    : ((store.fap && store.fap.escaloes) ? store.fap : (remote.fap || store.fap || null));
   if(store.fastModeDefault===undefined && remote.fastModeDefault!==undefined)
     store.fastModeDefault=!!remote.fastModeDefault;
   store.games = games;
@@ -162,7 +163,10 @@ async function driveDatabasePayload(revision){
     deviceId: store.deviceId,
     current: store.current,
     atletas,
-    fap: store.fap || null,
+    fap: store.fap ? (store._fapSeparateSaved && store.fap.escaloes
+      ? {ref:DRIVE_FAP_NAME,revision,actualizado:store.fap.actualizado||null,
+         equipas:store.fap.equipas||{},atletas:store.fap.atletas||{}}
+      : store.fap) : null,
     fastModeDefault: !!store.fastModeDefault,
     games: store.games,
     deletedGames: store.deletedGames || {}
@@ -219,6 +223,18 @@ async function syncDriveDatabase(manual){
       progress(30,"a ler a base da Drive");
       const remote = await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existing.id)+"?alt=media"); progress(45,"base lida");
       await verifyDatabaseChecksum(remote,"base lida da Drive");
+      if(remote.fap && remote.fap.ref && !remote.fap.escaloes){
+        const fapFile=await findDriveFile(DRIVE_FAP_NAME,databaseFolderId);
+        if(!fapFile){
+          if(!(store.fap && store.fap.escaloes))
+            throw new Error("Integridade: base referencia FAP separado mas o ficheiro falta na Drive. Nada foi sobrescrito.");
+        }else{
+          const fapDoc=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fapFile.id)+"?alt=media");
+          if(!fapDoc || !fapDoc.fap || !fapDoc.fap.escaloes)
+            throw new Error("Integridade: ficheiro FAP separado inválido. Nada foi sobrescrito.");
+          remote.fap=fapDoc.fap;
+        }
+      }
       try{ localStorage.setItem("muse_andebol_backup_local",JSON.stringify({savedAt:new Date().toISOString(),store})); }catch(e){}
       const today=new Date().toISOString().slice(0,10);
       if(manual || driveConfig.lastBackupDate !== today){
@@ -232,7 +248,17 @@ async function syncDriveDatabase(manual){
       revision = (Number(remote.revision) || 0) + 1;
     }
     const snapshotCounter = localChangeCounter;
-    progress(75,"a preparar gravação"); const payload = await driveDatabasePayload(revision);
+    progress(75,"a preparar gravação");
+    store._fapSeparateSaved=false;
+    if(store.fap && store.fap.escaloes){
+      const existingFap=await findDriveFile(DRIVE_FAP_NAME,databaseFolderId);
+      await uploadDriveFile(DRIVE_FAP_NAME,JSON.stringify({
+        schema:"handball_muse_fap",version:1,revision,
+        updatedAt:new Date().toISOString(),fap:store.fap},null,2),
+        "application/json",existingFap||null,databaseFolderId);
+      store._fapSeparateSaved=true; // só depois disto a base central pode omitir escaloes
+    }
+    const payload = await driveDatabasePayload(revision);
     await verifyDatabaseChecksum(JSON.parse(payload),"base preparada para gravar");
     const saved = await uploadDriveFile(DRIVE_DATABASE_NAME, payload, "application/json", existing || null, databaseFolderId);
     progress(85,"base gravada"); driveConfig.databaseFileId = saved.id;
@@ -369,7 +395,20 @@ $("importFile").onchange = e => {
   const f = e.target.files[0]; if(!f) return;
   f.text().then(txt => { const g = JSON.parse(txt);
     if(!g.events) throw new Error("formato");
-    g.id = Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-    g.updatedAt = new Date().toISOString(); delete store.deletedGames[g.id];
-    store.games.push(g); store.current=g.id; game=g; save(); render();
+    const existingGame=g.id && store.games.find(x=>x.id===g.id);
+    if(existingGame){
+      const ids=new Set(existingGame.events.map(e=>e.id).filter(Boolean));
+      const key=e=>e.id||[e.t,e.parte,e.equipa,e.numero,e.resultado,e.tipo,e.zona].join("|");
+      const keys=new Set(existingGame.events.map(key));
+      (g.events||[]).forEach(e=>{ if(!keys.has(key(e))){existingGame.events.push(e);keys.add(key(e));} });
+      existingGame.events.sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t);
+      existingGame.updatedAt=new Date().toISOString(); delete store.deletedGames[existingGame.id];
+      store.current=existingGame.id; game=existingGame;
+      alert("Segundo registador: eventos fundidos sem duplicar no mesmo jogo.");
+    }else{
+      if(!g.id)g.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+      g.updatedAt=new Date().toISOString(); delete store.deletedGames[g.id];
+      store.games.push(g); store.current=g.id; game=g;
+    }
+    save(); render();
   }).catch(()=>alert("Ficheiro JSON não reconhecido.")); };

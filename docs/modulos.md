@@ -44,3 +44,9 @@ de sábado, com interface explícita e testes por módulo). Modo registo rápido
 configurável por defeito nas Definições. Posses estimadas por segmentos com
 duração média de ataque, sem toques novos. Integridade/checksum antes de
 gravar na Drive. Recolha FAP: ver `docs/recolha-fap-automatica.md`.
+
+## v5.2.0
+Interface explícita `window.HandballModules` no arranque. Encapsulamento total
+com globais mutáveis partilhados (store/game) não foi forçado antes de sábado:
+seria reescrever o arranque sem prova no aparelho. Segundo registador por
+exportação/importação do mesmo jogo com fusão de eventos sem duplicar.

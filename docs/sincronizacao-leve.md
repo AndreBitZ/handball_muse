@@ -19,3 +19,11 @@ Desenho futuro em duas fases:
 2. Base de jogos sem `fap.escaloes`.
 Testes obrigatórios antes da fase 2: aparelho novo vazio, aparelho antigo com
 FAP, sync interrompido a meio, restore de backup antigo, checksum adulterado.
+
+## v5.2.0 — separação FAP com gates
+FAP completo grava primeiro em `handball_muse_fap.json`; só depois a base
+central omite `fap.escaloes` e guarda referência. Leitura de referência sem
+ficheiro pára sem sobrescrever se o aparelho não tiver FAP completo. Merge
+prefere sempre FAP com escaloes (remoto ou local), restore antigo inline
+continua legível. Interrupção antes da base central deixa base antiga intacta;
+depois da base central, o ficheiro FAP já existe. Testado em simulação.

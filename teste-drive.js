@@ -88,7 +88,7 @@ w.fetch = async (url, options = {}) => {
   d.getElementById("driveSyncBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   await new Promise(r => setTimeout(r, 150));
   const saved = JSON.parse(w.localStorage.getItem("muse_andebol_v2"));
-  const dbUpload = calls.find(c => c.url.includes("/upload/drive/v3/files/db1"));
+  const dbUpload = [...calls].reverse().find(c => c.url.includes("/upload/drive/v3/files/db1"));
   const checks = [
     ["inventário pré-configuração visível", d.getElementById("preflightInventory").textContent.includes("Inventário deste aparelho")],
     ["simulação não grava na Drive", dryUploads === 0 && d.getElementById("dryRunResult").textContent.includes("Simulação sem gravar")],
@@ -108,7 +108,11 @@ w.fetch = async (url, options = {}) => {
     ["FAP remoto preservado no merge (aparelho sem FAP não apaga)", !!(saved.fap && saved.fap.escaloes && saved.fap.escaloes.senior)],
     ["payload com checksum de integridade", !!dbUpload && dbUpload.body.includes('"checksum"')],
     ["integridade rejeita jogo duplicado", (()=>{try{w.validateDatabaseObject({schema:"handball_muse_database",games:[{id:"x",events:[]},{id:"x",events:[]}]} ,"teste");return false;}catch(e){return true;}})()],
-    ["índice de adversários na base", !!dbUpload && dbUpload.body.includes("adversarios") && dbUpload.body.includes("caminhoCanonico")]
+    ["índice de adversários na base", !!dbUpload && dbUpload.body.includes("adversarios") && dbUpload.body.includes("caminhoCanonico")],
+    ["sync leve: FAP separado gravado antes da base central", (()=>{const fi=calls.findIndex(c=>c.body.includes("handball_muse_fap.json"));const di=calls.findIndex(c=>c.url.includes("/upload/drive/v3/files/db1"));return fi>=0&&di>fi;})()],
+    ["sync leve: base central sem escaloes pesados, com referencia FAP", !!dbUpload && dbUpload.body.includes('"ref": "handball_muse_fap.json"') && !dbUpload.body.includes('"senior"')],
+    ["aparelho novo: merge com referencia resolvida preserva FAP", !!(saved.fap&&saved.fap.escaloes)],
+    ["interface explicita de modulos", !!(w.HandballModules&&w.HandballModules["09b-drive-merge-sync"].includes("syncDriveDatabase"))]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   await new Promise(r => setTimeout(r, 200));
@@ -120,7 +124,7 @@ w.fetch = async (url, options = {}) => {
     ["índice apontador na pasta adversária", uploads.some(c => c.body.includes("indice_jogos.json"))],
     ["sem erros JS", errors.length === 0]
   );
-  let fail = 0;
+    let fail = 0;
   checks.forEach(([name, ok]) => { console.log((ok ? "  ✓ " : "  ✗ ") + name); if (!ok) fail++; });
   if (fail) console.log("CALLS", calls, "SAVED", saved, "ERRORS", errors);
   process.exit(fail ? 1 : 0);

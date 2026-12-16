@@ -1,3 +1,19 @@
+// Interface explicita dos modulos (scripts classicos, ordem deterministica).
+window.HandballModules=Object.freeze({
+  "01-utils-xg":["possessionStats","possessionText","xgOf"],
+  "02-store-migracao":["save","restoreStore","normalizeGameKeys"],
+  "03-live-core":["clockSec","pointsOf","addEvent"],
+  "04-jogos-equipas-perfis":["abrirJogo","abrirPerfilJogadora","abrirPerfilEquipa"],
+  "05-relatorios-fap":["fapData","scoutingVisual","treinoVisual"],
+  "06-live-render":["renderPlayers","renderResults"],
+  "06b-live-leitura":["renderSummary","renderTimeline"],
+  "07-export-drive-config":["csvContent","jsonContent","readDriveConfigFromInputs"],
+  "08-tabs-consulta":["aggregateEvents","filteredGames","renderSettingsTab"],
+  "08b-consulta-abas":["renderGamesTab","renderTeamsTab","setTab"],
+  "09-drive":["driveFetch","findDriveFile","uploadDriveFile","ensureDrivePath"],
+  "09b-drive-merge-sync":["mergeDriveDatabase","driveDatabasePayload","syncDriveDatabase"],
+  "10-main-boot":["render"]
+});
 // handball_muse modulo 10-main-boot.js - Arranque: relogio visual, service worker e armazenamento persistente.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 "use strict";

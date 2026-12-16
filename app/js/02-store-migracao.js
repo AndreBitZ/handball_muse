@@ -76,7 +76,7 @@ if(store && Array.isArray(store.games) && store.appVersion !== APP_VERSION){
   // Snapshot datado ANTES de qualquer migração de formato/versão.
   // Nunca apaga snapshots anteriores: guarda também em lista (máx. 3).
   try{
-    const snap={savedAt:new Date().toISOString(),fromVersion:store.appVersion||"anterior a v5.1.0",
+    const snap={savedAt:new Date().toISOString(),fromVersion:store.appVersion||"anterior a v5.2.0",
       toVersion:APP_VERSION,raw:_rawStore};
     const list=JSON.parse(localStorage.getItem("muse_andebol_snapshots_migracao")||"[]");
     if(!list.length || list[list.length-1].raw!==_rawStore){
