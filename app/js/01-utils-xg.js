@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.js - Constantes, utilidades e tabela xGolo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 "use strict";
-const APP_VERSION="v5.3.0";
+const APP_VERSION="v5.4.0";
 const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];

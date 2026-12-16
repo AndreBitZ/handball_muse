@@ -23,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.3.0", d.body.textContent.includes("v5.3.0"));
+  check("rodapé v5.4.0", d.body.textContent.includes("v5.4.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -93,7 +93,9 @@ try {
   check("aba Mapas mostra mapa e esconde resumo",
     !d.querySelector('[data-game-section="mapas"]').hidden &&
     d.querySelector('[data-game-section="resumo"]').hidden &&
-    d.querySelector('[data-game-section="mapas"]').textContent.includes("Mapa de remates"));
+    d.querySelector('[data-game-section="mapas"]').textContent.includes("Mapa de remates Equipa A") &&
+    d.querySelector('[data-game-section="mapas"]').textContent.includes("Mapa de remates Equipa B") &&
+    d.querySelector('[data-game-section="mapas"]').textContent.includes("Sem zona da baliza registada"));
   check("relatório acessível dentro do jogo", !!d.getElementById("gameReportBtn"));
   click(d.getElementById("gameReportBtn"));
   check("relatório do jogo abre Relatórios via Mais",
@@ -136,7 +138,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.3.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.4.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -217,6 +219,28 @@ try {
   fmd.checked=true; fmd.dispatchEvent(new w.Event("change",{bubbles:true}));
   check("preferência modo rápido guardada", JSON.parse(w.localStorage.getItem("muse_andebol_v2")).fastModeDefault===true);
   check("jogo novo nasce em modo rápido se defeito ligado", w.newGame("Teste rápido").fastMode===true);
+  check("zona baliza e jogada desligadas por defeito",
+    d.getElementById("goalZoneEnabled").checked===false && d.getElementById("playEnabled").checked===false);
+  d.getElementById("goalZoneEnabled").checked=true;
+  d.getElementById("goalZoneEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
+  d.getElementById("playEnabled").checked=true;
+  d.getElementById("playEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
+  d.getElementById("playsList").value="Jogada Um\nJogada Dois";
+  click(d.getElementById("playsSaveBtn"));
+  click(d.querySelector('[data-tab="inicio"]'));
+  d.getElementById("createHome").value="Equipa A"; d.getElementById("createAway").value="Equipa B";
+  click(d.getElementById("createGameBtn"));
+  d.getElementById("rosterLus").value="11 Jogadora Um"; d.getElementById("rosterAdv").value="10 Jogadora Tres";
+  click(d.getElementById("saveRosters"));
+  check("jogada opcional aparece no Ao vivo", d.getElementById("playPicker").textContent.includes("Jogada Um"));
+  click([...d.querySelectorAll("[data-play]")].find(b=>b.dataset.play==="Jogada Um"));
+  click(btn("11")); click(btn("Golo"));
+  click([...d.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
+  check("zona baliza pede toque opcional só remate enquadrado", !!d.querySelector('[data-goal-zone="Alto Esq"]') && !!d.getElementById("goalZoneSkip"));
+  click(d.querySelector('[data-goal-zone="Alto Esq"]'));
+  const evExtra=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).find(e=>e.zonaBaliza==="Alto Esq");
+  check("evento guarda zona baliza e jogada", !!evExtra && evExtra.jogada==="Jogada Um" && evExtra.resultado==="Golo");
+  click(d.getElementById("endBtn"));
   check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
   check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse"));
   d.getElementById("driveClientId").value = "123456789-abc123.apps.googleusercontent.com";

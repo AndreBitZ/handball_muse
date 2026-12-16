@@ -89,6 +89,9 @@ function mergeDriveDatabase(remote){
     : ((store.fap && store.fap.escaloes) ? store.fap : (remote.fap || store.fap || null));
   if(store.fastModeDefault===undefined && remote.fastModeDefault!==undefined)
     store.fastModeDefault=!!remote.fastModeDefault;
+  if(remote.goalZoneEnabled!==undefined && !store.goalZoneEnabled) store.goalZoneEnabled=!!remote.goalZoneEnabled;
+  if(remote.playEnabled!==undefined && !store.playEnabled) store.playEnabled=!!remote.playEnabled;
+  if(Array.isArray(remote.plays) && remote.plays.length && !(store.plays||[]).length) store.plays=remote.plays;
   store.games = games;
   store.deletedGames = deleted;
   store.current = currentId;
@@ -167,7 +170,8 @@ async function driveDatabasePayload(revision){
       ? {ref:DRIVE_FAP_NAME,revision,actualizado:store.fap.actualizado||null,
          equipas:store.fap.equipas||{},atletas:store.fap.atletas||{}}
       : store.fap) : null,
-    fastModeDefault: !!store.fastModeDefault,
+    fastModeDefault: !!store.fastModeDefault, goalZoneEnabled: !!store.goalZoneEnabled,
+    playEnabled: !!store.playEnabled, plays: store.plays||[],
     games: store.games,
     deletedGames: store.deletedGames || {}
   }, null, 2);

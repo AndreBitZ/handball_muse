@@ -46,7 +46,7 @@ function autoSituacao(){
 function flash(){ const f=$("flash"); f.style.opacity=.18; setTimeout(()=>f.style.opacity=0,120);
   if(navigator.vibrate) navigator.vibrate(30); }
 let lastAddAt = 0, lastAddKey = "";
-function addEvent(tipo, zona){
+function addEvent(tipo, zona, extra){
   const key = [game.team, game.player&&game.player[0], pendingResult, tipo, zona].join("|");
   const nowMs = Date.now();
   if(key===lastAddKey && nowMs-lastAddAt<600) return; // anti-duplo-toque
@@ -57,6 +57,8 @@ function addEvent(tipo, zona){
     numero:game.player?game.player[0]:null, jogadora:game.player?semAcentos(game.player[1]):null,
     cipa:game.player&&game.player[2]?String(game.player[2]):null,
     resultado:pendingResult, tipo:tipo||null, zona:zona||null,
+    zonaBaliza:(extra&&extra.zonaBaliza)||null,
+    jogada:(store.playEnabled&&game.currentPlay)?game.currentPlay:null,
     situacao:(tipo==="7m" ? "Superioridade" : game.situacao), gr:game.gr, grAdv:game.grAdv, parte:game.part,
     sistemaDefensivo: game.team==="MinhaEquipa" ? game.defAdv : game.defLus,
     campoVirado: !!game.courtFlip});

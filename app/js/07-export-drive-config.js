@@ -6,9 +6,9 @@ function download(name, content, type){
   a.href = URL.createObjectURL(new Blob([content],{type})); a.download = name; a.click(); }
 const gameFileBase = () => "muse_andebol_"+game.date+"_"+semAcentos(game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 function csvContent(g){ g=g||game;
-  const head = "segundos,minuto,parte,equipa,numero,cipa,jogadora,resultado,tipo,zona,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,xg\n";
+  const head = "segundos,minuto,parte,equipa,numero,cipa,jogadora,resultado,tipo,zona,zona_baliza,jogada,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,xg\n";
   const body = g.events.map(e => [e.t,Math.floor(e.t/60),e.parte??"",e.equipa,e.numero??"",e.cipa??"",e.jogadora??"",
-    e.resultado,e.tipo??"",e.zona??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",xgOf(e)??""].join(",")).join("\n");
+    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",xgOf(e)??""].join(",")).join("\n");
   return head+body;
 }
 const jsonContent = g => { g=g||game; return JSON.stringify(Object.assign({},g,{

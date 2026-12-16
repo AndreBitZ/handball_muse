@@ -11,6 +11,16 @@ function relatorioTexto(tipo){
     Object.values(agg.teams).forEach(t=>lines.push(`${t.name}: ${t.goals} golos, ${t.shots} remates (${t.shots?Math.round(100*t.goals/t.shots):0}%), xG ${t.xg.toFixed(2)}, ${t.perdas+t.roubos} perdas/roubos, 7m ${t.seteGoals}/${t.seteShots}, ${t.excl} exclusoes, PACE simples ${t.paceSimples}, PACE completo ${t.paceCompleto}`));
     lines.push("","Jogadoras (pontos):");
     Object.values(agg.players).sort((a,b)=>b.pts-a.pts).forEach(pl=>lines.push(`- ${pl.team} ${pl.numero} ${pl.name}: ${pl.goals}G/${pl.shots} rem., xG ${pl.xg.toFixed(2)}, ${pl.perdas} perdas, ${pl.pts.toFixed(1)} pts`));
+    const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
+    [["MinhaEquipa",g.teamName],["Adversário",g.oppName]].forEach(([k,name])=>{
+      lines.push("",`Zonas de remate ${name} (golos/remates): `+zones.map(z=>{
+        const n=g.events.filter(e=>e.equipa===k&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+        const gl=g.events.filter(e=>e.equipa===k&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+        return z+" "+gl+"/"+n;}).join(" · "));
+      const faced=g.events.filter(e=>e.equipa!==k&&["Golo","Defesa"].includes(e.resultado));
+      lines.push(`Baliza ${name}: zona registada em ${faced.filter(e=>e.zonaBaliza).length} de ${faced.length} remates enquadrados sofridos (sem zona = não registado, não inventado).`);});
+    const plays=[...new Set(g.events.map(e=>e.jogada).filter(Boolean))];
+    if(plays.length)lines.push("","Jogadas: "+plays.map(pl=>pl+" "+g.events.filter(e=>e.jogada===pl&&e.resultado==="Golo").length+" golos/"+g.events.filter(e=>e.jogada===pl).length+" eventos").join(" · "));
     return lines.join("\n");
   }
   if(tipo==="adversario"){

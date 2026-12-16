@@ -1,6 +1,6 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
 // HTML: rede primeiro, cache como recurso. Restantes ficheiros: cache primeiro.
-const CACHE = "muse-andebol-v5.3.0";
+const CACHE = "muse-andebol-v5.4.0";
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./css/app.css",
   "./js/01-utils-xg.js", "./js/02-store-migracao.js", "./js/03-live-core.js",
   "./js/04-jogos-equipas-perfis.js", "./js/05-relatorios-fap.js", "./js/06-live-render.js", "./js/06b-live-leitura.js",

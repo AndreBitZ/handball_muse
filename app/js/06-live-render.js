@@ -33,6 +33,7 @@ function renderPlayers(){
   $("fastModeBtn").onclick=()=>{game.fastMode=!game.fastMode;save();renderPlayers();renderResults();};
   $("onCourt").style.display=game.fastMode?"none":"";
   $("minutesHint").textContent=game.onCourt.length+" em campo ("+homeLabel()+"). Minutos por atleta no perfil e no jogo.";
+  renderPlayPicker();
   $("selPlayer").textContent = game.player
     ? "· " + (game.team==="MinhaEquipa"?homeLabel():oppLabel()) + " nº" + game.player[0] + " " + nomeCurto(game.player[1])
     : "· escolhe a jogadora";
@@ -45,6 +46,31 @@ function renderSystems(){
   };
   row("defLusRow","Defesa "+homeLabel(),game.defLus,v=>game.defLus=v);
   row("defAdvRow","Defesa "+oppLabel(),game.defAdv,v=>game.defAdv=v);
+}
+function renderPlayPicker(){
+  const el=$("playPicker"); if(!el)return;
+  if(!store.playEnabled){el.innerHTML="";return;}
+  const plays=(store.plays||[]).filter(Boolean);
+  el.innerHTML=`<p class="hint" style="margin:12px 0 4px">Jogada ofensiva (opcional, fica registada nos eventos até mudares)</p>
+    <div class="row"><button class="sit ${!game.currentPlay?"sel":""}" data-play="">Sem jogada</button>
+    ${plays.map(pl=>`<button class="sit ${game.currentPlay===pl?"sel":""}" data-play="${pl}">${pl}</button>`).join("")}</div>
+    ${plays.length?"":'<p class="hint">Sem jogadas definidas. Edita a lista em Mais → Definições.</p>'}`;
+  el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{game.currentPlay=b.dataset.play||null;save();renderPlayPicker();});
+}
+const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
+function finishShot(tipo,zona){
+  if(store.goalZoneEnabled && ["Golo","Defesa"].includes(pendingResult)){
+    pendingShot={tipo,zona};
+    $("goalZonePicker").innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>Zona da baliza (opcional)</b> — onde entrou / foi defendida. Podes saltar.</p>
+      <div class="goalGrid">${GOAL_ZONES.map(z=>`<button data-goal-zone="${z}">${z}</button>`).join("")}</div>
+      <p><button id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
+    $("goalZonePicker").scrollIntoView({behavior:"smooth",block:"center"});
+    $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>b.onclick=()=>{
+      const ps=pendingShot;pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,{zonaBaliza:b.dataset.goalZone});});
+    $("goalZoneSkip").onclick=()=>{const ps=pendingShot;pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona);};
+    return;
+  }
+  addEvent(tipo,zona);
 }
 function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
@@ -72,11 +98,11 @@ function renderCourt(){
      <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}">${label}</text>`; }).join("");
   document.querySelectorAll(".zone").forEach(r => r.onclick = () => {
     if(!pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
-    addEvent(r.dataset.tipo, r.dataset.zona); });
+    finishShot(r.dataset.tipo, r.dataset.zona); });
   $("specialShots").innerHTML = SPECIAL.map(s => `<button class="res" data-tipo="${s}">${s}</button>`).join("");
   document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {
     if(!pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
-    addEvent(b.dataset.tipo, null); });
+    finishShot(b.dataset.tipo, null); });
 }
 function teamStats(team){
   const evs = game.events.filter(e => e.equipa===team);

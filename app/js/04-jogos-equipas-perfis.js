@@ -173,7 +173,7 @@ function abrirJogo(id,backCipa){
     `<tr data-team="${pl.team}"><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${pl.cipa}')">${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</span></td>
      <td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("");
   const timeline=[...g.events].sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t).map(e=>
-    `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${e.situacao?" · "+e.situacao:""}</span></div>`).join("");
+    `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${e.zonaBaliza?" · baliza "+e.zonaBaliza:""}${e.jogada?" · jogada "+e.jogada:""}${e.situacao?" · "+e.situacao:""}</span></div>`).join("");
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
     ${backCipa?`<p><button onclick="abrirPerfilJogadora('${backCipa}')" style="font-weight:800">← Retroceder para a jogadora</button></p>`:""}
     <div class="perfilTopo"><div style="flex:1"><h2 style="margin:0">${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</h2>
@@ -190,8 +190,32 @@ function abrirJogo(id,backCipa){
     <section data-game-section="resumo"><h3>Confronto visual</h3>
     ${(()=>{const ts=Object.values(agg.teams);const A=ts[0]||{},B=ts[1]||{};
       const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
-      const zc=z=>g.events.filter(e=>e.equipa==="MinhaEquipa"&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
-      const zg=z=>g.events.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+      const shotMapHtml=(teamKey,teamName)=>{
+        const zc=z=>g.events.filter(e=>e.equipa===teamKey&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+        const zg=z=>g.events.filter(e=>e.equipa===teamKey&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+        return `<div><h3>Mapa de remates ${teamName} (golos/remates)</h3><div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
+          const bg=n?`hsl(${Math.round(eff*120)} 70% 72%)`:"var(--border)";
+          return `<div class="zoneCell" style="background:${bg}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div></div>`;};
+      const goalHeatHtml=(teamKey,teamName)=>{
+        const oppKey=teamKey==="MinhaEquipa"?"Adversário":"MinhaEquipa";
+        const faced=g.events.filter(e=>e.equipa===oppKey&&["Golo","Defesa"].includes(e.resultado));
+        const withZone=faced.filter(e=>e.zonaBaliza);
+        const gz=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
+        return `<div><h3>Baliza ${teamName} — golos sofridos / defesas por zona</h3>
+          ${withZone.length?`<div class="goalHeat">${gz.map(z=>{const gl=withZone.filter(e=>e.zonaBaliza===z&&e.resultado==="Golo").length;
+            const df=withZone.filter(e=>e.zonaBaliza===z&&e.resultado==="Defesa").length;
+            const bg=(gl+df)?`hsl(${Math.round((df/(gl+df))*120)} 70% 72%)`:"var(--border)";
+            return `<div class="zoneCell" style="background:${bg}">${gl}/${df}<small>${z}</small></div>`;}).join("")}</div>`
+          :'<p class="hint">Sem zona da baliza registada neste jogo.</p>'}
+          <p class="hint">Zona da baliza em ${withZone.length} de ${faced.length} remates enquadrados sofridos${faced.length-withZone.length?" · "+(faced.length-withZone.length)+" sem zona registada (dados antigos ou saltado, não inventado)":""}.</p></div>`;};
+      const playSummaryHtml=()=>{
+        const rows={};
+        g.events.filter(e=>e.jogada).forEach(e=>{rows[e.jogada]=rows[e.jogada]||{ev:0,g:0,rem:0,perd:0};
+          rows[e.jogada].ev++; if(e.resultado==="Golo")rows[e.jogada].g++;
+          if(SHOT_RESULTS.includes(e.resultado))rows[e.jogada].rem++;
+          if(["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado))rows[e.jogada].perd++;});
+        const ks=Object.keys(rows);
+        return ks.length?`<h3>Jogadas ofensivas registadas</h3>${ks.map(k=>`<div class="gameRow"><span><b>${k}</b></span><span>${rows[k].g} golos · ${rows[k].rem} remates · ${rows[k].perd} perdas · ${rows[k].ev} eventos</span></div>`).join("")}`:"";};
       const blocks=Array.from({length:12},(_,i)=>{const lo=i*300,hi=lo+300;
         return [g.events.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo"&&e.t>=lo&&e.t<hi).length,
                 g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo"&&e.t>=lo&&e.t<hi).length];});
@@ -219,9 +243,9 @@ function abrirJogo(id,backCipa){
       <text x="288" y="164" fill="var(--muted)" font-size="13">intervalo</text>
       <text x="545" y="164" fill="var(--muted)" font-size="13">60'</text></svg>
       <p class="hint"><span style="color:var(--lus);font-weight:900">—</span> diferença de golos · <span style="color:#7c3aed;font-weight:900">- -</span> diferença de xG acumulado. Acima da linha, ${g.teamName} por cima.</p>`;})()
-      +`<h3>Mapa de remates ${g.teamName} (golos/remates)</h3><div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
-          const bg=n?`hsl(${Math.round(eff*120)} 70% 72%)`:"var(--border)";
-          return `<div class="zoneCell" style="background:${bg}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div>`;
+      +`<div class="mapsGrid">${shotMapHtml("MinhaEquipa",g.teamName)}${shotMapHtml("Adversário",g.oppName)}</div>`
+      +`<div class="mapsGrid">${goalHeatHtml("MinhaEquipa",g.teamName)}${goalHeatHtml("Adversário",g.oppName)}</div>`
+      +playSummaryHtml();
     })()}</section>
     <section data-game-section="resumo"><h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
     <h3>Posses estimadas</h3>

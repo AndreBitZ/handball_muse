@@ -136,6 +136,13 @@ function renderSettingsTab(){
     <h3>Registo ao vivo</h3>
     <p class="hint"><label><input type="checkbox" id="fastModeDefault" ${store.fastModeDefault?"checked":""}>
     Modo registo rápido ligado por defeito em jogos novos (sem minutos/substituições nem Bloco/Roubo Feito; pode desligar-se em cada jogo)</label></p>
+    <p class="hint"><label><input type="checkbox" id="goalZoneEnabled" ${store.goalZoneEnabled?"checked":""}>
+    Zona da baliza GR (opcional): toque extra só em remate enquadrado (golo/defesa), com botão Saltar. Desligado por defeito.</label></p>
+    <p class="hint"><label><input type="checkbox" id="playEnabled" ${store.playEnabled?"checked":""}>
+    Jogada ofensiva nomeada (opcional, desligada por defeito): escolher no Ao vivo, fica nos eventos até mudar. Nunca obrigatória.</label></p>
+    <p class="hint">Jogadas editáveis (uma por linha, nomes teus):</p>
+    <textarea id="playsList" rows="4" placeholder="Jogada 1&#10;Jogada 2">${(store.plays||[]).join("\n")}</textarea>
+    <p class="row"><button id="playsSaveBtn">Guardar jogadas</button></p>
     <h3>Snapshot antes de migração</h3>
     <p class="hint" id="snapshotInfo"></p>
     <p class="row"><button id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
@@ -161,6 +168,12 @@ function renderSettingsTab(){
     restoreStore(JSON.parse(snap.raw),"o snapshot pré-migração de "+new Date(snap.savedAt).toLocaleString("pt-PT")); };
   const fmd=$("fastModeDefault");
   if(fmd)fmd.onchange=()=>{store.fastModeDefault=!!fmd.checked;save();};
+  const gze=$("goalZoneEnabled");
+  if(gze)gze.onchange=()=>{store.goalZoneEnabled=!!gze.checked;save();render();};
+  const ple=$("playEnabled");
+  if(ple)ple.onchange=()=>{store.playEnabled=!!ple.checked;save();render();};
+  const psb=$("playsSaveBtn");
+  if(psb)psb.onclick=()=>{store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);save();render();alert("Jogadas guardadas: "+store.plays.length);};
   renderDrive();
 }
 function renderCreateTab(){
