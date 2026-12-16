@@ -23,7 +23,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v5.4.0", d.body.textContent.includes("v5.4.0"));
+  check("rodapé v5.5.0", d.body.textContent.includes("v5.5.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -138,7 +138,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v5.4.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v5.5.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -240,6 +240,44 @@ try {
   click(d.querySelector('[data-goal-zone="Alto Esq"]'));
   const evExtra=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).find(e=>e.zonaBaliza==="Alto Esq");
   check("evento guarda zona baliza e jogada", !!evExtra && evExtra.jogada==="Jogada Um" && evExtra.resultado==="Golo");
+
+  check("video YouTube abre no segundo do evento com desfasamento",
+    w.videoUrlAt({videoUrl:"https://www.youtube.com/watch?v=abc123",videoOffsetSeconds:750},{t:60},5).includes("t=805"));
+  check("video generico usa fragmento e rejeita link invalido",
+    w.videoUrlAt({videoUrl:"https://example.com/jogo.mp4",videoOffsetSeconds:0},{t:125},5).endsWith("#t=120") &&
+    w.validVideoUrl("javascript:alert(1)")==="");
+  check("clips filtram por jogadora resultado e tipo",
+    w.clipEvents({events:[
+      {t:10,parte:1,equipa:"MinhaEquipa",jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração"},
+      {t:20,parte:1,equipa:"MinhaEquipa",jogadora:"Jogadora Dois",resultado:"Golo",tipo:"Ponta"},
+      {t:30,parte:1,equipa:"Adversário",jogadora:"Jogadora Tres",resultado:"Defesa",tipo:"Penetração"}]},
+      {jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração"}).length===1);
+  const sessGame=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.events.length);
+  const sess=JSON.parse(w.sessionContent(sessGame));
+  check("sessao segundo registador tem schema codigo e mesmo jogo",
+    sess.schema==="handball_muse_session" && sess.code===w.sessionCode(sessGame) && sess.game.id===sessGame.id);
+  const beforeMerge=sessGame.events.length;
+  const dup=JSON.parse(JSON.stringify(sess));
+  dup.game.events.push({id:"ev-segundo",t:180,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Perda Bola",situacao:"Igualdade"});
+  const mergeRes=w.mergeSessionGame(dup);
+  const mergeRes2=w.mergeSessionGame(JSON.parse(JSON.stringify(dup)));
+  check("fusao sessao adiciona novo e nao duplica ao repetir",
+    mergeRes.added===1 && mergeRes2.added===0 &&
+    JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.id===sessGame.id).events.length>=beforeMerge);
+  w.abrirJogo(sessGame.id);
+  click(d.querySelector('[data-game-tab="eventos"]'));
+  check("pagina jogo Eventos tem video clips e segundo registador",
+    !!d.getElementById("videoUrlInput") && !!d.getElementById("clipJogadora") &&
+    !!d.getElementById("sessionExportBtn") &&
+    d.querySelector('[data-game-section="eventos"]').textContent.includes("Sem servidor próprio não há tempo real seguro"));
+  d.getElementById("videoUrlInput").value="https://youtu.be/abc123";
+  d.getElementById("videoOffsetInput").value="12:30";
+  click(d.getElementById("videoSaveBtn"));
+  const savedVideo=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.id===sessGame.id);
+  check("link video e desfasamento guardados no jogo para Drive",
+    savedVideo.videoUrl.includes("youtu.be/abc123") && savedVideo.videoOffsetSeconds===750 &&
+    d.getElementById("clipList").innerHTML.includes("t="));
+  w.fecharPerfil();
   click(d.getElementById("endBtn"));
   check("botão Sincronizar Drive visível", !!d.getElementById("driveBtn") && d.getElementById("driveBtn").textContent.includes("Sincronizar Drive"));
   check("secção Google Drive presente", d.body.textContent.includes("Google Drive — base de dados handballmuse"));

@@ -173,7 +173,7 @@ function abrirJogo(id,backCipa){
     `<tr data-team="${pl.team}"><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${pl.cipa}')">${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</span></td>
      <td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("");
   const timeline=[...g.events].sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t).map(e=>
-    `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${e.zonaBaliza?" · baliza "+e.zonaBaliza:""}${e.jogada?" · jogada "+e.jogada:""}${e.situacao?" · "+e.situacao:""}</span></div>`).join("");
+    `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${e.zonaBaliza?" · baliza "+e.zonaBaliza:""}${e.jogada?" · jogada "+e.jogada:""}${e.situacao?" · "+e.situacao:""}${videoLinkHtml(g,e)}</span></div>`).join("");
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
     ${backCipa?`<p><button onclick="abrirPerfilJogadora('${backCipa}')" style="font-weight:800">← Retroceder para a jogadora</button></p>`:""}
     <div class="perfilTopo"><div style="flex:1"><h2 style="margin:0">${g.teamName} ${scoreOf(g).join("–")} ${g.oppName}</h2>
@@ -257,11 +257,12 @@ function abrirJogo(id,backCipa){
       <button data-player-tab="${g.oppName}" style="flex:1;padding:12px">${g.oppName}</button>
     </div>
     <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div></section>
-    <section data-game-section="eventos" hidden><h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}</section>
+    <section data-game-section="eventos" hidden>${videoSectionHtml(g)}<h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}</section>
     <section data-game-section="fap" hidden>${fapHistoricoHtml(g.teamName,g.escalao)}${fapHistoricoHtml(g.oppName,g.escalao)}</section>
   </div>`;
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
   const grb=$("gameReportBtn"); if(grb)grb.onclick=()=>abrirRelatorios(g.id,g.oppName,g.escalao);
+  bindVideoSection(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();});
   document.querySelectorAll("[data-game-tab]").forEach(btn=>btn.onclick=()=>{
     document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("primary",b===btn));
     document.querySelectorAll("[data-game-section]").forEach(sec=>sec.hidden=sec.dataset.gameSection!==btn.dataset.gameTab);

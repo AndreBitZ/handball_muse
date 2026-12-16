@@ -417,22 +417,13 @@ renderDrive(); renderPreflight();
 $("importBtn").onclick = () => $("importFile").click();
 $("importFile").onchange = e => {
   const f = e.target.files[0]; if(!f) return;
-  f.text().then(txt => { const g = JSON.parse(txt);
-    if(!g.events) throw new Error("formato");
-    const existingGame=g.id && store.games.find(x=>x.id===g.id);
-    if(existingGame){
-      const ids=new Set(existingGame.events.map(e=>e.id).filter(Boolean));
-      const key=e=>e.id||[e.t,e.parte,e.equipa,e.numero,e.resultado,e.tipo,e.zona].join("|");
-      const keys=new Set(existingGame.events.map(key));
-      (g.events||[]).forEach(e=>{ if(!keys.has(key(e))){existingGame.events.push(e);keys.add(key(e));} });
-      existingGame.events.sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t);
-      existingGame.updatedAt=new Date().toISOString(); delete store.deletedGames[existingGame.id];
-      store.current=existingGame.id; game=existingGame;
-      alert("Segundo registador: eventos fundidos sem duplicar no mesmo jogo.");
-    }else{
-      if(!g.id)g.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-      g.updatedAt=new Date().toISOString(); delete store.deletedGames[g.id];
-      store.games.push(g); store.current=g.id; game=g;
-    }
+  f.text().then(txt => {
+    const data = JSON.parse(txt);
+    const r = mergeSessionGame(data);
     save(); render();
-  }).catch(()=>alert("Ficheiro JSON não reconhecido.")); };
+    alert(r.created
+      ? "Sessão/jogo importado ("+r.code+"): "+r.total+" evento(s). Regista neste mesmo jogo; no fim exporta a sessão para devolver."
+      : "Segundo registador: sessão "+r.code+" fundida sem duplicar. "+r.added+" evento(s) novo(s), "+r.total+" no total.");
+  }).catch(()=>alert("Ficheiro JSON/sessão não reconhecido. Nada foi alterado."));
+  e.target.value="";
+};
