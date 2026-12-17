@@ -1,4 +1,4 @@
-# Armazenamento local — etapa 7 (v8.10.0)
+# Armazenamento local — etapa 7 (v8.11.0)
 
 - IndexedDB por entidades (`games`, `events`, `athletes`, `trainings`, `meta`,
   `kv/fap`) é a fonte principal de arranque.

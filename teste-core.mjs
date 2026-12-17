@@ -9,9 +9,10 @@ import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
 import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
+import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.10.0",APP_VERSION==="v8.10.0");
+check("APP_VERSION v8.11.0",APP_VERSION==="v8.11.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -411,4 +412,33 @@ const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs",import.meta
 check("etapa7 save nao serializa store inteira localStorage",
  !src02.includes('localStorage.setItem("muse_andebol_v2", JSON.stringify(ctx.store))')&&
  src02.includes("emergencySnapshot")&&src02.includes("queuePersist")&&src02.includes("idbBoot"));
+console.log(`${n}/${n} testes core OK`);
+
+// ---- Etapa 8: leitura de decisao ----
+const ev8=[];let t8=0;const add8=(equipa,numero,jogadora,resultado,tipo,zona,extra={})=>ev8.push({t:t8+=30,parte:t8<1800?1:2,equipa,numero,jogadora,resultado,tipo,zona,situacao:"Igualdade",...extra});
+for(let i=0;i<6;i++)add8("Adversário",10,"Ameaca Um","Golo","Penetração","Centro",{gr:"GR Nossa"});
+for(let i=0;i<3;i++)add8("Adversário",11,"Ameaca Dois","Golo","Pivot","Centro",{gr:"GR Nossa"});
+for(let i=0;i<2;i++)add8("Adversário",12,"Ameaca Tres","Golo","Ponta","Esq",{gr:"GR Nossa"});
+for(let i=0;i<8;i++)add8("Adversário",13,"Perdedora","Perda Bola");
+for(let i=0;i<12;i++)add8("MinhaEquipa",7,"Marcadora","Golo","Penetração","Centro",{grAdv:"GR Adv"});
+add8("Adversário",10,"Ameaca Um","Exclusão 2'");add8("Adversário",10,"Ameaca Um","Exclusão 2'");
+add8("MinhaEquipa",null,null,"Time-out");add8("MinhaEquipa",null,null,"Time-out");
+const g8={teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-19",jornada:"J08",competition:"Liga",part:1,events:ev8,
+ targets:{goalsAgainst:12,oppTrio:12,goalsFor:10,lossesFor:5}};
+const alerts8=HandballDecision.alerts(g8);
+check("etapa8 alertas simetricos ameaca e oportunidade",alerts8.length<=8&&
+ alerts8.some(a=>a.text.includes("Ameaça Equipa B"))&&alerts8.some(a=>a.text.includes("Oportunidade perdas Equipa B"))&&
+ alerts8.some(a=>a.text.includes("2 exclusões"))&&alerts8.some(a=>a.text.includes("Time-outs Equipa A")));
+check("etapa8 alvos progresso dentro/fora",HandballDecision.targets(g8).length===4&&
+ HandballDecision.targets(g8).find(x=>x.key==="goalsAgainst").ok&&
+ HandballDecision.targets({...g8,targets:{goalsAgainst:10}})[0].ok===false);
+const rep8=HandballDecision.reportText(g8,{players:{}},["Equipa A FAP linha oficial"]);
+check("etapa8 relatorio completo conclusao posses situacao blocos GR FAP separado",
+ ["CONCLUSÃO FRIA","Posses:","Cobertura","SITUAÇÃO NUMÉRICA","BLOCOS DE 5 MINUTOS","GUARDA-REDES INDIVIDUAL","ALVOS PRÉ-JOGO","DADOS FAP (OFICIAL) — SEPARADOS","Equipa A FAP linha oficial"].every(x=>rep8.includes(x)));
+const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs",import.meta.url),"utf8");
+const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs",import.meta.url),"utf8");
+const srcIndex8=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
+check("etapa8 UI alvos posses ao vivo e editar terminado",
+ srcIndex8.includes('id="targets"')&&src06b.includes("Posses e eficiência ao vivo")&&
+ src06b.includes("saveTargets")&&src04b.includes("data-finished-edit")&&src06b.includes("opts.game"));
 console.log(`${n}/${n} testes core OK`);

@@ -52,6 +52,7 @@ function classifyGame(g){
   if(!Array.isArray(g.deletedEventIds)) g.deletedEventIds=[];
   // Etapa 6 invariante: video nunca Drive, tambem vindo de import/merge/restore.
   g.videoUrl=sanitizeVideoUrl(g.videoUrl);
+  if(!g.targets||typeof g.targets!=="object"||Array.isArray(g.targets))g.targets={};
   if(!Number.isFinite(Number(g.videoOffsetSeconds))) g.videoOffsetSeconds=0;
   return g;
 }
@@ -92,7 +93,7 @@ function newGame(name){
   return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:name||"Jogo sem nome", date:now.slice(0,10), createdAt:now, updatedAt:now,
     homeName:mine, oppName:"Adversário", season:seasonOf(now.slice(0,10)),
     escalao:"Sénior Feminino", teamName:mine||"A minha equipa", competition:"Campeonato",
-    jornada:"", fpaGame:"", videoUrl:"", videoOffsetSeconds:0, rosters:EMPTY_ROSTERS(),
+    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
     schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }

@@ -70,6 +70,7 @@
   .alert{border-radius:10px;padding:10px 12px;font-weight:700;margin:0 0 8px}
   .alert.red{background:#fee2e2;color:#991b1b}
   .alert.amber{background:#fef3c7;color:#92400e}
+  .alert.green{background:#dcfce7;color:#166534}
   #tabNav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--border);
     position:fixed;left:0;right:0;bottom:0;z-index:30;box-shadow:0 -4px 18px rgba(0,0,0,.12)}
   .tabBtn{min-width:0;min-height:58px;font-weight:800;padding:10px 2px;font-size:15px;line-height:1.1}
@@ -125,7 +126,8 @@
   .formDot{width:30px;height:30px;border-radius:50%;color:#fff;font-weight:900;text-align:center;line-height:30px}
   #liveLockBar{display:none;background:var(--accent);color:#111;font-weight:800;padding:10px 14px;text-align:center}
   @media (prefers-color-scheme:dark){.alert.red{background:#450a0a;color:#fca5a5}
-    .alert.amber{background:#451a03;color:#fcd34d}}
+    .alert.amber{background:#451a03;color:#fcd34d}
+    .alert.green{background:#052e16;color:#86efac}}
 
   .maisGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
   .maisBtn{min-height:84px;padding:16px;font-size:19px;font-weight:900;text-align:left}
