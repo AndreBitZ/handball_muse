@@ -36,8 +36,12 @@ const treinoVisual = (...args) => callModule("treinoVisual", ...args);
 const vsBarHtml = (...args) => callModule("vsBarHtml", ...args);
 // handball_muse modulo 08b-consulta-abas.js - Jogos, equipas, Mais e bloqueio de abas.
 function renderGamesTab(){
-  $("panel-jogos").innerHTML=`<section class="card"><h2>Jogos realizados</h2>
-    <p class="hint">Consulta da base sincronizada da Drive. Última sincronização: ${ctx.driveConfig.lastSync||"ainda não confirmada"}${ctx.store.pendingDriveSync?" · alterações por enviar":""}.</p>
+  $("panel-jogos").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Jogos</span>
+    <h2>Que jogo queres rever?</h2><p>Resultado grande primeiro. Filtra só se precisares.</p>
+    <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>!g.teste).length}</b><span>jogos na base</span></div>
+    <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>terminados</span></div>
+    <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos</span></div></div></div>
+    <details class="detailBox"><summary>Estado da base</summary><p class="hint">Consulta da base sincronizada da Drive. Última sincronização: ${ctx.driveConfig.lastSync||"ainda não confirmada"}${ctx.store.pendingDriveSync?" · alterações por enviar":""}.</p></details>
     <div id="emptyGamesWarning"></div>
     ${filterHtml("games")}
     <div class="filters"><input id="gamesSearch" type="search" placeholder="Pesquisar por equipa, jornada ou data (ex.: J07, 2026-12)" style="flex:1;font-size:16px;padding:12px"></div>
@@ -111,8 +115,10 @@ function renderGamesTab(){
   draw();
 }
 function renderTeamsTab(){
-  $("panel-equipas").innerHTML=`<section class="card"><h2>Equipas — estatísticas acumuladas</h2>
-    <p class="hint">Só jogos terminados, por época/escalão/campeonato. Sénior e Sub18 não se misturam.</p>
+  $("panel-equipas").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Equipas</span>
+    <h2>Quem está mais forte neste recorte?</h2><p>Plantéis com foto e posição primeiro. Tabela completa recolhida.</p>
+    <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>jogos terminados</span></div>
+    <div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas na base</span></div></div></div>
     ${filterHtml("teams")}<div id="teamsAgg"></div></section>`;
   const draw=()=>{
     const games=filteredGames("teams",true);
@@ -124,9 +130,9 @@ function renderTeamsTab(){
        <td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td>
        <td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td>
        <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr>`).join("");
-    $("teamsAgg").innerHTML=games.length?`<p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
-      <div class="tableWrap"><table><tr><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th>
-      <th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>${rows}</table></div>`
+    $("teamsAgg").innerHTML=games.length?`<p class="sectionLead">${games.length} jogo(s) neste recorte</p><p class="sectionQuestion">Sénior e Sub18 separados pelos filtros acima.</p>
+      <details class="detailBox"><summary>Tabela acumulada completa</summary><div class="tableWrap"><table><tr><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th>
+      <th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>${rows}</table></div></details>`
       :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
     const f=filterValues("teams");
     const byTeam={};
@@ -158,8 +164,10 @@ function renderTeamsTab(){
   draw();
 }
 function renderPlayersTab(){
-  $("panel-jogadoras").innerHTML=`<section class="card"><h2>Jogadoras — estatísticas acumuladas</h2>
-    <p class="hint">Acumulado por CIPA quando existe. Sem minutos jogados: usa pontos/10 eventos com cuidado.</p>
+  $("panel-jogadoras").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Atletas</span>
+    <h2>Quem está a render mais?</h2><p>Comparação primeiro. Tabela completa recolhida.</p>
+    <div class="heroStats"><div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas com CIPA</span></div>
+    <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>jogos terminados</span></div></div></div>
     ${filterHtml("players")}<div id="playersAgg"></div></section>`;
   const draw=()=>{
     const games=filteredGames("players",true);
@@ -185,10 +193,10 @@ function renderPlayersTab(){
       <div class="row"><select id="cmpA" style="flex:1;font-size:16px;padding:12px">${opts(plist[0]&&plist[0].cipa,plist[0]&&plist[0].team)}</select>
       <select id="cmpB" style="flex:1;font-size:16px;padding:12px">${opts(plist[1]&&plist[1].cipa,plist[1]&&plist[1].team)}</select></div>
       <div id="cmpResult"></div>
-      <p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
-      <div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th><th>Posição</th>
-      <th>xG/rem.</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos/jogo</th><th>/10 ev.</th></tr>${rows}</table></div>
-      ${grs?`<h3>Guarda-redes</h3><div class="tableWrap"><table><tr><th>GR</th><th>Defesas</th><th>Sofridos</th><th>Efic.</th><th>Pontos GR</th></tr>${grs}</table></div>`:""}`
+      <p class="sectionLead">${games.length} jogo(s) neste recorte</p>
+      <details class="detailBox"><summary>Tabela acumulada completa</summary><div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th><th>Posição</th>
+      <th>xG/rem.</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos/jogo</th><th>/10 ev.</th></tr>${rows}</table></div></details>
+      ${grs?`<details class="detailBox"><summary>Guarda-redes — tabela completa</summary><div class="tableWrap"><table><tr><th>GR</th><th>Defesas</th><th>Sofridos</th><th>Efic.</th><th>Pontos GR</th></tr>${grs}</table></div></details>`:""}`
       :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
   };
   ["playersSeason","playersEscalao","playersCompetition"].forEach(id=>$(id).onchange=draw);
@@ -218,8 +226,8 @@ function renderPlayersTab(){
 }
 
 function renderMaisTab(){
-  $("panel-mais").innerHTML=`<section class="card"><h2>Mais</h2>
-    <p class="hint">Áreas de consulta e configuração. O registo continua só em Ao vivo.</p>
+  $("panel-mais").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Mais</span>
+    <h2>O que queres consultar?</h2><p>Atletas, relatórios, treino ou definições. O registo continua só em Ao vivo.</p></div>
     <div class="maisGrid">
       <button class="maisBtn" data-mais-tab="jogadoras">Atletas<small>Jogadoras, comparação, guarda-redes e perfis</small></button>
       <button class="maisBtn" data-mais-tab="relatorios">Relatórios<small>Ficha de jogo, adversário e scouting pré-jogo</small></button>
@@ -230,9 +238,11 @@ function renderMaisTab(){
 }
 function renderTreinoTab(){
   const last=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-  $("panel-treino").innerHTML=`<section class="card"><h2>Treino / Foco</h2>
-    <p class="hint">O foco da semana nasce do último jogo terminado registado, separado por escalão nos dados de origem.</p>
-    ${last?`<p><b>Último jogo:</b> ${escHtml(last.date)} · ${escHtml(last.escalao)} · ${escHtml(last.teamName)} ${scoreOf(last).join("–")} ${escHtml(last.oppName)}</p>
+  $("panel-treino").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Treino / Foco</span>
+    <h2>O que treinar a seguir?</h2><p>Foco nascido do último jogo, separado por escalão.</p>
+    <div class="heroStats"><div class="heroStat"><b>${last?scoreOf(last).join("–"):"—"}</b><span>${last?escHtml(last.teamName)+" x "+escHtml(last.oppName):"sem jogo terminado"}</span></div>
+    <div class="heroStat"><b>${(ctx.store.treinos||[]).length}</b><span>sessões registadas</span></div></div></div>
+    ${last?`<p class="hint">Último jogo: ${escHtml(last.date)} · ${escHtml(last.escalao)}</p>
     <p class="row"><button class="primary" id="treinoFocoBtn" style="flex:1;padding:16px">Gerar foco de treino do último jogo</button></p>`
     :'<p class="hint">Sem jogos terminados registados. Sincroniza com a Drive ou regista um jogo.</p>'}
     <p class="row"><button id="treinoRelatoriosBtn" style="flex:1;padding:14px">Abrir Relatórios e scouting</button></p>

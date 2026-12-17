@@ -99,10 +99,10 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       return `<div class="gameRow nomeClicavel" data-action="abrir-jogo" data-id="${escHtml(g.id)}" data-back="${escHtml(cipa)}"><span>${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</span><span><b>${golos} G</b> · ${rem} rem.${mins?" · "+mins+"'":""} ›</span></div>`;
     }).join("");
     return (typeof ctx.trainingHistoryHtml==="function"?trainingHistoryHtml(cipa,a.nomeCurto,esc):"")+
-      `<h3>${esc} — acumulado</h3>`+(p?`<div class="tableWrap"><table>
+      `<h3>${esc} — acumulado</h3>`+(p?`<details class="detailBox"><summary>Tabela acumulada completa</summary><div class="tableWrap"><table>
       <tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG/rem.</th><th>Perdas</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th><th>Rating</th></tr>
       <tr><td>${p.games.size}</td><td>${p.goals}</td><td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
-      <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.pts)}</td></tr></table></div>
+      <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.pts)}</td></tr></table></div></details>
       <h3>Histórico de jogos</h3>${hist||'<p class="hint">Sem jogos registados.</p>'}`:'<p class="hint">Sem eventos registados neste escalão.</p>');
   }).join("");
   const equipasHist=[...new Map(insc.map(i=>[i.epoca+"|"+i.escalao+"|"+i.equipa,i])).values()]
@@ -122,7 +122,7 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       <button data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
     <p class="row"><button id="athleteReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios</button>
     <button id="athleteDeleteBtn" style="flex:1;padding:14px;font-weight:800;color:var(--adv)">Apagar atleta</button></p>
-    <p class="hint">Apagar atleta remove identidade, foto e objectivos e limpa nome/CIPA de eventos, plantéis e treinos. Resultados e totais de equipa ficam. Tombstone sincroniza para não regressar; backups antigos e fonte oficial FAP fora da app não são apagados por este botão.</p>
+    <details class="detailBox"><summary>Apagar atleta — o que acontece</summary><p class="hint">Apagar atleta remove identidade, foto e objectivos e limpa nome/CIPA de eventos, plantéis e treinos. Resultados e totais de equipa ficam. Tombstone sincroniza para não regressar; backups antigos e fonte oficial FAP fora da app não são apagados por este botão.</p></details>
     ${escSet.length>1?`<div class="row" style="margin:8px 0">${escSet.map(esc=>`<button data-perfil-esc="${esc}" class="${esc===escSel?"primary":""}" style="flex:1;padding:12px">${esc}</button>`).join("")}</div>`:""}
     <p class="hint">KPIs, objectivos, forma e zonas: <b>${escSel||"sem escalão"}</b> (histórico abaixo separado por escalão).</p>
     ${(()=>{const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===escSel&&(g.events.some(e=>e.cipa===cipa)||(g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]));
@@ -213,11 +213,11 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <button data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
     <p class="row"><button id="teamReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios / scouting desta equipa</button></p>
     <h3>Estatísticas acumuladas</h3>
-    ${t?`<div class="tableWrap"><table><tr><th>Jogos</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th><th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>
+    ${t?`<details class="detailBox"><summary>Acumulado — tabela completa</summary><div class="tableWrap"><table><tr><th>Jogos</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th><th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>
     <tr><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td><td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td>
     <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td><td>${t.perdas+t.roubos}</td>
     <td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td><td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td>
-    <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr></table></div>`:'<p class="hint">Sem jogos terminados registados.</p>'}
+    <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr></table></div></details>`:'<p class="hint">Sem jogos terminados registados.</p>'}
     <h3>Profundidade por posição — ${teamName} ${escalao}</h3>
     <p class="hint">${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
       const n=roster.filter(i=>ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,
@@ -254,9 +254,11 @@ function abrirJogo(id,backCipa){
     `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${e.jogadora??""} · <b>${escHtml(e.resultado)}</b>${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${e.zonaBaliza?" · baliza "+escHtml(e.zonaBaliza):""}${e.jogada?" · jogada "+escHtml(e.jogada):""}${e.situacao?" · "+escHtml(e.situacao):""}${videoLinkHtml(g,e)}</span><button class="chip" data-finished-edit="${i}">Editar</button></div>`).join("");
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
     ${backCipa?`<p><button data-action="perfil-jogadora" data-cipa="${escHtml(backCipa)}" style="font-weight:800">← Retroceder para a jogadora</button></p>`:""}
-    <div class="perfilTopo"><div style="flex:1"><h2 style="margin:0">${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</h2>
-    <p class="hint">${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.escalao)} · ${escHtml(g.competition)} · ${g.events.length} eventos</p></div>
+    <div class="perfilTopo"><div style="flex:1"><span class="screenEyebrow" style="color:var(--hm-muted)">Jogo terminado</span><h2 style="margin:0">Porque acabou assim?</h2></div>
     <button data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
+    <div class="gameScoreHero"><div class="teams">${escHtml(g.teamName)} <span class="hint">x</span> ${escHtml(g.oppName)}</div>
+    <div class="scoreBig"><span style="color:var(--lus)">${scoreOf(g)[0]}</span>–<span style="color:var(--adv)">${scoreOf(g)[1]}</span></div>
+    <div class="metaChips"><span>${escHtml(g.date)}</span><span>${escHtml(g.jornada||"sem jornada")}</span><span>${escHtml(g.escalao)}</span><span>${escHtml(g.competition)}</span><span>${g.events.length} eventos</span></div></div>
     <p class="row"><button id="gameReportBtn" style="flex:1;padding:14px;font-weight:800">Relatório deste jogo</button></p>
     <div class="innerTabs" role="tablist" aria-label="Secções do jogo">
       <button class="primary" data-game-tab="resumo">Resumo</button>
@@ -324,7 +326,7 @@ function abrirJogo(id,backCipa){
       +`<div class="mapsGrid">${goalHeatHtml("MinhaEquipa",g.teamName)}${goalHeatHtml("Adversário",g.oppName)}</div>`
       +playSummaryHtml()+fase4MapasHtml()+fase5Html(g);
     })()}</section>
-    <section data-game-section="resumo"><h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
+    <section data-game-section="resumo"><details class="detailBox"><summary>Confronto — tabela completa</summary><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div></details>
     ${possessionHtml(g)}</section>
     <section data-game-section="jogadoras" hidden><h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
@@ -332,7 +334,7 @@ function abrirJogo(id,backCipa){
       <button data-player-tab="${escHtml(g.teamName)}" style="flex:1;padding:12px">${escHtml(g.teamName)}</button>
       <button data-player-tab="${escHtml(g.oppName)}" style="flex:1;padding:12px">${escHtml(g.oppName)}</button>
     </div>
-    <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Posição</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>${players}</table></div></section>
+    <details class="detailBox"><summary>Tabela completa das jogadoras</summary><div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Posição</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>${players}</table></div></details></section>
     <section data-game-section="eventos" hidden>${videoSectionHtml(g)}${defensiveReviewHtml(g)}<h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}</section>
     <section data-game-section="fap" hidden>${reconciliationHtml(g)}${fapHistoricoHtml(g.teamName,g.escalao)}${fapHistoricoHtml(g.oppName,g.escalao)}</section>
   </div>`;

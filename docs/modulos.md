@@ -193,3 +193,12 @@ posição por equipa+número+nome únicos no mesmo escalão.
 - Só apresentação: sem alterar lógica, dados, sincronização nem a ordem
   ou os alvos dos botões de registo ao vivo. Etapa 2 aguarda confirmação
   no aparelho de André.
+
+### v8.19.0 — Etapa 2 visual: hierarquia por ecrã
+
+Cada ecrã de consulta abre com pergunta principal e número grande
+(Hoje, Jogos, Equipas, Atletas, Mais, Treino, Relatórios e Definições);
+detalhe do jogo abre com resultado grande e metadados em chips.
+Texto explicativo secundário e tabelas completas restantes ficam
+recolhidos em detalhes tocáveis. Só apresentação: lógica, dados,
+sincronização e ordem/alvos dos botões ao vivo intactos.

@@ -227,8 +227,10 @@ function renderReportsTab(){
   const teamsForEsc=(esc,season)=>reportTeamLabels(esc,games,season||curSeason);
   const teams=teamsForEsc("Sénior Feminino",curSeason);
   $("panel-relatorios").innerHTML=`<section class="card relHub"><div class="relHubHero">
-    <span>Relatórios premium</span><h2>Relatórios</h2>
-    <p>Cartões visuais com fotos, logos e posições zerozero. Dados obtidos e Dados FAP separados; sénior e Sub18 nunca misturados.</p></div>
+    <span>Relatórios</span><h2>Que decisão queres preparar?</h2>
+    <p>Jogo, adversário, semana ou treino. Dados obtidos e Dados FAP separados.</p>
+    <div class="heroStats"><div class="heroStat"><b>${games.length}</b><span>jogos terminados</span></div>
+    <div class="heroStat"><b>${teams.length}</b><span>equipas no recorte</span></div></div></div>
     <div class="relHubCard"><h3>Ficha de jogo</h3><p class="hint">Confronto, posses, jogadoras das duas equipas e plantel FAP completo.</p>
     <div class="filters"><select id="reportGame">${games.map(g=>`<option value="${escHtml(g.id)}">${escHtml(g.date)} · ${escHtml(g.escalao)} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</option>`).join("")}</select>
     <button id="reportGameBtn" class="primary">Gerar ficha de jogo</button><button id="reportGameVisualBtn">Visual com fotos e logos</button></div></div>
@@ -240,9 +242,9 @@ function renderReportsTab(){
     <div class="filters"><button id="reportWeekBtn" class="primary">Gerar resumo da semana</button><button id="reportWeekVisualBtn">Visual da semana</button></div></div>
     <div class="relHubCard"><h3>Foco da semana de treino</h3><p class="hint">Prioridades do último jogo com impacto das jogadoras.</p>
     <button id="reportTrainBtn" class="primary" style="width:100%;padding:14px">Gerar foco de treino do último jogo</button></div></div>
-    <h3>Resultado em texto</h3>
+    <details class="detailBox"><summary>Resultado em texto</summary>
     <textarea id="reportOut" rows="16" readonly placeholder="O relatório aparece aqui, pronto a copiar ou descarregar."></textarea>
-    <p class="row"><button id="reportCopyBtn">Copiar</button><button id="reportDownloadBtn">Descarregar .txt</button></p>
+    <p class="row"><button id="reportCopyBtn">Copiar</button><button id="reportDownloadBtn">Descarregar .txt</button></p></details>
   </section>`;
   const refreshTeams=()=>{const esc=$("reportEscalao").value,cur=$("reportTeam").value;
     const list=teamsForEsc(esc,$("reportSeason").value);

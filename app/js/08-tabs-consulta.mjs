@@ -126,8 +126,11 @@ function scoreOf(g){
 }
 function renderSettingsTab(){
   const card=$("driveCard");
-  $("panel-definicoes").innerHTML=`<section class="card"><h2>Definições</h2>
-    <p class="hint">Google Drive, backup, importação e diagnóstico ficam aqui, fora do fluxo de jogo.</p>
+  $("panel-definicoes").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Definições</span>
+    <h2>Está tudo seguro e ligado?</h2><p>Drive primeiro. O resto fica recolhido até precisares.</p>
+    <div class="heroStats"><div class="heroStat"><b>${realGames().length}</b><span>jogos reais</span></div>
+    <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos guardados</span></div>
+    <div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas na base</span></div></div></div>
     <div id="settingsDriveSlot"></div>
     <h3>Registo ao vivo</h3>
     <p class="hint"><label><input type="checkbox" id="fastModeDefault" ${ctx.store.fastModeDefault?"checked":""}>
@@ -146,13 +149,13 @@ function renderSettingsTab(){
     Fotos de atletas sénior (FPA) visíveis na app</label></p>
     <p class="hint"><label><input type="checkbox" id="photosYouth" ${ctx.store.photosYouth?"checked":""}>
     Fotos de atletas jovens/Sub18 visíveis (desligado por defeito; só ligar com autorização e necessidade)</label></p>
-    <p class="hint">Sub18: sem partilha nova a partir da app. Vídeo YouTube tem privacidade não verificada pela app; MP4 local não sai do aparelho. Tracking jovem só anónimo por equipa salvo prova e autorização.</p>
-    <h3>Snapshot antes de migração</h3>
+    <details class="detailBox"><summary>Privacidade Sub18 — detalhe</summary><p class="hint">Sub18: sem partilha nova a partir da app. Vídeo YouTube tem privacidade não verificada pela app; MP4 local não sai do aparelho. Tracking jovem só anónimo por equipa salvo prova e autorização.</p></details>
+    <details class="detailBox"><summary>Snapshot e diagnóstico</summary><h3>Snapshot antes de migração</h3>
     <p class="hint" id="snapshotInfo"></p>
     <p class="row"><button id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
     <button id="snapshotRestoreBtn">Restaurar snapshot pré-migração</button></p>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão ${APP_VERSION} · ${realGames().length} jogo(s) real(is) · ${emptyUnfinishedGames().length} vazio(s) por terminar · ${ctx.store.games.length} no total · ${ctx.store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(ctx.store.atletas||{}).length} atletas · contratos de dados v1 (jogo/evento/atleta/treino, origem e confiança) · armazenamento: IndexedDB por entidades como fonte principal, gravação incremental, localStorage só definições/emergência do jogo activo, rollback antigo intacto e Drive como base canónica.</p>
+    <p class="hint">Versão ${APP_VERSION} · ${realGames().length} jogo(s) real(is) · ${emptyUnfinishedGames().length} vazio(s) por terminar · ${ctx.store.games.length} no total · ${ctx.store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(ctx.store.atletas||{}).length} atletas · contratos de dados v1 (jogo/evento/atleta/treino, origem e confiança) · armazenamento: IndexedDB por entidades como fonte principal, gravação incremental, localStorage só definições/emergência do jogo activo, rollback antigo intacto e Drive como base canónica.</p></details>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   const snapRaw=localStorage.getItem("muse_andebol_snapshot_antes_migracao");
@@ -211,9 +214,13 @@ function renderCreateTab(){
     só tem o que estiver neste aparelho ou vier da Drive.</p>
     <p class="row"><button class="primary" id="emptySyncBtn" style="flex:1;padding:14px">Ir sincronizar com a Drive</button></p>
   </section>`:""}
-  <section class="card"><h2>Hoje</h2>${dashboardHtml()}</section>
-  <section class="card"><h2>Criar jogo</h2>
-    <p class="hint">Equipas e plantéis vêm da base de dados sincronizada da Drive. Ao criar, abre logo o Ao vivo e bloqueia as outras abas.</p>
+  <section class="card"><div class="screenHero"><span class="screenEyebrow">Hoje</span>
+    <h2>O que decide o próximo passo?</h2><p>Primeiro o estado da base. Depois, criar o jogo.</p>
+    <div class="heroStats"><div class="heroStat"><b>${finished.length}</b><span>jogos terminados</span></div>
+    <div class="heroStat"><b>${last?escHtml(last.teamName)+" "+scoreOf(last).join("–")+" "+escHtml(last.oppName):"—"}</b><span>último resultado</span></div>
+    <div class="heroStat"><b>${ctx.store.pendingDriveSync?"Por enviar":"Em dia"}</b><span>sincronização Drive</span></div></div></div>
+    ${dashboardHtml()}</section>
+  <section class="card"><p class="sectionLead">Próximo jogo</p><p class="sectionQuestion">Quem joga, em que escalão e jornada?</p>
     <div class="filters">
       <input id="createSeason" value="${seasonOf(new Date().toISOString().slice(0,10))}" placeholder="Época">
       <select id="createEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option><option>Sub16 Feminino</option><option>Sénior Masculino</option><option>Sub18 Masculino</option><option>Sub16 Masculino</option></select>
@@ -225,9 +232,10 @@ function renderCreateTab(){
     <div class="filters" style="margin-top:8px">
       <input id="createHome" list="createTeamList" value="${escHtml(ctx.store.minhaEquipa||"")}" placeholder="A minha equipa"><datalist id="createTeamList">${names.map(n=>`<option value="${n}">`).join("")}</datalist>
       <input id="createAway" list="createTeamList" placeholder="Adversário">
-      <input id="createNewTeam" placeholder="Nova equipa, se não existir">
-      <button id="createTeamBtn">Criar equipa na base</button>
     </div>
+    <details class="detailBox"><summary>Equipa nova que ainda não existe</summary><div class="filters">
+      <input id="createNewTeam" placeholder="Nova equipa, se não existir">
+      <button id="createTeamBtn">Criar equipa na base</button></div></details>
     <div id="createRosterPreview" class="hint" style="margin:10px 0"></div>
     <button id="createGameBtn" class="primary" style="width:100%;padding:18px;font-size:18px">Criar jogo e abrir Ao vivo</button>
   </section>`;

@@ -308,7 +308,7 @@
   .relHubGrid .relHubCard{margin:0}
 
   /* ============================================================
-     Etapa 1 visual v8.18.0 — sistema visual unico.
+     Etapa 1 visual v8.19.0 — sistema visual unico.
      So apresentacao: tokens de cor, espacamento, raios, sombras,
      tipografia e estados. Nao altera ordem, logica, dados ou sync.
      Tamanhos de toque ao vivo preservados ou aumentados.
@@ -499,3 +499,50 @@
     :root{--hm-bg:#fff;--hm-surface:#fff;--hm-text:#14213d;--hm-muted:#475569;--hm-border:#cbd5e1}
     .card,.relVisual{box-shadow:none}
   }
+
+  /* Etapa 2 visual v8.19.0 — hierarquia por ecra.
+     Pergunta principal + numero grande primeiro; detalhe e tabelas
+     secundarias recolhidos. Apresentacao apenas: sem tocar logica,
+     dados, sync, ordem ou alvos do registo ao vivo. */
+  .screenHero{position:relative;overflow:hidden;border-radius:var(--hm-radius-xl);
+    padding:20px;margin-bottom:var(--hm-space-3);color:#fff;box-shadow:var(--hm-shadow-md);
+    background:linear-gradient(135deg,var(--hm-primary-strong),#172554 62%,var(--hm-away-strong))}
+  .screenHero::after{content:"";position:absolute;inset:auto -50px -90px auto;width:220px;height:220px;
+    border:28px solid rgba(255,255,255,.10);border-radius:50%;pointer-events:none}
+  .screenEyebrow{font-size:11px;font-weight:950;letter-spacing:.14em;text-transform:uppercase;color:#bfdbfe}
+  .screenHero h2{margin:4px 0 6px;color:#fff;font-size:clamp(25px,4vw,36px);line-height:1.08;
+    text-transform:none;letter-spacing:-.02em;max-width:760px}
+  .screenHero p{margin:0;color:#dbeafe;max-width:720px}
+  .heroStats{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px;position:relative;z-index:1}
+  .heroStat{min-width:min(150px,100%);flex:1;background:rgba(255,255,255,.13);
+    border:1px solid rgba(255,255,255,.22);border-radius:var(--hm-radius-lg);padding:12px 14px}
+  .heroStat b{display:block;font-size:clamp(30px,5vw,44px);line-height:1;font-variant-numeric:tabular-nums}
+  .heroStat span{display:block;margin-top:5px;color:#dbeafe;font-size:var(--hm-text-sm);font-weight:750}
+  .sectionLead{font-size:var(--hm-text-xl);font-weight:900;letter-spacing:-.01em;margin:0 0 4px;color:var(--hm-text)}
+  .sectionQuestion{color:var(--hm-muted);margin:0 0 var(--hm-space-3)}
+  .detailBox{border:1px solid var(--hm-border);border-radius:var(--hm-radius-lg);
+    background:var(--hm-surface-2);padding:4px 14px;margin:var(--hm-space-3) 0}
+  .detailBox>summary{font-weight:900;color:var(--hm-text);cursor:pointer;padding:8px 0}
+  .detailBox[open]{padding-bottom:14px}
+  .detailBox .tableWrap{margin-top:8px}
+  .filters{background:var(--hm-surface-2);border:1px solid var(--hm-border);
+    border-radius:var(--hm-radius-lg);padding:10px;margin:var(--hm-space-3) 0}
+  .dashCard{padding:16px}.dashCard b{font-size:clamp(28px,4vw,38px);line-height:1.05;margin:5px 0}
+  .gameCard{padding:18px}.gameCard .scoreBig{font-size:clamp(42px,7vw,58px);line-height:1.05;letter-spacing:-.03em}
+  .gameCard .teams{font-size:var(--hm-text-lg);gap:12px}.gameCard .teams span{min-width:0;overflow-wrap:anywhere}
+  .gameCard .teams span:last-child{text-align:right}
+  .kpi b{font-size:clamp(30px,5vw,40px)}
+  .perfilCard h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.02em}
+  .perfilCard h3,.card h3{font-size:var(--hm-text-lg);margin-top:var(--hm-space-5)}
+  .gameScoreHero{text-align:center;padding:18px 12px;border-radius:var(--hm-radius-xl);
+    background:var(--hm-surface-2);border:1px solid var(--hm-border);margin-bottom:var(--hm-space-3)}
+  .gameScoreHero .teams{font-weight:900;font-size:var(--hm-text-lg)}
+  .gameScoreHero .scoreBig{font-size:clamp(52px,10vw,84px);font-weight:950;line-height:1;letter-spacing:-.04em}
+  .metaChips{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;margin-top:10px}
+  .metaChips span{background:var(--hm-surface-3);border-radius:var(--hm-radius-pill);padding:5px 10px;
+    font-size:var(--hm-text-sm);font-weight:750;color:var(--hm-muted)}
+  .relHubHero h2{font-size:clamp(30px,5vw,42px)}
+  .relHubCard h3{font-size:var(--hm-text-xl)}
+  @media (max-width:640px){.screenHero{padding:16px}.heroStat{min-width:calc(50% - 5px)}
+    .heroStat b{font-size:30px}.gameCard{padding:14px}}
+  @media print{.screenHero{box-shadow:none}.detailBox{break-inside:avoid}}
