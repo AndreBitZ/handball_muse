@@ -300,7 +300,7 @@ function setupTabs(){
   $("exitLiveBtn").onclick=()=>{
     if(!confirm("Sair do Ao vivo sem terminar?\n\nO jogo fica guardado por terminar e pode ser retomado na aba Jogos. As outras abas desbloqueiam."))return;
     if(!confirm("Confirmas a saída de emergência? O relógio pára neste momento."))return;
-    ctx.game.clockElapsed=partSec();ctx.game.clockStart=null;setWakeLock(false);
+    ctx.game.clockElapsed=partSec();ctx.game.clockStart=null;ctx.game.clockHeartbeatAt=null;setWakeLock(false);
     ctx.store.activeGameId=null;save();setTab("inicio");render();
   };
   renderCreateTab();renderTabs();
