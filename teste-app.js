@@ -21,7 +21,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.8.0", d.body.textContent.includes("v8.8.0"));
+  check("rodapé v8.9.0", d.body.textContent.includes("v8.9.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -140,7 +140,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.8.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.9.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -240,7 +240,7 @@ try {
       .includes("fonte Sheets antiga"));
   check("modulo posses encapsulado com interface congelada e helpers privados",
     Object.isFrozen(w.__ctx.HandballPossessions) && typeof w.__ctx.HandballPossessions.stats==="function" &&
-    typeof w.buildPossessions==="undefined" && w.HandballModules["12-etapa4-posses.mjs"].includes("HandballPossessions"));
+    typeof w.buildPossessions==="undefined" && w.__ctx.modules["12-etapa4-posses.mjs"].includes("HandballPossessions"));
   // Fase 1 camadas: contratos versionados com fixtures sintéticas.
   const HC=w.__ctx.HandballContracts;
   const fixture={games:[{id:"g1",date:"2026-01-10",season:"2025-26",escalao:"Sénior Feminino",
@@ -412,6 +412,14 @@ try {
   const driveCfg = JSON.parse(w.localStorage.getItem("muse_andebol_drive_v1"));
   check("configuração Drive guardada no aparelho", driveCfg.clientId.endsWith(".apps.googleusercontent.com") && driveCfg.apiKey.startsWith("AIza"));
   check("estado Drive pede escolher pasta", d.getElementById("driveStatus").textContent.includes("escolher a pasta"));
+  check("etapa6 credenciais nao repostas visiveis apos guardar",
+    d.getElementById("driveClientId").value==="" && d.getElementById("driveApiKey").value==="" &&
+    d.getElementById("driveClientId").type==="password" && d.getElementById("driveApiKey").type==="password" &&
+    d.getElementById("driveApiKeyState").textContent.includes("valor oculto") &&
+    !d.body.innerHTML.includes("AIzaSyTesteFicticia"));
+  check("etapa6 video Drive recusado como invariante",
+    w.__ctx.validVideoUrl("https://drive.google.com/file/d/x")==="" &&
+    w.__ctx.videoUrlAt({videoUrl:"https://drive.google.com/file/d/x",videoOffsetSeconds:0},{t:10},0)==="");
   check("grAdv guardado nos eventos", evs.every(e => e.grAdv === "18 Guarda Dois"));
 
   // Etapa 1: 7x6 persistente, wizard 7m, 7m directo, edicao, relogio.
@@ -578,6 +586,26 @@ try {
   check("etapa3 scouting Garrett Sub18 com FAP Sub18",
     d7.getElementById("perfilOverlay").textContent.includes("Scouting pré-jogo — Equipa G") &&
     d7.getElementById("perfilOverlay").textContent.includes("30 golos FAP"));
+  // Etapa 6: nome importado malicioso nao executa nem parte atributo.
+  w7.__ctx.store.games[0].teamName='Equipa "><svg onload=window.__xss=1>';
+  w7.__ctx.abrirJogo("senior1");
+  check("etapa6 XSS nome importado escapado sem handler inline",
+    !w7.__xss && !d7.getElementById("perfilOverlay").innerHTML.includes("<svg onload") &&
+    d7.getElementById("perfilOverlay").innerHTML.includes("&lt;svg") &&
+    !d7.getElementById("perfilOverlay").innerHTML.includes('onclick="'));
+  w7.__ctx.fecharPerfil();
+  const goalsBeforeDelete=JSON.parse(w7.localStorage.getItem("muse_andebol_v2")).games
+    .flatMap(g=>g.events).filter(e=>e.resultado==="Golo").length;
+  w7.__ctx.abrirPerfilJogadora("123",null,"Sub18 Feminino");
+  check("etapa6 foto Sub18 desligada por defeito no perfil",
+    !d7.getElementById("perfilOverlay").innerHTML.includes("perfilFoto\" src=") &&
+    !!d7.getElementById("athleteDeleteBtn"));
+  c7(d7.getElementById("athleteDeleteBtn"));
+  const afterDelete=JSON.parse(w7.localStorage.getItem("muse_andebol_v2"));
+  check("etapa6 apagar atleta tombstone limpa identidade mantem golos equipa",
+    !!afterDelete.deletedAtletas["123"] && !afterDelete.atletas["123"] &&
+    afterDelete.games.flatMap(g=>g.events).every(e=>e.cipa!=="123"&&e.jogadora!=="Jogadora Um") &&
+    afterDelete.games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo").length===goalsBeforeDelete);
 } catch (e) { fail.push("excepção: " + e.message); }
 setTimeout(()=>{
   try{

@@ -132,10 +132,15 @@ function mergeDriveDatabase(remote){
     const deletedAt=deletedTreinos[t.id];
     return !deletedAt||String(t.updatedAt||"")>deletedAt;
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const deletedAtletas=Object.assign({},ctx.store.deletedAtletas||{});
+  Object.entries(remote.deletedAtletas||{}).forEach(([cipa,when])=>{
+    if(!deletedAtletas[cipa]||when>deletedAtletas[cipa])deletedAtletas[cipa]=when;});
   const atletas=Object.assign({},ctx.store.atletas||{});
   Object.entries(remote.atletas||{}).forEach(([cipa,a])=>{
+    if(deletedAtletas[cipa])return;
     atletas[cipa]=HandballFragments.mergeAthlete(atletas[cipa],a);
   });
+  Object.keys(deletedAtletas).forEach(k=>delete atletas[k]);
   Object.values(atletas).forEach(a=>{
     if(a.dataNascimento){ a.anoNascimento=a.anoNascimento||String(a.dataNascimento).slice(0,4); delete a.dataNascimento; }
   });
@@ -160,6 +165,8 @@ function mergeDriveDatabase(remote){
     if(remote.playEnabled!==undefined)ctx.store.playEnabled=!!remote.playEnabled;
     if(Array.isArray(remote.plays))ctx.store.plays=remote.plays;
     if(remote.voiceEnabled!==undefined)ctx.store.voiceEnabled=!!remote.voiceEnabled;
+    if(remote.photosSenior!==undefined)ctx.store.photosSenior=!!remote.photosSenior;
+    if(remote.photosYouth!==undefined)ctx.store.photosYouth=!!remote.photosYouth;
     ctx.store.prefsUpdatedAt=remotePrefsAt;
   }else if(!localPrefsAt && !remotePrefsAt){
     if(ctx.store.fastModeDefault===undefined && remote.fastModeDefault!==undefined)ctx.store.fastModeDefault=!!remote.fastModeDefault;
@@ -168,6 +175,13 @@ function mergeDriveDatabase(remote){
   }
   ctx.store.treinos=treinos;
   ctx.store.deletedTreinos=deletedTreinos;
+  ctx.store.deletedAtletas=deletedAtletas;
+  // Tombstone limpa identidade tambem em jogos/treinos vindos de outro aparelho.
+  Object.keys(deletedAtletas).forEach(k=>{try{ctx.scrubAthleteIdentity&&ctx.scrubAthleteIdentity(ctx.store,k);}catch(e){}});
+  games.forEach(g=>Object.keys(deletedAtletas).forEach(k=>{
+    (g.events||[]).forEach(e=>{if(String(e.cipa||"")===k){delete e.cipa;e.jogadora="";}});
+    Object.values(g.rosters||{}).forEach(r=>(r||[]).forEach(pl=>{if(String(pl[2]||"")===k){pl[1]="";pl[2]="";}}));
+  }));
   ctx.store.games = games;
   ctx.store.deletedGames = deleted;
   ctx.store.current = currentId;
@@ -205,6 +219,7 @@ async function verifyDatabaseChecksum(db,label){
   if(db.treinos!==undefined||db.deletedTreinos!==undefined){
     core.treinos=db.treinos||[];core.deletedTreinos=db.deletedTreinos||{};
   }
+  if(db.deletedAtletas!==undefined)core.deletedAtletas=db.deletedAtletas||{};
   const calc=await sha256Hex(JSON.stringify(core));
   if(calc && calc!==db.checksum)
     throw new Error("Integridade: checksum não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
@@ -230,6 +245,7 @@ async function driveDatabasePayload(revision){
   const uniq = key => [...new Set(view.games.map(g=>g[key]).filter(Boolean))].sort();
   const atletas={};
   Object.entries(ctx.store.atletas||{}).forEach(([cipa,a])=>{
+    if((ctx.store.deletedAtletas||{})[cipa])return;
     const copy=Object.assign({},a);
     if(copy.dataNascimento){ copy.anoNascimento=copy.anoNascimento||String(copy.dataNascimento).slice(0,4); delete copy.dataNascimento; }
     atletas[cipa]=copy;
@@ -245,7 +261,8 @@ async function driveDatabasePayload(revision){
   const validacao={};
   view.games.forEach(g=>{ const issues=validateGame(g); if(issues.length) validacao[g.id]=issues; });
   const core={revision,current:view.current,atletas,games:view.games,deletedGames:ctx.store.deletedGames||{},
-    treinos:ctx.store.treinos||[],deletedTreinos:ctx.store.deletedTreinos||{}};
+    treinos:ctx.store.treinos||[],deletedTreinos:ctx.store.deletedTreinos||{},
+    deletedAtletas:ctx.store.deletedAtletas||{}};
   const checksum=await sha256Hex(JSON.stringify(core));
   return JSON.stringify({
     schema: "handball_muse_database",
@@ -268,6 +285,8 @@ async function driveDatabasePayload(revision){
     playEnabled: !!ctx.store.playEnabled, plays: ctx.store.plays||[], voiceEnabled: ctx.store.voiceEnabled!==false,
     prefsUpdatedAt: ctx.store.prefsUpdatedAt||null,
     treinos: ctx.store.treinos||[], deletedTreinos: ctx.store.deletedTreinos||{},
+    deletedAtletas: ctx.store.deletedAtletas||{},
+    photosSenior: ctx.store.photosSenior!==false, photosYouth: !!ctx.store.photosYouth,
     games: view.games,
     deletedGames: ctx.store.deletedGames || {}
   }, null, 2);
@@ -677,6 +696,12 @@ const driveAction = fn => async () => {
     driveStatus(msg); alert(msg);
   }
 };
+const clearCred=(field,label)=>{ if(!ctx.driveConfig[field]){alert(label+" ja nao esta configurado neste aparelho.");return;}
+  if(!confirm("Apagar "+label+" guardado neste aparelho?\n\nA sincronizacao Drive deixa de funcionar ate colares um valor novo. Jogos e dados nao sao apagados."))return;
+  if(!confirm("Confirmar outra vez: apagar "+label+" deste aparelho?"))return;
+  ctx.driveConfig[field]=""; saveDriveConfig(); renderDrive(); alert(label+" apagado deste aparelho."); };
+const clearClientBtn=$("driveClearClientIdBtn"); if(clearClientBtn)clearClientBtn.onclick=()=>clearCred("clientId","o Client ID");
+const clearKeyBtn=$("driveClearApiKeyBtn"); if(clearKeyBtn)clearKeyBtn.onclick=()=>clearCred("apiKey","a API key");
 $("driveSaveConfigBtn").onclick = driveAction(async () => {
   readDriveConfigFromInputs();
   alert("Configuração Google guardada neste aparelho.");
@@ -743,7 +768,10 @@ $("importDatabaseFile").onchange=e=>{
     if(data.schema==="handball_muse_local_backup") restoreStore(data.store,"o backup local importado");
     else if(data.schema==="handball_muse_database")
       restoreStore({games:data.games,current:data.current,atletas:data.atletas||{},equipas:data.equipas||[],
-        deletedGames:data.deletedGames||{},deviceId:ctx.store.deviceId,pendingDriveSync:true},"a base de dados importada");
+        deletedGames:data.deletedGames||{},deletedAtletas:data.deletedAtletas||{},
+        treinos:data.treinos||[],deletedTreinos:data.deletedTreinos||{},fap:data.fap||null,
+        photosSenior:data.photosSenior!==false,photosYouth:!!data.photosYouth,
+        deviceId:ctx.store.deviceId,pendingDriveSync:true},"a base de dados importada");
     else throw new Error("formato");
   }).catch(()=>alert("Ficheiro de base/backup não reconhecido. Nada foi alterado."));
 };

@@ -189,7 +189,7 @@
     (s.treinos||[]).forEach(function(t){trainings.push(clone(t));});
     var meta={schemaVersion:SCHEMA_VERSION,current:s.current||null,
       activeGameId:s.activeGameId||null,deletedGames:s.deletedGames||{},
-      deletedTreinos:s.deletedTreinos||{},minhaEquipa:s.minhaEquipa||"",
+      deletedTreinos:s.deletedTreinos||{},deletedAtletas:s.deletedAtletas||{},photosSenior:s.photosSenior!==false,photosYouth:!!s.photosYouth,minhaEquipa:s.minhaEquipa||"",
       pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",
       equipas:s.equipas||[],fap:s.fap||null,plays:s.plays||[],
       fastModeDefault:!!s.fastModeDefault,goalZoneEnabled:!!s.goalZoneEnabled,
@@ -218,7 +218,7 @@
     });
     s.treinos=(entities.trainings||[]).map(clone);
     var m=entities.meta||{};
-    ["current","activeGameId","deletedGames","deletedTreinos","minhaEquipa",
+    ["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas","photosSenior","photosYouth","minhaEquipa",
      "pendingDriveSync","deviceId","equipas","fap","plays","fastModeDefault",
      "goalZoneEnabled","playEnabled","voiceEnabled"].forEach(function(k){
        if(m[k]!==undefined)s[k]=clone(m[k]);

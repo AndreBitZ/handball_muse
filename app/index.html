@@ -2,6 +2,8 @@
 <html lang="pt">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://content.googleapis.com https://accounts.google.com; frame-src https://accounts.google.com https://docs.google.com https://drive.google.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -165,11 +167,12 @@
         <button id="importDatabaseBtn">Importar base/backup</button>
         <input type="file" id="importDatabaseFile" accept=".json" hidden>
       </p>
-      <p class="hint">Configuração única neste aparelho. O Client ID e a API key ficam guardados só aqui; a palavra-passe Google nunca entra na app.</p>
-      <p class="hint">Google OAuth Client ID</p>
-      <input id="driveClientId" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="…apps.googleusercontent.com">
-      <p class="hint">Google API key</p>
-      <input id="driveApiKey" autocomplete="off" autocapitalize="none" spellcheck="false" placeholder="AIza…">
+      <p class="hint">Configuração única neste aparelho. Client ID e API key ficam guardados só aqui e <b>nunca são mostrados outra vez</b>: os campos nascem vazios, só vês se estão configurados. Para substituir, cola o valor novo e guarda. Não fotografes esta secção com valores colados.</p>
+      <p class="hint" id="driveClientIdState">Google OAuth Client ID: por verificar</p>
+      <input id="driveClientId" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar Client ID novo (só para substituir)">
+      <p class="hint" id="driveApiKeyState">Google API key: por verificar</p>
+      <input id="driveApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key nova (só para substituir)">
+      <p class="row"><button id="driveClearClientIdBtn">Apagar Client ID guardado</button><button id="driveClearApiKeyBtn">Apagar API key guardada</button></p>
       <p class="row">
         <button id="driveSaveConfigBtn">Guardar configuração</button>
         <button id="driveConnectBtn">Ligar conta Google</button>
@@ -225,7 +228,7 @@
   </section>
   </div>
 </main>
-<footer>muse_andebol app · v8.8.0 · dados guardados neste aparelho até apagares
+<footer>muse_andebol app · v8.9.0 · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
 <script type="module" src="js/main.mjs"></script>
 </body>

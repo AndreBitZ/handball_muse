@@ -1,7 +1,7 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf } from "./01-utils-xg.mjs";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml } from "./01-utils-xg.mjs";
 import { HandballCourt } from "./01b-campo-oficial.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -24,13 +24,13 @@ function renderPlayers(){
   $("teamLus").textContent = homeLabel();
   $("grHomeLabel").textContent = "GR "+homeLabel()+" em campo:";
   $("players").innerHTML = ctx.game.rosters[ctx.game.team].map(p =>
-    `<button class="player ${ctx.game.player&&ctx.game.player[0]===p[0]?"sel":""}" data-n="${p[0]}">${fotoHtml(p[2],p[1])}<b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
+    `<button class="player ${ctx.game.player&&ctx.game.player[0]===p[0]?"sel":""}" data-n="${p[0]}">${fotoHtml(p[2],p[1],false,ctx.game.escalao)}<b>${p[0]}</b><span>${escHtml(nomeCurto(p[1]))}</span></button>`).join("");
   document.querySelectorAll(".player").forEach(b => b.onclick = () => {
     ctx.game.player = ctx.game.rosters[ctx.game.team].find(p => p[0]==b.dataset.n); save(); renderPlayers(); });
   $("situacao").innerHTML = SITUACOES.map(s =>
     `<button class="sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
     `<button class="sit ${!ctx.game.situacaoManual?"sel":""}" data-s-auto="1" title="Situação calculada pelas exclusões activas">Automática</button>` +
-    (ctx.game.situacaoManual?`<span class="hint">manual: ${ctx.game.situacao} fica até mudares</span>`:`<span class="hint">automática: ${ctx.game.situacao}</span>`);
+    (ctx.game.situacaoManual?`<span class="hint">manual: ${escHtml(ctx.game.situacao)} fica até mudares</span>`:`<span class="hint">automática: ${escHtml(ctx.game.situacao)}</span>`);
   document.querySelectorAll("#situacao [data-s]").forEach(b => b.onclick = () => {
     ctx.game.situacao=b.dataset.s; ctx.game.situacaoManual=true; save(); renderPlayers(); });
   document.querySelectorAll("#situacao [data-s-auto]").forEach(b => b.onclick = () => {
@@ -147,7 +147,7 @@ function teamStats(team){
           paceSimples, paceCompleto, paragens:paceCompleto-paceSimples};
 }
 function confrontoTable(rows, L, A){
-  return `<table><tr><th></th><th>${homeLabel()}</th><th>${oppLabel()}</th><th>Diferença</th></tr>` +
+  return `<table><tr><th></th><th>${escHtml(homeLabel())}</th><th>${escHtml(oppLabel())}</th><th>Diferença</th></tr>` +
     rows.map(([label,k]) => {
       const d = (typeof L[k]==="number" && typeof A[k]==="number") ? +(L[k]-A[k]).toFixed(2) : "—";
       return `<tr><td>${label}</td><td>${L[k]}</td><td>${A[k]}</td><td>${d}</td></tr>`; }).join("") + "</table>";

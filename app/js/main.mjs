@@ -47,15 +47,21 @@ ctx.possessionHtml = HandballPossessions.html;
 ctx.HandballCourt = HandballCourt;
 ctx.APP_VERSION = APP_VERSION;
 
-// Ponte minima documentada: apenas os nomes usados por onclick inline no
-// HTML gerado. Tudo o resto vive em ctx/modulos, sem globais.
-const bridge = {
-  abrirJogo: (...args) => { const p=ensureLazy(["relatorios","leitura"]); return p?p.then(()=>ctx.abrirJogo(...args)):ctx.abrirJogo(...args); },
-  abrirPerfilJogadora: (...args) => { const p=ensureLazy(["relatorios","treino"]); return p?p.then(()=>ctx.abrirPerfilJogadora(...args)):ctx.abrirPerfilJogadora(...args); },
-  abrirPerfilEquipa: (...args) => { const p=ensureLazy(["relatorios"]); return p?p.then(()=>ctx.abrirPerfilEquipa(...args)):ctx.abrirPerfilEquipa(...args); },
-  fecharPerfil: (...args) => ctx.fecharPerfil(...args),
-  filterValues: (...args) => ctx.filterValues(...args),
-  HandballModules: ctx.modules
-};
-Object.assign(globalThis, bridge);
+// Etapa 6: sem handlers inline nem ponte global. HTML gerado usa
+// data-action/data-* escapados; um unico listener delegado despacha.
+const lazyCall=(mods,fn,...args)=>{const p=ensureLazy(mods);return p?p.then(()=>ctx[fn](...args)):ctx[fn](...args);};
+document.addEventListener("click",ev=>{
+  const el=ev.target.closest&&ev.target.closest("[data-action]"); if(!el)return;
+  const d=el.dataset;
+  if(d.action==="abrir-jogo")lazyCall(["relatorios","leitura"],"abrirJogo",d.id,d.back||undefined);
+  else if(d.action==="perfil-jogadora")lazyCall(["relatorios","treino"],"abrirPerfilJogadora",d.cipa,
+    d.team?{team:d.team,season:d.season||"",escalao:d.escalao||""}:null,d.escalao||undefined);
+  else if(d.action==="perfil-equipa")lazyCall(["relatorios"],"abrirPerfilEquipa",d.team,d.season||"",d.escalao||"");
+  else if(d.action==="fechar-perfil")ctx.fecharPerfil();
+  else if(d.action==="print")window.print();
+});
+document.addEventListener("error",ev=>{
+  const el=ev.target;
+  if(el&&el.tagName==="IMG"&&el.hasAttribute("data-img-fallback"))el.remove();
+},true);
 document.body.dataset.boot = "ok";

@@ -1,7 +1,7 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, seasonOf, semAcentos, slugId, xgOf } from "./01-utils-xg.mjs";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, seasonOf, semAcentos, slugId, xgOf, escHtml } from "./01-utils-xg.mjs";
 import { HandballFase4 } from "./14-fase4-core.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -119,10 +119,16 @@ function renderSettingsTab(){
     <p class="hint"><label><input type="checkbox" id="playEnabled" ${ctx.store.playEnabled?"checked":""}>
     Jogada ofensiva nomeada (opcional, desligada por defeito): escolher no Ao vivo, fica nos eventos até mudar. Nunca obrigatória.</label></p>
     <p class="hint">Jogadas editáveis (uma por linha, nomes teus):</p>
-    <textarea id="playsList" rows="4" placeholder="Jogada 1&#10;Jogada 2">${(ctx.store.plays||[]).join("\n")}</textarea>
+    <textarea id="playsList" rows="4" placeholder="Jogada 1&#10;Jogada 2">${escHtml((ctx.store.plays||[]).join("\n"))}</textarea>
     <p class="row"><button id="playsSaveBtn">Guardar jogadas</button></p>
     <p class="hint"><label><input type="checkbox" id="voiceEnabled" ${ctx.store.voiceEnabled!==false?"checked":""}>
     Voz opcional no Ao vivo (pt-PT, só com confirmação visual; nunca substitui o toque). No iOS/Safari pode ficar indisponível.</label></p>
+    <h3>Privacidade e fotos</h3>
+    <p class="hint"><label><input type="checkbox" id="photosSenior" ${ctx.store.photosSenior!==false?"checked":""}>
+    Fotos de atletas sénior (FPA) visíveis na app</label></p>
+    <p class="hint"><label><input type="checkbox" id="photosYouth" ${ctx.store.photosYouth?"checked":""}>
+    Fotos de atletas jovens/Sub18 visíveis (desligado por defeito; só ligar com autorização e necessidade)</label></p>
+    <p class="hint">Sub18: sem partilha nova a partir da app. Vídeo YouTube tem privacidade não verificada pela app; MP4 local não sai do aparelho. Tracking jovem só anónimo por equipa salvo prova e autorização.</p>
     <h3>Snapshot antes de migração</h3>
     <p class="hint" id="snapshotInfo"></p>
     <p class="row"><button id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
@@ -154,6 +160,9 @@ function renderSettingsTab(){
   if(ple)ple.onchange=()=>{ctx.store.playEnabled=!!ple.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
   const ven=$("voiceEnabled");
   if(ven)ven.onchange=()=>{ctx.store.voiceEnabled=!!ven.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();if(typeof ctx.renderVoicePanel==="function")renderVoicePanel();};
+  const phS=$("photosSenior"),phY=$("photosYouth");
+  if(phS)phS.onchange=()=>{ctx.store.photosSenior=!!phS.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
+  if(phY)phY.onchange=()=>{ctx.store.photosYouth=!!phY.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
   const psb=$("playsSaveBtn");
   if(psb)psb.onclick=()=>{ctx.store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();alert("Jogadas guardadas: "+ctx.store.plays.length);};
   renderDrive();
@@ -188,7 +197,7 @@ function renderCreateTab(){
     <div class="dashGrid">
       <div class="dashCard"><span class="hint">Jogos reais na base</span><b>${jogosReais.length}</b><span class="hint">${jogosReais.reduce((n,g)=>n+g.events.length,0)} eventos registados · ${vaziosPorTerminar.length} vazio(s) por terminar${vaziosPorTerminar.length?" — apagar antes de sincronizar":""} (teste excluído)</span></div>
       <div class="dashCard"><span class="hint">Atletas com CIPA</span><b>${Object.keys(ctx.store.atletas||{}).length}</b><span class="hint">${Object.values(ctx.store.atletas||{}).filter(a=>a.fotoUrl).length} com foto FPA</span></div>
-      <div class="dashCard"><span class="hint">Último jogo</span><b>${last?scoreOf(last).join("–"):"—"}</b><span class="hint">${last?last.date+" · "+last.teamName+" x "+last.oppName:"Sem jogos terminados"}</span></div>
+      <div class="dashCard"><span class="hint">Último jogo</span><b>${last?scoreOf(last).join("–"):"—"}</b><span class="hint">${last?escHtml(last.date)+" · "+escHtml(last.teamName)+" x "+escHtml(last.oppName):"Sem jogos terminados"}</span></div>
       <div class="dashCard"><span class="hint">Sincronização Drive</span><b>${ctx.driveConfig.lastSync?"✓":"○"}</b><span class="hint">${ctx.driveConfig.lastSync||"ainda não confirmada"}${ctx.store.pendingDriveSync?" · alterações por enviar":""}</span></div>
     </div>
   </section>
@@ -203,7 +212,7 @@ function renderCreateTab(){
       <input id="createFpa" placeholder="Jogo FPA: número / ID">
     </div>
     <div class="filters" style="margin-top:8px">
-      <input id="createHome" list="createTeamList" value="${ctx.store.minhaEquipa||""}" placeholder="A minha equipa"><datalist id="createTeamList">${names.map(n=>`<option value="${n}">`).join("")}</datalist>
+      <input id="createHome" list="createTeamList" value="${escHtml(ctx.store.minhaEquipa||"")}" placeholder="A minha equipa"><datalist id="createTeamList">${names.map(n=>`<option value="${n}">`).join("")}</datalist>
       <input id="createAway" list="createTeamList" placeholder="Adversário">
       <input id="createNewTeam" placeholder="Nova equipa, se não existir">
       <button id="createTeamBtn">Criar equipa na base</button>

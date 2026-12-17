@@ -1,7 +1,7 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf } from "./01-utils-xg.mjs";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml } from "./01-utils-xg.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -44,7 +44,7 @@ function efficacyRows(keyFn, labels){
   return labels.map(l=>`<tr><td>${l}</td><td>${cell("MinhaEquipa",l)}</td><td>${cell("Adversário",l)}</td></tr>`).join("");
 }
 function renderEfficacy(){
-  const head = `<table><tr><th></th><th>${homeLabel()}</th><th>${oppLabel()}</th></tr>`;
+  const head = `<table><tr><th></th><th>${escHtml(homeLabel())}</th><th>${escHtml(oppLabel())}</th></tr>`;
   $("efficacy").innerHTML =
     head + efficacyRows(e=>e.tipo, ["Penetração","Ponta","Pivot","6m","9m","7m","CA 1ª","CA 2ª","CA 3ª","BA"]) + "</table>" +
     head + efficacyRows(e=>e.zona, ["Esq","Centro","Dir"]) + "</table>" +
@@ -62,7 +62,7 @@ function renderBlocks(){
   });
   const keys = Object.keys(blocks).map(Number).sort((a,b)=>a-b);
   $("blocks").innerHTML = keys.length ?
-    `<table><tr><th>Bloco</th><th>Golos Lus.</th><th>Golos ${oppLabel()}</th><th>PACE Lus.</th><th>PACE ${oppLabel()}</th></tr>` +
+    `<table><tr><th>Bloco</th><th>Golos Lus.</th><th>Golos ${escHtml(oppLabel())}</th><th>PACE Lus.</th><th>PACE ${escHtml(oppLabel())}</th></tr>` +
     keys.map(b=>`<tr><td>${b}–${b+5}</td><td>${blocks[b].gL}</td><td>${blocks[b].gA}</td><td>${blocks[b].pL}</td><td>${blocks[b].pA}</td></tr>`).join("") +
     "</table>" + keys.map(b => {
       const tot = blocks[b].gL + blocks[b].gA || 1;
@@ -97,7 +97,7 @@ function renderScorers(){
   };
   const dL=disc("MinhaEquipa"), dA=disc("Adversário"), gL=grStats("MinhaEquipa"), gA=grStats("Adversário");
   $("scorers").innerHTML =
-    `<p><b>Marcadoras ${homeLabel()}:</b> ${scorers("MinhaEquipa")}<br><b>Marcadoras ${oppLabel()}:</b> ${scorers("Adversário")}</p>` +
+    `<p><b>Marcadoras ${escHtml(homeLabel())}:</b> ${scorers("MinhaEquipa")}<br><b>Marcadoras ${escHtml(oppLabel())}:</b> ${scorers("Adversário")}</p>` +
     confrontoTable([["Exclusões + desqualificações","excl"],["7m concedidos","seteConc"],["Faltas cometidas","faltasComet"]], dL, dA) +
     confrontoTable([["GR defesas","defesas"],["GR remates sofridos","sofridos"],["GR eficácia","efic"],["Pontos GR (equipa)","pontosGR"]], gL, gA) +
     grIndividual();
@@ -176,7 +176,7 @@ function renderIndividual(){
   $("individual").innerHTML =
     "<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos</th><th>/10 ev.</th></tr>" +
     rows.map(([k,v])=>`<tr data-ind="${k}" style="cursor:pointer${ctx.indSel===k?";font-weight:700":""}">`+
-      `<td>${v.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${v.nome}</td><td>${v.golos}</td><td>${v.remates}</td>`+
+      `<td>${v.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${escHtml(v.nome)}</td><td>${v.golos}</td><td>${v.remates}</td>`+
       `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2)} (n=${v.remates})</td>`+
       `<td>${v.perdas}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.exclN}</td>`+
       `<td>${v.pts.toFixed(1)}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1):"—"}</td></tr>`).join("") +
@@ -188,7 +188,7 @@ function renderIndividual(){
     const tab = (title,obj) => `<p style="margin:8px 0 2px"><b>${title}</b></p><table>`+
       Object.entries(obj).map(([k,[g,t]])=>`<tr><td>${k}</td><td>${g}/${t}</td><td>${t?Math.round(100*g/t)+"%":"—"}</td></tr>`).join("")+"</table>";
     $("individualDetail").innerHTML =
-      `<p style="margin:12px 0 2px"><b>Ficha: ${v.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${v.nome}</b> — `+
+      `<p style="margin:12px 0 2px"><b>Ficha: ${v.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${escHtml(v.nome)}</b> — `+
       `${v.golos} golos em ${v.remates} remates, xG total ${v.xg.toFixed(2)} (n=${v.remates} remates), ${v.perdas} perdas, `+
       `${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${v.pts.toFixed(1)} pontos.</p>`+
       tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
@@ -201,7 +201,7 @@ const EDIT_SHOTS=["Ponta Esq","Ponta Centro","Ponta Dir","Penetração Esq","Pen
   "Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir",
   "CA 1ª","CA 2ª","CA 3ª","7m","BA"];
 const escEdit=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
-function eventSummary(e){return `${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${e.numero??""} ${e.jogadora??""} · ${e.resultado}${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""} · ${e.situacao||""}`;}
+function eventSummary(e){return `${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")} · ${escHtml(e.resultado)}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""} · ${escHtml(e.situacao||"")}`;}
 function openEventEditor(index){
   const ev=ctx.game.events[index]; if(!ev)return;
   ctx.editingEventIndex=index;
@@ -261,14 +261,14 @@ function renderEvents(){
     `<p class="warn">${broken.length} evento(s) sem resultado por causa do erro dos CA/7m. Corrige cada um, ou todos de uma vez:</p>` +
     `<p><button class="primary" id="fixAllGoals" style="width:100%;padding:14px">Corrigir todos os undefined como Golo CA 1ª</button></p>` +
     broken.map(({e,i}) =>
-      `<div class="ev"><span>${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${e.numero??""} ${e.jogadora??""}</span></div>` +
+      `<div class="ev"><span>${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}</span></div>` +
       `<div class="row" style="flex-wrap:wrap;margin:4px 0 10px">` +
       ["Golo CA 1ª","Golo CA 2ª","Golo CA 3ª","Golo 7m","Golo BA","Defesa CA","Fora CA"].map(opt =>
         `<button class="chip" data-fix="${i}" data-opt="${opt}">${opt}</button>`).join("") + `</div>`).join("")
     : "";
   $("events").innerHTML = fixHtml + [...ctx.game.events].map((e,i) => ({e,i})).reverse().map(({e,i}) =>
-    `<div class="ev"><span>${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>` +
-    `${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""} · ${e.situacao}</span>` +
+    `<div class="ev"><span>${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")} · <b>${escHtml(e.resultado)}</b>` +
+    `${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""} · ${escHtml(e.situacao)}</span>` +
     (e.resultado==="Golo" ?
       ["CA 1ª","CA 2ª","CA 3ª","7m","BA"].filter(t=>t!==e.tipo).map(t =>
         `<button class="chip" data-edittipo="${i}" data-t="${t}">é ${t}</button>`).join("") : "") +
@@ -317,8 +317,8 @@ function renderTimeline(){
     const score = e.resultado==="Golo" ? ` <b>${gl}–${ga}</b>` : "";
     const xg = xgOf(e);
     html+=`<div class="ev"><span><span style="color:${cor}">●</span> ${fmtClock(e.t)} · `+
-      `${e.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>`+
-      `${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${xg!==null?" · xG "+xg.toFixed(2):""}${score}</span></div>`;
+      `${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")} · <b>${escHtml(e.resultado)}</b>`+
+      `${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!==null?" · xG "+xg.toFixed(2):""}${score}</span></div>`;
   }
   $("timeline").innerHTML = html || '<p class="hint">Sem eventos ainda. A timeline constrói-se à medida que registas.</p>';
 }
@@ -466,7 +466,7 @@ $("endBtn").onclick = () => {
   ctx.game.clockElapsed = partSec(); ctx.game.clockStart = null; ctx.game.clockHeartbeatAt=null; ctx.game.finished = true;
   ctx.store.activeGameId=null; ctx.selectedGameId=ctx.game.id;
   setWakeLock(false); save(); render(); setTab("jogos");
-  alert(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`); };
+  alert(`Fim do jogo: ${escHtml(homeLabel())} ${L.goals}–${A.goals} ${escHtml(oppLabel())}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`); };
 $("undoBtn").onclick = () => { const ev=ctx.game.events.pop();
   if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])]; save(); render(); };
 $("lastUndo").onclick = () => { const ev=ctx.game.events.pop();

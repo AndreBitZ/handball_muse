@@ -1,7 +1,7 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs";
-import { semAcentos } from "./01-utils-xg.mjs";
+import { escHtml, semAcentos } from "./01-utils-xg.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
@@ -52,15 +52,15 @@ function renderGamesTab(){
     $("gamesList").innerHTML=games.length?games.map(g=>{
       const [a,b]=scoreOf(g);
       const agg=aggregateEvents([g]);const ts=Object.values(agg.teams);
-      return `<div class="gameCard" ${g.finished?`onclick="abrirJogo('${g.id}')"`:''}>
-        <div class="hint">${g.teste?'<b style="color:#fff;background:#b45309;padding:2px 8px;border-radius:999px">TESTE</b> ':""}${g.date} · ${g.jornada||""} · ${g.escalao}</div>
-        <div class="teams"><span>${g.teamName}</span><span>${g.oppName}</span></div>
+      return `<div class="gameCard" ${g.finished?`data-action="abrir-jogo" data-id="${escHtml(g.id)}"`:''}>
+        <div class="hint">${g.teste?'<b style="color:#fff;background:#b45309;padding:2px 8px;border-radius:999px">TESTE</b> ':""}${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.escalao)}</div>
+        <div class="teams"><span>${escHtml(g.teamName)}</span><span>${escHtml(g.oppName)}</span></div>
         <div class="scoreBig"><span style="color:var(--lus)">${a}</span> – <span style="color:var(--adv)">${b}</span></div>
         ${ts.length===2?vsBarHtml("Remates",ts[0].shots,ts[1].shots)+vsBarHtml("xG",ts[0].xg,ts[1].xg):""}
         <div class="hint">${g.events.length} eventos · ${g.finished?"toca para abrir o jogo":"por terminar"}</div>
-        ${g.finished?"":`<button class="primary" data-resume-game="${g.id}">Retomar Ao vivo</button>`}
-        ${isEmptyGame(g)?`<button data-delete-empty-game="${g.id}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
-        ${g.teste&&!isEmptyGame(g)?`<button data-delete-test="${g.id}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
+        ${g.finished?"":`<button class="primary" data-resume-game="${escHtml(g.id)}">Retomar Ao vivo</button>`}
+        ${isEmptyGame(g)?`<button data-delete-empty-game="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
+        ${g.teste&&!isEmptyGame(g)?`<button data-delete-test="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
       </div>`;
     }).join(""):'<p class="hint">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{ctx.selectedGameId=btn.dataset.openGame;drawDetail();});
@@ -84,23 +84,23 @@ function renderGamesTab(){
     const g=ctx.store.games.find(x=>x.id===ctx.selectedGameId);
     if(!g){$("gameDetail").innerHTML="";return;}
     const agg=aggregateEvents([g]);
-    const rows=Object.values(agg.teams).map(t=>`<tr><td>${t.name}</td><td>${t.goals}</td><td>${t.shots}</td>
+    const rows=Object.values(agg.teams).map(t=>`<tr><td>${escHtml(t.name)}</td><td>${t.goals}</td><td>${t.shots}</td>
       <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td>
       <td>${t.perdas+t.roubos}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
     const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
-      `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${p.cipa}',null,'${g.escalao}')">${fotoHtml(p.cipa,p.name)}${p.team} · ${p.numero} ${p.name}</span></td><td>${p.goals}</td><td>${p.shots}</td>
+      `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-escalao="${escHtml(g.escalao)}">${fotoHtml(p.cipa,p.name,false,g.escalao)}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.goals}</td><td>${p.shots}</td>
        <td>${p.xg.toFixed(2)} (n=${p.shots})</td><td>${p.perdas}</td><td>${p.pts.toFixed(1)}</td></tr>`).join("");
     const timeline=g.events.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${
-      e.equipa==="MinhaEquipa"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${
-      e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}</span></div>`).join("");
-    $("gameDetail").innerHTML=`<h3>${g.teamName} ${scoreOf(g)[0]}–${scoreOf(g)[1]} ${g.oppName}</h3>
+      escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${escHtml(e.jogadora??"")} · <b>${escHtml(e.resultado)}</b>${
+      e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}</span></div>`).join("");
+    $("gameDetail").innerHTML=`<h3>${escHtml(g.teamName)} ${scoreOf(g)[0]}–${scoreOf(g)[1]} ${escHtml(g.oppName)}</h3>
       <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
       ${possessionHtml(g)}
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
       <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
-      <button data-player-tab="${g.teamName}" style="flex:1;padding:12px">${g.teamName}</button>
-      <button data-player-tab="${g.oppName}" style="flex:1;padding:12px">${g.oppName}</button>
+      <button data-player-tab="${escHtml(g.teamName)}" style="flex:1;padding:12px">${escHtml(g.teamName)}</button>
+      <button data-player-tab="${escHtml(g.oppName)}" style="flex:1;padding:12px">${escHtml(g.oppName)}</button>
     </div>
     <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>${players}</table></div>
       <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}`;
@@ -117,7 +117,7 @@ function renderTeamsTab(){
     const games=filteredGames("teams",true);
     const agg=aggregateEvents(games);
     const rows=Object.values(agg.teams).sort((a,b)=>b.wins-a.wins||b.goals-a.goals).map(t=>
-      `<tr><td class="nomeClicavel" onclick="abrirPerfilEquipa('${t.name}',filterValues('teams').season,filterValues('teams').escalao)">${t.name}</td><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td>
+      `<tr><td class="nomeClicavel" data-action="perfil-equipa" data-team="${escHtml(t.name)}" data-season="${escHtml(filterValues('teams').season)}" data-escalao="${escHtml(filterValues('teams').escalao)}">${escHtml(t.name)}</td><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td>
        <td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td>
        <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td>
        <td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td>
@@ -133,10 +133,10 @@ function renderTeamsTab(){
       if(i.epoca===f.season&&i.escalao===f.escalao){(byTeam[i.equipa]=byTeam[i.equipa]||[]).push({...i,a});}
     }));
     const cards=Object.entries(byTeam).sort().map(([team,list])=>`
-      <div class="dashCard"><h3 class="nomeClicavel" onclick="abrirPerfilEquipa('${team}','${f.season}','${f.escalao}')">${team} ›</h3>
+      <div class="dashCard"><h3 class="nomeClicavel" data-action="perfil-equipa" data-team="${escHtml(team)}" data-season="${escHtml(f.season)}" data-escalao="${escHtml(f.escalao)}">${team} ›</h3>
       <div class="rosterGrid">${list.sort((x,y)=>x.numero-y.numero).map(i=>`
-        <div class="rosterCard" onclick="abrirPerfilJogadora('${i.a.cipa}',{team:'${team}',season:'${f.season}',escalao:'${f.escalao}'})">
-        ${i.a.fotoUrl?`<img src="${i.a.fotoUrl}" alt="" loading="lazy">`:""}<b>${i.numero}</b><span>${i.a.nomeCurto}</span></div>`).join("")}
+        <div class="rosterCard" data-action="perfil-jogadora" data-cipa="${escHtml(i.a.cipa)}" data-team="${escHtml(team)}" data-season="${escHtml(f.season)}" data-escalao="${escHtml(f.escalao)}">
+        ${fotoHtml(i.a.cipa,i.a.nomeCurto,false,f.escalao)}<b>${i.numero}</b><span>${escHtml(i.a.nomeCurto)}</span></div>`).join("")}
       </div></div>`).join("");
     if(cards)$("teamsAgg").innerHTML+=`<h3>Plantéis</h3><div class="teamCards">${cards}</div>`;
     $("teamsAgg").innerHTML+=fapEscalaoHtml(f.escalao)||fapHistoricoHtml("",f.escalao);
@@ -152,19 +152,19 @@ function renderPlayersTab(){
     const games=filteredGames("players",true);
     const agg=aggregateEvents(games);
     const rows=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
-      `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${p.cipa}',{team:'${p.team}',season:filterValues('players').season,escalao:filterValues('players').escalao})">${fotoHtml(p.cipa,p.name)}${p.team} · ${p.numero} ${p.name}</span></td><td>${p.games.size}</td><td>${p.goals}</td>
+      `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-team="${escHtml(p.team)}" data-season="${escHtml(filterValues('players').season)}" data-escalao="${escHtml(filterValues('players').escalao)}">${fotoHtml(p.cipa,p.name,false,filterValues('players').escalao)}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.games.size}</td><td>${p.goals}</td>
        <td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
        <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
        <td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.pts)}</td>
        <td>${p.events?((p.pts-100)/p.events*10).toFixed(1):"—"}</td></tr>`).join("");
     const grs=Object.values(agg.goalkeepers).sort((a,b)=>b.saves-a.saves).map(gr=>
-      `<tr><td>${gr.team} · ${gr.name}</td><td>${gr.saves}</td><td>${gr.faced}</td>
+      `<tr><td>${escHtml(gr.team)} · ${escHtml(gr.name)}</td><td>${gr.saves}</td><td>${gr.faced}</td>
        <td>${gr.faced?Math.round(100*gr.saves/gr.faced)+"%":"—"}</td>
        <td>${(100+10*(gr.xgFaced-gr.conceded)).toFixed(1)}</td></tr>`).join("");
     const plist=Object.values(agg.players).sort((a,b)=>b.pts-a.pts);
     const teams=[...new Set(plist.map(pl=>pl.team))].sort();
     const teamOpts=sel=>teams.map(t=>`<option ${t===sel?"selected":""}>${t}</option>`).join("");
-    const opts=(sel,team)=>plist.filter(pl=>!team||pl.team===team).map(pl=>`<option value="${pl.cipa}" ${pl.cipa===sel?"selected":""}>${pl.numero} ${pl.name}</option>`).join("");
+    const opts=(sel,team)=>plist.filter(pl=>!team||pl.team===team).map(pl=>`<option value="${escHtml(pl.cipa)}" ${pl.cipa===sel?"selected":""}>${pl.numero} ${escHtml(pl.name)}</option>`).join("");
     $("playersAgg").innerHTML=games.length?`<h3>Comparar atletas</h3>
       <div class="row"><select id="cmpTeamA" style="flex:1;font-size:16px;padding:12px">${teamOpts(plist[0]&&plist[0].team)}</select>
       <select id="cmpTeamB" style="flex:1;font-size:16px;padding:12px">${teamOpts(plist[1]&&plist[1].team)}</select></div>
@@ -184,9 +184,9 @@ function renderPlayersTab(){
     if(!A||!B||!$("cmpResult"))return;
     const pos=c=>{const a=ctx.store.atletas&&ctx.store.atletas[c];return a&&a.posicao?a.posicao:"posição por definir";};
     $("cmpResult").innerHTML=`<div class="row" style="align-items:center;margin:10px 0">
-      <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name)}<b>${A.name}</b><br><span class="hint">${pos(A.cipa)}</span><br>${ratingHtml(A.pts)}</div>
+      <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name)}<b>${escHtml(A.name)}</b><br><span class="hint">${pos(A.cipa)}</span><br>${ratingHtml(A.pts)}</div>
       <b>VS</b>
-      <div style="flex:1;text-align:center">${fotoHtml(B.cipa,B.name)}<b>${B.name}</b><br><span class="hint">${pos(B.cipa)}</span><br>${ratingHtml(B.pts)}</div></div>`
+      <div style="flex:1;text-align:center">${fotoHtml(B.cipa,B.name)}<b>${escHtml(B.name)}</b><br><span class="hint">${pos(B.cipa)}</span><br>${ratingHtml(B.pts)}</div></div>`
       +vsBarHtml("Golos",A.goals,B.goals)+vsBarHtml("Remates",A.shots,B.shots)
       +vsBarHtml("xG",Math.round(A.xg*100)/100,Math.round(B.xg*100)/100)
       +vsBarHtml("Perdas",A.perdas,B.perdas)+vsBarHtml("Faltas sofridas",A.faltas,B.faltas)
@@ -196,7 +196,7 @@ function renderPlayersTab(){
   if($("cmpA")){
     const refill=(teamId,selId)=>{const team=$(teamId).value;
       $(selId).innerHTML=Object.values(agg0.players).filter(pl=>pl.team===team)
-        .sort((a,b)=>b.pts-a.pts).map(pl=>`<option value="${pl.cipa}">${pl.numero} ${pl.name}</option>`).join("");};
+        .sort((a,b)=>b.pts-a.pts).map(pl=>`<option value="${escHtml(pl.cipa)}">${pl.numero} ${escHtml(pl.name)}</option>`).join("");};
     $("cmpTeamA").onchange=()=>{refill("cmpTeamA","cmpA");cmpDraw();};
     $("cmpTeamB").onchange=()=>{refill("cmpTeamB","cmpB");cmpDraw();};
     $("cmpA").onchange=cmpDraw;$("cmpB").onchange=cmpDraw;cmpDraw();}
@@ -217,7 +217,7 @@ function renderTreinoTab(){
   const last=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
   $("panel-treino").innerHTML=`<section class="card"><h2>Treino / Foco</h2>
     <p class="hint">O foco da semana nasce do último jogo terminado registado, separado por escalão nos dados de origem.</p>
-    ${last?`<p><b>Último jogo:</b> ${last.date} · ${last.escalao} · ${last.teamName} ${scoreOf(last).join("–")} ${last.oppName}</p>
+    ${last?`<p><b>Último jogo:</b> ${escHtml(last.date)} · ${escHtml(last.escalao)} · ${escHtml(last.teamName)} ${scoreOf(last).join("–")} ${escHtml(last.oppName)}</p>
     <p class="row"><button class="primary" id="treinoFocoBtn" style="flex:1;padding:16px">Gerar foco de treino do último jogo</button></p>`
     :'<p class="hint">Sem jogos terminados registados. Sincroniza com a Drive ou regista um jogo.</p>'}
     <p class="row"><button id="treinoRelatoriosBtn" style="flex:1;padding:14px">Abrir Relatórios e scouting</button></p>

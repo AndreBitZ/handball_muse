@@ -103,9 +103,10 @@ export function mergeAthlete(local,remote){
   return out;
 }
 
-function sanitizeAtletas(atletas) {
+function sanitizeAtletas(atletas, deletedAtletas) {
   const out = {};
   Object.entries(atletas || {}).forEach(([cipa, a]) => {
+    if(deletedAtletas && deletedAtletas[cipa]) return; // tombstone manda
     const copy = Object.assign({}, a);
     // Igual ao payload central: data de nascimento completa nunca entra na
     // copia de trabalho sincronizada, so o ano.
@@ -146,7 +147,7 @@ export async function buildFragments(store, revision, opts) {
   });
 
   const specs = [
-    { kind: "atletas", key: "atletas", data: { atletas: sanitizeAtletas(store.atletas) } },
+    { kind: "atletas", key: "atletas", data: { atletas: sanitizeAtletas(store.atletas, store.deletedAtletas) } },
     { kind: "fap", key: "fap", data: { fap: clone(store.fap || null) } },
     { kind: "treinos", key: "treinos", data: { treinos: clone(store.treinos || []) } },
     { kind: "meta", key: "meta", data: {
@@ -158,12 +159,15 @@ export async function buildFragments(store, revision, opts) {
         // que o fragmento antigo continue na Drive (nunca se apaga Drive).
         deletedGames: clone(store.deletedGames || {}),
         deletedTreinos: clone(store.deletedTreinos || {}),
+        deletedAtletas: clone(store.deletedAtletas || {}),
         prefs: {
           fastModeDefault: !!store.fastModeDefault,
           goalZoneEnabled: !!store.goalZoneEnabled,
           playEnabled: !!store.playEnabled,
           plays: clone(store.plays || []),
           voiceEnabled: store.voiceEnabled !== false,
+          photosSenior: store.photosSenior !== false,
+          photosYouth: !!store.photosYouth,
           prefsUpdatedAt: store.prefsUpdatedAt || null
         }
       } }
@@ -296,10 +300,12 @@ export async function assembleFragments(manifest, fragmentsByKey) {
   const treinos = clone((byKind.treinos || {}).treinos || []);
   const deletedGames = clone(meta.deletedGames || {});
   const deletedTreinos = clone(meta.deletedTreinos || {});
+  const deletedAtletas = clone(meta.deletedAtletas || {});
+  Object.keys(deletedAtletas).forEach(k=>delete atletas[k]);
   // Checksum no mesmo formato da base central, para verifyDatabaseChecksum
   // validar o objecto montado exactamente como valida a central.
   const core = { revision: manifest.revision, current: meta.current || null,
-    atletas, games, deletedGames, treinos, deletedTreinos };
+    atletas, games, deletedGames, treinos, deletedTreinos, deletedAtletas };
   const checksum = await sha256Hex(JSON.stringify(core));
   return {
     schema: "handball_muse_database", version: 2, fonteFragmentos: true,
@@ -310,7 +316,8 @@ export async function assembleFragments(manifest, fragmentsByKey) {
     fastModeDefault: !!prefs.fastModeDefault, goalZoneEnabled: !!prefs.goalZoneEnabled,
     playEnabled: !!prefs.playEnabled, plays: clone(prefs.plays || []),
     voiceEnabled: prefs.voiceEnabled !== false, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
-    treinos, deletedTreinos, games, deletedGames
+    photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,
+    treinos, deletedTreinos, deletedAtletas, games, deletedGames
   };
 }
 

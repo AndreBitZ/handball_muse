@@ -2,7 +2,7 @@
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { HandballContracts } from "./00-contratos-dados.mjs";
-import { APP_VERSION, EMPTY_ROSTERS, seasonOf, semAcentos, slugId } from "./01-utils-xg.mjs";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId } from "./01-utils-xg.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -49,7 +49,8 @@ function classifyGame(g){
   g.fpaGameId = fpaNums[1] ? +fpaNums[1] : (g.fpaGameId||null);
   g.teamId = slugId(g.teamName); g.oppTeamId = slugId(g.oppName);
   if(!Array.isArray(g.deletedEventIds)) g.deletedEventIds=[];
-  if(typeof g.videoUrl!=="string") g.videoUrl="";
+  // Etapa 6 invariante: video nunca Drive, tambem vindo de import/merge/restore.
+  g.videoUrl=sanitizeVideoUrl(g.videoUrl);
   if(!Number.isFinite(Number(g.videoOffsetSeconds))) g.videoOffsetSeconds=0;
   return g;
 }
@@ -113,10 +114,14 @@ if(ctx.store && Array.isArray(ctx.store.games) && ctx.store.appVersion !== APP_V
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:true};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:true,deletedAtletas:{},photosSenior:true,photosYouth:false};
 }
 ctx.store.appVersion = APP_VERSION;
 if(!ctx.store.deletedGames) ctx.store.deletedGames = {};
+if(!ctx.store.deletedAtletas||typeof ctx.store.deletedAtletas!=="object")ctx.store.deletedAtletas={};
+// Etapa 6 privacidade: fotos jovens desligadas por defeito, ligaveis em Definicoes.
+if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
+if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
 if(ctx.store.pendingDriveSync===undefined) ctx.store.pendingDriveSync = true;
 if(!ctx.store.deviceId) ctx.store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 if(!ctx.store.atletas) ctx.store.atletas = {};
@@ -278,5 +283,28 @@ function deleteEmptyGame(id){
   deleteGameWithTombstone(id);
   return true;
 }
-export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks });
-export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks };
+// Etapa 6: apagamento de atleta com tombstone. Remove identidade/foto/
+// objectivos e limpa nome/CIPA de eventos, planteis e treinos, mas mantem
+// resultados e totais de equipa (historico agregado nao e apagado).
+function scrubAthleteIdentity(store,cipa){
+  const key=String(cipa||""); if(!key)return 0; let touched=0;
+  if(store.atletas&&store.atletas[key]){delete store.atletas[key];touched++;}
+  (store.games||[]).forEach(g=>{
+    (g.events||[]).forEach(e=>{if(String(e.cipa||"")===key){delete e.cipa;e.jogadora="";touched++;}});
+    Object.values(g.rosters||{}).forEach(roster=>(roster||[]).forEach(p=>{
+      if(String(p[2]||"")===key){p[1]="";p[2]="";touched++;}}));
+    if(g.minutesByCipa&&g.minutesByCipa[key]!==undefined){delete g.minutesByCipa[key];touched++;}
+  });
+  (store.treinos||[]).forEach(t=>(t.presencas||[]).forEach(pr=>{
+    if(String(pr.cipa||"")===key){delete pr.cipa;pr.nome="";touched++;}}));
+  return touched;
+}
+function deleteAthleteWithTombstone(cipa){
+  const key=String(cipa||""); if(!key)return false;
+  if(!ctx.store.deletedAtletas)ctx.store.deletedAtletas={};
+  ctx.store.deletedAtletas[key]=new Date().toISOString();
+  scrubAthleteIdentity(ctx.store,key);
+  ctx.store.pendingDriveSync=true; save(); return true;
+}
+export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, scrubAthleteIdentity, deleteAthleteWithTombstone });
+export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, scrubAthleteIdentity, deleteAthleteWithTombstone };

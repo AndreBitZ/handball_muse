@@ -1,7 +1,7 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { escHtml, semAcentos, xgOf } from "./01-utils-xg.mjs";
+import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf } from "./01-utils-xg.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -75,10 +75,7 @@ function seekLocalVideo(g, seconds){
   player.scrollIntoView({behavior:"smooth",block:"center"});
   return true;
 }
-function validVideoUrl(url){
-  try{ const u=new URL(String(url||"").trim()); return ["http:","https:"].includes(u.protocol)?u.href:""; }
-  catch(e){ return ""; }
-}
+function validVideoUrl(url){ return sanitizeVideoUrl(url); }
 function parseVideoOffset(v){
   const s=String(v??"").trim(); if(!s) return 0;
   if(/^\d+$/.test(s)) return +s;
@@ -116,6 +113,7 @@ function videoSectionHtml(g){
   const types=[...new Set((g.events||[]).map(e=>e.tipo).filter(Boolean))].sort();
   const opt=(v,label)=>`<option value="${escHtml(v)}">${escHtml(label||v)}</option>`;
   return `<h3>Vídeo do jogo</h3>
+  ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: sem partilha nova a partir da app. Privacidade do YouTube não verificada pela app; confirma que o vídeo não está público antes de guardar o link. MP4 local não sai deste aparelho.</p>':""}
   <p class="hint"><b>O vídeo nunca fica na Drive.</b> Ou cola o link do YouTube (online), ou selecciona o MP4 directo neste aparelho/PC. Do MP4 guarda-se só o nome/tamanho como referência: sem upload, sem sincronização do ficheiro — noutro aparelho tens de seleccionar o ficheiro outra vez. Desfasamento = segundo do vídeo quando o relógio do jogo estava a 00:00 (ex.: 12:30 ou 750). Cada clip salta para 5 segundos antes do evento.</p>
   <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="Link do vídeo do jogo" value="${escHtml(g.videoUrl||"")}" style="flex:2;font-size:16px;padding:10px">
   <input id="videoOffsetInput" placeholder="Desfasamento mm:ss" value="${g.videoOffsetSeconds?fmtClock(g.videoOffsetSeconds):""}" style="flex:1;font-size:16px;padding:10px"></p>
@@ -155,7 +153,7 @@ function bindVideoSection(g,rerender){
     const url=validVideoUrl($("videoUrlInput").value);
     const off=parseVideoOffset($("videoOffsetInput").value);
     if($("videoUrlInput").value.trim()&&!url){alert("Link de vídeo inválido. Cola um endereço http/https completo.");return;}
-    if(url&&/(^|\.)drive\.google\.com$/.test(new URL(url).hostname)){alert("O vídeo não fica na Drive. Usa link YouTube ou selecciona o MP4 local neste aparelho.");return;}
+    if($("videoUrlInput").value.trim()&&!url){alert("O vídeo não fica na Drive nem aceita link inválido. Usa link YouTube ou selecciona o MP4 local neste aparelho.");return;}
     if(off===null){alert("Desfasamento inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
     g.videoUrl=url; g.videoOffsetSeconds=off; g.updatedAt=new Date().toISOString();
     save(); rerender();
@@ -204,7 +202,7 @@ function sessionFileName(g){
 function mergeSessionGame(incoming){
   const g=incoming&&incoming.schema==="handball_muse_session"?incoming.game:incoming;
   if(!g||!Array.isArray(g.events)) throw new Error("formato");
-  normalizeGameKeys(g);
+  normalizeGameKeys(g); g.videoUrl=sanitizeVideoUrl(g.videoUrl);
   const existing=g.id&&ctx.store.games.find(x=>x.id===g.id);
   if(!existing){
     if(!g.id)g.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -229,7 +227,8 @@ function mergeSessionGame(incoming){
     const have=new Set((existing.rosters[team]||[]).map(p=>p[0]+"|"+p[1]));
     (g.rosters&&g.rosters[team]||[]).forEach(p=>{if(!have.has(p[0]+"|"+p[1]))existing.rosters[team].push(p);});
   });
-  if(!existing.videoUrl&&g.videoUrl){existing.videoUrl=g.videoUrl;existing.videoOffsetSeconds=g.videoOffsetSeconds||0;}
+  existing.videoUrl=sanitizeVideoUrl(existing.videoUrl);
+  if(!existing.videoUrl&&g.videoUrl){existing.videoUrl=sanitizeVideoUrl(g.videoUrl);existing.videoOffsetSeconds=g.videoOffsetSeconds||0;}
   if(g.finished)existing.finished=true;
   existing.updatedAt=new Date().toISOString(); delete ctx.store.deletedGames[existing.id];
   ctx.store.current=existing.id; ctx.game=existing;

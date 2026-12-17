@@ -1,7 +1,7 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { APP_VERSION } from "./01-utils-xg.mjs";
+import {APP_VERSION, escHtml } from "./01-utils-xg.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -17,8 +17,13 @@ const validateGame = (...args) => callModule("validateGame", ...args);
 // handball_muse modulo 09-drive.js - Ligacao, configuracao, leitura/escrita de ficheiros Drive.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function renderDrive(){
-  $("driveClientId").value = ctx.driveConfig.clientId || "";
-  $("driveApiKey").value = ctx.driveConfig.apiKey || "";
+  // Etapa 6: credenciais nunca repostas visiveis. Campos nascem vazios;
+  // so o estado configurado/por configurar e mostrado.
+  $("driveClientId").value = "";
+  $("driveApiKey").value = "";
+  const cs=$("driveClientIdState"), ks=$("driveApiKeyState");
+  if(cs)cs.textContent="Google OAuth Client ID: "+(ctx.driveConfig.clientId?"configurado neste aparelho (valor oculto)":"por configurar");
+  if(ks)ks.textContent="Google API key: "+(ctx.driveConfig.apiKey?"configurada neste aparelho (valor oculto)":"por configurar");
   $("driveDatabase").checked = ctx.driveConfig.database !== false;
   const fragBox=$("driveFragmented"), fragStatus=$("driveFragmentStatus");
   if(fragBox) fragBox.checked = ctx.driveConfig.fragmented === true;
@@ -33,8 +38,8 @@ function renderDrive(){
   }
   const check=(ok,label)=>`<div>${ok?"✓":"○"} ${label}</div>`;
   $("driveChecklist").innerHTML =
-    check(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(ctx.driveConfig.clientId||""),"Client ID guardado")+
-    check((ctx.driveConfig.apiKey||"").length>=20,"API key guardada")+
+    check(/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(ctx.driveConfig.clientId||""),"Client ID configurado (valor oculto)")+
+    check((ctx.driveConfig.apiKey||"").length>=20,"API key configurada (valor oculto)")+
     check(!!ctx.driveToken && Date.now()<ctx.driveTokenExpiry-60000,"Conta Google ligada nesta sessão")+
     check(!!ctx.driveConfig.folderChosen && !!ctx.driveConfig.folderId,"Pasta raiz escolhida na Drive")+
     check(!!ctx.driveConfig.lastSync,"Primeira sincronização confirmada"+(ctx.driveConfig.lastSync?": "+ctx.driveConfig.lastSync:""));
@@ -70,10 +75,10 @@ function renderPreflight(){
   $("preflightInventory").innerHTML =
     `<b>Inventário deste aparelho:</b> ${inv.rows.length} jogo(s), ${inv.totalEvents} eventos, `+
     `${Object.keys(ctx.store.atletas||{}).length} atleta(s) com CIPA na cópia local, ${inv.empty} jogo(s) vazio(s).`+
-    inv.rows.map(r=>`<div>• ${r.g.date} · ${r.g.season} · ${r.g.escalao} · ${r.g.jornada||"sem jornada"} · `+
-      `${r.g.teamName} ${r.goalsL}–${r.goalsA} ${r.g.oppName} · ${r.g.events.length} eventos · `+
+    inv.rows.map(r=>`<div>• ${escHtml(r.g.date)} · ${escHtml(r.g.season)} · ${escHtml(r.g.escalao)} · ${r.g.jornada||"sem jornada"} · `+
+      `${escHtml(r.g.teamName)} ${r.goalsL}–${r.goalsA} ${escHtml(r.g.oppName)} · ${r.g.events.length} eventos · `+
       `CIPA ${r.withCipa}/${r.roster}${r.issues.length?" · ⚠ "+r.issues.length+" aviso(s)":" · ✓"}</div>`).join("")+
-    (inv.duplicates.length?`<div><b>⚠ Possíveis duplicados:</b> ${inv.duplicates.join("; ")}</div>`:"<div>✓ Sem duplicados detectados.</div>");
+    (inv.duplicates.length?`<div><b>⚠ Possíveis duplicados:</b> ${escHtml(inv.duplicates.join("; "))}</div>`:"<div>✓ Sem duplicados detectados.</div>");
   return inv;
 }
 function localBackupContent(){
@@ -93,7 +98,11 @@ function restoreStore(newStore,label){
   snapshotBeforeRestore();
   ctx.store=newStore;
   if(!ctx.store.deletedGames) ctx.store.deletedGames={};
+  if(!ctx.store.deletedAtletas) ctx.store.deletedAtletas={};
   if(!ctx.store.atletas) ctx.store.atletas={};
+  Object.keys(ctx.store.deletedAtletas).forEach(k=>delete ctx.store.atletas[k]);
+  if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
+  if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
   if(!ctx.store.deviceId) ctx.store.deviceId=Date.now().toString(36)+Math.random().toString(36).slice(2,9);
   ctx.store.pendingDriveSync=true;
   ctx.store.games.forEach(classifyGame);
@@ -140,7 +149,7 @@ async function dryRunDriveSync(){
     } else remoteInfo="Drive lida sem gravar: base central ainda não existe; a primeira sincronização vai criá-la.";
   }
   const html=`<b>Simulação sem gravar:</b> ${inv.rows.length} jogo(s) locais, ${inv.totalEvents} eventos, `+
-    `${inv.duplicates.length} possível(is) duplicado(s).<div>${remoteInfo}</div>`+
+    `${inv.duplicates.length} possível(is) duplicado(s).<div>${escHtml(remoteInfo)}</div>`+
     `<div>Pastas de jogo previstas:</div>`+paths.map(p=>`<div>• ${p}</div>`).join("");
   $("dryRunResult").innerHTML=html;
   return html;
@@ -158,8 +167,13 @@ function translateDriveError(e){
   return msg;
 }
 function readDriveConfigFromInputs(){
-  ctx.driveConfig.clientId = $("driveClientId").value.trim();
-  ctx.driveConfig.apiKey = $("driveApiKey").value.trim();
+  // Campo vazio = manter o valor guardado (nunca mostrado). Valor colado
+  // substitui. Apagar e botao proprio com confirmacao.
+  const newClientId=$("driveClientId").value.trim();
+  const newApiKey=$("driveApiKey").value.trim();
+  if(newClientId)ctx.driveConfig.clientId=newClientId;
+  if(newApiKey)ctx.driveConfig.apiKey=newApiKey;
+  $("driveClientId").value=""; $("driveApiKey").value="";
   ctx.driveConfig.database = $("driveDatabase").checked;
   const fragBox=$("driveFragmented");
   if(fragBox) ctx.driveConfig.fragmented = fragBox.checked === true;

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { HandballContracts } from "./app/js/00-contratos-dados.mjs";
-import { APP_VERSION, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs";
+import { APP_VERSION, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs";
 import { HandballCourt } from "./app/js/01b-campo-oficial.mjs";
 import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
@@ -10,7 +10,7 @@ import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.8.0",APP_VERSION==="v8.8.0");
+check("APP_VERSION v8.9.0",APP_VERSION==="v8.9.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -57,10 +57,9 @@ check("lazy carregados e registados",
   ctx.modules["05-relatorios-fap.mjs"].includes("scoutingVisual")&&
   ctx.modules["11-etapa3-treino.mjs"].includes("trainingStatsForAthlete"));
 check("ensureLazy ja carregado devolve null",ensureLazy(["relatorios"])===null);
-// Ponte global minima documentada em main.mjs.
-const bridge=mainSrc.match(/const bridge = \{([\s\S]*?)\n\};/)[1];
-const bridgeNames=[...bridge.matchAll(/^\s{2}([A-Za-z_$][\w$]*):/gm)].map(m=>m[1]);
-check("ponte global minima",bridgeNames.join(",")==="abrirJogo,abrirPerfilJogadora,abrirPerfilEquipa,fecharPerfil,filterValues,HandballModules");
+// Etapa 6: sem ponte global nem handlers inline; delegacao data-action.
+check("sem ponte global, delegacao data-action",
+  !mainSrc.includes("Object.assign(globalThis")&&mainSrc.includes('closest("[data-action]")'));
 // Nenhum classico restante na app.
 const jsFiles=fs.readdirSync(new URL("./app/js/",import.meta.url));
 check("sem scripts classicos na app",jsFiles.every(f=>f.endsWith(".mjs")));
@@ -264,7 +263,7 @@ check("fase5 POC aprova anonimo e nomeado com criterios",
 const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs",import.meta.url),"utf8");
 check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
   src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&
-  src07.includes("drive\\.google")&&!src07.includes("uploadDriveFile")&&
+  src07.includes("sanitizeVideoUrl")&&!src07.includes("uploadDriveFile")&&
   src07.includes("nunca fica na Drive"));
 const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs",import.meta.url),"utf8")+
   fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs",import.meta.url),"utf8");
@@ -357,4 +356,26 @@ const mergedAth=F.mergeAthlete({cipa:"1",nomeCurto:"Um",fotoUrl:"f",updatedAt:"2
   {cipa:"1",nomeCurto:"Um Novo",updatedAt:"2026-02-01",inscricoes:[{epoca:"2026-27",escalao:"Sénior Feminino",equipa:"A",numero:2}]});
 check("etapa4 atleta merge inscricoes unidas lacunas preenchidas",
   mergedAth.nomeCurto==="Um Novo"&&mergedAth.fotoUrl==="f"&&mergedAth.inscricoes.length===2);
+console.log(`${n}/${n} testes core OK`);
+
+// ---- Etapa 6: seguranca e privacidade ----
+check("etapa6 escHtml atributos e texto",escHtml('"><svg onload=x>')==="&quot;&gt;&lt;svg onload=x&gt;");
+check("etapa6 safeHttpUrl rejeita javascript/data",safeHttpUrl("javascript:alert(1)")===""&&safeHttpUrl("data:text/html,x")===""&&safeHttpUrl("https://exemplo.invalid/a.png").startsWith("https://"));
+check("etapa6 video nunca Drive invariante",sanitizeVideoUrl("https://drive.google.com/file/d/x")===""&&sanitizeVideoUrl("https://docs.google.com/file/d/x")===""&&sanitizeVideoUrl("https://youtu.be/abc").includes("youtu.be"));
+check("etapa6 escalao jovem detectado",isYouthEscalao("Sub18 Feminino")&&isYouthEscalao("Sub16 Masculino")&&!isYouthEscalao("Sénior Feminino"));
+const srcIndex=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
+const srcAll=fs.readdirSync(new URL("./app/js/",import.meta.url)).filter(f=>f.endsWith(".mjs"))
+  .map(f=>fs.readFileSync(new URL("./app/js/"+f,import.meta.url),"utf8")).join("\n");
+check("etapa6 CSP sem script inline e sem handlers inline gerados",
+  srcIndex.includes("Content-Security-Policy")&&srcIndex.includes("script-src 'self'")&&
+  !srcIndex.includes("script-src 'self' 'unsafe-inline'")&&
+  !srcAll.includes('onclick="')&&!srcAll.includes('onerror="')&&srcAll.includes("data-action"));
+check("etapa6 credenciais mascaradas nunca repostas",
+  srcIndex.includes('id="driveApiKey" type="password"')&&srcIndex.includes('id="driveClientId" type="password"')&&
+  !srcAll.includes('$("driveApiKey").value = ctx.driveConfig.apiKey')&&
+  !srcAll.includes('$("driveClientId").value = ctx.driveConfig.clientId')&&
+  srcAll.includes("valor oculto"));
+check("etapa6 fotos jovens desligadas por defeito e tombstone atleta",
+  srcAll.includes("photosYouth:false")&&srcAll.includes("deletedAtletas")&&
+  srcAll.includes("deleteAthleteWithTombstone")&&srcAll.includes("Apagar atleta"));
 console.log(`${n}/${n} testes core OK`);

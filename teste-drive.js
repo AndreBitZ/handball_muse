@@ -102,7 +102,7 @@ w.fetch = async (url, options = {}) => {
   const checks = [
     ["inventário pré-configuração visível", d.getElementById("preflightInventory").textContent.includes("Inventário deste aparelho")],
     ["simulação não grava na Drive", dryUploads === 0 && d.getElementById("dryRunResult").textContent.includes("Simulação sem gravar")],
-    ["checklist de configuração visível", d.getElementById("driveChecklist").textContent.includes("Client ID guardado")],
+    ["checklist de configuração visível", d.getElementById("driveChecklist").textContent.includes("Client ID configurado (valor oculto)")],
     ["fusão mantém jogo local e jogo remoto", saved.games.some(g => g.id === "local1") && saved.games.some(g => g.id === "remote1")],
     ["conflito fica com versão mais recente", saved.games.find(g => g.id === "local1").name.includes("mais recente")],
     ["jogo apagado não regressa", !saved.games.some(g => g.id === "deleted1") && !!saved.deletedGames.deleted1],
@@ -125,7 +125,7 @@ w.fetch = async (url, options = {}) => {
     ["treinos fundem local e remoto sem misturar escaloes", saved.treinos.some(t=>t.id==="treino-local"&&t.escalao==="Sénior Feminino") && saved.treinos.some(t=>t.id==="treino-remoto"&&t.escalao==="Sub18 Feminino")],
     ["treino apagado nao regressa no merge", !saved.treinos.some(t=>t.id==="treino-apagado") && !!saved.deletedTreinos["treino-apagado"]],
     ["payload Drive inclui treinos e carga", !!dbUpload && dbUpload.body.includes('"treinos"') && dbUpload.body.includes('"cargaTotal": 490')],
-    ["interface explicita de modulos", !!(w.HandballModules&&w.HandballModules["09b-drive-merge-sync.mjs"].includes("syncDriveDatabase"))]
+    ["interface explicita de modulos", !!(w.__ctx.modules&&w.__ctx.modules["09b-drive-merge-sync.mjs"].includes("syncDriveDatabase"))]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   await new Promise(r => setTimeout(r, 200));

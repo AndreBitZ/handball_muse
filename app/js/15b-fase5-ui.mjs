@@ -4,7 +4,7 @@
 // ao abrir esse jogo; na base normal sincroniza apenas a referencia pequena
 // (g.trackingRef). Sem tracking: estado vazio honesto, nada inventado.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { escHtml } from "./01-utils-xg.mjs";
+import { escHtml, isYouthEscalao } from "./01-utils-xg.mjs";
 import { HandballFase5 } from "./15-fase5-core.mjs";
 import { HandballCourt } from "./01b-campo-oficial.mjs";
 const $ = (...a) => callModule("$", ...a);
@@ -34,7 +34,7 @@ export function fase5Html(g) {
 }
 
 function emptyHtml(g) {
-  return `<p class="hint"><b>Sem tracking neste jogo.</b> Nada é inventado: sem posições
+  return `${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: tracking só anónimo por equipa, sem partilha nova e sem identidade nomeada sem prova e autorização.</p>':""}<p class="hint"><b>Sem tracking neste jogo.</b> Nada é inventado: sem posições
   medidas não há replay posicional, heatmap nem forma defensiva.</p>
   <p class="hint">O anexo na Drive guarda só dados leves de tracking/índices, <b>nunca vídeo</b>.
   Vídeo é YouTube com desfasamento ou MP4 local no aparelho/PC (aba Eventos), sem upload.</p>

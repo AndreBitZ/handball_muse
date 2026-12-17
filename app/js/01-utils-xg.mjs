@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.8.0";
+export const APP_VERSION="v8.9.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -59,6 +59,26 @@ export const slugId = txt => semAcentos(txt||"").toLowerCase().replace(/[^a-z0-9
 // Posses ligadas vivem no modulo encapsulado 12-etapa4-posses.mjs.
 
 export const escHtml = txt => String(txt??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+export const escAttr = escHtml;
+// Etapa 6: URLs vindos de Drive/FAP/backup/sessao nunca entram crus em
+// href/src. So http/https; javascript:/data:/vbscript: caem para vazio.
+export const safeHttpUrl = raw => {
+  try{ const u=new URL(String(raw||"").trim());
+    return ["http:","https:"].includes(u.protocol) ? u.href : ""; }
+  catch(e){ return ""; }
+};
+export const isDriveVideoUrl = raw => {
+  const url=safeHttpUrl(raw); if(!url) return false;
+  const host=new URL(url).hostname.toLowerCase();
+  return host==="drive.google.com" || host.endsWith(".drive.google.com") ||
+    host==="docs.google.com" || host.endsWith(".docs.google.com");
+};
+// Invariante: video nunca fica na Drive, em import/merge/restore tambem.
+export const sanitizeVideoUrl = raw => {
+  const url=safeHttpUrl(raw);
+  return url && !isDriveVideoUrl(url) ? url : "";
+};
+export const isYouthEscalao = escalao => /sub\s*(16|18)|juvenil|junior/i.test(String(escalao||""));
 
 export function xgOf(ev){
   if(!SHOT_RESULTS.includes(ev.resultado)) return null;
