@@ -11,7 +11,7 @@ const FOLDER = "application/vnd.google-apps.folder";
 class FakeDrive {
   constructor() {
     this.files = new Map(); this.seq = 0; this.calls = [];
-    this.failUploadName = null;
+    this.failUploadName = null; this.onUpload=null; this.inFlight=0; this.maxInFlight=0;
     this.root = this.add({ name: "handballmuse", mimeType: FOLDER, parents: [] });
   }
   add(o) { const id = "f" + (++this.seq); const f = { id, ...o }; this.files.set(id, f); return f; }
@@ -25,6 +25,11 @@ class FakeDrive {
       text: async () => typeof data === "string" ? data : JSON.stringify(data) };
   }
   fetch = async (url, options = {}) => {
+    this.inFlight++; this.maxInFlight=Math.max(this.maxInFlight,this.inFlight);
+    try{ await new Promise(r=>setTimeout(r,2)); return await this._fetch(url,options); }
+    finally{ this.inFlight--; }
+  };
+  _fetch = async (url, options = {}) => {
     const u = String(url), method = options.method || "GET", body = String(options.body || "");
     const call = { url: u, method, uploadName: null, downloadName: null };
     this.calls.push(call);
@@ -32,14 +37,16 @@ class FakeDrive {
       const q = decodeURIComponent(u.split("q=")[1].split("&")[0]);
       const name = (q.match(/name = '([^']+)'/) || [])[1];
       const parent = (q.match(/'([^']+)' in parents/) || [])[1];
-      return this.resp({ files: this.find(name, parent).map(f => this.pub(f)) });
+      const list = name ? this.find(name, parent)
+        : [...this.files.values()].filter(f=>f.parents.includes(parent)&&!f.trashed);
+      return this.resp({ files: list.map(f => this.pub(f)) });
     }
     if (u.includes("/upload/drive/v3/files")) {
       const boundary = (options.headers["Content-Type"].match(/boundary=(.+)$/) || [])[1];
       const parts = body.split("--" + boundary).filter(p => p.includes("\r\n\r\n"));
       const meta = JSON.parse(parts[0].split("\r\n\r\n")[1]);
       const content = parts[1].split("\r\n\r\n").slice(1).join("\r\n\r\n").replace(/\r\n$/, "");
-      call.uploadName = meta.name;
+      call.uploadName = meta.name; if(this.onUpload)this.onUpload(meta.name,this);
       if (this.failUploadName === meta.name)
         return this.resp({ error: { message: "falha simulada no upload" } }, false);
       const patchId = (u.match(/\/upload\/drive\/v3\/files\/([^?]+)/) || [])[1];
@@ -67,6 +74,7 @@ class FakeDrive {
     }
     const id = (u.match(/\/files\/([^?]+)/) || [])[1];
     const f = this.files.get(id);
+    if(f && method==="PATCH"){ const meta=JSON.parse(body||"{}"); if(meta.trashed)f.trashed=true; }
     return f ? this.resp(this.pub(f)) : this.resp({ error: { message: "nao encontrado" } }, false);
   };
   uploadsSince(mark) { return this.calls.slice(mark).filter(c => c.uploadName).map(c => c.uploadName); }
@@ -214,6 +222,7 @@ const setFragmented = (dev, on) => {
   const tampered = JSON.parse(g1File.content);
   tampered.data.game.events[0].resultado = "Defesa";
   g1File.content = JSON.stringify(tampered);
+  dev.w.localStorage.removeItem("muse_andebol_fragment_cache_v1");
   setFragmented(dev, false);
   const alertsBefore = dev.alerts.length;
   await dev.ctx.syncDriveDatabase(true);
@@ -320,6 +329,53 @@ const setFragmented = (dev, on) => {
   check("preferencia explicita desligar preservada ao reabrir",
     devExplicito.d.getElementById("driveFragmented").checked === false &&
     devExplicito.d.getElementById("driveFragmentStatus").textContent.includes("preferência explícita"));
+
+  // L: etapa4 cache+FAP inalterado na segunda sync; cascas fora do payload
+  mark=drive.calls.length;
+  await dev.ctx.syncDriveDatabase(true);
+  const upsL=drive.uploadsSince(mark), downsL=drive.downloadsSince(mark);
+  check("etapa4 FAP inalterado nao reescrito e fragmentos em cache",
+    !upsL.includes("handball_muse_fap.json") &&
+    !downsL.some(n=>n.startsWith("fragmento_jogo_")) &&
+    downsL.filter(n=>n.startsWith("fragmento_")).length<=1);
+  check("etapa4 leitura/escrita paralela limitada", drive.maxInFlight>1 && drive.maxInFlight<=12);
+  const shell2=Object.assign(game("casca2","Sénior Feminino","J08","Equipa B"),{events:[],finished:false});
+  const activeShell=Object.assign(game("activa","Sénior Feminino","J08","Equipa B"),{events:[],finished:false});
+  dev.ctx.store.games.push(shell2,activeShell); dev.ctx.store.activeGameId="activa";
+  await dev.ctx.syncDriveDatabase(true);
+  const centralL=drive.contentOf("handball_muse_base_dados.json");
+  const manifestL=drive.contentOf("handball_muse_manifesto.json");
+  check("etapa4 casca nao activa fora central/manifesto, activa dentro",
+    !centralL.games.some(g=>g.id==="casca2") && centralL.games.some(g=>g.id==="activa") &&
+    !manifestL.fragments.some(e=>e.key==="jogo:casca2") && manifestL.fragments.some(e=>e.key==="jogo:activa") &&
+    dev.ctx.store.games.some(g=>g.id==="casca2"));
+  dev.ctx.store.games=dev.ctx.store.games.filter(g=>g.id!=="casca2"&&g.id!=="activa");
+  dev.ctx.store.activeGameId=null; dev.ctx.store.deletedGames["activa"]=new Date().toISOString();
+  // M: rotacao backups (semear 20 antigos, sync manual cria 1 e roda)
+  const backupsFolder=[...drive.files.values()].find(f=>f.name==="Backups");
+  for(let i=0;i<20;i++){ const d=new Date(Date.UTC(2025,0,1+i));
+    drive.add({name:"handball_muse_base_dados_"+d.toISOString().slice(0,10)+"_0900_rev"+(100+i)+".json",
+      mimeType:"application/json",parents:[backupsFolder.id],content:"{}"}); }
+  await dev.ctx.syncDriveDatabase(true);
+  const backupsAlive=[...drive.files.values()].filter(f=>f.parents.includes(backupsFolder.id)&&!f.trashed&&f.name.startsWith("handball_muse_base_dados_"));
+  const backupsTrashed=[...drive.files.values()].filter(f=>f.parents.includes(backupsFolder.id)&&f.trashed);
+  check("etapa4 rotacao backups mantem recentes e lixo recuperavel",
+    backupsAlive.length<=16 && backupsAlive.length>=14 && backupsTrashed.length>0);
+  // N: concorrencia - outro aparelho grava revisao nova durante o backup
+  const centralBeforeN=drive.contentOf("handball_muse_base_dados.json");
+  drive.onUpload=(name,d)=>{ if(name.startsWith("handball_muse_base_dados_2")){
+    const c=d.byName("handball_muse_base_dados.json")[0];
+    c.appProperties={hmRevision:String(centralBeforeN.revision+5)}; d.onUpload=null; } };
+  let concErr="";
+  try{ await dev.ctx.syncDriveDatabase(true); }catch(e){ concErr=String(e.message||e); }
+  check("etapa4 concorrencia aborta sem ultimo-ganha silencioso",
+    concErr.includes("Outro aparelho sincronizou") &&
+    drive.contentOf("handball_muse_base_dados.json").revision===centralBeforeN.revision);
+  const cFix=drive.byName("handball_muse_base_dados.json")[0];
+  cFix.appProperties={hmRevision:String(centralBeforeN.revision)};
+  await dev.ctx.syncDriveDatabase(true);
+  check("etapa4 sync seguinte funde e conclui",
+    drive.contentOf("handball_muse_base_dados.json").revision>centralBeforeN.revision);
 
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
     devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&

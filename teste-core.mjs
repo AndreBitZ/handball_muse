@@ -10,7 +10,7 @@ import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.6.0",APP_VERSION==="v8.6.0");
+check("APP_VERSION v8.7.0",APP_VERSION==="v8.7.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -335,4 +335,26 @@ check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
 check("etapa3 profundidade so plantel da equipa/escalao",
   src04.includes("roster.filter(i=>i.a.posicao===pos)")&&
   !src04.includes("Object.values(ctx.store.atletas||{}).filter(a=>a.posicao===pos)"));
+console.log(`${n}/${n} testes core OK`);
+
+// ---- Etapa 4: Drive leve ----
+let inFlight=0,maxInFlight=0;
+const mapped=await F.mapLimit([1,2,3,4,5,6,7,8],3,async x=>{inFlight++;maxInFlight=Math.max(maxInFlight,inFlight);
+  await new Promise(r=>setTimeout(r,5));inFlight--;return x*2;});
+check("etapa4 mapLimit paralelo limitado ordem preservada",maxInFlight===3&&mapped.join(",")==="2,4,6,8,10,12,14,16");
+const bk=[...Array.from({length:14},(_,i)=>({id:"b"+i,name:"handball_muse_base_dados_2026-12-"+String(i+1).padStart(2,"0")+"_0900_rev"+i+".json"})),
+  ...Array.from({length:6},(_,i)=>({id:"m"+i,name:"handball_muse_base_dados_2026-0"+(i+1)+"-15_0900_rev"+(20+i)+".json"}))];
+const rot=F.backupRetention(bk,new Date("2026-12-17T00:00:00Z"));
+check("etapa4 retencao backups 14 recentes + mensal, unico nunca",rot.keep.length===20&&rot.trash.length===0&&
+  F.backupRetention(bk.slice(0,3)).trash.length===0&&
+  F.backupRetention([...bk,...Array.from({length:5},(_,i)=>({id:"x"+i,name:"handball_muse_base_dados_2024-01-0"+(i+1)+"_0900_rev"+i+".json"}))],new Date("2026-12-17T00:00:00Z")).trash.length===5);
+check("etapa4 FAP rico/recente vence, empate local sem regressao",
+  F.chooseFap({actualizado:"2026-12-16",escaloes:{senior:{equipas:[1,2],jogos:[1],atletas:[1]}}},
+    {actualizado:"2026-12-10",escaloes:{senior:{equipas:[1],jogos:[],atletas:[]}}}).actualizado==="2026-12-16"&&
+  F.chooseFap({escaloes:{senior:{equipas:[1],jogos:[],atletas:[]}}},
+    {escaloes:{senior:{equipas:[1],jogos:[],atletas:[]}}})!==null);
+const mergedAth=F.mergeAthlete({cipa:"1",nomeCurto:"Um",fotoUrl:"f",updatedAt:"2026-01-01",inscricoes:[{epoca:"2025-26",escalao:"Sub18 Feminino",equipa:"A",numero:1}]},
+  {cipa:"1",nomeCurto:"Um Novo",updatedAt:"2026-02-01",inscricoes:[{epoca:"2026-27",escalao:"Sénior Feminino",equipa:"A",numero:2}]});
+check("etapa4 atleta merge inscricoes unidas lacunas preenchidas",
+  mergedAth.nomeCurto==="Um Novo"&&mergedAth.fotoUrl==="f"&&mergedAth.inscricoes.length===2);
 console.log(`${n}/${n} testes core OK`);

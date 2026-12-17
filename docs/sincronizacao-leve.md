@@ -74,3 +74,31 @@ antes do manifesto, aparelho novo via manifesto, restore antigo,
 tombstones e cascas vazias a bloquear a primeira sync. Prova no aparelho
 real continua necessária: sincronizar duas vezes e confirmar
 "0 fragmento(s) gravado(s)" na segunda.
+
+## Etapa 4 (v8.7.0) — Drive leve a sério
+
+- Fragmentos lidos em paralelo com limite 4 e cache local por checksum
+  (~1,5 MB, despejo dos mais antigos); checksum continua verificado na
+  montagem e cache adulterada é despejada. Existência verificada em
+  paralelo (limite 4), uploads com limite 3, pastas criadas em série.
+- FAP separado só reescrito quando o checksum do conteúdo muda
+  (`hmFapChecksum` nos metadados + `checksum` no documento e na
+  referência da base central); leitura verifica o checksum declarado.
+- Backups: retenção de 14 mais recentes + 1 por mês nos últimos
+  12 meses; excedente vai para o lixo recuperável da Drive, nunca
+  delete permanente, nunca o único backup, só ficheiros com o padrão
+  `handball_muse_base_dados_AAAA-MM-DD_HHMM_revN.json`.
+- Cascas vazias não activas ficam só no aparelho, fora da base
+  central, do manifesto e dos derivados. Jogo activo vazio e jogo
+  terminado vazio sincronizam.
+- Concorrência: revisões relidas dos metadados antes de gravar FAP,
+  fragmentos/manifesto e central. Se outro aparelho gravou revisão
+  nova entretanto, a tentativa aborta com mensagem clara e nada é
+  gravado; sincronizar outra vez funde. A Drive não tem
+  compare-and-swap, por isso a janela final é pequena mas não zero.
+- Merge sem regressões detectáveis: FAP mais rico/recente vence
+  (empate fica local), atletas unem inscrições e preenchem lacunas,
+  preferências com `prefsUpdatedAt` vencem por recência e sem
+  carimbo remoto nunca regredem a escolha local.
+- Espelho central mantido até delta real provado no aparelho.
+  Fragmentos órfãos não são apagados em massa.

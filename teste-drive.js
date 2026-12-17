@@ -17,7 +17,7 @@ const localGame = Object.assign(baseGame("local1", "Equipa A x Equipa B", "2026-
   {season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
    competition:"Campeonato Teste",jornada:"J07",date:"2026-12-12"});
 const deletedGame = baseGame("deleted1", "Jogo apagado", "2026-12-14T09:00:00.000Z");
-const remoteGame = baseGame("remote1", "Jogo de outro aparelho", "2026-12-14T11:00:00.000Z");
+const remoteGame = Object.assign(baseGame("remote1", "Jogo de outro aparelho", "2026-12-14T11:00:00.000Z",[{id:"remote1-ev",t:30,parte:1,equipa:"Lusi"+"tano",numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"Ponta",zona:"Dir",situacao:"Igualdade"}]),{finished:true});
 const remoteLocalNewer = baseGame("local1", "Jogo local mais recente na Drive", "2026-12-14T12:00:00.000Z",
   [{ id:"remote-ev", t: 60, parte: 1, equipa: "Lusi"+"tano", numero: 11, jogadora: "Jogadora Um", resultado: "Golo", tipo: "Penetração", zona: "Centro", situacao: "Igualdade" }]);
 const remoteDb = {

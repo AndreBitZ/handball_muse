@@ -47,6 +47,61 @@ const byteLen = s => new TextEncoder().encode(s).length;
 export async function fragmentChecksum(kind, key, data) {
   return sha256Hex(canonicalJson({ kind, key, data }));
 }
+export async function contentChecksum(value){ return sha256Hex(canonicalJson(value)); }
+// Paralelismo limitado: ordem dos resultados preservada, nunca mais de
+// `limit` operacoes em voo (Drive nao gosta de rajadas sem limite).
+export async function mapLimit(items, limit, fn){
+  const out=new Array(items.length); let next=0;
+  const workers=Array.from({length:Math.max(1,Math.min(limit||4,items.length||1))},async()=>{
+    while(next<items.length){ const i=next++; out[i]=await fn(items[i],i); }
+  });
+  await Promise.all(workers); return out;
+}
+// Retencao de backups: 14 mais recentes + 1 por mes nos ultimos 12 meses.
+// Nunca devolve para lixo o unico backup nem apaga dados reais: so nomes
+// handball_muse_base_dados_AAAA-MM-DD_HHMM_revN.json entram na politica.
+export function backupRetention(files, now){
+  const parsed=(files||[]).map(f=>{
+    const m=String(f&&f.name||"").match(/^handball_muse_base_dados_(\d{4})-(\d{2})-(\d{2})_(\d{2})(\d{2})_rev(\d+)\.json$/);
+    return m?{file:f,at:Date.UTC(+m[1],+m[2]-1,+m[3],+m[4],+m[5]),rev:+m[6],month:m[1]+"-"+m[2]}:null;
+  }).filter(Boolean).sort((a,b)=>b.at-a.at||b.rev-a.rev);
+  if(parsed.length<=14) return {keep:parsed.map(x=>x.file),trash:[]};
+  const keep=new Set(parsed.slice(0,14).map(x=>x.file.id));
+  const cutoff=(now?new Date(now):new Date()); cutoff.setUTCMonth(cutoff.getUTCMonth()-12);
+  const months=new Set();
+  parsed.forEach(x=>{ if(x.at>=cutoff.getTime()&&!months.has(x.month)){months.add(x.month);keep.add(x.file.id);} });
+  return {keep:parsed.filter(x=>keep.has(x.file.id)).map(x=>x.file),
+    trash:parsed.filter(x=>!keep.has(x.file.id)).map(x=>x.file)};
+}
+// FAP: escolher o mais rico/recente; empate fica o local (sem regressao).
+export function fapScore(fap){
+  if(!fap||!fap.escaloes) return -1;
+  let n=0; Object.values(fap.escaloes).forEach(e=>{ if(!e)return;
+    n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.atletas||[]).length; });
+  return n;
+}
+export function chooseFap(local,remote){
+  if(!remote||!remote.escaloes) return local||remote||null;
+  if(!local||!local.escaloes) return remote;
+  const lt=Date.parse(local.actualizado||local.updatedAt||"")||0;
+  const rt=Date.parse(remote.actualizado||remote.updatedAt||"")||0;
+  if(rt>lt&&fapScore(remote)>=fapScore(local)*0.9) return remote;
+  if(lt>rt&&fapScore(local)>=fapScore(remote)*0.9) return local;
+  return fapScore(remote)>fapScore(local)?remote:local;
+}
+// Atleta: campos do mais recente, lacunas preenchidas pelo outro,
+// inscricoes unidas (nunca perder inscricao por merge).
+export function mergeAthlete(local,remote){
+  if(!local) return clone(remote); if(!remote) return clone(local);
+  const newer=String(remote.updatedAt||"")>String(local.updatedAt||"")?remote:local;
+  const older=newer===remote?local:remote;
+  const out=Object.assign({},clone(older),clone(newer));
+  Object.entries(older).forEach(([k,v])=>{ if(out[k]===undefined||out[k]===null||out[k]==="") out[k]=clone(v); });
+  const key=i=>[i.epoca||"",i.escalao||"",i.equipa||"",i.jornada||"",i.numero||""].join("|");
+  const ins=new Map(); [...(older.inscricoes||[]),...(newer.inscricoes||[])].forEach(i=>ins.set(key(i),clone(i)));
+  if(ins.size) out.inscricoes=[...ins.values()];
+  return out;
+}
 
 function sanitizeAtletas(atletas) {
   const out = {};
@@ -108,7 +163,8 @@ export async function buildFragments(store, revision, opts) {
           goalZoneEnabled: !!store.goalZoneEnabled,
           playEnabled: !!store.playEnabled,
           plays: clone(store.plays || []),
-          voiceEnabled: store.voiceEnabled !== false
+          voiceEnabled: store.voiceEnabled !== false,
+          prefsUpdatedAt: store.prefsUpdatedAt || null
         }
       } }
   ];
@@ -253,7 +309,7 @@ export async function assembleFragments(manifest, fragmentsByKey) {
     atletas, fap: clone((byKind.fap || {}).fap || null),
     fastModeDefault: !!prefs.fastModeDefault, goalZoneEnabled: !!prefs.goalZoneEnabled,
     playEnabled: !!prefs.playEnabled, plays: clone(prefs.plays || []),
-    voiceEnabled: prefs.voiceEnabled !== false,
+    voiceEnabled: prefs.voiceEnabled !== false, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
     treinos, deletedTreinos, games, deletedGames
   };
 }
@@ -273,6 +329,7 @@ export function pendingEntries(fragments, revision, error, queuedAt) {
 
 export const HandballFragments = Object.freeze({
   FRAGMENT_SCHEMA, MANIFEST_SCHEMA, MANIFEST_NAME, FRAGMENT_VERSION,
-  canonicalJson, sha256Hex, fragmentChecksum, buildFragments, buildManifest,
+  canonicalJson, sha256Hex, fragmentChecksum, contentChecksum, mapLimit,
+  backupRetention, fapScore, chooseFap, mergeAthlete, buildFragments, buildManifest,
   validateManifest, diffFragments, assembleFragments, pendingEntries
 });

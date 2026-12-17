@@ -147,15 +147,15 @@ function renderSettingsTab(){
   $("snapshotRestoreBtn").onclick=()=>{ if(!snap)return;
     restoreStore(JSON.parse(snap.raw),"o snapshot pré-migração de "+new Date(snap.savedAt).toLocaleString("pt-PT")); };
   const fmd=$("fastModeDefault");
-  if(fmd)fmd.onchange=()=>{ctx.store.fastModeDefault=!!fmd.checked;save();};
+  if(fmd)fmd.onchange=()=>{ctx.store.fastModeDefault=!!fmd.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();};
   const gze=$("goalZoneEnabled");
-  if(gze)gze.onchange=()=>{ctx.store.goalZoneEnabled=!!gze.checked;save();render();};
+  if(gze)gze.onchange=()=>{ctx.store.goalZoneEnabled=!!gze.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
   const ple=$("playEnabled");
-  if(ple)ple.onchange=()=>{ctx.store.playEnabled=!!ple.checked;save();render();};
+  if(ple)ple.onchange=()=>{ctx.store.playEnabled=!!ple.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
   const ven=$("voiceEnabled");
-  if(ven)ven.onchange=()=>{ctx.store.voiceEnabled=!!ven.checked;save();if(typeof ctx.renderVoicePanel==="function")renderVoicePanel();};
+  if(ven)ven.onchange=()=>{ctx.store.voiceEnabled=!!ven.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();if(typeof ctx.renderVoicePanel==="function")renderVoicePanel();};
   const psb=$("playsSaveBtn");
-  if(psb)psb.onclick=()=>{ctx.store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);save();render();alert("Jogadas guardadas: "+ctx.store.plays.length);};
+  if(psb)psb.onclick=()=>{ctx.store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();alert("Jogadas guardadas: "+ctx.store.plays.length);};
   renderDrive();
 }
 function renderCreateTab(){
