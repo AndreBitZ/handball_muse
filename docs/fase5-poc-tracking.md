@@ -73,5 +73,5 @@ Decisão (`evaluatePoc` no core):
    inteiro no enquadramento (MP4 local ou YouTube; nunca Drive).
 2. Marcação manual de referência (≥300 frames, 2 períodos) para medir
    detecção e erro de posição.
-3. Pipeline externa candidata a produzir o JSON do contrato.
+3. Pipeline externa em `scripts/tracking/` (ver `docs/fase5-pipeline-tracking.md`), provada em vídeo sintético; falta prová-la em vídeo real.
 4. Medir, aplicar `evaluatePoc`, decidir com os números à frente.

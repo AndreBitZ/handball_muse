@@ -268,3 +268,8 @@ Limites frios da fase 5:
   defensiva inventada.
 - Testes 0 falhas: core 69/69 (18 novos da fase 5), app 76/76,
   drive 31/31, fragmentos 25/25. Prova no aparelho em falta.
+
+
+### Fase 5 completa (v8.1.0)
+
+Pipeline externa em `scripts/tracking/`: calibração homográfica 40x20, detecção anónima por cor, tracking temporal, exportação no contrato v1, ferramenta POC e teste sintético ponta a ponta. Vídeo MP4 local ou ficheiro descarregado do YouTube, nunca Drive. Identidade nomeada e qualidade em jogo real continuam atrás do POC com vídeo real.

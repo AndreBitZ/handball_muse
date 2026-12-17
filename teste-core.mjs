@@ -9,7 +9,7 @@ import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.0.0",APP_VERSION==="v8.0.0");
+check("APP_VERSION v8.1.0",APP_VERSION==="v8.1.0");
 check("xgOf penetracao centro",xgOf({resultado:"Golo",tipo:"Penetração",zona:"Centro"})===XG["Penetração Centro"]);
 check("xgOf nao-remate null",xgOf({resultado:"Perda Bola"})===null);
 check("semAcentos",semAcentos("Inês Bárbara")==="Ines Barbara");

@@ -44,7 +44,7 @@ function emptyHtml(g) {
     <button id="fase5Template" style="flex:1;padding:12px">Modelo do contrato</button></p>
   <details><summary style="font-weight:800;padding:8px 0">Porta POC — tracking automático só com prova</summary>
   <p class="hint">Sem vídeo real de câmara fixa e elevada, marcado manualmente, não entra
-  tracking automático nem identidade automática. Critérios: ≥${F5.POC_CRITERIA.minSampleFrames} frames manuais,
+  pipeline externa em scripts/tracking produz tracking anónimo por cor; identidade automática continua proibida sem POC. Critérios: ≥${F5.POC_CRITERIA.minSampleFrames} frames manuais,
   cobertura ≥${pct(F5.POC_CRITERIA.minCoverage)}, detecção ≥${pct(F5.POC_CRITERIA.minDetectionRate)},
   erro mediano ≤${m2(F5.POC_CRITERIA.maxMedianErrorM)}, erro p90 ≤${m2(F5.POC_CRITERIA.maxP90ErrorM)};
   identidade nomeada só com ≥${pct(F5.POC_CRITERIA.minIdentityRate)} e ≤${F5.POC_CRITERIA.maxIdentitySwapsPer10Min} troca/10 min.</p></details>
