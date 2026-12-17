@@ -116,7 +116,7 @@ function fapEscalaoHtml(escalao){
   const clas=(esc.classificacao||[]).map(c=>`<div class="gameRow"><span>${c.posicao||""}. ${c.equipa||c.nome||""}</span><b>${c.pontos!=null?c.pontos+" pts":""}</b></div>`).join("");
   return `<h3>Dados FAP (oficial) — ${esc.competicao||escalao}</h3>
     ${clas?`<h4>Classificação FAP</h4>${clas}`:""}
-    <h4>Equipas e plantéis FAP</h4><div class="teamCards">${teams}</div>
+    <h4>Equipas e plantéis FAP (acumulados dos boletins)</h4><p class="hint">Plantéis acumulados dos boletins de jogos realizados: convocadas pelo menos uma vez, não plantéis inscritos completos. Actualizado ${fapData().actualizado||esc.actualizado||"—"}${(fapData().validacao&&fapData().validacao.divergenciasBoletimResultado&&fapData().validacao.divergenciasBoletimResultado.length)?" · "+fapData().validacao.divergenciasBoletimResultado.length+" divergência(s) interna(s) FPA guardada(s) como estão":""}.</p><div class="teamCards">${teams}</div>
     <h4>Jogos e resultados FAP</h4>${jogos}
     <p class="hint">Fonte: portal FPA, boletins oficiais na Drive handballmuse/00 - Base de Dados/FAP. Separado dos dados obtidos na app.</p>`;
 }

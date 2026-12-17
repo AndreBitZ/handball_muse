@@ -21,7 +21,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.7.0", d.body.textContent.includes("v8.7.0"));
+  check("rodapé v8.8.0", d.body.textContent.includes("v8.8.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -140,7 +140,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.7.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.8.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -535,7 +535,8 @@ try {
   check("etapa3 FAP outro escalao vazio honesto, nao cai para senior",
     w7.__ctx.fapEscalaoHtml("Sub16 Feminino").includes("Sem dados FAP recolhidos para Sub16 Feminino") &&
     !w7.__ctx.fapEscalaoHtml("Sub16 Feminino").includes("Liga Senior") &&
-    w7.__ctx.fapEscalaoHtml("Sub18 Feminino").includes("Liga Sub18"));
+    w7.__ctx.fapEscalaoHtml("Sub18 Feminino").includes("Liga Sub18") &&
+    w7.__ctx.fapEscalaoHtml("Sub18 Feminino").includes("acumulados dos boletins"));
   // Perfil: KPIs do escalao seleccionado, historico separado.
   w7.__ctx.abrirPerfilJogadora("123",null,"Sub18 Feminino");
   let perfil=d7.getElementById("perfilOverlay").textContent;
