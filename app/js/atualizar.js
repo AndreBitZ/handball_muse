@@ -1,0 +1,111 @@
+// Vigilante de actualizacao (script classico, fora do grafo de modulos).
+// Defeito que corrige: HTML novo com modulos JS antigos servidos da cache
+// HTTP (imports sem versao) ou pagina retomada no iOS sem verificar o SW,
+// deixando o rodape preso na versao anterior. Nunca toca em dados locais:
+// so desregista o SW, apaga caches "muse-andebol-*" e navega com query
+// unica na mesma origem (localStorage/IndexedDB/jogos intactos).
+(function () {
+  var TARGET = "v8.22.1";
+  var GUARD = "hm-update-guard";
+  function parse(v) {
+    var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  }
+  function newer(a, b) { // a > b ?
+    var x = parse(a), y = parse(b);
+    if (!x || !y) return false;
+    for (var i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; }
+    return false;
+  }
+  function activeGame() {
+    try {
+      var raw = localStorage.getItem("muse_andebol_v2");
+      if (!raw) return false;
+      var em = JSON.parse(raw);
+      if (em && em.activeGame && !em.activeGame.finished) return true;
+      if (em && em.settings && em.settings.activeGameId) return true;
+      if (em && em.activeGameId) return true;
+      return false;
+    } catch (e) { return false; }
+  }
+  function footerVersion() {
+    var el = document.getElementById("appVersion");
+    var m = el && /v\d+\.\d+\.\d+/.exec(el.textContent || "");
+    return m ? m[0] : "";
+  }
+  function footerIsJs() {
+    var el = document.getElementById("appVersion");
+    return !!(el && /\(JS\)/.test(el.textContent || ""));
+  }
+  function cleanNavigate(target) {
+    try {
+      if (sessionStorage.getItem(GUARD) === target) return; // sem loops
+      sessionStorage.setItem(GUARD, target);
+    } catch (e) {}
+    var go = function () {
+      location.replace(location.pathname + "?atualizar=" + Date.now() + location.hash);
+    };
+    var jobs = [];
+    try {
+      if ("serviceWorker" in navigator)
+        jobs.push(navigator.serviceWorker.getRegistrations()
+          .then(function (regs) {
+            return Promise.all(regs.map(function (r) { return r.unregister(); }));
+          }).catch(function () {}));
+    } catch (e) {}
+    try {
+      if (window.caches)
+        jobs.push(caches.keys().then(function (keys) {
+          return Promise.all(keys.filter(function (k) {
+            return k.indexOf("muse-andebol-") === 0;
+          }).map(function (k) { return caches.delete(k); }));
+        }).catch(function () {}));
+    } catch (e) {}
+    Promise.all(jobs).then(go, go);
+    setTimeout(go, 3000); // nunca ficar preso a espera do SW/cache
+  }
+  function maybeUpdate(target) {
+    if (!target || target === TARGET && footerIsJs() && footerVersion() === TARGET) {
+      try { sessionStorage.removeItem(GUARD); } catch (e) {}
+      return;
+    }
+    if (activeGame()) {
+      var btn = document.getElementById("updateBtn");
+      if (btn) btn.textContent = "Actualização " + target + " disponível após o jogo (mantém os jogos)";
+      return; // nunca recarregar a meio de jogo activo
+    }
+    cleanNavigate(target);
+  }
+  // 1) HTML/JS desencontrados nesta pagina: o JS carregado nao e o TARGET.
+  function checkMismatch() {
+    if (footerIsJs() && footerVersion() === TARGET) {
+      try { sessionStorage.removeItem(GUARD); } catch (e) {}
+      return;
+    }
+    if (footerIsJs() && footerVersion() && footerVersion() !== TARGET)
+      maybeUpdate(TARGET);
+  }
+  // 2) Pagina retomada antiga: sondar o HTML publicado sem cache. Se houver
+  //    versao mais nova que a deste script, actualizar sem depender do SW.
+  var lastProbe = 0;
+  function probe() {
+    var now = Date.now();
+    if (now - lastProbe < 60000 || !window.fetch) return;
+    lastProbe = now;
+    fetch("index.html?sonda=" + now, { cache: "no-store" })
+      .then(function (r) { return r.ok ? r.text() : ""; })
+      .then(function (html) {
+        var m = /id="appVersion"[^<]*?(v\d+\.\d+\.\d+)/.exec(html || "");
+        if (m && newer(m[1], TARGET)) maybeUpdate(m[1]);
+      }).catch(function () {});
+  }
+  setTimeout(checkMismatch, 2500);
+  setTimeout(checkMismatch, 7000);
+  setTimeout(probe, 4000);
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState === "visible") { checkMismatch(); probe(); }
+  });
+  window.addEventListener("pageshow", function () { checkMismatch(); probe(); });
+  window.addEventListener("focus", probe);
+  window.addEventListener("online", probe);
+})();

@@ -1,9 +1,9 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml } from "./01-utils-xg.mjs";
-import { HandballFase4 } from "./14-fase4-core.mjs";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.22.1";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml } from "./01-utils-xg.mjs?v=v8.22.1";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.22.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.22.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);

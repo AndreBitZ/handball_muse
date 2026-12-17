@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs";
-import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf } from "./01-utils-xg.mjs";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
-import { HandballPossessions } from "./12-etapa4-posses.mjs";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.22.1";
+import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.22.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.22.1";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.22.1";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
