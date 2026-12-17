@@ -620,3 +620,101 @@
     .coachTeam b,.matchTeam b{font-size:15px}.syncPill{margin-left:0}
     .gamesGrid{grid-template-columns:1fr}.matchup{gap:8px}
   }
+
+  /* Etapa 4 visual v8.21.0 — Ao vivo: polimento apenas.
+     Contraste e estados seleccionados mais legiveis; marcador e relogio
+     dominantes. Nao muda botoes, ordem, tamanhos/alvos, logica, dados
+     nem sincronizacao. Risco minimo para o jogo de sabado. */
+  :root{
+    --hm-live-selected-bg:#dbeafe;--hm-live-selected-text:#1e3a8a;
+    --hm-live-pending-bg:#fef3c7;--hm-live-pending-text:#78350f;
+    --hm-live-zone:#bfdbfe;--hm-live-zone-stroke:#2563eb;
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      --hm-live-selected-bg:#1e3a8a;--hm-live-selected-text:#dbeafe;
+      --hm-live-pending-bg:#451a03;--hm-live-pending-text:#fde68a;
+      --hm-live-zone:#1e40af;--hm-live-zone-stroke:#93c5fd;
+    }
+  }
+  header{border-bottom:2px solid var(--hm-border-strong);
+    box-shadow:0 10px 28px rgba(15,23,42,.16)}
+  .score{font-size:clamp(32px,4vw,40px);line-height:1;font-weight:950;
+    background:var(--hm-surface-2);border:1px solid var(--hm-border-strong);
+    border-radius:var(--hm-radius-lg);padding:5px 12px;white-space:nowrap}
+  .score .lus{color:var(--hm-primary)} .score .adv{color:var(--hm-away)}
+  #clock{font-size:clamp(28px,3.4vw,34px);line-height:1;font-weight:950;
+    color:var(--hm-text);background:var(--hm-surface-3);
+    border:1px solid var(--hm-border-strong);border-radius:var(--hm-radius-lg);
+    padding:6px 11px;white-space:nowrap}
+  #partLabel{background:var(--hm-accent-soft);color:var(--hm-on-accent);
+    border:1px solid var(--hm-accent);border-radius:var(--hm-radius-pill);
+    padding:6px 11px;line-height:1.15;white-space:nowrap}
+  #xgChip{background:var(--hm-surface-3);border:1px solid var(--hm-border-strong);
+    color:var(--hm-text);font-weight:900;font-variant-numeric:tabular-nums}
+  #savedAt{color:var(--hm-muted);font-weight:750}
+  #clockBtn,#partBtn,#endBtn{font-weight:950}
+  #partBtn{border-color:var(--hm-accent);color:var(--hm-on-accent);
+    background:var(--hm-accent-soft)}
+  #endBtn{border-color:var(--hm-away);color:var(--hm-danger-text);
+    background:var(--hm-danger-bg)}
+  #undoBtn,#exportBtn,#jsonBtn{border-color:var(--hm-border-strong);font-weight:850}
+
+  #panel-live>.col:first-child>.card{box-shadow:inset 5px 0 0 var(--hm-primary),var(--hm-shadow-sm)}
+  #panel-live .card h2{color:var(--hm-text)}
+  #selPlayer{background:var(--hm-surface-3);border:1px solid var(--hm-border);
+    border-radius:var(--hm-radius-pill);padding:3px 9px;font-weight:900;
+    text-transform:none;letter-spacing:0;color:var(--hm-text)}
+  .teamBtn{background:var(--hm-surface-2);border-color:var(--hm-border-strong);
+    color:var(--hm-text);font-weight:950}
+  .teamBtn.sel-lus,.teamBtn.sel-adv{outline:3px solid var(--hm-focus);
+    outline-offset:2px;box-shadow:inset 0 -6px 0 rgba(255,255,255,.32),var(--hm-shadow-md)}
+  .player{background:var(--hm-surface-2);border-color:var(--hm-border-strong);color:var(--hm-text)}
+  .player b{font-size:22px;font-weight:950;line-height:1.05}
+  .player span{color:var(--hm-muted);font-weight:750}
+  .player.sel{background:var(--hm-live-selected-bg);color:var(--hm-live-selected-text);
+    border-color:var(--hm-primary);outline:4px solid var(--hm-focus);outline-offset:2px;
+    box-shadow:var(--hm-shadow-md)}
+  .player.sel span,.player.sel small{color:var(--hm-live-selected-text)}
+  #onCourt .player small{font-weight:900}
+  #fastModeBtn,#seteGuiado{font-weight:950}
+  .sit{background:var(--hm-surface-2);border-color:var(--hm-border-strong);
+    color:var(--hm-text);font-weight:900}
+  .sit.sel{background:var(--hm-accent);border-color:var(--hm-accent);
+    color:var(--hm-on-accent);outline:3px solid var(--hm-focus);outline-offset:2px;
+    box-shadow:inset 0 -5px 0 rgba(69,26,3,.28),var(--hm-shadow-md)}
+  .res{background:var(--hm-surface-2);border-color:var(--hm-border-strong);
+    color:var(--hm-text);font-weight:900}
+  .res.remate{border-color:var(--hm-primary);box-shadow:inset 0 -4px 0 var(--hm-primary-soft)}
+  .res.perda{background:var(--hm-danger-bg);border-color:var(--hm-away);
+    color:var(--hm-danger-text)}
+  .res.raro{background:var(--hm-surface-3);color:var(--hm-text)}
+  .res.golo{background:var(--hm-ok);border-color:var(--hm-ok-strong);
+    color:var(--hm-on-ok);box-shadow:inset 0 -6px 0 rgba(0,0,0,.22),var(--hm-shadow-md)}
+  .res.sel{background:var(--hm-live-pending-bg);color:var(--hm-live-pending-text);
+    border-color:var(--hm-accent);outline:4px solid var(--hm-focus);outline-offset:2px;
+    box-shadow:var(--hm-shadow-md)}
+  .res.golo.sel{background:var(--hm-ok);color:var(--hm-on-ok)}
+  #specialShots .res{background:var(--hm-accent-soft);border-color:var(--hm-accent);
+    color:var(--hm-on-accent)}
+  #specialShots .res:active{background:var(--hm-accent);color:var(--hm-on-accent)}
+  #lastEvent{border:2px solid var(--hm-ok-strong);font-weight:900}
+  #voicePanel{border-color:var(--hm-border-strong)!important;background:var(--hm-surface-2)}
+  #courtCard svg{background:var(--hm-surface-2);border:1px solid var(--hm-border-strong);
+    border-radius:var(--hm-radius-lg)}
+  #court .zone{fill:var(--hm-live-zone);fill-opacity:.92;
+    stroke:var(--hm-live-zone-stroke);stroke-width:2}
+  #court .zone:active{fill:var(--hm-accent);stroke:var(--hm-on-accent)}
+  #court .zlabel{fill:var(--hm-text);font-weight:950;paint-order:stroke;
+    stroke:var(--hm-surface);stroke-width:4px;stroke-linejoin:round}
+  .goalZonePick:focus-visible{outline:3px solid var(--hm-focus);outline-offset:2px}
+  .timer{font-weight:950;border:1px solid var(--hm-border-strong)}
+  #tlFilters .chip.sel{background:var(--hm-primary);border-color:var(--hm-primary);
+    color:var(--hm-on-primary);outline:3px solid var(--hm-focus);outline-offset:2px}
+  #events .ev{color:var(--hm-text)}
+  @media (max-width:640px){
+    .score{font-size:30px;padding:4px 9px}
+    #clock{font-size:26px;padding:5px 9px}
+    #partLabel{padding:5px 9px}
+  }
+

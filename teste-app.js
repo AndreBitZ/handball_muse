@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.20.0 JS", d.body.textContent.includes("v8.20.0 (JS)"));
+  check("rodapé v8.21.0 JS", d.body.textContent.includes("v8.21.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.20.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.21.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -574,6 +574,76 @@ try {
     saved6.clockStart===null && Math.round(saved6.clockElapsed)===720 &&
     d6.getElementById("clockBtn").textContent==="Retomar");
 
+  // Etapa 4 visual: jogo TESTE completo no render, ordem intacta.
+  const domEtapa4=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts:"dangerously",pretendToBeVisual:true,
+    beforeParse(window){
+      window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+      window.URL.createObjectURL=()=>"blob:x";window.HTMLElement.prototype.scrollIntoView=()=>{};
+      window.addEventListener("error",e=>errors.push(e.message));
+    }});
+  const wEtapa4=domEtapa4.window,dEtapa4=wEtapa4.document;
+  const cEtapa4=el=>el.dispatchEvent(new wEtapa4.MouseEvent("click",{bubbles:true}));
+  const bEtapa4=txt=>[...dEtapa4.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(txt));
+  cEtapa4(dEtapa4.getElementById("testGameBtn"));
+  const testGame=wEtapa4.__ctx.store.games.find(g=>g.teste);
+  check("etapa4 TESTE abre Ao vivo bloqueado e marcado teste",
+    !!testGame && wEtapa4.__ctx.store.activeGameId===testGame.id &&
+    !dEtapa4.getElementById("panel-live").hidden &&
+    dEtapa4.querySelector('[data-tab="jogos"]').disabled &&
+    dEtapa4.getElementById("teamAdv").textContent.includes("Equipa Teste"));
+  check("etapa4 ordem cabecalho ao vivo intacta",
+    [...dEtapa4.querySelector("header").children].map(el=>el.id||el.className).join("|")===
+    "score|clock|partLabel|clockBtn|partBtn|endBtn|undoBtn|exportBtn|jsonBtn|driveBtn|xgChip|savedAt");
+  check("etapa4 ordem resultados especiais e mapa intacta",
+    [...dEtapa4.querySelectorAll("#results .res")].map(b=>b.dataset.r).join("|")===
+      "Golo|Defesa|Fora / Poste|Perda Bola|Falha Técnica|Falta Sofrida|Roubo Sofrido|Bloco|Roubo Feito|7m|Exclusão 2'|Time-out|Desqualificação" &&
+    [...dEtapa4.querySelectorAll("#specialShots .res")].map(b=>b.dataset.tipo).join("|")==="CA 1ª|CA 2ª|CA 3ª|7m|BA" &&
+    [...dEtapa4.querySelectorAll("#court .zlabel")].map(x=>x.textContent).join("|")===
+      "Ponta Esq|Penetração Esq|Penetração Centro|Penetração Dir|Ponta Dir|Pivot Esq|Pivot Centro|Pivot Dir|6mt Esq|6mt Centro|6mt Dir|9mt Esq|9mt Centro|9mt Dir");
+  dEtapa4.getElementById("rosterLus").value="1 Guarda Um\n11 Jogadora Um";
+  dEtapa4.getElementById("rosterAdv").value="18 Guarda Dois\n10 Jogadora Tres";
+  cEtapa4(dEtapa4.getElementById("saveRosters"));
+  cEtapa4(dEtapa4.getElementById("clockBtn"));
+  check("etapa4 TESTE relogio iniciar mostra Pausar",
+    dEtapa4.getElementById("clockBtn").textContent==="Pausar" && !!testGame.clockStart);
+  cEtapa4(dEtapa4.getElementById("clockBtn"));
+  check("etapa4 TESTE relogio pausa mostra Retomar",
+    dEtapa4.getElementById("clockBtn").textContent==="Retomar" && !testGame.clockStart);
+  cEtapa4(dEtapa4.getElementById("clockBtn"));
+  cEtapa4(bEtapa4("11"));
+  check("etapa4 TESTE equipa e jogadora seleccionadas visiveis",
+    dEtapa4.getElementById("teamLus").classList.contains("sel-lus") &&
+    dEtapa4.querySelector("#players .player.sel").dataset.n==="11" &&
+    dEtapa4.getElementById("selPlayer").textContent.includes("nº11"));
+  cEtapa4(bEtapa4("Golo"));
+  check("etapa4 TESTE resultado pendente seleccionado antes do mapa",
+    dEtapa4.querySelector("#results .res.sel").dataset.r==="Golo" && testGame.events.length===0);
+  cEtapa4([...dEtapa4.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
+  check("etapa4 TESTE golo mapa conta marcador e evento",
+    testGame.events.length===1 && testGame.events[0].resultado==="Golo" &&
+    dEtapa4.getElementById("scoreLus").textContent==="1" &&
+    dEtapa4.getElementById("lastEventTxt").textContent.includes("Golo"));
+  cEtapa4(dEtapa4.getElementById("teamAdv")); cEtapa4(bEtapa4("10"));
+  const advSelecionado=dEtapa4.getElementById("teamAdv").classList.contains("sel-adv") &&
+    dEtapa4.querySelector("#players .player.sel").dataset.n==="10";
+  cEtapa4(bEtapa4("Perda Bola"));
+  check("etapa4 TESTE adversario seleccionado e perda grava",
+    advSelecionado && testGame.events.length===2 &&
+    testGame.events[1].equipa==="Adversário" &&
+    testGame.events[1].resultado==="Perda Bola" &&
+    dEtapa4.getElementById("teamLus").classList.contains("sel-lus"));
+  cEtapa4(dEtapa4.getElementById("partBtn"));
+  check("etapa4 TESTE fim 1a parte vira campo e prepara 2a",
+    testGame.part===2 && testGame.courtFlip===true &&
+    dEtapa4.getElementById("partLabel").textContent==="2.ª parte" &&
+    dEtapa4.getElementById("clockBtn").textContent==="Iniciar 2.ª parte");
+  cEtapa4(dEtapa4.getElementById("endBtn"));
+  check("etapa4 TESTE fim jogo desbloqueia sem contar estatisticas",
+    testGame.finished===true && !wEtapa4.__ctx.store.activeGameId &&
+    !dEtapa4.querySelector('[data-tab="equipas"]').disabled &&
+    dEtapa4.querySelector('[data-tab="live"]').disabled);
+
   // Etapa 3: mesmo clube e mesma atleta nos dois escaloes, sem fugas.
   const evG=(id,n,cipa)=>Array.from({length:n},(_,i)=>({id:id+i,t:60+i*60,parte:1,equipa:"MinhaEquipa",
     numero:11,jogadora:"Jogadora Um",cipa,resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"}));
@@ -822,7 +892,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.20.0")&&idx.includes("app.css?v=v8.20.0")&&
+      idx.includes("main.mjs?v=v8.21.0")&&idx.includes("app.css?v=v8.21.0")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const cssRel=fs.readFileSync(APP_DIR+"css/app.css","utf8");
     check("relatorios premium print A4 cartoes nao partem",
@@ -836,6 +906,23 @@ setTimeout(()=>{
       cssRel.includes("button{font-family:var(--hm-font);min-height:44px")&&
       cssRel.includes("overflow-x:clip")&&cssRel.includes("minmax(min(280px,100%),1fr)")&&
       cssRel.includes("prefers-reduced-motion:reduce"));
+
+    check("etapa4 visual ao vivo marcador relogio e parte legiveis",
+      cssRel.includes("Etapa 4 visual v8.21.0")&&
+      cssRel.includes(".score{font-size:clamp(32px,4vw,40px)")&&
+      cssRel.includes("#clock{font-size:clamp(28px,3.4vw,34px)")&&
+      cssRel.includes("#partLabel{background:var(--hm-accent-soft)"));
+    check("etapa4 visual estados seleccionados contraste claro escuro",
+      cssRel.includes("--hm-live-selected-bg:#dbeafe")&&
+      cssRel.includes("--hm-live-selected-bg:#1e3a8a")&&
+      cssRel.includes(".player.sel{background:var(--hm-live-selected-bg)")&&
+      cssRel.includes(".res.sel{background:var(--hm-live-pending-bg)")&&
+      cssRel.includes(".sit.sel{background:var(--hm-accent)")&&
+      cssRel.includes("#tlFilters .chip.sel{background:var(--hm-primary)"));
+    check("etapa4 visual mapa contraste sem mudar alvos",
+      cssRel.includes("#court .zone{fill:var(--hm-live-zone)")&&
+      cssRel.includes("#court .zlabel{fill:var(--hm-text)")&&
+      cssRel.includes("paint-order:stroke"));
     check("subfiltros shell imediato e fallback cache mista",
       ui.includes("fallbackOptions([], \"bloco\")")&&ui.includes("optionsFor(reading.temporal"));
     const w3alerts=globalThis.__w3alerts||[];

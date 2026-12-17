@@ -215,3 +215,15 @@ resultado grande com vencedor destacado, xG total com n e barras de
 remates/xG. Só apresentação: lógica, dados, sincronização e ordem ou
 alvos dos botões ao vivo intactos. Etapa 4 aguarda confirmação no
 aparelho de André.
+
+### v8.21.0 — Etapa 4 visual: Ao vivo polido
+
+Só polimento visual do Ao vivo: marcador, relógio e parte mais
+legíveis; contraste reforçado em claro/escuro; estados seleccionados
+de equipa, jogadora, resultado pendente, situação/sistema e filtros
+inequívocos; mapa de remate com zonas e etiquetas de maior contraste.
+Sem mudar botões, ordem, tamanhos/alvos, lógica, dados ou
+sincronização. Teste renderizado de jogo TESTE completo guarda a ordem
+do cabeçalho, resultados, especiais e das 14 zonas. Etapa 5 aguarda
+confirmação no aparelho de André.
+
