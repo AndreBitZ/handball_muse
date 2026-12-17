@@ -55,8 +55,26 @@ function saveDriveConfig(){
   localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(ctx.driveConfig));
 }
 
-// Etapa 2: video ligado a eventos. A app nao aloja video nem traz links:
-// guarda apenas o link que o utilizador cola no jogo (sincroniza na Drive).
+// Etapa 2 + correccao fase 5: video NUNCA fica na Drive. Duas fontes:
+// 1) link YouTube (ou outro online) com desfasamento, guardado no jogo;
+// 2) ficheiro MP4 local seleccionado no aparelho/PC, sem upload nem
+//    sincronizacao do ficheiro: guarda-se so metadados (nome/tamanho) como
+//    referencia; o ficheiro nao viaja para outro aparelho pela Drive e tem
+//    de ser seleccionado outra vez nesse aparelho. Object URL vive so em
+//    memoria nesta sessao.
+const localVideoFiles = new Map(); // gameId -> {url, name}
+function hasLocalVideo(g){ return !!(g && localVideoFiles.has(g.id)); }
+function localVideoMeta(g){ return (g && g.videoLocal) || null; }
+function seekLocalVideo(g, seconds){
+  const entry=g && localVideoFiles.get(g.id); if(!entry) return false;
+  const player=document.getElementById("localVideoPlayer");
+  if(!player) return false;
+  if(player.src!==entry.url) player.src=entry.url;
+  const go=()=>{ try{player.currentTime=Math.max(0,seconds||0); player.play();}catch(e){} };
+  if(player.readyState>=1) go(); else player.addEventListener("loadedmetadata",go,{once:true});
+  player.scrollIntoView({behavior:"smooth",block:"center"});
+  return true;
+}
 function validVideoUrl(url){
   try{ const u=new URL(String(url||"").trim()); return ["http:","https:"].includes(u.protocol)?u.href:""; }
   catch(e){ return ""; }
@@ -98,11 +116,17 @@ function videoSectionHtml(g){
   const types=[...new Set((g.events||[]).map(e=>e.tipo).filter(Boolean))].sort();
   const opt=(v,label)=>`<option value="${escHtml(v)}">${escHtml(label||v)}</option>`;
   return `<h3>Vídeo do jogo</h3>
-  <p class="hint">Cola o link do vídeo (YouTube, Vimeo, Drive ou outro). A app não aloja vídeo: guarda só o link neste jogo e sincroniza-o na Drive. Desfasamento = segundo do vídeo quando o relógio do jogo estava a 00:00 (ex.: 12:30 ou 750). Cada clip abre 5 segundos antes do evento; em alojamentos que ignoram o salto, salta manualmente para o minuto indicado.</p>
+  <p class="hint"><b>O vídeo nunca fica na Drive.</b> Ou cola o link do YouTube (online), ou selecciona o MP4 directo neste aparelho/PC. Do MP4 guarda-se só o nome/tamanho como referência: sem upload, sem sincronização do ficheiro — noutro aparelho tens de seleccionar o ficheiro outra vez. Desfasamento = segundo do vídeo quando o relógio do jogo estava a 00:00 (ex.: 12:30 ou 750). Cada clip salta para 5 segundos antes do evento.</p>
   <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="Link do vídeo do jogo" value="${escHtml(g.videoUrl||"")}" style="flex:2;font-size:16px;padding:10px">
   <input id="videoOffsetInput" placeholder="Desfasamento mm:ss" value="${g.videoOffsetSeconds?fmtClock(g.videoOffsetSeconds):""}" style="flex:1;font-size:16px;padding:10px"></p>
   <p class="row"><button id="videoSaveBtn" class="primary" style="flex:1;padding:12px">Guardar link do vídeo</button>
   ${g.videoUrl?`<a href="${escHtml(validVideoUrl(g.videoUrl))}" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;font-weight:900;padding:12px">▶ Abrir vídeo</a><button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>`:""}</p>
+  <p class="row"><label style="flex:1;padding:12px;font-weight:800;text-align:center;border:1px solid var(--border);border-radius:10px">Seleccionar MP4 local (sem upload)<input id="videoLocalFile" type="file" accept="video/mp4,.mp4" hidden></label>
+  ${g.videoLocal?`<button id="videoLocalRemoveBtn" style="flex:1;padding:12px">Remover referência MP4</button>`:""}</p>
+  <p class="hint" id="videoLocalStatus">${hasLocalVideo(g)?"MP4 local seleccionado neste aparelho: "+escHtml(localVideoFiles.get(g.id).name)+" — clips saltam no leitor abaixo."
+    :(g.videoLocal?"Referência MP4 guardada: "+escHtml(g.videoLocal.name||"")+" — selecciona o ficheiro neste aparelho para ver clips. O ficheiro não viaja pela Drive."
+    :"Sem MP4 local seleccionado.")}</p>
+  <video id="localVideoPlayer" controls playsinline preload="metadata" style="width:100%;max-height:60vh;background:#000;border-radius:12px;${hasLocalVideo(g)?"":"display:none"}"></video>
   <h3>Clips por evento</h3>
   <div class="row">
     <select id="clipEquipa" style="flex:1"><option value="">As duas equipas</option>${opt("MinhaEquipa",g.teamName)}${opt("Adversário",g.oppName)}</select>
@@ -122,7 +146,7 @@ function renderClipList(g){
   const f={equipa:$("clipEquipa").value,jogadora:$("clipJogadora").value,
     resultado:$("clipResultado").value,tipo:$("clipTipo").value};
   const clips=clipEvents(g,f);
-  el.innerHTML=`<p class="hint">${clips.length} clip(s)${g.videoUrl?"":" — guarda primeiro o link do vídeo para abrir cada clip"}.</p>`+
+  el.innerHTML=`<p class="hint">${clips.length} clip(s)${(g.videoUrl||hasLocalVideo(g))?"":" — guarda o link YouTube ou selecciona o MP4 local para abrir cada clip"}.</p>`+
     clips.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${escHtml(e.jogadora||"")} · <b>${escHtml(e.resultado)}</b>${e.tipo?" · "+escHtml(e.tipo+(e.zona?" "+e.zona:"")):""}</span><span>${videoLinkHtml(g,e,"clip "+fmtClock(videoSecond(g,e,5)))}</span></div>`).join("");
 }
 function bindVideoSection(g,rerender){
@@ -131,6 +155,7 @@ function bindVideoSection(g,rerender){
     const url=validVideoUrl($("videoUrlInput").value);
     const off=parseVideoOffset($("videoOffsetInput").value);
     if($("videoUrlInput").value.trim()&&!url){alert("Link de vídeo inválido. Cola um endereço http/https completo.");return;}
+    if(url&&/(^|\.)drive\.google\.com$/.test(new URL(url).hostname)){alert("O vídeo não fica na Drive. Usa link YouTube ou selecciona o MP4 local neste aparelho.");return;}
     if(off===null){alert("Desfasamento inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
     g.videoUrl=url; g.videoOffsetSeconds=off; g.updatedAt=new Date().toISOString();
     save(); rerender();
@@ -138,6 +163,24 @@ function bindVideoSection(g,rerender){
   const rm=$("videoRemoveBtn");
   if(rm)rm.onclick=()=>{ if(confirm("Remover o link do vídeo deste jogo? O vídeo em si não é apagado.")){
     g.videoUrl=""; g.videoOffsetSeconds=0; g.updatedAt=new Date().toISOString(); save(); rerender(); } };
+  const localFile=$("videoLocalFile");
+  if(localFile)localFile.onchange=()=>{
+    const f=localFile.files&&localFile.files[0]; if(!f)return;
+    if(!/\.mp4$/i.test(f.name)&&(f.type&&f.type!=="video/mp4")){
+      alert("Selecciona um ficheiro MP4."); return; }
+    const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
+    localVideoFiles.set(g.id,{url:URL.createObjectURL(f),name:f.name});
+    // So metadados/referencia; o ficheiro nunca e enviado nem sincronizado.
+    g.videoLocal={name:f.name,size:f.size,lastModified:f.lastModified||null,type:f.type||"video/mp4"};
+    g.updatedAt=new Date().toISOString(); save(); rerender();
+  };
+  const localRm=$("videoLocalRemoveBtn");
+  if(localRm)localRm.onclick=()=>{
+    const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
+    localVideoFiles.delete(g.id); delete g.videoLocal;
+    g.updatedAt=new Date().toISOString(); save(); rerender(); };
+  const player=$("localVideoPlayer");
+  if(player&&hasLocalVideo(g))player.src=localVideoFiles.get(g.id).url;
   ["clipEquipa","clipJogadora","clipResultado","clipTipo"].forEach(id=>$(id).onchange=()=>renderClipList(g));
   renderClipList(g);
   const exp=$("sessionExportBtn");
@@ -192,5 +235,5 @@ function mergeSessionGame(incoming){
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame });
-export { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame });
+export { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

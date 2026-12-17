@@ -6,9 +6,10 @@ import { APP_VERSION, XG, semAcentos, escHtml, xgOf } from "./app/js/01-utils-xg
 import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
 import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
+import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v7.0.0",APP_VERSION==="v7.0.0");
+check("APP_VERSION v8.0.0",APP_VERSION==="v8.0.0");
 check("xgOf penetracao centro",xgOf({resultado:"Golo",tipo:"Penetração",zona:"Centro"})===XG["Penetração Centro"]);
 check("xgOf nao-remate null",xgOf({resultado:"Perda Bola"})===null);
 check("semAcentos",semAcentos("Inês Bárbara")==="Ines Barbara");
@@ -180,5 +181,62 @@ check("fase4 playlists temas",pls.some(p=>p.id==="golos-pivot-sofridos"&&p.event
 const reading=F4.computeGameReading(g4);
 check("fase4 pacote worker",reading.hash===F4.hashGame(g4)&&reading.replay.length===4&&!!reading.temporal.bloco);
 check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
+
+// ---- Fase 5: contrato tracking, leitura, anexo leve, porta POC ----
+const F5=HandballFase5;
+const jogoF5={id:"gf5",teamName:"Equipa A",oppName:"Equipa B",events:[
+ {id:"s1",t:60,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"Pivot",zona:"Centro"},
+ {id:"s2",t:600,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Defesa",tipo:"9m",zona:"Centro"}]};
+const mkFrame=(t,dx)=>({t,parte:1,players:[
+ {team:"MinhaEquipa",x:20+dx,y:10,confidence:0.95,trackId:"a1",numero:11,identityConfidence:0.97},
+ {team:"MinhaEquipa",x:18+dx,y:6,confidence:0.9,trackId:"a2",numero:7,identityConfidence:0.4},
+ {team:"Adversário",x:23+dx,y:11,confidence:0.92,trackId:"b1"},
+ {team:"Adversário",x:99,y:11,confidence:0.9,trackId:"bad"}]});
+const rawF5={schema:"handball_muse_tracking",schemaVersion:1,gameId:"gf5",source:"pipeline-teste",
+ quality:{detectionRate:0.93,positionErrorM:0.4,identityRate:0.96},
+ frames:[mkFrame(60,0),mkFrame(61,1),mkFrame(600,2)]};
+const vF5=F5.validateTracking(rawF5,jogoF5);
+check("fase5 valida contrato",vF5.ok&&vF5.tracking.frames.length===3);
+check("fase5 posicao invalida descartada com aviso",vF5.tracking.frames[0].players.length===3&&vF5.warnings.length>=1);
+check("fase5 identidade sem confianca fica anonima",
+  vF5.tracking.frames[0].players[1].numero===undefined&&vF5.tracking.frames[0].players[0].identityVerified===true);
+check("fase5 recusa schema/gameId errados",
+  !F5.validateTracking({schema:"x",schemaVersion:1,frames:[mkFrame(0,0)]},jogoF5).ok&&
+  !F5.validateTracking({...rawF5,gameId:"outro"},jogoF5).ok);
+const sumF5=F5.summarizeTracking(vF5.tracking,jogoF5);
+check("fase5 resumo cobertura/confianca/identidade",
+  sumF5.hasTracking&&sumF5.frames===3&&sumF5.meanConfidence>0.9&&sumF5.identityCoverage>0&&sumF5.coverage>0.8);
+check("fase5 sem tracking estado honesto",F5.summarizeTracking(null,jogoF5).hasTracking===false);
+check("fase5 heatmap duas equipas",F5.heatmap(vF5.tracking,"MinhaEquipa").total===6&&F5.heatmap(vF5.tracking,"Adversário").total===3);
+const shapeF5=F5.teamShape(vF5.tracking,"MinhaEquipa");
+check("fase5 forma centroide/largura",shapeF5.frames===3&&shapeF5.widthM===4&&shapeF5.centroid.x>19);
+check("fase5 transicao velocidade centroide",F5.transition(vF5.tracking,"MinhaEquipa").meanCentroidSpeedMs===1);
+const ctxF5=F5.shotContext(vF5.tracking,jogoF5);
+check("fase5 contexto remate cobertura e distancia",
+  ctxF5.shots===2&&ctxF5.matched===2&&ctxF5.identified===1&&ctxF5.meanNearestDefenderM>3);
+check("fase5 replay posicional amostrado",F5.positionalReplay(vF5.tracking,2).length===2);
+const refF5=F5.attachmentRef(jogoF5,vF5.tracking,"abcdef0123456789",12345);
+check("fase5 referencia pequena sem frames",
+  refF5.kind==="tracking"&&refF5.frames===3&&!JSON.stringify(refF5).includes("players")&&
+  /^anexo_tracking_gf5_abcdef012345\.json$/.test(refF5.fileName));
+const attF5=F5.buildAttachment(jogoF5,vF5.tracking,"abcdef0123456789");
+check("fase5 anexo leve so tracking, sem video",
+  attF5.content.includes("handball_muse_anexo_jogo")&&!attF5.content.includes("video")&&attF5.sizeBytes>0);
+check("fase5 anexo reimporta pelo envelope",F5.validateTracking(JSON.parse(attF5.content),jogoF5).ok);
+check("fase5 POC reprova sem prova",
+  F5.evaluatePoc({}).pass===false&&F5.evaluatePoc({sampleFrames:400,coverage:0.95,detectionRate:0.95,medianErrorM:0.9,p90ErrorM:0.8}).failed.includes("erro mediano"));
+check("fase5 POC aprova anonimo e nomeado com criterios",
+  F5.evaluatePoc({sampleFrames:400,coverage:0.95,detectionRate:0.95,medianErrorM:0.4,p90ErrorM:0.8}).pass&&
+  F5.evaluatePoc({sampleFrames:400,coverage:0.95,detectionRate:0.95,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.97,identitySwapsPer10Min:0}).pass&&
+  !F5.evaluatePoc({sampleFrames:400,coverage:0.95,detectionRate:0.95,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.8,identitySwapsPer10Min:0}).pass);
+const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs",import.meta.url),"utf8");
+check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
+  src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&
+  src07.includes("drive\\.google")&&!src07.includes("uploadDriveFile")&&
+  src07.includes("nunca fica na Drive"));
+const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs",import.meta.url),"utf8")+
+  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs",import.meta.url),"utf8");
+check("fase5 sem dados embebidos nem tracking automatico",
+  !src15.match(/Lusitano|Estarreja|Garrett/)&&src15.includes("nunca vídeo"));
 
 console.log(n+"/"+n+" testes core OK");

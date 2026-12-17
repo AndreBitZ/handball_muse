@@ -29,7 +29,7 @@ export const EAGER_MODULES = Object.freeze([
 ]);
 export const LAZY_MODULE_FILES = Object.freeze({
   relatorios: "05-relatorios-fap.mjs",
-  leitura: "14c-fase4-ui.mjs",
+  leitura: "14c-fase4-ui.mjs+15b-fase5-ui.mjs",
   treino: "11-etapa3-treino.mjs"
 });
 ctx.modules["00-contratos-dados.mjs"]=Object.freeze(["HandballContracts"]);

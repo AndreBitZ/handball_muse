@@ -216,3 +216,55 @@ Limites frios da fase 4:
   reprodução contínua dentro da app nem controlo do vídeo externo.
 - Testes 0 falhas: core 51/51 (16 novos da fase 4), app 76/76,
   drive 31/31, fragmentos 25/25. Prova no aparelho em falta.
+
+## Fase 5 estrutural (v8.0.0) — anexos leves e tracking pós-jogo
+
+André ordenou avançar para a fase 5 a 17 Dez 2026, com correcção
+explícita: **o vídeo do jogo nunca fica na Drive**. Ou MP4 directo no
+PC/aparelho, ou online por YouTube.
+
+- **Anexo Drive só de dados leves**: tracking/índices em ficheiro
+  separado por jogo (`.../Jogos/<jogo>/Anexos/anexo_tracking_*.json`,
+  envelope `handball_muse_anexo_jogo`, checksum SHA-256 no nome),
+  descarregado só ao abrir esse jogo. Na base normal sincroniza apenas
+  `trackingRef` pequeno; o tracking completo não pesa a base nem o
+  sync normal. Espelho central intacto, API key intacta.
+- **Contrato versionado** (`15-fase5-core.mjs`, puro):
+  `handball_muse_tracking` v1 — instante do relógio do jogo, equipa,
+  x 0–40 m / y 0–20 m, confiança 0–1, qualidade declarada
+  (detecção/erro/identidade), identidade opcional só com
+  `identityConfidence >= 0.8`; abaixo disso, posição anónima.
+  Validação recusa schema/gameId errados e descarta posições inválidas
+  com avisos visíveis. Identidade nunca inventada.
+- **Leitura quando há tracking** (aba Mapas do jogo, UI lazy
+  `15b-fase5-ui.mjs`): cobertura/confiança/erro sempre visíveis,
+  heatmaps das duas equipas com n, forma (centroide/largura/
+  profundidade/compacidade) e transição em confronto, contexto do
+  remate com cobertura de frames e distância à defensora só com
+  rematadora identificada, replay posicional play/pausa. Sem tracking:
+  estado vazio honesto, importação JSON e modelo do contrato.
+- **Vídeo**: YouTube com desfasamento como antes (link/offset
+  existentes intactos; links drive.google.com recusados ao guardar) e
+  MP4 local seleccionado no aparelho/PC, reproduzido em memória sem
+  upload nem sincronização do ficheiro; guarda-se só metadados de
+  referência (`videoLocal`). Clips por timestamp nas duas fontes,
+  incluindo playlists da fase 4. Limite: MP4 local não viaja pela
+  Drive; noutro aparelho selecciona-se outra vez.
+- **Porta POC** (`docs/fase5-poc-tracking.md`, `evaluatePoc`):
+  tracking automático e identidade automática não entram sem vídeo
+  real de câmara fixa elevada e marcação manual ≥300 frames:
+  cobertura ≥90%, detecção ≥90%, erro mediano ≤0,50 m, p90 ≤1,00 m;
+  identidade nomeada ≥95% e ≤1 troca/10 min.
+
+Limites frios da fase 5:
+
+- Estrutura sem dados novos: até importar tracking real, a secção diz
+  "sem tracking" e não mostra métrica posicional nenhuma.
+- Tracking grande pode exceder o localStorage do aparelho: fica em
+  memória na sessão e o anexo Drive é o caminho de persistência leve.
+- Qualidade declarada pela pipeline é mostrada, não verificada pela
+  app; quem verifica é o POC contra marcação manual.
+- Sem direcção de ataque no contrato, não há altura de linha
+  defensiva inventada.
+- Testes 0 falhas: core 69/69 (18 novos da fase 5), app 76/76,
+  drive 31/31, fragmentos 25/25. Prova no aparelho em falta.

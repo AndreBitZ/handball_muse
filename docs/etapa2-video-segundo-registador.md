@@ -5,6 +5,12 @@
   (segundo do vídeo quando o relógio do jogo estava a 00:00, em segundos ou mm:ss).
 - A app não aloja vídeo nem traz links embutidos: guarda só `videoUrl` e
   `videoOffsetSeconds` no jogo, sincronizados na Drive com a base.
+
+Correcção fase 5 (17 Dez 2026): o vídeo nunca fica na Drive. Fonte é
+YouTube com desfasamento ou MP4 local seleccionado no aparelho/PC sem
+upload nem sincronização do ficheiro (só metadados de referência em
+`videoLocal`); MP4 local não viaja pela Drive para outro aparelho.
+Links drive.google.com são recusados ao guardar.
 - Clips filtráveis por equipa, jogadora, resultado e tipo. Cada clip abre
   5 segundos antes do evento. YouTube usa `t=segundos`, Vimeo `#t=segundos`,
   outros alojamentos recebem fragmento `#t=segundos` e podem ignorá-lo

@@ -1,0 +1,239 @@
+// handball_muse 15b-fase5-ui.mjs - Fase 5 UI (lazy, so ao abrir um jogo).
+// Anexo Drive = SO dados leves de tracking/indices, nunca video. O tracking
+// completo vive em ficheiro separado por jogo na Drive e so e descarregado
+// ao abrir esse jogo; na base normal sincroniza apenas a referencia pequena
+// (g.trackingRef). Sem tracking: estado vazio honesto, nada inventado.
+import { ctx, registerModule, callModule } from "./contexto.mjs";
+import { escHtml } from "./01-utils-xg.mjs";
+import { HandballFase5 } from "./15-fase5-core.mjs";
+const $ = (...a) => callModule("$", ...a);
+const fmtClock = (...a) => callModule("fmtClock", ...a);
+const save = (...a) => callModule("save", ...a);
+const F5 = HandballFase5;
+const localKey = g => "muse_andebol_tracking_" + g.id;
+const pct = v => v == null ? "sem dado" : Math.round(v * 100) + "%";
+const m2 = v => v == null ? "sem dado" : (Math.round(v * 100) / 100).toFixed(2).replace(".", ",") + " m";
+
+function loadLocal(g) {
+  try { const raw = localStorage.getItem(localKey(g));
+    if (!raw) return null;
+    const v = F5.validateTracking(JSON.parse(raw), g);
+    return v.ok ? v.tracking : null;
+  } catch (e) { return null; }
+}
+function storeLocal(g, tracking) {
+  try { localStorage.setItem(localKey(g), JSON.stringify(tracking)); return true; }
+  catch (e) { return false; } // quota: fica em memoria nesta sessao
+}
+let memoryTracking = null; // {gameId, tracking} quando localStorage nao chega
+
+export function fase5Html(g) {
+  return `<h3>Tracking posicional (fase 5)</h3>
+  <div id="fase5Box"><p class="hint">A verificar anexo deste jogo…</p></div>`;
+}
+
+function emptyHtml(g) {
+  return `<p class="hint"><b>Sem tracking neste jogo.</b> Nada é inventado: sem posições
+  medidas não há replay posicional, heatmap nem forma defensiva.</p>
+  <p class="hint">O anexo na Drive guarda só dados leves de tracking/índices, <b>nunca vídeo</b>.
+  Vídeo é YouTube com desfasamento ou MP4 local no aparelho/PC (aba Eventos), sem upload.</p>
+  ${g.trackingRef ? `<p class="hint">Há referência de anexo na Drive (${escHtml(g.trackingRef.fileName || "")},
+    ${g.trackingRef.frames || 0} frames). <button id="fase5Download" style="padding:10px;font-weight:800">Descarregar anexo deste jogo</button></p>` : ""}
+  <p class="row"><label style="flex:1;padding:12px;font-weight:800;text-align:center;border:1px solid var(--border);border-radius:10px">
+    Importar tracking externo (JSON)<input id="fase5File" type="file" accept="application/json,.json" hidden></label>
+    <button id="fase5Template" style="flex:1;padding:12px">Modelo do contrato</button></p>
+  <details><summary style="font-weight:800;padding:8px 0">Porta POC — tracking automático só com prova</summary>
+  <p class="hint">Sem vídeo real de câmara fixa e elevada, marcado manualmente, não entra
+  tracking automático nem identidade automática. Critérios: ≥${F5.POC_CRITERIA.minSampleFrames} frames manuais,
+  cobertura ≥${pct(F5.POC_CRITERIA.minCoverage)}, detecção ≥${pct(F5.POC_CRITERIA.minDetectionRate)},
+  erro mediano ≤${m2(F5.POC_CRITERIA.maxMedianErrorM)}, erro p90 ≤${m2(F5.POC_CRITERIA.maxP90ErrorM)};
+  identidade nomeada só com ≥${pct(F5.POC_CRITERIA.minIdentityRate)} e ≤${F5.POC_CRITERIA.maxIdentitySwapsPer10Min} troca/10 min.</p></details>
+  <p class="hint" id="fase5Msg"></p>`;
+}
+
+function heatHtml(g, tracking, team, name) {
+  const h = F5.heatmap(tracking, team);
+  const max = Math.max(1, ...h.grid.flat());
+  return `<div><p class="hint"><b>${escHtml(name)}</b> · n=${h.total} posições</p>
+  <div style="display:grid;grid-template-columns:repeat(${h.cols},1fr);gap:3px">
+  ${h.grid.flatMap(row => row.map(v =>
+    `<div title="${v}" style="height:26px;border-radius:5px;background:hsl(${Math.round(120 - 120 * v / max)} 75% ${88 - Math.round(38 * v / max)}%);font-size:11px;display:flex;align-items:center;justify-content:center">${v || ""}</div>`)).join("")}
+  </div></div>`;
+}
+
+function trackingHtml(g, tracking, warnings) {
+  const s = F5.summarizeTracking(tracking, g);
+  const shapeA = F5.teamShape(tracking, "MinhaEquipa"), shapeB = F5.teamShape(tracking, "Adversário");
+  const trA = F5.transition(tracking, "MinhaEquipa"), trB = F5.transition(tracking, "Adversário");
+  const shots = F5.shotContext(tracking, g);
+  const q = s.quality || {};
+  const shapeRow = (name, sh, tr) => `<tr><td>${escHtml(name)}</td><td>${sh.frames || 0}</td>
+    <td>${sh.centroid ? m2(sh.centroid.x) + " / " + m2(sh.centroid.y) : "sem dado"}</td>
+    <td>${m2(sh.widthM)}</td><td>${m2(sh.depthM)}</td><td>${m2(sh.compactnessM)}</td>
+    <td>${tr.meanCentroidSpeedMs == null ? "sem dado" : m2(tr.meanCentroidSpeedMs) + "/s"}</td>
+    <td>${tr.fastShare == null ? "sem dado" : pct(tr.fastShare)}</td></tr>`;
+  return `<p class="hint">Fonte: ${escHtml(s.source || "externo")} · ${s.frames} frames ·
+    ${fmtClock(s.firstT)}–${fmtClock(s.lastT)} · cobertura do jogo ${pct(s.coverage)} ·
+    confiança média ${pct(s.meanConfidence)} (em ${pct(s.confidenceCoverage)} das posições) ·
+    identidade verificada ${pct(s.identityCoverage)} ·
+    erro de posição declarado ${m2(q.positionErrorM)} · detecção declarada ${pct(q.detectionRate)}</p>
+  ${(warnings || []).map(w => `<p class="hint">⚠ ${escHtml(w)}</p>`).join("")}
+  <div class="mapsGrid">${heatHtml(g, tracking, "MinhaEquipa", g.teamName)}${heatHtml(g, tracking, "Adversário", g.oppName)}</div>
+  <h4>Forma e transição (confronto)</h4>
+  <div class="tableWrap"><table><tr><th>Equipa</th><th>Frames</th><th>Centroide x/y</th><th>Largura</th><th>Profundidade</th><th>Compacidade</th><th>Veloc. centroide</th><th>Transição rápida</th></tr>
+  ${shapeRow(g.teamName, shapeA, trA)}${shapeRow(g.oppName, shapeB, trB)}</table></div>
+  <p class="hint">Sem direcção de ataque declarada no contrato, não se inventa altura da linha defensiva.</p>
+  <h4>Contexto do remate</h4>
+  <p class="hint">${shots.matched}/${shots.shots} remates com frame a ≤2 s (cobertura ${pct(shots.coverage)}) ·
+    rematadora identificada em ${shots.identified} · defensora mais próxima média ${m2(shots.meanNearestDefenderM)}.
+    Sem identidade verificada, a distância não é calculada.</p>
+  ${shots.rows.filter(r => r.matched).slice(0, 30).map(r =>
+    `<div class="gameRow"><span>${r.parte}.ª parte · ${fmtClock(r.t)} · ${escHtml(r.team === "MinhaEquipa" ? g.teamName : g.oppName)} · ${r.numero ?? ""} ${escHtml(r.jogadora)} · <b>${escHtml(r.resultado)}</b></span>
+     <span>${r.nearestDefenderM == null ? "sem identidade" : "defensora a " + m2(r.nearestDefenderM)}</span></div>`).join("")}
+  <h4>Replay posicional</h4>
+  <div class="row" style="align-items:center">
+    <button id="fase5Play" class="primary" style="flex:1;padding:12px;font-weight:900">▶ Play</button>
+    <select id="fase5Speed" style="flex:1;padding:12px"><option value="500">Lento</option>
+    <option value="200" selected>Normal</option><option value="80">Rápido</option></select></div>
+  <input id="fase5Range" type="range" min="0" value="0" style="width:100%">
+  <div id="fase5Frame"></div>
+  <p class="row"><button id="fase5Upload" style="flex:1;padding:12px;font-weight:800">Enviar anexo leve para a Drive</button>
+  <button id="fase5RemoveLocal" style="flex:1;padding:12px">Remover tracking deste aparelho</button></p>
+  <p class="hint" id="fase5Msg">Anexo = só tracking/índices. Vídeo nunca vai para a Drive.</p>`;
+}
+
+function bindReplay(g, tracking) {
+  const frames = F5.positionalReplay(tracking);
+  const range = $("fase5Range"); if (!range || !frames.length) return;
+  range.max = frames.length - 1;
+  let idx = 0, timer = null;
+  const draw = () => {
+    const f = frames[idx]; range.value = idx;
+    const dots = f.players.map(p => {
+      const mine = p.team === "MinhaEquipa";
+      return `<div title="${escHtml(mine ? g.teamName : g.oppName)}${p.identityVerified && p.numero != null ? " nº" + p.numero : " (anónima)"} · conf. ${pct(p.confidence)}"
+        style="position:absolute;left:${p.x / 40 * 100}%;top:${p.y / 20 * 100}%;transform:translate(-50%,-50%);
+        width:20px;height:20px;border-radius:50%;background:${mine ? "var(--lus)" : "#b91c1c"};
+        border:2px solid #fff;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center">
+        ${p.identityVerified && p.numero != null ? p.numero : ""}</div>`;
+    }).join("");
+    $("fase5Frame").innerHTML = `<p class="hint" style="text-align:center">Frame ${idx + 1}/${frames.length} ·
+      ${f.parte}.ª parte · ${fmtClock(f.t)} · ${f.players.length} posições ·
+      <span style="color:var(--lus);font-weight:900">●</span> ${escHtml(g.teamName)}
+      <span style="color:#b91c1c;font-weight:900">●</span> ${escHtml(g.oppName)}</p>
+      <div style="position:relative;height:220px;border:2px solid var(--border);border-radius:12px;background:var(--card)">
+      <div style="position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed var(--border)"></div>${dots}</div>`;
+  };
+  const stop = () => { if (timer) clearInterval(timer); timer = null;
+    const b = $("fase5Play"); if (b) b.textContent = "▶ Play"; };
+  draw();
+  range.oninput = e => { stop(); idx = Number(e.target.value); draw(); };
+  $("fase5Play").onclick = () => {
+    if (timer) { stop(); return; }
+    if (idx >= frames.length - 1) idx = 0;
+    $("fase5Play").textContent = "⏸ Pausa";
+    timer = setInterval(() => { if (!$("fase5Frame") || idx >= frames.length - 1) { stop(); return; }
+      idx++; draw(); }, Number($("fase5Speed").value) || 200);
+  };
+}
+
+async function uploadAttachment(g, tracking) {
+  const msg = t => { const el = $("fase5Msg"); if (el) el.textContent = t; };
+  if (!ctx.driveConfig || !ctx.driveConfig.folderChosen) {
+    msg("Drive não configurada neste aparelho: tracking fica local, sem upload."); return;
+  }
+  try {
+    msg("A enviar anexo leve (só tracking) para a Drive…");
+    const provisional = F5.buildAttachment(g, tracking, null);
+    const checksum = ctx.sha256Hex ? await ctx.sha256Hex(provisional.content) : null;
+    const att = F5.buildAttachment(g, tracking, checksum);
+    const folderId = await callModule("ensureDrivePath",
+      [...callModule("driveGamePath", g), "Anexos"]);
+    const existing = await callModule("findDriveFile", att.fileName, folderId).catch(() => null);
+    await callModule("uploadDriveFile", att.fileName, att.content, "application/json",
+      existing || null, folderId, { appProperties: { hmKind: "tracking", hmGameId: String(g.id) } });
+    g.trackingRef = F5.attachmentRef(g, tracking, checksum, att.sizeBytes);
+    g.updatedAt = new Date().toISOString(); save();
+    msg("Anexo leve na Drive: " + att.fileName + " (" + Math.round(att.sizeBytes / 1024) +
+      " KB, só tracking). Na base sincroniza apenas a referência.");
+  } catch (e) { msg("Falha no anexo Drive: " + e.message + " Tracking continua local."); }
+}
+
+async function downloadAttachment(g) {
+  const msg = t => { const el = $("fase5Msg"); if (el) el.textContent = t; };
+  if (!g.trackingRef || !g.trackingRef.fileName) return null;
+  if (!ctx.driveConfig || !ctx.driveConfig.folderChosen) return null;
+  try {
+    const folderId = await callModule("ensureDrivePath",
+      [...callModule("driveGamePath", g), "Anexos"]);
+    const file = await callModule("findDriveFile", g.trackingRef.fileName, folderId);
+    if (!file) { msg("Anexo referenciado não encontrado na Drive."); return null; }
+    const data = await callModule("driveFetch",
+      "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media");
+    const v = F5.validateTracking(data, g);
+    if (!v.ok) { msg("Anexo inválido: " + v.errors.join("; ")); return null; }
+    storeLocal(g, v.tracking);
+    return { tracking: v.tracking, warnings: v.warnings };
+  } catch (e) { msg("Não deu para descarregar o anexo: " + e.message); return null; }
+}
+
+function templateDownload(g) {
+  const tpl = { schema: F5.TRACKING_SCHEMA, schemaVersion: 1, gameId: g.id,
+    source: "pipeline-externo", createdAt: new Date().toISOString(),
+    coordinateSystem: { origin: "canto do campo junto a uma baliza; x comprimento 0-40m, y largura 0-20m" },
+    clock: { offsetSeconds: 0 },
+    quality: { detectionRate: null, positionErrorM: null, identityRate: null },
+    frames: [{ t: 0, parte: 1, players: [
+      { team: "MinhaEquipa", x: 20, y: 10, confidence: 0.9, trackId: "a1" },
+      { team: "Adversário", x: 22, y: 10, confidence: 0.9, trackId: "b1" }] }] };
+  callModule("download", "modelo_tracking_sem_acentos.json",
+    JSON.stringify(tpl, null, 2), "application/json");
+}
+
+export async function bindFase5(g) {
+  const box = $("fase5Box"); if (!box) return;
+  let found = memoryTracking && memoryTracking.gameId === g.id
+    ? { tracking: memoryTracking.tracking, warnings: [] } : null;
+  if (!found) { const local = loadLocal(g); if (local) found = { tracking: local, warnings: [] }; }
+  // So ao abrir este jogo: descarrega o anexo leve se houver referencia.
+  if (!found && g.trackingRef) found = await downloadAttachment(g);
+  if (!$("fase5Box")) return;
+  if (!found) {
+    box.innerHTML = emptyHtml(g);
+    const file = $("fase5File");
+    if (file) file.onchange = async () => {
+      const f = file.files && file.files[0]; if (!f) return;
+      try {
+        const v = F5.validateTracking(JSON.parse(await f.text()), g);
+        if (!v.ok) { $("fase5Msg").textContent = "Tracking recusado: " + v.errors.join("; "); return; }
+        const persisted = storeLocal(g, v.tracking);
+        if (!persisted) memoryTracking = { gameId: g.id, tracking: v.tracking };
+        g.trackingRef = F5.attachmentRef(g, v.tracking, null, f.size);
+        g.updatedAt = new Date().toISOString(); save();
+        box.innerHTML = trackingHtml(g, v.tracking, [...v.warnings,
+          ...(persisted ? [] : ["Tracking grande demais para guardar local: fica só nesta sessão até enviares o anexo para a Drive."])]);
+        bindReplay(g, v.tracking); bindTrackingButtons(g, v.tracking);
+      } catch (e) { $("fase5Msg").textContent = "Ficheiro inválido: " + e.message; }
+    };
+    const tpl = $("fase5Template"); if (tpl) tpl.onclick = () => templateDownload(g);
+    const dl = $("fase5Download"); if (dl) dl.onclick = async () => {
+      const got = await downloadAttachment(g);
+      if (got && $("fase5Box")) { box.innerHTML = trackingHtml(g, got.tracking, got.warnings);
+        bindReplay(g, got.tracking); bindTrackingButtons(g, got.tracking); }
+    };
+    return;
+  }
+  box.innerHTML = trackingHtml(g, found.tracking, found.warnings);
+  bindReplay(g, found.tracking); bindTrackingButtons(g, found.tracking);
+}
+function bindTrackingButtons(g, tracking) {
+  const up = $("fase5Upload"); if (up) up.onclick = () => uploadAttachment(g, tracking);
+  const rm = $("fase5RemoveLocal");
+  if (rm) rm.onclick = () => {
+    if (!confirm("Remover tracking deste aparelho? O anexo na Drive e a referência ficam.")) return;
+    try { localStorage.removeItem(localKey(g)); } catch (e) {}
+    if (memoryTracking && memoryTracking.gameId === g.id) memoryTracking = null;
+    bindFase5(g);
+  };
+}
+export const api = registerModule("15b-fase5-ui.mjs", { fase5Html, bindFase5 });

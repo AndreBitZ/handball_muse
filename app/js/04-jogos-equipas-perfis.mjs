@@ -12,6 +12,8 @@ const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const bindVideoSection = (...args) => callModule("bindVideoSection", ...args);
 const fase4MapasHtml = () => ctx.fase4MapasHtml ? ctx.fase4MapasHtml() : "";
 const bindFase4 = g => { if(ctx.bindFase4) ctx.bindFase4(g); };
+const fase5Html = g => ctx.fase5Html ? ctx.fase5Html(g) : "";
+const bindFase5 = g => { if(ctx.bindFase5) ctx.bindFase5(g); };
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const fapData = (...args) => callModule("fapData", ...args);
 const fapHistoricoHtml = (...args) => callModule("fapHistoricoHtml", ...args);
@@ -272,7 +274,7 @@ function abrirJogo(id,backCipa){
       <p class="hint"><span style="color:var(--lus);font-weight:900">—</span> diferença de golos · <span style="color:#7c3aed;font-weight:900">- -</span> diferença de xG acumulado. Acima da linha, ${g.teamName} por cima.</p>`;})()
       +`<div class="mapsGrid">${shotMapHtml("MinhaEquipa",g.teamName)}${shotMapHtml("Adversário",g.oppName)}</div>`
       +`<div class="mapsGrid">${goalHeatHtml("MinhaEquipa",g.teamName)}${goalHeatHtml("Adversário",g.oppName)}</div>`
-      +playSummaryHtml()+fase4MapasHtml();
+      +playSummaryHtml()+fase4MapasHtml()+fase5Html(g);
     })()}</section>
     <section data-game-section="resumo"><h3>Confronto</h3><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
     ${possessionHtml(g)}</section>
@@ -288,7 +290,7 @@ function abrirJogo(id,backCipa){
   </div>`;
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
   const grb=$("gameReportBtn"); if(grb)grb.onclick=()=>abrirRelatorios(g.id,g.oppName,g.escalao);
-  bindFase4(g);
+  bindFase4(g); bindFase5(g);
   bindVideoSection(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();});
   document.querySelectorAll("[data-game-tab]").forEach(btn=>btn.onclick=()=>{
     document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("primary",b===btn));
