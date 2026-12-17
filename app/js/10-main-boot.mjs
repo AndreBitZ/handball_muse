@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.25.3";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.25.4";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -12,6 +12,10 @@ const render = (...args) => callModule("render", ...args);
 const renderTimers = (...args) => callModule("renderTimers", ...args);
 const save = (...args) => callModule("save", ...args);
 const setupTabs = (...args) => callModule("setupTabs", ...args);
+const renderTabs = (...args) => callModule("renderTabs", ...args);
+const loadDeferredData = (...args) => callModule("loadDeferredData", ...args);
+const setTab = (...args) => callModule("setTab", ...args);
+const renderGames = (...args) => callModule("renderGames", ...args);
 // Registo de modulos: ctx.modules (contexto.mjs), exposto como HandballModules na ponte de main.mjs.
 // handball_muse modulo 10-main-boot.js - Arranque: relogio visual, service worker e armazenamento persistente.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
@@ -90,21 +94,67 @@ $("updateBtn").onclick = async () => {
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-// Etapa 7: IndexedDB entidades manda no arranque. Sem IndexedDB (testes/
-// browser antigo) arranca ja da emergencia local; com IndexedDB espera a
-// leitura principal (meta/jogos/eventos/atletas) antes do primeiro ecra,
-// para nao mostrar base vazia nem perder jogo activo. FAP/treinos sao lazy.
+// Etapa 7 + v8.25.4 performance: primeiro ecra rapido e honesto.
+// Skeleton imediato (sem dados inventados), nucleo IndexedDB a seguir,
+// FAP/treinos pesados em idle depois da primeira pintura. Render inicial
+// so do separador visivel; render() completo do Ao vivo apenas com jogo
+// activo, nao escondido atras do Hoje.
+const _bootT0=(typeof performance!=="undefined"?performance.now():Date.now());
+ctx.bootTimings={};
+function bootSkeleton(){
+  try{
+    renderTabs();
+    if(ctx.currentTab==="live")return;
+    const panel=document.getElementById("panel-inicio");
+    if(panel&&!panel.innerHTML.trim()){
+      panel.hidden=false;
+      panel.innerHTML='<section class="card coachCard" role="status" aria-live="polite" aria-busy="true">'
+        +'<p class="sectionLead">Hoje</p><p class="sectionQuestion">A carregar dados do aparelho…</p>'
+        +'<p class="hint">Jogos e fim de semana aparecem assim que o nucleo local responder. '
+        +'FAP completo, planteis e fotos carregam a seguir, sem bloquear este ecra. Nada e apagado.</p>'
+        +'<div class="heroStats"><div class="heroStat"><b>…</b><span>jogos</span></div>'
+        +'<div class="heroStat"><b>…</b><span>fim de semana</span></div>'
+        +'<div class="heroStat"><b>…</b><span>Drive</span></div></div></section>';
+    }
+    ctx.bootTimings.skeletonMs=Math.round((typeof performance!=="undefined"?performance.now():Date.now())-_bootT0);
+  }catch(e){}
+}
+function bootFirstPaint(){
+  setupTabs();
+  if(ctx.currentTab==="live")render();
+  else{ try{renderGames();
+    const evs=(ctx.game&&ctx.game.events)||[];
+    const sl=document.getElementById("scoreLus"),sa=document.getElementById("scoreAdv");
+    if(sl)sl.textContent=evs.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo").length;
+    if(sa)sa.textContent=evs.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length;
+  }catch(e){} }
+  ctx.bootTimings.firstPaintMs=Math.round((typeof performance!=="undefined"?performance.now():Date.now())-_bootT0);
+}
+function scheduleDeferred(){
+  const run=()=>{ loadDeferredData().then(()=>{
+      const el=document.getElementById("savedAt");
+      if(el&&ctx.bootTimings)el.textContent="✓ dados carregados · primeiro ecrã "
+        +(ctx.bootTimings.firstPaintMs??"?")+" ms · FAP "
+        +(ctx.bootTimings.deferredMs??"?")+" ms";
+      // Uma so redesenho do separador visivel com FAP completo.
+      if(ctx.currentTab&&ctx.currentTab!=="live")setTab(ctx.currentTab);
+    }).catch(()=>{}); };
+  if(typeof requestIdleCallback==="function")requestIdleCallback(run,{timeout:2500});
+  else setTimeout(run,350);
+}
 if("indexedDB" in window){
   const el=document.getElementById("savedAt");
   if(el)el.textContent="a carregar dados do aparelho...";
+  bootSkeleton();
   let booted=false;
   const bootPromise=idbBoot();
   Promise.race([bootPromise,new Promise(r=>setTimeout(()=>r("timeout"),8000))])
-    .then(v=>{setupTabs();render();booted=true;
+    .then(v=>{bootFirstPaint();booted=true;scheduleDeferred();
       if(el)el.textContent=v==="timeout"?"⚠ dados locais demoraram; a continuar sem apagar nada — toca Sincronizar Drive para tentar de novo":"✓ dados do aparelho carregados";})
-    .catch(()=>{setupTabs();render();booted=true;
+    .catch(()=>{bootFirstPaint();booted=true;scheduleDeferred();
       if(el)el.textContent="⚠ erro a carregar dados locais; nada foi apagado — toca Sincronizar Drive para tentar de novo";});
-  bootPromise.then(()=>{if(booted){try{setupTabs();render();
-    if(el)el.textContent="✓ dados do aparelho carregados";}catch(e){}}}).catch(()=>{});
-}else{setupTabs();render();}
+  bootPromise.then(()=>{if(booted&&ctx.bootTimings&&!ctx.bootTimings.coreMs){
+      ctx.bootTimings.coreMs=Math.round((typeof performance!=="undefined"?performance.now():Date.now())-_bootT0);
+    }}).catch(()=>{});
+}else{bootFirstPaint();scheduleDeferred();}
 export const api = registerModule("10-main-boot.mjs", {});

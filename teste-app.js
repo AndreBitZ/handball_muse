@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.25.3 JS", d.body.textContent.includes("v8.25.3 (JS)"));
+  check("rodapé v8.25.4 JS", d.body.textContent.includes("v8.25.4 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.25.3" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.25.4" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -908,7 +908,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.25.3")&&idx.includes("app.css?v=v8.25.3")&&
+      idx.includes("main.mjs?v=v8.25.4")&&idx.includes("app.css?v=v8.25.4")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -925,15 +925,15 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.25.3')&&vig.includes('TARGET = "v8.25.3"')&&
+      idx.includes('js/atualizar.js?v=v8.25.4')&&vig.includes('TARGET = "v8.25.4"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes('"./js/atualizar.js"'));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.25.3"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.25.3"'));
+      mainM.includes('from "./contexto.mjs?v=v8.25.4"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.25.4"'));
     check("SW install tolerante e preserva fotos",
       sw.includes("Promise.allSettled(FILES.map")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v",VERSION)'));
@@ -994,7 +994,7 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.25.3: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.25.4: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1021,10 +1021,13 @@ setTimeout(()=>{
     check("checklist prova sabado domingo no Hoje",
       d.getElementById("panel-inicio").textContent.includes("Prova antes do jogo")&&
       d.getElementById("panel-inicio").textContent.includes("0 fragmentos"));
-    check("hoje jogos fim semana e arranque dados FAP antes render",
+    check("hoje jogos fim semana e FAP fora caminho primeiro ecra",
       d.getElementById("panel-inicio").textContent.includes("Jogos do fim de semana")&&
-      fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("await loadDeferredData()")&&
-      fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("bootPromise.then"));
+      !fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("await loadDeferredData()")&&
+      fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("requestIdleCallback")&&
+      fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("bootSkeleton")&&
+      fs.readFileSync(APP_DIR+"js/08-tabs-consulta.mjs","utf8").includes("hm_weekend_cache_v1")&&
+      fs.readFileSync(APP_DIR+"sw.js","utf8").includes("Cache-first exacto por versao"));
     check("sync timeout dados aparelho e boot nao fica a carregar",
       fs.readFileSync(APP_DIR+"js/09b-drive-merge-sync.mjs","utf8").includes("Dados do aparelho demoraram demasiado")&&
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("dados locais demoraram")&&

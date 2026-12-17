@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.3";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.25.3";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.3";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.25.3";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.4";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.25.4";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.4";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.25.4";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -50,6 +50,8 @@ function classifyGame(g){
   g.fpaGameId = fpaNums[1] ? +fpaNums[1] : (g.fpaGameId||null);
   g.teamId = slugId(g.teamName); g.oppTeamId = slugId(g.oppName);
   if(!Array.isArray(g.deletedEventIds)) g.deletedEventIds=[];
+  if(!Array.isArray(g.onCourt)) g.onCourt=[];
+  if(!g.minutesByCipa||typeof g.minutesByCipa!=="object"||Array.isArray(g.minutesByCipa)) g.minutesByCipa={};
   // Etapa 6 invariante: video nunca Drive, tambem vindo de import/merge/restore.
   g.videoUrl=sanitizeVideoUrl(g.videoUrl);
   if(!g.targets||typeof g.targets!=="object"||Array.isArray(g.targets))g.targets={};
@@ -379,6 +381,7 @@ function adoptStore(store){
 }
 async function loadDeferredData(){
   if(ctx._deferredLoaded)return true;
+  const _t0=(typeof performance!=="undefined"?performance.now():Date.now());
   if(ctx._deferredDataPromise)return ctx._deferredDataPromise;
   ctx._deferredDataPromise=(async()=>{
     const db=await idbOpen(); if(!db){ctx._deferredLoaded=true;return false;}
@@ -390,6 +393,7 @@ async function loadDeferredData(){
     if(fap&&score(fap)>=score(ctx.store.fap))ctx.store.fap=fap;
     sanitizeDeletedGames(ctx.store);
     ctx._deferredLoaded=true;
+    ctx.bootTimings=Object.assign({},ctx.bootTimings,{deferredMs:Math.round((typeof performance!=="undefined"?performance.now():Date.now())-_t0)});
     ctx._persistedSignatures=HandballLocalStorage.signatures(ctx.store);
     return true;
   })().catch(()=>{ctx._deferredLoaded=true;return false;});
@@ -423,9 +427,12 @@ async function idbBoot(){
       }
       adoptStore(store);
       ctx.storageStatus="IndexedDB entidades (fonte principal)";
-      // FAP/treinos carregam depois do primeiro ecra; sync/relatorios
-      // chamam loadDeferredData antes de usar a base completa.
-      await loadDeferredData();
+      // v8.25.4: FAP/treinos NAO bloqueiam o primeiro ecra. O Hoje usa
+      // cache compacta do fim de semana; o bloco FAP completo (calendario,
+      // planteis e fotos de todas as equipas) entra em idle depois da
+      // primeira pintura e redesenha uma vez. Sync/relatorios continuam a
+      // chamar loadDeferredData antes de usar a base completa.
+      ctx._deferredScheduled=true;
       if(source==="entidades+emergencia")queuePersist(false);
       return true;
     }

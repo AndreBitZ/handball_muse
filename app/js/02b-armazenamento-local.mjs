@@ -40,11 +40,20 @@ function gameFingerprint(g){
     JSON.stringify(g.onCourt||[]),g.videoUrl||"",g.videoOffsetSeconds||0,
     g.trackingRef?JSON.stringify(g.trackingRef):"",JSON.stringify(g.videoOffsets||{}),JSON.stringify(g.focusPlayer||null),JSON.stringify(g.reconciliacao||{}).length,JSON.stringify(g.targets||{})].join("|");
 }
+function fapFingerprint(fap){
+  if(!fap)return "null";
+  // Atalho seguro: bloco FAP recolhido traz checksum/revisao proprios;
+  // serializar 350KB+ a cada save era custo puro. Sem checksum, completo.
+  if(fap.checksum||fap.revision)return ["fap",fap.checksum||"",fap.revision||"",
+    fap.actualizado||fap.dataRecolha||"",
+    Object.values(fap.escaloes||{}).map(e=>[(e.equipas||[]).length,(e.calendario||[]).length,(e.jogos||[]).length].join("/")).join(",")].join("|");
+  return fingerprint(fap);
+}
 function signatures(store){
   const games={}; (store&&store.games||[]).forEach(g=>{games[g.id]=gameFingerprint(g);});
   return {games,settings:fingerprint(settingsFromStore(store||{})),
     atletas:fingerprint(store&&store.atletas||{}),treinos:fingerprint(store&&store.treinos||[]),
-    fap:fingerprint(store&&store.fap||null)};
+    fap:fapFingerprint(store&&store.fap||null)};
 }
 function diffSignatures(prev,next,currentGameId){
   const p=prev||{games:{}},n=next||{games:{}};
@@ -79,4 +88,4 @@ function measureWrite(store,gameId){
 }
 export const HandballLocalStorage=Object.freeze({SETTINGS_KEYS:Object.freeze(SETTINGS_KEYS.slice()),
   settingsFromStore,emergencySnapshot,isEmergency,storeFromEmergency,gameFingerprint,
-  signatures,diffSignatures,quotaState,chooseBootSource,measureWrite,fingerprint});
+  signatures,fapFingerprint,diffSignatures,quotaState,chooseBootSource,measureWrite,fingerprint});
