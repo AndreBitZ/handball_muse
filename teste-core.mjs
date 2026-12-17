@@ -12,7 +12,7 @@ import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.13.0",APP_VERSION==="v8.13.0");
+check("APP_VERSION v8.14.0",APP_VERSION==="v8.14.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -505,4 +505,14 @@ const zzBlock={actualizado:"2026-12-17T14:30:00Z",escaloes:{senior:{porCipa:{"11
 check("zerozero mapa posicoes e sem lado nao preenche",HandballZerozero.mapZerozeroPosition("Guarda Redes")==="GR"&&HandballZerozero.mapZerozeroPosition("Ponta")===""&&HandballZerozero.mapZerozeroPosition("Lateral")==="");
 check("zerozero so preenche vazia e manual manda",HandballZerozero.effectivePosition({cipa:"111"},zzBlock,"111","Sénior Feminino").posicao==="Ponta Esq"&&HandballZerozero.effectivePosition({cipa:"111",posicao:"Pivot"},zzBlock,"111","Sénior Feminino").posicao==="Pivot");
 check("zerozero nao mistura escalao",HandballZerozero.effectivePosition({cipa:"111"},zzBlock,"111","Sub18 Feminino").posicao==="Central");
+console.log(`${n}/${n} testes core OK`);
+
+const possVisual=HandballPossessions.html({teamName:"Equipa A",oppName:"Equipa B",events:[
+ {t:0,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"Ponta",zona:"Esq",situacao:"Igualdade"},
+ {t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Perda Bola",situacao:"Igualdade"}]});
+check("posses visual confronto barras KPI sem tabela larga",
+ possVisual.includes("possMetric")&&possVisual.includes("possBarL")&&possVisual.includes("PACE simples")&&
+ possVisual.includes("Cobertura")&&!possVisual.includes("<table")&&possVisual.includes("Como ler posses e PACE"));
+check("posses visual xG decimal virgula e n",
+ possVisual.includes("0,58")&&possVisual.includes("xG total 0,58")&&possVisual.includes("n=1"));
 console.log(`${n}/${n} testes core OK`);

@@ -185,24 +185,53 @@ import { escHtml, xgOf } from "./01-utils-xg.mjs";
       " (posses derivadas; início real não registado). "+st.reconciliacao+" "+coverageText(st.coverage);
   }
   function possessionHtml(g){
-    var st=possessionStats(g);
-    var rows=TEAMS.map(function(k){var o=st[k];
-      var desfechos=Object.keys(o.desfechos).sort().map(function(d){return d+": "+o.desfechos[d];}).join(" · ")||"—";
-      return "<tr><td>"+escHtml(teamName(g,k))+"</td><td>"+o.posses+"</td><td>"+o.golos+" ("+o.golosPorPosse.toFixed(2)+"/posse)</td>"+
-      "<td>"+o.xg.toFixed(2)+" (n="+o.rematesComXg+"; "+o.xgPorPosse.toFixed(2)+"/posse)</td>"+
-      "<td>"+o.remates+" ("+o.rematesPorPosse.toFixed(2)+"/posse)</td><td>"+o.perdas+" ("+o.perdasPorPosse.toFixed(2)+"/posse)</td>"+
-      "<td>"+o.paceSimples+"</td><td>"+o.paceCompleto+"</td><td>"+Math.round(o.duracaoMedia)+"s</td><td>"+o.possesTerminais+"/"+o.posses+"</td><td>"+escHtml(desfechos)+"</td></tr>";}).join("");
+    var st=possessionStats(g),a=st.MinhaEquipa,b=st["Adversário"],c=st.coverage;
+    var f2=function(x){return Number(x||0).toFixed(2).replace(".",",");};
+    var pct=function(x,y){var m=Math.max(Math.abs(x),Math.abs(y),0.0001);return Math.max(2,Math.round(100*Math.abs(x)/m));};
+    var metric=function(label,va,vb,ta,tb,note){
+      return "<div class=\"possMetric\"><div class=\"possVal possValL\"><b>"+ta+"</b>"+(note&&note[0]?"<small>"+note[0]+"</small>":"")+"</div>"+
+      "<div class=\"possMid\"><span>"+label+"</span><div class=\"possBars\"><i class=\"possBarL\" style=\"width:"+pct(va,vb)+"%\"></i><i class=\"possBarA\" style=\"width:"+pct(vb,va)+"%\"></i></div></div>"+
+      "<div class=\"possVal possValA\"><b>"+tb+"</b>"+(note&&note[1]?"<small>"+note[1]+"</small>":"")+"</div></div>";};
+    var teamCard=function(k){
+      var o=st[k],cls=k==="MinhaEquipa"?"possTeamL":"possTeamA";
+      var outcomes=Object.keys(o.desfechos).sort().map(function(d){return "<span class=\"possChip\">"+escHtml(d)+" <b>"+o.desfechos[d]+"</b></span>";}).join("")||"<span class=\"possChip\">Sem desfechos</span>";
+      return "<article class=\"possTeam "+cls+"\"><h4>"+escHtml(teamName(g,k))+"</h4>"+
+      "<div class=\"possKpis\">"+
+      "<div><b>"+o.paceSimples+"</b><span>PACE simples</span></div>"+
+      "<div><b>"+o.paceCompleto+"</b><span>PACE completo</span></div>"+
+      "<div><b>"+Math.round(o.duracaoMedia)+"s</b><span>janela média</span></div>"+
+      "<div><b>"+o.possesTerminais+"/"+o.posses+"</b><span>desfecho terminal</span></div></div>"+
+      "<div class=\"possChips\">"+outcomes+"</div></article>";};
+    var checks=(c.verificacoes||[]).map(function(x){
+      return "<span class=\"possChip\">"+escHtml(x.k)+" <b>"+x.n+"/"+x.d+"</b></span>";}).join("");
     var list=st.possessions.map(function(p){
       return "<div class=\"gameRow\"><span>#"+p.id+" · "+p.parte+".ª parte · "+fmtTime(p.inicio)+"–"+fmtTime(p.fim)+
       " · <b>"+escHtml(p.equipaNome)+"</b> · "+escHtml(p.desfecho)+"</span><span>"+p.remates+" rem. · "+p.perdas+
-      " perd. · xG total "+p.xg.toFixed(2)+" (n="+p.remates+") · janela "+Math.round(p.janelaEstimada)+"s · confiança "+p.confianca+
+      " perd. · xG total "+f2(p.xg)+" (n="+p.remates+") · janela "+Math.round(p.janelaEstimada)+"s · confiança "+p.confianca+
       (p.adminEvents?" · "+p.adminEvents+" administrativo(s) na sequência":"")+
       (p.ressaltoDesconhecido?" · ressalto desconhecido":"")+"</span></div>";}).join("");
-    return "<h3>Posses ligadas (derivadas)</h3>"+
-      "<p class=\"hint\">Exclusão, desqualificação e Time-out não criam posse. 7m ganho + exclusão + remate de 7m é uma só posse. Bloco e Roubo Feito fecham a posse adversária como transição. Falta Sofrida continua o ataque. A recuperação real da bola não é registada.</p>"+
-      "<p class=\"hint\">"+escHtml(st.reconciliacao)+"</p>"+
-      "<div class=\"tableWrap\"><table><tr><th>Equipa</th><th>Posses</th><th>Golos</th><th>xG total (n remates)</th><th>Remates</th><th>Perdas</th><th>PACE simples</th><th>PACE completo</th><th>Janela média</th><th>Desfecho terminal</th><th>Desfechos</th></tr>"+rows+"</table></div>"+
-      "<p class=\"hint\">"+escHtml(coverageText(st.coverage))+" Denominadores: "+escHtml(st.coverage.denominadores.golosPorPosse)+"; "+escHtml(st.coverage.denominadores.xgPorPosse)+".</p>"+
-      "<details><summary>Ver posses ligadas uma a uma ("+st.possessions.length+")</summary>"+(list||"<p class=\"hint\">Sem posses deriváveis.</p>")+"</details>";
+    return "<section class=\"possSection\" aria-label=\"Posses e PACE\">"+
+      "<div class=\"possHead\"><div><h3>Posses e ritmo</h3><p>Eficiência por posse · confronto directo</p></div>"+
+      "<span class=\"possCoverageChip\">Cobertura "+escHtml(c.nivel)+" · "+c.percentagem+"%</span></div>"+
+      "<div class=\"possTeams\"><span class=\"possNameL\">"+escHtml(teamName(g,"MinhaEquipa"))+"</span><span class=\"possVs\">vs</span><span class=\"possNameA\">"+escHtml(teamName(g,"Adversário"))+"</span></div>"+
+      "<div class=\"possMetrics\">"+
+      metric("Posses",a.posses,b.posses,a.posses,b.posses)+
+      metric("Golos / posse",a.golosPorPosse,b.golosPorPosse,f2(a.golosPorPosse),f2(b.golosPorPosse),[a.golos+" golos",b.golos+" golos"])+
+      metric("xG / posse",a.xgPorPosse,b.xgPorPosse,f2(a.xgPorPosse),f2(b.xgPorPosse),
+        ["xG total "+f2(a.xg)+" · n="+a.rematesComXg,"xG total "+f2(b.xg)+" · n="+b.rematesComXg])+
+      metric("Remates / posse",a.rematesPorPosse,b.rematesPorPosse,f2(a.rematesPorPosse),f2(b.rematesPorPosse),[a.remates+" remates",b.remates+" remates"])+
+      metric("Perdas / posse · menos é melhor",a.perdasPorPosse,b.perdasPorPosse,f2(a.perdasPorPosse),f2(b.perdasPorPosse),[a.perdas+" perdas",b.perdas+" perdas"])+
+      "</div>"+
+      "<div class=\"possTeamGrid\">"+teamCard("MinhaEquipa")+teamCard("Adversário")+"</div>"+
+      "<div class=\"possCoverage\"><div class=\"possCoverageTop\"><b>Cobertura "+escHtml(c.nivel)+"</b><span>"+c.verificacoesConhecidas+"/"+c.verificacoesPossiveis+" verificações · "+c.eventosUsados+"/"+c.eventosTotal+" eventos ofensivos</span><strong>"+c.percentagem+"%</strong></div>"+
+      "<div class=\"possCoverageTrack\"><i style=\"width:"+Math.max(0,Math.min(100,c.percentagem))+"%\"></i></div>"+
+      "<div class=\"possChips\">"+checks+
+      "<span class=\"possChip\">administrativos fora <b>"+c.administrativosExcluidos+"</b></span>"+
+      "<span class=\"possChip\">transições defensivas <b>"+c.transicoes+"</b></span></div></div>"+
+      "<details class=\"possDetails\"><summary>Como ler posses e PACE</summary>"+
+      "<p>Posses ligadas são ataques derivados dos eventos. Exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse. Bloco e Roubo Feito fecham a posse adversária como transição; Falta Sofrida continua o ataque. A recuperação real da bola não é registada.</p>"+
+      "<p>"+escHtml(st.reconciliacao)+"</p>"+
+      "<p>"+escHtml(coverageText(c))+" Denominadores: "+escHtml(c.denominadores.golosPorPosse)+"; "+escHtml(c.denominadores.xgPorPosse)+".</p></details>"+
+      "<details class=\"possDetails\"><summary>Ver posses ligadas uma a uma ("+st.possessions.length+")</summary>"+(list||"<p class=\"hint\">Sem posses deriváveis.</p>")+"</details></section>";
   }
 export const HandballPossessions=Object.freeze({stats:possessionStats,text:possessionText,html:possessionHtml,coverageText:coverageText});

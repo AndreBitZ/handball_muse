@@ -155,3 +155,43 @@
   .goalZonePick:focus{outline:none}.goalZonePick:focus rect{stroke:var(--accent);stroke-width:4}
   .courtPlayer{stroke:#fff;stroke-width:.12}
   .courtPlayerText{font-size:.72px;font-weight:900;fill:#fff;text-anchor:middle;pointer-events:none}
+
+
+  /* Posses/PACE visual (v8.14.0): confronto sem tabela larga. */
+  .possSection{margin-top:18px;min-width:0}
+  .possHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
+  .possHead h3{margin:0;font-size:22px}.possHead p{margin:3px 0 0;color:var(--muted)}
+  .possCoverageChip{border-radius:999px;padding:7px 12px;background:var(--ok);color:#fff;font-weight:900;white-space:nowrap}
+  .possTeams{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:10px;margin:16px 0 8px;font-size:19px;font-weight:900}
+  .possNameL{color:var(--lus)}.possNameA{color:var(--adv);text-align:right}.possVs{color:var(--muted);font-size:13px;text-transform:uppercase}
+  .possMetrics{display:grid;gap:8px}
+  .possMetric{display:grid;grid-template-columns:minmax(92px,1fr) minmax(150px,2fr) minmax(92px,1fr);align-items:center;gap:12px;padding:11px 12px;border:1px solid var(--border);border-radius:14px;background:var(--card)}
+  .possVal b{display:block;font-size:25px;line-height:1;font-variant-numeric:tabular-nums}
+  .possVal small{display:block;margin-top:4px;color:var(--muted);font-size:12px;line-height:1.25}
+  .possValL{text-align:right}.possValL b{color:var(--lus)}.possValA b{color:var(--adv)}
+  .possMid{text-align:center;min-width:0}.possMid>span{display:block;margin-bottom:7px;color:var(--muted);font-size:12px;font-weight:900;letter-spacing:.04em;text-transform:uppercase}
+  .possBars{display:grid;grid-template-columns:1fr 1fr;gap:4px;height:12px}
+  .possBars i{display:block;height:12px;border-radius:999px;min-width:3px}
+  .possBarL{justify-self:end;background:var(--lus)}.possBarA{justify-self:start;background:var(--adv)}
+  .possTeamGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px;margin-top:12px}
+  .possTeam{border:1px solid var(--border);border-top:5px solid var(--lus);border-radius:14px;padding:12px;min-width:0}
+  .possTeamA{border-top-color:var(--adv)}.possTeam h4{margin:0 0 10px;font-size:17px;overflow-wrap:anywhere}
+  .possKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+  .possKpis div{background:var(--bg);border-radius:11px;padding:9px 5px;text-align:center;min-width:0}
+  .possKpis b{display:block;font-size:21px;font-variant-numeric:tabular-nums}
+  .possKpis span{display:block;margin-top:3px;color:var(--muted);font-size:10px;font-weight:800;line-height:1.2;text-transform:uppercase}
+  .possChips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+  .possChip{border:1px solid var(--border);border-radius:999px;padding:5px 9px;color:var(--muted);font-size:12px;line-height:1.25}
+  .possChip b{color:var(--text)}
+  .possCoverage{margin-top:12px;border:1px solid var(--border);border-radius:14px;padding:12px}
+  .possCoverageTop{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+  .possCoverageTop span{flex:1;color:var(--muted)}.possCoverageTop strong{font-size:24px;color:var(--ok)}
+  .possCoverageTrack{height:12px;margin-top:9px;border-radius:999px;background:var(--border);overflow:hidden}
+  .possCoverageTrack i{display:block;height:100%;border-radius:999px;background:var(--ok)}
+  .possDetails{margin-top:10px;border-top:1px solid var(--border);padding-top:4px}
+  .possDetails p{color:var(--muted);line-height:1.5}
+  @media(max-width:640px){
+    .possTeams{font-size:16px}.possMetric{grid-template-columns:minmax(68px,.8fr) minmax(105px,1.4fr) minmax(68px,.8fr);gap:7px;padding:10px 8px}
+    .possVal b{font-size:20px}.possVal small{font-size:10px}.possMid>span{font-size:10px}
+    .possKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.possHead h3{font-size:20px}
+  }
