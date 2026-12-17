@@ -1,9 +1,9 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.0";
-import { slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.25.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.1";
+import { slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.1";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.25.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;

@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.25.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.25.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.1";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.25.1";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.1";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.25.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -352,6 +352,7 @@ function adoptStore(store){
   ctx.store.games.forEach(g=>{if(!g.updatedAt)g.updatedAt=g.createdAt||"1970-01-01T00:00:00.000Z";classifyGame(g);});
   ctx.contractReport=HandballContracts.migrateStore(ctx.store);
   const active=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished);
+  if(!active){ctx.store.activeGameId=null;if(ctx.store.uiTab==="live")ctx.store.uiTab="inicio";}
   ctx.game=active||ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
   if(active)ctx.store.current=active.id;
   ctx._persistedSignatures=HandballLocalStorage.signatures(ctx.store);

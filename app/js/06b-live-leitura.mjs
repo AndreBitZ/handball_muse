@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.25.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.25.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.1";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.1";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.25.1";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.25.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -467,7 +467,7 @@ $("endBtn").onclick = () => {
   if(!confirm(`Terminar o jogo?\n\n${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}\n${ctx.game.events.length} eventos registados.\n\nAs outras abas desbloqueiam e o jogo abre em Jogos.`)) return;
   ctx.game.clockElapsed = partSec(); ctx.game.clockStart = null; ctx.game.clockHeartbeatAt=null; ctx.game.finished = true;
   ctx.store.activeGameId=null; ctx.selectedGameId=ctx.game.id;
-  setWakeLock(false); save(); render(); setTab("jogos");
+  setWakeLock(false); setTab("jogos"); save(); render();
   mostrarMensagem(`Fim do jogo: ${escHtml(homeLabel())} ${L.goals}–${A.goals} ${escHtml(oppLabel())}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`); };
 $("undoBtn").onclick = () => { const ev=ctx.game.events.pop();
   if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])]; save(); render(); };

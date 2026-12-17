@@ -10,23 +10,23 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.25.0">
+<link rel="stylesheet" href="css/app.css?v=v8.25.1">
 </head>
 <body>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" hidden></div>
 <header>
-  <div class="score"><span class="lus" id="scoreLus">0</span> – <span class="adv" id="scoreAdv">0</span></div>
-  <div id="clock">00:00</div>
-  <span id="partLabel" style="font-weight:800">1.ª parte</span>
-  <button id="clockBtn" class="primary">Iniciar</button>
-  <button id="partBtn">Fim da 1.ª parte</button>
-  <button id="endBtn" style="font-weight:800">Fim do jogo</button>
-  <button id="undoBtn">Desfazer</button>
-  <button id="exportBtn">CSV</button>
-  <button id="jsonBtn">JSON</button>
+  <div class="score" style="display:none"><span class="lus" id="scoreLus">0</span> – <span class="adv" id="scoreAdv">0</span></div>
+  <div id="clock" style="display:none">00:00</div>
+  <span id="partLabel" style="font-weight:800;display:none">1.ª parte</span>
+  <button id="clockBtn" style="display:none" class="primary">Iniciar</button>
+  <button id="partBtn" style="display:none">Fim da 1.ª parte</button>
+  <button id="endBtn" style="display:none" style="font-weight:800">Fim do jogo</button>
+  <button id="undoBtn" style="display:none">Desfazer</button>
+  <button id="exportBtn" style="display:none">CSV</button>
+  <button id="jsonBtn" style="display:none">JSON</button>
   <button id="driveBtn" class="primary">Sincronizar Drive</button>
-  <span class="chip" id="xgChip">xG 0 – 0</span>
+  <span class="chip" id="xgChip" style="display:none">xG 0 – 0</span>
   <span id="savedAt"></span>
 </header>
 <nav id="tabNav" aria-label="Navegação principal">
@@ -45,7 +45,7 @@
 <section class="tabPanel" id="panel-jogadoras" hidden></section>
 <section class="tabPanel" id="panel-mais" hidden></section>
 <section class="tabPanel" id="panel-treino" hidden></section>
-<main id="panel-live">
+<main id="panel-live" hidden>
   <div class="col">
   <section class="card">
     <h2>Jogo</h2>
@@ -232,9 +232,9 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.25.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.25.1</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.25.0"></script>
-<script type="module" src="js/main.mjs?v=v8.25.0"></script>
+<script src="js/atualizar.js?v=v8.25.1"></script>
+<script type="module" src="js/main.mjs?v=v8.25.1"></script>
 </body>
 </html>

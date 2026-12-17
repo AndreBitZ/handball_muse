@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.25.0";
-import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.25.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.25.1";
+import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.1";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.25.1";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -285,10 +285,22 @@ function abrirRelatorios(gameId,teamName,escalao,season){
   const pending=ensureLazy(["relatorios"]);
   if(pending)pending.then(apply); else apply();
 }
-function isLiveLocked(){
-  const active=ctx.store.games.find(g=>g.id===ctx.store.activeGameId);
-  return !!(active&&!active.finished);
+function activeUnfinishedGame(){
+  return (ctx.store.games||[]).find(g=>g.id===ctx.store.activeGameId&&!g.finished)||null;
 }
+function normalizeLiveState(){
+  const active=activeUnfinishedGame();
+  if(active){ctx.game=active;ctx.store.current=active.id;ctx.currentTab="live";ctx.store.uiTab="live";return active;}
+  // Jogo terminado/ausente nunca e activo, mesmo que activeGameId/uiTab
+  // antigos tenham sobrevivido a actualizacao, sync ou restauro.
+  ctx.store.activeGameId=null;
+  if(ctx.currentTab==="live"||ctx.store.uiTab==="live"){
+    ctx.currentTab=TABS.includes(ctx.store.uiTab)&&ctx.store.uiTab!=="live"?ctx.store.uiTab:"inicio";
+    ctx.store.uiTab=ctx.currentTab;
+  }
+  return null;
+}
+function isLiveLocked(){return !!activeUnfinishedGame();}
 function setTab(tab){
   if(tab!=="live"&&tab!=="inicio"&&typeof ctx.loadDeferredData==="function"&&!ctx._deferredLoaded){
     ctx.loadDeferredData().then(()=>{if(ctx.currentTab===tab)setTab(tab);});
@@ -312,9 +324,7 @@ function setTab(tab){
   window.scrollTo({top:0,behavior:"smooth"});
 }
 function renderTabs(){
-  const locked=isLiveLocked();
-  if(locked)ctx.currentTab="live";
-  if(ctx.currentTab==="live"&&!locked)ctx.currentTab="inicio";
+  const locked=!!normalizeLiveState();
   const mainTab=["mais","jogadoras","relatorios","treino","definicoes"].includes(ctx.currentTab)?"mais":ctx.currentTab;
   document.querySelectorAll(".tabBtn").forEach(btn=>{
     const tab=btn.dataset.tab;
@@ -346,9 +356,11 @@ function renderTabs(){
 }
 function setupTabs(){
   if(!ctx.store.equipas)ctx.store.equipas=[];
-  const active=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished);
-  if(active){ctx.game=active;ctx.store.current=active.id;ctx.currentTab="live";}
-  else{ctx.store.activeGameId=null;ctx.currentTab=TABS.includes(ctx.store.uiTab)&&ctx.store.uiTab!=="live"?ctx.store.uiTab :"inicio";}
+  const active=normalizeLiveState();
+  if(!active&&!TABS.includes(ctx.currentTab))ctx.currentTab="inicio";
+  // Separadores primeiro: se render do Hoje falhar, Ao vivo terminado
+  // continua escondido e bloqueado em vez de ficar como HTML inicial.
+  renderTabs();
   document.querySelectorAll(".tabBtn").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.tab));
   $("exitLiveBtn").onclick=async()=>{
     if(!await confirmarNaApp("Sair do Ao vivo sem terminar?\n\nO jogo fica guardado por terminar e pode ser retomado na aba Jogos. As outras abas desbloqueiam."))return;
@@ -371,5 +383,5 @@ function setupTabs(){
   };
   if(pending)pending.then(drawInitial); else drawInitial();
 }
-export const api = registerModule("08b-consulta-abas.mjs", { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, setTab, renderTabs, setupTabs });
-export { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, setTab, renderTabs, setupTabs };
+export const api = registerModule("08b-consulta-abas.mjs", { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs });
+export { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs };

@@ -5,7 +5,7 @@
 // so desregista o SW, apaga caches "muse-andebol-*" e navega com query
 // unica na mesma origem (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.25.0";
+  var TARGET = "v8.25.1";
   var GUARD = "hm-update-guard";
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
@@ -22,10 +22,14 @@
       var raw = localStorage.getItem("muse_andebol_v2");
       if (!raw) return false;
       var em = JSON.parse(raw);
-      if (em && em.activeGame && !em.activeGame.finished) return true;
-      if (em && em.settings && em.settings.activeGameId) return true;
-      if (em && em.activeGameId) return true;
-      return false;
+      if (em && em.activeGame) return !em.activeGame.finished;
+      var activeId = em && ((em.settings && em.settings.activeGameId) || em.activeGameId);
+      if (!activeId) return false;
+      if (em && Array.isArray(em.games)) {
+        var g = em.games.find(function (x) { return x && x.id === activeId; });
+        return !!(g && !g.finished);
+      }
+      return true; // sem prova do estado, nao recarregar a meio de jogo
     } catch (e) { return false; }
   }
   function footerVersion() {

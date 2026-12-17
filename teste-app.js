@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.25.0 JS", d.body.textContent.includes("v8.25.0 (JS)"));
+  check("rodapé v8.25.1 JS", d.body.textContent.includes("v8.25.1 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.25.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.25.1" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -448,7 +448,10 @@ try {
     savedVideo.events.some(e=>e.origem==="reconciliacao-fap") &&
     savedVideo.reconciliacao.decisoes.length===1),30);
   w.__ctx.fecharPerfil();
-  // Pacote: foco numa jogadora nao troca equipa apos golo.
+  // Pacote: foco numa jogadora nao troca equipa apos golo. Foco e registo
+  // ao vivo, por isso a prova corre com este jogo activo nao terminado.
+  sessGame.finished=false;w.__ctx.store.activeGameId=sessGame.id;w.__ctx.game=sessGame;
+  w.__ctx.setupTabs();w.__ctx.render();
   const focusSel=d.getElementById("focusPlayerSel");
   focusSel.value=[...focusSel.options].find(o=>o.textContent.includes("Jogadora Tres")).value;
   focusSel.dispatchEvent(new w.Event("change",{bubbles:true}));
@@ -904,7 +907,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.25.0")&&idx.includes("app.css?v=v8.25.0")&&
+      idx.includes("main.mjs?v=v8.25.1")&&idx.includes("app.css?v=v8.25.1")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -921,15 +924,15 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.25.0')&&vig.includes('TARGET = "v8.25.0"')&&
+      idx.includes('js/atualizar.js?v=v8.25.1')&&vig.includes('TARGET = "v8.25.1"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes('"./js/atualizar.js"'));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.25.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.25.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.25.1"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.25.1"'));
     check("SW install tolerante e preserva fotos",
       sw.includes("Promise.allSettled(FILES.map")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v",VERSION)'));
@@ -990,6 +993,30 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
+    // Regressao v8.25.1: actualizacao/arranque com activeGameId e uiTab
+    // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
+    const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
+    const eventosAntes=gTerminado.events.length;
+    w.__ctx.game=gTerminado;w.__ctx.store.current=gTerminado.id;
+    w.__ctx.store.activeGameId=gTerminado.id;w.__ctx.store.uiTab="live";w.__ctx.currentTab="live";
+    w.__ctx.setupTabs();w.__ctx.render();
+    check("arranque jogo terminado abre Hoje e bloqueia Ao vivo",
+      w.__ctx.currentTab==="inicio"&&!d.getElementById("panel-inicio").hidden&&
+      d.getElementById("panel-live").hidden&&d.querySelector('[data-tab="live"]').disabled&&
+      !d.querySelector('[data-tab="jogos"]').disabled&&!w.__ctx.store.activeGameId&&
+      d.getElementById("clockBtn").style.display==="none"&&gTerminado.events.length===eventosAntes);
+    const gActivo=w.__ctx.newGame("Activo prova");gActivo.teste=true;
+    w.__ctx.store.games.push(gActivo);w.__ctx.store.activeGameId=gActivo.id;
+    w.__ctx.store.uiTab="inicio";w.__ctx.currentTab="inicio";w.__ctx.setupTabs();w.__ctx.render();
+    check("arranque jogo activo nao terminado retoma Ao vivo bloqueado",
+      w.__ctx.currentTab==="live"&&!d.getElementById("panel-live").hidden&&
+      d.querySelector('[data-tab="jogos"]').disabled&&w.__ctx.game.id===gActivo.id);
+    gActivo.finished=true;w.__ctx.currentTab="live";w.__ctx.store.uiTab="live";w.__ctx.setupTabs();
+    check("terminar e reabrir nao mostra controlos como activo",
+      w.__ctx.currentTab==="inicio"&&d.getElementById("panel-live").hidden&&
+      d.querySelector('[data-tab="live"]').disabled&&!w.__ctx.store.activeGameId);
+    check("HTML inicial Ao vivo escondido antes do JS provar jogo activo",
+      fs.readFileSync(APP_DIR+"index.html","utf8").includes('<main id="panel-live" hidden>'));
     check("checklist prova sabado domingo no Hoje",
       d.getElementById("panel-inicio").textContent.includes("Prova antes do jogo")&&
       d.getElementById("panel-inicio").textContent.includes("0 fragmentos"));
