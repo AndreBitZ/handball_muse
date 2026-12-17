@@ -44,7 +44,7 @@ out = rf.collect(CFG, '2026-12-17', fetch_json=fetch_json_ok,
 check('recolha completa ok', out['validacao']['ok'] is True)
 check('contagens equipas/jogos/atletas/logos/fotos',
       out['validacao']['contagens']['senior'] == {'equipas': 2, 'jogos': 1, 'boletins': 1,
-                                                  'atletas': 6, 'classificacao': 2, 'logos': 2,
+                                                  'atletas': 6, 'calendario': 1, 'futuros': 0, 'classificacao': 2, 'logos': 2,
                                                   'fotos': 0, 'semFoto': 6})
 check('fotoUrl presente mesmo sem foto', all(
     'fotoUrl' in a for e in out['escaloes']['senior']['equipas'] for a in e['plantel']))

@@ -1,7 +1,7 @@
 // Etapa 8: leitura de decisao. Modulo puro: alertas simetricos, alvos
 // pre-jogo e relatorio texto completo. Sem dados embebidos; nomes vem do jogo.
-import { SHOT_RESULTS, SITUACOES, escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.24.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.24.0";
+import { SHOT_RESULTS, SITUACOES, escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.25.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.25.0";
 const TEAMS=["MinhaEquipa","Adversário"], LOSSES=["Perda Bola","Falha Técnica","Roubo Sofrido"];
 const nameOf=(g,k)=>k==="MinhaEquipa"?(g.teamName||"A minha equipa"):(g.oppName||"Adversário");
 const other=k=>k==="MinhaEquipa"?"Adversário":"MinhaEquipa";

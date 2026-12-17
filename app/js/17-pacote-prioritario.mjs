@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.24.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.24.0";
+import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.25.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -25,6 +25,30 @@ export const DASHBOARD_TILES = Object.freeze([
   { id: "alvos", label: "Alvos do ultimo jogo" }
 ]);
 export const DEFAULT_DASHBOARD_TILES = Object.freeze(["base", "atletas", "ultimo-jogo", "sincronizacao"]);
+export function weekendWindow(now=new Date()){
+  const d=new Date(now); d.setHours(12,0,0,0); const day=d.getDay();
+  const toSat=day===0?-1:6-day; const sat=new Date(d); sat.setDate(d.getDate()+toSat);
+  const sun=new Date(sat); sun.setDate(sat.getDate()+1);
+  const iso=x=>x.toISOString().slice(0,10);
+  return {sabado:iso(sat),domingo:iso(sun),inicio:iso(sat),fim:iso(sun)};
+}
+export function weekendFixtures(fap,minhaEquipa,now=new Date()){
+  const w=weekendWindow(now),out=[];
+  const labels={senior:"Sénior Feminino",sub18:"Sub18 Feminino"};
+  Object.entries((fap&&fap.escaloes)||{}).forEach(([key,esc])=>{
+    const rows=[...((esc&&esc.calendario)||[]),...((esc&&esc.jogos)||[])];
+    const seen=new Set();
+    rows.forEach(j=>{
+      if(!j||j.data<w.inicio||j.data>w.fim)return;
+      const id=String(j.id||j.jogoNum||`${j.data}|${j.casa}|${j.fora}`);
+      if(seen.has(id))return;seen.add(id);
+      if(minhaEquipa&&!teamMatches(minhaEquipa,j.casa)&&!teamMatches(minhaEquipa,j.fora))return;
+      out.push({...j,escalaoKey:key,escalao:(esc&&esc.label)||labels[key]||key,
+        competicao:(esc&&esc.competicao)||"",realizado:j.golosCasa!=null&&j.golosFora!=null});
+    });
+  });
+  return {janela:w,jogos:out.sort((a,b)=>String(a.data+a.hora).localeCompare(String(b.data+b.hora)))};
+}
 export function normalizeDashboardTiles(value) {
   const valid = new Set(DASHBOARD_TILES.map(t => t.id));
   const out = [];
@@ -331,6 +355,6 @@ export function playlistAdvance(queue, index) {
 }
 
 export const HandballPriority = Object.freeze({ DASHBOARD_TILES, DEFAULT_DASHBOARD_TILES,
-  normalizeDashboardTiles, findFapGame, reconcileGame, applyReconciliation,
+  normalizeDashboardTiles, weekendWindow, weekendFixtures, findFapGame, reconcileGame, applyReconciliation,
   undoReconciliation, focusSummary, DEFENSIVE_GRADES, normalizeDefensiveReview,
   defensiveSummary, videoOffsets, videoSecond, playlistAdvance });

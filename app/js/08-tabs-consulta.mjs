@@ -1,9 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.24.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.24.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.25.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.25.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -212,6 +213,19 @@ function renderCreateTab(){
   const formGames=last?finished.filter(g=>g.escalao===last.escalao&&g.teamName===last.teamName).slice(0,5):[];
   const formDots=formGames.map(g=>{const s=scoreOf(g);const r=s[0]>s[1]?"V":s[0]<s[1]?"E":"D";
     return `<span class="formPill form${r}" title="${escHtml(g.date)} ${escHtml(g.oppName)} ${s.join("–")}">${r}</span>`;}).join("");
+  const fimSemana=HandballPriority.weekendFixtures(ctx.store.fap,ctx.store.minhaEquipa,new Date());
+  const fmtData=d=>{const x=new Date(d+"T12:00:00");return x.toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"});};
+  const weekendHtml=`<section class="card coachCard"><p class="sectionLead">Jogos do fim de semana</p>
+    <p class="sectionQuestion">${escHtml(fmtData(fimSemana.janela.sabado))} e ${escHtml(fmtData(fimSemana.janela.domingo))}</p>
+    ${fimSemana.jogos.length?fimSemana.jogos.map((j,i)=>`<article class="coachLast" style="margin:10px 0">
+      <div class="coachTeam">${crest(j.casa,j.escalao)}<b>${escHtml(j.casa)}</b></div>
+      <div class="coachScore"><b>${j.realizado?escHtml(j.golosCasa)+"–"+escHtml(j.golosFora):escHtml(j.hora||"hora por confirmar")}</b>
+      <span>${escHtml(fmtData(j.data))} · ${escHtml(j.escalao)}${j.jornada?" · "+escHtml(j.jornada):""}</span>
+      <span>${escHtml(j.competicao||"")}${j.recinto?" · "+escHtml(j.recinto):""}</span>
+      ${j.realizado?"":`<button class="primary" data-weekend-prepare="${i}">Preparar jogo</button>`}</div>
+      <div class="coachTeam">${crest(j.fora,j.escalao)}<b>${escHtml(j.fora)}</b></div></article>`).join("")
+      :`<div class="coachEmpty"><b>Sem jogos futuros FAP deste fim de semana na base.</b><span>Sincroniza com a Drive para receber o calendário oficial actualizado. À segunda-feira esta secção passa automaticamente para o fim de semana seguinte.</span><button class="primary" id="weekendSyncBtn">Ir sincronizar com a Drive</button></div>`}
+    <p class="hint">Fonte: calendário FAP guardado na Drive, sénior e Sub18 separados. À segunda-feira muda automaticamente para o próximo fim de semana.</p></section>`;
   const coachPanel=last?`<div class="coachLast">
       <div class="coachTeam">${crest(last.teamName,last.escalao)}<b>${escHtml(last.teamName)}</b></div>
       <div class="coachScore"><b>${scoreOf(last)[0]}–${scoreOf(last)[1]}</b>
@@ -242,6 +256,7 @@ function renderCreateTab(){
     <div class="heroStat"><b>${jogosReais.length}</b><span>jogos reais na base</span></div>
     <div class="heroStat"><b>${ctx.store.pendingDriveSync?"Por enviar":"Em dia"}</b><span>sincronização Drive</span></div></div></div>
     ${dashboardHtml()}</section>
+  ${weekendHtml}
   <section class="card"><details class="detailBox"><summary><b>Prova antes do jogo — checklist sábado/domingo</b></summary>
     <ol class="hint" style="line-height:1.7">
       <li>Confirmar rodapé da versão actual (JS), sem apagar dados do Safari.</li>
@@ -285,6 +300,18 @@ function renderCreateTab(){
   ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=()=>{refreshLists();preview();});
   refreshLists(); preview();
   bindDashboard();
+  const wsb=$("weekendSyncBtn"); if(wsb)wsb.onclick=()=>{setTab("definicoes");const dd=$("driveDetails");if(dd)dd.open=true;renderDrive();};
+  document.querySelectorAll("[data-weekend-prepare]").forEach(btn=>btn.onclick=()=>{
+    const j=fimSemana.jogos[Number(btn.dataset.weekendPrepare)]; if(!j)return;
+    const mineHome=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa);
+    $("createEscalao").value=j.escalao; $("createCompetition").value=j.competicao||"Campeonato";
+    $("createJornada").value=j.jornada||""; $("createDate").value=j.data;
+    $("createFpa").value=[j.jogoNum,j.id].filter(Boolean).join(" / ");
+    $("createHome").value=mineHome?j.casa:j.fora; $("createAway").value=mineHome?j.fora:j.casa;
+    refreshLists(); preview();
+    $("createGameBtn").scrollIntoView({behavior:"smooth",block:"center"});
+    mostrarMensagem("Jogo preparado no formulário abaixo. Confirma equipas e plantéis antes de criar; nenhum plantel foi inventado.");
+  });
   const egb=$("emptyGamesBtn"); if(egb)egb.onclick=()=>setTab("jogos");
   const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
     const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};

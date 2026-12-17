@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.24.0";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.25.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -97,8 +97,11 @@ if(navigator.storage && navigator.storage.persist) navigator.storage.persist().c
 if("indexedDB" in window){
   const el=document.getElementById("savedAt");
   if(el)el.textContent="a carregar dados do aparelho...";
-  Promise.race([idbBoot(),new Promise(r=>setTimeout(()=>r(false),8000))])
-    .then(()=>{setupTabs();render();})
-    .catch(()=>{setupTabs();render();});
+  let booted=false;
+  const bootPromise=idbBoot();
+  Promise.race([bootPromise,new Promise(r=>setTimeout(()=>r(false),8000))])
+    .then(()=>{setupTabs();render();booted=true;})
+    .catch(()=>{setupTabs();render();booted=true;});
+  bootPromise.then(()=>{if(booted){try{setupTabs();render();}catch(e){}}}).catch(()=>{});
 }else{setupTabs();render();}
 export const api = registerModule("10-main-boot.mjs", {});

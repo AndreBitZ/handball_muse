@@ -196,6 +196,17 @@ def collect(escaloes, cutoff, fetch_json=getjson, fetch_html=get, sleep=time.sle
                 equipas[nome]['logoUrl'] = logo
             return equipas[nome]
         jogos = []
+        calendario = []
+        for r in sorted([x for x in results if x.get('JOG_DATA')], key=lambda x:(x['JOG_DATA'], str(x.get('JOG_HORA') or ''), str(x.get('ID_PROVA_JOGO')))):
+            casa_f, fora_f = r['EQUIPA_CASA'].strip(), r['EQUIPA_FORA'].strip()
+            equipa(casa_f, r.get('URL_EMBLEMA_CASA')); equipa(fora_f, r.get('URL_EMBLEMA_FORA'))
+            calendario.append({'id':r.get('ID_PROVA_JOGO'),'jogoNum':r.get('JOG_NUM_JOGO'),
+                'jornada':'J%02d'%int(r['PJO_NUM_JORNADA']) if str(r.get('PJO_NUM_JORNADA') or '').isdigit() else '',
+                'data':r['JOG_DATA'],'hora':r.get('JOG_HORA'),'casa':casa_f,'fora':fora_f,
+                'recinto':r.get('REC_NOME'),'logoCasa':r.get('URL_EMBLEMA_CASA') or '',
+                'logoFora':r.get('URL_EMBLEMA_FORA') or '',
+                'golosCasa':int(r['JOG_GOLOS_CASA']) if str(r.get('JOG_GOLOS_CASA','')).strip().isdigit() else None,
+                'golosFora':int(r['JOG_GOLOS_FORA']) if str(r.get('JOG_GOLOS_FORA','')).strip().isdigit() else None})
         for r in sorted(played, key=lambda x: (int(x['PJO_NUM_JORNADA']), x['JOG_DATA'], x['ID_PROVA_JOGO'])):
             casa, fora = r['EQUIPA_CASA'].strip(), r['EQUIPA_FORA'].strip()
             equipa(casa, r.get('URL_EMBLEMA_CASA')); equipa(fora, r.get('URL_EMBLEMA_FORA'))
@@ -240,7 +251,7 @@ def collect(escaloes, cutoff, fetch_json=getjson, fetch_html=get, sleep=time.sle
             classificacao = []
         out['escaloes'][esc] = {'competicao': cfg['competicao'], 'prova': cfg['prova'], 'fase': cfg['fase'],
             'zona': cfg['zona'], 'label': cfg.get('label', esc), 'plantelNota': PLANTEL_NOTA,
-            'equipas': eq_list, 'jogos': jogos, 'classificacao': classificacao}
+            'equipas': eq_list, 'jogos': jogos, 'calendario': calendario, 'classificacao': classificacao}
         log(esc, 'equipas', len(eq_list), 'jogos', len(jogos),
             'atletas', sum(len(e['plantel']) for e in eq_list), flush=True)
     # Fotos depois dos plantéis: CIPA unico uma vez (atleta em dois escaloes
@@ -301,7 +312,7 @@ def validate(out, escaloes, falhas=None):
                     'nota': 'divergencia interna FPA guardada como esta, sem correccao inventada'})
         plantel = [a for e in equipas for a in (e.get('plantel') or [])]
         contagens[esc] = {'equipas': len(equipas), 'jogos': len(jogos), 'boletins': len(jogos),
-            'atletas': len(plantel),
+            'atletas': len(plantel), 'calendario': len(data.get('calendario') or []), 'futuros': sum(1 for j in (data.get('calendario') or []) if j.get('golosCasa') is None),
             'classificacao': len(clas),
             'logos': sum(1 for e in equipas if e.get('logoUrl')),
             'fotos': sum(1 for a in plantel if a.get('fotoUrl')),
