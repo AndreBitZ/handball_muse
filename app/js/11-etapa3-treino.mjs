@@ -64,7 +64,7 @@ function weeklyFocusSuggestion(escalao,teamName){
   const agg=aggregateEvents([last]),A=agg.teams[last.teamName],B=agg.teams[last.oppName];
   if(!A||!B)return "";
   const focus=[];
-  if(A.perdas>B.perdas)focus.push("perdas de bola e saída de pressão");
+  if((A.perdas+(A.roubos||0))>(B.perdas+(B.roubos||0)))focus.push("perdas de bola e saída de pressão");
   if(A.shots&&A.goals/A.shots<0.55)focus.push("eficácia de remate sob pressão");
   if(A.xg<B.xg)focus.push("penetração, pivot e contra-ataque");
   if(A.conceded>25)focus.push("bloco central, ajuda ao pivot e transição defensiva");

@@ -12,7 +12,7 @@ import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.16.0",APP_VERSION==="v8.16.0");
+check("APP_VERSION v8.16.1",APP_VERSION==="v8.16.1");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -186,7 +186,7 @@ for(const dim of F4.TEMPORAL_DIMENSIONS){
 }
 check("fase4 bloco n visivel",F4.temporalMaps(g4,"bloco")[0].n===1);
 check("fase4 sistema confronta",F4.temporalMaps(g4,"sistema").some(m=>m.label.includes("6-0")&&m.MinhaEquipa.goals===1));
-// Subfiltros v8.16.0: uma fatia de cada vez, sem scroll por todas.
+// Subfiltros v8.16.1: uma fatia de cada vez, sem scroll por todas.
 const optsBloco=F4.temporalFilterOptions(F4.temporalMaps(g4,"bloco"),"bloco");
 check("subfiltro bloco Todos+12 blocos 0-5..55-60",
   optsBloco.length===13&&optsBloco[0].label==="Todos"&&optsBloco[1].label==="0-5'"&&

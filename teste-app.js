@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.16.0 JS", d.body.textContent.includes("v8.16.0 (JS)"));
+  check("rodapé v8.16.1 JS", d.body.textContent.includes("v8.16.1 (JS)"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -147,7 +147,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.16.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.16.1" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -748,7 +748,7 @@ try {
 try{ const gFim=w.__ctx.store.games.find(g=>g.events.length); if(gFim) w.__ctx.abrirJogo(gFim.id); }catch(e){}
 setTimeout(()=>{
   try{
-    // Subfiltros mapas temporais v8.16.0 (render assincrono fase 4).
+    // Subfiltros mapas temporais v8.16.1 (render assincrono fase 4).
     const chips=[...d.querySelectorAll("[data-temporal-value]")];
     check("subfiltros bloco Todos+12 chips com n",
       chips.length===13&&chips[0].textContent.includes("Todos")&&
@@ -778,7 +778,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.16.0")&&idx.includes("app.css?v=v8.16.0")&&
+      idx.includes("main.mjs?v=v8.16.1")&&idx.includes("app.css?v=v8.16.1")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     check("subfiltros shell imediato e fallback cache mista",
       ui.includes("fallbackOptions([], \"bloco\")")&&ui.includes("optionsFor(reading.temporal"));

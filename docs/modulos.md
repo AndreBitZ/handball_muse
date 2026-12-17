@@ -159,3 +159,9 @@ mantendo Dados obtidos separados de Dados FAP. Posição manual manda;
 sem manual, posição FAP se existir, senão sugestão zerozero com origem
 visível, só preenchendo vazio. Atleta criada sem CIPA pode receber
 posição por equipa+número+nome únicos no mesmo escalão.
+
+### v8.16.1 — auditoria de relatórios fechada
+- Época explícita nos relatórios (selector de época, defeito época mais recente); adversário/scouting/foco já não somam épocas.
+- Jogadoras de adversário/scouting agregadas por jogo e lado: a mesma atleta nos dois lados não soma os dois lados; variantes do nome da equipa fundem-se.
+- Selecção sincronizada jogo→época/escalão/adversário; perfil de atleta/equipa/jogo abre relatórios com o contexto certo (equipa, escalão, época).
+- Perdas nas barras e no foco = perdas + roubos sofridos, igual às tabelas; copiar com falha avisa e selecciona o texto; golos FAP desconhecidos não aparecem como zero.

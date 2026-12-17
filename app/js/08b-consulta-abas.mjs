@@ -241,12 +241,18 @@ function renderTreinoTab(){
   $("treinoRelatoriosBtn").onclick=()=>setTab("relatorios");
   if(typeof ctx.renderTrainingSessions==="function")renderTrainingSessions();
 }
-function abrirRelatorios(gameId,teamName,escalao){
+function abrirRelatorios(gameId,teamName,escalao,season){
   fecharPerfil();
   const apply=()=>{ setTab("relatorios");
-    if(gameId&&$("reportGame"))$("reportGame").value=gameId;
+    if(season&&$("reportSeason")){
+      if(![...$("reportSeason").options].some(o=>o.value===season)){
+        const o=document.createElement("option");o.value=season;o.textContent=season;$("reportSeason").appendChild(o);}
+      $("reportSeason").value=season;}
     if(escalao&&$("reportEscalao")){$("reportEscalao").value=escalao;
       $("reportEscalao").dispatchEvent(new Event("change",{bubbles:true}));}
+    if(gameId&&$("reportGame")&&[...$("reportGame").options].some(o=>o.value===gameId)){
+      $("reportGame").value=gameId;
+      $("reportGame").dispatchEvent(new Event("change",{bubbles:true}));}
     if(teamName&&$("reportTeam")){
       const opt=[...$("reportTeam").options].find(o=>HandballIdentity.sameTeamIdentity(o.value,teamName));
       if(opt)$("reportTeam").value=opt.value;

@@ -169,7 +169,7 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         "Sem registo FAP desta atleta neste escalão. ";})()}Os números acima são dados obtidos na app, só de ${escSel}.</p>
     <div id="perfilHistEquipas" hidden><h3>Equipas onde jogou</h3>${equipasHist||'<p class="hint">Sem inscrições registadas.</p>'}</div>
   </div>`;
-  const arb=$("athleteReportBtn"); if(arb)arb.onclick=()=>abrirRelatorios("","","");
+  const arb=$("athleteReportBtn"); if(arb)arb.onclick=()=>abrirRelatorios("",insc?insc.equipa:"",escSel,insc?insc.epoca:"");
   const adb=$("athleteDeleteBtn"); if(adb)adb.onclick=()=>{
     if(!confirm("Apagar esta atleta da app?\n\nRemove identidade, foto e objectivos e limpa nome/CIPA de eventos, planteis e treinos. Resultados e totais de equipa ficam."))return;
     if(!confirm("Confirmar outra vez: apagar atleta com tombstone sincronizado?"))return;
@@ -228,7 +228,7 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <h3>Jogos</h3>
     ${games.sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(g=>`<div class="gameRow nomeClicavel" data-action="abrir-jogo" data-id="${escHtml(g.id)}"><span>${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</span><span class="hint">${g.events.length} eventos ›</span></div>`).join("")||'<p class="hint">Sem jogos.</p>'}
   </div>`;
-  const trb=$("teamReportBtn"); if(trb)trb.onclick=()=>abrirRelatorios("",teamName,escalao);
+  const trb=$("teamReportBtn"); if(trb)trb.onclick=()=>abrirRelatorios("",teamName,escalao,season);
   $("perfilOverlay").hidden=false;
 }
 function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));}
@@ -337,7 +337,7 @@ function abrirJogo(id,backCipa){
     <section data-game-section="fap" hidden>${reconciliationHtml(g)}${fapHistoricoHtml(g.teamName,g.escalao)}${fapHistoricoHtml(g.oppName,g.escalao)}</section>
   </div>`;
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
-  const grb=$("gameReportBtn"); if(grb)grb.onclick=()=>abrirRelatorios(g.id,g.oppName,g.escalao);
+  const grb=$("gameReportBtn"); if(grb)grb.onclick=()=>abrirRelatorios(g.id,g.oppName,g.escalao,g.season);
   bindFase4(g); bindFase5(g);
   document.querySelectorAll("[data-finished-edit]").forEach(btn=>btn.onclick=()=>{
     const sec=document.querySelector('[data-game-section="eventos"]');
