@@ -15,10 +15,17 @@ const setupTabs = (...args) => callModule("setupTabs", ...args);
 // Registo de modulos: ctx.modules (contexto.mjs), exposto como HandballModules na ponte de main.mjs.
 // handball_muse modulo 10-main-boot.js - Arranque: relogio visual, service worker e armazenamento persistente.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
-ctx.lastMinuteTick=Date.now();
+ctx.lastMinuteTick=Date.now(); ctx.lastClockSave=0;
+// Batimento do relogio: gravado de 5 em 5 s e ao esconder/fechar, para
+// reabrir congelar aqui e nao somar tempo com a app fechada.
+const clockHeartbeat=()=>{ if(ctx.game&&ctx.game.clockStart){ctx.game.clockHeartbeatAt=Date.now();save();} };
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")clockHeartbeat();});
+window.addEventListener("pagehide",clockHeartbeat);
 setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers();
   const now=Date.now(),delta=(now-ctx.lastMinuteTick)/1000;ctx.lastMinuteTick=now;
   if(ctx.game&&ctx.game.clockStart&&!ctx.game.finished){
+    ctx.game.clockHeartbeatAt=now;
+    if(now-ctx.lastClockSave>=5000){ctx.lastClockSave=now;save();}
     const last=ctx.game.events.length?ctx.game.events[ctx.game.events.length-1].t:0;
     const idle=clockSec()-last;
     const el=$("alerts");

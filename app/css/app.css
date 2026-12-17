@@ -138,7 +138,7 @@
 
   .mapsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px}
 
-  /* Desenhos oficiais de andebol (v8.3.0): campo 40x20 e baliza 3x2. */
+  /* Desenhos oficiais de andebol (v8.4.0): campo 40x20 e baliza 3x2. */
   .officialCourt,.officialGoal{width:100%;height:auto;display:block}
   .courtSurface{fill:#e8f1e4;stroke:none}
   @media (prefers-color-scheme:dark){.courtSurface{fill:#17301f}}

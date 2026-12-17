@@ -69,6 +69,22 @@ function validateGame(g){
   });
   return [...new Set(issues)];
 }
+// Etapa 1: relogio nao conta tempo com app fechada/crash. Ao reabrir,
+// congela no ultimo batimento gravado e fica em pausa (Retomar), nunca
+// soma o tempo entre fechar e reabrir. Sem batimento antigo, nao inventa.
+function freezeRecoveredClocks(store){
+  let changed=false;
+  (store&&store.games||[]).forEach(g=>{
+    if(g&&g.clockStart){
+      const hb=Number(g.clockHeartbeatAt)||0;
+      const delta=hb>g.clockStart?Math.max(0,(hb-g.clockStart)/1000):0;
+      g.clockElapsed=(Number(g.clockElapsed)||0)+delta;
+      g.clockStart=null; g.clockRecoveredPaused=true; changed=true;
+    }
+  });
+  if(changed){try{localStorage.setItem("muse_andebol_v2",JSON.stringify(store));}catch(e){}}
+  return store;
+}
 function newGame(name){
   const now = new Date().toISOString();
   const mine=(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.minhaEquipa)||"";
@@ -77,7 +93,7 @@ function newGame(name){
     escalao:"Sénior Feminino", teamName:mine||"A minha equipa", competition:"Campeonato",
     jornada:"", fpaGame:"", videoUrl:"", videoOffsetSeconds:0, rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
-    schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
+    schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
 const _rawStore = localStorage.getItem("muse_andebol_v2");
 ctx.store= null;
@@ -110,6 +126,7 @@ if(!Array.isArray(ctx.store.plays)) ctx.store.plays=[];
 if(!Array.isArray(ctx.store.treinos)) ctx.store.treinos=[];
 if(!ctx.store.deletedTreinos||typeof ctx.store.deletedTreinos!=="object") ctx.store.deletedTreinos={};
 if(ctx.store.voiceEnabled===undefined) ctx.store.voiceEnabled=true;
+freezeRecoveredClocks(ctx.store);
 ctx.store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; classifyGame(g); });
 // Fase 1 camadas: contratos versionados, migracao aditiva nao destrutiva.
 // Erros de contrato nao bloqueiam registo; ficam em contractReport p/ diagnostico.
@@ -213,6 +230,7 @@ async function idbRestoreIfNeeded(){
     if(!best)return;
     ctx.store=best;
     if(!Array.isArray(ctx.store.games))ctx.store.games=[];
+    freezeRecoveredClocks(ctx.store);
     ctx.store.games.forEach(g=>{classifyGame(g);});
     if(typeof HandballContracts!=="undefined")ctx.contractReport=HandballContracts.migrateStore(ctx.store);
     ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
@@ -260,5 +278,5 @@ function deleteEmptyGame(id){
   deleteGameWithTombstone(id);
   return true;
 }
-export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame });
-export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame };
+export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks });
+export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks };

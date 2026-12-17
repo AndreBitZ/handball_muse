@@ -299,3 +299,16 @@ oficial; mapas de remate, mapas temporais, replay por eventos, heatmap
 e replay posicional usam o mesmo SVG, com zona visível sobreposta no
 tracking. Linhas desenhadas com espessura mínima legível em ecrã pequeno;
 as posições e proporções são as oficiais.
+
+### Etapa 1 registo correcto (v8.4.0)
+
+Situacao manual explicita persiste ate mudanca do utilizador ou botao
+Automática; exclusoes so calculam situacao no modo automatico. Wizard
+7m+exclusao grava Igualdade, Igualdade, Superioridade; 7m directo usa
+a situacao corrente. Edicao geral de evento mantem id, pede confirmacao
+com antes/depois, guarda auditoria `edicoes`/`editadoEm`, recalcula
+marcador/agregados e merge prefere copia editada mais recente do mesmo
+id sem ressuscitar tombstones. Relogio grava batimento de 5 em 5 s e ao
+esconder/fechar; reabrir congela no batimento e fica em Retomar, sem
+contar tempo com app fechada/crash. Limite: ate 5 s podem perder-se num
+crash sem pagehide; refresh a meio do jogo pausa o relogio por desenho.

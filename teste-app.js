@@ -21,7 +21,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.3.0", d.body.textContent.includes("v8.3.0"));
+  check("rodapé v8.4.0", d.body.textContent.includes("v8.4.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -140,7 +140,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.3.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.4.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -413,6 +413,85 @@ try {
   check("configuração Drive guardada no aparelho", driveCfg.clientId.endsWith(".apps.googleusercontent.com") && driveCfg.apiKey.startsWith("AIza"));
   check("estado Drive pede escolher pasta", d.getElementById("driveStatus").textContent.includes("escolher a pasta"));
   check("grAdv guardado nos eventos", evs.every(e => e.grAdv === "18 Guarda Dois"));
+
+  // Etapa 1: 7x6 persistente, wizard 7m, 7m directo, edicao, relogio.
+  const dom5=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts:"dangerously",pretendToBeVisual:true,
+    beforeParse(window){
+      window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+      window.URL.createObjectURL=()=>"blob:x";window.HTMLElement.prototype.scrollIntoView=()=>{};
+      window.addEventListener("error",e=>errors.push(e.message));
+      window.localStorage.setItem("muse_andebol_v2",JSON.stringify({games:[mkGame("etapa1",{
+        rosters:{MinhaEquipa:[[11,"Jogadora Um"],[31,"Jogadora Dois"]],"Adversário":[[10,"Jogadora Tres"],[18,"Guarda Dois"]]},
+        events:[]})],current:"etapa1",activeGameId:"etapa1",atletas:{},equipas:[],fap:null,minhaEquipa:"Equipa A",deletedGames:{}}));
+    }});
+  const w5=dom5.window,d5=w5.document;
+  const c5=el=>el.dispatchEvent(new w5.MouseEvent("click",{bubbles:true}));
+  const b5=txt=>[...d5.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(txt));
+  const saved5=()=>JSON.parse(w5.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.id==="etapa1");
+  c5(b5("7x6"));
+  c5(b5("11")); c5(b5("Golo"));
+  c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="BA"));
+  c5(b5("Equipa A")); c5(b5("31")); c5(b5("Perda Bola"));
+  check("7x6 manual persiste em dois eventos seguidos",
+    saved5().events.length===2 && saved5().events.every(e=>e.situacao==="7x6") &&
+    saved5().situacaoManual===true && saved5().situacao==="7x6");
+  c5(b5("Automática"));
+  check("botão Automática devolve situação às exclusões",
+    saved5().situacaoManual===false && saved5().situacao==="Igualdade");
+  // Wizard: Igualdade, Igualdade, Superioridade.
+  c5(b5("Equipa A")); c5(d5.getElementById("seteGuiado")); c5(b5("11")); c5(d5.getElementById("seteGuiado"));
+  c5(b5("10")); c5(d5.getElementById("seteGuiado"));
+  c5(b5("31")); c5(b5("Golo"));
+  c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="7m"));
+  const wiz=saved5().events.slice(-3);
+  check("wizard 7m gera Igualdade Igualdade Superioridade na ordem",
+    wiz.map(e=>e.resultado).join("|")==="7m|Exclusão 2'|Golo" &&
+    wiz.map(e=>e.situacao).join("|")==="Igualdade|Igualdade|Superioridade" &&
+    wiz[2].tipo==="7m");
+  // 7m directo sem exclusao: nao forca Superioridade (automatica pos-exclusao
+  // pode ser Superioridade; forcar Igualdade manual e confirmar).
+  c5(b5("Igualdade")); c5(b5("Equipa A")); c5(b5("11")); c5(b5("Defesa"));
+  c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="7m"));
+  check("7m directo sem wizard usa situação corrente, não força Superioridade",
+    saved5().events.at(-1).tipo==="7m" && saved5().events.at(-1).situacao==="Igualdade");
+  // Edicao geral: primeiro golo BA passa a adversario, Defesa 9m Centro, 42:15.
+  const firstId=saved5().events[0].id;
+  c5([...d5.querySelectorAll("[data-edit-event]")].at(-1));
+  check("editor de evento abre com campos gerais", !!d5.getElementById("eventEditor"));
+  d5.getElementById("editEquipa").value="Adversário";
+  d5.getElementById("editEquipa").dispatchEvent(new w5.Event("change",{bubbles:true}));
+  d5.getElementById("editJogadora").value="10";
+  d5.getElementById("editResultado").value="Defesa";
+  d5.getElementById("editTipo").value="9m Centro";
+  d5.getElementById("editSituacao").value="Inferioridade";
+  d5.getElementById("editTempo").value="42:15";
+  c5(d5.getElementById("editSave"));
+  const edited=saved5().events.find(e=>e.id===firstId);
+  check("edição geral mantém id, audita e recalcula parte",
+    !!edited && edited.equipa==="Adversário" && edited.numero===10 &&
+    edited.resultado==="Defesa" && edited.tipo==="9m" && edited.zona==="Centro" &&
+    edited.situacao==="Inferioridade" && edited.t===2535 && edited.parte===2 &&
+    !!edited.editadoEm && edited.edicoes.length===1 && edited.edicoes[0].antes.resultado==="Golo");
+  check("marcador recalcula após edição", d5.getElementById("scoreLus").textContent==="1");
+  // Relogio: reabrir com clockStart antigo congela no batimento, em pausa.
+  const dom6=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts:"dangerously",pretendToBeVisual:true,
+    beforeParse(window){
+      window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+      window.URL.createObjectURL=()=>"blob:x";window.HTMLElement.prototype.scrollIntoView=()=>{};
+      window.addEventListener("error",e=>errors.push(e.message));
+      const start=Date.now()-3600000;
+      window.localStorage.setItem("muse_andebol_v2",JSON.stringify({games:[mkGame("relogio",{
+        rosters:{MinhaEquipa:[[11,"Jogadora Um"]],"Adversário":[[10,"Jogadora Tres"]]},
+        clockStart:start,clockHeartbeatAt:start+600000,clockElapsed:120,part:1})],
+        current:"relogio",activeGameId:"relogio",atletas:{},equipas:[],fap:null,minhaEquipa:"Equipa A",deletedGames:{}}));
+    }});
+  const d6=dom6.window.document;
+  const saved6=JSON.parse(dom6.window.localStorage.getItem("muse_andebol_v2")).games[0];
+  check("reabrir congela relógio no batimento e fica Retomar",
+    saved6.clockStart===null && Math.round(saved6.clockElapsed)===720 &&
+    d6.getElementById("clockBtn").textContent==="Retomar");
 } catch (e) { fail.push("excepção: " + e.message); }
 setTimeout(()=>{
   try{

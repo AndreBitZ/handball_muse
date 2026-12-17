@@ -194,6 +194,67 @@ function renderIndividual(){
       tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
   } else $("individualDetail").innerHTML = "";
 }
+
+// Etapa 1: edicao geral de evento registado. Mesmo id (merge/tombstones
+// intactos), confirmacao com resumo e auditoria antes/depois no evento.
+const EDIT_SHOTS=["Ponta Esq","Ponta Centro","Ponta Dir","Penetração Esq","Penetração Centro","Penetração Dir",
+  "Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir",
+  "CA 1ª","CA 2ª","CA 3ª","7m","BA"];
+const escEdit=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function eventSummary(e){return `${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${e.numero??""} ${e.jogadora??""} · ${e.resultado}${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""} · ${e.situacao||""}`;}
+function openEventEditor(index){
+  const ev=ctx.game.events[index]; if(!ev)return;
+  ctx.editingEventIndex=index;
+  const rosterOpts=team=>ctx.game.rosters[team].map(pl=>
+    `<option value="${escEdit(pl[0])}" ${team===ev.equipa&&String(pl[0])===String(ev.numero)?"selected":""}>${escEdit(pl[0])} ${escEdit(pl[1])}</option>`).join("");
+  const shotVal=ev.tipo?(ev.zona?ev.tipo+" "+ev.zona:ev.tipo):"";
+  $("events").innerHTML=`<div class="card" id="eventEditor" style="border:2px solid var(--lus)">
+    <h3>Editar evento</h3><p class="hint">Antes: ${escEdit(eventSummary(ev))}${ev.editadoEm?" · já editado "+escEdit(ev.editadoEm.slice(0,16).replace("T"," ")):""}</p>
+    <label>Equipa <select id="editEquipa">
+      <option value="MinhaEquipa" ${ev.equipa==="MinhaEquipa"?"selected":""}>${escEdit(homeLabel())}</option>
+      <option value="Adversário" ${ev.equipa==="Adversário"?"selected":""}>${escEdit(oppLabel())}</option></select></label>
+    <label>Jogadora <select id="editJogadora">${rosterOpts(ev.equipa)}</select></label>
+    <label>Resultado <select id="editResultado">${RESULTS.map(r=>`<option ${r===ev.resultado?"selected":""}>${r}</option>`).join("")}</select></label>
+    <label>Tipo / zona <select id="editTipo"><option value="">Sem remate</option>
+      ${EDIT_SHOTS.map(z=>`<option ${z===shotVal?"selected":""}>${z}</option>`).join("")}</select></label>
+    <label>Situação <select id="editSituacao">${SITUACOES.map(x=>`<option ${x===ev.situacao?"selected":""}>${x}</option>`).join("")}</select></label>
+    <label>Tempo total mm:ss <input id="editTempo" value="${fmtClock(ev.t)}" inputmode="numeric" style="width:90px"></label>
+    <p class="hint">A parte deriva do tempo total: antes de 30:00 é 1.ª parte, depois é 2.ª. Marcador e agregados recalculam ao gravar.</p>
+    <p class="row"><button class="primary" id="editSave" style="flex:1;padding:14px">Gravar edição</button>
+    <button id="editCancel" style="flex:1;padding:14px">Cancelar</button></p></div>`;
+  $("editEquipa").onchange=()=>{$("editJogadora").innerHTML=rosterOpts($("editEquipa").value);};
+  $("editCancel").onclick=()=>{ctx.editingEventIndex=null;renderEvents();};
+  $("editSave").onclick=()=>{
+    const equipa=$("editEquipa").value;
+    const pl=ctx.game.rosters[equipa].find(x=>String(x[0])===$("editJogadora").value);
+    const resultado=$("editResultado").value;
+    const shot=$("editTipo").value;
+    const situacao=$("editSituacao").value;
+    const tm=String($("editTempo").value).trim().match(/^(\d{1,2}):([0-5]\d)$/);
+    if(!tm){alert("Tempo inválido. Usa mm:ss, por exemplo 42:15.");return;}
+    const t=(+tm[1])*60+(+tm[2]);
+    if(t>3599){alert("Tempo fora do jogo (máximo 59:59).");return;}
+    if(SHOT_RESULTS.includes(resultado)&&!shot){alert("Resultado de remate precisa de tipo/zona.");return;}
+    if(resultado!=="Time-out"&&!pl){alert("Escolhe a jogadora no plantel dessa equipa.");return;}
+    let tipo=null,zona=null;
+    if(SHOT_RESULTS.includes(resultado)&&shot){
+      const m=shot.match(/^(Ponta|Penetração|Pivot|6m|9m) (Esq|Centro|Dir)$/);
+      if(m){tipo=m[1];zona=m[2];}else tipo=shot;
+    }
+    const depois={equipa,numero:pl?pl[0]:null,jogadora:pl?semAcentos(pl[1]):null,
+      cipa:pl&&pl[2]?String(pl[2]):null,resultado,tipo,zona,situacao,t,parte:t<1800?1:2};
+    const antes={equipa:ev.equipa,numero:ev.numero,jogadora:ev.jogadora,cipa:ev.cipa||null,
+      resultado:ev.resultado,tipo:ev.tipo||null,zona:ev.zona||null,situacao:ev.situacao,t:ev.t,parte:ev.parte||(ev.t<1800?1:2)};
+    if(!confirm("Gravar edição?\n\nAntes: "+eventSummary(ev)+"\nDepois: "+eventSummary(Object.assign({},ev,depois))))return;
+    Object.assign(ev,depois);
+    if(!SHOT_RESULTS.includes(resultado))ev.zonaBaliza=null;
+    ev.editadoEm=new Date().toISOString();
+    ev.edicoes=[...(ev.edicoes||[]),{em:ev.editadoEm,antes,depois}].slice(-10);
+    ctx.game.events.sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t);
+    ctx.editingEventIndex=null; save(); render();
+  };
+  $("eventEditor").scrollIntoView({behavior:"smooth",block:"center"});
+}
 function renderEvents(){
   const broken = ctx.game.events.map((e,i)=>({e,i})).filter(({e})=>!RESULTS.includes(e.resultado));
   const fixHtml = broken.length ?
@@ -211,6 +272,7 @@ function renderEvents(){
     (e.resultado==="Golo" ?
       ["CA 1ª","CA 2ª","CA 3ª","7m","BA"].filter(t=>t!==e.tipo).map(t =>
         `<button class="chip" data-edittipo="${i}" data-t="${t}">é ${t}</button>`).join("") : "") +
+    `<button class="chip" data-edit-event="${i}">Editar</button>` +
     `<button class="del" data-i="${i}">✕</button></div>`).join("");
   const fixAll = $("fixAllGoals");
   if(fixAll) fixAll.onclick = () => {
@@ -222,13 +284,12 @@ function renderEvents(){
     if(opt.startsWith("Golo ")){ ev.resultado="Golo"; ev.tipo=opt.slice(5); }
     else if(opt==="Defesa CA"){ ev.resultado="Defesa"; ev.tipo="CA 1ª"; }
     else { ev.resultado="Fora / Poste"; ev.tipo="CA 1ª"; }
-    if(ev.tipo==="7m") ev.situacao="Superioridade";
     save(); render(); });
   document.querySelectorAll("[data-edittipo]").forEach(b => b.onclick = () => {
     const ev = ctx.game.events[+b.dataset.edittipo];
     ev.tipo = b.dataset.t; ev.zona = null;
-    if(ev.tipo==="7m") ev.situacao="Superioridade";
     save(); render(); });
+  document.querySelectorAll("[data-edit-event]").forEach(b => b.onclick = () => openEventEditor(+b.dataset.editEvent));
   document.querySelectorAll(".del").forEach(b => b.onclick = () => {
     if(confirm("Apagar este evento?")){ const ev=ctx.game.events.splice(+b.dataset.i,1)[0];
       if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])];
@@ -344,17 +405,18 @@ $("seteGuiado").onclick = () => {
 function wizardAdvance(){
   if(!ctx.game.player){ alert("Escolhe primeiro a jogadora."); return true; }
   if(ctx.wizard.step===1){
-    ctx.pendingResult="7m"; const t=ctx.game.team; addEvent(null,null);
+    ctx.pendingResult="7m"; const t=ctx.game.team; addEvent(null,null,{situacao:"Igualdade"});
     ctx.wizard={step:2, team:t};
     ctx.game.team = t==="MinhaEquipa" ? "Adversário" : "MinhaEquipa"; ctx.game.player=null; save(); render();
     $("wizardHint").innerHTML = '<span class="warn">Passo 2 de 3: escolhe a jogadora excluída e confirma.</span>';
     $("seteGuiado").textContent = "Confirmar jogadora excluída";
   } else if(ctx.wizard.step===2){
-    ctx.pendingResult="Exclusão 2'"; addEvent(null,null);
+    ctx.pendingResult="Exclusão 2'"; addEvent(null,null,{situacao:"Igualdade"});
     ctx.game.team = ctx.wizard.team; ctx.game.player=null; ctx.wizard={step:3, team:ctx.wizard.team}; save(); render();
     $("wizardHint").innerHTML = '<span class="warn">Passo 3 de 3: escolhe quem executa o 7m, depois Golo, Defesa ou Fora / Poste, e toca em 7m no mapa.</span>';
     $("seteGuiado").textContent = "7m + exclusão (guiado, 3 linhas)";
-    ctx.wizard=null;
+    // wizard step 3 fica activo: o remate 7m seguinte nasce Superioridade
+    // em finishShot; 7m directo sem wizard usa a situacao corrente.
   }
   return true;
 }
@@ -387,20 +449,21 @@ async function setWakeLock(on){
        else if(ctx.wakeLock){ await ctx.wakeLock.release(); ctx.wakeLock=null; } }catch(e){}
 }
 $("clockBtn").onclick = () => {
-  if(ctx.game.clockStart){ ctx.game.clockElapsed = partSec(); ctx.game.clockStart=null;
+  if(ctx.game.clockStart){ ctx.game.clockElapsed = partSec(); ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null;
     $("clockBtn").textContent="Retomar"; setWakeLock(false); }
-  else { ctx.game.clockStart = Date.now(); $("clockBtn").textContent="Pausar"; setWakeLock(true); }
+  else { ctx.game.clockStart = Date.now(); ctx.game.clockHeartbeatAt=ctx.game.clockStart; ctx.game.clockRecoveredPaused=false;
+    $("clockBtn").textContent="Pausar"; setWakeLock(true); }
   save(); };
 $("partBtn").onclick = () => {
-  if(ctx.game.part===1){ ctx.game.part=2; ctx.game.clockElapsed=0; ctx.game.clockStart=null; ctx.game.courtFlip=true;
+  if(ctx.game.part===1){ ctx.game.part=2; ctx.game.clockElapsed=0; ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null; ctx.game.courtFlip=true;
     $("clockBtn").textContent="Iniciar 2.ª parte"; $("partBtn").textContent="Fim do jogo"; setWakeLock(false); }
-  else { ctx.game.clockElapsed = partSec(); ctx.game.clockStart=null;
+  else { ctx.game.clockElapsed = partSec(); ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null;
     $("clockBtn").textContent="Retomar"; setWakeLock(false); }
   save(); render(); };
 $("endBtn").onclick = () => {
   const L=teamStats("MinhaEquipa"), A=teamStats("Adversário");
   if(!confirm(`Terminar o jogo?\n\n${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}\n${ctx.game.events.length} eventos registados.\n\nAs outras abas desbloqueiam e o jogo abre em Jogos.`)) return;
-  ctx.game.clockElapsed = partSec(); ctx.game.clockStart = null; ctx.game.finished = true;
+  ctx.game.clockElapsed = partSec(); ctx.game.clockStart = null; ctx.game.clockHeartbeatAt=null; ctx.game.finished = true;
   ctx.store.activeGameId=null; ctx.selectedGameId=ctx.game.id;
   setWakeLock(false); save(); render(); setTab("jogos");
   alert(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`); };
@@ -460,5 +523,5 @@ $("saveRosters").onclick = () => {
   if(lus.length) ctx.game.rosters.MinhaEquipa = lus;
   if(adv.length) ctx.game.rosters["Adversário"] = adv;
   ctx.game.player = null; save(); render(); alert("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
-export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderIndex, playerStats, renderIndividual, renderEvents, renderTimeline, renderAlerts, renderDefSystems, renderIntervalo, render, wizardAdvance, setWakeLock });
-export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderIndex, playerStats, renderIndividual, renderEvents, renderTimeline, renderAlerts, renderDefSystems, renderIntervalo, render, wizardAdvance, setWakeLock };
+export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderIndex, playerStats, renderIndividual, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderDefSystems, renderIntervalo, render, wizardAdvance, setWakeLock });
+export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderIndex, playerStats, renderIndividual, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderDefSystems, renderIntervalo, render, wizardAdvance, setWakeLock };

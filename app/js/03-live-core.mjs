@@ -62,7 +62,7 @@ function addEvent(tipo, zona, extra){
     resultado:ctx.pendingResult, tipo:tipo||null, zona:zona||null,
     zonaBaliza:(extra&&extra.zonaBaliza)||null,
     jogada:(ctx.store.playEnabled&&ctx.game.currentPlay)?ctx.game.currentPlay:null,
-    situacao:(tipo==="7m" ? "Superioridade" : ctx.game.situacao), gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
+    situacao:(extra&&extra.situacao)||ctx.game.situacao, gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
     sistemaDefensivo: ctx.game.team==="MinhaEquipa" ? ctx.game.defAdv : ctx.game.defLus,
     campoVirado: !!ctx.game.courtFlip, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
   const wasTimeout = ctx.pendingResult==="Time-out";
@@ -70,7 +70,11 @@ function addEvent(tipo, zona, extra){
   // A posse muda quase sempre nestes eventos: pré-seleccionar a outra equipa.
   if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado) && !ctx.wizard){
     ctx.game.team = ctx.game.team==="MinhaEquipa" ? "Adversário" : "MinhaEquipa"; ctx.game.player=null; }
-  ctx.pendingResult=null; ctx.game.situacaoManual=false; autoSituacao(); save(); flash(); render();
+  ctx.pendingResult=null;
+  // Etapa 1: situacao manual explicita (incl. 7x6) persiste ate o Andre
+  // mudar ou tocar Automática. Exclusoes so mandam no modo automatico.
+  if(ctx.wizard&&ctx.wizard.step===3&&tipo==="7m")ctx.wizard=null;
+  autoSituacao(); save(); flash(); render();
   const le=$("lastEvent");
   $("lastEventTxt").textContent = `${ev.equipa==="MinhaEquipa"?homeLabel():oppLabel()} nº${ev.numero??""} ${ev.jogadora??""} · ${ev.resultado}` +
     (ev.tipo ? " · "+ev.tipo+(ev.zona?" "+ev.zona:"") : "");

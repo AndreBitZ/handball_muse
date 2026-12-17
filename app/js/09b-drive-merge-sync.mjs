@@ -89,6 +89,12 @@ function mergeDriveDatabase(remote){
         counts.get(k)[e.cipa?"cipa":"semCipa"]++;
         if(!groups.has(k))groups.set(k,{max:0,items:[]});
         const grp=groups.get(k);
+        // Edicao geral: mesmo id, copia editada mais recente vence a antiga.
+        const sameIdx=e.id?grp.items.findIndex(x=>x.id===e.id):-1;
+        if(sameIdx>=0){
+          if(String(e.editadoEm||"")>String(grp.items[sameIdx].editadoEm||""))grp.items[sameIdx]=e;
+          return;
+        }
         // Cópia com CIPA e cópia antiga sem CIPA do mesmo evento contam uma vez.
         if(e.cipa&&!grp.items.some(x=>x.cipa))grp.items.unshift(e);
         else if(!e.cipa&&grp.items.some(x=>x.cipa))return;

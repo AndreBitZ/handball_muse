@@ -28,9 +28,13 @@ function renderPlayers(){
   document.querySelectorAll(".player").forEach(b => b.onclick = () => {
     ctx.game.player = ctx.game.rosters[ctx.game.team].find(p => p[0]==b.dataset.n); save(); renderPlayers(); });
   $("situacao").innerHTML = SITUACOES.map(s =>
-    `<button class="sit ${ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("");
-  document.querySelectorAll(".sit").forEach(b => b.onclick = () => {
+    `<button class="sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
+    `<button class="sit ${!ctx.game.situacaoManual?"sel":""}" data-s-auto="1" title="Situação calculada pelas exclusões activas">Automática</button>` +
+    (ctx.game.situacaoManual?`<span class="hint">manual: ${ctx.game.situacao} fica até mudares</span>`:`<span class="hint">automática: ${ctx.game.situacao}</span>`);
+  document.querySelectorAll("#situacao [data-s]").forEach(b => b.onclick = () => {
     ctx.game.situacao=b.dataset.s; ctx.game.situacaoManual=true; save(); renderPlayers(); });
+  document.querySelectorAll("#situacao [data-s-auto]").forEach(b => b.onclick = () => {
+    ctx.game.situacaoManual=false; autoSituacao(); save(); renderPlayers(); });
   $("grBtn").textContent = ctx.game.gr || "— escolher —";
   $("grAdvBtn").textContent = ctx.game.grAdv || "— escolher —";
   if(!ctx.game.onCourt)ctx.game.onCourt=[]; if(!ctx.game.minutesByCipa)ctx.game.minutesByCipa={};
@@ -72,20 +76,22 @@ function renderPlayPicker(){
 }
 const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
 function finishShot(tipo,zona){
+  const wizardShot = ctx.wizard&&ctx.wizard.step===3&&tipo==="7m";
+  const shotExtra = wizardShot?{situacao:"Superioridade"}:null;
   if(ctx.store.goalZoneEnabled && ["Golo","Defesa"].includes(ctx.pendingResult)){
-    ctx.pendingShot={tipo,zona};
+    ctx.pendingShot={tipo,zona,extra:shotExtra};
     $("goalZonePicker").innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>Zona da baliza (opcional)</b> — onde entrou / foi defendida. Podes saltar.</p>
       ${HandballCourt.goalSvg({}, {interactive:true})}
       <p class="hint">Baliza oficial de andebol: 3 m de largura por 2 m de altura, postes e trave de 8 cm às riscas vermelhas e brancas.</p>
       <p><button id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
     $("goalZonePicker").scrollIntoView({behavior:"smooth",block:"center"});
     $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>{
-      const pick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,{zonaBaliza:b.dataset.goalZone});};
+      const pick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,Object.assign({},ps.extra||{},{zonaBaliza:b.dataset.goalZone}));};
       b.onclick=pick; b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};});
-    $("goalZoneSkip").onclick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona);};
+    $("goalZoneSkip").onclick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,ps.extra||undefined);};
     return;
   }
-  addEvent(tipo,zona);
+  addEvent(tipo,zona,shotExtra||undefined);
 }
 function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
