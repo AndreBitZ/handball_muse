@@ -3,6 +3,7 @@
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, seasonOf, semAcentos, slugId, xgOf, escHtml } from "./01-utils-xg.mjs";
 import { HandballFase4 } from "./14-fase4-core.mjs";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -31,7 +32,10 @@ function teamCatalog(){
   const map=new Map();
   const add=(name,season,escalao,competition)=>{
     if(!name) return;
-    const key=[season||"",escalao||"",slugId(name)].join("|");
+    const existing=[...map.values()].find(t=>t.escalao===(escalao||"")&&
+      (!t.season||!season||t.season===season)&&HandballIdentity.sameTeamIdentity(t.name,name));
+    if(existing){if(!existing.season&&season)existing.season=season;return;}
+    const key=[season||"",escalao||"",HandballIdentity.teamIdentityKey(name)].join("|");
     if(!map.has(key)) map.set(key,{id:slugId(name),name,season:season||"",escalao:escalao||"",competition:competition||""});
   };
   (ctx.store.equipas||[]).forEach(t=>add(t.name,t.season,t.escalao,t.competition));
@@ -46,19 +50,31 @@ function teamCatalog(){
 function rosterForTeam(team,season,escalao){
   const byCipa=new Map();
   Object.values(ctx.store.atletas||{}).forEach(a=>{
-    const ins=(a.inscricoes||[]).filter(i=>i.equipa===team&&i.epoca===season&&i.escalao===escalao)
+    const ins=(a.inscricoes||[]).filter(i=>HandballIdentity.sameTeamIdentity(i.equipa,team)&&i.epoca===season&&i.escalao===escalao)
       .sort((x,y)=>String(y.data||"").localeCompare(String(x.data||"")))[0];
     if(ins) byCipa.set(a.cipa,[ins.numero,a.nomeCurto,a.cipa]);
   });
-  if(byCipa.size) return [...byCipa.values()].sort((a,b)=>a[0]-b[0]);
-  // Etapa 3: plantel FAP so do escalao exacto; nunca herdar pelo nome.
+  // Plantel criado/inscricoes complementado pelo FAP do mesmo escalao/epoca:
+  // CIPA primeiro, depois numero+nome; nunca duplicar nem exigir nome exacto.
+  // Etapa 3: plantel FAP so do escalao exacto; nunca herdar de outro escalao.
   const fapKey=fapEscalaoKey(escalao);
   const escFap=fapKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[fapKey]:null;
-  if(escFap){const t=(escFap.equipas||[]).find(x=>x.nome===team);
-    if(t&&(t.plantel||[]).length) return t.plantel.map(pl=>pl.cipa?[pl.numero,pl.nomeCurto||pl.nome,pl.cipa]:[pl.numero,pl.nomeCurto||pl.nome]).sort((a,b)=>a[0]-b[0]);}
+  if(escFap&&(!escFap.epoca||!season||escFap.epoca===season||escFap.season===season)){
+    const tm=HandballIdentity.matchTeamIdentity(team,escFap.equipas||[]);const t=tm.match;
+    if(t&&(t.plantel||[]).length){
+      const merged=[...byCipa.values()];
+      for(const pl of t.plantel){
+        const exists=merged.some(r=>(pl.cipa&&String(r[2]||"")===String(pl.cipa))||
+          (Number(r[0])===Number(pl.numero)&&HandballIdentity.athleteNameKey(r[1])===HandballIdentity.athleteNameKey(pl.nomeCurto||pl.nome)));
+        if(!exists)merged.push(pl.cipa?[pl.numero,pl.nomeCurto||pl.nome,pl.cipa]:[pl.numero,pl.nomeCurto||pl.nome]);
+      }
+      return merged.sort((a,b)=>a[0]-b[0]);
+    }}
+  if(byCipa.size) return [...byCipa.values()].sort((a,b)=>a[0]-b[0]);
   const last=[...ctx.store.games].filter(g=>g.season===season&&g.escalao===escalao&&
-    (g.teamName===team||g.oppName===team)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-  if(last) return JSON.parse(JSON.stringify(last.teamName===team?last.rosters.MinhaEquipa:last.rosters["Adversário"]));
+    (HandballIdentity.sameTeamIdentity(g.teamName,team)||HandballIdentity.sameTeamIdentity(g.oppName,team)))
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  if(last) return JSON.parse(JSON.stringify(HandballIdentity.sameTeamIdentity(last.teamName,team)?last.rosters.MinhaEquipa:last.rosters["Adversário"]));
   return [];
 }
 // Fase 4: agregados em cache derivada local (hash dos eventos invalida).
@@ -258,7 +274,8 @@ function renderCreateTab(){
     g.rosters["Adversário"]=rosterForTeam(away,season,esc);
     classifyGame(g);
     const prior=ctx.store.games.filter(x=>x.season===season&&x.escalao===esc&&x.finished&&!x.teste);
-    const agg=aggregateEvents(prior).teams[away];
+    const aggTeams=aggregateEvents(prior).teams;
+    const agg=Object.values(aggTeams).find(t=>HandballIdentity.sameTeamIdentity(t.name,away));
     g.preGameSnapshot=agg?`Resumo ${away} antes do jogo: ${agg.games} jogo(s), ${agg.goals} golos marcados, ${agg.conceded} sofridos, xG ${agg.xg.toFixed(2)}, ${agg.perdas+agg.roubos} perdas/roubos sofridos.`:
       `Sem jogos terminados de ${away} nesta época/escalão na base.`;
     ctx.store.games.push(g); ctx.store.current=g.id; ctx.store.activeGameId=g.id; ctx.game=g;

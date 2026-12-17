@@ -4,6 +4,7 @@ import { ctx, registerModule, callModule } from "./contexto.mjs";
 import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml } from "./01-utils-xg.mjs";
 import { HandballDecision } from "./16-etapa8-decisao.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -499,15 +500,44 @@ $("saveRosters").onclick = () => {
     const parts = l.split("|").map(x=>x.trim());
     const m = parts[0].match(/^(\d+)\s+(.+)$/); if(!m) return null;
     const numero=+m[1], nomeCurto=shortName(m[2]);
-    const old=(oldRoster||[]).find(p=>p[0]===numero);
-    const cipa=(parts[1]||(old&&old[2])||"").replace(/\D/g,"");
+    const old=(oldRoster||[]).find(p=>p[0]===numero&&
+      HandballIdentity.athleteNameKey(p[1])===HandballIdentity.athleteNameKey(nomeCurto));
+    let cipa=(parts[1]||(old&&old[2])||"").replace(/\D/g,"");
+    const season=$("season").value.trim()||seasonOf(ctx.game.date),escalao=$("escalao").value;
+    if(!cipa){
+      // Atleta criada sem CIPA: complementar por identidade, sem nome exacto
+      // de equipa. CIPA so entra com numero+nome unicos no mesmo escalao.
+      const inscHits=Object.values(ctx.store.atletas||{}).filter(a=>(a.inscricoes||[]).some(i=>
+        i.epoca===season&&i.escalao===escalao&&Number(i.numero)===numero&&
+        HandballIdentity.sameTeamIdentity(i.equipa,teamLabel)&&
+        HandballIdentity.athleteNameKey(a.nomeCurto)===HandballIdentity.athleteNameKey(nomeCurto)));
+      if(inscHits.length===1)cipa=inscHits[0].cipa;
+    }
+    if(!cipa&&ctx.store.fap&&ctx.store.fap.escaloes){
+      const key=escalao==="Sénior Feminino"?"senior":escalao==="Sub18 Feminino"?"sub18":null;
+      const esc=key&&ctx.store.fap.escaloes[key];
+      const tm=esc&&HandballIdentity.matchTeamIdentity(teamLabel,esc.equipas||[]);
+      const hit=tm&&tm.match&&HandballIdentity.matchAthleteIdentity(
+        {nome:nomeCurto,numero},tm.match.plantel||[]).match;
+      if(hit&&hit.cipa)cipa=String(hit.cipa);
+    }
+    if(!cipa){
+      const sug=HandballIdentity.zerozeroSuggestion(ctx.store.posicoesZerozero,null,escalao,
+        {nome:nomeCurto,numero,equipa:teamLabel});
+      if(sug&&sug.cipa)cipa=String(sug.cipa);
+    }
     const nomeCompleto=parts[2]||"";
     const dataNascimento=/^\d{4}-\d{2}-\d{2}$/.test(parts[3]||"")?parts[3]:"";
     if(cipa){
       const prev=ctx.store.atletas[cipa]||{};
+      const inscricoes=[...(prev.inscricoes||[])];
+      const ins={equipa:teamLabel,epoca:season,escalao,numero,jornada:$("jornada").value.trim().toUpperCase()};
+      if(!inscricoes.some(i=>i.epoca===season&&i.escalao===escalao&&Number(i.numero)===numero&&
+        HandballIdentity.sameTeamIdentity(i.equipa,teamLabel)))inscricoes.push(ins);
       ctx.store.atletas[cipa]=Object.assign({},prev,{cipa,
         nomeCompleto:nomeCompleto||prev.nomeCompleto||"",
-        nomeCurto, anoNascimento:(dataNascimento||"").slice(0,4)||prev.anoNascimento||"",
+        nomeCurto:prev.nomeCurto||nomeCurto,inscricoes,
+        anoNascimento:(dataNascimento||"").slice(0,4)||prev.anoNascimento||"",
         updatedAt:new Date().toISOString()});
     }
     return cipa ? [numero,nomeCurto,cipa] : [numero,nomeCurto];

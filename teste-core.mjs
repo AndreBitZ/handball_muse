@@ -12,7 +12,7 @@ import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.15.1",APP_VERSION==="v8.15.1");
+check("APP_VERSION v8.16.0",APP_VERSION==="v8.16.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -186,7 +186,7 @@ for(const dim of F4.TEMPORAL_DIMENSIONS){
 }
 check("fase4 bloco n visivel",F4.temporalMaps(g4,"bloco")[0].n===1);
 check("fase4 sistema confronta",F4.temporalMaps(g4,"sistema").some(m=>m.label.includes("6-0")&&m.MinhaEquipa.goals===1));
-// Subfiltros v8.15.1: uma fatia de cada vez, sem scroll por todas.
+// Subfiltros v8.16.0: uma fatia de cada vez, sem scroll por todas.
 const optsBloco=F4.temporalFilterOptions(F4.temporalMaps(g4,"bloco"),"bloco");
 check("subfiltro bloco Todos+12 blocos 0-5..55-60",
   optsBloco.length===13&&optsBloco[0].label==="Todos"&&optsBloco[1].label==="0-5'"&&
@@ -355,7 +355,7 @@ check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
   !src05.includes('?"sub18":"senior"')&&!src08.slice(src08.indexOf("function rosterForTeam")).includes("Object.values((ctx.store.fap")&&
   src08.includes("fapEscalaoKey(escalao)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
 check("etapa3 profundidade so plantel da equipa/escalao",
-  src04.includes("roster.filter(i=>(ctx.HandballZerozero")&&
+  src04.includes("roster.filter(i=>ctx.HandballZerozero.effectivePosition")&&
   !src04.includes("Object.values(ctx.store.atletas||{}).filter(a=>a.posicao===pos)"));
 console.log(`${n}/${n} testes core OK`);
 
@@ -536,4 +536,31 @@ check("posses visual confronto barras KPI sem tabela larga",
  possVisual.includes("Cobertura")&&!possVisual.includes("<table")&&possVisual.includes("Como ler posses e PACE"));
 check("posses visual xG decimal virgula e n",
  possVisual.includes("0,58")&&possVisual.includes("xG total 0,58")&&possVisual.includes("n=1"));
+console.log(`${n}/${n} testes core OK`);
+
+// Identidade robusta: nome exacto FAP nao obrigatorio.
+const HI=HandballZerozero;
+check("identidade equipas variantes Lusitano Monte Academico Felix Nunalves SPS",
+  HI.sameTeamIdentity("Lusitano","LUSITANO FC")&&HI.sameTeamIdentity("Monte","ACD MONTE")&&
+  HI.sameTeamIdentity("Academico","ACADÉMICO FC / Ribadouro")&&HI.sameTeamIdentity("S. Felix","CA S. FÉLIX MARINHA")&&
+  HI.sameTeamIdentity("Nunalves","SC NUN ALVARES")&&HI.sameTeamIdentity("SPS","AD ACADEMIA ANDEBOL SPS")&&
+  HI.sameTeamIdentity("Garrett","CJ A. GARRETT")&&!HI.sameTeamIdentity("Equipa A","Equipa B"));
+check("identidade equipa ambigua fica revisao",
+  HI.matchTeamIdentity("Monte",[{nome:"ACD Monte"},{nome:"Monte FC"}]).ambiguous&&
+  !HI.matchTeamIdentity("Monte",[{nome:"ACD Monte"},{nome:"Monte FC"}]).match);
+check("identidade atleta numero nome e ambiguo",
+  HI.matchAthleteIdentity({nome:"Maria Exemplo Silva",numero:11},
+    [{numero:11,nome:"Maria Silva",cipa:"555"}]).match.cipa==="555"&&
+  HI.matchAthleteIdentity({nome:"Maria Silva",numero:11},
+    [{numero:11,nome:"Maria Silva",cipa:"1"},{numero:11,nome:"Maria Silva",cipa:"2"}]).ambiguous);
+const zzCriada={actualizado:"2026-12-17",escaloes:{senior:{porCipa:{
+  "555":{cipa:"555",nome:"Maria Silva",numero:11,equipa:"LUSITANO FC",posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq"}}},sub18:{porCipa:{}}}};
+check("posicao atleta criada sem CIPA por equipa numero nome",
+  HI.positionLabel(null,zzCriada,null,"Sénior Feminino",{nome:"Maria Silva",numero:11,equipa:"Lusitano"})==="Ponta Esq (zerozero)");
+check("posicao manual vazia bloqueia sugestao e Sub16 nao herda",
+  HI.effectivePosition({cipa:"555",posicao:"",posicaoOrigem:"manual",posicaoEditadaEm:"2026-12-17"},zzCriada,"555","Sénior Feminino").posicao===""&&
+  HI.effectivePosition({cipa:"555"},zzCriada,"555","Sub16 Feminino").posicao==="");
+check("reconciliacao ID FPA vence nome variante",
+  HP.findFapGame({teamName:"Lusitano",oppName:"Monte",escalao:"Sénior Feminino",fpaGameId:42},
+    {escaloes:{senior:{jogos:[{id:42,casa:"LUSITANO FC",fora:"ACD MONTE"}]},sub18:{jogos:[]}}}).score>=140);
 console.log(`${n}/${n} testes core OK`);

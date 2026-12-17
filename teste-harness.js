@@ -24,7 +24,7 @@ function inlineModules() {
     "const HandballFase4=(()=>{\n"+strip(read("14-fase4-core.mjs"))+"\nreturn HandballFase4;})(); const ZONE_LABELS=HandballFase4.ZONE_LABELS;",
     "const HandballDecision=(()=>{\n"+strip(read("16-etapa8-decisao.mjs"))+"\nreturn HandballDecision;})();",
     "const HandballPriority=(()=>{\n"+strip(read("17-pacote-prioritario.mjs"))+"\nreturn HandballPriority;})();",
-    "const HandballZerozero=(()=>{\n"+strip(read("18-posicoes-zerozero.mjs"))+"\nreturn HandballZerozero;})();",
+    "const HandballZerozero=(()=>{\n"+strip(read("18-posicoes-zerozero.mjs"))+"\nreturn HandballZerozero;})(); const HandballIdentity=HandballZerozero;",
     "const HandballLocalStorage=(()=>{\n"+strip(read("02b-armazenamento-local.mjs"))+"\nreturn HandballLocalStorage;})();",
     wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),
     wrap("04-jogos-equipas-perfis.mjs"), wrap("05-relatorios-fap.mjs"),

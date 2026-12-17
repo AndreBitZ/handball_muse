@@ -146,3 +146,16 @@ por actualizações. `09-drive.mjs` mostra o estado e o aviso para
 actualizar/sincronizar todos os aparelhos sem misturar ligada/desligada.
 Espelho central mantido. Testes fragmentos 25/25, incluindo segunda sync
 sem alterações com 0 fragmentos.
+
+## v8.16.0 — identidade equipa/atleta e relatórios
+
+Nome exacto da federação não é obrigatório. `18-posicoes-zerozero.mjs`
+passa a ser também o núcleo de identidade: CIPA primeiro; depois
+época/escalão, equipa normalizada (acentos, maiúsculas, siglas e
+abreviaturas) e número+nome da atleta. Correspondência ambígua fica em
+revisão e não é inventada. Relatórios de jogo/adversário/scouting/
+semana/foco, plantéis, logos e histórico FAP usam a mesma identidade,
+mantendo Dados obtidos separados de Dados FAP. Posição manual manda;
+sem manual, posição FAP se existir, senão sugestão zerozero com origem
+visível, só preenchendo vazio. Atleta criada sem CIPA pode receber
+posição por equipa+número+nome únicos no mesmo escalão.

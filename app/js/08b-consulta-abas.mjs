@@ -1,7 +1,8 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs";
-import { escHtml, semAcentos } from "./01-utils-xg.mjs";
+import { escHtml, fapEscalaoKey, semAcentos } from "./01-utils-xg.mjs";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
@@ -129,14 +130,26 @@ function renderTeamsTab(){
       :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
     const f=filterValues("teams");
     const byTeam={};
+    const teamLabel=name=>Object.keys(byTeam).find(x=>HandballIdentity.sameTeamIdentity(x,name))||name;
+    const addRoster=(team,item)=>{
+      const label=teamLabel(team);byTeam[label]=byTeam[label]||[];
+      const exists=byTeam[label].some(i=>(item.a.cipa&&String(i.a.cipa)===String(item.a.cipa))||
+        (Number(i.numero)===Number(item.numero)&&HandballIdentity.athleteNameKey(i.a.nomeCurto)===HandballIdentity.athleteNameKey(item.a.nomeCurto)));
+      if(!exists)byTeam[label].push(item);
+    };
     Object.values(ctx.store.atletas||{}).forEach(a=>(a.inscricoes||[]).forEach(i=>{
-      if(i.epoca===f.season&&i.escalao===f.escalao){(byTeam[i.equipa]=byTeam[i.equipa]||[]).push({...i,a});}
+      if(i.epoca===f.season&&i.escalao===f.escalao)addRoster(i.equipa,{...i,a});
     }));
+    const fapKey=fapEscalaoKey(f.escalao);
+    const fapEsc=fapKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[fapKey]:null;
+    (fapEsc&&fapEsc.equipas||[]).forEach(t=>(t.plantel||[]).forEach(pl=>addRoster(t.nome,
+      {equipa:t.nome,epoca:f.season,escalao:f.escalao,numero:pl.numero,
+       a:(pl.cipa&&ctx.store.atletas[pl.cipa])||{cipa:pl.cipa||"",nomeCurto:pl.nomeCurto||pl.nome,posicao:pl.posicao||""}})));
     const cards=Object.entries(byTeam).sort().map(([team,list])=>`
       <div class="dashCard"><h3 class="nomeClicavel" data-action="perfil-equipa" data-team="${escHtml(team)}" data-season="${escHtml(f.season)}" data-escalao="${escHtml(f.escalao)}">${team} ›</h3>
       <div class="rosterGrid">${list.sort((x,y)=>x.numero-y.numero).map(i=>`
         <div class="rosterCard" data-action="perfil-jogadora" data-cipa="${escHtml(i.a.cipa)}" data-team="${escHtml(team)}" data-season="${escHtml(f.season)}" data-escalao="${escHtml(f.escalao)}">
-        ${fotoHtml(i.a.cipa,i.a.nomeCurto,false,f.escalao)}<b>${i.numero}</b><span>${escHtml(i.a.nomeCurto)}</span></div>`).join("")}
+        ${fotoHtml(i.a.cipa,i.a.nomeCurto,false,f.escalao)}<b>${i.numero}</b><span>${escHtml(i.a.nomeCurto)}</span><small>${escHtml(HandballIdentity.positionLabel(i.a,ctx.store.posicoesZerozero,i.a.cipa,f.escalao,{nome:i.a.nomeCurto,numero:i.numero,equipa:team}))}</small></div>`).join("")}
       </div></div>`).join("");
     if(cards)$("teamsAgg").innerHTML+=`<h3>Plantéis</h3><div class="teamCards">${cards}</div>`;
     $("teamsAgg").innerHTML+=fapEscalaoHtml(f.escalao)||fapHistoricoHtml("",f.escalao);
@@ -154,6 +167,7 @@ function renderPlayersTab(){
     const rows=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
       `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-team="${escHtml(p.team)}" data-season="${escHtml(filterValues('players').season)}" data-escalao="${escHtml(filterValues('players').escalao)}">${fotoHtml(p.cipa,p.name,false,filterValues('players').escalao)}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.games.size}</td><td>${p.goals}</td>
        <td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
+       <td>${escHtml(HandballIdentity.positionLabel(p.cipa&&ctx.store.atletas[p.cipa],ctx.store.posicoesZerozero,p.cipa,filterValues('players').escalao,{nome:p.name,numero:p.numero,equipa:p.team}))}</td>
        <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
        <td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.pts)}</td>
        <td>${p.events?((p.pts-100)/p.events*10).toFixed(1):"—"}</td></tr>`).join("");
@@ -172,7 +186,7 @@ function renderPlayersTab(){
       <select id="cmpB" style="flex:1;font-size:16px;padding:12px">${opts(plist[1]&&plist[1].cipa,plist[1]&&plist[1].team)}</select></div>
       <div id="cmpResult"></div>
       <p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
-      <div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th>
+      <div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th><th>Posição</th>
       <th>xG/rem.</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos/jogo</th><th>/10 ev.</th></tr>${rows}</table></div>
       ${grs?`<h3>Guarda-redes</h3><div class="tableWrap"><table><tr><th>GR</th><th>Defesas</th><th>Sofridos</th><th>Efic.</th><th>Pontos GR</th></tr>${grs}</table></div>`:""}`
       :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
@@ -182,11 +196,12 @@ function renderPlayersTab(){
   const cmpDraw=()=>{
     const A=agg0.players[$("cmpA")&&$("cmpA").value],B=agg0.players[$("cmpB")&&$("cmpB").value];
     if(!A||!B||!$("cmpResult"))return;
-    const pos=c=>{const a=ctx.store.atletas&&ctx.store.atletas[c];const ef=a&&ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(a,ctx.store.posicoesZerozero,c):null;return ef&&ef.posicao?ef.posicao+(ef.origem==="zerozero"?" (zerozero)":""):"posição por definir";};
+    const escCmp=filterValues("players").escalao;
+    const pos=pl=>HandballIdentity.positionLabel(pl.cipa&&ctx.store.atletas[pl.cipa],ctx.store.posicoesZerozero,pl.cipa,escCmp,{nome:pl.name,numero:pl.numero,equipa:pl.team});
     $("cmpResult").innerHTML=`<div class="row" style="align-items:center;margin:10px 0">
-      <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name)}<b>${escHtml(A.name)}</b><br><span class="hint">${pos(A.cipa)}</span><br>${ratingHtml(A.pts)}</div>
+      <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name,false,escCmp)}<b>${escHtml(A.name)}</b><br><span class="hint">${escHtml(pos(A))}</span><br>${ratingHtml(A.pts)}</div>
       <b>VS</b>
-      <div style="flex:1;text-align:center">${fotoHtml(B.cipa,B.name)}<b>${escHtml(B.name)}</b><br><span class="hint">${pos(B.cipa)}</span><br>${ratingHtml(B.pts)}</div></div>`
+      <div style="flex:1;text-align:center">${fotoHtml(B.cipa,B.name,false,escCmp)}<b>${escHtml(B.name)}</b><br><span class="hint">${escHtml(pos(B))}</span><br>${ratingHtml(B.pts)}</div></div>`
       +vsBarHtml("Golos",A.goals,B.goals)+vsBarHtml("Remates",A.shots,B.shots)
       +vsBarHtml("xG",Math.round(A.xg*100)/100,Math.round(B.xg*100)/100)
       +vsBarHtml("Perdas",A.perdas,B.perdas)+vsBarHtml("Faltas sofridas",A.faltas,B.faltas)
@@ -222,7 +237,7 @@ function renderTreinoTab(){
     :'<p class="hint">Sem jogos terminados registados. Sincroniza com a Drive ou regista um jogo.</p>'}
     <p class="row"><button id="treinoRelatoriosBtn" style="flex:1;padding:14px">Abrir Relatórios e scouting</button></p>
   </section><div id="trainingSessions"></div>`;
-  const fb=$("treinoFocoBtn"); if(fb)fb.onclick=()=>treinoVisual();
+  const fb=$("treinoFocoBtn"); if(fb)fb.onclick=()=>treinoVisual("");
   $("treinoRelatoriosBtn").onclick=()=>setTab("relatorios");
   if(typeof ctx.renderTrainingSessions==="function")renderTrainingSessions();
 }
@@ -232,7 +247,10 @@ function abrirRelatorios(gameId,teamName,escalao){
     if(gameId&&$("reportGame"))$("reportGame").value=gameId;
     if(escalao&&$("reportEscalao")){$("reportEscalao").value=escalao;
       $("reportEscalao").dispatchEvent(new Event("change",{bubbles:true}));}
-    if(teamName&&$("reportTeam"))$("reportTeam").value=teamName; };
+    if(teamName&&$("reportTeam")){
+      const opt=[...$("reportTeam").options].find(o=>HandballIdentity.sameTeamIdentity(o.value,teamName));
+      if(opt)$("reportTeam").value=opt.value;
+    } };
   const pending=ensureLazy(["relatorios"]);
   if(pending)pending.then(apply); else apply();
 }

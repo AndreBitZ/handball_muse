@@ -3,6 +3,7 @@
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
 import { semAcentos, xgOf } from "./01-utils-xg.mjs";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -33,10 +34,7 @@ export function normalizeDashboardTiles(value) {
   return out.length ? out : [...DEFAULT_DASHBOARD_TILES];
 }
 
-function teamMatches(a, b) {
-  const x = norm(a), y = norm(b);
-  return !!x && !!y && (x === y || x.includes(y) || y.includes(x));
-}
+function teamMatches(a, b) { return HandballIdentity.sameTeamIdentity(a,b); }
 export function findFapGame(game, fap) {
   if (!game || !fap || !fap.escaloes) return null;
   const key = game.escalao === "Sénior Feminino" ? "senior" :
@@ -48,16 +46,18 @@ export function findFapGame(game, fap) {
   jogos.forEach(j => {
     const direct = teamMatches(game.teamName, j.casa) && teamMatches(game.oppName, j.fora);
     const swapped = teamMatches(game.teamName, j.fora) && teamMatches(game.oppName, j.casa);
-    if (!direct && !swapped) return;
-    let score = 40;
-    if (ids.includes(String(j.id)) || ids.includes(String(j.jogoNum))) score += 100;
+    const idHit=ids.includes(String(j.id)) || ids.includes(String(j.jogoNum));
+    if (!direct && !swapped && !idHit) return;
+    let score = direct||swapped ? 40 : 0;
+    if (idHit) score += 100;
     if (game.jornada && j.jornada === game.jornada) score += 30;
     if (game.date && j.data === game.date) score += 30;
-    if (!best || score > best.score)
-      best = { game: j, orientation: direct ? "casa" : "fora", score,
-        reason: score >= 140 ? "ID FPA e equipas" : score >= 100 ? "jornada, data e equipas" : "equipas" };
+    const cand={ game: j, orientation: swapped&&!direct ? "fora" : "casa", score,
+        reason: score >= 140 ? "ID FPA e equipas" : idHit ? "ID FPA (nomes variantes/divergentes)" : score >= 100 ? "jornada, data e equipas" : "equipas" };
+    if (!best || score > best.score) best=cand;
+    else if(score===best.score && String(best.game.id)!==String(j.id)) best={...best,ambiguous:true,candidates:[best.game,j]};
   });
-  return best;
+  return best&&best.ambiguous?{...best,matched:false,reason:"Correspondência FAP ambígua: revisão, sem escolher por inventar."}:best;
 }
 
 function appCounts(events, equipa) {
@@ -102,7 +102,7 @@ function playerKeyOfficial(p) {
 
 export function reconcileGame(game, fap) {
   const found = findFapGame(game, fap);
-  if (!found) return { matched: false, reason: "Sem jogo FAP correspondente neste escalao na base sincronizada.",
+  if (!found || found.ambiguous) return { matched: false, ambiguous:!!(found&&found.ambiguous), reason: found&&found.reason||"Sem jogo FAP correspondente neste escalao na base sincronizada.",
     differences: [], proposals: [], teams: [], players: [] };
   const fg = found.game;
   const sides = [
@@ -141,7 +141,7 @@ export function reconcileGame(game, fap) {
       if (!byKey.has(key)) {
         const alt = [...byKey.entries()].find(([, v]) => v.official &&
           Number(v.official.numero) === Number(e.numero) &&
-          norm(v.official.nomeCurto || v.official.nome) === norm(e.jogadora));
+          HandballIdentity.athleteNameKey(v.official.nomeCurto || v.official.nome) === HandballIdentity.athleteNameKey(e.jogadora));
         if (alt) key = alt[0];
       }
       if (!byKey.has(key)) byKey.set(key, { official: null, appEvents: [] });

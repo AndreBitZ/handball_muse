@@ -4,6 +4,7 @@ import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { SHOT_RESULTS, escHtml, fapEscalaoKey, isYouthEscalao, safeHttpUrl, semAcentos, xgOf } from "./01-utils-xg.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 import { HandballCourt } from "./01b-campo-oficial.mjs";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -114,8 +115,8 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       <p class="hint">${insc.map(i=>escHtml(i.equipa)+" · "+escHtml(i.escalao)+" · nº "+escHtml(i.numero)+" · "+escHtml(i.epoca)).join("<br>")}
       ${a.anoNascimento?"<br>Ano de nascimento: "+a.anoNascimento:""}</p>
       <label>Posição principal <select id="perfilPosicao" style="font-size:16px;padding:8px">
-      ${(()=>{const ef=ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(a,ctx.store.posicoesZerozero,cipa,escSel):{posicao:a.posicao||""};return ["","GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(x=>`<option ${ef.posicao===x?"selected":""}>${x}</option>`).join("");})()}
-      </select></label>${(()=>{const ef=ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(a,ctx.store.posicoesZerozero,cipa,escSel):null;return ef&&ef.origem==="zerozero"?'<p class="hint">Posição sugerida zerozero (fonte externa, não oficial): '+escHtml(ef.sugestao.posicaoZerozero||ef.posicao)+' · recolhida '+escHtml(String(ef.sugestao.recolhidoEm||ctx.store.posicoesZerozero.actualizado||"").slice(0,10))+'. Editar acima passa a manual e nunca é sobrescrito.</p>':ef&&ef.sugestao?'<p class="hint">Sugestão zerozero sem lado definido: '+escHtml(ef.sugestao.posicaoZerozero||"")+' (não preenche posição principal).</p>':"";})()}
+      ${(()=>{const ef=ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(a,ctx.store.posicoesZerozero,cipa,escSel,{nome:a.nomeCurto,numero:(insc.find(i=>i.escalao===escSel)||{}).numero,equipa:(insc.find(i=>i.escalao===escSel)||{}).equipa}):{posicao:a.posicao||""};return ["","GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(x=>`<option ${ef.posicao===x?"selected":""}>${x}</option>`).join("");})()}
+      </select></label>${(()=>{const ef=ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(a,ctx.store.posicoesZerozero,cipa,escSel,{nome:a.nomeCurto,numero:(insc.find(i=>i.escalao===escSel)||{}).numero,equipa:(insc.find(i=>i.escalao===escSel)||{}).equipa}):null;return ef&&ef.origem==="zerozero"?'<p class="hint">Posição sugerida zerozero (fonte externa, não oficial): '+escHtml(ef.sugestao.posicaoZerozero||ef.posicao)+' · recolhida '+escHtml(String(ef.sugestao.recolhidoEm||ctx.store.posicoesZerozero.actualizado||"").slice(0,10))+'. Editar acima passa a manual e nunca é sobrescrito.</p>':ef&&ef.sugestao?'<p class="hint">Sugestão zerozero sem lado definido: '+escHtml(ef.sugestao.posicaoZerozero||"")+' (não preenche posição principal).</p>':"";})()}
       <div style="margin-top:10px"><label>Objectivo golos época <input id="perfilObjGolos" type="number" min="0" value="${a.objectivoGolos||""}" style="width:80px;font-size:16px;padding:8px"></label>
       <label>Objectivo rating <input id="perfilObjRating" type="number" min="4" max="10" step="0.1" value="${a.objectivoRating||""}" style="width:80px;font-size:16px;padding:8px"></label></div></div>
       <button data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
@@ -184,11 +185,27 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
   $("perfilOverlay").hidden=false;
 }
 function abrirPerfilEquipa(teamName,season,escalao){
-  const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.season===season&&g.escalao===escalao&&(g.teamName===teamName||g.oppName===teamName));
-  const agg=aggregateEvents(games); const t=agg.teams[teamName];
-  const roster=Object.values(ctx.store.atletas||{}).flatMap(a=>(a.inscricoes||[]).map(i=>({...i,a})))
-    .filter(i=>i.equipa===teamName&&i.epoca===season&&i.escalao===escalao)
-    .sort((x,y)=>x.numero-y.numero);
+  const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.season===season&&g.escalao===escalao&&
+    (HandballIdentity.sameTeamIdentity(g.teamName,teamName)||HandballIdentity.sameTeamIdentity(g.oppName,teamName)));
+  const agg=aggregateEvents(games);
+  const tHits=Object.values(agg.teams).filter(x=>HandballIdentity.sameTeamIdentity(x.name,teamName));
+  const t=tHits.length?{...tHits[0],name:teamName}:null;
+  if(t)for(const x of tHits.slice(1))for(const [k,v] of Object.entries(x))if(typeof v==="number")t[k]=(t[k]||0)+v;
+  const rosterMap=new Map();
+  Object.values(ctx.store.atletas||{}).flatMap(a=>(a.inscricoes||[]).map(i=>({...i,a})))
+    .filter(i=>HandballIdentity.sameTeamIdentity(i.equipa,teamName)&&i.epoca===season&&i.escalao===escalao)
+    .forEach(i=>{if(!rosterMap.has(i.a.cipa))rosterMap.set(i.a.cipa,i);});
+  const fapKey2=fapEscalaoKey(escalao);
+  const fapEsc2=fapKey2&&fapData().escaloes?fapData().escaloes[fapKey2]:null;
+  const fapTeam2=fapEsc2&&HandballIdentity.matchTeamIdentity(teamName,fapEsc2.equipas||[]).match;
+  (fapTeam2&&fapTeam2.plantel||[]).forEach(pl=>{
+    const exists=[...rosterMap.values()].some(i=>(pl.cipa&&String(i.a.cipa)===String(pl.cipa))||
+      (Number(i.numero)===Number(pl.numero)&&HandballIdentity.athleteNameKey(i.a.nomeCurto)===HandballIdentity.athleteNameKey(pl.nomeCurto||pl.nome)));
+    if(!exists)rosterMap.set(pl.cipa||(pl.numero+"|"+pl.nome),
+      {equipa:fapTeam2.nome,epoca:season,escalao,numero:pl.numero,
+       a:(pl.cipa&&ctx.store.atletas[pl.cipa])||{cipa:pl.cipa||"",nomeCurto:pl.nomeCurto||pl.nome,posicao:pl.posicao||""}});
+  });
+  const roster=[...rosterMap.values()].sort((x,y)=>x.numero-y.numero);
   const logoUrl=logoEquipaUrl(teamName,escalao); const logo=safeHttpUrl(logoUrl)?`<img class="perfilLogo" src="${escHtml(safeHttpUrl(logoUrl))}" alt="" referrerpolicy="no-referrer" data-img-fallback>`:"";
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
     <div class="perfilTopo">${logo}<div style="flex:1"><h2 style="margin:0">${teamName}</h2>
@@ -203,10 +220,11 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr></table></div>`:'<p class="hint">Sem jogos terminados registados.</p>'}
     <h3>Profundidade por posição — ${teamName} ${escalao}</h3>
     <p class="hint">${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
-      const n=roster.filter(i=>(ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao).posicao:i.a.posicao)===pos).length;
-      return pos+": "+n;}).join(" · ")}</p>
+      const n=roster.filter(i=>ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,
+        {nome:i.a.nomeCurto,numero:i.numero,equipa:teamName}).posicao===pos).length;
+      return pos+": "+n;}).join(" · ")} · Sem posição: ${roster.filter(i=>!ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,{nome:i.a.nomeCurto,numero:i.numero,equipa:teamName}).posicao).length}</p>
     <h3>Plantel</h3>
-    ${roster.map(i=>`<div class="gameRow"><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(i.a.cipa)}" data-team="${escHtml(teamName)}" data-season="${escHtml(season)}" data-escalao="${escHtml(escalao)}">${fotoHtml(i.a.cipa,i.a.nomeCurto,false,escalao)}<b>${i.numero}</b> ${escHtml(i.a.nomeCurto)}</span></div>`).join("")||'<p class="hint">Plantel por carregar na base.</p>'}
+    ${roster.map(i=>`<div class="gameRow"><span class="${i.a.cipa&&ctx.store.atletas[i.a.cipa]?"nomeClicavel":""}" ${i.a.cipa&&ctx.store.atletas[i.a.cipa]?`data-action="perfil-jogadora" data-cipa="${escHtml(i.a.cipa)}" data-team="${escHtml(teamName)}" data-season="${escHtml(season)}" data-escalao="${escHtml(escalao)}"`:""}>${fotoHtml(i.a.cipa,i.a.nomeCurto,false,escalao)}<b>${i.numero}</b> ${escHtml(i.a.nomeCurto)} · <span class="hint">${escHtml(ctx.HandballZerozero.positionLabel(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,{nome:i.a.nomeCurto,numero:i.numero,equipa:teamName}))}</span></span></div>`).join("")||'<p class="hint">Plantel por carregar na base.</p>'}
     <h3>Jogos</h3>
     ${games.sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(g=>`<div class="gameRow nomeClicavel" data-action="abrir-jogo" data-id="${escHtml(g.id)}"><span>${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</span><span class="hint">${g.events.length} eventos ›</span></div>`).join("")||'<p class="hint">Sem jogos.</p>'}
   </div>`;
@@ -231,7 +249,7 @@ function abrirJogo(id,backCipa){
     <td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
   const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>
     `<tr data-team="${escHtml(pl.team)}"><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(pl.cipa)}" data-escalao="${escHtml(g.escalao)}">${fotoHtml(pl.cipa,pl.name,false,g.escalao)}${escHtml(pl.team)} · ${pl.numero} ${escHtml(pl.name)}</span></td>
-     <td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)} (n=${pl.shots})</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("");
+     <td>${escHtml(ctx.HandballZerozero.positionLabel(pl.cipa&&ctx.store.atletas[pl.cipa],ctx.store.posicoesZerozero,pl.cipa,g.escalao,{nome:pl.name,numero:pl.numero,equipa:pl.team}))}</td><td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)} (n=${pl.shots})</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("");
   const timeline=[...g.events].map((e,i)=>({e,i})).sort((a,b)=>(a.e.parte||1)-(b.e.parte||1)||a.e.t-b.e.t).map(({e,i})=>
     `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${e.jogadora??""} · <b>${escHtml(e.resultado)}</b>${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${e.zonaBaliza?" · baliza "+escHtml(e.zonaBaliza):""}${e.jogada?" · jogada "+escHtml(e.jogada):""}${e.situacao?" · "+escHtml(e.situacao):""}${videoLinkHtml(g,e)}</span><button class="chip" data-finished-edit="${i}">Editar</button></div>`).join("");
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
@@ -314,7 +332,7 @@ function abrirJogo(id,backCipa){
       <button data-player-tab="${escHtml(g.teamName)}" style="flex:1;padding:12px">${escHtml(g.teamName)}</button>
       <button data-player-tab="${escHtml(g.oppName)}" style="flex:1;padding:12px">${escHtml(g.oppName)}</button>
     </div>
-    <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>${players}</table></div></section>
+    <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Posição</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>${players}</table></div></section>
     <section data-game-section="eventos" hidden>${videoSectionHtml(g)}${defensiveReviewHtml(g)}<h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}</section>
     <section data-game-section="fap" hidden>${reconciliationHtml(g)}${fapHistoricoHtml(g.teamName,g.escalao)}${fapHistoricoHtml(g.oppName,g.escalao)}</section>
   </div>`;

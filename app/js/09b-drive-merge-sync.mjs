@@ -3,6 +3,7 @@
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { slugId } from "./01-utils-xg.mjs";
 import { HandballFragments } from "./13-fragmentos-drive.mjs";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -50,11 +51,20 @@ function linkAthletesToRosters(){
     [["MinhaEquipa",g.teamName],["Adversário",g.oppName]].forEach(([key,team])=>{
       if(!g.rosters || !Array.isArray(g.rosters[key])) return;
       g.rosters[key]=g.rosters[key].map(p=>{
-        const numero=p[0];
-        const found=atletas.find(a=>(a.inscricoes||[]).some(i=>
-          i.epoca===g.season && i.escalao===g.escalao && i.equipa===team && i.numero===numero &&
-          (!g.jornada || i.jornada===g.jornada)));
-        return found ? [numero,found.nomeCurto,found.cipa] : p;
+        if(p[2])return p;
+        const numero=p[0],nome=p[1];
+        const hits=atletas.filter(a=>(a.inscricoes||[]).some(i=>
+          i.epoca===g.season && i.escalao===g.escalao &&
+          HandballIdentity.sameTeamIdentity(i.equipa,team) && Number(i.numero)===Number(numero)) &&
+          HandballIdentity.athleteNameKey(a.nomeCurto)===HandballIdentity.athleteNameKey(nome));
+        if(hits.length!==1)return p; // ambiguo: revisao, nao inventar
+        const found=hits[0];
+        (g.events||[]).forEach(e=>{
+          if(e.equipa===key&&!e.cipa&&Number(e.numero)===Number(numero)&&
+            HandballIdentity.athleteNameKey(e.jogadora)===HandballIdentity.athleteNameKey(nome))
+            e.cipa=found.cipa;
+        });
+        return [numero,found.nomeCurto,found.cipa];
       });
     });
   });

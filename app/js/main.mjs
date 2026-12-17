@@ -52,6 +52,7 @@ ctx.HandballCourt = HandballCourt;
 ctx.HandballDecision = HandballDecision;
 ctx.HandballPriority = HandballPriority;
 ctx.HandballZerozero = HandballZerozero;
+ctx.HandballIdentity = HandballZerozero;
 ctx.modules["17-pacote-prioritario.mjs"]=Object.freeze(["HandballPriority"]);
 ctx.modules["18-posicoes-zerozero.mjs"]=Object.freeze(["HandballZerozero"]);
 ctx.APP_VERSION = APP_VERSION;

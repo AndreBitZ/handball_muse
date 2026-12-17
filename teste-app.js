@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.15.1 JS", d.body.textContent.includes("v8.15.1 (JS)"));
+  check("rodapé v8.16.0 JS", d.body.textContent.includes("v8.16.0 (JS)"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -147,7 +147,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.15.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.16.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -663,12 +663,92 @@ try {
     !!afterDelete.deletedAtletas["123"] && !afterDelete.atletas["123"] &&
     afterDelete.games.flatMap(g=>g.events).every(e=>e.cipa!=="123"&&e.jogadora!=="Jogadora Um") &&
     afterDelete.games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo").length===goalsBeforeDelete);
+
+  // Relatorios/posicoes: nomes criados variantes, FAP oficial diferente.
+  const fapVar={actualizado:"2026-12-17",fonte:"portal FPA",equipas:{},atletas:{},escaloes:{
+    senior:{escalao:"Sénior Feminino",competicao:"Liga Senior",equipas:[
+      {nome:"LUSITANO FC",logoUrl:"https://exemplo.invalid/lus.png",plantel:[{numero:11,nomeCurto:"Maria Silva",cipa:"555",golosFAP:20}]},
+      {nome:"ACD MONTE",logoUrl:"https://exemplo.invalid/monte.png",plantel:[{numero:7,nomeCurto:"Ana Costa",cipa:"666",golosFAP:12}]}],
+      jogos:[{jornada:"J07",data:"2026-12-12",casa:"LUSITANO FC",fora:"ACD MONTE",golosCasa:22,golosFora:19}],
+      classificacao:[{posicao:1,equipa:"LUSITANO FC",pontos:21,jogos:7,golosMarcados:22,golosSofridos:19},
+                     {posicao:2,equipa:"ACD MONTE",pontos:19,jogos:7,golosMarcados:19,golosSofridos:22}]},
+    sub18:{escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[],jogos:[],classificacao:[]}}};
+  const zzVar={actualizado:"2026-12-17",escaloes:{senior:{porCipa:{
+    "555":{cipa:"555",nome:"Maria Silva",numero:11,equipa:"LUSITANO FC",posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq"},
+    "666":{cipa:"666",nome:"Ana Costa",numero:7,equipa:"ACD MONTE",posicaoZerozero:"Pivot",posicaoApp:"Pivot"}}},
+    sub18:{porCipa:{}}}};
+  const dom8=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts:"dangerously",pretendToBeVisual:true,
+    beforeParse(window){
+      window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+      window.URL.createObjectURL=()=>"blob:x";window.HTMLElement.prototype.scrollIntoView=()=>{};
+      window.addEventListener("error",e=>errors.push(e.message+" | "+(e.error&&e.error.stack||"")));
+      const gVar=mkGame("var1",{finished:true,date:"2026-12-12",teamName:"Lusitano",oppName:"Monte",
+        rosters:{MinhaEquipa:[[11,"Maria Silva"]],"Adversário":[[7,"Ana Costa"]]},
+        events:[
+          {id:"v1",t:60,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Maria Silva",resultado:"Golo",tipo:"Ponta",zona:"Esq",situacao:"Igualdade"},
+          {id:"v2",t:120,parte:1,equipa:"Adversário",numero:7,jogadora:"Ana Costa",resultado:"Golo",tipo:"Pivot",zona:"Centro",situacao:"Igualdade"}]});
+      window.localStorage.setItem("muse_andebol_v2",JSON.stringify({
+        games:[gVar],current:"var1",activeGameId:null,atletas:{},equipas:[],fap:fapVar,
+        posicoesZerozero:zzVar,minhaEquipa:"Lusitano",deletedGames:{}}));
+    }});
+  const w8=dom8.window,d8=w8.document,c8=el=>el.dispatchEvent(new w8.MouseEvent("click",{bubbles:true}));
+  check("plantel criado variante complementa FAP por numero nome CIPA",
+    w8.__ctx.rosterForTeam("Lusitano","2026-27","Sénior Feminino").some(p=>p[2]==="555")&&
+    w8.__ctx.rosterForTeam("Monte","2026-27","Sénior Feminino").some(p=>p[2]==="666")&&
+    w8.__ctx.logoEquipaUrl("Monte","Sénior Feminino").includes("monte.png"));
+  c8(d8.querySelector('[data-tab="equipas"]'));
+  check("equipas plantel criado mostra posicao zerozero",
+    d8.getElementById("panel-equipas").textContent.includes("Maria Silva")&&
+    d8.getElementById("panel-equipas").textContent.includes("Ponta Esq (zerozero)")&&
+    d8.getElementById("panel-equipas").textContent.includes("Pivot (zerozero)"));
+  c8(d8.querySelector('[data-tab="mais"]'));
+  c8(d8.querySelector('[data-mais-tab="relatorios"]'));
+  check("relatorios equipas variantes deduplicadas",
+    [...d8.getElementById("reportTeam").options].map(o=>o.value).sort().join("|")==="Lusitano|Monte");
+  d8.getElementById("reportTeam").value="Monte";
+  c8(d8.getElementById("reportTeamBtn"));
+  check("relatorio adversario texto FAP variante e posicao",
+    d8.getElementById("reportOut").value.includes("Ana Costa · Pivot (zerozero)")&&
+    d8.getElementById("reportOut").value.includes("ACD MONTE")&&
+    d8.getElementById("reportOut").value.includes("12 golos FAP"));
+  c8(d8.getElementById("reportTeamVisualBtn"));
+  check("relatorio adversario visual nao crasha e mostra posicao FAP",
+    d8.getElementById("perfilOverlay").textContent.includes("Ficha de adversário — Monte")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
+    d8.getElementById("perfilOverlay").textContent.includes("ACD MONTE"));
+  w8.__ctx.fecharPerfil();
+  c8(d8.getElementById("reportScoutBtn"));
+  check("scouting variante ameaca posicao e FAP oficial",
+    d8.getElementById("perfilOverlay").textContent.includes("Scouting pré-jogo — Monte")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
+    d8.getElementById("perfilOverlay").textContent.includes("12 golos FAP"));
+  w8.__ctx.fecharPerfil();
+  c8(d8.getElementById("reportGameBtn"));
+  check("relatorio jogo texto FAP duas equipas variantes",
+    d8.getElementById("reportOut").value.includes("LUSITANO FC")&&
+    d8.getElementById("reportOut").value.includes("ACD MONTE"));
+  c8(d8.getElementById("reportGameVisualBtn"));
+  check("relatorio jogo visual nao crasha posicoes e FAP duas equipas",
+    d8.getElementById("perfilOverlay").textContent.includes("Ponta Esq (zerozero)")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
+    d8.getElementById("perfilOverlay").textContent.includes("LUSITANO FC")&&
+    d8.getElementById("perfilOverlay").textContent.includes("ACD MONTE"));
+  w8.__ctx.fecharPerfil();
+  c8(d8.getElementById("reportWeekBtn"));
+  check("resumo semana lista jogo registado",
+    d8.getElementById("reportOut").value.includes("RESUMO DA SEMANA")&&
+    d8.getElementById("reportOut").value.includes("Lusitano 1-1 Monte"));
+  c8(d8.getElementById("reportTrainBtn"));
+  check("foco treino relatorio com FAP separado",
+    d8.getElementById("perfilOverlay").textContent.includes("Foco da semana de treino")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Dados FAP (oficial)"));
 } catch (e) { fail.push("excepção: " + e.message); }
 // Reabre um jogo com eventos: a pagina anterior foi substituida entretanto.
 try{ const gFim=w.__ctx.store.games.find(g=>g.events.length); if(gFim) w.__ctx.abrirJogo(gFim.id); }catch(e){}
 setTimeout(()=>{
   try{
-    // Subfiltros mapas temporais v8.15.1 (render assincrono fase 4).
+    // Subfiltros mapas temporais v8.16.0 (render assincrono fase 4).
     const chips=[...d.querySelectorAll("[data-temporal-value]")];
     check("subfiltros bloco Todos+12 chips com n",
       chips.length===13&&chips[0].textContent.includes("Todos")&&
@@ -698,7 +778,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.15.1")&&idx.includes("app.css?v=v8.15.1")&&
+      idx.includes("main.mjs?v=v8.16.0")&&idx.includes("app.css?v=v8.16.0")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     check("subfiltros shell imediato e fallback cache mista",
       ui.includes("fallbackOptions([], \"bloco\")")&&ui.includes("optionsFor(reading.temporal"));
