@@ -13,11 +13,17 @@ revisao previa. Este script e o gate dessa automacao:
 Uso:
   python3 scripts/recolher_fap.py [config.json] [saida.json]
       [--base base_central.json] [--report relatorio.json] [--cutoff AAAA-MM-DD]
+      [--sem-fotos]
 Config por defeito: scripts/fap_config.json (competicoes/escaloes, sem dados
 de equipas; a app publicada continua sem dados embebidos).
 Plantel = acumulado dos boletins de jogos realizados, nao plantel inscrito.
+Fotos: fotoUrl de cada atleta do plantel vem da pagina publica oficial
+portal.fpa.pt/associado/<CIPA>/ (imagem si.fpa.pt/blob/obj_anexo/FOTO_CIPA/...),
+uma vez por CIPA unico, ritmo respeitoso, sem login. Falha parcial de foto
+nunca apaga fotoUrl conhecida da recolha/base anterior nem bloqueia a
+recolha FAP; fica contada no relatorio (sem CIPA/URLs).
 """
-import urllib.request, json, re, time, unicodedata, os, sys, datetime
+import urllib.request, urllib.error, json, re, time, unicodedata, os, sys, datetime
 import html as htmllib, hashlib, tempfile, shutil, copy
 from collections import defaultdict
 
@@ -68,6 +74,81 @@ def atomic_write_json(path, data, backup=True):
         raise IOError(f'read-back nao bate checksum: {path}')
     return backup_path
 
+FOTO_RE = re.compile(r'https?://si\.fpa\.pt/blob/obj_anexo/FOTO_CIPA/[^\s"\'<>]+')
+
+def parse_foto_url(html):
+    """Foto oficial da pagina do associado; '' se a pagina nao expoe foto.
+    Nunca inventa URL: so aceita o padrao si.fpa.pt/blob/obj_anexo/FOTO_CIPA/."""
+    candidatos = []
+    for bruto in FOTO_RE.findall(html or ''):
+        url = htmllib.unescape(bruto).rstrip(').,;')
+        if url not in candidatos:
+            candidatos.append(url)
+    return candidatos[0] if candidatos else ''
+
+def fotos_anteriores(*fontes):
+    """Mapa CIPA->fotoUrl conhecido de recolhas/bases anteriores (preservar)."""
+    mapa = {}
+    for fonte in fontes:
+        if not isinstance(fonte, dict):
+            continue
+        fap = fonte.get('fap') if isinstance(fonte.get('fap'), dict) else fonte
+        for esc in ((fap or {}).get('escaloes') or {}).values():
+            for equipa in (esc or {}).get('equipas') or []:
+                for atleta in equipa.get('plantel') or []:
+                    if atleta.get('cipa') and atleta.get('fotoUrl'):
+                        mapa[str(atleta['cipa'])] = atleta['fotoUrl']
+    return mapa
+
+def recolher_fotos(cipas, fetch_html=get, sleep=time.sleep, anteriores=None, log=print):
+    """Uma pagina por CIPA unico. Devolve (mapa, stats sem CIPA/URLs).
+    429/403 = paragem imediata (nao insistir); restantes ficam com a foto
+    anterior conhecida ou '' e contam como nao tentadas."""
+    anteriores = anteriores or {}
+    mapa, stats = {}, {'pedidas': 0, 'comFoto': 0, 'semFoto': 0,
+                       'falhas': 0, 'preservadas': 0, 'naoTentadas': 0}
+    parar = False
+    for i, cipa in enumerate(cipas):
+        if parar:
+            mapa[cipa] = anteriores.get(cipa, '')
+            stats['naoTentadas'] += 1
+            if mapa[cipa]:
+                stats['preservadas'] += 1
+            continue
+        if i:
+            sleep(0.35)
+        stats['pedidas'] += 1
+        try:
+            url = parse_foto_url(fetch_html(f'https://portal.fpa.pt/associado/{cipa}/'))
+        except urllib.error.HTTPError as e:
+            stats['falhas'] += 1
+            mapa[cipa] = anteriores.get(cipa, '')
+            if mapa[cipa]:
+                stats['preservadas'] += 1
+            if e.code in (403, 429):
+                parar = True
+                log(f'fotos: HTTP {e.code}, paragem imediata sem insistir', flush=True)
+            continue
+        except Exception:
+            stats['falhas'] += 1
+            mapa[cipa] = anteriores.get(cipa, '')
+            if mapa[cipa]:
+                stats['preservadas'] += 1
+            continue
+        mapa[cipa] = url
+        if url:
+            stats['comFoto'] += 1
+        else:
+            stats['semFoto'] += 1
+    return mapa, stats
+
+def aplicar_fotos(out, mapa):
+    for esc in (out.get('escaloes') or {}).values():
+        for equipa in esc.get('equipas') or []:
+            for atleta in equipa.get('plantel') or []:
+                atleta['fotoUrl'] = mapa.get(str(atleta.get('cipa') or ''), '') or ''
+    return out
+
 def parse_boletim_html(html, expect_comp):
     comp_ok = expect_comp.split(' - ')[0] in html
     panes = {}
@@ -90,8 +171,10 @@ def parse_boletim_html(html, expect_comp):
         panes[key] = rows
     return comp_ok, panes
 
-def collect(escaloes, cutoff, fetch_json=getjson, fetch_html=get, sleep=time.sleep, log=print):
+def collect(escaloes, cutoff, fetch_json=getjson, fetch_html=get, sleep=time.sleep, log=print,
+            anteriores=None, recolher_fotos_flag=True, fetch_foto_html=None):
     out = {'fonte': 'FPA portal oficial (portal.fpa.pt / ws.fpa.pt)', 'actualizado': cutoff,
+           'actualizadoEm': datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z'),
            'plantelNota': PLANTEL_NOTA, 'escaloes': {}}
     falhas = []
     for esc, cfg in escaloes.items():
@@ -160,6 +243,29 @@ def collect(escaloes, cutoff, fetch_json=getjson, fetch_html=get, sleep=time.sle
             'equipas': eq_list, 'jogos': jogos, 'classificacao': classificacao}
         log(esc, 'equipas', len(eq_list), 'jogos', len(jogos),
             'atletas', sum(len(e['plantel']) for e in eq_list), flush=True)
+    # Fotos depois dos plantéis: CIPA unico uma vez (atleta em dois escaloes
+    # nao pede duas vezes). Falha de foto nao fecha o gate FAP nem apaga
+    # fotoUrl anterior; sem recolha (--sem-fotos) preserva as anteriores.
+    cipas, vistos = [], set()
+    for esc in out['escaloes'].values():
+        for equipa in esc.get('equipas') or []:
+            for atleta in equipa.get('plantel') or []:
+                cipa = str(atleta.get('cipa') or '')
+                if cipa and cipa not in vistos:
+                    vistos.add(cipa); cipas.append(cipa)
+    if recolher_fotos_flag and cipas:
+        mapa, stats = recolher_fotos(cipas, fetch_html=fetch_foto_html or fetch_html,
+                                     sleep=sleep, anteriores=anteriores or {}, log=log)
+    else:
+        mapa = {c: (anteriores or {}).get(c, '') for c in cipas}
+        stats = {'pedidas': 0, 'comFoto': sum(1 for c in cipas if mapa[c]),
+                 'semFoto': sum(1 for c in cipas if not mapa[c]),
+                 'falhas': 0, 'preservadas': sum(1 for c in cipas if mapa[c]),
+                 'naoTentadas': len(cipas)}
+    aplicar_fotos(out, mapa)
+    stats['cipaUnicos'] = len(cipas)
+    out['fotos'] = stats
+    log('fotos', stats, flush=True)
     out['validacao'] = validate(out, escaloes, falhas)
     return out
 
@@ -193,10 +299,13 @@ def validate(out, escaloes, falhas=None):
                 divergencias.append({'escalao': esc, 'jornada': j['jornada'], 'casa': j['casa'], 'fora': j['fora'],
                     'oficial': [j['golosCasa'], j['golosFora']], 'boletim': [sc, sf],
                     'nota': 'divergencia interna FPA guardada como esta, sem correccao inventada'})
+        plantel = [a for e in equipas for a in (e.get('plantel') or [])]
         contagens[esc] = {'equipas': len(equipas), 'jogos': len(jogos), 'boletins': len(jogos),
-            'atletas': sum(len(e.get('plantel') or []) for e in equipas),
+            'atletas': len(plantel),
             'classificacao': len(clas),
-            'logos': sum(1 for e in equipas if e.get('logoUrl'))}
+            'logos': sum(1 for e in equipas if e.get('logoUrl')),
+            'fotos': sum(1 for a in plantel if a.get('fotoUrl')),
+            'semFoto': sum(1 for a in plantel if not a.get('fotoUrl'))}
     return {'ok': not bloqueantes, 'bloqueantes': bloqueantes, 'falhasLeitura': falhas,
             'divergenciasBoletimResultado': divergencias, 'contagens': contagens,
             'plantelNota': PLANTEL_NOTA}
@@ -207,9 +316,22 @@ def merge_into_base(base, fap):
         raise ValueError('gate FAP fechado: recolha parcial nao entra na base')
     new = copy.deepcopy(base)
     old_fap = new.get('fap') or {}
-    new['fap'] = {**old_fap, 'fonte': fap.get('fonte'), 'actualizado': fap.get('actualizado'),
-                  'plantelNota': PLANTEL_NOTA, 'escaloes': fap.get('escaloes') or {},
-                  'validacao': fap.get('validacao'), 'checksum': checksum(fap.get('escaloes') or {})}
+    escaloes = copy.deepcopy(fap.get('escaloes') or {})
+    # Defesa final: fotoUrl conhecida nunca e apagada por recolha parcial.
+    anteriores = fotos_anteriores(old_fap)
+    for esc in escaloes.values():
+        for equipa in esc.get('equipas') or []:
+            for atleta in equipa.get('plantel') or []:
+                if not atleta.get('fotoUrl') and anteriores.get(str(atleta.get('cipa') or '')):
+                    atleta['fotoUrl'] = anteriores[str(atleta['cipa'])]
+    new['fap'] = {**old_fap, 'fonte': fap.get('fonte'),
+                  # Timestamp (nao so a data): recolha no mesmo dia tem de
+                  # ganhar a escolha FAP local/remoto da app sem regressao.
+                  'actualizado': fap.get('actualizadoEm') or fap.get('actualizado'),
+                  'dataRecolha': fap.get('actualizado'),
+                  'plantelNota': PLANTEL_NOTA, 'escaloes': escaloes,
+                  'fotos': fap.get('fotos'),
+                  'validacao': fap.get('validacao'), 'checksum': checksum(escaloes)}
     new['revision'] = int(new.get('revision') or 0) + 1
     new['updatedAt'] = datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z')
     payload = {k: v for k, v in new.items() if k != 'checksum'}
@@ -219,7 +341,8 @@ def merge_into_base(base, fap):
 def report_of(out, extra=None):
     v = out.get('validacao') or {}
     rep = {'actualizado': out.get('actualizado'), 'ok': bool(v.get('ok')),
-           'contagens': v.get('contagens') or {}, 'bloqueantes': v.get('bloqueantes') or [],
+           'contagens': v.get('contagens') or {}, 'fotos': out.get('fotos') or {},
+           'bloqueantes': v.get('bloqueantes') or [],
            'divergencias': v.get('divergenciasBoletimResultado') or [],
            'checksumEscaloes': checksum(out.get('escaloes') or {}),
            'plantelNota': PLANTEL_NOTA}
@@ -233,6 +356,8 @@ def main(argv=None):
     while i < len(argv):
         if argv[i] in ('--base', '--report', '--cutoff') and i + 1 < len(argv):
             opts[argv[i][2:]] = argv[i + 1]; i += 2
+        elif argv[i] == '--sem-fotos':
+            opts['sem_fotos'] = True; i += 1
         else:
             pos.append(argv[i]); i += 1
     here = os.path.dirname(os.path.abspath(__file__))
@@ -250,7 +375,16 @@ def main(argv=None):
                 if k not in cfg: raise ValueError(f'config {esc} sem {k}')
     except Exception as e:
         print(f'ERRO config FAP: {e}. Nada recolhido.'); return 2
-    out = collect(escaloes, cutoff)
+    anteriores = {}
+    for caminho in (output_path, opts.get('base')):
+        if caminho and os.path.exists(caminho):
+            try:
+                with open(caminho, encoding='utf-8') as f:
+                    anteriores.update(fotos_anteriores(json.load(f)))
+            except Exception:
+                pass  # anterior ilegivel nao bloqueia; gate decide o resto
+    out = collect(escaloes, cutoff, anteriores=anteriores,
+                  recolher_fotos_flag=not opts.get('sem_fotos'))
     rep = report_of(out)
     if not rep['ok']:
         print('GATE FAP FECHADO: recolha parcial/formato. Nada escrito por cima do anterior.')

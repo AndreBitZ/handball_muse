@@ -42,9 +42,12 @@ def fetch_json_ok(path):
 out = rf.collect(CFG, '2026-12-17', fetch_json=fetch_json_ok,
                  fetch_html=lambda url: boletim_html(), sleep=lambda s: None, log=lambda *a, **k: None)
 check('recolha completa ok', out['validacao']['ok'] is True)
-check('contagens equipas/jogos/atletas/logos',
+check('contagens equipas/jogos/atletas/logos/fotos',
       out['validacao']['contagens']['senior'] == {'equipas': 2, 'jogos': 1, 'boletins': 1,
-                                                  'atletas': 6, 'classificacao': 2, 'logos': 2})
+                                                  'atletas': 6, 'classificacao': 2, 'logos': 2,
+                                                  'fotos': 0, 'semFoto': 6})
+check('fotoUrl presente mesmo sem foto', all(
+    'fotoUrl' in a for e in out['escaloes']['senior']['equipas'] for a in e['plantel']))
 check('plantel rotulado acumulado',
       out['escaloes']['senior']['equipas'][0]['plantelTipo'] == 'acumulado_boletins'
       and 'acumulado' in out['plantelNota'])
@@ -104,5 +107,41 @@ cfg_repo = json.load(open(os.path.join(os.path.dirname(os.path.abspath(__file__)
 check('config repo PO10/PO12 Zona 2',
       cfg_repo['senior']['prova'] == 10025 and cfg_repo['senior']['fase'] == 28409
       and cfg_repo['sub18']['prova'] == 10026 and cfg_repo['sub18']['fase'] == 28125)
+
+# 7. Fotos FPA: extraccao estrita, CIPA unico, falha parcial preserva
+FOTO = 'https://si.fpa.pt/blob/obj_anexo/FOTO_CIPA/123_456.PNG'
+check('parse foto oficial', rf.parse_foto_url(f'<img src="{FOTO}">') == FOTO)
+check('parse sem foto nao inventa', rf.parse_foto_url('<img src="https://x/background-player.png">') == '')
+def fetch_foto(url):
+    if url.endswith('/100/'):
+        return f'<img src="{FOTO}">'
+    if url.endswith('/101/'):
+        raise OSError('falha parcial')
+    return 'sem foto'
+out_fotos = rf.collect(CFG, '2026-12-17', fetch_json=fetch_json_ok,
+                       fetch_html=lambda url: boletim_html(), fetch_foto_html=fetch_foto,
+                       anteriores={'101': 'https://si.fpa.pt/blob/obj_anexo/FOTO_CIPA/antiga.PNG'},
+                       sleep=lambda s: None, log=lambda *a, **k: None)
+plantel_fotos = {a['cipa']: a['fotoUrl'] for e in out_fotos['escaloes']['senior']['equipas']
+                 for a in e['plantel']}
+check('foto recolhida + anterior preservada em falha + sem foto vazia',
+      plantel_fotos['100'] == FOTO and plantel_fotos['101'].endswith('antiga.PNG')
+      and plantel_fotos['102'] == '' and out_fotos['validacao']['ok'] is True)
+check('stats fotos sem CIPA/URLs',
+      out_fotos['fotos']['cipaUnicos'] == 6 and out_fotos['fotos']['falhas'] == 1
+      and out_fotos['fotos']['preservadas'] == 1)
+import urllib.error
+def fetch_429(url):
+    raise urllib.error.HTTPError(url, 429, 'rate', None, None)
+mapa429, stats429 = rf.recolher_fotos(['1', '2', '3'], fetch_html=fetch_429,
+                                      sleep=lambda s: None, log=lambda *a, **k: None)
+check('429 para sem insistir', stats429['pedidas'] == 1 and stats429['naoTentadas'] == 2)
+# merge nao apaga foto conhecida mesmo se recolha vier sem ela
+base_foto = {'revision': 1, 'games': [], 'fap': {'escaloes': {'senior': {'equipas': [
+    {'nome': 'Equipa A', 'plantel': [{'cipa': '100', 'fotoUrl': FOTO}]}]}}}}
+merged_foto = rf.merge_into_base(base_foto, out)
+check('merge preserva fotoUrl anterior', any(
+    a.get('fotoUrl') == FOTO for e in merged_foto['fap']['escaloes']['senior']['equipas']
+    for a in e['plantel'] if a['cipa'] == '100'))
 
 print(f'{n}/{n} testes recolha FAP OK')
