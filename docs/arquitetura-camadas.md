@@ -333,3 +333,17 @@ tipo. xG agregado chama-se xG total com n de remates visível, sem
 diferença com sinal; Pivot Dir limitado de 0,950 (n=9, artefacto) a
 0,833 até ao refit Jan/Mar, documentado em `XG_MODEL` e definições.
 Cache de agregados mudou para v2 para não servir rating antigo.
+
+### Etapa 3 escalões sem fugas (v8.6.0)
+
+Plantel FAP, logo, KPIs/objectivos/forma/zonas do perfil, profundidade
+por posição, FAP, campeonatos e equipas nos datalists de criação,
+relatórios, scouting e comparação passam a ler só o escalão pedido.
+Nunca se herda pelo nome da equipa entre sénior, Sub18 ou outros
+escalões: `fapEscalaoKey` só mapeia Sénior Feminino e Sub18 Feminino
+(FAP recolhido); outro escalão devolve estado vazio honesto, sem cair
+para sénior em silêncio. Atleta com jogos em dois escalões mantém
+histórico separado e KPIs do escalão seleccionado no perfil, com
+botões para trocar. FAP da atleta é procurado por CIPA no plantel do
+escalão seleccionado, não pelo nome. Testes com o mesmo clube e a
+mesma atleta nos dois escalões e equipa só Sub18 contra sénior.

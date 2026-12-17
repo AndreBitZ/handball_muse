@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.5.0";
+export const APP_VERSION="v8.6.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -47,6 +47,13 @@ export const semAcentos = txt => (txt||"").normalize("NFD").replace(/[\u0300-\u0
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};
+// Etapa 3: escaloes sem fugas. FAP recolhido so existe para Senior/Sub18
+// Feminino; outro escalao devolve null (estado vazio honesto), nunca cai
+// para senior em silencio nem herda pelo nome da equipa.
+export const ESCALOES = ["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"];
+export const fapEscalaoKey = escalao =>
+  escalao==="Sénior Feminino" ? "senior" :
+  escalao==="Sub18 Feminino" ? "sub18" : null;
 export const slugId = txt => semAcentos(txt||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 
 // Posses ligadas vivem no modulo encapsulado 12-etapa4-posses.mjs.

@@ -1,7 +1,7 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { SHOT_RESULTS } from "./01-utils-xg.mjs";
+import { ESCALOES, SHOT_RESULTS, fapEscalaoKey } from "./01-utils-xg.mjs";
 import { HandballCourt } from "./01b-campo-oficial.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 const possessionHtml = HandballPossessions.html;
@@ -50,7 +50,7 @@ function relatorioTexto(tipo){
     return lines.join("\n");
   }
   const lines=["RESUMO DA SEMANA",""];
-  ["Sénior Feminino","Sub18 Feminino"].forEach(esc=>{
+  [...new Set(games.map(g=>g.escalao))].forEach(esc=>{
     const g=games.find(x=>x.escalao===esc);
     lines.push(esc+": "+(g?`${g.date} ${g.teamName} ${scoreOf(g).join("-")} ${g.oppName} (${g.events.length} eventos)`:"sem jogo registado"));
   });
@@ -58,7 +58,9 @@ function relatorioTexto(tipo){
 }
 function renderReportsTab(){
   const games=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  const teams=[...new Set(ctx.store.games.filter(g=>!g.teste).flatMap(g=>[g.teamName,g.oppName]))];
+  const teamsForEsc=esc=>[...new Set(ctx.store.games.filter(g=>!g.teste&&g.escalao===esc).flatMap(g=>[g.teamName,g.oppName])
+    .concat(((fapData().escaloes||{})[fapEscalaoKey(esc)]?.equipas||[]).map(t=>t.nome)))].sort();
+  const teams=teamsForEsc("Sénior Feminino");
   $("panel-relatorios").innerHTML=`<section class="card"><h2>Relatórios</h2>
     <p class="hint">Gerados a partir da base sincronizada. Sénior e Sub18 sempre separados.</p>
     <h3>Ficha de jogo</h3>
@@ -66,7 +68,7 @@ function renderReportsTab(){
     <button id="reportGameBtn" class="primary">Gerar ficha de jogo</button><button id="reportGameVisualBtn">Visual com fotos e logo</button></div>
     <h3>Ficha de adversário</h3>
     <div class="filters"><select id="reportTeam">${teams.map(t=>`<option ${t!==(ctx.store.minhaEquipa||"")?"selected":""}>${t}</option>`).join("")}</select>
-    <select id="reportEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option></select>
+    <select id="reportEscalao">${ESCALOES.map(x=>`<option>${x}</option>`).join("")}</select>
     <button id="reportTeamBtn" class="primary">Gerar ficha de adversário</button><button id="reportTeamVisualBtn">Visual com fotos e logo</button><button id="reportScoutBtn" class="primary">Scouting pré-jogo</button></div>
     <h3>Resumo da semana</h3>
     <button id="reportWeekBtn" class="primary" style="width:100%;padding:14px">Gerar resumo da semana</button>
@@ -76,6 +78,10 @@ function renderReportsTab(){
     <textarea id="reportOut" rows="16" readonly placeholder="O relatório aparece aqui, pronto a copiar ou descarregar."></textarea>
     <p class="row"><button id="reportCopyBtn">Copiar</button><button id="reportDownloadBtn">Descarregar .txt</button></p>
   </section>`;
+  $("reportEscalao").onchange=()=>{const esc=$("reportEscalao").value,cur=$("reportTeam").value;
+    const list=teamsForEsc(esc);
+    $("reportTeam").innerHTML=list.map(t=>`<option ${t===cur?"selected":""}>${t}</option>`).join("")||
+      '<option value="">Sem equipas neste escalão</option>';};
   const show=tipo=>{$("reportOut").value=relatorioTexto(tipo);};
   $("reportGameBtn").onclick=()=>show("jogo");
   $("reportTeamBtn").onclick=()=>show("adversario");
@@ -88,20 +94,22 @@ function renderReportsTab(){
   $("reportDownloadBtn").onclick=()=>download("relatorio_handball_muse.txt",$("reportOut").value,"text/plain");
 }
 function fapData(){return ctx.store.fap||{equipas:{},atletas:{},escaloes:{}};}
-function logoEquipaUrl(nome){
-  const esc=fapData().escaloes||{};
-  for(const k of Object.keys(esc)){const t=(esc[k].equipas||[]).find(x=>x.nome===nome||nome.includes(x.nome)||x.nome.includes(nome.replace(" FC","")));
-    if(t&&t.logoUrl)return t.logoUrl;}
-  return null;
+function logoEquipaUrl(nome,escalao){
+  // Etapa 3: logo so do escalao pedido; sem escalao ou outro escalao, sem logo.
+  const key=fapEscalaoKey(escalao); if(!nome||!key)return null;
+  const esc=(fapData().escaloes||{})[key]; if(!esc)return null;
+  const t=(esc.equipas||[]).find(x=>x.nome===nome);
+  return t&&t.logoUrl?t.logoUrl:null;
 }
-function logoMinhaEquipaHtml(){
+function logoMinhaEquipaHtml(escalao){
   const nome=ctx.store.minhaEquipa||"";
-  const url=nome?logoEquipaUrl(nome):null;
+  const url=nome?logoEquipaUrl(nome,escalao):null;
   return url?`<img class="perfilLogo" src="${url}" alt="${nome}" onerror="this.remove()">`:"";
 }
 function fapEscalaoHtml(escalao){
-  const esc=fapData().escaloes&&fapData().escaloes[escalao==="Sub18 Feminino"?"sub18":"senior"];
-  if(!esc)return "";
+  const key=fapEscalaoKey(escalao);
+  const esc=key&&fapData().escaloes&&fapData().escaloes[key];
+  if(!esc)return `<h3>Dados FAP (oficial) — ${escalao}</h3><p class="hint">Sem dados FAP recolhidos para ${escalao}. Não se usa FAP de outro escalão.</p>`;
   const teams=(esc.equipas||[]).map(t=>`<div class="dashCard"><h3>${t.logoUrl?`<img class="fotoMini" src="${t.logoUrl}" alt="">`:""}${t.nome}</h3>
     ${(t.plantel||[]).slice().sort((a,b)=>a.numero-b.numero).map(pl=>`<div class="gameRow"><span><b>${pl.numero}</b> ${pl.nomeCurto||pl.nome}</span><span>${pl.golosFAP!=null?pl.golosFAP+" golos FAP":""}</span></div>`).join("")}</div>`).join("");
   const jogos=(esc.jogos||[]).map(j=>`<div class="gameRow"><span>${j.jornada} · ${j.data||""} · ${j.casa} x ${j.fora}</span><b>${j.golosCasa}-${j.golosFora}</b></div>`).join("");
@@ -121,8 +129,9 @@ function fapHistoricoHtml(team,escalao){
     <p class="hint">Fonte: ${fapData().fonte}, actualizado ${fapData().actualizado}. Separado dos dados obtidos na app.</p>`;
 }
 function treinoVisual(){
-  const games=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  const g=games[0]; if(!g)return alert("Sem jogos terminados.");
+  const escSel=$("reportEscalao")?$("reportEscalao").value:"";
+  const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&(!escSel||g.escalao===escSel)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const g=games[0]; if(!g)return alert("Sem jogos terminados neste escalão.");
   const agg=aggregateEvents([g]);const A=Object.values(agg.teams).find(t=>t.name===g.teamName)||{};
   const B=Object.values(agg.teams).find(t=>t.name===g.oppName)||{};
   const focus=[];
@@ -132,7 +141,7 @@ function treinoVisual(){
   if((A.conceded||0)>25)focus.push(["Defesa","Sofreste "+A.conceded+". Treino: bloco central, ajuda ao pivot, transição defensiva."]);
   if(!focus.length)focus.push(["Manter nível","Último jogo controlado nos indicadores principais. Treino: ritmo, contra-ataque e finalização."]);
   $("perfilOverlay").innerHTML=`<div class="relVisual">
-    <div class="relTopo">${logoMinhaEquipaHtml()}
+    <div class="relTopo">${logoMinhaEquipaHtml(g.escalao)}
     <div style="flex:1"><h2 style="margin:0">Foco da semana de treino</h2>
     <p class="hint">A partir do último jogo: ${g.date} · ${g.teamName} ${scoreOf(g).join("–")} ${g.oppName} · ${g.escalao}</p></div></div>
     ${vsBarHtml("Golos",A.goals||0,B.goals||0)}${vsBarHtml("xG",A.xg||0,B.xg||0)}${vsBarHtml("Perdas",A.perdas||0,B.perdas||0)}
@@ -149,14 +158,15 @@ function scoutingVisual(){
   const totalGoals=threats.reduce((n,pl)=>n+pl.goals,0);
   const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
   const conceded=z=>games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo"&&e.equipa!=="MinhaEquipa"&&false).length;
-  const oppGoalsByZone=z=>games.flatMap(g=>g.events).filter(e=>{
+  const oppGoalsByZone=z=>games.flatMap(g=>g.events.map(e=>({g,e}))).filter(({g,e})=>{
     const isTeam=(g.teamName===team&&e.equipa==="MinhaEquipa")||(g.oppName===team&&e.equipa==="Adversário");
     return isTeam&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")));}).length;
-  const fapEsc=fapData().escaloes&&fapData().escaloes[esc==="Sub18 Feminino"?"sub18":"senior"];
-  const fapTeam=fapEsc&&(fapEsc.equipas||[]).find(x=>x.nome.toLowerCase().includes(team.toLowerCase().replace(" fc",""))||team.toLowerCase().includes(x.nome.toLowerCase()));
+  const fapKey=fapEscalaoKey(esc);
+  const fapEsc=fapKey&&fapData().escaloes&&fapData().escaloes[fapKey];
+  const fapTeam=fapEsc&&(fapEsc.equipas||[]).find(x=>x.nome===team);
   const fapThreats=fapTeam?(fapTeam.plantel||[]).slice().sort((a,b)=>(b.golosFAP||0)-(a.golosFAP||0)).slice(0,5):[];
   $("perfilOverlay").innerHTML=`<div class="relVisual">
-    <div class="relTopo">${logoMinhaEquipaHtml()}
+    <div class="relTopo">${logoMinhaEquipaHtml(esc)}
     <div style="flex:1"><h2 style="margin:0">Scouting pré-jogo — ${team}</h2><p class="hint">${esc} · dados obtidos: ${games.length} jogo(s) registado(s)</p></div></div>
     ${t?`<div class="kpiGrid">
       <div class="kpi" style="background:var(--lus)"><b>${t.games}</b><span>Jogos</span></div>
@@ -210,11 +220,12 @@ function relatorioVisual(tipo){
     +`<h3>Principais jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Golos</th><th>Jogos</th><th>Rem.</th><th>xG total (n rem.)</th></tr>
     ${Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.numero} ${pl.name}</td><td>${pl.goals}</td><td>${pl.games.size}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)} (n=${pl.shots})</td></tr>`).join("")}</table></div>`;
   }
+  const relEsc=tipo==="jogo"?(games.find(x=>x.id===$("reportGame").value)?.escalao||""):$("reportEscalao").value;
   $("perfilOverlay").innerHTML=`<div class="relVisual">
-    <div class="relTopo">${logoMinhaEquipaHtml()}
+    <div class="relTopo">${logoMinhaEquipaHtml(relEsc)}
     <div style="flex:1"><h2 style="margin:0">${titulo}</h2><p class="hint">${sub}</p></div></div>
     ${body}
-    ${tipo==="jogo"?fapHistoricoHtml(games.find(x=>x.id===$("reportGame").value)?.teamName||"",games.find(x=>x.id===$("reportGame").value)?.escalao||"Sénior Feminino"):fapHistoricoHtml($("reportTeam").value,$("reportEscalao").value)}
+    ${tipo==="jogo"?fapHistoricoHtml(games.find(x=>x.id===$("reportGame").value)?.teamName||"",games.find(x=>x.id===$("reportGame").value)?.escalao||""):fapHistoricoHtml($("reportTeam").value,$("reportEscalao").value)}
     <p class="hint">Gerado pela handball_muse a partir da base sincronizada · ${new Date().toLocaleString("pt-PT")}</p>
     <p class="row noPrint"><button class="primary" onclick="window.print()" style="flex:1;padding:14px">Imprimir / guardar PDF</button>
     <button onclick="fecharPerfil()" style="flex:1;padding:14px;font-weight:800">Fechar</button></p></div>`;

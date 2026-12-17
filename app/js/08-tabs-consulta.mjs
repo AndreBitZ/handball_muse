@@ -1,7 +1,7 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { APP_VERSION, COMPETITIONS, SHOT_RESULTS, seasonOf, semAcentos, slugId, xgOf } from "./01-utils-xg.mjs";
+import { APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, seasonOf, semAcentos, slugId, xgOf } from "./01-utils-xg.mjs";
 import { HandballFase4 } from "./14-fase4-core.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -49,10 +49,11 @@ function rosterForTeam(team,season,escalao){
     if(ins) byCipa.set(a.cipa,[ins.numero,a.nomeCurto,a.cipa]);
   });
   if(byCipa.size) return [...byCipa.values()].sort((a,b)=>a[0]-b[0]);
-  for(const esc of Object.values((ctx.store.fap&&ctx.store.fap.escaloes)||{})){
-    const t=(esc.equipas||[]).find(x=>x.nome===team);
-    if(t&&(t.plantel||[]).length) return t.plantel.map(pl=>pl.cipa?[pl.numero,pl.nomeCurto||pl.nome,pl.cipa]:[pl.numero,pl.nomeCurto||pl.nome]).sort((a,b)=>a[0]-b[0]);
-  }
+  // Etapa 3: plantel FAP so do escalao exacto; nunca herdar pelo nome.
+  const fapKey=fapEscalaoKey(escalao);
+  const escFap=fapKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[fapKey]:null;
+  if(escFap){const t=(escFap.equipas||[]).find(x=>x.nome===team);
+    if(t&&(t.plantel||[]).length) return t.plantel.map(pl=>pl.cipa?[pl.numero,pl.nomeCurto||pl.nome,pl.cipa]:[pl.numero,pl.nomeCurto||pl.nome]).sort((a,b)=>a[0]-b[0]);}
   const last=[...ctx.store.games].filter(g=>g.season===season&&g.escalao===escalao&&
     (g.teamName===team||g.oppName===team)).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
   if(last) return JSON.parse(JSON.stringify(last.teamName===team?last.rosters.MinhaEquipa:last.rosters["Adversário"]));
@@ -86,7 +87,7 @@ function filteredGames(prefix,finishedOnly){
 }
 function filterHtml(prefix){
   const seasons=[...new Set(ctx.store.games.map(g=>g.season).concat("2026-27"))].sort().reverse();
-  const escaloes=["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"];
+  const escaloes=ESCALOES;
   const defEsc=ctx.game&&ctx.game.escalao?ctx.game.escalao:"Sénior Feminino";
   const compsFor=esc=>[...new Set(ctx.store.games.filter(g=>g.escalao===esc).map(g=>g.competition)
     .concat(COMPETITIONS[esc]?[COMPETITIONS[esc]]:[]))];
@@ -161,7 +162,10 @@ function renderCreateTab(){
   const existingDriveCard=$("driveCard");
   if(existingDriveCard)existingDriveCard.remove();
   const teams=teamCatalog();
-  const names=[...new Set(teams.map(t=>t.name))];
+  const namesFor=(season,esc)=>[...new Set(teams.filter(t=>t.escalao===esc&&(!t.season||t.season===season)).map(t=>t.name))].sort();
+  const compsForEsc=esc=>[...new Set(ctx.store.games.filter(g=>g.escalao===esc).map(g=>g.competition).filter(Boolean)
+    .concat(((ctx.store.fap&&ctx.store.fap.escaloes||{})[fapEscalaoKey(esc)]?.competicao||[])))];
+  const names=namesFor(seasonOf(new Date().toISOString().slice(0,10)),"Sénior Feminino");
   const finished=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const last=finished[0];
   const jogosReais=realGames();
@@ -193,7 +197,7 @@ function renderCreateTab(){
     <div class="filters">
       <input id="createSeason" value="${seasonOf(new Date().toISOString().slice(0,10))}" placeholder="Época">
       <select id="createEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option><option>Sub16 Feminino</option><option>Sénior Masculino</option><option>Sub18 Masculino</option><option>Sub16 Masculino</option></select>
-      <input id="createCompetition" list="createCompetitionList" placeholder="Campeonato"><datalist id="createCompetitionList">${[...new Set(ctx.store.games.map(g=>g.competition).filter(Boolean))].map(c=>`<option value="${c}">`).join("")}</datalist>
+      <input id="createCompetition" list="createCompetitionList" placeholder="Campeonato"><datalist id="createCompetitionList">${compsForEsc("Sénior Feminino").map(c=>`<option value="${c}">`).join("")}</datalist>
       <input id="createJornada" placeholder="Jornada">
       <input id="createDate" type="date" value="${new Date().toISOString().slice(0,10)}">
       <input id="createFpa" placeholder="Jogo FPA: número / ID">
@@ -216,8 +220,11 @@ function renderCreateTab(){
       `<b>${home}:</b> ${rh.length} atleta(s) na base · <b>${away}:</b> ${ra.length} atleta(s) na base.`+
       (rh.length&&ra.length?" Plantéis serão carregados por CIPA.":" Plantel em falta será editável no Ao vivo antes do apito.");
   };
-  ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=preview);
-  preview();
+  const refreshLists=()=>{const season=$("createSeason").value,esc=$("createEscalao").value;
+    $("createTeamList").innerHTML=namesFor(season,esc).map(n=>`<option value="${n}">`).join("");
+    $("createCompetitionList").innerHTML=compsForEsc(esc).map(c=>`<option value="${c}">`).join("");};
+  ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=()=>{refreshLists();preview();});
+  refreshLists(); preview();
   const egb=$("emptyGamesBtn"); if(egb)egb.onclick=()=>setTab("jogos");
   const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
     const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { HandballContracts } from "./app/js/00-contratos-dados.mjs";
-import { APP_VERSION, XG, XG_MODEL, ZONES, semAcentos, escHtml, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs";
+import { APP_VERSION, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs";
 import { HandballCourt } from "./app/js/01b-campo-oficial.mjs";
 import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
@@ -10,7 +10,7 @@ import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.5.0",APP_VERSION==="v8.5.0");
+check("APP_VERSION v8.6.0",APP_VERSION==="v8.6.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -319,4 +319,20 @@ check("etapa2 rating por 10 min com minutos",rated6.minutes===180 && rated6.rati
 check("etapa2 mapa temporal tipo agrupa CA",F4.temporalMaps({events:[
  {t:10,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"CA 1ª"},
  {t:20,parte:1,equipa:"Adversário",resultado:"Defesa",tipo:"CA 3ª"}]},"tipo").some(m=>m.key==="CA"&&m.n===2&&m.MinhaEquipa.zones.CA.shots===1));
+console.log(`${n}/${n} testes core OK`);
+
+// ---- Etapa 3: escaloes sem fugas ----
+check("etapa3 FAP so senior/sub18 feminino, outro escalao null",
+  fapEscalaoKey("Sénior Feminino")==="senior"&&fapEscalaoKey("Sub18 Feminino")==="sub18"&&
+  fapEscalaoKey("Sub16 Feminino")===null&&fapEscalaoKey("Sénior Masculino")===null&&
+  fapEscalaoKey("")===null&&ESCALOES.length===6);
+const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs",import.meta.url),"utf8");
+const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs",import.meta.url),"utf8");
+const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs",import.meta.url),"utf8");
+check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
+  !src05.includes('?"sub18":"senior"')&&!src08.slice(src08.indexOf("function rosterForTeam")).includes("Object.values((ctx.store.fap")&&
+  src08.includes("fapEscalaoKey(escalao)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
+check("etapa3 profundidade so plantel da equipa/escalao",
+  src04.includes("roster.filter(i=>i.a.posicao===pos)")&&
+  !src04.includes("Object.values(ctx.store.atletas||{}).filter(a=>a.posicao===pos)"));
 console.log(`${n}/${n} testes core OK`);

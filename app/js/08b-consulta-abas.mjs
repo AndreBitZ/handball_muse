@@ -88,7 +88,7 @@ function renderGamesTab(){
       <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td>
       <td>${t.perdas+t.roubos}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
     const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
-      `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${p.cipa}')">${fotoHtml(p.cipa,p.name)}${p.team} · ${p.numero} ${p.name}</span></td><td>${p.goals}</td><td>${p.shots}</td>
+      `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${p.cipa}',null,'${g.escalao}')">${fotoHtml(p.cipa,p.name)}${p.team} · ${p.numero} ${p.name}</span></td><td>${p.goals}</td><td>${p.shots}</td>
        <td>${p.xg.toFixed(2)} (n=${p.shots})</td><td>${p.perdas}</td><td>${p.pts.toFixed(1)}</td></tr>`).join("");
     const timeline=g.events.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${
       e.equipa==="MinhaEquipa"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${
@@ -152,7 +152,7 @@ function renderPlayersTab(){
     const games=filteredGames("players",true);
     const agg=aggregateEvents(games);
     const rows=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
-      `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${p.cipa}')">${fotoHtml(p.cipa,p.name)}${p.team} · ${p.numero} ${p.name}</span></td><td>${p.games.size}</td><td>${p.goals}</td>
+      `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${p.cipa}',{team:'${p.team}',season:filterValues('players').season,escalao:filterValues('players').escalao})">${fotoHtml(p.cipa,p.name)}${p.team} · ${p.numero} ${p.name}</span></td><td>${p.games.size}</td><td>${p.goals}</td>
        <td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
        <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
        <td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.pts)}</td>
@@ -230,8 +230,9 @@ function abrirRelatorios(gameId,teamName,escalao){
   fecharPerfil();
   const apply=()=>{ setTab("relatorios");
     if(gameId&&$("reportGame"))$("reportGame").value=gameId;
-    if(teamName&&$("reportTeam"))$("reportTeam").value=teamName;
-    if(escalao&&$("reportEscalao"))$("reportEscalao").value=escalao; };
+    if(escalao&&$("reportEscalao")){$("reportEscalao").value=escalao;
+      $("reportEscalao").dispatchEvent(new Event("change",{bubbles:true}));}
+    if(teamName&&$("reportTeam"))$("reportTeam").value=teamName; };
   const pending=ensureLazy(["relatorios"]);
   if(pending)pending.then(apply); else apply();
 }

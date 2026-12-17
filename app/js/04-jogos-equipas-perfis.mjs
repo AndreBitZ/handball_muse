@@ -1,7 +1,7 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import { SHOT_RESULTS, semAcentos, xgOf } from "./01-utils-xg.mjs";
+import { SHOT_RESULTS, fapEscalaoKey, semAcentos, xgOf } from "./01-utils-xg.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 import { HandballCourt } from "./01b-campo-oficial.mjs";
 const possessionHtml = HandballPossessions.html;
@@ -66,10 +66,14 @@ function fotoHtml(cipa,name,grande){
   return "";
 }
 function fecharPerfil(){$("perfilOverlay").hidden=true;$("perfilOverlay").innerHTML="";}
-function abrirPerfilJogadora(cipa,backTeam){
+function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
   const a=ctx.store.atletas&&ctx.store.atletas[cipa]; if(!a)return;
   const insc=a.inscricoes||[];
-  const escSet=[...new Set(insc.map(i=>i.escalao))];
+  const escSet=[...new Set(insc.map(i=>i.escalao)
+    .concat(ctx.store.games.filter(g=>g.events.some(e=>e.cipa===cipa)).map(g=>g.escalao)))];
+  // Etapa 3: KPIs/objectivos/forma/zonas so do escalao seleccionado.
+  const escSel=escSet.includes(selectedEsc)?selectedEsc:
+    (backTeam&&escSet.includes(backTeam.escalao)?backTeam.escalao:escSet[0]||"");
   const sections=escSet.map(esc=>{
     const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===esc&&g.events.some(e=>e.cipa===cipa));
     const agg=aggregateEvents(games); const p=agg.players[cipa];
@@ -103,7 +107,9 @@ function abrirPerfilJogadora(cipa,backTeam){
       <label>Objectivo rating <input id="perfilObjRating" type="number" min="4" max="10" step="0.1" value="${a.objectivoRating||""}" style="width:80px;font-size:16px;padding:8px"></label></div></div>
       <button onclick="fecharPerfil()" style="font-weight:800">Fechar</button></div>
     <p class="row"><button id="athleteReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios</button></p>
-    ${(()=>{const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&(g.events.some(e=>e.cipa===cipa)||(g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]));
+    ${escSet.length>1?`<div class="row" style="margin:8px 0">${escSet.map(esc=>`<button data-perfil-esc="${esc}" class="${esc===escSel?"primary":""}" style="flex:1;padding:12px">${esc}</button>`).join("")}</div>`:""}
+    <p class="hint">KPIs, objectivos, forma e zonas: <b>${escSel||"sem escalão"}</b> (histórico abaixo separado por escalão).</p>
+    ${(()=>{const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===escSel&&(g.events.some(e=>e.cipa===cipa)||(g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]));
       const agg=aggregateEvents(games);const pl=agg.players[cipa];if(!pl)return "";
       const eff=pl.shots?Math.round(100*pl.goals/pl.shots):0;
       const form=games.sort((x,y)=>String(x.date).localeCompare(String(y.date))).slice(-5).map(g=>{
@@ -140,14 +146,19 @@ function abrirPerfilJogadora(cipa,backTeam){
       <button id="perfilTabEquipas" style="flex:1;padding:14px">Histórico de equipas</button>
     </div>
     <div id="perfilHistJogos">${sections}</div>
-    <h3>Dados FAP (oficial)</h3><p class="hint">${(()=>{const fa=fapData().atletas&&fapData().atletas[a.nomeCurto];return fa?`Golos oficiais FAP: <b>${fa.golos}</b> (${fa.nota}). `:"";})()}${fapData().atletasNota} Os números acima são dados obtidos na app.</p>
+    <h3>Dados FAP (oficial) — ${escSel}</h3><p class="hint">${(()=>{const key=fapEscalaoKey(escSel);
+      const escF=key&&fapData().escaloes?fapData().escaloes[key]:null;
+      const pl=escF?(escF.equipas||[]).flatMap(t=>(t.plantel||[]).map(x=>({...x,equipa:t.nome}))).find(x=>x.cipa===cipa):null;
+      return pl?`Golos oficiais FAP neste escalão: <b>${pl.golosFAP??0}</b> (${pl.equipa} nº ${pl.numero}). `:
+        "Sem registo FAP desta atleta neste escalão. ";})()}Os números acima são dados obtidos na app, só de ${escSel}.</p>
     <div id="perfilHistEquipas" hidden><h3>Equipas onde jogou</h3>${equipasHist||'<p class="hint">Sem inscrições registadas.</p>'}</div>
   </div>`;
   const arb=$("athleteReportBtn"); if(arb)arb.onclick=()=>abrirRelatorios("","","");
   const posSel=$("perfilPosicao"); if(posSel)posSel.onchange=()=>{a.posicao=posSel.value;save();};
   const og=$("perfilObjGolos"),or=$("perfilObjRating");
-  if(og)og.onchange=()=>{a.objectivoGolos=Number(og.value)||null;save();abrirPerfilJogadora(cipa,backTeam);};
-  if(or)or.onchange=()=>{a.objectivoRating=Number(or.value)||null;save();abrirPerfilJogadora(cipa,backTeam);};
+  if(og)og.onchange=()=>{a.objectivoGolos=Number(og.value)||null;save();abrirPerfilJogadora(cipa,backTeam,escSel);};
+  if(or)or.onchange=()=>{a.objectivoRating=Number(or.value)||null;save();abrirPerfilJogadora(cipa,backTeam,escSel);};
+  document.querySelectorAll("[data-perfil-esc]").forEach(btn=>btn.onclick=()=>abrirPerfilJogadora(cipa,backTeam,btn.dataset.perfilEsc));
   const tabJogos=$("perfilTabJogos"),tabEquipas=$("perfilTabEquipas");
   tabJogos.onclick=()=>{$("perfilHistJogos").hidden=false;$("perfilHistEquipas").hidden=true;tabJogos.classList.add("primary");tabEquipas.classList.remove("primary");};
   tabEquipas.onclick=()=>{$("perfilHistJogos").hidden=true;$("perfilHistEquipas").hidden=false;tabEquipas.classList.add("primary");tabJogos.classList.remove("primary");};
@@ -159,7 +170,7 @@ function abrirPerfilEquipa(teamName,season,escalao){
   const roster=Object.values(ctx.store.atletas||{}).flatMap(a=>(a.inscricoes||[]).map(i=>({...i,a})))
     .filter(i=>i.equipa===teamName&&i.epoca===season&&i.escalao===escalao)
     .sort((x,y)=>x.numero-y.numero);
-  const logoUrl=logoEquipaUrl(teamName); const logo=logoUrl?`<img class="perfilLogo" src="${logoUrl}" alt="" onerror="this.remove()">`:"";
+  const logoUrl=logoEquipaUrl(teamName,escalao); const logo=logoUrl?`<img class="perfilLogo" src="${logoUrl}" alt="" onerror="this.remove()">`:"";
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
     <div class="perfilTopo">${logo}<div style="flex:1"><h2 style="margin:0">${teamName}</h2>
     <p class="hint">${escalao} · ${season} · ${roster.length} atleta(s) no plantel</p></div>
@@ -171,9 +182,9 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td><td>${t.perdas+t.roubos}</td>
     <td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td><td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td>
     <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr></table></div>`:'<p class="hint">Sem jogos terminados registados.</p>'}
-    <h3>Profundidade por posição</h3>
+    <h3>Profundidade por posição — ${teamName} ${escalao}</h3>
     <p class="hint">${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
-      const n=Object.values(ctx.store.atletas||{}).filter(a=>a.posicao===pos).length;
+      const n=roster.filter(i=>i.a.posicao===pos).length;
       return pos+": "+n;}).join(" · ")}</p>
     <h3>Plantel</h3>
     ${roster.map(i=>`<div class="gameRow"><span class="nomeClicavel" onclick="abrirPerfilJogadora('${i.a.cipa}',{team:'${teamName}',season:'${season}',escalao:'${escalao}'})">${fotoHtml(i.a.cipa,i.a.nomeCurto)}<b>${i.numero}</b> ${i.a.nomeCurto}</span></div>`).join("")||'<p class="hint">Plantel por carregar na base.</p>'}
@@ -200,7 +211,7 @@ function abrirJogo(id,backCipa){
     <td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td>
     <td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
   const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>
-    `<tr data-team="${pl.team}"><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${pl.cipa}')">${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</span></td>
+    `<tr data-team="${pl.team}"><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${pl.cipa}',null,'${g.escalao}')">${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</span></td>
      <td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)} (n=${pl.shots})</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("");
   const timeline=[...g.events].sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t).map(e=>
     `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${e.equipa==="MinhaEquipa"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}${e.zonaBaliza?" · baliza "+e.zonaBaliza:""}${e.jogada?" · jogada "+e.jogada:""}${e.situacao?" · "+e.situacao:""}${videoLinkHtml(g,e)}</span></div>`).join("");

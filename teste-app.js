@@ -21,7 +21,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.5.0", d.body.textContent.includes("v8.5.0"));
+  check("rodapé v8.6.0", d.body.textContent.includes("v8.6.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -140,7 +140,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.5.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.6.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -492,6 +492,91 @@ try {
   check("reabrir congela relógio no batimento e fica Retomar",
     saved6.clockStart===null && Math.round(saved6.clockElapsed)===720 &&
     d6.getElementById("clockBtn").textContent==="Retomar");
+
+  // Etapa 3: mesmo clube e mesma atleta nos dois escaloes, sem fugas.
+  const evG=(id,n,cipa)=>Array.from({length:n},(_,i)=>({id:id+i,t:60+i*60,parte:1,equipa:"MinhaEquipa",
+    numero:11,jogadora:"Jogadora Um",cipa,resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"}));
+  const atleta123={cipa:"123",nomeCurto:"Jogadora Um",posicao:"Central",inscricoes:[
+    {equipa:"Equipa A",epoca:"2026-27",escalao:"Sénior Feminino",numero:11},
+    {equipa:"Equipa A",epoca:"2026-27",escalao:"Sub18 Feminino",numero:11}]};
+  const atleta999={cipa:"999",nomeCurto:"Outra Central",posicao:"Central",inscricoes:[
+    {equipa:"Equipa B",epoca:"2026-27",escalao:"Sénior Feminino",numero:9}]};
+  const fapTeste={equipas:{},atletas:{},escaloes:{
+    senior:{escalao:"Sénior Feminino",competicao:"Liga Senior",equipas:[
+      {nome:"Equipa A",logoUrl:"https://exemplo.invalid/logo-senior.png",plantel:[{numero:11,nomeCurto:"Jogadora Um",cipa:"123",golosFAP:20}]},
+      {nome:"Equipa B",logoUrl:"https://exemplo.invalid/logo-b.png",plantel:[{numero:9,nomeCurto:"Outra Central",cipa:"999",golosFAP:3}]}],
+      jogos:[],classificacao:[]},
+    sub18:{escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[
+      {nome:"Equipa A",logoUrl:"https://exemplo.invalid/logo-sub18.png",plantel:[{numero:11,nomeCurto:"Jogadora Um",cipa:"123",golosFAP:7}]},
+      {nome:"Equipa G",logoUrl:"https://exemplo.invalid/logo-g.png",plantel:[{numero:7,nomeCurto:"Jogadora G",cipa:"777",golosFAP:30}]}],
+      jogos:[],classificacao:[]}}};
+  const dom7=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts:"dangerously",pretendToBeVisual:true,
+    beforeParse(window){
+      window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+      window.URL.createObjectURL=()=> "blob:x";window.HTMLElement.prototype.scrollIntoView=()=>{};
+      window.addEventListener("error",e=>errors.push(e.message+" | "+(e.error&&e.error.stack||"")));
+      window.localStorage.setItem("muse_andebol_v2",JSON.stringify({
+        games:[mkGame("senior1",{finished:true,escalao:"Sénior Feminino",competition:"Liga Senior",events:evG("s",2,"123")}),
+               mkGame("sub181",{finished:true,escalao:"Sub18 Feminino",oppName:"Equipa G",competition:"Liga Sub18",events:evG("u",5,"123")})],
+        current:"senior1",activeGameId:null,atletas:{"123":atleta123,"999":atleta999},
+        equipas:[],fap:fapTeste,minhaEquipa:"Equipa A",deletedGames:{}}));
+    }});
+  const w7=dom7.window,d7=w7.document,c7=el=>el.dispatchEvent(new w7.MouseEvent("click",{bubbles:true}));
+  check("etapa3 plantel FAP exacto por escalao, Garrett so Sub18",
+    w7.__ctx.rosterForTeam("Equipa G","2026-27","Sub18 Feminino").length===1 &&
+    w7.__ctx.rosterForTeam("Equipa G","2026-27","Sénior Feminino").length===0 &&
+    w7.__ctx.rosterForTeam("Equipa A","2026-27","Sub16 Feminino").length===0);
+  check("etapa3 logo so do escalao pedido",
+    w7.__ctx.logoEquipaUrl("Equipa A","Sénior Feminino").includes("logo-senior") &&
+    w7.__ctx.logoEquipaUrl("Equipa A","Sub18 Feminino").includes("logo-sub18") &&
+    w7.__ctx.logoEquipaUrl("Equipa A","Sub16 Feminino")===null &&
+    w7.__ctx.logoEquipaUrl("Equipa G","Sénior Feminino")===null);
+  check("etapa3 FAP outro escalao vazio honesto, nao cai para senior",
+    w7.__ctx.fapEscalaoHtml("Sub16 Feminino").includes("Sem dados FAP recolhidos para Sub16 Feminino") &&
+    !w7.__ctx.fapEscalaoHtml("Sub16 Feminino").includes("Liga Senior") &&
+    w7.__ctx.fapEscalaoHtml("Sub18 Feminino").includes("Liga Sub18"));
+  // Perfil: KPIs do escalao seleccionado, historico separado.
+  w7.__ctx.abrirPerfilJogadora("123",null,"Sub18 Feminino");
+  let perfil=d7.getElementById("perfilOverlay").textContent;
+  check("etapa3 perfil KPIs Sub18 sem somar senior",
+    perfil.includes("KPIs, objectivos, forma e zonas: Sub18 Feminino") &&
+    perfil.includes("Golos oficiais FAP neste escalão: 7") &&
+    d7.querySelector(".kpi b").textContent==="5");
+  c7([...d7.querySelectorAll("[data-perfil-esc]")].find(b=>b.dataset.perfilEsc==="Sénior Feminino"));
+  perfil=d7.getElementById("perfilOverlay").textContent;
+  check("etapa3 perfil troca para KPIs senior separados",
+    perfil.includes("KPIs, objectivos, forma e zonas: Sénior Feminino") &&
+    perfil.includes("Golos oficiais FAP neste escalão: 20") &&
+    d7.querySelector(".kpi b").textContent==="2" &&
+    perfil.includes("Sub18 Feminino — acumulado"));
+  // Profundidade: Central da Equipa A senior =1, nao conta Outra Central da B.
+  w7.__ctx.abrirPerfilEquipa("Equipa A","2026-27","Sénior Feminino");
+  check("etapa3 profundidade so plantel equipa/escalao",
+    d7.getElementById("perfilOverlay").textContent.includes("Central: 1") &&
+    d7.getElementById("perfilOverlay").innerHTML.includes("logo-senior"));
+  w7.__ctx.fecharPerfil();
+  // Datalists criacao: Sub18 mostra Equipa G e Liga Sub18, nao Liga Senior.
+  c7(d7.querySelector('[data-tab="inicio"]'));
+  d7.getElementById("createEscalao").value="Sub18 Feminino";
+  d7.getElementById("createEscalao").dispatchEvent(new w7.Event("change",{bubbles:true}));
+  check("etapa3 datalist criacao so equipas/campeonato do escalao",
+    d7.getElementById("createTeamList").innerHTML.includes("Equipa G") &&
+    d7.getElementById("createCompetitionList").innerHTML.includes("Liga Sub18") &&
+    !d7.getElementById("createCompetitionList").innerHTML.includes("Liga Senior"));
+  // Relatorios: equipas filtradas pelo escalao, scouting Garrett Sub18.
+  c7(d7.querySelector('[data-tab="mais"]'));
+  c7(d7.querySelector('[data-mais-tab="relatorios"]'));
+  d7.getElementById("reportEscalao").value="Sub18 Feminino";
+  d7.getElementById("reportEscalao").dispatchEvent(new w7.Event("change",{bubbles:true}));
+  check("etapa3 relatorios equipas so do escalao",
+    d7.getElementById("reportTeam").innerHTML.includes("Equipa G") &&
+    !d7.getElementById("reportTeam").innerHTML.includes("Equipa B"));
+  d7.getElementById("reportTeam").value="Equipa G";
+  c7(d7.getElementById("reportScoutBtn"));
+  check("etapa3 scouting Garrett Sub18 com FAP Sub18",
+    d7.getElementById("perfilOverlay").textContent.includes("Scouting pré-jogo — Equipa G") &&
+    d7.getElementById("perfilOverlay").textContent.includes("30 golos FAP"));
 } catch (e) { fail.push("excepção: " + e.message); }
 setTimeout(()=>{
   try{
