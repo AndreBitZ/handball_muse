@@ -1,7 +1,7 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs";
-import { escHtml, fapEscalaoKey, semAcentos } from "./01-utils-xg.mjs";
+import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf } from "./01-utils-xg.mjs";
 import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 const possessionHtml = HandballPossessions.html;
@@ -34,6 +34,7 @@ const scoreOf = (...args) => callModule("scoreOf", ...args);
 const setWakeLock = (...args) => callModule("setWakeLock", ...args);
 const treinoVisual = (...args) => callModule("treinoVisual", ...args);
 const vsBarHtml = (...args) => callModule("vsBarHtml", ...args);
+const logoEquipaUrl = (...args) => callModule("logoEquipaUrl", ...args);
 // handball_muse modulo 08b-consulta-abas.js - Jogos, equipas, Mais e bloqueio de abas.
 function renderGamesTab(){
   $("panel-jogos").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Jogos</span>
@@ -54,20 +55,34 @@ function renderGamesTab(){
     const q=semAcentos(($("gamesSearch")&&$("gamesSearch").value)||"").toLowerCase();
     const games=filteredGames("games",false).filter(g=>!q ||
       semAcentos([g.teamName,g.oppName,g.jornada,g.date,g.name,g.competition,g.escalao].join(" ")).toLowerCase().includes(q));
-    $("gamesList").innerHTML=games.length?games.map(g=>{
+    const crest=(name,escalao)=>{const url=safeHttpUrl(logoEquipaUrl(name,escalao));
+      const ini=semAcentos(name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
+      return url?`<span class="crest"><img src="${escHtml(url)}" alt="" referrerpolicy="no-referrer" data-img-fallback></span>`
+        :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};
+    const sideStats=(g,eq)=>{const shots=(g.events||[]).filter(e=>e.equipa===eq&&["Golo","Defesa","Fora / Poste"].includes(e.resultado));
+      return {shots:shots.length,xg:shots.reduce((n,e)=>n+(xgOf(e)||0),0)};};
+    $("gamesList").innerHTML=games.length?`<div class="gamesGrid">${games.map(g=>{
       const [a,b]=scoreOf(g);
-      const agg=aggregateEvents([g]);const ts=Object.values(agg.teams);
-      return `<div class="gameCard" ${g.finished?`data-action="abrir-jogo" data-id="${escHtml(g.id)}"`:''}>
-        <div class="hint">${g.teste?'<b style="color:#fff;background:#b45309;padding:2px 8px;border-radius:999px">TESTE</b> ':""}${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.escalao)}</div>
-        <div class="teams"><span>${escHtml(g.teamName)}</span><span>${escHtml(g.oppName)}</span></div>
-        <div class="scoreBig"><span style="color:var(--lus)">${a}</span> – <span style="color:var(--adv)">${b}</span></div>
-        ${ts.length===2?vsBarHtml("Remates",ts[0].shots,ts[1].shots)+vsBarHtml("xG",ts[0].xg,ts[1].xg):""}
-        <div class="hint">${g.events.length} eventos · ${g.finished?"toca para abrir o jogo":"por terminar"}</div>
+      const sA=sideStats(g,"MinhaEquipa"),sB=sideStats(g,"Adversário");
+      const estado=g.teste?"TESTE":isEmptyGame(g)?"Vazio por terminar":g.finished?"Terminado":"Por terminar";
+      const estadoCls=g.teste?"stateTest":g.finished?"stateDone":"stateOpen";
+      return `<article class="gameCard ${g.finished?"gameDone":"gameOpen"}" ${g.finished?`data-action="abrir-jogo" data-id="${escHtml(g.id)}" role="button" tabindex="0" aria-label="Abrir ${escHtml(g.teamName)} ${a}–${b} ${escHtml(g.oppName)}"`:''}>
+        <div class="gameMeta"><span>${escHtml(g.date)}</span>${g.jornada?`<span>${escHtml(g.jornada)}</span>`:""}<span>${escHtml(g.escalao)}</span>
+        <span class="statePill ${estadoCls}">${estado}</span></div>
+        <div class="matchup">
+          <div class="matchTeam ${a>b?"winner":""}">${crest(g.teamName,g.escalao)}<b>${escHtml(g.teamName)}</b></div>
+          <div class="scoreBig"><span class="scoreHome">${a}</span><span class="scoreDash">–</span><span class="scoreAway">${b}</span></div>
+          <div class="matchTeam ${b>a?"winner":""}">${crest(g.oppName,g.escalao)}<b>${escHtml(g.oppName)}</b></div>
+        </div>
+        <div class="gameXg"><span>xG total</span><b>${sA.xg.toFixed(2).replace(".",",")} <small>(n=${sA.shots})</small></b>
+        <span class="xgVs">·</span><b>${sB.xg.toFixed(2).replace(".",",")} <small>(n=${sB.shots})</small></b></div>
+        ${vsBarHtml("Remates",sA.shots,sB.shots)}${vsBarHtml("xG",Math.round(sA.xg*100)/100,Math.round(sB.xg*100)/100)}
+        <div class="gameFoot"><span>${g.events.length} eventos</span><span>${g.finished?"Toca para abrir →":"Retoma para continuar"}</span></div>
         ${g.finished?"":`<button class="primary" data-resume-game="${escHtml(g.id)}">Retomar Ao vivo</button>`}
         ${isEmptyGame(g)?`<button data-delete-empty-game="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
         ${g.teste&&!isEmptyGame(g)?`<button data-delete-test="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
-      </div>`;
-    }).join(""):'<p class="hint">Sem jogos nestes filtros.</p>';
+      </article>`;
+    }).join("")}</div>`:'<p class="hint">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{ctx.selectedGameId=btn.dataset.openGame;drawDetail();});
     document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
       ctx.game=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame); ctx.store.current=ctx.game.id;

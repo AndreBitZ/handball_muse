@@ -202,3 +202,16 @@ detalhe do jogo abre com resultado grande e metadados em chips.
 Texto explicativo secundário e tabelas completas restantes ficam
 recolhidos em detalhes tocáveis. Só apresentação: lógica, dados,
 sincronização e ordem/alvos dos botões ao vivo intactos.
+
+### v8.20.0 — Etapa 3 visual: Hoje e Jogos premium
+
+Hoje passa a painel do treinador: último jogo em confronto com logos
+fixos das duas equipas (iniciais sem logo, nunca imagem partida),
+resultado grande, xG total com n, forma recente V/E/D do mesmo
+escalão/equipa e estado Drive; tiles configuráveis ganham hierarquia
+e acento por tipo. Jogos passa a grelha de cartões com meta em chips,
+estado visível (Terminado/Por terminar/TESTE/Vazio), logos fixos,
+resultado grande com vencedor destacado, xG total com n e barras de
+remates/xG. Só apresentação: lógica, dados, sincronização e ordem ou
+alvos dos botões ao vivo intactos. Etapa 4 aguarda confirmação no
+aparelho de André.

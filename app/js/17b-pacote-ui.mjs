@@ -72,7 +72,7 @@ function dashboardHtml() {
   const selected = HandballPriority.normalizeDashboardTiles(ctx.store.dashboardTiles);
   const cards = selected.map(id => {
     const [label, value, hint] = dashboardTile(id);
-    return `<div class="dashCard"><span class="hint">${escHtml(label)}</span><b>${escHtml(value)}</b><span class="hint">${escHtml(hint)}</span></div>`;
+    return `<div class="dashCard dash-${escHtml(id)}"><span class="dashLabel">${escHtml(label)}</span><b>${escHtml(value)}</b><span class="hint">${escHtml(hint)}</span></div>`;
   }).join("");
   const editor = HandballPriority.DASHBOARD_TILES.map(t => {
     const idx = selected.indexOf(t.id);

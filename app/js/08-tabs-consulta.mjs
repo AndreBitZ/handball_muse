@@ -1,7 +1,7 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, seasonOf, semAcentos, slugId, xgOf, escHtml } from "./01-utils-xg.mjs";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml } from "./01-utils-xg.mjs";
 import { HandballFase4 } from "./14-fase4-core.mjs";
 import { HandballIdentity } from "./18-posicoes-zerozero.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
@@ -21,6 +21,7 @@ const restoreStore = (...args) => callModule("restoreStore", ...args);
 const save = (...args) => callModule("save", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const dashboardHtml = (...args) => callModule("dashboardHtml", ...args);
+const logoEquipaUrl = (...args) => callModule("logoEquipaUrl", ...args);
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
@@ -202,6 +203,26 @@ function renderCreateTab(){
   const vaziosPorTerminar=emptyUnfinishedGames();
   const baseVazia=!ctx.store.games.length && !Object.keys(ctx.store.atletas||{}).length &&
     !(ctx.store.fap && ctx.store.fap.escaloes && Object.keys(ctx.store.fap.escaloes).length);
+  const crest=(name,escalao)=>{const url=safeHttpUrl(logoEquipaUrl(name,escalao));
+    const ini=semAcentos(name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
+    return url?`<span class="crest"><img src="${escHtml(url)}" alt="" referrerpolicy="no-referrer" data-img-fallback></span>`
+      :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};
+  const lastAgg=last?aggregateEvents([last]):null;
+  const lastTeams=lastAgg?Object.values(lastAgg.teams):[];
+  const formGames=last?finished.filter(g=>g.escalao===last.escalao&&g.teamName===last.teamName).slice(0,5):[];
+  const formDots=formGames.map(g=>{const s=scoreOf(g);const r=s[0]>s[1]?"V":s[0]<s[1]?"E":"D";
+    return `<span class="formPill form${r}" title="${escHtml(g.date)} ${escHtml(g.oppName)} ${s.join("–")}">${r}</span>`;}).join("");
+  const coachPanel=last?`<div class="coachLast">
+      <div class="coachTeam">${crest(last.teamName,last.escalao)}<b>${escHtml(last.teamName)}</b></div>
+      <div class="coachScore"><b>${scoreOf(last)[0]}–${scoreOf(last)[1]}</b>
+        <span>${escHtml(last.date)}${last.jornada?" · "+escHtml(last.jornada):""} · ${escHtml(last.escalao)}</span>
+        ${lastTeams.length===2?`<span>xG ${lastTeams[0].xg.toFixed(2).replace(".",",")} (n=${lastTeams[0].shots}) · ${lastTeams[1].xg.toFixed(2).replace(".",",")} (n=${lastTeams[1].shots})</span>`:""}
+      </div>
+      <div class="coachTeam">${crest(last.oppName,last.escalao)}<b>${escHtml(last.oppName)}</b></div>
+    </div>
+    <div class="coachMeta"><span>Forma ${escHtml(last.teamName)} · ${escHtml(last.escalao)}</span><span class="formPills">${formDots}</span>
+    <span class="syncPill ${ctx.store.pendingDriveSync?"syncPending":"syncOk"}">${ctx.store.pendingDriveSync?"Drive por enviar":"Drive em dia"}</span></div>`
+    :`<div class="coachEmpty"><b>Sem jogo terminado ainda.</b><span>Sincroniza a Drive ou cria o primeiro jogo abaixo.</span></div>`;
   $("panel-inicio").innerHTML=`
   ${vaziosPorTerminar.length?`<section class="card" style="border:2px solid #b45309"><h2>⚠ ${vaziosPorTerminar.length} jogo(s) vazio(s) por terminar</h2>
     <p><b>Não sincronizes com a Drive antes de apagar estas cascas vazias</b> (0 eventos), senão entram na base central.
@@ -214,10 +235,11 @@ function renderCreateTab(){
     só tem o que estiver neste aparelho ou vier da Drive.</p>
     <p class="row"><button class="primary" id="emptySyncBtn" style="flex:1;padding:14px">Ir sincronizar com a Drive</button></p>
   </section>`:""}
-  <section class="card"><div class="screenHero"><span class="screenEyebrow">Hoje</span>
-    <h2>O que decide o próximo passo?</h2><p>Primeiro o estado da base. Depois, criar o jogo.</p>
+  <section class="card coachCard"><div class="screenHero coachHero"><span class="screenEyebrow">Hoje · Painel do treinador</span>
+    <h2>O que decide o próximo passo?</h2><p>Último jogo, forma e estado da base numa leitura. Depois, criar o jogo.</p>
+    ${coachPanel}
     <div class="heroStats"><div class="heroStat"><b>${finished.length}</b><span>jogos terminados</span></div>
-    <div class="heroStat"><b>${last?escHtml(last.teamName)+" "+scoreOf(last).join("–")+" "+escHtml(last.oppName):"—"}</b><span>último resultado</span></div>
+    <div class="heroStat"><b>${jogosReais.length}</b><span>jogos reais na base</span></div>
     <div class="heroStat"><b>${ctx.store.pendingDriveSync?"Por enviar":"Em dia"}</b><span>sincronização Drive</span></div></div></div>
     ${dashboardHtml()}</section>
   <section class="card"><p class="sectionLead">Próximo jogo</p><p class="sectionQuestion">Quem joga, em que escalão e jornada?</p>
