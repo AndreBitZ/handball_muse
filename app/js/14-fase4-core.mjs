@@ -1,17 +1,12 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { SHOT_RESULTS, xgOf } from "./01-utils-xg.mjs";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints } from "./01-utils-xg.mjs";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
   "Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
-export const zoneOf = e => {
-  if (!e || !e.tipo) return "";
-  if (e.tipo.startsWith("CA")) return "CA";
-  if (e.tipo === "7m" || e.tipo === "BA") return e.tipo;
-  return (e.tipo + " " + (e.zona || "")).trim();
-};
+export const zoneOf = zoneOfEvent;
 // Espelho de pointsOf (03-live-core) para o nucleo puro/worker nao depender
 // do registo ao vivo. Se a formula mudar, mudar nos dois sitios.
 export function pointsOf(ev, priorExclusions) {
@@ -42,6 +37,7 @@ export function hashGame(g) {
     mix(e.resultado); mix(e.tipo); mix(e.zona); mix(e.situacao); mix(e.sistemaDefensivo);
     mix(e.gr); mix(e.grAdv); mix(e.zonaBaliza); mix(e.jogada);
   }
+  for (const [k,v] of Object.entries((g && g.minutesByCipa) || {})) { mix(k); mix(v); }
   return (h >>> 0).toString(36) + "-" + (((g && g.events) || []).length);
 }
 export const gamesKey = games => (games || []).map(g => g.id + ":" + hashGame(g)).join("|");
@@ -79,11 +75,11 @@ export function aggregateGames(games) {
       if (e.jogadora) {
         const key = e.cipa || (teamName + "|" + e.numero + "|" + e.jogadora);
         const p = players[key] = players[key] || { key, cipa: e.cipa || "", name: e.jogadora, team: teamName,
-          numero: e.numero, games: [], events: 0, goals: 0, shots: 0, xg: 0, perdas: 0, faltas: 0, sete: 0, excl: 0, pts: 100 };
+          numero: e.numero, games: [], events: 0, goals: 0, shots: 0, xg: 0, perdas: 0, faltas: 0, sete: 0, excl: 0, pts: 100, ptsDelta: 0, minutesSec: 0 };
         if (!p.games.includes(g.id)) p.games.push(g.id);
         p.team = teamName; p.numero = e.numero; p.name = e.jogadora;
         const exclKey = g.id + "|" + key; exclByPlayer[exclKey] = exclByPlayer[exclKey] || 0;
-        p.pts += pointsOf(e, exclByPlayer[exclKey]);
+        p.ptsDelta += pointsOf(e, exclByPlayer[exclKey]);
         if (e.resultado === "Exclusão 2'") { exclByPlayer[exclKey]++; p.excl++; }
         if (e.resultado === "Desqualificação") p.excl++;
         if (e.resultado !== "Time-out") p.events++;
@@ -103,14 +99,30 @@ export function aggregateGames(games) {
         }
       }
     }
+    for (const [key, sec] of Object.entries(g.minutesByCipa || {})) {
+      const p = players[key] || Object.values(players).find(x => x.cipa === key || x.name === key);
+      if (p && Number(sec) > 0) p.minutesSec += Number(sec);
+    }
   }
+  // Etapa 2: rating normalizado. pts passa a ser pontos POR JOGO
+  // (100 + delta/jogos); volume fica em ptsDelta, nunca disfarcado.
+  for (const p of Object.values(players)) {
+    p.gamesCount = p.games.length;
+    p.ptsPerGame = 100 + (p.gamesCount ? p.ptsDelta / p.gamesCount : 0);
+    p.pts = p.ptsPerGame;
+    p.rating = ratingOfPoints(p.ptsPerGame);
+    p.minutes = p.minutesSec / 60;
+    p.ratingPer10 = p.minutes >= 5 ? ratingOfPoints(100 + p.ptsDelta * 10 / p.minutes) : null;
+    p.xgPerShot = p.shots ? p.xg / p.shots : null;
+  }
+  for (const t of Object.values(teams)) t.xgPerShot = t.shots ? t.xg / t.shots : null;
   return { teams, players, goalkeepers };
 }
 
 // Cache derivada: memoria + storage local opcional. Nunca entra no store
 // nem sincroniza para a Drive; apagar a cache nao perde dados nenhuns.
 export function createAggregateCache(storage, maxEntries) {
-  const KEY = "muse_andebol_agg_cache_v1";
+  const KEY = "muse_andebol_agg_cache_v2"; // v2: rating normalizado etapa 2
   let mem = {};
   try { if (storage) mem = JSON.parse(storage.getItem(KEY) || "{}") || {}; } catch (e) { mem = {}; }
   const persist = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* cache cheia: segue em memoria */ } };
@@ -139,7 +151,7 @@ const DIMENSIONS = {
   parte: e => [String(e.parte || 1), (e.parte || 1) + ".ª parte"],
   sistema: e => e.sistemaDefensivo ? [e.sistemaDefensivo, "Contra " + e.sistemaDefensivo] : null,
   situacao: e => e.situacao ? [e.situacao, e.situacao] : null,
-  tipo: e => e.tipo ? [e.tipo, e.tipo] : null
+  tipo: e => e.tipo ? [(e.tipo.startsWith("CA")?"CA":e.tipo), (e.tipo.startsWith("CA")?"CA (1ª/2ª/3ª)":e.tipo)] : null
 };
 export const TEMPORAL_DIMENSIONS = Object.freeze(Object.keys(DIMENSIONS));
 export function temporalMaps(g, dimension) {

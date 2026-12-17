@@ -21,7 +21,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.4.0", d.body.textContent.includes("v8.4.0"));
+  check("rodapé v8.5.0", d.body.textContent.includes("v8.5.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -140,7 +140,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.4.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.5.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -214,7 +214,7 @@ try {
       {t:30,parte:1,equipa:"Adversário",resultado:"Time-out"},
       {t:40,parte:1,equipa:"Adversário",resultado:"Perda Bola"},
       {t:70,parte:1,equipa:"MinhaEquipa",resultado:"Defesa",tipo:"9m",zona:"Centro"}]})
-      .includes("ataque médio 20s"));
+      .includes("janela média 20s"));
   const linked=w.__ctx.HandballPossessions.stats({teamName:"Equipa A",oppName:"Equipa B",events:[
     {t:0,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Falta Sofrida",situacao:"Igualdade"},
     {t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"},

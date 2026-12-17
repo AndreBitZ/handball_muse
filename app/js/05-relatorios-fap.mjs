@@ -23,14 +23,14 @@ function relatorioTexto(tipo){
     const agg=aggregateEvents([g]);
     const lines=[`FICHA DE JOGO — ${g.teamName} ${scoreOf(g).join("-")} ${g.oppName}`,
       `${g.date} · ${g.jornada||""} · ${g.escalao} · ${g.competition}`,""];
-    Object.values(agg.teams).forEach(t=>lines.push(`${t.name}: ${t.goals} golos, ${t.shots} remates (${t.shots?Math.round(100*t.goals/t.shots):0}%), xG ${t.xg.toFixed(2)}, ${t.perdas+t.roubos} perdas/roubos, 7m ${t.seteGoals}/${t.seteShots}, ${t.excl} exclusoes, PACE simples ${t.paceSimples}, PACE completo ${t.paceCompleto}`));
+    Object.values(agg.teams).forEach(t=>lines.push(`${t.name}: ${t.goals} golos, ${t.shots} remates (${t.shots?Math.round(100*t.goals/t.shots):0}%), xG total ${t.xg.toFixed(2)} (n=${t.shots} remates), ${t.perdas+t.roubos} perdas/roubos, 7m ${t.seteGoals}/${t.seteShots}, ${t.excl} exclusoes, PACE simples ${t.paceSimples}, PACE completo ${t.paceCompleto}`));
     lines.push("","Jogadoras (pontos):");
-    Object.values(agg.players).sort((a,b)=>b.pts-a.pts).forEach(pl=>lines.push(`- ${pl.team} ${pl.numero} ${pl.name}: ${pl.goals}G/${pl.shots} rem., xG ${pl.xg.toFixed(2)}, ${pl.perdas} perdas, ${pl.pts.toFixed(1)} pts`));
+    Object.values(agg.players).sort((a,b)=>b.pts-a.pts).forEach(pl=>lines.push(`- ${pl.team} ${pl.numero} ${pl.name}: ${pl.goals}G/${pl.shots} rem., xG total ${pl.xg.toFixed(2)} (n=${pl.shots} remates), ${pl.perdas} perdas, ${pl.pts.toFixed(1)} pts/jogo, rating ${pl.rating.toFixed(1)}`));
     const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
     [["MinhaEquipa",g.teamName],["Adversário",g.oppName]].forEach(([k,name])=>{
       lines.push("",`Zonas de remate ${name} (golos/remates): `+zones.map(z=>{
-        const n=g.events.filter(e=>e.equipa===k&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
-        const gl=g.events.filter(e=>e.equipa===k&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
+        const n=g.events.filter(e=>e.equipa===k&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")))).length;
+        const gl=g.events.filter(e=>e.equipa===k&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")))).length;
         return z+" "+gl+"/"+n;}).join(" · "));
       const faced=g.events.filter(e=>e.equipa!==k&&["Golo","Defesa"].includes(e.resultado));
       lines.push(`Baliza ${name}: zona registada em ${faced.filter(e=>e.zonaBaliza).length} de ${faced.length} remates enquadrados sofridos (sem zona = não registado, não inventado).`);});
@@ -43,10 +43,10 @@ function relatorioTexto(tipo){
     const gs=games.filter(g=>g.escalao===esc&&(g.teamName===team||g.oppName===team));
     const agg=aggregateEvents(gs);const t=agg.teams[team];
     const lines=[`FICHA DE ADVERSARIO — ${team} (${esc})`,""];
-    if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG ${t.xg.toFixed(2)}, ${t.perdas+t.roubos} perdas/roubos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1):"-"}`);
+    if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG total ${t.xg.toFixed(2)} (n=${t.shots} remates), ${t.perdas+t.roubos} perdas/roubos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1):"-"}`);
     lines.push("","Principais jogadoras:");
     Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals)
-      .forEach(pl=>lines.push(`- ${pl.numero} ${pl.name}: ${pl.goals} golos em ${pl.games.size} jogo(s), ${pl.shots} remates, xG ${pl.xg.toFixed(2)}`));
+      .forEach(pl=>lines.push(`- ${pl.numero} ${pl.name}: ${pl.goals} golos em ${pl.games.size} jogo(s), ${pl.shots} remates, xG total ${pl.xg.toFixed(2)} (n=${pl.shots} remates)`));
     return lines.join("\n");
   }
   const lines=["RESUMO DA SEMANA",""];
@@ -151,7 +151,7 @@ function scoutingVisual(){
   const conceded=z=>games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo"&&e.equipa!=="MinhaEquipa"&&false).length;
   const oppGoalsByZone=z=>games.flatMap(g=>g.events).filter(e=>{
     const isTeam=(g.teamName===team&&e.equipa==="MinhaEquipa")||(g.oppName===team&&e.equipa==="Adversário");
-    return isTeam&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z);}).length;
+    return isTeam&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")));}).length;
   const fapEsc=fapData().escaloes&&fapData().escaloes[esc==="Sub18 Feminino"?"sub18":"senior"];
   const fapTeam=fapEsc&&(fapEsc.equipas||[]).find(x=>x.nome.toLowerCase().includes(team.toLowerCase().replace(" fc",""))||team.toLowerCase().includes(x.nome.toLowerCase()));
   const fapThreats=fapTeam?(fapTeam.plantel||[]).slice().sort((a,b)=>(b.golosFAP||0)-(a.golosFAP||0)).slice(0,5):[];
@@ -165,7 +165,7 @@ function scoutingVisual(){
       <div class="kpi" style="background:#7c3aed"><b>${t.shots?Math.round(100*t.goals/t.shots):0}%</b><span>Eficácia</span></div>
       <div class="kpi" style="background:#b45309"><b>${(t.paceSimples/t.games).toFixed(1)}</b><span>PACE simples</span></div></div>`:'<p class="hint">Sem jogos registados contra esta equipa nos dados obtidos. Usa os dados FAP abaixo.</p>'}
     <h3>Principais ameaças (dados obtidos)</h3>
-    ${threats.map(pl=>`<div class="gameRow"><span>${fotoHtml(pl.cipa,pl.name)}<b>${pl.numero}</b> ${pl.name}</span><span>${ratingHtml(pl.pts)} <b>${pl.goals} golos</b> · ${pl.shots} rem.</span></div>`).join("")||'<p class="hint">Sem ameaças registadas.</p>'}
+    ${threats.map(pl=>`<div class="gameRow"><span>${fotoHtml(pl.cipa,pl.name)}<b>${pl.numero}</b> ${pl.name}</span><span>${ratingHtml(pl.pts)} <span class="hint">rating/jogo, ${pl.gamesCount} jogo(s)</span> <b>${pl.goals} golos</b> · ${pl.shots} rem.</span></div>`).join("")||'<p class="hint">Sem ameaças registadas.</p>'}
     ${t&&t.goals?`<p class="hint">Top 5 = ${Math.round(100*totalGoals/t.goals)}% dos golos registados da equipa.</p>`:""}
     <h3>De onde marca (golos por zona)</h3>
     ${HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=oppGoalsByZone(z);return [z,{value:String(n),bg:n?"hsl("+Math.max(0,120-n*12)+" 70% 72%)":"var(--border)",title:z+": "+n+" golos"}];})))}
@@ -189,11 +189,11 @@ function relatorioVisual(tipo){
     ${vsBarHtml("Remates",A.shots||0,B.shots||0)}
     ${vsBarHtml("xG",A.xg||0,B.xg||0)}
     ${vsBarHtml("Perdas",A.perdas||0,B.perdas||0)}
-    <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>
-    ${ts.map(t=>`<tr><td>${t.name}</td><td>${t.goals}</td><td>${t.shots}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)}</td><td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("")}</table></div>
+    <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>
+    ${ts.map(t=>`<tr><td>${t.name}</td><td>${t.goals}</td><td>${t.shots}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td><td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("")}</table></div>
     ${possessionHtml(g)}
-    <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>
-    ${Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</td><td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("")}</table></div>`;
+    <h3>Jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>
+    ${Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.team} · ${pl.numero} ${pl.name}</td><td>${ratingHtml(pl.pts)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)} (n=${pl.shots})</td><td>${pl.perdas}</td><td>${pl.pts.toFixed(1)}</td></tr>`).join("")}</table></div>`;
   }else{
     const team=$("reportTeam").value,esc=$("reportEscalao").value;
     const gs=games.filter(g=>g.escalao===esc&&(g.teamName===team||g.oppName===team));
@@ -203,12 +203,12 @@ function relatorioVisual(tipo){
       <div class="kpi" style="background:var(--lus)"><b>${t.games}</b><span>Jogos</span></div>
       <div class="kpi" style="background:#15803d"><b>${t.games?(t.goals/t.games).toFixed(1):0}</b><span>Golos/jogo</span></div>
       <div class="kpi" style="background:var(--adv)"><b>${t.games?(t.conceded/t.games).toFixed(1):0}</b><span>Sofridos/jogo</span></div>
-      <div class="kpi" style="background:#7c3aed"><b>${t.xg.toFixed(2)}</b><span>xG total</span></div>
+      <div class="kpi" style="background:#7c3aed"><b>${t.xg.toFixed(2)}</b><span>xG total (n=${t.shots} rem.)</span></div>
       <div class="kpi" style="background:#b45309"><b>${t.games?(t.paceSimples/t.games).toFixed(1):0}</b><span>PACE simples</span></div>
-    </div><div class="tableWrap"><table><tr><th>Jogos</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th><th>xG</th><th>Perdas</th><th>PACE s./jogo</th></tr>
-    <tr><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td><td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td><td>${t.xg.toFixed(2)}</td><td>${t.perdas+t.roubos}</td><td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td></tr></table></div>`:"")
-    +`<h3>Principais jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Golos</th><th>Jogos</th><th>Rem.</th><th>xG</th></tr>
-    ${Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.numero} ${pl.name}</td><td>${pl.goals}</td><td>${pl.games.size}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)}</td></tr>`).join("")}</table></div>`;
+    </div><div class="tableWrap"><table><tr><th>Jogos</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perdas</th><th>PACE s./jogo</th></tr>
+    <tr><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td><td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td><td>${t.perdas+t.roubos}</td><td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td></tr></table></div>`:"")
+    +`<h3>Principais jogadoras</h3><div class="tableWrap"><table><tr><th>Jogadora</th><th>Golos</th><th>Jogos</th><th>Rem.</th><th>xG total (n rem.)</th></tr>
+    ${Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals).map(pl=>`<tr><td>${fotoHtml(pl.cipa,pl.name)}${pl.numero} ${pl.name}</td><td>${pl.goals}</td><td>${pl.games.size}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2)} (n=${pl.shots})</td></tr>`).join("")}</table></div>`;
   }
   $("perfilOverlay").innerHTML=`<div class="relVisual">
     <div class="relTopo">${logoMinhaEquipaHtml()}

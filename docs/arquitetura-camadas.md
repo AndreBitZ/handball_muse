@@ -312,3 +312,24 @@ id sem ressuscitar tombstones. Relogio grava batimento de 5 em 5 s e ao
 esconder/fechar; reabrir congela no batimento e fica em Retomar, sem
 contar tempo com app fechada/crash. Limite: ate 5 s podem perder-se num
 crash sem pagehide; refresh a meio do jogo pausa o relogio por desenho.
+
+
+### Etapa 2 números honestos (v8.5.0)
+
+Posses ligadas refeitas: Time-out, exclusão e desqualificação nunca
+criam nem fecham posse; 7m ganho + exclusão + remate de 7m é uma só
+posse ofensiva; Bloco e Roubo Feito são transição defensiva que fecha
+a posse adversária sem abrir posse da defensora; Falta Sofrida continua
+o ataque. PACE simples, PACE completo e posses reconciliados na UI com
+explicação curta e colunas próprias. Cobertura passou a verificações
+conhecidas/possíveis somando numeradores e denominadores reais
+(jogadora, situação, tempo exacto contra tempo por bloco Sheets, xG
+reconhecido, desfecho terminal), sem média de percentagens nem tecto
+arbitrário para Sheets. Rating acumulado normalizado por jogo
+(pontos/jogo) e por 10 minutos com minutos registados; tabelas
+Pontos/Rating alinhadas e rotuladas. CA 1ª/2ª/3ª agrupados como CA em
+mapas, relatórios, scouting, perfil, página de jogo e mapa temporal por
+tipo. xG agregado chama-se xG total com n de remates visível, sem
+diferença com sinal; Pivot Dir limitado de 0,950 (n=9, artefacto) a
+0,833 até ao refit Jan/Mar, documentado em `XG_MODEL` e definições.
+Cache de agregados mudou para v2 para não servir rating antigo.

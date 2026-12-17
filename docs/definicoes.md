@@ -15,6 +15,7 @@ Aplicam-se à letra na folha muse_andebol, na web app e em todos os relatórios.
 - **PACE completo** = todas as linhas da equipa, **excepto** Time-out e linhas de Exclusão 2'/Desqualificação. Inclui faltas sofridas e 7m.
 - A diferença (completo − simples) mede a influência das faltas e paragens.
 - Nunca comparar PACE completo com contagens de ataques anteriores sem dizer qual se usa.
+- **Posses ligadas** (etapa 2) são ataques derivados dos eventos: exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse; Bloco e Roubo Feito fecham a posse adversária como transição defensiva; Falta Sofrida continua o ataque. Usar posses para eficiência e PACE para volume/ritmo. Não somar os três.
 
 ## Sequência 7m com exclusão (3 linhas, por esta ordem)
 
@@ -44,6 +45,7 @@ Baseado no Handball Performance Index da HBL, mas com os remates pontuados pelo 
 - Assistências, blocos e quem roubou a bola não contam, porque não são registados.
 - A escala 50–100 por posição (como no HPI) fica para quando houver distribuição suficiente de jogadora-jogo para calibrar.
 - Um jogo é ruído: o índice lê-se acumulado, nunca como ranking de um jogo só.
+- **Rating acumulado normalizado** (etapa 2): pontos por jogo = 100 + delta total / jogos; rating deriva dos pontos por jogo. Rating por 10 minutos só com pelo menos 5 minutos registados. Volume fica no delta total, nunca disfarçado de média.
 
 ## Nomes de jogadoras
 
@@ -51,4 +53,5 @@ Nunca levam acentos nem letras especiais (Pascoa, Basilio, Ines, Barbara), para 
 
 ## xGolo
 
-Ver `modelo/xgolo.md`. Apresentação: só xG por remate, 0 a 1, sempre positivo. Sem golos menos xG, sem β negativos nos relatórios.
+Ver `modelo/xgolo.md`. Apresentação: só xG por remate, 0 a 1, sempre positivo. Sem golos menos xG, sem β negativos nos relatórios. Agregados chamam-se **xG total** e mostram sempre **n = remates** desse recorte; sem diferença de xG com sinal.
+- Modelo ajustado a 459 remates sénior J1-J5. Só Pivot Dir tem n documentado por categoria: bruto 0,950 de n=9 (9/9), artefacto. Até ao refit de Janeiro/Março fica limitado a **0,833**, tecto credível de pivot (Pivot Centro), sem inventar refit. Não inventar n das restantes categorias.

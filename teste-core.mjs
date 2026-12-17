@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { HandballContracts } from "./app/js/00-contratos-dados.mjs";
-import { APP_VERSION, XG, ZONES, semAcentos, escHtml, xgOf } from "./app/js/01-utils-xg.mjs";
+import { APP_VERSION, XG, XG_MODEL, ZONES, semAcentos, escHtml, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs";
 import { HandballCourt } from "./app/js/01b-campo-oficial.mjs";
 import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
@@ -10,7 +10,7 @@ import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.4.0",APP_VERSION==="v8.4.0");
+check("APP_VERSION v8.5.0",APP_VERSION==="v8.5.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -177,7 +177,7 @@ const c1=cache.get([g4]),c2=cache.get([jogoF4()]);
 check("fase4 cache miss depois hit",!c1.cached&&c2.cached&&c1.agg.teams["Equipa A"].goals===1);
 const g4b=jogoF4(); g4b.events[0].resultado="Defesa";
 check("fase4 cache invalida por hash",!cache.get([g4b]).cached);
-check("fase4 cache persistida fora do store",Object.keys(memStore.d).join()==="muse_andebol_agg_cache_v1");
+check("fase4 cache persistida fora do store",Object.keys(memStore.d).join()==="muse_andebol_agg_cache_v2");
 check("fase4 agregado serializavel",Array.isArray(c1.agg.players["Equipa A|11|Jogadora Um"].games));
 for(const dim of F4.TEMPORAL_DIMENSIONS){
   const maps=F4.temporalMaps(g4,dim);
@@ -272,3 +272,51 @@ check("fase5 sem dados embebidos nem tracking automatico",
   !src15.match(/Lusitano|Estarreja|Garrett/)&&src15.includes("nunca vídeo"));
 
 console.log(n+"/"+n+" testes core OK");
+
+
+// ---- Etapa 2: numeros honestos ----
+check("etapa2 Pivot Dir limitado sem inventar refit",
+  XG["Pivot Dir"]===0.833 && XG_MODEL.capped["Pivot Dir"].raw===0.950 && XG_MODEL.capped["Pivot Dir"].n===9 && XG_MODEL.totalShots===459);
+check("etapa2 CA 1/2/3 mesma zona", ["CA 1ª","CA 2ª","CA 3ª"].every(t=>zoneOfEvent({tipo:t})==="CA"));
+const seq7m=HandballPossessions.stats({teamName:"Equipa A",oppName:"Equipa B",events:[
+ {t:10,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"7m",situacao:"Igualdade"},
+ {t:12,parte:1,equipa:"Adversário",numero:5,jogadora:"Jogadora Cinco",resultado:"Exclusão 2'",situacao:"Igualdade"},
+ {t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"7m",situacao:"Superioridade"},
+ {t:40,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Perda Bola",situacao:"Inferioridade"}]});
+check("etapa2 7m+exclusao+remate uma posse, total duas",
+  seq7m.MinhaEquipa.posses===1 && seq7m["Adversário"].posses===1 && seq7m.possessions.length===2 &&
+  seq7m.coverage.exclusoesExcluidas===1 && seq7m.coverage.percentagem===100);
+const adminOnly=HandballPossessions.stats({teamName:"Equipa A",oppName:"Equipa B",events:[
+ {t:10,parte:1,equipa:"MinhaEquipa",resultado:"Time-out"},
+ {t:20,parte:1,equipa:"Adversário",resultado:"Exclusão 2'"},
+ {t:30,parte:1,equipa:"Adversário",resultado:"Desqualificação"},
+ {t:40,parte:1,equipa:"MinhaEquipa",resultado:"Bloco"},
+ {t:50,parte:1,equipa:"Adversário",resultado:"Roubo Feito"}]});
+check("etapa2 admin/transicao isolados nao fabricam posse",adminOnly.possessions.length===0 && adminOnly.coverage.administrativosExcluidos===3);
+const trans=HandballPossessions.stats({teamName:"Equipa A",oppName:"Equipa B",events:[
+ {t:10,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Falta Sofrida",situacao:"Igualdade"},
+ {t:20,parte:1,equipa:"Adversário",numero:5,jogadora:"Jogadora Cinco",resultado:"Roubo Feito",situacao:"Igualdade"},
+ {t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Golo",tipo:"CA 2ª",situacao:"Igualdade"}]});
+check("etapa2 falta continua e roubo feito fecha como transicao",
+  trans.MinhaEquipa.posses===1 && trans["Adversário"].posses===1 && trans.possessions[0].desfecho.includes("transição"));
+check("etapa2 PACE reconciliado",seq7m.MinhaEquipa.paceSimples===1 && seq7m.MinhaEquipa.paceCompleto===2 &&
+  seq7m["Adversário"].paceSimples===1 && seq7m["Adversário"].paceCompleto===1 &&
+  seq7m.reconciliacao.includes("Não somar"));
+const sheetsCov=HandballPossessions.stats({teamName:"Equipa A",oppName:"Equipa B",events:[
+ {t:150,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro",fonte:"Sheets",situacao:"Igualdade"}]});
+check("etapa2 cobertura Sheets denominadores reais sem tecto arbitrario",
+  sheetsCov.coverage.verificacoesConhecidas===3 && sheetsCov.coverage.verificacoesPossiveis===5 &&
+  sheetsCov.coverage.percentagem===60 && sheetsCov.coverage.eventosTempoBloco===1);
+const mkRatedGame=(id,mins)=>({id,teamName:"Equipa A",oppName:"Equipa B",season:"2026-27",escalao:"Senior",finished:true,
+ minutesByCipa:{"123":mins},events:[{id:id+"e",t:60,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"123",
+ resultado:"Golo",tipo:"CA 3ª",situacao:"Igualdade"}]});
+const rated1=F4.aggregateGames([mkRatedGame("r1",1800)]).players["123"];
+const rated6=F4.aggregateGames([1,2,3,4,5,6].map(i=>mkRatedGame("r"+i,1800))).players["123"];
+check("etapa2 rating acumulado normalizado por jogo nao volume",
+  Math.abs(rated1.rating-rated6.rating)<1e-9 && Math.abs(rated1.ptsPerGame-rated6.ptsPerGame)<1e-9 &&
+  rated6.ptsDelta>rated1.ptsDelta && rated6.gamesCount===6);
+check("etapa2 rating por 10 min com minutos",rated6.minutes===180 && rated6.ratingPer10!==null && rated6.ratingPer10<rated6.rating);
+check("etapa2 mapa temporal tipo agrupa CA",F4.temporalMaps({events:[
+ {t:10,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"CA 1ª"},
+ {t:20,parte:1,equipa:"Adversário",resultado:"Defesa",tipo:"CA 3ª"}]},"tipo").some(m=>m.key==="CA"&&m.n===2&&m.MinhaEquipa.zones.CA.shots===1));
+console.log(`${n}/${n} testes core OK`);

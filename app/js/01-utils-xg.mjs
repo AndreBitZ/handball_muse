@@ -1,14 +1,31 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.4.0";
+export const APP_VERSION="v8.5.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
 export const SITUACOES = ["Igualdade","Superioridade","Inferioridade","7x6"];
 export const XG = {"CA":0.838,"Pivot Centro":0.833,"7m":0.740,"BA":0.654,"Penetração Dir":0.635,"6m Dir":0.635,
   "Penetração Esq":0.583,"6m Esq":0.583,"Ponta Esq":0.577,"Penetração Centro":0.544,"6m Centro":0.544,
-  "Pivot Esq":0.500,"Ponta Dir":0.427,"9m Centro":0.411,"9m Dir":0.250,"9m Esq":0.214,"Pivot Dir":0.950};
+  "Pivot Esq":0.500,"Ponta Dir":0.427,"9m Centro":0.411,"9m Dir":0.250,"9m Esq":0.214,
+  // Etapa 2: Pivot Dir bruto 0,950 veio de n=9 (9/9), artefacto. Ate ao
+  // refit de Jan/Mar fica limitado ao tecto credível de pivot (Centro).
+  "Pivot Dir":0.833};
+// Amostra do modelo: total conhecido e unica categoria com n documentado.
+// Nao inventar n das restantes categorias; nos agregados mostra-se o n
+// observado nesse recorte (remates), nao o n do ajustamento.
+export const XG_MODEL = Object.freeze({ totalShots:459, source:"senior J1-J5",
+  capped:{ "Pivot Dir":{ raw:0.950, used:0.833, n:9, goals:9,
+    note:"Pivot Dir limitado a 0,833: valor bruto 0,950 de n=9 (9/9) e artefacto ate ao refit Jan/Mar" } } });
+export const zoneOfEvent = ev => {
+  if(!ev || !ev.tipo) return "";
+  if(ev.tipo.startsWith("CA")) return "CA";
+  if(ev.tipo==="7m" || ev.tipo==="BA") return ev.tipo;
+  return (ev.tipo+" "+(ev.zona||"")).trim();
+};
+export const xgCategoryOf = ev => zoneOfEvent(ev);
+export const ratingOfPoints = pts => Math.max(4,Math.min(10,6.5+((pts??100)-100)/18));
 export const ZONES = [
   ["Ponta Esq","Ponta","Esq",10,10,100,80],["Penetração Esq","Penetração","Esq",120,10,115,80],
   ["Penetração Centro","Penetração","Centro",245,10,110,80],["Penetração Dir","Penetração","Dir",365,10,115,80],

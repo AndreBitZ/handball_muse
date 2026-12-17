@@ -28,9 +28,9 @@ const teamStats = (...args) => callModule("teamStats", ...args);
 function renderSummary(){
   const L = teamStats("MinhaEquipa"), A = teamStats("Adversário");
   $("scoreLus").textContent = L.goals; $("scoreAdv").textContent = A.goals;
-  $("xgChip").textContent = `xG ${L.xg} – ${A.xg} (${L.xg-A.xg>=0?"+":""}${(L.xg-A.xg).toFixed(2)})`;
+  $("xgChip").textContent = `xG total ${L.xg} (n=${L.shots}) – ${A.xg} (n=${A.shots})`;
   $("summary").innerHTML = !ctx.game.events.length ? '<p class="hint">Sem dados ainda. Regista o primeiro evento.</p>' : confrontoTable(
-    [["Golos","goals"],["Remates","shots"],["Eficácia","efic"],["xG total","xg"],
+    [["Golos","goals"],["Remates","shots"],["Eficácia","efic"],["xG total (n=remates na linha Remates)","xg"],
      ["Perdas (PB+FT)","perdas"],["Roubos sofridos","roubos"],["Faltas sofridas","faltas"],
      ["7m (tent. / golos)","sete"],["PACE simples","paceSimples"],["PACE completo","paceCompleto"],
      ["Faltas e paragens","paragens"]], L, A);
@@ -177,7 +177,7 @@ function renderIndividual(){
     "<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos</th><th>/10 ev.</th></tr>" +
     rows.map(([k,v])=>`<tr data-ind="${k}" style="cursor:pointer${ctx.indSel===k?";font-weight:700":""}">`+
       `<td>${v.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${v.nome}</td><td>${v.golos}</td><td>${v.remates}</td>`+
-      `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2)}</td>`+
+      `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2)} (n=${v.remates})</td>`+
       `<td>${v.perdas}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.exclN}</td>`+
       `<td>${v.pts.toFixed(1)}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1):"—"}</td></tr>`).join("") +
     "</table>";
@@ -189,7 +189,7 @@ function renderIndividual(){
       Object.entries(obj).map(([k,[g,t]])=>`<tr><td>${k}</td><td>${g}/${t}</td><td>${t?Math.round(100*g/t)+"%":"—"}</td></tr>`).join("")+"</table>";
     $("individualDetail").innerHTML =
       `<p style="margin:12px 0 2px"><b>Ficha: ${v.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${v.nome}</b> — `+
-      `${v.golos} golos em ${v.remates} remates, xG ${v.xg.toFixed(2)}, ${v.perdas} perdas, `+
+      `${v.golos} golos em ${v.remates} remates, xG total ${v.xg.toFixed(2)} (n=${v.remates} remates), ${v.perdas} perdas, `+
       `${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${v.pts.toFixed(1)} pontos.</p>`+
       tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
   } else $("individualDetail").innerHTML = "";
@@ -327,7 +327,7 @@ function renderAlerts(){
   const out=[];
   const xgDiff=+(L.xg-A.xg).toFixed(2);
   if(L.shots+A.shots>=20 && xgDiff<=-1.5)
-    out.push(["red",`Diferença xG ${xgDiff}: problema estrutural, não é finalização. Muda o sistema.`]);
+    out.push(["red",`xG total ${L.xg} contra ${A.xg}: problema estrutural, não é finalização. Muda o sistema.`]);
   const parteAtual = ctx.game.events.filter(e=>(e.parte||(e.t<1800?1:2))===ctx.game.part);
   const perdasParte = parteAtual.filter(e=>e.equipa==="MinhaEquipa" &&
     ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado)).length;
@@ -386,8 +386,8 @@ function renderIntervalo(){
   const pontosGR=faced.length?+(100+10*(xgFaced-A.goals)).toFixed(1):null;
   const linha=(ok,txt)=>`<p>${ok?"🟢":"🔴"} ${txt}</p>`;
   $("intervalo").innerHTML =
-    linha(xgDiff>=0, `Diferença xG <b>${xgDiff>=0?"+":""}${xgDiff}</b> — ${xgDiff>=0?"estrutura a criar mais que o adversário":"problema estrutural: muda o sistema"}`) +
-    linha(scoreDiff>=xgDiff-2, `Resultado ${L.goals}–${A.goals} contra xG ${L.xg}–${A.xg} — ${scoreDiff<xgDiff-2?"finalização/GR adversária a custar: não desmontar o plano":"resultado alinhado com o criado"}`) +
+    linha(xgDiff>=0, `xG total <b>${L.xg} contra ${A.xg}</b> — ${xgDiff>=0?"estrutura a criar mais que o adversário":"problema estrutural: muda o sistema"}`) +
+    linha(scoreDiff>=xgDiff-2, `Resultado ${L.goals}–${A.goals} contra xG total ${L.xg}–${A.xg} (n=${L.shots}–${A.shots} remates) — ${scoreDiff<xgDiff-2?"finalização/GR adversária a custar: não desmontar o plano":"resultado alinhado com o criado"}`) +
     linha(L.perdas+L.roubos<10, `Perdas sem remate <b>${L.perdas+L.roubos}</b> — ${L.perdas+L.roubos>=10?"acima do limiar: proteger a bola":"dentro do normal"}`) +
     linha(exclL<3, `Exclusões <b>${exclL}</b> — ${exclL>=3?"disciplina a custar o jogo":"disciplina controlada"}`) +
     linha(trioPct<60, `Trio adversário <b>${trioPct}%</b> dos golos — ${trioPct>=60?"defesa a falhar nas referências: ajustar marcações":"golos adversários repartidos"}`) +

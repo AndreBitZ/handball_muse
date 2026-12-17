@@ -51,8 +51,8 @@ function temporalHtml(g, temporal, dim) {
   if (!groups.length) return '<p class="hint">Sem dados registados para esta dimensão (não inventado).</p>';
   return groups.map(gr => `<h4>${escHtml(gr.label)} · n=${gr.n} remate(s)</h4>
     <div class="mapsGrid">
-      <div><p class="hint"><b>${escHtml(g.teamName)}</b> · ${gr.MinhaEquipa.goals}/${gr.MinhaEquipa.shots} golos/remates · xG ${fmt2(gr.MinhaEquipa.xg)} · ${gr.MinhaEquipa.perdas} perdas</p>${zoneGrid(gr.MinhaEquipa)}</div>
-      <div><p class="hint"><b>${escHtml(g.oppName)}</b> · ${gr["Adversário"].goals}/${gr["Adversário"].shots} golos/remates · xG ${fmt2(gr["Adversário"].xg)} · ${gr["Adversário"].perdas} perdas</p>${zoneGrid(gr["Adversário"])}</div>
+      <div><p class="hint"><b>${escHtml(g.teamName)}</b> · ${gr.MinhaEquipa.goals}/${gr.MinhaEquipa.shots} golos/remates · xG total ${fmt2(gr.MinhaEquipa.xg)} (n=${gr.MinhaEquipa.shots}) · ${gr.MinhaEquipa.perdas} perdas</p>${zoneGrid(gr.MinhaEquipa)}</div>
+      <div><p class="hint"><b>${escHtml(g.oppName)}</b> · ${gr["Adversário"].goals}/${gr["Adversário"].shots} golos/remates · xG total ${fmt2(gr["Adversário"].xg)} (n=${gr["Adversário"].shots}) · ${gr["Adversário"].perdas} perdas</p>${zoneGrid(gr["Adversário"])}</div>
     </div>`).join("");
 }
 function replayHtml(g, frames) {
@@ -67,7 +67,7 @@ function replayHtml(g, frames) {
     </div>
     <input id="replayRange" type="range" min="0" max="${frames.length - 1}" value="0" style="width:100%">
     <div id="replayFrame"></div>
-    <p class="hint">Marcador na zona registada do remate, sem coordenada inventada. Momentum = diferença de golos e de xG acumulado até ao evento.</p>
+    <p class="hint">Marcador na zona registada do remate, sem coordenada inventada. Momentum = diferença de golos; xG mostrado como total acumulado das duas equipas, sem diferença com sinal.</p>
   </div>`;
 }
 function frameHtml(g, f, total) {
@@ -81,8 +81,7 @@ function frameHtml(g, f, total) {
   return `<p style="text-align:center;font-size:22px;font-weight:900;margin:8px 0">
     ${escHtml(g.teamName)} ${f.score[0]}–${f.score[1]} ${escHtml(g.oppName)}</p>
     <p class="hint" style="text-align:center">Evento ${f.i + 1}/${total} · ${f.parte}.ª parte · ${fmtClock(f.t)} ·
-    xG ${fmt2(f.xgTotal[0])}–${fmt2(f.xgTotal[1])} · momentum golos ${f.goalDiff > 0 ? "+" : ""}${f.goalDiff} ·
-    xG ${f.xgDiff > 0 ? "+" : ""}${fmt2(f.xgDiff)}</p>
+    xG total acumulado ${fmt2(f.xgTotal[0])}–${fmt2(f.xgTotal[1])} · momentum golos ${f.goalDiff > 0 ? "+" : ""}${f.goalDiff}</p>
     ${HandballCourt.halfCourtSvg(pos ? `<circle cx="${pos[0]}" cy="${pos[1]}" r="0.55"
       fill="${mine ? "var(--lus)" : "#b91c1c"}" stroke="#fff" stroke-width="0.16">
       <title>${escHtml(f.zone)}</title></circle>` : "", "Replay em meio campo oficial de andebol")}

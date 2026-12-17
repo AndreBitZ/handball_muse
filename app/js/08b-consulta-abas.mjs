@@ -85,16 +85,16 @@ function renderGamesTab(){
     if(!g){$("gameDetail").innerHTML="";return;}
     const agg=aggregateEvents([g]);
     const rows=Object.values(agg.teams).map(t=>`<tr><td>${t.name}</td><td>${t.goals}</td><td>${t.shots}</td>
-      <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)}</td>
+      <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td>
       <td>${t.perdas+t.roubos}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
     const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
       `<tr><td><span class="nomeClicavel" onclick="abrirPerfilJogadora('${p.cipa}')">${fotoHtml(p.cipa,p.name)}${p.team} · ${p.numero} ${p.name}</span></td><td>${p.goals}</td><td>${p.shots}</td>
-       <td>${p.xg.toFixed(2)}</td><td>${p.perdas}</td><td>${p.pts.toFixed(1)}</td></tr>`).join("");
+       <td>${p.xg.toFixed(2)} (n=${p.shots})</td><td>${p.perdas}</td><td>${p.pts.toFixed(1)}</td></tr>`).join("");
     const timeline=g.events.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${
       e.equipa==="MinhaEquipa"?g.teamName:g.oppName} · ${e.numero??""} ${e.jogadora??""} · <b>${e.resultado}</b>${
       e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):""}</span></div>`).join("");
     $("gameDetail").innerHTML=`<h3>${g.teamName} ${scoreOf(g)[0]}–${scoreOf(g)[1]} ${g.oppName}</h3>
-      <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perdas</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
+      <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div>
       ${possessionHtml(g)}
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
@@ -102,7 +102,7 @@ function renderGamesTab(){
       <button data-player-tab="${g.teamName}" style="flex:1;padding:12px">${g.teamName}</button>
       <button data-player-tab="${g.oppName}" style="flex:1;padding:12px">${g.oppName}</button>
     </div>
-    <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG</th><th>Perd.</th><th>Pontos</th></tr>${players}</table></div>
+    <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>${players}</table></div>
       <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}`;
   };
   ["gamesSeason","gamesEscalao","gamesCompetition"].forEach(id=>$(id).onchange=draw);
@@ -119,13 +119,13 @@ function renderTeamsTab(){
     const rows=Object.values(agg.teams).sort((a,b)=>b.wins-a.wins||b.goals-a.goals).map(t=>
       `<tr><td class="nomeClicavel" onclick="abrirPerfilEquipa('${t.name}',filterValues('teams').season,filterValues('teams').escalao)">${t.name}</td><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td>
        <td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td>
-       <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)}</td>
+       <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td>
        <td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td>
        <td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td>
        <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr>`).join("");
     $("teamsAgg").innerHTML=games.length?`<p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
       <div class="tableWrap"><table><tr><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th>
-      <th>Efic.</th><th>xG</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>${rows}</table></div>`
+      <th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>${rows}</table></div>`
       :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
     const f=filterValues("teams");
     const byTeam={};
@@ -173,7 +173,7 @@ function renderPlayersTab(){
       <div id="cmpResult"></div>
       <p class="hint">${games.length} jogo(s) terminado(s) nestes filtros.</p>
       <div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th>
-      <th>xG/rem.</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos</th><th>/10 ev.</th></tr>${rows}</table></div>
+      <th>xG/rem.</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos/jogo</th><th>/10 ev.</th></tr>${rows}</table></div>
       ${grs?`<h3>Guarda-redes</h3><div class="tableWrap"><table><tr><th>GR</th><th>Defesas</th><th>Sofridos</th><th>Efic.</th><th>Pontos GR</th></tr>${grs}</table></div>`:""}`
       :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
   };
