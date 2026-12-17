@@ -2,7 +2,7 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { ctx, registerModule, callModule } from "./contexto.mjs";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs";
 import { escHtml, ZONES } from "./01-utils-xg.mjs";
 import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs";
 import { HandballCourt } from "./01b-campo-oficial.mjs";
@@ -17,7 +17,7 @@ function runWorker(game) {
   return new Promise((resolve, reject) => {
     try {
       if (!worker) {
-        worker = new Worker(new URL("js/14b-fase4-worker.mjs", document.baseURI), { type: "module" });
+        worker = new Worker(new URL("js/14b-fase4-worker.mjs?v="+ASSET_VERSION, document.baseURI), { type: "module" });
         worker.onmessage = e => { const p = pending.get(e.data.id); if (!p) return;
           pending.delete(e.data.id); e.data.ok ? p.resolve(e.data.result) : p.reject(new Error(e.data.error)); };
         worker.onerror = err => { pending.forEach(p => p.reject(err)); pending.clear(); worker = null; };
@@ -55,6 +55,18 @@ function temporalSliceHtml(g, gr) {
     ${gr.n ? "" : '<p class="hint">Sem remates registados nesta fatia (não inventado).</p>'}
     <div class="mapsGrid">${side(g.teamName, gr.MinhaEquipa)}${side(g.oppName, gr["Adversário"])}</div>`;
 }
+function fallbackOptions(groups, dim){
+  groups=groups||[]; const blank=(key,label)=>({key,label,n:0,MinhaEquipa:{shots:0,goals:0,xg:0,perdas:0,zones:{}},"Adversário":{shots:0,goals:0,xg:0,perdas:0,zones:{}}});
+  let slices=groups;
+  if(dim==="bloco"){const m=new Map(groups.map(g=>[g.key,g]));slices=Array.from({length:12},(_,b)=>m.get(String(b))||blank(String(b),(b*5)+"-"+(b*5+5)+"'"));}
+  if(dim==="parte"){const m=new Map(groups.map(g=>[g.key,g]));slices=[1,2].map(x=>m.get(String(x))||blank(String(x),x+".ª parte"));}
+  const todos=blank("__todos","Todos");
+  for(const gr of slices){todos.n+=gr.n||0;for(const side of ["MinhaEquipa","Adversário"]){const t=todos[side],x=gr[side]||{};t.shots+=x.shots||0;t.goals+=x.goals||0;t.xg+=x.xg||0;t.perdas+=x.perdas||0;
+    for(const [z,zz] of Object.entries(x.zones||{})){const q=t.zones[z]=t.zones[z]||{shots:0,goals:0};q.shots+=zz.shots||0;q.goals+=zz.goals||0;}}}
+  return [todos,...slices];
+}
+function optionsFor(groups,dim){try{return HandballFase4.temporalFilterOptions(groups,dim);}catch(e){return fallbackOptions(groups,dim);}}
+function pickFor(options,key){try{return HandballFase4.pickTemporalOption(options,key);}catch(e){return options.find(o=>o.key===key)||options.find(o=>o.key!=="__todos")||options[0]||null;}}
 function temporalFiltersHtml(options, selected) {
   return `<div class="temporalFilters" role="group" aria-label="Filtrar valor">${options.map(o =>
     `<button data-temporal-value="${escHtml(o.key)}" aria-pressed="${o === selected}"
@@ -107,17 +119,22 @@ function playlistsHtml(g, lists) {
         : url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="font-weight:900">▶ clip</a>` : ""}</span></div>`; }).join("")}
     </details>`).join("")}`;
 }
+const TEMPORAL_DIMS = [["bloco", "Bloco 5 min"], ["parte", "Parte"], ["sistema", "Sistema defensivo"],
+  ["situacao", "Situação numérica"], ["tipo", "Tipo"]];
 export function fase4MapasHtml() {
+  const opts = fallbackOptions([], "bloco");
   return `<h3>Mapas temporais e replay (fase 4)</h3>
-    <div id="fase4Box"><p class="hint">A calcular fora do ecrã de registo…</p></div>
+    <div id="fase4Box"><p class="hint">A calcular fora do ecrã de registo…</p>
+    <div class="row">${TEMPORAL_DIMS.map(([d,l],i)=>`<button data-temporal="${d}" class="${i?"":"primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
+    <div id="temporalFilters">${temporalFiltersHtml(opts, opts[1])}</div>
+    <div id="temporalBox"><p class="hint">A carregar a fatia seleccionada…</p></div></div>
     <div id="fase4Playlists"></div>`;
 }
 export async function bindFase4(g) {
   const box = $("fase4Box"); if (!box) return;
   const { reading, via } = await gameReading(g);
   if (!$("fase4Box") || !document.contains(box)) return; // pagina fechada entretanto
-  const dims = [["bloco", "Bloco 5 min"], ["parte", "Parte"], ["sistema", "Sistema defensivo"],
-    ["situacao", "Situação numérica"], ["tipo", "Tipo"]];
+  const dims = TEMPORAL_DIMS;
   box.innerHTML = `<p class="hint">Cálculo ${via === "worker" ? "em worker (fora da thread principal)" : "diferido (worker indisponível neste aparelho)"} · hash ${escHtml(reading.hash)}</p>
     <div class="row">${dims.map(([d, l], i) => `<button data-temporal="${d}" class="${i ? "" : "primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
     <div id="temporalFilters"></div>
@@ -127,8 +144,8 @@ export async function bindFase4(g) {
   // valor invalido cai para a primeira fatia dessa dimensao.
   const selByDim = {};
   const drawTemporal = dim => {
-    const options = HandballFase4.temporalFilterOptions(reading.temporal[dim] || [], dim);
-    const selected = HandballFase4.pickTemporalOption(options, selByDim[dim]);
+    const options = optionsFor(reading.temporal[dim] || [], dim);
+    const selected = pickFor(options, selByDim[dim]);
     if (selected) selByDim[dim] = selected.key;
     const fbox = $("temporalFilters"), tbox = $("temporalBox");
     if (!fbox || !tbox) return;

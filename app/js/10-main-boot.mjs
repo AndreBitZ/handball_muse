@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -40,7 +40,19 @@ setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers()
     if(ctx.game._minSave>=15){ctx.game._minSave=0;save();}
   }
 }, 500);
-if("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
+{ const fv=$("appVersion"); if(fv) fv.textContent="muse_andebol app · "+ASSET_VERSION+" (JS)"; }
+if("serviceWorker" in navigator){
+  let swReloaded=false;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    // Nunca recarregar a meio de jogo activo; sem jogo, uma vez so.
+    if(swReloaded||(ctx.game&&!ctx.game.finished))return;
+    try{ if(sessionStorage.getItem("hm-sw-reload")==ASSET_VERSION)return;
+      sessionStorage.setItem("hm-sw-reload",ASSET_VERSION); }catch(e){}
+    swReloaded=true; location.reload();
+  });
+  navigator.serviceWorker.register("sw.js?v="+ASSET_VERSION,{updateViaCache:"none"})
+    .then(reg=>reg.update()).catch(()=>{});
+}
 $("updateBtn").onclick = async () => {
   try{
     if("serviceWorker" in navigator){

@@ -40,6 +40,6 @@ function inlineModules() {
 function appHtml() {
   return fs.readFileSync(APP_DIR + "index.html", "utf8")
     .replace(/<link rel="stylesheet"[^>]*>/, "")
-    .replace(/<script type="module" src="js\/main\.mjs"><\/script>/, inlineModules);
+    .replace(/<script type="module" src="js\/main\.mjs(?:\?v=[^"]*)?"><\/script>/, inlineModules);
 }
 module.exports = { inlineModules, appHtml };

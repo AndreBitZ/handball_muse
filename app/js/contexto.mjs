@@ -26,10 +26,11 @@ export function callModule(name, ...args) {
   if (typeof fn !== "function") throw new Error("Modulo nao carregado: " + name);
   return fn(...args);
 }
+export const ASSET_VERSION = "v8.15.1";
 const LAZY_LOADERS = {
-  relatorios: () => import("./05-relatorios-fap.mjs"),
-  leitura: async () => { await import("./14c-fase4-ui.mjs"); await import("./15b-fase5-ui.mjs"); },
-  treino: () => import("./11-etapa3-treino.mjs")
+  relatorios: () => import("./05-relatorios-fap.mjs?v=" + ASSET_VERSION),
+  leitura: async () => { await import("./14c-fase4-ui.mjs?v=" + ASSET_VERSION); await import("./15b-fase5-ui.mjs?v=" + ASSET_VERSION); },
+  treino: () => import("./11-etapa3-treino.mjs?v=" + ASSET_VERSION)
 };
 export const LAZY_MODULES = Object.freeze(Object.keys(LAZY_LOADERS));
 // Devolve null se ja carregado (render sincrono preservado), senao Promise.
