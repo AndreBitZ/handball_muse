@@ -20,16 +20,17 @@ referência mostra o nome esperado e o ficheiro tem de ser seleccionado
 outra vez nesse aparelho. Quem quiser o mesmo vídeo em todo o lado usa
 YouTube.
 
-## Contrato de tracking (v1)
+## Contrato de tracking (v2; v1 aceite como legado)
 
-Ficheiro JSON `handball_muse_tracking`, `schemaVersion: 1`:
+Ficheiro JSON `handball_muse_tracking`, `schemaVersion: 2` (v1 aceite, área assumida legado com aviso):
 
 - `gameId`, `source`, `createdAt`
 - `coordinateSystem.origin` declarado; x = 0–40 m (comprimento),
   y = 0–20 m (largura)
 - `clock.offsetSeconds`: desfasamento para o relógio do jogo;
   `frames[].t` em segundos do relógio do jogo, `parte` 1|2
-- `quality`: `detectionRate`, `positionErrorM`, `identityRate`
+- `camera.mode: segue-bola-pan-zoom`; cada frame traz `visibleArea` (polígono no campo, lado, `coverageCourt`, confiança, calibração), `coverage` e `confidence`. Posições fora da zona visível são descartadas, nunca extrapoladas
+- `quality`: `temporalCoverage`, `visibleDetectionRate`, `meanVisibleCourtCoverage`, `calibratedFrameRate`, `positionErrorM`, `identityRate`
   (declarados pela pipeline; a app mostra-os, não os inventa)
 - `frames[].players[]`: `team` (`MinhaEquipa`|`Adversário`), `x`, `y`,
   `confidence` 0–1, `trackId` opcional, identidade opcional
@@ -46,14 +47,15 @@ normal.
 ## Porta POC — critérios quantitativos
 
 Tracking automático e identidade automática **não entram** sem POC com
-vídeo real: câmara fixa e elevada, campo inteiro visível, marcação
+vídeo real: câmara a seguir a bola (pan/zoom), normalmente lado de quem defende; zona visível declarada por frame, marcação
 manual de referência em pelo menos 2 períodos do jogo.
 
 | Critério | Limiar |
 |---|---|
 | Frames marcados manualmente | ≥ 300 |
-| Cobertura do tempo de jogo | ≥ 90% |
-| Detecção (jogadoras detectadas/em campo) | ≥ 90% |
+| Cobertura temporal (frames calibrados no tempo) | ≥ 80% |
+| Frames com calibração/visibleArea | ≥ 90% |
+| Detecção dentro da zona visível (detectadas/marcadas manuais visíveis) | ≥ 90% |
 | Erro mediano de posição vs manual | ≤ 0,50 m |
 | Erro p90 de posição vs manual | ≤ 1,00 m |
 | Identidade nomeada (só se for pedida) | ≥ 95% |
@@ -75,3 +77,12 @@ Decisão (`evaluatePoc` no core):
    detecção e erro de posição.
 3. Pipeline externa em `scripts/tracking/` (ver `docs/fase5-pipeline-tracking.md`), provada em vídeo sintético; falta prová-la em vídeo real.
 4. Medir, aplicar `evaluatePoc`, decidir com os números à frente.
+
+## Realidade de filmagem (correcção André, 17 Dez 2026)
+
+A gravação segue onde está a bola, normalmente o lado de quem defende.
+Não se pede campo inteiro nem se muda o hábito: métricas valem só na
+zona observada. Heatmap marca células não observadas (n/o), forma e
+transição são parciais com amostra, contexto do remate só conta frame
+observado e defensora dentro do enquadramento. Cobertura temporal e
+fracção média do campo visível são números separados.

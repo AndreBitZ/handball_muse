@@ -9,7 +9,7 @@ import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.1.0",APP_VERSION==="v8.1.0");
+check("APP_VERSION v8.2.0",APP_VERSION==="v8.2.0");
 check("xgOf penetracao centro",xgOf({resultado:"Golo",tipo:"Penetração",zona:"Centro"})===XG["Penetração Centro"]);
 check("xgOf nao-remate null",xgOf({resultado:"Perda Bola"})===null);
 check("semAcentos",semAcentos("Inês Bárbara")==="Ines Barbara");
@@ -224,11 +224,32 @@ check("fase5 anexo leve so tracking, sem video",
   attF5.content.includes("handball_muse_anexo_jogo")&&!attF5.content.includes("video")&&attF5.sizeBytes>0);
 check("fase5 anexo reimporta pelo envelope",F5.validateTracking(JSON.parse(attF5.content),jogoF5).ok);
 check("fase5 POC reprova sem prova",
-  F5.evaluatePoc({}).pass===false&&F5.evaluatePoc({sampleFrames:400,coverage:0.95,detectionRate:0.95,medianErrorM:0.9,p90ErrorM:0.8}).failed.includes("erro mediano"));
+  F5.evaluatePoc({}).pass===false&&F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.9,p90ErrorM:0.8}).failed.includes("erro mediano"));
+// Contrato v2: camara segue bola, zona visivel parcial, sem extrapolacao
+const rawParcial={schema:"handball_muse_tracking",schemaVersion:2,gameId:"gf5",
+ camera:{mode:"segue-bola-pan-zoom"},quality:{temporalCoverage:0.9,visibleDetectionRate:0.95,calibratedFrameRate:1},
+ frames:[{t:60,parte:1,coverage:0.55,confidence:0.9,calibration:"keyframe-0",
+   visibleArea:{polygon:[{x:0,y:0},{x:22,y:0},{x:22,y:20},{x:0,y:20}],confidence:0.9},
+   players:[{team:"MinhaEquipa",x:20,y:10,confidence:0.95,numero:11,identityConfidence:0.97},
+            {team:"Adversário",x:21,y:11,confidence:0.9},
+            {team:"Adversário",x:35,y:11,confidence:0.9,trackId:"fora"}]},
+  {t:61,parte:1,players:[{team:"MinhaEquipa",x:20,y:10,confidence:0.9}]}]};
+const vParcial=F5.validateTracking(rawParcial,jogoF5);
+check("fase5 v2 zona visivel recusa fora e sem calibracao",
+  vParcial.ok&&vParcial.tracking.frames.length===1&&vParcial.tracking.frames[0].players.length===2&&
+  vParcial.tracking.frames[0].visibleArea.side==="esquerdo"&&
+  vParcial.warnings.some(w=>w.includes("fora da zona visivel")));
+const sumParcial=F5.summarizeTracking(vParcial.tracking,jogoF5);
+check("fase5 v2 resumo cobertura temporal vs campo visivel",
+  sumParcial.temporalCoverage===0.9&&sumParcial.meanVisibleCourtCoverage===0.55&&sumParcial.visibleSides.esquerdo===1);
+const heatParcial=F5.heatmap(vParcial.tracking,"MinhaEquipa");
+check("fase5 heatmap marca nao observado",heatParcial.observedShare[0][7]===0&&heatParcial.observedShare[0][0]===1);
+check("fase5 POC parcial nao exige campo inteiro",
+  F5.evaluatePoc({sampleFrames:320,temporalCoverage:0.85,visibleDetectionRate:0.92,calibratedFrameRate:0.95,medianErrorM:0.4,p90ErrorM:0.8}).pass);
 check("fase5 POC aprova anonimo e nomeado com criterios",
-  F5.evaluatePoc({sampleFrames:400,coverage:0.95,detectionRate:0.95,medianErrorM:0.4,p90ErrorM:0.8}).pass&&
-  F5.evaluatePoc({sampleFrames:400,coverage:0.95,detectionRate:0.95,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.97,identitySwapsPer10Min:0}).pass&&
-  !F5.evaluatePoc({sampleFrames:400,coverage:0.95,detectionRate:0.95,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.8,identitySwapsPer10Min:0}).pass);
+  F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8}).pass&&
+  F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.97,identitySwapsPer10Min:0}).pass&&
+  !F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.8,identitySwapsPer10Min:0}).pass);
 const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs",import.meta.url),"utf8");
 check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
   src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&

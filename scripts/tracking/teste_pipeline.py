@@ -8,7 +8,10 @@ with tempfile.TemporaryDirectory() as d:
     out=subprocess.check_output([sys.executable,str(root/'pipeline.py'),'poc','t.json','v.csv','--game-duration','12'],cwd=d,text=True)
     data=json.loads(Path(d,'t.json').read_text()); poc=json.loads(out)
     assert data['schema']=='handball_muse_tracking' and len(data['frames'])==24
-    assert all(len(f['players'])==14 for f in data['frames'])
-    assert poc['metrics']['detectionRate']==1 and poc['metrics']['medianErrorM']<=.5
-    assert poc['failed']==['amostra']  # sintetico curto nao finge POC real
+    assert data['schemaVersion']==2 and all(f.get('visibleArea') for f in data['frames'])
+    assert any(len(f['players'])<14 for f in data['frames']), 'pan parcial devia cortar jogadoras'
+    assert all(f['visibleArea']['xMin']-0.01<=p['x']<=f['visibleArea']['xMax']+0.01 for f in data['frames'] for p in f['players'])
+    assert data['quality']['meanVisibleCourtCoverage']<0.75
+    assert poc['metrics']['visibleDetectionRate']>=0.9 and poc['metrics']['medianErrorM']<=.5
+    assert poc['failed']==['amostra zona visivel']  # sintetico curto nao finge POC real
     print('teste pipeline sintetico: OK',poc['metrics'])

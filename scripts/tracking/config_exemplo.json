@@ -4,16 +4,21 @@
   "videoStartSeconds": 0,
   "gameClockAtVideoStart": 0,
   "gameDurationSeconds": 3600,
-  "expectedPlayersPerTeam": 7,
   "minAreaPx": 80,
   "maxAreaPx": 20000,
   "calibration": {
-    "origin": "canto inferior esquerdo visto da camara",
-    "imagePoints": [[100,650],[1180,650],[1050,120],[230,120],[640,650],[640,120]],
-    "courtPoints": [[0,0],[40,0],[40,20],[0,20],[20,0],[20,20]]
+    "origin": "canto do campo declarado; x comprimento 0-40m, y largura 0-20m",
+    "keyframes": [
+      {"t": 0, "imagePoints": [[80,650],[1200,650],[1050,120],[230,120]],
+       "courtPoints": [[0,0],[22,0],[22,20],[0,20]],
+       "visibleCourtPolygon": [[0,0],[22,0],[22,20],[0,20]]},
+      {"t": 1800, "imagePoints": [[80,650],[1200,650],[1050,120],[230,120]],
+       "courtPoints": [[18,0],[40,0],[40,20],[18,20]],
+       "visibleCourtPolygon": [[18,0],[40,0],[40,20],[18,20]]}
+    ]
   },
   "teams": {
-    "MinhaEquipa": {"rgb":[220,30,30],"tolerance":90},
-    "Adversário": {"rgb":[30,80,220],"tolerance":90}
+    "MinhaEquipa": {"rgb": [220,30,30], "tolerance": 90},
+    "Adversário": {"rgb": [30,80,220], "tolerance": 90}
   }
 }

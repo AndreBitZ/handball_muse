@@ -252,7 +252,7 @@ PC/aparelho, ou online por YouTube.
   Drive; noutro aparelho selecciona-se outra vez.
 - **Porta POC** (`docs/fase5-poc-tracking.md`, `evaluatePoc`):
   tracking automático e identidade automática não entram sem vídeo
-  real de câmara fixa elevada e marcação manual ≥300 frames:
+  real de câmara a seguir a bola com pan/zoom e marcação manual ≥300 frames:
   cobertura ≥90%, detecção ≥90%, erro mediano ≤0,50 m, p90 ≤1,00 m;
   identidade nomeada ≥95% e ≤1 troca/10 min.
 
@@ -273,3 +273,14 @@ Limites frios da fase 5:
 ### Fase 5 completa (v8.1.0)
 
 Pipeline externa em `scripts/tracking/`: calibração homográfica 40x20, detecção anónima por cor, tracking temporal, exportação no contrato v1, ferramenta POC e teste sintético ponta a ponta. Vídeo MP4 local ou ficheiro descarregado do YouTube, nunca Drive. Identidade nomeada e qualidade em jogo real continuam atrás do POC com vídeo real.
+
+### Fase 5 zona visível (v8.2.0)
+
+Correcção do André: a gravação segue a bola, normalmente o lado de quem
+defende, com pan/zoom — não é campo inteiro. Contrato v2 com
+`visibleArea`/cobertura/confiança por frame (v1 legado aceite com
+aviso), calibração por keyframes com homografia interpolada na
+pipeline, posições fora da zona recusadas sem extrapolação, heatmap com
+células não observadas, forma/transição/contexto limitados à zona e à
+amostra, POC separado em cobertura temporal, detecção na zona visível
+e frames calibrados. Vídeo MP4 local/YouTube, nunca Drive.

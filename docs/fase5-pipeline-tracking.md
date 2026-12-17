@@ -2,13 +2,12 @@
 
 A pipeline vive fora da web app, em `scripts/tracking/`. Entrada: MP4 local
 no PC ou ficheiro descarregado do YouTube pelo utilizador. O vídeo nunca é
-enviado para a Drive. Saída: JSON `handball_muse_tracking` v1 para importar
+enviado para a Drive. Saída: JSON `handball_muse_tracking` v2 com `visibleArea` por frame para importar
 na app (jogo terminado → Mapas → Tracking → Importar tracking externo).
 
 ## O que faz
 
-- Calibração do campo 40x20 m por homografia com 4+ pontos imagem/campo,
-  erro de reprojecção mediano/p90 declarado.
+- Calibração dinâmica: `calibration.keyframes[]` (t em segundos de vídeo, 4+ pontos imagem/campo e `visibleCourtPolygon`), homografia interpolada entre keyframes para pan/zoom; keyframe único legado aceite. Posições fora da zona visível são recusadas, nunca extrapoladas.
 - Detecção anónima por cor dos equipamentos (duas cores RGB + tolerância),
   componentes ligados, posição pelos pés da mancha.
 - Tracking temporal simples por vizinho mais próximo com atribuição óptima
@@ -42,8 +41,7 @@ e ffmpeg pelo gestor de pacotes do sistema.
 py scripts\tracking\pipeline.py frame jogo.mp4 --at 60 --out frame_calibracao.png
 ```
 
-2. Copiar `scripts/tracking/config_exemplo.json`, preencher pontos de
-calibração (pixels do frame ↔ metros do campo), cores RGB dos equipamentos,
+2. Copiar `scripts/tracking/config_exemplo.json`, preencher keyframes de calibração ao longo do vídeo (sempre que o enquadramento muda de lado/zoom; pixels ↔ metros + polígono visível), cores RGB,
 `videoStartSeconds` e `gameClockAtVideoStart` para alinhar vídeo e relógio.
 
 3. Correr:
@@ -62,12 +60,11 @@ py scripts\tracking\pipeline.py poc-template --out marcacao_manual.csv --frames 
 py scripts\tracking\pipeline.py poc tracking_jogo.json marcacao_manual.csv --game-duration 3600
 ```
 
-Critérios: cobertura ≥90%, detecção ≥90%, erro mediano ≤0,50 m, p90 ≤1,00 m.
+Critérios zona visível: cobertura temporal ≥80%, frames calibrados ≥90%, detecção dentro da zona visível ≥90%, erro mediano ≤0,50 m, p90 ≤1,00 m. Campo inteiro não é critério.
 Identidade nomeada continua proibida sem prova própria (≥95%, ≤1 troca/10 min),
 e esta pipeline nem a produz.
 
 ## Prova sintética
 
-`py scripts/tracking/teste_pipeline.py` gera MP4 sintético em perspectiva
-fixa (14 jogadores por cor), corre a pipeline ponta a ponta e avalia contra
+`py scripts/tracking/teste_pipeline.py` gera MP4 sintético em pan parcial a seguir a bola (jogadoras entram/saem do enquadramento), corre a pipeline ponta a ponta e avalia contra
 a verdade terreno. Prova software e contrato; não prova jogo real.

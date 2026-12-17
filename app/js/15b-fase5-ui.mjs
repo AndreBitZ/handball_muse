@@ -43,9 +43,12 @@ function emptyHtml(g) {
     Importar tracking externo (JSON)<input id="fase5File" type="file" accept="application/json,.json" hidden></label>
     <button id="fase5Template" style="flex:1;padding:12px">Modelo do contrato</button></p>
   <details><summary style="font-weight:800;padding:8px 0">Porta POC — tracking automático só com prova</summary>
-  <p class="hint">Sem vídeo real de câmara fixa e elevada, marcado manualmente, não entra
-  pipeline externa em scripts/tracking produz tracking anónimo por cor; identidade automática continua proibida sem POC. Critérios: ≥${F5.POC_CRITERIA.minSampleFrames} frames manuais,
-  cobertura ≥${pct(F5.POC_CRITERIA.minCoverage)}, detecção ≥${pct(F5.POC_CRITERIA.minDetectionRate)},
+  <p class="hint">A câmara segue a bola (pan/zoom, normalmente lado de quem defende): tracking é só da
+  <b>zona visível</b>, campo inteiro não é exigido nem fingido. Pipeline externa em scripts/tracking produz
+  tracking anónimo por cor com calibração por keyframes; identidade automática continua proibida sem POC.
+  Critérios: ≥${F5.POC_CRITERIA.minSampleFrames} frames manuais dentro da zona visível,
+  cobertura temporal ≥${pct(F5.POC_CRITERIA.minTemporalCoverage)}, detecção na zona visível ≥${pct(F5.POC_CRITERIA.minVisibleDetectionRate)},
+  frames calibrados ≥${pct(F5.POC_CRITERIA.minCalibratedFrameRate)},
   erro mediano ≤${m2(F5.POC_CRITERIA.maxMedianErrorM)}, erro p90 ≤${m2(F5.POC_CRITERIA.maxP90ErrorM)};
   identidade nomeada só com ≥${pct(F5.POC_CRITERIA.minIdentityRate)} e ≤${F5.POC_CRITERIA.maxIdentitySwapsPer10Min} troca/10 min.</p></details>
   <p class="hint" id="fase5Msg"></p>`;
@@ -56,9 +59,11 @@ function heatHtml(g, tracking, team, name) {
   const max = Math.max(1, ...h.grid.flat());
   return `<div><p class="hint"><b>${escHtml(name)}</b> · n=${h.total} posições</p>
   <div style="display:grid;grid-template-columns:repeat(${h.cols},1fr);gap:3px">
-  ${h.grid.flatMap(row => row.map(v =>
-    `<div title="${v}" style="height:26px;border-radius:5px;background:hsl(${Math.round(120 - 120 * v / max)} 75% ${88 - Math.round(38 * v / max)}%);font-size:11px;display:flex;align-items:center;justify-content:center">${v || ""}</div>`)).join("")}
-  </div></div>`;
+  ${h.grid.flatMap((row,r) => row.map((v,c) => { const obs=h.observedShare[r][c];
+    return obs<0.05
+    ? `<div title="não observado" style="height:26px;border-radius:5px;background:repeating-linear-gradient(45deg,#9ca3af33 0 5px,transparent 5px 10px);font-size:10px;display:flex;align-items:center;justify-content:center">n/o</div>`
+    : `<div title="${v} posições · observado em ${pct(obs)} dos frames" style="height:26px;border-radius:5px;background:hsl(${Math.round(120 - 120 * v / max)} 75% ${88 - Math.round(38 * v / max)}%);font-size:11px;display:flex;align-items:center;justify-content:center">${v || ""}</div>`; })).join("")}
+  </div><p class="hint">Cinzento n/o = não observado, não é zero. Heatmap só da zona visível.</p></div>`;
 }
 
 function trackingHtml(g, tracking, warnings) {
@@ -73,20 +78,21 @@ function trackingHtml(g, tracking, warnings) {
     <td>${tr.meanCentroidSpeedMs == null ? "sem dado" : m2(tr.meanCentroidSpeedMs) + "/s"}</td>
     <td>${tr.fastShare == null ? "sem dado" : pct(tr.fastShare)}</td></tr>`;
   return `<p class="hint">Fonte: ${escHtml(s.source || "externo")} · ${s.frames} frames ·
-    ${fmtClock(s.firstT)}–${fmtClock(s.lastT)} · cobertura do jogo ${pct(s.coverage)} ·
+    ${fmtClock(s.firstT)}–${fmtClock(s.lastT)} · cobertura temporal ${pct(s.temporalCoverage)} ·
+    campo visível médio ${pct(s.meanVisibleCourtCoverage)} (esq. ${s.visibleSides?.esquerdo||0} · centro ${s.visibleSides?.centro||0} · dir. ${s.visibleSides?.direito||0} frames) ·
     confiança média ${pct(s.meanConfidence)} (em ${pct(s.confidenceCoverage)} das posições) ·
     identidade verificada ${pct(s.identityCoverage)} ·
-    erro de posição declarado ${m2(q.positionErrorM)} · detecção declarada ${pct(q.detectionRate)}</p>
+    erro de posição declarado ${m2(q.positionErrorM)} · detecção zona visível ${pct(q.visibleDetectionRate ?? q.detectionRate)}</p>
   ${(warnings || []).map(w => `<p class="hint">⚠ ${escHtml(w)}</p>`).join("")}
   <div class="mapsGrid">${heatHtml(g, tracking, "MinhaEquipa", g.teamName)}${heatHtml(g, tracking, "Adversário", g.oppName)}</div>
-  <h4>Forma e transição (confronto)</h4>
+  <h4>Forma e transição na zona visível (confronto, amostra indicada)</h4>
   <div class="tableWrap"><table><tr><th>Equipa</th><th>Frames</th><th>Centroide x/y</th><th>Largura</th><th>Profundidade</th><th>Compacidade</th><th>Veloc. centroide</th><th>Transição rápida</th></tr>
   ${shapeRow(g.teamName, shapeA, trA)}${shapeRow(g.oppName, shapeB, trB)}</table></div>
-  <p class="hint">Sem direcção de ataque declarada no contrato, não se inventa altura da linha defensiva.</p>
+  <p class="hint">Forma/transição são parciais: jogadoras fora do enquadramento não entram. Sem direcção de ataque declarada, não se inventa altura da linha.</p>
   <h4>Contexto do remate</h4>
-  <p class="hint">${shots.matched}/${shots.shots} remates com frame a ≤2 s (cobertura ${pct(shots.coverage)}) ·
+  <p class="hint">${shots.matched}/${shots.shots} remates com frame observado a ≤2 s (cobertura ${pct(shots.observedCoverage)}) ·
     rematadora identificada em ${shots.identified} · defensora mais próxima média ${m2(shots.meanNearestDefenderM)}.
-    Sem identidade verificada, a distância não é calculada.</p>
+    Sem identidade verificada ou com defensora fora do enquadramento, a distância não é calculada.</p>
   ${shots.rows.filter(r => r.matched).slice(0, 30).map(r =>
     `<div class="gameRow"><span>${r.parte}.ª parte · ${fmtClock(r.t)} · ${escHtml(r.team === "MinhaEquipa" ? g.teamName : g.oppName)} · ${r.numero ?? ""} ${escHtml(r.jogadora)} · <b>${escHtml(r.resultado)}</b></span>
      <span>${r.nearestDefenderM == null ? "sem identidade" : "defensora a " + m2(r.nearestDefenderM)}</span></div>`).join("")}
@@ -117,12 +123,17 @@ function bindReplay(g, tracking) {
         border:2px solid #fff;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center">
         ${p.identityVerified && p.numero != null ? p.numero : ""}</div>`;
     }).join("");
+    const poly = f.visibleArea ? f.visibleArea.polygon.map(q => (q.x/40*100)+","+(q.y/20*100)).join(" ") : "";
     $("fase5Frame").innerHTML = `<p class="hint" style="text-align:center">Frame ${idx + 1}/${frames.length} ·
-      ${f.parte}.ª parte · ${fmtClock(f.t)} · ${f.players.length} posições ·
+      ${f.parte}.ª parte · ${fmtClock(f.t)} · ${f.players.length} posições na zona visível
+      (${f.visibleArea ? f.visibleArea.side + ", " + pct(f.visibleArea.coverageCourt) + " do campo" : "sem área"}) ·
       <span style="color:var(--lus);font-weight:900">●</span> ${escHtml(g.teamName)}
       <span style="color:#b91c1c;font-weight:900">●</span> ${escHtml(g.oppName)}</p>
-      <div style="position:relative;height:220px;border:2px solid var(--border);border-radius:12px;background:var(--card)">
-      <div style="position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed var(--border)"></div>${dots}</div>`;
+      <div style="position:relative;height:220px;border:2px solid var(--border);border-radius:12px;background:repeating-linear-gradient(45deg,#9ca3af26 0 8px,transparent 8px 16px)">
+      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
+      <polygon points="${poly}" fill="var(--card)" stroke="var(--border)" stroke-width="0.7"/></svg>
+      <div style="position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed var(--border)"></div>${dots}</div>
+      <p class="hint">Sombreado = fora do enquadramento, não observado.</p>`;
   };
   const stop = () => { if (timer) clearInterval(timer); timer = null;
     const b = $("fase5Play"); if (b) b.textContent = "▶ Play"; };
@@ -178,12 +189,15 @@ async function downloadAttachment(g) {
 }
 
 function templateDownload(g) {
-  const tpl = { schema: F5.TRACKING_SCHEMA, schemaVersion: 1, gameId: g.id,
+  const tpl = { schema: F5.TRACKING_SCHEMA, schemaVersion: 2, gameId: g.id,
     source: "pipeline-externo", createdAt: new Date().toISOString(),
     coordinateSystem: { origin: "canto do campo junto a uma baliza; x comprimento 0-40m, y largura 0-20m" },
     clock: { offsetSeconds: 0 },
-    quality: { detectionRate: null, positionErrorM: null, identityRate: null },
-    frames: [{ t: 0, parte: 1, players: [
+    camera: { mode: "segue-bola-pan-zoom", scope: "zona visivel apenas" },
+    quality: { visibleDetectionRate: null, temporalCoverage: null, meanVisibleCourtCoverage: null, calibratedFrameRate: null, positionErrorM: null, identityRate: null },
+    frames: [{ t: 0, parte: 1, coverage: 0.55, confidence: 0.9, calibration: "keyframe-0",
+      visibleArea: { polygon: [{x:9,y:0},{x:31,y:0},{x:31,y:20},{x:9,y:20}], coverageCourt: 0.55, side: "centro", confidence: 0.9 },
+      players: [
       { team: "MinhaEquipa", x: 20, y: 10, confidence: 0.9, trackId: "a1" },
       { team: "Adversário", x: 22, y: 10, confidence: 0.9, trackId: "b1" }] }] };
   callModule("download", "modelo_tracking_sem_acentos.json",

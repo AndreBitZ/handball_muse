@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Gera MP4 sintetico perspectiva fixa + verdade terreno. Prova software, nao jogo real."""
+"""Gera MP4 sintetico com camara a seguir a bola (pan parcial) + verdade terreno. Prova software, nao jogo real."""
 import csv,json,math,subprocess,sys
 from pathlib import Path
 import numpy as np
@@ -9,8 +9,11 @@ W,H,FPS,SECONDS=1280,720,10,12
 corners=np.array([[100,650],[1180,650],[1050,120],[230,120]],float) # (0,0)(40,0)(40,20)(0,20)
 import sys as _s; _s.path.insert(0,str(Path(__file__).parent))
 from pipeline import homography,apply_h
-_H=homography([[0,0],[40,0],[40,20],[0,20]],corners)
-def court_to_image(x,y): return apply_h(_H,[[x,y]])[0]
+def view_center(t): return 12+16*min(1,max(0,t/SECONDS))  # pan lado esquerdo -> direito
+def court_rect(t):
+    cx=view_center(t); return [[cx-11,0],[cx+11,0],[cx+11,20],[cx-11,20]]
+def court_to_image(x,y,t=0):
+    H=homography(court_rect(t),corners); return apply_h(H,[[x,y]])[0]
 def main(out="sintetico.mp4",truth="sintetico_verdade.csv",cfg="sintetico_config.json"):
     players=[]
     for i in range(7):
@@ -20,19 +23,23 @@ def main(out="sintetico.mp4",truth="sintetico_verdade.csv",cfg="sintetico_config
     for fi in range(FPS*SECONDS):
         t=fi/FPS; im=Image.new("RGB",(W,H),(35,120,70)); d=ImageDraw.Draw(im)
         d.polygon([tuple(p) for p in corners],fill=(55,150,90),outline=(255,255,255),width=4)
-        for x in range(0,41,10): d.line([tuple(court_to_image(x,0)),tuple(court_to_image(x,20))],fill=(240,240,240),width=2)
+        for x in range(0,41,5): d.line([tuple(court_to_image(x,0,t)),tuple(court_to_image(x,20,t))],fill=(240,240,240),width=2)
         for team,x0,y0,vx,vy in players:
             x=x0+vx*t+math.sin(t+i if False else t)*0; y=y0+vy*t
-            px,py=court_to_image(x,y); r=13-5*(y/20); color=(220,30,30) if team=="MinhaEquipa" else (30,80,220)
+            px,py=court_to_image(x,y,t); r=13-5*(y/20); color=(220,30,30) if team=="MinhaEquipa" else (30,80,220)
             d.ellipse([px-r,py-2*r,px+r,py],fill=color)
             if fi%5==0: rows.append([round(t,3),team,round(x,3),round(y,3),""])
         proc.stdin.write(np.asarray(im).tobytes())
     proc.stdin.close(); proc.wait()
     with open(truth,"w",newline="",encoding="utf-8") as f:
         w=csv.writer(f); w.writerow(["t","team","x","y","numero_opcional"]); w.writerows(rows)
+    keyframes=[]
+    for kt in [0,3,6,9,12]:
+        rect=court_rect(kt)
+        keyframes.append({"t":kt,"imagePoints":corners.tolist(),"courtPoints":rect,
+          "visibleCourtPolygon":rect})
     config={"gameId":"sintetico-teste","sampleFps":2,"gameDurationSeconds":12,"expectedPlayersPerTeam":7,"minAreaPx":80,"maxAreaPx":20000,
-      "calibration":{"origin":"canto inferior esquerdo sintetico","imagePoints":corners.tolist()+[court_to_image(20,0).tolist(),court_to_image(20,20).tolist()],
-      "courtPoints":[[0,0],[40,0],[40,20],[0,20],[20,0],[20,20]]},
+      "calibration":{"origin":"canto inferior esquerdo sintetico","keyframes":keyframes},
       "teams":{"MinhaEquipa":{"rgb":[220,30,30],"tolerance":100},"Adversário":{"rgb":[30,80,220],"tolerance":100}}}
     Path(cfg).write_text(json.dumps(config,ensure_ascii=False,indent=2),encoding="utf-8")
     print(out,truth,cfg)
