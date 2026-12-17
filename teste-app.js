@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.22.1 JS", d.body.textContent.includes("v8.22.1 (JS)"));
+  check("rodapé v8.23.0 JS", d.body.textContent.includes("v8.23.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.22.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.23.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -892,7 +892,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.22.1")&&idx.includes("app.css?v=v8.22.1")&&
+      idx.includes("main.mjs?v=v8.23.0")&&idx.includes("app.css?v=v8.23.0")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -909,15 +909,15 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.22.1')&&vig.includes('TARGET = "v8.22.1"')&&
+      idx.includes('js/atualizar.js?v=v8.23.0')&&vig.includes('TARGET = "v8.23.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes('"./js/atualizar.js"'));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.22.1"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.22.1"'));
+      mainM.includes('from "./contexto.mjs?v=v8.23.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.23.0"'));
     check("SW install tolerante e preserva fotos",
       sw.includes("Promise.allSettled(FILES.map")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v",VERSION)'));
@@ -953,13 +953,22 @@ setTimeout(()=>{
     check("subfiltros shell imediato e fallback cache mista",
       ui.includes("fallbackOptions([], \"bloco\")")&&ui.includes("optionsFor(reading.temporal"));
     check("etapa5 visual grelha unica relatorios fichas fotos logos fixos",
-      cssRel.includes("Etapa 5 visual v8.22.1")&&
+      cssRel.includes("Etapa 5 visual v8.23.0")&&
       cssRel.includes(".perfilCard,.relVisual{width:min(1040px,100%)")&&
       cssRel.includes(".relPlayerGrid,.relTeamGrid,.relFocusGrid")&&
       cssRel.includes("width:120px;height:120px;flex:0 0 120px")&&
       cssRel.includes("width:110px;height:110px;flex:0 0 110px")&&
       cssRel.includes(".relAvatar{width:64px;height:64px;flex:0 0 64px}")&&
       cssRel.includes(".relLogoBox{width:76px;height:76px;flex:0 0 76px}"));
+    check("etapa6 microdetalhe transicoes estados vazios carregamento",
+      cssRel.includes("Etapa 6 visual v8.23.0")&&
+      cssRel.includes("@keyframes hmPanelIn")&&cssRel.includes(".emptyState,.relEmpty")&&
+      cssRel.includes(".loadingState::before")&&cssRel.includes("@keyframes hmSpin")&&
+      ui.includes('class="loadingState" role="status"')&&ui.includes('aria-busy="true"'));
+    check("etapa6 dark afinado toque acessivel reduced motion",
+      cssRel.includes("--hm-bg:#08101f")&&cssRel.includes("input,select,textarea{font-size:16px}")&&
+      cssRel.includes(".chip button,.temporalChip,.innerTabs button,.tabBtn{min-height:48px}")&&
+      cssRel.includes("prefers-contrast:more")&&cssRel.includes(".loadingState::before,.loadingState::after{animation:none!important}"));
     check("etapa5 print A4 duas colunas controlos fora cabecalhos sem orfaos",
       cssRel.includes("@page{size:A4 portrait;margin:10mm}")&&
       cssRel.includes(".perfilCard button,.perfilCard select")&&

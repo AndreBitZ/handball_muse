@@ -2,10 +2,10 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.22.1";
-import { escHtml, ZONES } from "./01-utils-xg.mjs?v=v8.22.1";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.22.1";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.22.1";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.23.0";
+import { escHtml, ZONES } from "./01-utils-xg.mjs?v=v8.23.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.23.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.23.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -127,7 +127,7 @@ export function fase4MapasHtml() {
     <div id="fase4Box"><p class="hint">A calcular fora do ecrã de registo…</p>
     <div class="row">${TEMPORAL_DIMS.map(([d,l],i)=>`<button data-temporal="${d}" class="${i?"":"primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
     <div id="temporalFilters">${temporalFiltersHtml(opts, opts[1])}</div>
-    <div id="temporalBox"><p class="hint">A carregar a fatia seleccionada…</p></div></div>
+    <div id="temporalBox" aria-live="polite" aria-busy="true"><p class="loadingState" role="status">A carregar a fatia seleccionada…</p></div></div>
     <div id="fase4Playlists"></div>`;
 }
 export async function bindFase4(g) {

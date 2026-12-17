@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.22.1";
-import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.22.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.22.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.22.1";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.23.0";
+import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.23.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.23.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.23.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -82,7 +82,7 @@ function renderGamesTab(){
         ${isEmptyGame(g)?`<button data-delete-empty-game="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
         ${g.teste&&!isEmptyGame(g)?`<button data-delete-test="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
       </article>`;
-    }).join("")}</div>`:'<p class="hint">Sem jogos nestes filtros.</p>';
+    }).join("")}</div>`:'<p class="emptyState">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{ctx.selectedGameId=btn.dataset.openGame;drawDetail();});
     document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
       ctx.game=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame); ctx.store.current=ctx.game.id;
@@ -148,7 +148,7 @@ function renderTeamsTab(){
     $("teamsAgg").innerHTML=games.length?`<p class="sectionLead">${games.length} jogo(s) neste recorte</p><p class="sectionQuestion">Sénior e Sub18 separados pelos filtros acima.</p>
       <details class="detailBox"><summary>Tabela acumulada completa</summary><div class="tableWrap"><table><tr><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th>
       <th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>${rows}</table></div></details>`
-      :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
+      :'<p class="emptyState">Sem jogos terminados nestes filtros.</p>';
     const f=filterValues("teams");
     const byTeam={};
     const teamLabel=name=>Object.keys(byTeam).find(x=>HandballIdentity.sameTeamIdentity(x,name))||name;
@@ -212,7 +212,7 @@ function renderPlayersTab(){
       <details class="detailBox"><summary>Tabela acumulada completa</summary><div class="tableWrap"><table><tr><th>Jogadora</th><th>J</th><th>G</th><th>Rem.</th><th>Efic.</th><th>Posição</th>
       <th>xG/rem.</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos/jogo</th><th>/10 ev.</th></tr>${rows}</table></div></details>
       ${grs?`<details class="detailBox"><summary>Guarda-redes — tabela completa</summary><div class="tableWrap"><table><tr><th>GR</th><th>Defesas</th><th>Sofridos</th><th>Efic.</th><th>Pontos GR</th></tr>${grs}</table></div></details>`:""}`
-      :'<p class="hint">Sem jogos terminados nestes filtros.</p>';
+      :'<p class="emptyState">Sem jogos terminados nestes filtros.</p>';
   };
   ["playersSeason","playersEscalao","playersCompetition"].forEach(id=>$(id).onchange=draw);
   draw();
@@ -259,7 +259,7 @@ function renderTreinoTab(){
     <div class="heroStat"><b>${(ctx.store.treinos||[]).length}</b><span>sessões registadas</span></div></div></div>
     ${last?`<p class="hint">Último jogo: ${escHtml(last.date)} · ${escHtml(last.escalao)}</p>
     <p class="row"><button class="primary" id="treinoFocoBtn" style="flex:1;padding:16px">Gerar foco de treino do último jogo</button></p>`
-    :'<p class="hint">Sem jogos terminados registados. Sincroniza com a Drive ou regista um jogo.</p>'}
+    :'<p class="emptyState">Sem jogos terminados registados. Sincroniza com a Drive ou regista um jogo.</p>'}
     <p class="row"><button id="treinoRelatoriosBtn" style="flex:1;padding:14px">Abrir Relatórios e scouting</button></p>
   </section><div id="trainingSessions"></div>`;
   const fb=$("treinoFocoBtn"); if(fb)fb.onclick=()=>treinoVisual("");
