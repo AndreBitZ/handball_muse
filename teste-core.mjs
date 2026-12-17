@@ -5,9 +5,10 @@ import { HandballContracts } from "./app/js/00-contratos-dados.mjs";
 import { APP_VERSION, XG, semAcentos, escHtml, xgOf } from "./app/js/01-utils-xg.mjs";
 import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
+import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v6.2.0",APP_VERSION==="v6.2.0");
+check("APP_VERSION v7.0.0",APP_VERSION==="v7.0.0");
 check("xgOf penetracao centro",xgOf({resultado:"Golo",tipo:"Penetração",zona:"Centro"})===XG["Penetração Centro"]);
 check("xgOf nao-remate null",xgOf({resultado:"Perda Bola"})===null);
 check("semAcentos",semAcentos("Inês Bárbara")==="Ines Barbara");
@@ -35,7 +36,7 @@ check("main sem import estatico lazy",
   !mainSrc.includes('import "./05-relatorios-fap.mjs"')&&
   !mainSrc.includes('import "./11-etapa3-treino.mjs"')&&
   mainSrc.includes('import "./11b-etapa3-voz.mjs"'));
-check("lazy declarados",LAZY_MODULES.join(",")==="relatorios,treino");
+check("lazy declarados",LAZY_MODULES.join(",")==="relatorios,leitura,treino");
 check("lazy por carregar antes de abrir",!ctx.lazyLoaded.relatorios&&typeof ctx.fapData!=="function");
 await ensureLazy(["relatorios","treino"]);
 check("lazy carregados e registados",
@@ -147,5 +148,37 @@ check("jogo duplicado recusa buildFragments", threwDup);
 check("fila pendentes: entradas persistiveis com chave/caminho/erro",
   (()=>{ const q=F.pendingEntries(diffDelta.changed,6,new Error("rede caiu"),"2026-12-16T11:00:00.000Z");
     return q.length===1 && q[0].key==="jogo:g1" && q[0].error==="rede caiu" && q[0].path.length>3; })());
+
+
+// ---- Fase 4: cache, mapas temporais, replay, playlists ----
+const F4=HandballFase4;
+const jogoF4=()=>({id:"gf4",teamName:"Equipa A",oppName:"Equipa B",season:"2026-27",escalao:"Senior",finished:true,events:[
+ {id:"a1",t:60,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Golo",tipo:"Pivot",zona:"Centro",situacao:"Igualdade",sistemaDefensivo:"6-0"},
+ {id:"a2",t:400,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Golo",tipo:"Pivot",zona:"Esq",situacao:"Igualdade",sistemaDefensivo:"5-1"},
+ {id:"a3",t:1900,parte:2,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",resultado:"Perda Bola",situacao:"Superioridade",sistemaDefensivo:"6-0"},
+ {id:"a4",t:2000,parte:2,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",resultado:"Defesa",tipo:"9m",zona:"Centro",situacao:"Igualdade",sistemaDefensivo:"5-1"}]});
+const g4=jogoF4();
+check("fase4 hash muda com evento",F4.hashGame(g4)!==F4.hashGame({...g4,events:[...g4.events,{id:"x",t:2100,parte:2,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Ponta",zona:"Esq"}]}));
+const memStore={d:{},getItem(k){return this.d[k]||null;},setItem(k,v){this.d[k]=v;},removeItem(k){delete this.d[k];}};
+const cache=F4.createAggregateCache(memStore);
+const c1=cache.get([g4]),c2=cache.get([jogoF4()]);
+check("fase4 cache miss depois hit",!c1.cached&&c2.cached&&c1.agg.teams["Equipa A"].goals===1);
+const g4b=jogoF4(); g4b.events[0].resultado="Defesa";
+check("fase4 cache invalida por hash",!cache.get([g4b]).cached);
+check("fase4 cache persistida fora do store",Object.keys(memStore.d).join()==="muse_andebol_agg_cache_v1");
+check("fase4 agregado serializavel",Array.isArray(c1.agg.players["Equipa A|11|Jogadora Um"].games));
+for(const dim of F4.TEMPORAL_DIMENSIONS){
+  const maps=F4.temporalMaps(g4,dim);
+  check("fase4 mapa temporal "+dim,maps.length>=1&&maps.every(m=>m.MinhaEquipa&&m["Adversário"]&&typeof m.n==="number"));
+}
+check("fase4 bloco n visivel",F4.temporalMaps(g4,"bloco")[0].n===1);
+check("fase4 sistema confronta",F4.temporalMaps(g4,"sistema").some(m=>m.label.includes("6-0")&&m.MinhaEquipa.goals===1));
+const frames=F4.replayFrames(g4);
+check("fase4 replay marcador/xg/momentum",frames.length===4&&frames[1].score.join("-")==="1-1"&&frames[3].xgTotal[1]>0&&frames[0].zone==="Pivot Centro");
+const pls=F4.playlists(g4);
+check("fase4 playlists temas",pls.some(p=>p.id==="golos-pivot-sofridos"&&p.events.length===1)&&pls.some(p=>p.id==="perdas-superioridade"));
+const reading=F4.computeGameReading(g4);
+check("fase4 pacote worker",reading.hash===F4.hashGame(g4)&&reading.replay.length===4&&!!reading.temporal.bloco);
+check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
 
 console.log(n+"/"+n+" testes core OK");

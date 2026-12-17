@@ -171,3 +171,48 @@ esperada, delta recomeça). A UI avisa para actualizar e sincronizar todos
 os aparelhos. Retirar o espelho continua decisão futura, só depois da
 prova real: sincronizar, sincronizar outra vez sem alterações e confirmar
 0 fragmentos gravados na segunda.
+
+## Fase 4 (v7.0.0) — desempenho e leitura
+
+André ordenou avançar para a fase 4 a 17 Dez 2026. Não mexe no formato
+Drive, não remove o espelho central, não embute dados.
+
+- **Agregados em cache** (`14-fase4-core.mjs`, puro): hash FNV dos campos
+  dos eventos que afectam agregados; mudou evento, muda hash, cache
+  invalida. Cache derivada em memória + `localStorage`
+  (`muse_andebol_agg_cache_v1`, máx. 24 entradas), fora do store e nunca
+  sincronizada para a Drive: apagar a cache não perde dados. Agregado
+  serializável (`players.games` array); a consulta revive o `Set`.
+- **Cálculos fora do registo**: módulo UI lazy (`14c-fase4-ui.mjs`, só
+  carrega ao abrir um jogo) pede a leitura do jogo a um worker
+  (`14b-fase4-worker.mjs`, module worker); sem worker ou com timeout de
+  8s, cálculo diferido com `setTimeout`. O Ao vivo não carrega nem
+  executa nada disto.
+- **Mapas temporais** das duas equipas lado a lado, por bloco de
+  5 minutos, parte, sistema defensivo, situação numérica e tipo, com
+  `n` de remates visível em cada grupo e golos/remates/xG/perdas por
+  equipa. Dimensão sem dados registados diz isso, não inventa.
+- **Replay por eventos**: play/pausa, velocidade, slider e salto
+  evento a evento; marcador, xG acumulado e momentum (diferença de
+  golos e de xG) sincronizados por frame; marcador na zona registada
+  do remate, sem coordenada fingida.
+- **Playlists de clips pós-jogo** por tema (golos de pivot
+  marcados/sofridos, perdas em superioridade, remates de 9m sofridos,
+  contra-ataques, 7m, defesas GR, exclusões, golos marcados/sofridos),
+  usando o link/offset de vídeo já guardados no jogo; cada clip abre
+  5 segundos antes do evento. Vídeo continua só pós-jogo.
+
+Limites frios da fase 4:
+
+- A cache acelera leitura repetida; a primeira leitura de cada
+  combinação de jogos continua a custar o cálculo completo.
+- Worker em Safari/iOS antigo pode falhar: o fallback diferido mantém
+  a função, sem o ganho de thread separada. A UI diz qual foi usado.
+- Mapas temporais com `n` pequeno são ruído visual: o `n` está lá
+  para não se ler 2 remates como padrão.
+- Replay é por eventos registados, não é tracking: entre eventos não
+  há posições, e a zona é a registada, não coordenada exacta.
+- Playlists abrem clips um a um no alojamento do vídeo; não há
+  reprodução contínua dentro da app nem controlo do vídeo externo.
+- Testes 0 falhas: core 51/51 (16 novos da fase 4), app 76/76,
+  drive 31/31, fragmentos 25/25. Prova no aparelho em falta.

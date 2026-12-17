@@ -29,6 +29,7 @@ export const EAGER_MODULES = Object.freeze([
 ]);
 export const LAZY_MODULE_FILES = Object.freeze({
   relatorios: "05-relatorios-fap.mjs",
+  leitura: "14c-fase4-ui.mjs",
   treino: "11-etapa3-treino.mjs"
 });
 ctx.modules["00-contratos-dados.mjs"]=Object.freeze(["HandballContracts"]);
@@ -46,7 +47,7 @@ ctx.APP_VERSION = APP_VERSION;
 // Ponte minima documentada: apenas os nomes usados por onclick inline no
 // HTML gerado. Tudo o resto vive em ctx/modulos, sem globais.
 const bridge = {
-  abrirJogo: (...args) => { const p=ensureLazy(["relatorios"]); return p?p.then(()=>ctx.abrirJogo(...args)):ctx.abrirJogo(...args); },
+  abrirJogo: (...args) => { const p=ensureLazy(["relatorios","leitura"]); return p?p.then(()=>ctx.abrirJogo(...args)):ctx.abrirJogo(...args); },
   abrirPerfilJogadora: (...args) => { const p=ensureLazy(["relatorios","treino"]); return p?p.then(()=>ctx.abrirPerfilJogadora(...args)):ctx.abrirPerfilJogadora(...args); },
   abrirPerfilEquipa: (...args) => { const p=ensureLazy(["relatorios"]); return p?p.then(()=>ctx.abrirPerfilEquipa(...args)):ctx.abrirPerfilEquipa(...args); },
   fecharPerfil: (...args) => ctx.fecharPerfil(...args),

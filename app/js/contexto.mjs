@@ -28,6 +28,7 @@ export function callModule(name, ...args) {
 }
 const LAZY_LOADERS = {
   relatorios: () => import("./05-relatorios-fap.mjs"),
+  leitura: () => import("./14c-fase4-ui.mjs"),
   treino: () => import("./11-etapa3-treino.mjs")
 };
 export const LAZY_MODULES = Object.freeze(Object.keys(LAZY_LOADERS));

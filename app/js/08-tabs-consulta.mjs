@@ -2,6 +2,7 @@
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { APP_VERSION, COMPETITIONS, SHOT_RESULTS, seasonOf, semAcentos, slugId, xgOf } from "./01-utils-xg.mjs";
+import { HandballFase4 } from "./14-fase4-core.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -57,62 +58,19 @@ function rosterForTeam(team,season,escalao){
   if(last) return JSON.parse(JSON.stringify(last.teamName===team?last.rosters.MinhaEquipa:last.rosters["Adversário"]));
   return [];
 }
-function aggregateEvents(games){games=games.filter(g=>!g.teste);
-  const teams={}, players={}, goalkeepers={};
-  const blankTeam=name=>({name,games:0,wins:0,draws:0,losses:0,goals:0,conceded:0,shots:0,xg:0,
-    perdas:0,roubos:0,faltas:0,seteWon:0,seteShots:0,seteGoals:0,excl:0,paceSimples:0,paceCompleto:0});
-  games.forEach(g=>{
-    classifyGame(g);
-    const sides=[["MinhaEquipa",g.teamName],["Adversário",g.oppName]];
-    const score={MinhaEquipa:0,"Adversário":0};
-    g.events.forEach(e=>{ if(e.resultado==="Golo") score[e.equipa]++; });
-    sides.forEach(([side,name])=>{
-      const t=teams[name]=teams[name]||blankTeam(name); t.games++;
-      const other=side==="MinhaEquipa"?"Adversário":"MinhaEquipa";
-      if(score[side]>score[other])t.wins++; else if(score[side]<score[other])t.losses++; else t.draws++;
-      t.goals+=score[side]; t.conceded+=score[other];
-    });
-    const exclByPlayer={};
-    g.events.forEach(e=>{
-      const teamName=e.equipa==="MinhaEquipa"?g.teamName:g.oppName;
-      const t=teams[teamName];
-      if(SHOT_RESULTS.includes(e.resultado)){ t.shots++; t.xg+=xgOf(e)||0;
-        if(e.tipo==="7m"){t.seteShots++; if(e.resultado==="Golo")t.seteGoals++;} }
-      if(["Perda Bola","Falha Técnica"].includes(e.resultado))t.perdas++;
-      if(e.resultado==="Roubo Sofrido")t.roubos++;
-      if(e.resultado==="Falta Sofrida")t.faltas++;
-      if(e.resultado==="7m")t.seteWon++;
-      if(["Exclusão 2'","Desqualificação"].includes(e.resultado))t.excl++;
-      if(SHOT_RESULTS.includes(e.resultado)||["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado))t.paceSimples++;
-      if(!["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado))t.paceCompleto++;
-      if(e.jogadora){
-        const key=e.cipa||(teamName+"|"+e.numero+"|"+e.jogadora);
-        const p=players[key]=players[key]||{key,cipa:e.cipa||"",name:e.jogadora,team:teamName,
-          numero:e.numero,games:new Set(),events:0,goals:0,shots:0,xg:0,perdas:0,faltas:0,sete:0,excl:0,pts:100};
-        p.games.add(g.id); p.team=teamName; p.numero=e.numero; p.name=e.jogadora;
-        const exclKey=g.id+"|"+key; exclByPlayer[exclKey]=exclByPlayer[exclKey]||0;
-        p.pts+=pointsOf(e,exclByPlayer[exclKey]);
-        if(e.resultado==="Exclusão 2'"){exclByPlayer[exclKey]++;p.excl++;}
-        if(e.resultado==="Desqualificação")p.excl++;
-        if(e.resultado!=="Time-out")p.events++;
-        if(SHOT_RESULTS.includes(e.resultado)){p.shots++;p.xg+=xgOf(e)||0;if(e.resultado==="Golo")p.goals++;}
-        if(["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado))p.perdas++;
-        if(e.resultado==="Falta Sofrida")p.faltas++;
-        if(e.resultado==="7m")p.sete++;
-      }
-      if(["Golo","Defesa"].includes(e.resultado)){
-        const grName=e.equipa==="MinhaEquipa"?e.grAdv:e.gr;
-        const grTeam=e.equipa==="MinhaEquipa"?g.oppName:g.teamName;
-        if(grName){
-          const key=grTeam+"|"+grName;
-          const gr=goalkeepers[key]=goalkeepers[key]||{name:grName,team:grTeam,faced:0,saves:0,conceded:0,xgFaced:0};
-          gr.faced++; gr.xgFaced+=xgOf(e)||0;
-          if(e.resultado==="Defesa")gr.saves++; else gr.conceded++;
-        }
-      }
-    });
-  });
-  return {teams,players,goalkeepers};
+// Fase 4: agregados em cache derivada local (hash dos eventos invalida).
+// A cache nunca entra no store nem sincroniza para a Drive.
+let aggCache=null;
+function aggregateEvents(games){
+  games=games.filter(g=>!g.teste);
+  games.forEach(g=>classifyGame(g));
+  if(!aggCache){ try{ aggCache=HandballFase4.createAggregateCache(window.localStorage); }
+    catch(e){ aggCache=HandballFase4.createAggregateCache(null); } }
+  const {agg}=aggCache.get(games);
+  // Revive players.games como Set (forma que o resto da app espera),
+  // em copia para nao mutar a cache.
+  const players={}; Object.entries(agg.players).forEach(([k,p])=>players[k]={...p,games:new Set(p.games)});
+  return {teams:agg.teams,players,goalkeepers:agg.goalkeepers};
 }
 function filterValues(prefix){
   return {season:$(prefix+"Season").value,escalao:$(prefix+"Escalao").value,

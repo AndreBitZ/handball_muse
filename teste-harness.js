@@ -14,18 +14,19 @@ function inlineModules() {
   const wrap = f => "(()=>{\n" + strip(read(f)) + "\n})();";
   const parts = [
     strip(read("contexto.mjs")),
-    "ctx.lazyLoaded={relatorios:true,treino:true}; window.__ctx=ctx;",
+    "ctx.lazyLoaded={relatorios:true,treino:true,leitura:true}; window.__ctx=ctx;",
     "const HandballContracts=(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\nreturn HandballContracts;})();",
     strip(read("01-utils-xg.mjs")),
     "const HandballPossessions=(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\nreturn HandballPossessions;})();",
     "const HandballFragments=(()=>{\n"+strip(read("13-fragmentos-drive.mjs"))+"\nreturn HandballFragments;})();",
+    "const HandballFase4=(()=>{\n"+strip(read("14-fase4-core.mjs"))+"\nreturn HandballFase4;})(); const ZONE_LABELS=HandballFase4.ZONE_LABELS;",
     wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),
     wrap("04-jogos-equipas-perfis.mjs"), wrap("05-relatorios-fap.mjs"),
     wrap("06-live-render.mjs"), wrap("06b-live-leitura.mjs"),
     wrap("07-export-drive-config.mjs"), wrap("08-tabs-consulta.mjs"),
     wrap("08b-consulta-abas.mjs"), wrap("09-drive.mjs"),
     wrap("09b-drive-merge-sync.mjs"), wrap("11-etapa3-treino.mjs"),
-    wrap("11b-etapa3-voz.mjs"), wrap("10-main-boot.mjs"),
+    wrap("11b-etapa3-voz.mjs"), wrap("14c-fase4-ui.mjs"), wrap("10-main-boot.mjs"),
     strip(read("main.mjs"))
   ];
   return parts.map(c => "<script>" + c + "</" + "script>").join("\n");
