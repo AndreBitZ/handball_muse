@@ -38,9 +38,16 @@ const DRIVE_DATABASE_NAME = "handball_muse_base_dados.json";
 const DRIVE_FAP_NAME = "handball_muse_fap.json";
 ctx.driveSyncPromise= null; ctx.driveSyncTimer= null;
 if(ctx.driveConfig.database===undefined) ctx.driveConfig.database = true;
-// Fase 3: escrita fragmentada NAO activa por defeito. So liga por opcao
-// explicita em Definicoes Drive; a base central continua espelho/rollback.
-if(ctx.driveConfig.fragmented===undefined) ctx.driveConfig.fragmented = false;
+// Fase 3 activa por defeito (v6.2.0, ordem do André): aparelhos novos e
+// existentes sem escolha explicita registada passam a fragmentada ligada.
+// O false que a v6.1.0 gravava por defeito nao era escolha do utilizador.
+// So a checkbox em Definicoes marca fragmentedExplicit=true; a partir dai
+// ligar/desligar e preferencia explicita deste aparelho e nunca e apagada
+// por uma actualizacao. A base central continua espelho/rollback.
+if(ctx.driveConfig.fragmentedExplicit===true)
+  ctx.driveConfig.fragmented = ctx.driveConfig.fragmented===true;
+else
+  ctx.driveConfig.fragmented = true;
 if(!Array.isArray(ctx.driveConfig.pendingFragments)) ctx.driveConfig.pendingFragments = [];
 if(!ctx.driveConfig.folderIds) ctx.driveConfig.folderIds = {};
 const driveStatus = msg => { $("driveStatus").textContent = msg; };

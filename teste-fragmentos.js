@@ -1,5 +1,6 @@
 // Testes simulados fase 3: Drive fragmentada/delta com Drive falsa em memoria.
-// Cobre: opt-in desligado por defeito, ordem fragmentos->manifesto->central,
+// Cobre: ligada por defeito, segunda sync sem alteracoes com 0 fragmentos,
+// preferencia explicita desligar preservada, ordem fragmentos->manifesto->central,
 // delta so alterado, checksum adulterado com fallback central + reparacao,
 // sync interrompido antes do manifesto, aparelho novo via manifesto,
 // restore antigo central, tombstones, cascas vazias bloqueiam primeira sync.
@@ -143,38 +144,56 @@ const setFragmented = (dev, on) => {
   const drive = new FakeDrive();
   const dev = makeDevice(drive, seedStore(), {}); // sem campo fragmented: defeito
 
-  // A: desligada por defeito, so central
-  check("fragmentada desligada por defeito na UI",
-    dev.d.getElementById("driveFragmented").checked === false &&
-    dev.d.getElementById("driveFragmentStatus").textContent.includes("desligada"));
-  await dev.ctx.syncDriveDatabase(true);
-  check("desligada: grava central, sem manifesto nem fragmentos",
-    drive.byName("handball_muse_base_dados.json").length === 1 &&
-    drive.byName("handball_muse_manifesto.json").length === 0 &&
-    ![...drive.files.values()].some(f => f.name.startsWith("fragmento_")));
-
-  // B: ligar opcao e sincronizar: fragmentos -> manifesto -> central espelho
-  setFragmented(dev, true);
-  check("ligar opcao guarda config sem sincronizar",
-    savedConfig(dev).fragmented === true &&
-    drive.byName("handball_muse_manifesto.json").length === 0);
+  // A: ligada por defeito (sem campo fragmented) + espelho central
+  check("fragmentada ligada por defeito na UI com aviso todos os aparelhos",
+    dev.d.getElementById("driveFragmented").checked === true &&
+    dev.d.getElementById("driveFragmentStatus").textContent.includes("ligada por defeito") &&
+    dev.d.getElementById("driveFragmentStatus").textContent.includes("todos os aparelhos"));
   let mark = drive.calls.length;
   await dev.ctx.syncDriveDatabase(true);
-  const upsB = drive.uploadsSince(mark);
-  const iFrag = upsB.findIndex(n => n.startsWith("fragmento_"));
-  const iMan = upsB.indexOf("handball_muse_manifesto.json");
-  const iCentral = upsB.lastIndexOf("handball_muse_base_dados.json");
-  check("ordem: fragmentos alterados, manifesto por ultimo, central espelho depois",
-    upsB.filter(n => n.startsWith("fragmento_")).length === 6 &&
-    iFrag >= 0 && iMan > iFrag && iCentral > iMan);
-  const manifestB = drive.contentOf("handball_muse_manifesto.json");
-  const centralB = drive.contentOf("handball_muse_base_dados.json");
+  const upsA = drive.uploadsSince(mark);
+  const iFragA = upsA.findIndex(n => n.startsWith("fragmento_"));
+  const iManA = upsA.indexOf("handball_muse_manifesto.json");
+  const iCentralA = upsA.lastIndexOf("handball_muse_base_dados.json");
+  check("defeito: fragmentos, manifesto e central espelho gravados por esta ordem",
+    upsA.filter(n => n.startsWith("fragmento_")).length === 6 &&
+    iFragA >= 0 && iManA > iFragA && iCentralA > iManA);
+  const manifestA = drive.contentOf("handball_muse_manifesto.json");
+  const centralA = drive.contentOf("handball_muse_base_dados.json");
   check("manifesto e central na mesma revisao, central espelho completo",
-    manifestB.revision === centralB.revision && centralB.games.length === 2 &&
-    manifestB.fragments.length === 6);
+    manifestA.revision === centralA.revision && centralA.games.length === 2 &&
+    manifestA.fragments.length === 6);
   check("fila pendentes vazia apos sucesso",
     (savedConfig(dev).pendingFragments || []).length === 0 &&
     dev.d.getElementById("driveFragmentStatus").textContent.includes("sem fragmentos pendentes"));
+
+  // A2: prova delta pedida ao Andre: segunda sync sem alteracoes = 0 fragmentos
+  mark = drive.calls.length;
+  const alertsA2 = dev.alerts.length;
+  await dev.ctx.syncDriveDatabase(true);
+  const upsA2 = drive.uploadsSince(mark);
+  check("segunda sync sem alteracoes: 0 fragmentos gravados (prova delta)",
+    upsA2.filter(n => n.startsWith("fragmento_")).length === 0 &&
+    dev.alerts.slice(alertsA2).join(" ").includes("0 fragmento(s) gravado(s), 6 reutilizado(s)"));
+  check("segunda sync mantem manifesto e espelho central na nova revisao",
+    drive.contentOf("handball_muse_manifesto.json").revision ===
+      drive.contentOf("handball_muse_base_dados.json").revision);
+
+  // B: desligar explicito fica registado e so central; religar explicito volta
+  setFragmented(dev, false);
+  check("desligar explicito guarda fragmented=false + fragmentedExplicit=true",
+    savedConfig(dev).fragmented === false && savedConfig(dev).fragmentedExplicit === true);
+  mark = drive.calls.length;
+  await dev.ctx.syncDriveDatabase(true);
+  const upsOff = drive.uploadsSince(mark);
+  check("desligada explicita: grava central, sem fragmentos nem manifesto novos",
+    upsOff.includes("handball_muse_base_dados.json") &&
+    !upsOff.some(n => n.startsWith("fragmento_")) &&
+    !upsOff.includes("handball_muse_manifesto.json"));
+  setFragmented(dev, true);
+  check("religar explicito guarda fragmented=true + fragmentedExplicit=true",
+    savedConfig(dev).fragmented === true && savedConfig(dev).fragmentedExplicit === true);
+  await dev.ctx.syncDriveDatabase(true);
 
   // C: delta, um evento num jogo -> so esse fragmento (+manifesto+central)
   const g1 = dev.ctx.store.games.find(g => g.id === "g1");
@@ -291,8 +310,20 @@ const setFragmented = (dev, on) => {
   check("cascas vazias bloqueiam primeira sync sem escrever",
     shellResult === null && drive.uploadsSince(mark).length === 0);
 
+  // K: migracao de preferencia: false antigo sem marcador era defeito v6.1
+  // e passa a ligada; false explicito registado nunca e apagado.
+  const devLegado = makeDevice(drive, seedStore(), { fragmented: false });
+  check("existente com false antigo sem marcador passa a ligada por defeito",
+    devLegado.d.getElementById("driveFragmented").checked === true);
+  const devExplicito = makeDevice(drive, seedStore(),
+    { fragmented: false, fragmentedExplicit: true });
+  check("preferencia explicita desligar preservada ao reabrir",
+    devExplicito.d.getElementById("driveFragmented").checked === false &&
+    devExplicito.d.getElementById("driveFragmentStatus").textContent.includes("preferência explícita"));
+
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
-    devNovo2.errors.length === 0 && devCasca.errors.length === 0);
+    devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&
+    devLegado.errors.length === 0 && devExplicito.errors.length === 0);
 
   let fail = 0;
   checks.forEach(([name, ok]) => { console.log((ok ? "  ✓ " : "  ✗ ") + name); if (!ok) fail++; });

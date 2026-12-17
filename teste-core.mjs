@@ -7,7 +7,7 @@ import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v6.1.0",APP_VERSION==="v6.1.0");
+check("APP_VERSION v6.2.0",APP_VERSION==="v6.2.0");
 check("xgOf penetracao centro",xgOf({resultado:"Golo",tipo:"Penetração",zona:"Centro"})===XG["Penetração Centro"]);
 check("xgOf nao-remate null",xgOf({resultado:"Perda Bola"})===null);
 check("semAcentos",semAcentos("Inês Bárbara")==="Ines Barbara");

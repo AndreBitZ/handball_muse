@@ -3,8 +3,9 @@
 // + manifesto e valida checksums. Quem fala com a Drive e o 09b.
 //
 // Seguranca (maxima, fase de prova):
-// - A escrita fragmentada e opt-in (driveConfig.fragmented, desligada por
-//   defeito); este modulo nunca decide escrever.
+// - A escrita fragmentada esta ligada por defeito desde a v6.2.0
+//   (driveConfig.fragmented; desligar explicito fica registado); este
+//   modulo nunca decide escrever.
 // - Cada fragmento e imutavel: o nome do ficheiro leva o SHA-256 do conteudo
 //   (fragmento_jogo_<checksum>.json). Conteudo novo = ficheiro novo; o antigo
 //   nunca e sobrescrito nem apagado. Por isso uma sincronizacao interrompida

@@ -155,3 +155,19 @@ Limites frios da fase 3:
   app 76/76, drive 31/31, fragmentos integração 20/20
   (`teste-fragmentos.js`, Drive falsa em memória). Prova no aparelho real
   continua em falta: v6.1.0 por confirmar, fragmentada por ligar.
+
+## Fase 3 activa por defeito (v6.2.0)
+
+André ordenou activar já, apesar do jogo de sábado. A escrita fragmentada
+fica ligada por defeito em aparelhos novos e existentes sem escolha
+explícita registada; o false por defeito da v6.1.0 migra para ligada.
+Desligar/ligar na checkbox grava `fragmentedExplicit=true` e essa
+preferência explícita é preservada em actualizações futuras.
+
+Mantém-se o espelho central completo como rollback nesta activação: sem
+poupança de sincronização ainda, fragmentos órfãos continuam a acumular e
+misturar aparelhos ligada/desligada continua não suportado (sem perda
+esperada, delta recomeça). A UI avisa para actualizar e sincronizar todos
+os aparelhos. Retirar o espelho continua decisão futura, só depois da
+prova real: sincronizar, sincronizar outra vez sem alterações e confirmar
+0 fragmentos gravados na segunda.

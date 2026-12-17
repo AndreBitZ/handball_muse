@@ -599,10 +599,11 @@ $("driveDatabase").onchange = driveAction(async () => {
 const driveFragmentedBox=$("driveFragmented");
 if(driveFragmentedBox) driveFragmentedBox.onchange = () => {
   ctx.driveConfig.fragmented = driveFragmentedBox.checked === true;
+  ctx.driveConfig.fragmentedExplicit = true;
   saveDriveConfig(); renderDrive();
   driveStatus(ctx.driveConfig.fragmented
-    ? "Fragmentada ligada. Nada foi sincronizado agora: na próxima sincronização grava fragmentos alterados + manifesto e continua a gravar a base central como espelho."
-    : "Fragmentada desligada. A sincronização volta a ser só a base central; manifesto e fragmentos ficam na Drive, nada é apagado.");
+    ? "Fragmentada ligada. Nada foi sincronizado agora: na próxima sincronização grava fragmentos alterados + manifesto e continua a gravar a base central como espelho. Actualiza e sincroniza todos os aparelhos; nao mistures ligada e desligada."
+    : "Fragmentada desligada por preferência explícita deste aparelho. A sincronização volta a ser só a base central; manifesto e fragmentos ficam na Drive, nada é apagado. Nao mistures aparelhos com a fragmentada ligada e desligada.");
 };
 $("driveFolderBtn").onclick = driveAction(chooseDriveFolder);
 $("driveSyncBtn").onclick = driveAction(() => syncDriveDatabase(true));

@@ -135,3 +135,14 @@ assembleFragments/pendingEntries, checksums SHA-256. Eager em `main.mjs`
 desligada por defeito; central continua espelho. Testes:
 `teste-fragmentos.js` (integração simulada) + fragmentos no
 `teste-core.mjs`. Ver `docs/arquitetura-camadas.md` fase 3.
+
+## v6.2.0 — fase 3 ligada por defeito
+
+Sem módulos novos. `07-export-drive-config.mjs` migra aparelhos sem
+`fragmentedExplicit` para `fragmented=true` (o false por defeito da
+v6.1.0 não era escolha); a checkbox em `09b-drive-merge-sync.mjs` marca
+`fragmentedExplicit=true`, e essa preferência explícita nunca é apagada
+por actualizações. `09-drive.mjs` mostra o estado e o aviso para
+actualizar/sincronizar todos os aparelhos sem misturar ligada/desligada.
+Espelho central mantido. Testes fragmentos 25/25, incluindo segunda sync
+sem alterações com 0 fragmentos.

@@ -25,10 +25,10 @@ function renderDrive(){
   if(fragStatus){
     const pending=(ctx.driveConfig.pendingFragments||[]).length;
     fragStatus.textContent = ctx.driveConfig.fragmented === true
-      ? "Fragmentada ligada: fragmentos alterados + manifesto, base central como espelho"+
+      ? "Fragmentada ligada por defeito: fragmentos alterados + manifesto, base central como espelho. ⚠ Actualiza e sincroniza todos os aparelhos; nao mistures ligada e desligada"+
         (ctx.driveConfig.lastFragmentRevision ? " · última revisão fragmentada "+ctx.driveConfig.lastFragmentRevision : "")+
         (pending ? " · ⚠ "+pending+" fragmento(s) pendente(s) da última tentativa — sincroniza outra vez para retomar" : " · sem fragmentos pendentes")+"."
-      : "Fragmentada desligada: sincroniza só a base central"+
+      : "Fragmentada desligada por preferência explícita deste aparelho: sincroniza só a base central. ⚠ Não mistures aparelhos com a fragmentada ligada e desligada"+
         (pending ? " · ⚠ "+pending+" fragmento(s) pendente(s) registado(s); liga a fragmentada e sincroniza para os retomar" : "")+".";
   }
   const check=(ok,label)=>`<div>${ok?"✓":"○"} ${label}</div>`;

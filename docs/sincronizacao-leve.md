@@ -51,3 +51,26 @@ reparação, interrompido antes do manifesto, aparelho novo via manifesto,
 restore antigo, tombstones, cascas vazias bloqueiam primeira sync.
 Falta a prova no aparelho real antes de confiar e antes de pensar em
 retirar o espelho central. Ver `docs/arquitetura-camadas.md` (fase 3).
+
+## v6.2.0 — fase 3 activa por defeito (espelho central mantido)
+
+Por ordem do André (17 Dez 2026), a escrita fragmentada passa a ligada por
+defeito em aparelhos novos e existentes sem escolha explícita registada.
+O `fragmented=false` que a v6.1.0 gravava por defeito não era escolha do
+utilizador e migra para ligada. Só mexer na checkbox em Definições Drive
+marca `fragmentedExplicit=true`; a partir daí ligar/desligar é preferência
+explícita desse aparelho e actualizações nunca a apagam.
+
+A base central completa continua gravada depois do manifesto como
+espelho/rollback nesta activação, por isso ainda não há poupança de
+sincronização. A UI avisa para actualizar e sincronizar todos os aparelhos
+e não misturar fragmentada ligada e desligada.
+
+Gates simulados (`teste-fragmentos.js`, 25/25): ligada por defeito,
+segunda sincronização sem alterações com **0 fragmentos gravados** (prova
+delta), desligar explícito preservado ao reabrir, ordem de escrita, delta
+só alterado, checksum adulterado com fallback + reparação, interrompido
+antes do manifesto, aparelho novo via manifesto, restore antigo,
+tombstones e cascas vazias a bloquear a primeira sync. Prova no aparelho
+real continua necessária: sincronizar duas vezes e confirmar
+"0 fragmento(s) gravado(s)" na segunda.
