@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.25.1 JS", d.body.textContent.includes("v8.25.1 (JS)"));
+  check("rodapé v8.25.2 JS", d.body.textContent.includes("v8.25.2 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.25.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.25.2" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -195,8 +195,9 @@ try {
   const click3=el=>el.dispatchEvent(new w3.MouseEvent("click",{bubbles:true}));
   check("dashboard separa jogos reais de vazios por terminar",
     d3.getElementById("panel-inicio").textContent.includes("Jogos reais na base") &&
-    d3.getElementById("panel-inicio").textContent.includes("2 vazio(s) por terminar") &&
-    d3.getElementById("panel-inicio").textContent.includes("Não sincronizes com a Drive antes de apagar"));
+    d3.getElementById("panel-inicio").textContent.includes("2 jogo(s) vazio(s) por terminar") &&
+    d3.getElementById("panel-inicio").textContent.includes("Não bloqueiam a sincronização") &&
+    d3.querySelectorAll("[data-delete-empty-hoje]").length===2);
   click3(d3.querySelector('[data-tab="jogos"]'));
   const emptyBtns=[...d3.querySelectorAll("[data-delete-empty-game]")];
   check("Apagar jogo vazio só em jogos com 0 eventos",
@@ -204,7 +205,7 @@ try {
     d3.querySelectorAll("[data-delete-test]").length===1 &&
     d3.querySelector("[data-delete-test]").dataset.deleteTest==="teste-eventos");
   check("aviso na lista Jogos para não sincronizar cascas",
-    d3.getElementById("emptyGamesWarning").textContent.includes("Não sincronizes com a Drive antes de os apagar"));
+    d3.getElementById("emptyGamesWarning").textContent.includes("sempre visíveis aqui") && d3.querySelectorAll("[data-delete-empty-warning]").length===2);
   let confirmacoesApp=0;
   const confirmarApp=()=>{const b=d3.querySelector(".appConfirmCard .primary");
     if(b){confirmacoesApp++;click3(b);}};
@@ -907,7 +908,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.25.1")&&idx.includes("app.css?v=v8.25.1")&&
+      idx.includes("main.mjs?v=v8.25.2")&&idx.includes("app.css?v=v8.25.2")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -924,15 +925,15 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.25.1')&&vig.includes('TARGET = "v8.25.1"')&&
+      idx.includes('js/atualizar.js?v=v8.25.2')&&vig.includes('TARGET = "v8.25.2"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes('"./js/atualizar.js"'));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.25.1"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.25.1"'));
+      mainM.includes('from "./contexto.mjs?v=v8.25.2"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.25.2"'));
     check("SW install tolerante e preserva fotos",
       sw.includes("Promise.allSettled(FILES.map")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v",VERSION)'));
@@ -993,7 +994,7 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.25.1: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.25.2: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1024,6 +1025,10 @@ setTimeout(()=>{
       d.getElementById("panel-inicio").textContent.includes("Jogos do fim de semana")&&
       fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("await loadDeferredData()")&&
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("bootPromise.then"));
+    check("sync timeout dados aparelho e boot nao fica a carregar",
+      fs.readFileSync(APP_DIR+"js/09b-drive-merge-sync.mjs","utf8").includes("Dados do aparelho demoraram demasiado")&&
+      fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("dados locais demoraram")&&
+      fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("IndexedDB demorou/bloqueado"));
     check("sync bloqueado enquanto houver casca vazia por terminar",
       d.body.textContent.includes("Sincronização parada")||
       (globalThis.__w3alerts||[]).some(m=>m.includes("Sincronização parada")));

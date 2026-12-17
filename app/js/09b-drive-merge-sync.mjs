@@ -1,9 +1,9 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.1";
-import { slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.1";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.25.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.2";
+import { slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.2";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.25.2";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.2";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -498,11 +498,25 @@ async function rotateBackups(backupFolderId){
   return plan;
 }
 async function syncDriveDatabase(manual){
-  if(typeof ctx.loadDeferredData==="function")await ctx.loadDeferredData();
+  const btn0=$("driveBtn"); if(btn0)btn0.textContent="Sincronizar Drive · a carregar dados do aparelho…";
+  if(document.getElementById("driveStatus"))driveStatus("A carregar dados do aparelho antes de sincronizar…");
+  try{
+    if(typeof ctx.loadDeferredData==="function"){
+      const loaded=await Promise.race([ctx.loadDeferredData(),
+        new Promise((_,rej)=>setTimeout(()=>rej(new Error("Dados do aparelho demoraram demasiado a carregar (IndexedDB bloqueado/lento). Nada foi apagado nem sincronizado. Fecha outras abas da app e toca Sincronizar Drive outra vez.")),9000))]);
+      if(loaded===false&&ctx.idbEntityStatus&&/bloqueado|demorou|indisponivel/i.test(ctx.idbEntityStatus))
+        throw new Error("Dados do aparelho nao carregaram ("+ctx.idbEntityStatus+"). Nada foi apagado nem sincronizado. Fecha outras abas da app e toca Sincronizar Drive outra vez.");
+    }
+  }catch(e){
+    if(btn0)btn0.textContent="Sincronizar Drive";
+    if(document.getElementById("driveStatus"))driveStatus(e.message||String(e));
+    const saved=document.getElementById("savedAt"); if(saved)saved.textContent="⚠ sincronização parada: dados locais não carregaram";
+    throw e;
+  }
   const cascas=shellSyncBlock();
   if(cascas.length){
     const msg="Sincronização parada: tens "+cascas.length+" jogo(s) vazio(s) por terminar neste aparelho (0 eventos).\n\n"+
-      "Não sincronizes antes de os apagar, senão estas cascas entram na base central.\n"+
+      "Nesta primeira sincronização sem jogos reais, estas cascas podiam entrar na base central.\n"+
       "Vai a Jogos e carrega Apagar jogo vazio em cada uma. Depois sincroniza.";
     if(manual)mostrarMensagem(msg);
     if(typeof ctx.driveStatus==="function"&&document.getElementById("driveStatus"))driveStatus(msg.replace(/\n+/g," "));

@@ -14,7 +14,8 @@ function settingsFromStore(store){
   return out;
 }
 function emergencySnapshot(store,game){
-  const active=(store&&store.games||[]).find(g=>g.id===(store&&store.activeGameId))||game||null;
+  const deleted=(store&&store.deletedGames)||{};
+  const active=(store&&store.games||[]).find(g=>g.id===(store&&store.activeGameId)&&!g.finished&&!deleted[g.id])||null;
   return {schema:"handball_muse_emergency",version:1,savedAt:new Date().toISOString(),
     localRevision:Number(store&&store.localRevision)||0,settings:settingsFromStore(store||{}),
     activeGame:active?clone(active):null};
@@ -24,7 +25,9 @@ function storeFromEmergency(em){
   if(!isEmergency(em))return null;
   const s=Object.assign({games:[],current:null,atletas:{},equipas:[],fap:null,minhaEquipa:"",
     treinos:[],deletedGames:{},deletedTreinos:{},deletedAtletas:{}},clone(em.settings||{}));
-  if(em.activeGame){s.games=[clone(em.activeGame)];s.current=em.activeGame.id;
+  const deleted=s.deletedGames||{};
+  if(em.activeGame&&!deleted[em.activeGame.id]&&em.activeGame.name!=="Sem jogo"){
+    s.games=[clone(em.activeGame)];s.current=em.activeGame.id;
     if(!em.activeGame.finished)s.activeGameId=em.activeGame.id;}
   s._emergencyOnly=true; return s;
 }

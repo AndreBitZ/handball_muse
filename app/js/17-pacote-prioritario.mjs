@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.25.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.1";
+import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.25.2";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.2";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -34,20 +34,27 @@ export function weekendWindow(now=new Date()){
 }
 export function weekendFixtures(fap,minhaEquipa,now=new Date()){
   const w=weekendWindow(now),out=[];
+  const candidates=(Array.isArray(minhaEquipa)?minhaEquipa:[minhaEquipa]).filter(Boolean);
+  let totalCalendario=0,calendarioNaJanela=0,equipaUsada="";
   const labels={senior:"Sénior Feminino",sub18:"Sub18 Feminino"};
   Object.entries((fap&&fap.escaloes)||{}).forEach(([key,esc])=>{
     const rows=[...((esc&&esc.calendario)||[]),...((esc&&esc.jogos)||[])];
     const seen=new Set();
+    totalCalendario+=(esc&&esc.calendario||[]).length;
     rows.forEach(j=>{
       if(!j||j.data<w.inicio||j.data>w.fim)return;
       const id=String(j.id||j.jogoNum||`${j.data}|${j.casa}|${j.fora}`);
-      if(seen.has(id))return;seen.add(id);
-      if(minhaEquipa&&!teamMatches(minhaEquipa,j.casa)&&!teamMatches(minhaEquipa,j.fora))return;
+      if(seen.has(id))return;seen.add(id);calendarioNaJanela++;
+      const hit=candidates.find(c=>teamMatches(c,j.casa)||teamMatches(c,j.fora));
+      if(candidates.length&&!hit)return;
+      if(hit&&!equipaUsada)equipaUsada=hit;
       out.push({...j,escalaoKey:key,escalao:(esc&&esc.label)||labels[key]||key,
         competicao:(esc&&esc.competicao)||"",realizado:j.golosCasa!=null&&j.golosFora!=null});
     });
   });
-  return {janela:w,jogos:out.sort((a,b)=>String(a.data+a.hora).localeCompare(String(b.data+b.hora)))};
+  return {janela:w,jogos:out.sort((a,b)=>String(a.data+a.hora).localeCompare(String(b.data+b.hora))),
+    diagnostico:{totalCalendario,calendarioNaJanela,equipaUsada,
+      semCalendario:totalCalendario===0,semMatch:candidates.length>0&&calendarioNaJanela>0&&out.length===0}};
 }
 export function normalizeDashboardTiles(value) {
   const valid = new Set(DASHBOARD_TILES.map(t => t.id));

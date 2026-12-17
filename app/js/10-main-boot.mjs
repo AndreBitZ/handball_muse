@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.25.1";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.25.2";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -99,9 +99,12 @@ if("indexedDB" in window){
   if(el)el.textContent="a carregar dados do aparelho...";
   let booted=false;
   const bootPromise=idbBoot();
-  Promise.race([bootPromise,new Promise(r=>setTimeout(()=>r(false),8000))])
-    .then(()=>{setupTabs();render();booted=true;})
-    .catch(()=>{setupTabs();render();booted=true;});
-  bootPromise.then(()=>{if(booted){try{setupTabs();render();}catch(e){}}}).catch(()=>{});
+  Promise.race([bootPromise,new Promise(r=>setTimeout(()=>r("timeout"),8000))])
+    .then(v=>{setupTabs();render();booted=true;
+      if(el)el.textContent=v==="timeout"?"⚠ dados locais demoraram; a continuar sem apagar nada — toca Sincronizar Drive para tentar de novo":"✓ dados do aparelho carregados";})
+    .catch(()=>{setupTabs();render();booted=true;
+      if(el)el.textContent="⚠ erro a carregar dados locais; nada foi apagado — toca Sincronizar Drive para tentar de novo";});
+  bootPromise.then(()=>{if(booted){try{setupTabs();render();
+    if(el)el.textContent="✓ dados do aparelho carregados";}catch(e){}}}).catch(()=>{});
 }else{setupTabs();render();}
 export const api = registerModule("10-main-boot.mjs", {});

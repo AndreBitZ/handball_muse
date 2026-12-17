@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.25.1";
-import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.25.1";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.25.2";
+import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.2";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.2";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.25.2";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -49,12 +49,15 @@ function renderGamesTab(){
     <div id="gamesList"></div><div id="gameDetail"></div></section>`;
   const draw=()=>{
     const vazios=emptyUnfinishedGames();
-    $("emptyGamesWarning").innerHTML=vazios.length?`<p style="border:2px solid #b45309;border-radius:12px;padding:12px"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar neste aparelho (0 eventos).</b><br>
-    <b>Não sincronizes com a Drive antes de os apagar</b>, senão estas cascas entram na base central.
-    Carrega <b>Apagar jogo vazio</b> em cada uma. Jogos com eventos não têm esse botão.</p>`:"";
+    $("emptyGamesWarning").innerHTML=vazios.length?`<div style="border:2px solid #b45309;border-radius:12px;padding:12px"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar neste aparelho (0 eventos).</b><br>
+    Ficam sempre visíveis aqui, mesmo fora dos filtros. Não bloqueiam sincronização se já houver jogos reais; ficam fora da base/fragmentos. Apaga cada casca aqui:
+    ${vazios.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button data-delete-empty-warning="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}</div>`:"";
+    document.querySelectorAll("[data-delete-empty-warning]").forEach(btn=>btn.onclick=async ev=>{
+      ev.stopPropagation(); if(await deleteEmptyGame(btn.dataset.deleteEmptyWarning))draw();});
     const q=semAcentos(($("gamesSearch")&&$("gamesSearch").value)||"").toLowerCase();
-    const games=filteredGames("games",false).filter(g=>!q ||
+    const filtered=filteredGames("games",false).filter(g=>!q ||
       semAcentos([g.teamName,g.oppName,g.jornada,g.date,g.name,g.competition,g.escalao].join(" ")).toLowerCase().includes(q));
+    const games=[...vazios,...filtered.filter(g=>!vazios.some(v=>v.id===g.id))];
     const crest=(name,escalao)=>{const url=safeHttpUrl(logoEquipaUrl(name,escalao));
       const ini=semAcentos(name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
       return url?`<span class="crest"><img src="${escHtml(url)}" alt="" referrerpolicy="no-referrer" data-img-fallback></span>`

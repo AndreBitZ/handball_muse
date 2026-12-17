@@ -1,15 +1,16 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.1";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.1";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.25.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.1";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.25.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.2";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.2";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.25.2";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.2";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.25.2";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
 const emptyUnfinishedGames = (...args) => callModule("emptyUnfinishedGames", ...args);
+const deleteEmptyGame = (...args) => callModule("deleteEmptyGame", ...args);
 const newGame = (...args) => callModule("newGame", ...args);
 const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const pointsOf = (...args) => callModule("pointsOf", ...args);
@@ -213,7 +214,13 @@ function renderCreateTab(){
   const formGames=last?finished.filter(g=>g.escalao===last.escalao&&g.teamName===last.teamName).slice(0,5):[];
   const formDots=formGames.map(g=>{const s=scoreOf(g);const r=s[0]>s[1]?"V":s[0]<s[1]?"E":"D";
     return `<span class="formPill form${r}" title="${escHtml(g.date)} ${escHtml(g.oppName)} ${s.join("–")}">${r}</span>`;}).join("");
-  const fimSemana=HandballPriority.weekendFixtures(ctx.store.fap,ctx.store.minhaEquipa,new Date());
+  const weekendCandidates=[ctx.store.minhaEquipa,...finished.map(g=>g.teamName),...jogosReais.map(g=>g.teamName)].filter(Boolean);
+  let fimSemana=HandballPriority.weekendFixtures(ctx.store.fap,weekendCandidates,new Date());
+  const weekendDiag=fimSemana.diagnostico||{};
+  let weekendFallback=false;
+  if(!fimSemana.jogos.length&&weekendDiag.calendarioNaJanela>0){
+    fimSemana=HandballPriority.weekendFixtures(ctx.store.fap,null,new Date());weekendFallback=true;
+  }
   const fmtData=d=>{const x=new Date(d+"T12:00:00");return x.toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"});};
   const weekendHtml=`<section class="card coachCard"><p class="sectionLead">Jogos do fim de semana</p>
     <p class="sectionQuestion">${escHtml(fmtData(fimSemana.janela.sabado))} e ${escHtml(fmtData(fimSemana.janela.domingo))}</p>
@@ -224,7 +231,8 @@ function renderCreateTab(){
       <span>${escHtml(j.competicao||"")}${j.recinto?" · "+escHtml(j.recinto):""}</span>
       ${j.realizado?"":`<button class="primary" data-weekend-prepare="${i}">Preparar jogo</button>`}</div>
       <div class="coachTeam">${crest(j.fora,j.escalao)}<b>${escHtml(j.fora)}</b></div></article>`).join("")
-      :`<div class="coachEmpty"><b>Sem jogos futuros FAP deste fim de semana na base.</b><span>Sincroniza com a Drive para receber o calendário oficial actualizado. À segunda-feira esta secção passa automaticamente para o fim de semana seguinte.</span><button class="primary" id="weekendSyncBtn">Ir sincronizar com a Drive</button></div>`}
+      :`<div class="coachEmpty"><b>${weekendDiag.semCalendario?"Calendário FAP futuro ainda não está neste aparelho.":"Sem jogos FAP deste fim de semana na base."}</b><span>Toca Sincronizar Drive uma vez para receber a revisão mais recente com calendário sénior e Sub18. Se a sincronização parar, a mensagem diz a causa; nada é apagado. À segunda-feira esta secção passa automaticamente para o fim de semana seguinte.</span><button class="primary" id="weekendSyncBtn">Ir sincronizar com a Drive</button></div>`}
+    ${weekendFallback?`<p class="hint">⚠ A minha equipa guardada (${escHtml(ctx.store.minhaEquipa||"por definir")}) não casou com o calendário; a mostrar todos os jogos FAP do fim de semana para não esconder jogos. Confirma A minha equipa em Definições.</p>`:""}
     <p class="hint">Fonte: calendário FAP guardado na Drive, sénior e Sub18 separados. À segunda-feira muda automaticamente para o próximo fim de semana.</p></section>`;
   const coachPanel=last?`<div class="coachLast">
       <div class="coachTeam">${crest(last.teamName,last.escalao)}<b>${escHtml(last.teamName)}</b></div>
@@ -239,9 +247,9 @@ function renderCreateTab(){
     :`<div class="coachEmpty"><b>Sem jogo terminado ainda.</b><span>Sincroniza a Drive ou cria o primeiro jogo abaixo.</span></div>`;
   $("panel-inicio").innerHTML=`
   ${vaziosPorTerminar.length?`<section class="card" style="border:2px solid #b45309"><h2>⚠ ${vaziosPorTerminar.length} jogo(s) vazio(s) por terminar</h2>
-    <p><b>Não sincronizes com a Drive antes de apagar estas cascas vazias</b> (0 eventos), senão entram na base central.
-    Vai a <b>Jogos</b> e carrega <b>Apagar jogo vazio</b> em cada uma. Jogos com eventos não são tocados.</p>
-    <p class="row"><button class="primary" id="emptyGamesBtn" style="flex:1;padding:14px">Ir a Jogos apagar os vazios</button></p>
+    <p>Cascas com 0 eventos, listadas aqui mesmo para não ficarem escondidas por filtros. ${jogosReais.length?"Não bloqueiam a sincronização neste aparelho e ficam fora da base/fragmentos até serem apagadas.":"Numa primeira sincronização sem jogos reais, apaga-as antes de sincronizar."} Jogos com eventos e jogos TESTE apagados não contam aqui.</p>
+    ${vaziosPorTerminar.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button data-delete-empty-hoje="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}
+    <p class="row"><button class="primary" id="emptyGamesBtn" style="flex:1;padding:14px">Ir a Jogos</button></p>
   </section>`:""}
   ${baseVazia?`<section class="card" style="border:2px solid #b45309"><h2>Base vazia neste aparelho</h2>
     <p><b>Sincroniza com a Drive antes de criar o jogo</b> para carregar equipas, plantéis e dados FAP,
@@ -313,6 +321,8 @@ function renderCreateTab(){
     mostrarMensagem("Jogo preparado no formulário abaixo. Confirma equipas e plantéis antes de criar; nenhum plantel foi inventado.");
   });
   const egb=$("emptyGamesBtn"); if(egb)egb.onclick=()=>setTab("jogos");
+  document.querySelectorAll("[data-delete-empty-hoje]").forEach(btn=>btn.onclick=async()=>{
+    if(await deleteEmptyGame(btn.dataset.deleteEmptyHoje)){renderCreateTab();renderTabs();}});
   const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
     const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};
   $("createTeamBtn").onclick=()=>{

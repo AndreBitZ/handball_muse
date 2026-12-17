@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.1";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.25.1";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.1";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.25.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.2";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.25.2";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.2";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.25.2";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -95,6 +95,17 @@ function freezeRecoveredClocks(store){
   });
   return store;
 }
+function sanitizeDeletedGames(store){
+  if(!store)return store;
+  if(!store.deletedGames||typeof store.deletedGames!=="object")store.deletedGames={};
+  if(Array.isArray(store.games))store.games=store.games.filter(g=>{
+    const deletedAt=store.deletedGames[g&&g.id];
+    return g&&g.id&&(!deletedAt||String(g.updatedAt||"")>String(deletedAt));
+  });
+  if(store.activeGameId&&!store.games.some(g=>g.id===store.activeGameId&&!g.finished))store.activeGameId=null;
+  if(store.current&&!store.games.some(g=>g.id===store.current))store.current=store.games[0]?store.games[0].id:null;
+  return store;
+}
 function newGame(name){
   const now = new Date().toISOString();
   const mine=(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.minhaEquipa)||"";
@@ -152,6 +163,7 @@ ctx.store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "19
 // Fase 1 camadas: contratos versionados, migracao aditiva nao destrutiva.
 // Erros de contrato nao bloqueiam registo; ficam em contractReport p/ diagnostico.
 ctx.contractReport= (typeof HandballContracts!=="undefined") ? HandballContracts.migrateStore(ctx.store) : null;
+sanitizeDeletedGames(ctx.store);
 ctx.game= ctx.store.games.find(g => g.id===ctx.store.current) || ctx.store.games[0] || newGame("Sem jogo");
 ctx.applyingRemote= false; ctx.localChangeCounter= 0;
 ctx.pendingResult= null; ctx.wakeLock= null; ctx.wizard= null; ctx.pendingShot= null;
@@ -173,6 +185,10 @@ function idbOpen(){
   if(!("indexedDB" in window))return Promise.resolve(null);
   if(ctx.idbPromise)return ctx.idbPromise;
   ctx.idbPromise=new Promise(resolve=>{
+    let settled=false;
+    const finish=v=>{if(settled)return;settled=true;clearTimeout(timer);resolve(v);};
+    const timer=setTimeout(()=>{ctx.idbEntityStatus="IndexedDB demorou/bloqueado; nova tentativa possivel";
+      ctx.idbPromise=null;finish(null);},4000);
     const req=indexedDB.open("handball_muse",2);
     req.onupgradeneeded=()=>{
       const db=req.result;
@@ -183,22 +199,26 @@ function idbOpen(){
         (def.indexes||[]).forEach(ix=>{ if(!os.indexNames.contains(ix)) os.createIndex(ix,ix,{unique:false}); });
       });
     };
-    req.onsuccess=()=>resolve(req.result);
-    req.onerror=()=>{ctx.idbEntityStatus="indisponivel";resolve(null);};
-    req.onblocked=()=>{ctx.idbEntityStatus="bloqueado por outra aba";};
+    req.onsuccess=()=>{if(settled){try{req.result.close();}catch(e){}return;}finish(req.result);};
+    req.onerror=()=>{ctx.idbEntityStatus="indisponivel";ctx.idbPromise=null;finish(null);};
+    req.onblocked=()=>{ctx.idbEntityStatus="bloqueado por outra aba/versao antiga";};
   });
   return ctx.idbPromise;
 }
 function idbTxDone(tx){return new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
 function idbGet(storeName,key){
   return idbOpen().then(db=>{ if(!db)return null;
-    return new Promise(resolve=>{ const req=db.transaction(storeName).objectStore(storeName).get(key);
-      req.onsuccess=()=>resolve(req.result||null); req.onerror=()=>resolve(null); }); });
+    return new Promise(resolve=>{let done=false;const fin=v=>{if(!done){done=true;clearTimeout(t);resolve(v);}};
+      const t=setTimeout(()=>fin(null),4000);
+      try{const req=db.transaction(storeName).objectStore(storeName).get(key);
+      req.onsuccess=()=>fin(req.result||null); req.onerror=()=>fin(null);}catch(e){fin(null);} }); });
 }
 function idbGetAll(storeName){
   return idbOpen().then(db=>{ if(!db)return [];
-    return new Promise(resolve=>{ const req=db.transaction(storeName).objectStore(storeName).getAll();
-      req.onsuccess=()=>resolve(req.result||[]); req.onerror=()=>resolve([]); }); });
+    return new Promise(resolve=>{let done=false;const fin=v=>{if(!done){done=true;clearTimeout(t);resolve(v);}};
+      const t=setTimeout(()=>fin([]),4000);
+      try{const req=db.transaction(storeName).objectStore(storeName).getAll();
+      req.onsuccess=()=>fin(req.result||[]); req.onerror=()=>fin([]);}catch(e){fin([]);} }); });
 }
 async function idbQueryIndex(storeName,indexName,value){
   const db=await idbOpen(); if(!db)return [];
@@ -340,7 +360,7 @@ async function idbReadEntities(includeDeferred){
   return out;
 }
 function adoptStore(store){
-  ctx.store=store;
+  ctx.store=sanitizeDeletedGames(store);
   if(!Array.isArray(ctx.store.games))ctx.store.games=[];
   if(!ctx.store.atletas)ctx.store.atletas={};
   if(!Array.isArray(ctx.store.treinos))ctx.store.treinos=[];
@@ -363,9 +383,12 @@ async function loadDeferredData(){
   ctx._deferredDataPromise=(async()=>{
     const db=await idbOpen(); if(!db){ctx._deferredLoaded=true;return false;}
     const [trainings,fap]=await Promise.all([idbGetAll("trainings"),idbGet("kv","fap")]);
-    // So adopta se entretanto nao houve sync/restauro que ja trouxe dados.
-    if(!ctx.store.treinos||!ctx.store.treinos.length)ctx.store.treinos=trainings||[];
-    if(!ctx.store.fap&&fap)ctx.store.fap=fap;
+    const treinoById=new Map();
+    [...(trainings||[]),...(ctx.store.treinos||[])].forEach(t=>{if(t&&t.id)treinoById.set(t.id,t);});
+    ctx.store.treinos=[...treinoById.values()];
+    const score=f=>{if(!f||!f.escaloes)return -1;let n=0;Object.values(f.escaloes).forEach(e=>{if(e)n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.calendario||[]).length*4+(e.calendario||[]).filter(j=>j&&j.golosCasa==null).length*2+(e.classificacao||[]).length*5;});return n;};
+    if(fap&&score(fap)>=score(ctx.store.fap))ctx.store.fap=fap;
+    sanitizeDeletedGames(ctx.store);
     ctx._deferredLoaded=true;
     ctx._persistedSignatures=HandballLocalStorage.signatures(ctx.store);
     return true;
@@ -460,7 +483,7 @@ const save = (opts) => {
 // Só estes podem ser apagados na lista Jogos; jogo com eventos nunca entra aqui.
 function isEmptyGame(g){ return !!g && (!Array.isArray(g.events) || g.events.length===0); }
 function emptyUnfinishedGames(){
-  return ctx.store.games.filter(g=>!g.teste && !g.finished && isEmptyGame(g));
+  return ctx.store.games.filter(g=>!g.teste && !g.finished && isEmptyGame(g) && !(ctx.store.deletedGames||{})[g.id]);
 }
 function realGames(){ return ctx.store.games.filter(g=>!g.teste && !isEmptyGame(g)); }
 function deleteGameWithTombstone(id){
@@ -506,5 +529,5 @@ function deleteAthleteWithTombstone(cipa){
   scrubAthleteIdentity(ctx.store,key);
   ctx.store.pendingDriveSync=true; save(); return true;
 }
-export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, scrubAthleteIdentity, deleteAthleteWithTombstone });
-export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, scrubAthleteIdentity, deleteAthleteWithTombstone };
+export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone });
+export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone };

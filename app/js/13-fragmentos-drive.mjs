@@ -100,7 +100,9 @@ export function orphanRetentionPlan(files, manifest, now){
 export function fapScore(fap){
   if(!fap||!fap.escaloes) return -1;
   let n=0; Object.values(fap.escaloes).forEach(e=>{ if(!e)return;
-    n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.atletas||[]).length; });
+    n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.calendario||[]).length*4+
+      (e.calendario||[]).filter(j=>j&&j.golosCasa==null).length*2+(e.classificacao||[]).length*5+
+      (e.equipas||[]).reduce((m,t)=>m+((t&&t.plantel)||[]).length,0); });
   return n;
 }
 export function chooseFap(local,remote){
