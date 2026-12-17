@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.16.1 JS", d.body.textContent.includes("v8.16.1 (JS)"));
+  check("rodapé v8.17.0 JS", d.body.textContent.includes("v8.17.0 (JS)"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -147,7 +147,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.16.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.17.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -641,7 +641,7 @@ try {
   d7.getElementById("reportTeam").value="Equipa G";
   c7(d7.getElementById("reportScoutBtn"));
   check("etapa3 scouting Garrett Sub18 com FAP Sub18",
-    d7.getElementById("perfilOverlay").textContent.includes("Scouting pré-jogo — Equipa G") &&
+    d7.getElementById("perfilOverlay").textContent.includes("Scouting pré-jogo")&&d7.getElementById("perfilOverlay").textContent.includes("Equipa G") &&
     d7.getElementById("perfilOverlay").textContent.includes("30 golos FAP"));
   // Etapa 6: nome importado malicioso nao executa nem parte atributo.
   w7.__ctx.store.games[0].teamName='Equipa "><svg onload=window.__xss=1>';
@@ -667,16 +667,19 @@ try {
   // Relatorios/posicoes: nomes criados variantes, FAP oficial diferente.
   const fapVar={actualizado:"2026-12-17",fonte:"portal FPA",equipas:{},atletas:{},escaloes:{
     senior:{escalao:"Sénior Feminino",competicao:"Liga Senior",equipas:[
-      {nome:"LUSITANO FC",logoUrl:"https://exemplo.invalid/lus.png",plantel:[{numero:11,nomeCurto:"Maria Silva",cipa:"555",golosFAP:20}]},
-      {nome:"ACD MONTE",logoUrl:"https://exemplo.invalid/monte.png",plantel:[{numero:7,nomeCurto:"Ana Costa",cipa:"666",golosFAP:12}]}],
+      {nome:"LUSITANO FC",logoUrl:"https://exemplo.invalid/lus.png",plantel:[{numero:11,nomeCurto:"Maria Silva",cipa:"555",golosFAP:20,fotoUrl:"https://exemplo.invalid/maria.png"}]},
+      {nome:"ACD MONTE",logoUrl:"https://exemplo.invalid/monte.png",plantel:[{numero:7,nomeCurto:"Ana Costa",cipa:"666",golosFAP:12,fotoUrl:"https://exemplo.invalid/ana.png"},{numero:9,nomeCurto:"Rita Lima",cipa:"777",golosFAP:3,fotoUrl:"https://exemplo.invalid/rita.png"}]}],
       jogos:[{jornada:"J07",data:"2026-12-12",casa:"LUSITANO FC",fora:"ACD MONTE",golosCasa:22,golosFora:19}],
       classificacao:[{posicao:1,equipa:"LUSITANO FC",pontos:21,jogos:7,golosMarcados:22,golosSofridos:19},
                      {posicao:2,equipa:"ACD MONTE",pontos:19,jogos:7,golosMarcados:19,golosSofridos:22}]},
-    sub18:{escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[],jogos:[],classificacao:[]}}};
+    sub18:{escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[
+      {nome:"CJ A. GARRETT",logoUrl:"https://exemplo.invalid/garrett.png",plantel:[{numero:4,nomeCurto:"Joana Reis",cipa:"888",golosFAP:9,fotoUrl:"https://exemplo.invalid/joana.png"}]}],
+      jogos:[],classificacao:[]}}};
   const zzVar={actualizado:"2026-12-17",escaloes:{senior:{porCipa:{
     "555":{cipa:"555",nome:"Maria Silva",numero:11,equipa:"LUSITANO FC",posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq"},
-    "666":{cipa:"666",nome:"Ana Costa",numero:7,equipa:"ACD MONTE",posicaoZerozero:"Pivot",posicaoApp:"Pivot"}}},
-    sub18:{porCipa:{}}}};
+    "666":{cipa:"666",nome:"Ana Costa",numero:7,equipa:"ACD MONTE",posicaoZerozero:"Pivot",posicaoApp:"Pivot"},
+    "777":{cipa:"777",nome:"Rita Lima",numero:9,equipa:"ACD MONTE",posicaoZerozero:"Ponta",posicaoApp:""}}},
+    sub18:{porCipa:{"888":{cipa:"888",nome:"Joana Reis",numero:4,equipa:"CJ A. GARRETT",posicaoZerozero:"Central",posicaoApp:"Central"}}}}};
   const dom8=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
     runScripts:"dangerously",pretendToBeVisual:true,
     beforeParse(window){
@@ -714,13 +717,13 @@ try {
     d8.getElementById("reportOut").value.includes("12 golos FAP"));
   c8(d8.getElementById("reportTeamVisualBtn"));
   check("relatorio adversario visual nao crasha e mostra posicao FAP",
-    d8.getElementById("perfilOverlay").textContent.includes("Ficha de adversário — Monte")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Ficha de adversário")&&d8.getElementById("perfilOverlay").textContent.includes("Monte")&&
     d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
     d8.getElementById("perfilOverlay").textContent.includes("ACD MONTE"));
   w8.__ctx.fecharPerfil();
   c8(d8.getElementById("reportScoutBtn"));
   check("scouting variante ameaca posicao e FAP oficial",
-    d8.getElementById("perfilOverlay").textContent.includes("Scouting pré-jogo — Monte")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Scouting pré-jogo")&&d8.getElementById("perfilOverlay").textContent.includes("Monte")&&
     d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
     d8.getElementById("perfilOverlay").textContent.includes("12 golos FAP"));
   w8.__ctx.fecharPerfil();
@@ -734,6 +737,31 @@ try {
     d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
     d8.getElementById("perfilOverlay").textContent.includes("LUSITANO FC")&&
     d8.getElementById("perfilOverlay").textContent.includes("ACD MONTE"));
+  check("relatorio premium cartoes fotos duas equipas posicoes sem tabelas",
+    d8.querySelectorAll("#perfilOverlay .relPlayerCard").length>=4&&
+    d8.getElementById("perfilOverlay").innerHTML.includes("maria.png")&&
+    d8.getElementById("perfilOverlay").innerHTML.includes("ana.png")&&
+    d8.querySelectorAll("#perfilOverlay .relPosition-zerozero").length>=2&&
+    d8.querySelectorAll("#perfilOverlay .relVisual table").length===0&&
+    d8.querySelectorAll("#perfilOverlay .relLogoBox img").length>=2);
+  const fapMonteHtml=w8.__ctx.fapHistoricoHtml("Monte","Sénior Feminino","2026-27");
+  check("plantel FAP completo foto posicao generica sugestao",
+    fapMonteHtml.includes("Rita Lima")&&fapMonteHtml.includes("rita.png")&&
+    fapMonteHtml.includes("Ponta (zerozero, sem lado)"));
+  const fapSub18Html=w8.__ctx.fapHistoricoHtml("Garrett","Sub18 Feminino","2026-27");
+  check("relatorio Sub18 foto desligada defeito posicao zerozero visivel",
+    !fapSub18Html.includes("joana.png")&&fapSub18Html.includes("Central (zerozero)")&&
+    fapSub18Html.includes("relInitials"));
+  w8.__ctx.store.photosYouth=true;
+  check("relatorio Sub18 foto so apos ligarem definicao",
+    w8.__ctx.fapHistoricoHtml("Garrett","Sub18 Feminino","2026-27").includes("joana.png"));
+  w8.__ctx.store.photosYouth=false;
+  w8.__ctx.fecharPerfil();
+  c8(d8.getElementById("reportWeekVisualBtn"));
+  check("resumo semana visual cartoes fotos posicoes",
+    d8.getElementById("perfilOverlay").textContent.includes("Semana de competição")&&
+    d8.querySelectorAll("#perfilOverlay .relPlayerCard").length>=2&&
+    d8.getElementById("perfilOverlay").innerHTML.includes("maria.png"));
   w8.__ctx.fecharPerfil();
   c8(d8.getElementById("reportWeekBtn"));
   check("resumo semana lista jogo registado",
@@ -742,13 +770,13 @@ try {
   c8(d8.getElementById("reportTrainBtn"));
   check("foco treino relatorio com FAP separado",
     d8.getElementById("perfilOverlay").textContent.includes("Foco da semana de treino")&&
-    d8.getElementById("perfilOverlay").textContent.includes("Dados FAP (oficial)"));
+    d8.getElementById("perfilOverlay").textContent.includes("Dados FAP · oficial"));
 } catch (e) { fail.push("excepção: " + e.message); }
 // Reabre um jogo com eventos: a pagina anterior foi substituida entretanto.
 try{ const gFim=w.__ctx.store.games.find(g=>g.events.length); if(gFim) w.__ctx.abrirJogo(gFim.id); }catch(e){}
 setTimeout(()=>{
   try{
-    // Subfiltros mapas temporais v8.16.1 (render assincrono fase 4).
+    // Subfiltros mapas temporais v8.17.0 (render assincrono fase 4).
     const chips=[...d.querySelectorAll("[data-temporal-value]")];
     check("subfiltros bloco Todos+12 chips com n",
       chips.length===13&&chips[0].textContent.includes("Todos")&&
@@ -778,8 +806,12 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.16.1")&&idx.includes("app.css?v=v8.16.1")&&
+      idx.includes("main.mjs?v=v8.17.0")&&idx.includes("app.css?v=v8.17.0")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
+    const cssRel=fs.readFileSync(APP_DIR+"css/app.css","utf8");
+    check("relatorios premium print A4 cartoes nao partem",
+      cssRel.includes("@page{size:A4")&&cssRel.includes(".relPlayerCard")&&
+      cssRel.includes("break-inside:avoid")&&cssRel.includes("print-color-adjust:exact"));
     check("subfiltros shell imediato e fallback cache mista",
       ui.includes("fallbackOptions([], \"bloco\")")&&ui.includes("optionsFor(reading.temporal"));
     const w3alerts=globalThis.__w3alerts||[];

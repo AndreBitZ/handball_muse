@@ -165,3 +165,20 @@ posição por equipa+número+nome únicos no mesmo escalão.
 - Jogadoras de adversário/scouting agregadas por jogo e lado: a mesma atleta nos dois lados não soma os dois lados; variantes do nome da equipa fundem-se.
 - Selecção sincronizada jogo→época/escalão/adversário; perfil de atleta/equipa/jogo abre relatórios com o contexto certo (equipa, escalão, época).
 - Perdas nas barras e no foco = perdas + roubos sofridos, igual às tabelas; copiar com falha avisa e selecciona o texto; golos FAP desconhecidos não aparecem como zero.
+
+### v8.17.0 — relatórios premium, fotos e posições
+
+- Ficha de jogo, adversário, scouting, semana visual e foco de treino com
+  cabeçalho visual, logos das equipas em caixa fixa, KPI, barras de
+  confronto e cartões de jogadora; tabelas largas retiradas dos relatórios
+  visuais.
+- Avatar fixo 64x64 com foto FPA resolvida por CIPA a partir da atleta local
+  ou do plantel FAP sincronizado, número sobreposto e fallback de iniciais
+  quando não há foto ou a imagem falha. Sénior respeita a definição de
+  fotos; Sub18 continua desligado por defeito e só mostra foto se André
+  ligar em Definições.
+- Plantel FAP completo nos relatórios, com posição em chip e origem
+  visível: manual manda, FAP se existir, zerozero só preenche vazio;
+  posição genérica sem lado fica sugestão e não inventa lado.
+- Impressão/PDF A4 com cores preservadas e cartões sem partir entre
+  páginas. Dados obtidos e Dados FAP continuam separados.
