@@ -6,7 +6,7 @@ const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
 const idbMirror = (...args) => callModule("idbMirror", ...args);
-const idbRestoreIfNeeded = (...args) => callModule("idbRestoreIfNeeded", ...args);
+const idbBoot = (...args) => callModule("idbBoot", ...args);
 const partSec = (...args) => callModule("partSec", ...args);
 const render = (...args) => callModule("render", ...args);
 const renderTimers = (...args) => callModule("renderTimers", ...args);
@@ -56,8 +56,15 @@ $("updateBtn").onclick = async () => {
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-setupTabs();
-render();
-idbMirror();
-idbRestoreIfNeeded();
+// Etapa 7: IndexedDB entidades manda no arranque. Sem IndexedDB (testes/
+// browser antigo) arranca ja da emergencia local; com IndexedDB espera a
+// leitura principal (meta/jogos/eventos/atletas) antes do primeiro ecra,
+// para nao mostrar base vazia nem perder jogo activo. FAP/treinos sao lazy.
+if("indexedDB" in window){
+  const el=document.getElementById("savedAt");
+  if(el)el.textContent="a carregar dados do aparelho...";
+  Promise.race([idbBoot(),new Promise(r=>setTimeout(()=>r(false),8000))])
+    .then(()=>{setupTabs();render();})
+    .catch(()=>{setupTabs();render();});
+}else{setupTabs();render();}
 export const api = registerModule("10-main-boot.mjs", {});

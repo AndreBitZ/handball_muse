@@ -241,6 +241,9 @@ function isLiveLocked(){
   return !!(active&&!active.finished);
 }
 function setTab(tab){
+  if(tab!=="live"&&tab!=="inicio"&&typeof ctx.loadDeferredData==="function"&&!ctx._deferredLoaded){
+    ctx.loadDeferredData().then(()=>{if(ctx.currentTab===tab)setTab(tab);});
+  }
   if(isLiveLocked()&&tab!=="live") tab="live";
   if(tab==="live"&&!isLiveLocked()) tab="inicio";
   ctx.currentTab=tab; ctx.store.uiTab=tab;

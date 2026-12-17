@@ -1,0 +1,79 @@
+// Etapa 7: nucleo puro de armazenamento local.
+// IndexedDB por entidades e a fonte principal; localStorage guarda apenas
+// definicoes/emergencia (jogo activo). Sem dependencias nem dados embebidos.
+const SETTINGS_KEYS=["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas",
+  "photosSenior","photosYouth","minhaEquipa","pendingDriveSync","deviceId","equipas","plays",
+  "fastModeDefault","goalZoneEnabled","playEnabled","voiceEnabled","prefsUpdatedAt","uiTab",
+  "localRevision","storageVersion","appVersion","schemaVersion"];
+function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
+function hashText(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}
+  return h.toString(16).padStart(8,"0")+":"+s.length;}
+function fingerprint(value){try{return hashText(JSON.stringify(value??null));}catch(e){return "erro";}}
+function settingsFromStore(store){
+  const out={}; SETTINGS_KEYS.forEach(k=>{if(store&&store[k]!==undefined)out[k]=clone(store[k]);});
+  return out;
+}
+function emergencySnapshot(store,game){
+  const active=(store&&store.games||[]).find(g=>g.id===(store&&store.activeGameId))||game||null;
+  return {schema:"handball_muse_emergency",version:1,savedAt:new Date().toISOString(),
+    localRevision:Number(store&&store.localRevision)||0,settings:settingsFromStore(store||{}),
+    activeGame:active?clone(active):null};
+}
+function isEmergency(x){return !!x&&x.schema==="handball_muse_emergency"&&x.version===1;}
+function storeFromEmergency(em){
+  if(!isEmergency(em))return null;
+  const s=Object.assign({games:[],current:null,atletas:{},equipas:[],fap:null,minhaEquipa:"",
+    treinos:[],deletedGames:{},deletedTreinos:{},deletedAtletas:{}},clone(em.settings||{}));
+  if(em.activeGame){s.games=[clone(em.activeGame)];s.current=em.activeGame.id;
+    if(!em.activeGame.finished)s.activeGameId=em.activeGame.id;}
+  s._emergencyOnly=true; return s;
+}
+function gameFingerprint(g){
+  if(!g)return "";
+  return [g.updatedAt||"",g.events?g.events.length:0,g.finished?1:0,g.part||"",g.clockElapsed||0,
+    g.clockStart||"",g.clockHeartbeatAt||"",g.team||"",g.situacao||"",g.situacaoManual?1:0,
+    g.gr||"",g.grAdv||"",g.courtFlip?1:0,g.defLus||"",g.defAdv||"",
+    JSON.stringify(g.rosters||{}).length,JSON.stringify(g.minutesByCipa||{}).length,
+    JSON.stringify(g.onCourt||[]),g.videoUrl||"",g.videoOffsetSeconds||0,
+    g.trackingRef?JSON.stringify(g.trackingRef):""].join("|");
+}
+function signatures(store){
+  const games={}; (store&&store.games||[]).forEach(g=>{games[g.id]=gameFingerprint(g);});
+  return {games,settings:fingerprint(settingsFromStore(store||{})),
+    atletas:fingerprint(store&&store.atletas||{}),treinos:fingerprint(store&&store.treinos||[]),
+    fap:fingerprint(store&&store.fap||null)};
+}
+function diffSignatures(prev,next,currentGameId){
+  const p=prev||{games:{}},n=next||{games:{}};
+  const changedGames=Object.keys(n.games).filter(id=>p.games[id]!==n.games[id]||id===currentGameId);
+  const deletedGames=Object.keys(p.games).filter(id=>!(id in n.games));
+  return {changedGames,deletedGames,settings:p.settings!==n.settings,
+    atletas:p.atletas!==n.atletas,treinos:p.treinos!==n.treinos,fap:p.fap!==n.fap};
+}
+function quotaState(usage,quota){
+  const u=Number(usage)||0,q=Number(quota)||0;
+  if(!q)return {level:"desconhecido",ratio:null,free:null,usage:u,quota:q};
+  const ratio=u/q,free=Math.max(0,q-u);
+  return {level:(ratio>=0.9||free<5*1024*1024)?"critico":(ratio>=0.8||free<20*1024*1024)?"aviso":"ok",
+    ratio,free,usage:u,quota:q};
+}
+function chooseBootSource(input){
+  const x=input||{};
+  const idbRev=Number(x.idbRevision)||0,emRev=Number(x.emergencyRevision)||0;
+  if(x.hasEntities&&x.storageVersion>=2)
+    return emRev>idbRev?"entidades+emergencia":"entidades";
+  if(x.hasLegacy)return "legado-migrar";
+  if(x.hasEmergency)return "emergencia";
+  return "vazio";
+}
+function byteLength(s){return new TextEncoder().encode(String(s)).length;}
+function measureWrite(store,gameId){
+  const full=JSON.stringify(store||{});
+  const game=(store&&store.games||[]).find(g=>g.id===gameId)||(store&&store.games||[])[0]||null;
+  const incremental=JSON.stringify({settings:settingsFromStore(store||{}),game});
+  return {fullBytes:byteLength(full),incrementalBytes:byteLength(incremental),
+    ratio:full.length?byteLength(incremental)/byteLength(full):0};
+}
+export const HandballLocalStorage=Object.freeze({SETTINGS_KEYS:Object.freeze(SETTINGS_KEYS.slice()),
+  settingsFromStore,emergencySnapshot,isEmergency,storeFromEmergency,gameFingerprint,
+  signatures,diffSignatures,quotaState,chooseBootSource,measureWrite,fingerprint});

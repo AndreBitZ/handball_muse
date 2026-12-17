@@ -190,12 +190,12 @@
     var meta={schemaVersion:SCHEMA_VERSION,current:s.current||null,
       activeGameId:s.activeGameId||null,deletedGames:s.deletedGames||{},
       deletedTreinos:s.deletedTreinos||{},deletedAtletas:s.deletedAtletas||{},photosSenior:s.photosSenior!==false,photosYouth:!!s.photosYouth,minhaEquipa:s.minhaEquipa||"",
-      pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",
-      equipas:s.equipas||[],fap:s.fap||null,plays:s.plays||[],
+      pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",localRevision:Number(s.localRevision)||0,storageVersion:Number(s.storageVersion)||0,appVersion:s.appVersion||"",prefsUpdatedAt:s.prefsUpdatedAt||null,uiTab:s.uiTab||null,
+      equipas:s.equipas||[],plays:s.plays||[],
       fastModeDefault:!!s.fastModeDefault,goalZoneEnabled:!!s.goalZoneEnabled,
       playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled!==false,
       updatedAt:new Date().toISOString()};
-    return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta};
+    return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta,fap:s.fap||null};
   }
   function reconstructStore(entities,base){
     var s=isObj(base)?clone(base):{};
@@ -219,10 +219,11 @@
     s.treinos=(entities.trainings||[]).map(clone);
     var m=entities.meta||{};
     ["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas","photosSenior","photosYouth","minhaEquipa",
-     "pendingDriveSync","deviceId","equipas","fap","plays","fastModeDefault",
+     "pendingDriveSync","deviceId","equipas","plays","fastModeDefault","localRevision","storageVersion","appVersion","prefsUpdatedAt","uiTab",
      "goalZoneEnabled","playEnabled","voiceEnabled"].forEach(function(k){
        if(m[k]!==undefined)s[k]=clone(m[k]);
      });
+    if(entities.fap!==undefined)s.fap=clone(entities.fap);
     s.schemaVersion=SCHEMA_VERSION;
     migrateStore(s);
     return s;

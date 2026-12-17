@@ -21,7 +21,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.9.0", d.body.textContent.includes("v8.9.0"));
+  check("rodapé v8.10.0", d.body.textContent.includes("v8.10.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -61,7 +61,7 @@ try {
   check("estatística individual GR adversária", scorers.includes("18 Guarda Dois"));
   check("eficácia GR adversária 50%", scorers.includes("50%"));
   check("Pontos GR individual presente", scorers.includes("Pontos GR"));
-  const saved = JSON.parse(w.localStorage.getItem("muse_andebol_v2"));
+  const saved = w.__ctx.store;
   const evs = saved.games.flatMap(g => g.events);
   check("estatística individual completa", d.getElementById("individual").textContent.includes("Jogadora Um"));
   click([...d.querySelectorAll("[data-ind]")].find(r => r.textContent.includes("Jogadora Um")));
@@ -140,7 +140,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.9.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.10.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -184,7 +184,7 @@ try {
     d3.getElementById("emptyGamesWarning").textContent.includes("Não sincronizes com a Drive antes de os apagar"));
   w3.__confirmCalls=0;
   click3(emptyBtns.find(b=>b.dataset.deleteEmptyGame==="casca1"));
-  let saved3=JSON.parse(w3.localStorage.getItem("muse_andebol_v2"));
+  let saved3=w3.__ctx.store;
   check("apagar casca pede dupla confirmação e deixa tombstone",
     w3.__confirmCalls===2 && !saved3.games.some(g=>g.id==="casca1") &&
     !!saved3.deletedGames.casca1 && saved3.games.some(g=>g.id==="casca2") &&
@@ -204,7 +204,7 @@ try {
   globalThis.__w3alerts=dom4.window.__alerts;
   dom4.window.__ctx.syncDriveDatabase(true);
   click3([...d3.querySelectorAll("[data-delete-empty-game]")].find(b=>b.dataset.deleteEmptyGame==="casca2"));
-  saved3=JSON.parse(w3.localStorage.getItem("muse_andebol_v2"));
+  saved3=w3.__ctx.store;
   check("segunda casca apagada e aviso desaparece",
     !saved3.games.some(g=>g.id==="casca2") && !!saved3.deletedGames.casca2 &&
     d3.getElementById("emptyGamesWarning").textContent.trim()==="");
@@ -283,13 +283,17 @@ try {
     HC.IDB_SCHEMA.stores.athletes.indexes.includes("cipa") &&
     !!HC.IDB_SCHEMA.stores.kv && Object.isFrozen(HC));
   check("store guardado leva contratos e evento novo origem app",
-    JSON.parse(w.localStorage.getItem("muse_andebol_v2")).schemaVersion===1 &&
+    w.__ctx.store.schemaVersion===1 &&
     evs.every(e=>e.schemaVersion===1&&e.origem==="app"&&e.confiancaScore>0));
   click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="definicoes"]'));
   const fmd=d.getElementById("fastModeDefault");
   check("modo rápido por defeito configurável nas Definições", !!fmd);
   fmd.checked=true; fmd.dispatchEvent(new w.Event("change",{bubbles:true}));
-  check("preferência modo rápido guardada", JSON.parse(w.localStorage.getItem("muse_andebol_v2")).fastModeDefault===true);
+  check("preferência modo rápido guardada", w.__ctx.store.fastModeDefault===true);
+  const emergencyLocal=JSON.parse(w.localStorage.getItem("muse_andebol_v2"));
+  check("etapa7 localStorage so emergencia, sem store integral/FAP",
+    emergencyLocal.schema==="handball_muse_emergency"&&!emergencyLocal.games&&!emergencyLocal.fap&&
+    !!emergencyLocal.settings);
   check("jogo novo nasce em modo rápido se defeito ligado", w.__ctx.newGame("Teste rápido").fastMode===true);
   check("zona baliza e jogada desligadas por defeito",
     d.getElementById("goalZoneEnabled").checked===false && d.getElementById("playEnabled").checked===false);
@@ -316,7 +320,7 @@ try {
   check("campo ao vivo oficial com linhas 6m 9m 7m 4m",
     ["area-baliza-6m","tiro-livre-9m","marca-7m","marca-4m-gr"].every(k=>d.querySelector('#court [data-court-line="'+k+'"]')));
   click(d.querySelector('[data-goal-zone="Alto Esq"]'));
-  const evExtra=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).find(e=>e.zonaBaliza==="Alto Esq");
+  const evExtra=w.__ctx.store.games.flatMap(g=>g.events).find(e=>e.zonaBaliza==="Alto Esq");
   check("evento guarda zona baliza e jogada", !!evExtra && evExtra.jogada==="Jogada Um" && evExtra.resultado==="Golo");
   check("voz indisponivel tem fallback claro sem substituir toque",
     d.getElementById("voiceBtn").disabled &&
@@ -326,17 +330,17 @@ try {
   check("voz interpreta numero resultado tipo e zona",
     voiceCmd.valid && voiceCmd.numero===11 && voiceCmd.resultado==="Golo" &&
     voiceCmd.tipo==="Penetração" && voiceCmd.zona==="Centro");
-  const eventsBeforeVoice=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).length;
+  const eventsBeforeVoice=w.__ctx.store.games.flatMap(g=>g.events).length;
   d.getElementById("goalZoneEnabled").checked=false;
   d.getElementById("goalZoneEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
   w.__ctx.showVoicePreview("onze defesa penetração centro");
   check("voz mostra transcricao e nao grava antes de confirmar",
     d.getElementById("voiceTranscript").textContent.includes("onze defesa") &&
     d.getElementById("voiceParsed").textContent.includes("Confirma visualmente") &&
-    JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).length===eventsBeforeVoice);
+    w.__ctx.store.games.flatMap(g=>g.events).length===eventsBeforeVoice);
   click(d.getElementById("voiceConfirmBtn"));
   check("voz so grava apos confirmacao visual",
-    JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.flatMap(g=>g.events).length===eventsBeforeVoice+1);
+    w.__ctx.store.games.flatMap(g=>g.events).length===eventsBeforeVoice+1);
   const badVoice=w.__ctx.showVoicePreview("noventa e nove golo");
   check("voz incompleta nao pode confirmar",
     !badVoice.valid && d.getElementById("voiceConfirmBtn").disabled &&
@@ -354,7 +358,7 @@ try {
       {t:20,parte:1,equipa:"MinhaEquipa",jogadora:"Jogadora Dois",resultado:"Golo",tipo:"Ponta"},
       {t:30,parte:1,equipa:"Adversário",jogadora:"Jogadora Tres",resultado:"Defesa",tipo:"Penetração"}]},
       {jogadora:"Jogadora Um",resultado:"Golo",tipo:"Penetração"}).length===1);
-  const sessGame=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.events.length);
+  const sessGame=w.__ctx.store.games.find(g=>g.events.length);
   const sess=JSON.parse(w.__ctx.sessionContent(sessGame));
   check("sessao segundo registador tem schema codigo e mesmo jogo",
     sess.schema==="handball_muse_session" && sess.code===w.__ctx.sessionCode(sessGame) && sess.game.id===sessGame.id);
@@ -365,7 +369,7 @@ try {
   const mergeRes2=w.__ctx.mergeSessionGame(JSON.parse(JSON.stringify(dup)));
   check("fusao sessao adiciona novo e nao duplica ao repetir",
     mergeRes.added===1 && mergeRes2.added===0 &&
-    JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.id===sessGame.id).events.length>=beforeMerge);
+    w.__ctx.store.games.find(g=>g.id===sessGame.id).events.length>=beforeMerge);
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="eventos"]'));
   check("pagina jogo Eventos tem video clips e segundo registador",
@@ -375,7 +379,7 @@ try {
   d.getElementById("videoUrlInput").value="https://youtu.be/abc123";
   d.getElementById("videoOffsetInput").value="12:30";
   click(d.getElementById("videoSaveBtn"));
-  const savedVideo=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.id===sessGame.id);
+  const savedVideo=w.__ctx.store.games.find(g=>g.id===sessGame.id);
   check("link video e desfasamento guardados no jogo para Drive",
     savedVideo.videoUrl.includes("youtu.be/abc123") && savedVideo.videoOffsetSeconds===750 &&
     d.getElementById("clipList").innerHTML.includes("t="));
@@ -395,7 +399,7 @@ try {
   rpeInput.value="7"; minInput.value="70";
   rpeInput.dispatchEvent(new w.Event("change",{bubbles:true}));
   click(d.getElementById("trainingSaveBtn"));
-  const savedTraining=JSON.parse(w.localStorage.getItem("muse_andebol_v2")).treinos[0];
+  const savedTraining=w.__ctx.store.treinos[0];
   check("sessao treino guarda presenca RPE minutos e carga total",
     savedTraining.escalao==="Sénior Feminino" && savedTraining.teamName==="Equipa A" &&
     savedTraining.presencas.some(x=>x.nome==="Jogadora Um"&&x.presente&&x.carga===7&&x.duracaoMin===70&&x.cargaTotal===490) &&
@@ -436,7 +440,7 @@ try {
   const w5=dom5.window,d5=w5.document;
   const c5=el=>el.dispatchEvent(new w5.MouseEvent("click",{bubbles:true}));
   const b5=txt=>[...d5.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(txt));
-  const saved5=()=>JSON.parse(w5.localStorage.getItem("muse_andebol_v2")).games.find(g=>g.id==="etapa1");
+  const saved5=()=>w5.__ctx.store.games.find(g=>g.id==="etapa1");
   c5(b5("7x6"));
   c5(b5("11")); c5(b5("Golo"));
   c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="BA"));
@@ -496,7 +500,7 @@ try {
         current:"relogio",activeGameId:"relogio",atletas:{},equipas:[],fap:null,minhaEquipa:"Equipa A",deletedGames:{}}));
     }});
   const d6=dom6.window.document;
-  const saved6=JSON.parse(dom6.window.localStorage.getItem("muse_andebol_v2")).games[0];
+  const saved6=dom6.window.__ctx.store.games[0];
   check("reabrir congela relógio no batimento e fica Retomar",
     saved6.clockStart===null && Math.round(saved6.clockElapsed)===720 &&
     d6.getElementById("clockBtn").textContent==="Retomar");
@@ -594,14 +598,14 @@ try {
     d7.getElementById("perfilOverlay").innerHTML.includes("&lt;svg") &&
     !d7.getElementById("perfilOverlay").innerHTML.includes('onclick="'));
   w7.__ctx.fecharPerfil();
-  const goalsBeforeDelete=JSON.parse(w7.localStorage.getItem("muse_andebol_v2")).games
+  const goalsBeforeDelete=w7.__ctx.store.games
     .flatMap(g=>g.events).filter(e=>e.resultado==="Golo").length;
   w7.__ctx.abrirPerfilJogadora("123",null,"Sub18 Feminino");
   check("etapa6 foto Sub18 desligada por defeito no perfil",
     !d7.getElementById("perfilOverlay").innerHTML.includes("perfilFoto\" src=") &&
     !!d7.getElementById("athleteDeleteBtn"));
   c7(d7.getElementById("athleteDeleteBtn"));
-  const afterDelete=JSON.parse(w7.localStorage.getItem("muse_andebol_v2"));
+  const afterDelete=w7.__ctx.store;
   check("etapa6 apagar atleta tombstone limpa identidade mantem golos equipa",
     !!afterDelete.deletedAtletas["123"] && !afterDelete.atletas["123"] &&
     afterDelete.games.flatMap(g=>g.events).every(e=>e.cipa!=="123"&&e.jogadora!=="Jogadora Um") &&

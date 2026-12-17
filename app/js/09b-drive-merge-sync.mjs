@@ -484,6 +484,7 @@ async function rotateBackups(backupFolderId){
   return plan;
 }
 async function syncDriveDatabase(manual){
+  if(typeof ctx.loadDeferredData==="function")await ctx.loadDeferredData();
   const cascas=shellSyncBlock();
   if(cascas.length){
     const msg="Sincronização parada: tens "+cascas.length+" jogo(s) vazio(s) por terminar neste aparelho (0 eventos).\n\n"+
@@ -558,7 +559,8 @@ async function syncDriveDatabase(manual){
     }
     const expectedRevision=remote?(Number(remote.revision)||0):0;
     if(remote){
-      try{ localStorage.setItem("muse_andebol_backup_local",JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store})); }catch(e){}
+      try{ const db=await ctx.idbOpen(); if(db)db.transaction("kv","readwrite").objectStore("kv")
+        .put(JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store}),"backup_local"); }catch(e){}
       const today=new Date().toISOString().slice(0,10);
       if(manual || ctx.driveConfig.lastBackupDate !== today){
         const backupFolderId=await ensureDrivePath(["00 - Base de Dados","Backups"]);
@@ -755,7 +757,9 @@ $("localBackupBtn").onclick=()=>{
 $("driveTestBtn").onclick=driveAction(testDriveConnection);
 $("driveDryRunBtn").onclick=driveAction(dryRunDriveSync);
 $("restoreLocalBtn").onclick=driveAction(async()=>{
-  const raw=localStorage.getItem("muse_andebol_backup_local");
+  let raw=null;
+  try{const db=await ctx.idbOpen(); if(db)raw=await ctx.idbGet("kv","backup_local");}catch(e){}
+  if(!raw)raw=localStorage.getItem("muse_andebol_backup_local");
   if(!raw) throw new Error("Ainda não há cópia local anterior a uma fusão neste aparelho.");
   const parsed=JSON.parse(raw);
   restoreStore(parsed.store||parsed,"a cópia local anterior à fusão");

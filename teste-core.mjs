@@ -4,13 +4,14 @@ import fs from "node:fs";
 import { HandballContracts } from "./app/js/00-contratos-dados.mjs";
 import { APP_VERSION, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs";
 import { HandballCourt } from "./app/js/01b-campo-oficial.mjs";
+import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs";
 import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
 import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.9.0",APP_VERSION==="v8.9.0");
+check("APP_VERSION v8.10.0",APP_VERSION==="v8.10.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -378,4 +379,36 @@ check("etapa6 credenciais mascaradas nunca repostas",
 check("etapa6 fotos jovens desligadas por defeito e tombstone atleta",
   srcAll.includes("photosYouth:false")&&srcAll.includes("deletedAtletas")&&
   srcAll.includes("deleteAthleteWithTombstone")&&srcAll.includes("Apagar atleta"));
+console.log(`${n}/${n} testes core OK`);
+
+// ---- Etapa 7: gravacao local incremental / IndexedDB principal ----
+const LS=HandballLocalStorage;
+const store7={games:[
+ {id:"g1",updatedAt:"2026-12-17T10:00:00Z",finished:false,events:[{id:"e1",resultado:"Golo"}]},
+ {id:"g2",updatedAt:"2026-12-17T10:00:00Z",finished:true,events:[{id:"e2",resultado:"Defesa"}]}],
+ current:"g1",activeGameId:"g1",atletas:{},treinos:[],fap:{escaloes:{senior:{equipas:[1,2,3]}}},
+ minhaEquipa:"Equipa A",localRevision:7,storageVersion:2};
+const em7=LS.emergencySnapshot(store7,store7.games[0]);
+check("etapa7 emergencia so definicoes+jogo activo",LS.isEmergency(em7)&&em7.activeGame.id==="g1"&&!JSON.stringify(em7).includes('"g2"')&&!JSON.stringify(em7).includes("escaloes"));
+check("etapa7 emergencia reconstrói jogo activo",LS.storeFromEmergency(em7).games[0].events[0].id==="e1");
+const sig7a=LS.signatures(store7);
+const store7b=JSON.parse(JSON.stringify(store7));store7b.games[0].events.push({id:"e3",resultado:"Golo"});store7b.games[0].updatedAt="2026-12-17T10:01:00Z";
+const diff7=LS.diffSignatures(sig7a,LS.signatures(store7b),"g1");
+check("etapa7 diff incremental so jogo afectado",diff7.changedGames.join()==="g1"&&!diff7.atletas&&!diff7.treinos&&!diff7.fap);
+const store7c=JSON.parse(JSON.stringify(store7));store7c.games=store7c.games.filter(g=>g.id!=="g2");
+check("etapa7 diff detecta jogo apagado",LS.diffSignatures(sig7a,LS.signatures(store7c),"g1").deletedGames.join()==="g2");
+check("etapa7 quota aviso/critico antes falhar",LS.quotaState(85*1024*1024,100*1024*1024).level==="aviso"&&LS.quotaState(95*1024*1024,100*1024*1024).level==="critico"&&LS.quotaState(10*1024*1024,100*1024*1024).level==="ok");
+check("etapa7 fonte arranque entidades/emergencia/legado",
+ LS.chooseBootSource({hasEntities:true,storageVersion:2,idbRevision:5,emergencyRevision:6})==="entidades+emergencia"&&
+ LS.chooseBootSource({hasEntities:true,storageVersion:2,idbRevision:6,emergencyRevision:6})==="entidades"&&
+ LS.chooseBootSource({hasLegacy:true})==="legado-migrar");
+const meas7=LS.measureWrite(store7,"g1");
+check("etapa7 escrita incremental menor que integral",meas7.incrementalBytes<meas7.fullBytes&&meas7.ratio<1);
+const ent7=HandballContracts.projectEntities(store7);
+check("etapa7 FAP fora da meta pequena",ent7.meta.fap===undefined&&!!ent7.fap.escaloes&&
+ HandballContracts.reconstructStore(ent7,{}).fap.escaloes.senior.equipas.length===3);
+const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs",import.meta.url),"utf8");
+check("etapa7 save nao serializa store inteira localStorage",
+ !src02.includes('localStorage.setItem("muse_andebol_v2", JSON.stringify(ctx.store))')&&
+ src02.includes("emergencySnapshot")&&src02.includes("queuePersist")&&src02.includes("idbBoot"));
 console.log(`${n}/${n} testes core OK`);

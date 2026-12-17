@@ -86,8 +86,10 @@ function localBackupContent(){
     exportedAt:new Date().toISOString(),appVersion:APP_VERSION,store:ctx.store},null,2);
 }
 function snapshotBeforeRestore(){
-  try{ localStorage.setItem("muse_andebol_backup_antes_restauro",
-    JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store})); }catch(e){}
+  const payload=JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store});
+  if(typeof ctx.idbOpen==="function")ctx.idbOpen().then(db=>{
+    if(db)db.transaction("kv","readwrite").objectStore("kv").put(payload,"backup_antes_restauro");
+  }).catch(()=>{});
 }
 function restoreStore(newStore,label){
   if(!newStore || !Array.isArray(newStore.games))
@@ -110,7 +112,7 @@ function restoreStore(newStore,label){
   ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
   ctx.store.current=ctx.store.games.length?ctx.game.id:null;
   ctx.applyingRemote=true; save(); ctx.applyingRemote=false;
-  ctx.store.pendingDriveSync=true; localStorage.setItem("muse_andebol_v2",JSON.stringify(ctx.store));
+  ctx.store.pendingDriveSync=true; if(typeof ctx.writeEmergency==="function")ctx.writeEmergency();
   render(); renderDrive(); renderPreflight();
   alert("Restauro concluído: "+ctx.store.games.length+" jogo(s). Sincroniza com a Drive quando confirmares que está correcto.");
   return true;
