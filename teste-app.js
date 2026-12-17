@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.17.0 JS", d.body.textContent.includes("v8.17.0 (JS)"));
+  check("rodapé v8.18.0 JS", d.body.textContent.includes("v8.18.0 (JS)"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -147,7 +147,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.17.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.18.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -806,12 +806,20 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.17.0")&&idx.includes("app.css?v=v8.17.0")&&
+      idx.includes("main.mjs?v=v8.18.0")&&idx.includes("app.css?v=v8.18.0")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const cssRel=fs.readFileSync(APP_DIR+"css/app.css","utf8");
     check("relatorios premium print A4 cartoes nao partem",
       cssRel.includes("@page{size:A4")&&cssRel.includes(".relPlayerCard")&&
       cssRel.includes("break-inside:avoid")&&cssRel.includes("print-color-adjust:exact"));
+    check("etapa1 visual tokens claro escuro espacamento raios sombras",
+      cssRel.includes("--hm-primary:")&&cssRel.includes("--hm-space-4:16px")&&
+      cssRel.includes("--hm-radius-lg:18px")&&cssRel.includes("--hm-shadow-md:")&&
+      cssRel.includes("color-scheme:dark")&&cssRel.includes("--hm-surface:#14213a"));
+    check("etapa1 visual botoes toque foco e sem scroll horizontal",
+      cssRel.includes("button{font-family:var(--hm-font);min-height:44px")&&
+      cssRel.includes("overflow-x:clip")&&cssRel.includes("minmax(min(280px,100%),1fr)")&&
+      cssRel.includes("prefers-reduced-motion:reduce"));
     check("subfiltros shell imediato e fallback cache mista",
       ui.includes("fallbackOptions([], \"bloco\")")&&ui.includes("optionsFor(reading.temporal"));
     const w3alerts=globalThis.__w3alerts||[];

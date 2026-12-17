@@ -306,3 +306,196 @@
   .relHubCard{border:1px solid var(--border);border-radius:16px;padding:14px;margin:10px 0;background:var(--bg)}
   .relHubCard h3{margin:0 0 4px;font-size:19px}.relHubGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
   .relHubGrid .relHubCard{margin:0}
+
+  /* ============================================================
+     Etapa 1 visual v8.18.0 — sistema visual unico.
+     So apresentacao: tokens de cor, espacamento, raios, sombras,
+     tipografia e estados. Nao altera ordem, logica, dados ou sync.
+     Tamanhos de toque ao vivo preservados ou aumentados.
+     ============================================================ */
+  :root{
+    color-scheme:light;
+    --hm-bg:#eef2f7;--hm-surface:#ffffff;--hm-surface-2:#f6f8fc;
+    --hm-surface-3:#e8eef7;--hm-text:#14213d;--hm-muted:#5b6b82;
+    --hm-border:#d5deea;--hm-border-strong:#b9c7da;
+    --hm-primary:#1d4ed8;--hm-primary-strong:#1e40af;--hm-primary-soft:#dbeafe;
+    --hm-away:#b91c1c;--hm-away-strong:#991b1b;--hm-away-soft:#fee2e2;
+    --hm-accent:#d97706;--hm-accent-soft:#fef3c7;--hm-on-accent:#451a03;
+    --hm-ok:#15803d;--hm-ok-strong:#166534;--hm-ok-soft:#dcfce7;
+    --hm-warn-bg:#fef3c7;--hm-warn-text:#92400e;
+    --hm-danger-bg:#fee2e2;--hm-danger-text:#991b1b;
+    --hm-info-bg:#dbeafe;--hm-info-text:#1e40af;
+    --hm-focus:#f59e0b;--hm-on-primary:#ffffff;--hm-on-away:#ffffff;--hm-on-ok:#ffffff;
+    --hm-shadow-sm:0 1px 2px rgba(15,23,42,.06),0 1px 3px rgba(15,23,42,.08);
+    --hm-shadow-md:0 8px 24px rgba(15,23,42,.12);
+    --hm-shadow-lg:0 18px 50px rgba(15,23,42,.18);
+    --hm-space-1:4px;--hm-space-2:8px;--hm-space-3:12px;--hm-space-4:16px;
+    --hm-space-5:20px;--hm-space-6:24px;
+    --hm-radius-sm:10px;--hm-radius-md:14px;--hm-radius-lg:18px;--hm-radius-xl:22px;
+    --hm-radius-pill:999px;
+    --hm-font:system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
+    --hm-text-xs:12px;--hm-text-sm:13px;--hm-text-md:15px;--hm-text-lg:17px;
+    --hm-text-xl:20px;--hm-text-2xl:24px;
+    /* Compatibilidade com nomes historicos usados em todo o CSS/HTML. */
+    --bg:var(--hm-bg);--card:var(--hm-surface);--text:var(--hm-text);
+    --muted:var(--hm-muted);--border:var(--hm-border);--lus:var(--hm-primary);
+    --adv:var(--hm-away);--accent:var(--hm-focus);--ok:var(--hm-ok);
+  }
+  @media (prefers-color-scheme:dark){
+    :root{
+      color-scheme:dark;
+      --hm-bg:#0b1220;--hm-surface:#14213a;--hm-surface-2:#182845;
+      --hm-surface-3:#20345a;--hm-text:#eef2f9;--hm-muted:#a9b9d1;
+      --hm-border:#2b3d61;--hm-border-strong:#405a86;
+      --hm-primary:#2563eb;--hm-primary-strong:#1d4ed8;--hm-primary-soft:#1e3a8a;
+      --hm-away:#dc2626;--hm-away-strong:#b91c1c;--hm-away-soft:#450a0a;
+      --hm-accent:#f59e0b;--hm-accent-soft:#451a03;--hm-on-accent:#fde68a;
+      --hm-ok:#16a34a;--hm-ok-strong:#15803d;--hm-ok-soft:#052e16;
+      --hm-warn-bg:#451a03;--hm-warn-text:#fcd34d;
+      --hm-danger-bg:#450a0a;--hm-danger-text:#fca5a5;
+      --hm-info-bg:#1e3a8a;--hm-info-text:#bfdbfe;
+      --hm-focus:#fbbf24;
+      --hm-shadow-sm:0 1px 2px rgba(0,0,0,.28),0 1px 3px rgba(0,0,0,.32);
+      --hm-shadow-md:0 10px 28px rgba(0,0,0,.34);
+      --hm-shadow-lg:0 20px 54px rgba(0,0,0,.44);
+    }
+  }
+  html{max-width:100%;overflow-x:clip;-webkit-text-size-adjust:100%}
+  body{max-width:100%;overflow-x:clip;font-family:var(--hm-font);
+    font-size:var(--hm-text-md);line-height:1.45;background:var(--hm-bg);color:var(--hm-text)}
+  img,svg,video,canvas{max-width:100%}
+  h1,h2,h3,h4{line-height:1.18;letter-spacing:-.01em}
+  p{line-height:1.5}
+  .hint{color:var(--hm-muted);font-size:var(--hm-text-sm);line-height:1.45}
+
+  /* Superficies e ritmo */
+  header{background:var(--hm-surface);border-bottom-color:var(--hm-border);
+    box-shadow:var(--hm-shadow-sm);padding:var(--hm-space-3) var(--hm-space-4)}
+  main,.tabPanel{gap:var(--hm-space-3);padding:var(--hm-space-3)}
+  .col{gap:var(--hm-space-3);min-width:0}
+  .card,.dashCard,.gameCard,.relHubCard,.possMetric,.possTeam,.possCoverage,
+  .relPlayerCard,.relTeamCard,.relGameCard,.relFocusCard{
+    background:var(--hm-surface);border-color:var(--hm-border);
+    border-radius:var(--hm-radius-lg);box-shadow:var(--hm-shadow-sm);min-width:0}
+  .card{padding:var(--hm-space-4)}
+  .card h2{color:var(--hm-muted);font-size:var(--hm-text-sm);font-weight:850;
+    letter-spacing:.07em;margin-bottom:var(--hm-space-3)}
+  .row{gap:var(--hm-space-2);min-width:0}
+  .filters{gap:var(--hm-space-2);grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+  .teamCards{grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr))}
+  .dashGrid{grid-template-columns:repeat(auto-fit,minmax(min(180px,100%),1fr))}
+  .maisGrid{grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
+  .kpiGrid{grid-template-columns:repeat(auto-fit,minmax(min(110px,100%),1fr))}
+  .tableWrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+  table{font-size:var(--hm-text-md)}
+  th,td{border-bottom-color:var(--hm-border);padding:9px 7px}
+  th{color:var(--hm-muted);font-size:var(--hm-text-xs);letter-spacing:.04em;text-transform:uppercase}
+
+  /* Botoes: uma linguagem, estados claros, toque minimo 44px. */
+  button{font-family:var(--hm-font);min-height:44px;border:1px solid var(--hm-border);
+    border-radius:var(--hm-radius-md);background:var(--hm-surface);color:var(--hm-text);
+    box-shadow:var(--hm-shadow-sm);font-weight:700;line-height:1.2;
+    transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .08s ease}
+  button:hover{border-color:var(--hm-border-strong)}
+  button:active{transform:scale(.985);box-shadow:none}
+  button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;transform:none}
+  button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,
+  summary:focus-visible,a:focus-visible{outline:3px solid var(--hm-focus);outline-offset:2px}
+  .primary{background:var(--hm-primary);border-color:var(--hm-primary);
+    color:var(--hm-on-primary);font-weight:850}
+  .primary:hover{background:var(--hm-primary-strong);border-color:var(--hm-primary-strong)}
+  .del{color:var(--hm-away);border-radius:var(--hm-radius-sm)}
+  .chip,.possChip,.relMetricChips span{border-radius:var(--hm-radius-pill)}
+  .chip{background:var(--hm-surface-3);color:var(--hm-text);font-size:var(--hm-text-sm);
+    padding:6px 11px}
+  .temporalChip{border-radius:var(--hm-radius-pill)}
+  .temporalChip.primary small{color:var(--hm-primary-soft)}
+
+  /* Navegacao */
+  #tabNav{background:var(--hm-surface);border-top-color:var(--hm-border);
+    box-shadow:0 -8px 24px rgba(15,23,42,.14);gap:var(--hm-space-1)}
+  .tabBtn{border-radius:var(--hm-radius-md);box-shadow:none;font-weight:850}
+  .tabBtn.sel{background:var(--hm-primary);border-color:var(--hm-primary);color:var(--hm-on-primary)}
+  .innerTabs{gap:var(--hm-space-1)}
+  .innerTabs button{border-radius:var(--hm-radius-md)}
+  .maisBtn{border-radius:var(--hm-radius-lg);background:var(--hm-surface)}
+  .maisBtn.primary{background:var(--hm-primary);color:var(--hm-on-primary)}
+  .maisBtn.primary small{color:var(--hm-primary-soft)}
+
+  /* Formularios */
+  textarea,input,select{font-family:var(--hm-font);min-height:44px;
+    border-color:var(--hm-border);border-radius:var(--hm-radius-md);
+    background:var(--hm-surface);color:var(--hm-text);padding:11px 12px;min-width:0}
+  textarea{line-height:1.45}
+  input::placeholder,textarea::placeholder{color:var(--hm-muted);opacity:.82}
+  details summary{min-height:44px;display:flex;align-items:center;border-radius:var(--hm-radius-sm)}
+
+  /* Ao vivo: mesma ordem e alvos; apenas linguagem visual. */
+  .score{font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+  #clock{font-variant-numeric:tabular-nums}
+  .teamBtn{border-radius:var(--hm-radius-lg)}
+  .teamBtn.sel-lus{background:var(--hm-primary);border-color:var(--hm-primary);color:var(--hm-on-primary)}
+  .teamBtn.sel-adv{background:var(--hm-away);border-color:var(--hm-away);color:var(--hm-on-away)}
+  .player,.rosterCard{border-radius:var(--hm-radius-md);background:var(--hm-surface)}
+  .player.sel,.res.sel{outline:3px solid var(--hm-focus);outline-offset:1px}
+  .res{border-radius:var(--hm-radius-lg)}
+  .res.golo{background:var(--hm-ok);border-color:var(--hm-ok);color:var(--hm-on-ok)}
+  .res.perda{border-color:var(--hm-away)}
+  .sit.sel{background:var(--hm-accent);border-color:var(--hm-accent);color:var(--hm-on-accent)}
+  #lastEvent{background:var(--hm-ok);color:var(--hm-on-ok);border-radius:var(--hm-radius-lg);
+    box-shadow:var(--hm-shadow-md)}
+  #lastEvent button{background:var(--hm-surface);color:var(--hm-text);border-color:transparent}
+  #liveLockBar{background:var(--hm-accent);color:var(--hm-on-accent)}
+  .timer.lus{background:var(--hm-primary);color:var(--hm-on-primary)}
+  .timer.adv{background:var(--hm-away);color:var(--hm-on-away)}
+  .timer.done{outline-color:var(--hm-focus)}
+
+  /* Estados semanticos */
+  .warn{background:var(--hm-warn-bg);color:var(--hm-warn-text);border-radius:var(--hm-radius-md)}
+  .alert{border-radius:var(--hm-radius-md)}
+  .alert.red{background:var(--hm-danger-bg);color:var(--hm-danger-text)}
+  .alert.amber{background:var(--hm-warn-bg);color:var(--hm-warn-text)}
+  .alert.green{background:var(--hm-ok-soft);color:var(--hm-ok-strong)}
+  @media (prefers-color-scheme:dark){.alert.green{color:#86efac}}
+
+  /* Barras, KPI e perfis */
+  .bar .track,.vsTrack,.possCoverageTrack{background:var(--hm-surface-3)}
+  .bar .fillL,.vsL,.blockBarL,.possBarL{background:var(--hm-primary)}
+  .bar .fillA,.vsA,.blockBarA,.possBarA{background:var(--hm-away)}
+  .vsL,.vsA{color:#fff}
+  .kpi,.relKpi{border-radius:var(--hm-radius-lg);box-shadow:var(--hm-shadow-sm)}
+  .perfilOverlay{background:rgba(8,15,30,.62)}
+  .perfilCard{background:var(--hm-surface);color:var(--hm-text);
+    border-radius:var(--hm-radius-xl);box-shadow:var(--hm-shadow-lg)}
+  .perfilFoto,.perfilLogo{border-radius:var(--hm-radius-lg)}
+  .foto,.fotoMini{background:var(--hm-surface-3)}
+  .fotoMini,.dashCard h3 img{border-radius:var(--hm-radius-sm)}
+  .gameCard{cursor:pointer}
+  .gameCard:hover,.rosterCard:hover{border-color:var(--hm-border-strong);box-shadow:var(--hm-shadow-md)}
+  footer{color:var(--hm-muted);font-size:var(--hm-text-sm);padding:var(--hm-space-4)}
+
+  /* Relatorios herdam os mesmos raios/sombras; hero mantem contraste. */
+  .relVisual{border-color:var(--hm-border);border-radius:var(--hm-radius-xl);
+    box-shadow:var(--hm-shadow-lg)}
+  .relHero,.relHubHero{border-radius:var(--hm-radius-lg);box-shadow:var(--hm-shadow-md)}
+  .relSectionFap,.relFocusCard,.relEmpty,.relHubCard{background:var(--hm-surface-2)}
+  .relMiniKpis div,.possKpis div,.relMetricChips span{background:var(--hm-surface-2)}
+  .relAvatar{background:var(--hm-primary-soft);color:var(--hm-primary-strong)}
+  .relNumber{background:var(--hm-primary);border-color:var(--hm-surface)}
+
+  @media (max-width:640px){
+    main,.tabPanel{padding:var(--hm-space-2);gap:var(--hm-space-2)}
+    .card{padding:var(--hm-space-3);border-radius:var(--hm-radius-lg)}
+    header{padding:var(--hm-space-2) var(--hm-space-3)}
+    .score{font-size:27px}#clock{font-size:23px}
+    .tabBtn{font-size:13px;padding-inline:1px}
+    .innerTabs button{font-size:12px;padding-inline:1px}
+  }
+  @media (prefers-reduced-motion:reduce){
+    *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
+    button:active{transform:none}
+  }
+  @media print{
+    :root{--hm-bg:#fff;--hm-surface:#fff;--hm-text:#14213d;--hm-muted:#475569;--hm-border:#cbd5e1}
+    .card,.relVisual{box-shadow:none}
+  }

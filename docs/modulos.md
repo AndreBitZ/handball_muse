@@ -182,3 +182,14 @@ posição por equipa+número+nome únicos no mesmo escalão.
   posição genérica sem lado fica sugestão e não inventa lado.
 - Impressão/PDF A4 com cores preservadas e cartões sem partir entre
   páginas. Dados obtidos e Dados FAP continuam separados.
+
+### v8.18.0 — Etapa 1 visual: sistema único
+
+- Tokens únicos de cor, superfície, texto, estados, espaçamento, raios,
+  sombras e tipografia, com claro/escuro coerentes em iPad e telemóvel.
+- Botões, cartões, navegação, formulários, chips, tabelas, alertas,
+  perfis, posses e relatórios usam a mesma linguagem; foco visível,
+  toque mínimo de 44px e protecção contra scroll horizontal.
+- Só apresentação: sem alterar lógica, dados, sincronização nem a ordem
+  ou os alvos dos botões de registo ao vivo. Etapa 2 aguarda confirmação
+  no aparelho de André.
