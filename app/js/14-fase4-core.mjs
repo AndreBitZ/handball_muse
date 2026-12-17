@@ -147,8 +147,8 @@ export function createAggregateCache(storage, maxEntries) {
 // Mapas temporais: dimensao bloco|parte|sistema|situacao|tipo. Cada grupo
 // traz as duas equipas e o n (remates) visivel; zona sem remates = 0/0.
 const DIMENSIONS = {
-  bloco: e => { const b = Math.min(11, Math.floor((e.t || 0) / 300)); return [String(b), (b * 5) + "-" + (b * 5 + 5) + "'"]; },
-  parte: e => [String(e.parte || 1), (e.parte || 1) + ".ª parte"],
+  bloco: e => { if(e.t==null)return null; const b = Math.min(11, Math.floor((e.t || 0) / 300)); return [String(b), (b * 5) + "-" + (b * 5 + 5) + "'"]; },
+  parte: e => e.parte==null?null:[String(e.parte), e.parte + ".ª parte"],
   sistema: e => e.sistemaDefensivo ? [e.sistemaDefensivo, "Contra " + e.sistemaDefensivo] : null,
   situacao: e => e.situacao ? [e.situacao, e.situacao] : null,
   tipo: e => e.tipo ? [(e.tipo.startsWith("CA")?"CA":e.tipo), (e.tipo.startsWith("CA")?"CA (1ª/2ª/3ª)":e.tipo)] : null
@@ -181,7 +181,8 @@ export function temporalMaps(g, dimension) {
 // Replay por eventos: um frame por evento, marcador e xG acumulado das
 // duas equipas, momentum = diferenca de golos/xG ate esse evento.
 export function replayFrames(g) {
-  const evs = [...((g && g.events) || [])].sort((a, b) => (a.parte || 1) - (b.parte || 1) || (a.t || 0) - (b.t || 0));
+  const evs = [...((g && g.events) || [])].sort((a, b) =>
+    ((a.t==null)-(b.t==null)) || (a.parte || 1) - (b.parte || 1) || (a.t || 0) - (b.t || 0));
   let a = 0, b = 0, xa = 0, xb = 0;
   return evs.map((e, i) => {
     if (e.resultado === "Golo") { if (e.equipa === "MinhaEquipa") a++; else b++; }
@@ -197,7 +198,8 @@ export function replayFrames(g) {
 // Playlists de clips pos-jogo por tema, das duas equipas. Devolve indices
 // dos eventos ordenados; o link de video constroi-se na UI com o offset.
 export function playlists(g) {
-  const evs = [...((g && g.events) || [])].sort((x, y) => (x.parte || 1) - (y.parte || 1) || (x.t || 0) - (y.t || 0));
+  const evs = [...((g && g.events) || [])].filter(e=>e.t!=null)
+    .sort((x, y) => (x.parte || 1) - (y.parte || 1) || (x.t || 0) - (y.t || 0));
   const themes = [
     ["golos-pivot-sofridos", "Golos de pivot sofridos", e => e.equipa === "Adversário" && e.resultado === "Golo" && e.tipo === "Pivot"],
     ["golos-pivot-marcados", "Golos de pivot marcados", e => e.equipa === "MinhaEquipa" && e.resultado === "Golo" && e.tipo === "Pivot"],

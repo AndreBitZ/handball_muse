@@ -23,6 +23,7 @@ function inlineModules() {
     "const HandballFase5=(()=>{\n"+strip(read("15-fase5-core.mjs"))+"\nreturn HandballFase5;})();",
     "const HandballFase4=(()=>{\n"+strip(read("14-fase4-core.mjs"))+"\nreturn HandballFase4;})(); const ZONE_LABELS=HandballFase4.ZONE_LABELS;",
     "const HandballDecision=(()=>{\n"+strip(read("16-etapa8-decisao.mjs"))+"\nreturn HandballDecision;})();",
+    "const HandballPriority=(()=>{\n"+strip(read("17-pacote-prioritario.mjs"))+"\nreturn HandballPriority;})();",
     "const HandballLocalStorage=(()=>{\n"+strip(read("02b-armazenamento-local.mjs"))+"\nreturn HandballLocalStorage;})();",
     wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),
     wrap("04-jogos-equipas-perfis.mjs"), wrap("05-relatorios-fap.mjs"),
@@ -30,7 +31,7 @@ function inlineModules() {
     wrap("07-export-drive-config.mjs"), wrap("08-tabs-consulta.mjs"),
     wrap("08b-consulta-abas.mjs"), wrap("09-drive.mjs"),
     wrap("09b-drive-merge-sync.mjs"), wrap("11-etapa3-treino.mjs"),
-    wrap("11b-etapa3-voz.mjs"), wrap("14c-fase4-ui.mjs"), wrap("15b-fase5-ui.mjs"), wrap("10-main-boot.mjs"),
+    wrap("11b-etapa3-voz.mjs"), wrap("17b-pacote-ui.mjs"), wrap("14c-fase4-ui.mjs"), wrap("15b-fase5-ui.mjs"), wrap("10-main-boot.mjs"),
     strip(read("main.mjs"))
   ];
   return parts.map(c => "<script>" + c + "</" + "script>").join("\n");

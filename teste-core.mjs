@@ -12,7 +12,7 @@ import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.11.0",APP_VERSION==="v8.11.0");
+check("APP_VERSION v8.12.0",APP_VERSION==="v8.12.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -441,4 +441,61 @@ const srcIndex8=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf
 check("etapa8 UI alvos posses ao vivo e editar terminado",
  srcIndex8.includes('id="targets"')&&src06b.includes("Posses e eficiência ao vivo")&&
  src06b.includes("saveTargets")&&src04b.includes("data-finished-edit")&&src06b.includes("opts.game"));
+console.log(`${n}/${n} testes core OK`);
+
+// ---- Pacote prioritario: reconciliacao, foco, tiles, defesa, video ----
+import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs";
+const HP=HandballPriority;
+check("pacote tiles normaliza defaults e ordem",HP.normalizeDashboardTiles(["forma","x","base","forma"]).join()==="forma,base"&&HP.normalizeDashboardTiles([]).length===4);
+const gRec={id:"gr",teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-12",jornada:"J07",fpaGameId:999,
+ events:[
+  {id:"e1",t:60,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Golo",tipo:"Ponta",zona:"Esq"},
+  {id:"e2",t:120,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Golo",tipo:"7m"},
+  {id:"e3",t:180,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"222",resultado:"Golo",tipo:"Pivot",zona:"Centro"},
+  {id:"e4",t:240,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"222",resultado:"Exclusão 2'"},
+  {id:"e5",t:300,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"222",resultado:"Exclusão 2'"}]};
+const fapRec={escaloes:{senior:{jogos:[{id:999,jogoNum:77,jornada:"J07",data:"2026-12-12",casa:"Equipa B",fora:"Equipa A",golosCasa:1,golosFora:3,
+ boletim:{casa:[{numero:10,cipa:"222",nome:"Jogadora Tres",nomeCurto:"Jogadora Tres",golos:1,exclusoes:1,desqualificacao:""}],
+ fora:[{numero:11,cipa:"111",nome:"Jogadora Um",nomeCurto:"Jogadora Um",golos:3,exclusoes:0,desqualificacao:""}]}}]},
+ sub18:{jogos:[]}}};
+const rec=HP.reconcileGame(gRec,fapRec);
+check("pacote reconciliacao orientacao fora e diferencas jogadora",
+ rec.matched&&rec.orientation==="fora"&&rec.teams[0].diff.golos===1&&rec.teams[1].diff.exclusoes===-1&&rec.pending===2);
+check("pacote reconciliacao 7m/tempos indisponiveis sem inventar",
+ rec.differences.some(d=>d.kind==="sete-unavailable")&&rec.differences.some(d=>d.kind==="times-unavailable"));
+const addProp=rec.proposals.find(p=>p.kind==="add");
+const decAdd=HP.applyReconciliation(gRec,addProp,{at:"2026-12-17T15:00:00Z"});
+check("pacote correccao adiciona sem tempo inventado e audita original",
+ gRec.events.length===6&&gRec.events.at(-1).t===null&&gRec.events.at(-1).origem==="reconciliacao-fap"&&gRec.reconciliacao.original.score.join()==="2,1");
+check("pacote desfazer correccao remove so adicionado",HP.undoReconciliation(gRec,decAdd.id)&&gRec.events.length===5);
+const rec2=HP.reconcileGame(gRec,fapRec);
+const excessProp=rec2.proposals.find(p=>p.kind==="excess");
+const decEx=HP.applyReconciliation(gRec,excessProp,{eventIds:["e5"]});
+check("pacote excesso anula preservando original",
+ gRec.events.find(e=>e.id==="e5").resultadoOriginalReconciliacao==="Exclusão 2'"&&
+ gRec.events.find(e=>e.id==="e5").resultado.includes("anulado"));
+check("pacote desfazer excesso restaura original",HP.undoReconciliation(gRec,decEx.id)&&gRec.events.find(e=>e.id==="e5").resultado==="Exclusão 2'");
+check("pacote reconciliacao nao mistura escalao",!HP.reconcileGame({...gRec,escalao:"Sub18 Feminino"},fapRec).matched);
+const foc=HP.focusSummary(gRec,{equipa:"MinhaEquipa",numero:11,cipa:"111"});
+check("pacote foco resumo uma jogadora",foc.goals===2&&foc.shots===2&&foc.xg>1);
+const gDef={teamName:"Equipa A",oppName:"Equipa B",events:[{id:"d1",avaliacoesDefensivas:[
+ {equipa:"MinhaEquipa",numero:5,nome:"Defensora Um",ajuda:2,recuo:1,duelo:0,bloco:2},
+ {equipa:"MinhaEquipa",numero:5,nome:"Defensora Um",ajuda:0,recuo:1,duelo:-1,bloco:0}]}]};
+check("pacote avaliacao defensiva medias e limites",HP.defensiveSummary(gDef)[0].ajuda===1&&HP.normalizeDefensiveReview({ajuda:9,nota:"boa ajuda"}).ajuda===2);
+check("pacote offset video por parte sem deriva intervalo",
+ HP.videoSecond({videoOffsets:{1:600,2:4200}},{parte:1,t:60},5)===655&&
+ HP.videoSecond({videoOffsets:{1:600,2:4200}},{parte:2,t:1860},5)===4255&&
+ HP.videoSecond({videoOffsetSeconds:600},{parte:2,t:1860},0)===660);
+check("pacote playlist avanca e termina",HP.playlistAdvance([1,2],0).index===1&&HP.playlistAdvance([1,2],1).done);
+const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs",import.meta.url),"utf8");
+const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs",import.meta.url),"utf8");
+check("pacote UI foco tiles reconciliacao defesa playlist continua",
+ src17.includes("Modo uma jogadora")&&src17.includes("Escolher e ordenar tiles")&&
+ src17.includes("Reconciliacao oficial")&&src17.includes("Avaliacao defensiva")&&
+ src07v.includes("Ver playlist continua MP4")&&src07v.includes("Inicio 2.ª parte"));
+console.log(`${n}/${n} testes core OK`);
+check("pacote correccao sem tempo fora bloco/clips/posses",
+ HandballFase4.temporalMaps({events:[{t:null,parte:null,equipa:"MinhaEquipa",resultado:"Golo"}]},"bloco").length===0&&
+ HandballFase4.playlists({events:[{t:null,equipa:"MinhaEquipa",resultado:"Golo"}]}).length===0&&
+ HP.videoSecond({videoOffsets:{1:10,2:20}},{t:null,parte:null})===null);
 console.log(`${n}/${n} testes core OK`);

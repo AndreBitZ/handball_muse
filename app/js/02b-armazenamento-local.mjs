@@ -3,7 +3,7 @@
 // definicoes/emergencia (jogo activo). Sem dependencias nem dados embebidos.
 const SETTINGS_KEYS=["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas",
   "photosSenior","photosYouth","minhaEquipa","pendingDriveSync","deviceId","equipas","plays",
-  "fastModeDefault","goalZoneEnabled","playEnabled","voiceEnabled","prefsUpdatedAt","uiTab",
+  "fastModeDefault","goalZoneEnabled","playEnabled","voiceEnabled","prefsUpdatedAt","uiTab","dashboardTiles",
   "localRevision","storageVersion","appVersion","schemaVersion"];
 function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
 function hashText(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}
@@ -35,7 +35,7 @@ function gameFingerprint(g){
     g.gr||"",g.grAdv||"",g.courtFlip?1:0,g.defLus||"",g.defAdv||"",
     JSON.stringify(g.rosters||{}).length,JSON.stringify(g.minutesByCipa||{}).length,
     JSON.stringify(g.onCourt||[]),g.videoUrl||"",g.videoOffsetSeconds||0,
-    g.trackingRef?JSON.stringify(g.trackingRef):""].join("|");
+    g.trackingRef?JSON.stringify(g.trackingRef):"",JSON.stringify(g.videoOffsets||{}),JSON.stringify(g.focusPlayer||null),JSON.stringify(g.reconciliacao||{}).length,JSON.stringify(g.targets||{})].join("|");
 }
 function signatures(store){
   const games={}; (store&&store.games||[]).forEach(g=>{games[g.id]=gameFingerprint(g);});

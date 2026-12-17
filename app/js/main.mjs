@@ -8,6 +8,7 @@ import { HandballCourt } from "./01b-campo-oficial.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 import { HandballFragments } from "./13-fragmentos-drive.mjs";
 import { HandballDecision } from "./16-etapa8-decisao.mjs";
+import { HandballPriority } from "./17-pacote-prioritario.mjs";
 import "./02-store-migracao.mjs";
 import "./03-live-core.mjs";
 import "./04-jogos-equipas-perfis.mjs";
@@ -19,6 +20,7 @@ import "./08b-consulta-abas.mjs";
 import "./09-drive.mjs";
 import "./09b-drive-merge-sync.mjs";
 import "./11b-etapa3-voz.mjs";
+import "./17b-pacote-ui.mjs";
 import "./10-main-boot.mjs";
 
 export const EAGER_MODULES = Object.freeze([
@@ -27,7 +29,7 @@ export const EAGER_MODULES = Object.freeze([
   "06-live-render.mjs","06b-live-leitura.mjs","07-export-drive-config.mjs",
   "08-tabs-consulta.mjs","08b-consulta-abas.mjs","09-drive.mjs",
   "09b-drive-merge-sync.mjs","11b-etapa3-voz.mjs","10-main-boot.mjs",
-  "13-fragmentos-drive.mjs","16-etapa8-decisao.mjs"
+  "13-fragmentos-drive.mjs","16-etapa8-decisao.mjs","17-pacote-prioritario.mjs","17b-pacote-ui.mjs"
 ]);
 export const LAZY_MODULE_FILES = Object.freeze({
   relatorios: "05-relatorios-fap.mjs",
@@ -47,6 +49,8 @@ ctx.possessionText = HandballPossessions.text;
 ctx.possessionHtml = HandballPossessions.html;
 ctx.HandballCourt = HandballCourt;
 ctx.HandballDecision = HandballDecision;
+ctx.HandballPriority = HandballPriority;
+ctx.modules["17-pacote-prioritario.mjs"]=Object.freeze(["HandballPriority"]);
 ctx.APP_VERSION = APP_VERSION;
 
 // Etapa 6: sem handlers inline nem ponte global. HTML gerado usa

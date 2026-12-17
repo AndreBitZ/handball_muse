@@ -94,7 +94,8 @@ function playlistsHtml(g, lists) {
     <p class="hint">${hasLocalVideo(g) ? "MP4 local seleccionado: cada clip salta no leitor da aba Eventos, 5 segundos antes do evento. O ficheiro nunca vai para a Drive."
       : g.videoUrl ? "Cada clip abre o vídeo ligado (YouTube) 5 segundos antes do evento. Toca nos clips pela ordem para ver a playlist."
       : "Guarda o link YouTube ou selecciona o MP4 local na aba Eventos para abrir os clips; as listas já estão contadas."}</p>
-    ${lists.map(p => `<details style="margin:6px 0"><summary style="font-weight:800;padding:10px 0">${escHtml(p.label)} · ${p.events.length} clip(s)</summary>
+    ${lists.map((p,pi) => `<details style="margin:6px 0"><summary style="font-weight:800;padding:10px 0">${escHtml(p.label)} · ${p.events.length} clip(s)</summary>
+      ${hasLocalVideo(g)&&p.events.length?`<p class="row"><button class="primary" data-fase4-playlist="${pi}" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>`:""}
       ${p.events.map(e => { const url = videoUrlAt(g, e, 5);
         return `<div class="gameRow"><span>${e.parte}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · ${e.numero} ${escHtml(e.jogadora)} · <b>${escHtml(e.resultado)}</b>${e.tipo ? " · " + escHtml(e.tipo + (e.zona ? " " + e.zona : "")) : ""}</span>
         <span>${hasLocalVideo(g) ? `<button data-fase4-local-clip="${videoSecond(g, e, 5)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`
@@ -109,7 +110,7 @@ export function fase4MapasHtml() {
 export async function bindFase4(g) {
   const box = $("fase4Box"); if (!box) return;
   const { reading, via } = await gameReading(g);
-  if (!$("fase4Box")) return; // pagina fechada entretanto
+  if (!$("fase4Box") || !document.contains(box)) return; // pagina fechada entretanto
   const dims = [["bloco", "Bloco 5 min"], ["parte", "Parte"], ["sistema", "Sistema defensivo"],
     ["situacao", "Situação numérica"], ["tipo", "Tipo"]];
   box.innerHTML = `<p class="hint">Cálculo ${via === "worker" ? "em worker (fora da thread principal)" : "diferido (worker indisponível neste aparelho)"} · hash ${escHtml(reading.hash)}</p>
@@ -124,12 +125,17 @@ export async function bindFase4(g) {
     pl.querySelectorAll("[data-fase4-local-clip]").forEach(b => b.onclick = () => {
       const tab = document.querySelector('[data-game-tab="eventos"]'); if (tab) tab.click();
       try { callModule("seekLocalVideo", g, Number(b.dataset.fase4LocalClip)); } catch(e) {}
+    });
+    pl.querySelectorAll("[data-fase4-playlist]").forEach(b => b.onclick = () => {
+      const list = reading.playlists[Number(b.dataset.fase4Playlist)]; if (!list) return;
+      const tab = document.querySelector('[data-game-tab="eventos"]'); if (tab) tab.click();
+      try { callModule("playLocalPlaylist", g, list.events, { label: list.label }); } catch(e) {}
     }); }
   // Replay: play/pausa, salto por slider/botoes, velocidade.
   const frames = reading.replay; if (!frames.length) return;
   let idx = 0, timer = null;
-  const draw = () => { $("replayFrame").innerHTML = frameHtml(g, frames[idx], frames.length);
-    $("replayRange").value = idx; };
+  const draw = () => { const rf=$("replayFrame"),rr=$("replayRange"); if(!rf||!rr)return;
+    rf.innerHTML = frameHtml(g, frames[idx], frames.length); rr.value = idx; };
   const stop = () => { if (timer) clearInterval(timer); timer = null;
     const b = $("replayPlay"); if (b) b.textContent = "▶ Play"; };
   draw();

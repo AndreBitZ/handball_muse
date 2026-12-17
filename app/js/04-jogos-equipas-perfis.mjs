@@ -29,6 +29,10 @@ const validateGame = (...args) => callModule("validateGame", ...args);
 const deleteAthleteWithTombstone = (...args) => callModule("deleteAthleteWithTombstone", ...args);
 const videoLinkHtml = (...args) => callModule("videoLinkHtml", ...args);
 const videoSectionHtml = (...args) => callModule("videoSectionHtml", ...args);
+const reconciliationHtml = (...args) => callModule("reconciliationHtml", ...args);
+const bindReconciliation = (...args) => callModule("bindReconciliation", ...args);
+const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
+const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function renderGames(){
@@ -311,8 +315,8 @@ function abrirJogo(id,backCipa){
       <button data-player-tab="${escHtml(g.oppName)}" style="flex:1;padding:12px">${escHtml(g.oppName)}</button>
     </div>
     <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>${players}</table></div></section>
-    <section data-game-section="eventos" hidden>${videoSectionHtml(g)}<h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}</section>
-    <section data-game-section="fap" hidden>${fapHistoricoHtml(g.teamName,g.escalao)}${fapHistoricoHtml(g.oppName,g.escalao)}</section>
+    <section data-game-section="eventos" hidden>${videoSectionHtml(g)}${defensiveReviewHtml(g)}<h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}</section>
+    <section data-game-section="fap" hidden>${reconciliationHtml(g)}${fapHistoricoHtml(g.teamName,g.escalao)}${fapHistoricoHtml(g.oppName,g.escalao)}</section>
   </div>`;
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
   const grb=$("gameReportBtn"); if(grb)grb.onclick=()=>abrirRelatorios(g.id,g.oppName,g.escalao);
@@ -322,6 +326,8 @@ function abrirJogo(id,backCipa){
     callModule("openEventEditor",+btn.dataset.finishedEdit,{game:g,container:sec,
       onDone:()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();}});});
   bindVideoSection(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();});
+  bindDefensiveReview(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();});
+  bindReconciliation(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="fap"]');if(b)b.click();});
   document.querySelectorAll("[data-game-tab]").forEach(btn=>btn.onclick=()=>{
     document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("primary",b===btn));
     document.querySelectorAll("[data-game-section]").forEach(sec=>sec.hidden=sec.dataset.gameSection!==btn.dataset.gameTab);

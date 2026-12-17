@@ -2,6 +2,7 @@
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf } from "./01-utils-xg.mjs";
+import { HandballPriority } from "./17-pacote-prioritario.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -75,15 +76,66 @@ function seekLocalVideo(g, seconds){
   player.scrollIntoView({behavior:"smooth",block:"center"});
   return true;
 }
+let localPlaylist=null;
+function playlistStatusText(){
+  if(!localPlaylist)return "Playlist continua MP4 parada.";
+  const e=localPlaylist.queue[localPlaylist.index];
+  return "Playlist continua: "+(localPlaylist.label||"clips")+" · clip "+(localPlaylist.index+1)+"/"+
+    localPlaylist.queue.length+(e?" · "+fmtClock(e.t)+" "+(e.jogadora||"")+" "+e.resultado:"");
+}
+function updatePlaylistStatus(){const el=document.getElementById("localPlaylistStatus");if(el)el.textContent=playlistStatusText();}
+function stopLocalPlaylist(pause){
+  const player=document.getElementById("localVideoPlayer");
+  if(player&&pause)try{player.pause();}catch(e){}
+  localPlaylist=null;updatePlaylistStatus();
+}
+function playLocalPlaylist(g,events,opts){
+  opts=opts||{};
+  const queue=(events||[]).filter(e=>e&&Number.isFinite(Number(e.t)));
+  if(!hasLocalVideo(g)||!queue.length)return false;
+  localPlaylist={gameId:g.id,queue,index:0,label:opts.label||"clips",
+    preRoll:opts.preRoll==null?5:opts.preRoll,clipSeconds:opts.clipSeconds||12,endAt:null};
+  const player=document.getElementById("localVideoPlayer"); if(!player)return false;
+  const startClip=()=>{
+    if(!localPlaylist)return;
+    const e=localPlaylist.queue[localPlaylist.index];
+    const sec=videoSecond(g,e,localPlaylist.preRoll);
+    localPlaylist.endAt=sec+localPlaylist.clipSeconds;
+    seekLocalVideo(g,sec);updatePlaylistStatus();
+  };
+  player.ontimeupdate=()=>{
+    if(!localPlaylist||localPlaylist.gameId!==g.id)return;
+    if(localPlaylist.endAt!=null&&player.currentTime>=localPlaylist.endAt){
+      const next=HandballPriority.playlistAdvance(localPlaylist.queue,localPlaylist.index);
+      if(next.done){stopLocalPlaylist(true);const el=document.getElementById("localPlaylistStatus");
+        if(el)el.textContent="Playlist continua terminada.";return;}
+      localPlaylist.index=next.index;startClip();
+    }
+  };
+  player.onended=()=>{
+    if(!localPlaylist)return;
+    const next=HandballPriority.playlistAdvance(localPlaylist.queue,localPlaylist.index);
+    if(next.done){stopLocalPlaylist(false);return;}
+    localPlaylist.index=next.index;startClip();
+  };
+  startClip();return true;
+}
+function stepLocalPlaylist(g,delta){
+  if(!localPlaylist||localPlaylist.gameId!==g.id)return false;
+  const next=Math.max(0,Math.min(localPlaylist.queue.length-1,localPlaylist.index+delta));
+  localPlaylist.index=next;
+  const e=localPlaylist.queue[next],sec=videoSecond(g,e,localPlaylist.preRoll);
+  localPlaylist.endAt=sec+localPlaylist.clipSeconds;seekLocalVideo(g,sec);updatePlaylistStatus();return true;
+}
 function validVideoUrl(url){ return sanitizeVideoUrl(url); }
 function parseVideoOffset(v){
   const s=String(v??"").trim(); if(!s) return 0;
   if(/^\d+$/.test(s)) return +s;
-  const m=s.match(/^(?:(\d+):)?([0-5]?\d):([0-5]\d)$/);
+  const m=s.match(/^(?:(\d+):)?(\d+):([0-5]\d)$/);
   return m ? (+(m[1]||0))*3600+(+m[2])*60+(+m[3]) : null;
 }
 function videoSecond(g,e,preRoll){
-  return Math.max(0,Math.round((Number(g&&g.videoOffsetSeconds)||0)+(Number(e&&e.t)||0)-(preRoll||0)));
+  return HandballPriority.videoSecond(g,e,preRoll||0);
 }
 function videoUrlAt(g,e,preRoll){
   const raw=validVideoUrl(g&&g.videoUrl); if(!raw) return "";
@@ -103,7 +155,8 @@ function videoLinkHtml(g,e,label){
 }
 function clipEvents(g,f){
   f=f||{};
-  return [...(g.events||[])].sort((a,b)=>(a.parte||1)-(b.parte||1)||(a.t||0)-(b.t||0)).filter(e=>
+  return [...(g.events||[])].filter(e=>e.t!=null)
+    .sort((a,b)=>(a.parte||1)-(b.parte||1)||(a.t||0)-(b.t||0)).filter(e=>
     (!f.equipa||e.equipa===f.equipa)&&(!f.jogadora||(e.jogadora||"")===f.jogadora)&&
     (!f.resultado||e.resultado===f.resultado)&&(!f.tipo||(e.tipo||"")===f.tipo));
 }
@@ -114,9 +167,10 @@ function videoSectionHtml(g){
   const opt=(v,label)=>`<option value="${escHtml(v)}">${escHtml(label||v)}</option>`;
   return `<h3>Vídeo do jogo</h3>
   ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: sem partilha nova a partir da app. Privacidade do YouTube não verificada pela app; confirma que o vídeo não está público antes de guardar o link. MP4 local não sai deste aparelho.</p>':""}
-  <p class="hint"><b>O vídeo nunca fica na Drive.</b> Ou cola o link do YouTube (online), ou selecciona o MP4 directo neste aparelho/PC. Do MP4 guarda-se só o nome/tamanho como referência: sem upload, sem sincronização do ficheiro — noutro aparelho tens de seleccionar o ficheiro outra vez. Desfasamento = segundo do vídeo quando o relógio do jogo estava a 00:00 (ex.: 12:30 ou 750). Cada clip salta para 5 segundos antes do evento.</p>
-  <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="Link do vídeo do jogo" value="${escHtml(g.videoUrl||"")}" style="flex:2;font-size:16px;padding:10px">
-  <input id="videoOffsetInput" placeholder="Desfasamento mm:ss" value="${g.videoOffsetSeconds?fmtClock(g.videoOffsetSeconds):""}" style="flex:1;font-size:16px;padding:10px"></p>
+  <p class="hint"><b>O vídeo nunca fica na Drive.</b> Ou cola o link do YouTube (online), ou selecciona o MP4 directo neste aparelho/PC. Do MP4 guarda-se só o nome/tamanho como referência: sem upload, sem sincronização do ficheiro — noutro aparelho tens de seleccionar o ficheiro outra vez. Desfasamentos por parte: segundo do vídeo no inicio da 1.ª parte e segundo do vídeo no inicio da 2.ª parte, para o intervalo nao deslocar os clips. Cada clip salta para 5 segundos antes do evento.</p>
+  <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="Link do vídeo do jogo" value="${escHtml(g.videoUrl||"")}" style="flex:2;font-size:16px;padding:10px"></p>
+  <div class="row"><label style="flex:1">Inicio 1.ª parte no video<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${HandballPriority.videoOffsets(g)[1]?fmtClock(HandballPriority.videoOffsets(g)[1]):""}" style="width:100%;font-size:16px;padding:10px"></label>
+  <label style="flex:1">Inicio 2.ª parte no video<input id="videoOffset2Input" placeholder="mm:ss ou segundos" value="${HandballPriority.videoOffsets(g)[2]?fmtClock(HandballPriority.videoOffsets(g)[2]):""}" style="width:100%;font-size:16px;padding:10px"></label></div>
   <p class="row"><button id="videoSaveBtn" class="primary" style="flex:1;padding:12px">Guardar link do vídeo</button>
   ${g.videoUrl?`<a href="${escHtml(validVideoUrl(g.videoUrl))}" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;font-weight:900;padding:12px">▶ Abrir vídeo</a><button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>`:""}</p>
   <p class="row"><label style="flex:1;padding:12px;font-weight:800;text-align:center;border:1px solid var(--border);border-radius:10px">Seleccionar MP4 local (sem upload)<input id="videoLocalFile" type="file" accept="video/mp4,.mp4" hidden></label>
@@ -125,6 +179,10 @@ function videoSectionHtml(g){
     :(g.videoLocal?"Referência MP4 guardada: "+escHtml(g.videoLocal.name||"")+" — selecciona o ficheiro neste aparelho para ver clips. O ficheiro não viaja pela Drive."
     :"Sem MP4 local seleccionado.")}</p>
   <video id="localVideoPlayer" controls playsinline preload="metadata" style="width:100%;max-height:60vh;background:#000;border-radius:12px;${hasLocalVideo(g)?"":"display:none"}"></video>
+  <p class="hint" id="localPlaylistStatus">Playlist continua MP4 parada. YouTube abre cada clip por timestamp.</p>
+  <p class="row"><button id="localPlaylistPrev" style="flex:1;padding:12px">Clip anterior</button>
+  <button id="localPlaylistNext" style="flex:1;padding:12px">Clip seguinte</button>
+  <button id="localPlaylistStop" style="flex:1;padding:12px">Parar playlist</button></p>
   <h3>Clips por evento</h3>
   <div class="row">
     <select id="clipEquipa" style="flex:1"><option value="">As duas equipas</option>${opt("MinhaEquipa",g.teamName)}${opt("Adversário",g.oppName)}</select>
@@ -144,23 +202,28 @@ function renderClipList(g){
   const f={equipa:$("clipEquipa").value,jogadora:$("clipJogadora").value,
     resultado:$("clipResultado").value,tipo:$("clipTipo").value};
   const clips=clipEvents(g,f);
-  el.innerHTML=`<p class="hint">${clips.length} clip(s)${(g.videoUrl||hasLocalVideo(g))?"":" — guarda o link YouTube ou selecciona o MP4 local para abrir cada clip"}.</p>`+
-    clips.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${escHtml(e.jogadora||"")} · <b>${escHtml(e.resultado)}</b>${e.tipo?" · "+escHtml(e.tipo+(e.zona?" "+e.zona:"")):""}</span><span>${videoLinkHtml(g,e,"clip "+fmtClock(videoSecond(g,e,5)))}</span></div>`).join("");
+  el.innerHTML=`<p class="hint">${clips.length} clip(s)${(g.videoUrl||hasLocalVideo(g))?"":" — guarda o link YouTube ou selecciona o MP4 local para abrir cada clip"}.</p>
+    ${hasLocalVideo(g)&&clips.length?'<p class="row"><button id="clipPlaylistPlay" class="primary" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>':""}`+
+    clips.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${escHtml(e.jogadora||"")} · <b>${escHtml(e.resultado)}</b>${e.tipo?" · "+escHtml(e.tipo+(e.zona?" "+e.zona:"")):""}</span><span>${hasLocalVideo(g)?`<button data-local-clip="${videoSecond(g,e,5)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`:videoLinkHtml(g,e,"clip "+fmtClock(videoSecond(g,e,5)))}</span></div>`).join("");
+  const playBtn=$("clipPlaylistPlay");
+  if(playBtn)playBtn.onclick=()=>playLocalPlaylist(g,clips,{label:"clips filtrados"});
+  el.querySelectorAll("[data-local-clip]").forEach(b=>b.onclick=()=>seekLocalVideo(g,Number(b.dataset.localClip)));
 }
 function bindVideoSection(g,rerender){
   const saveBtn=$("videoSaveBtn"); if(!saveBtn)return;
   saveBtn.onclick=()=>{
     const url=validVideoUrl($("videoUrlInput").value);
-    const off=parseVideoOffset($("videoOffsetInput").value);
+    const off1=parseVideoOffset($("videoOffset1Input").value);
+    const off2=parseVideoOffset($("videoOffset2Input").value);
     if($("videoUrlInput").value.trim()&&!url){alert("Link de vídeo inválido. Cola um endereço http/https completo.");return;}
     if($("videoUrlInput").value.trim()&&!url){alert("O vídeo não fica na Drive nem aceita link inválido. Usa link YouTube ou selecciona o MP4 local neste aparelho.");return;}
-    if(off===null){alert("Desfasamento inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
-    g.videoUrl=url; g.videoOffsetSeconds=off; g.updatedAt=new Date().toISOString();
+    if(off1===null||off2===null){alert("Desfasamento inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
+    g.videoUrl=url; g.videoOffsetSeconds=off1; g.videoOffsets={1:off1,2:off2}; g.updatedAt=new Date().toISOString();
     save(); rerender();
   };
   const rm=$("videoRemoveBtn");
   if(rm)rm.onclick=()=>{ if(confirm("Remover o link do vídeo deste jogo? O vídeo em si não é apagado.")){
-    g.videoUrl=""; g.videoOffsetSeconds=0; g.updatedAt=new Date().toISOString(); save(); rerender(); } };
+    g.videoUrl=""; g.videoOffsetSeconds=0; g.videoOffsets={1:0,2:0}; g.updatedAt=new Date().toISOString(); save(); rerender(); } };
   const localFile=$("videoLocalFile");
   if(localFile)localFile.onchange=()=>{
     const f=localFile.files&&localFile.files[0]; if(!f)return;
@@ -179,6 +242,11 @@ function bindVideoSection(g,rerender){
     g.updatedAt=new Date().toISOString(); save(); rerender(); };
   const player=$("localVideoPlayer");
   if(player&&hasLocalVideo(g))player.src=localVideoFiles.get(g.id).url;
+  const plPrev=$("localPlaylistPrev"),plNext=$("localPlaylistNext"),plStop=$("localPlaylistStop");
+  if(plPrev)plPrev.onclick=()=>stepLocalPlaylist(g,-1);
+  if(plNext)plNext.onclick=()=>stepLocalPlaylist(g,1);
+  if(plStop)plStop.onclick=()=>stopLocalPlaylist(true);
+  updatePlaylistStatus();
   ["clipEquipa","clipJogadora","clipResultado","clipTipo"].forEach(id=>$(id).onchange=()=>renderClipList(g));
   renderClipList(g);
   const exp=$("sessionExportBtn");
@@ -228,11 +296,11 @@ function mergeSessionGame(incoming){
     (g.rosters&&g.rosters[team]||[]).forEach(p=>{if(!have.has(p[0]+"|"+p[1]))existing.rosters[team].push(p);});
   });
   existing.videoUrl=sanitizeVideoUrl(existing.videoUrl);
-  if(!existing.videoUrl&&g.videoUrl){existing.videoUrl=sanitizeVideoUrl(g.videoUrl);existing.videoOffsetSeconds=g.videoOffsetSeconds||0;}
+  if(!existing.videoUrl&&g.videoUrl){existing.videoUrl=sanitizeVideoUrl(g.videoUrl);existing.videoOffsetSeconds=g.videoOffsetSeconds||0;existing.videoOffsets=g.videoOffsets||{1:existing.videoOffsetSeconds,2:existing.videoOffsetSeconds};}
   if(g.finished)existing.finished=true;
   existing.updatedAt=new Date().toISOString(); delete ctx.store.deletedGames[existing.id];
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame });
-export { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame });
+export { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

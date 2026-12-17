@@ -168,6 +168,7 @@ export async function buildFragments(store, revision, opts) {
           voiceEnabled: store.voiceEnabled !== false,
           photosSenior: store.photosSenior !== false,
           photosYouth: !!store.photosYouth,
+          dashboardTiles: clone(Array.isArray(store.dashboardTiles)?store.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
           prefsUpdatedAt: store.prefsUpdatedAt || null
         }
       } }
@@ -317,6 +318,7 @@ export async function assembleFragments(manifest, fragmentsByKey) {
     playEnabled: !!prefs.playEnabled, plays: clone(prefs.plays || []),
     voiceEnabled: prefs.voiceEnabled !== false, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,
+    dashboardTiles: clone(Array.isArray(prefs.dashboardTiles)?prefs.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
     treinos, deletedTreinos, deletedAtletas, games, deletedGames
   };
 }

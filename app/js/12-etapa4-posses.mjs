@@ -76,7 +76,7 @@ import { escHtml, xgOf } from "./01-utils-xg.mjs";
   }
   function buildPossessions(g){
     var indexed=(g.events||[]).map(function(e,i){return {e:e,i:i};})
-      .filter(function(x){return x.e && TEAMS.indexOf(x.e.equipa)>=0;})
+      .filter(function(x){return x.e && TEAMS.indexOf(x.e.equipa)>=0 && x.e.t!=null;})
       .sort(function(a,b){return ((a.e.parte||1)-(b.e.parte||1))||((a.e.t||0)-(b.e.t||0))||(a.i-b.i);});
     var possessions=[],current=null,used=[],meta={admin:0,transitions:0,timeouts:0,exclusions:0};
     function open(e){

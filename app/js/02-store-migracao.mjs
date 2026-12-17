@@ -54,6 +54,14 @@ function classifyGame(g){
   g.videoUrl=sanitizeVideoUrl(g.videoUrl);
   if(!g.targets||typeof g.targets!=="object"||Array.isArray(g.targets))g.targets={};
   if(!Number.isFinite(Number(g.videoOffsetSeconds))) g.videoOffsetSeconds=0;
+  if(!g.videoOffsets||typeof g.videoOffsets!=="object"||Array.isArray(g.videoOffsets))
+    g.videoOffsets={1:Number(g.videoOffsetSeconds)||0,2:Number(g.videoOffsetSeconds)||0};
+  if(!Number.isFinite(Number(g.videoOffsets[1])))g.videoOffsets[1]=Number(g.videoOffsetSeconds)||0;
+  if(!Number.isFinite(Number(g.videoOffsets[2])))g.videoOffsets[2]=Number(g.videoOffsetSeconds)||0;
+  if(g.focusPlayer&&(!g.focusPlayer.equipa||g.focusPlayer.numero==null))g.focusPlayer=null;
+  if(!g.reconciliacao||typeof g.reconciliacao!=="object"||Array.isArray(g.reconciliacao))
+    g.reconciliacao={decisoes:[],original:null};
+  if(!Array.isArray(g.reconciliacao.decisoes))g.reconciliacao.decisoes=[];
   return g;
 }
 function validateGame(g){
@@ -93,7 +101,7 @@ function newGame(name){
   return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:name||"Jogo sem nome", date:now.slice(0,10), createdAt:now, updatedAt:now,
     homeName:mine, oppName:"Adversário", season:seasonOf(now.slice(0,10)),
     escalao:"Sénior Feminino", teamName:mine||"A minha equipa", competition:"Campeonato",
-    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, rosters:EMPTY_ROSTERS(),
+    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
     schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
@@ -118,7 +126,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:true,deletedAtletas:{},photosSenior:true,photosYouth:false};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:true,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]};
 }
 ctx.store.appVersion = APP_VERSION;
 if(!Number.isFinite(Number(ctx.store.localRevision)))ctx.store.localRevision=0;
@@ -128,6 +136,7 @@ if(!ctx.store.deletedAtletas||typeof ctx.store.deletedAtletas!=="object")ctx.sto
 // Etapa 6 privacidade: fotos jovens desligadas por defeito, ligaveis em Definicoes.
 if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
 if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
+if(!Array.isArray(ctx.store.dashboardTiles))ctx.store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
 if(ctx.store.pendingDriveSync===undefined) ctx.store.pendingDriveSync = true;
 if(!ctx.store.deviceId) ctx.store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 if(!ctx.store.atletas) ctx.store.atletas = {};

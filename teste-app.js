@@ -21,7 +21,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.11.0", d.body.textContent.includes("v8.11.0"));
+  check("rodapé v8.12.0", d.body.textContent.includes("v8.12.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -33,6 +33,12 @@ try {
     d.getElementById("panel-inicio").textContent.includes("Base vazia neste aparelho") &&
     d.getElementById("panel-inicio").textContent.includes("Sincroniza com a Drive antes de criar o jogo") &&
     !!d.getElementById("emptySyncBtn"));
+  check("pacote Hoje tiles escolhiveis e ordenaveis",
+    !!d.querySelector('[data-dashboard-tile="forma"]') &&
+    d.getElementById("panel-inicio").textContent.includes("Escolher e ordenar tiles"));
+  const formaTile=d.querySelector('[data-dashboard-tile="forma"]');
+  formaTile.checked=true; formaTile.dispatchEvent(new w.Event("change",{bubbles:true}));
+  check("pacote tile Hoje persiste nas preferencias",w.__ctx.store.dashboardTiles.includes("forma")&&!!w.__ctx.store.prefsUpdatedAt);
   check("arranque vazio sem equipas embutidas",
     d.getElementById("panel-inicio").textContent.includes("0") &&
     !d.body.textContent.includes("Preparar jogo de hoje"));
@@ -140,7 +146,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.11.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.12.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -377,13 +383,59 @@ try {
     !!d.getElementById("sessionExportBtn") &&
     d.querySelector('[data-game-section="eventos"]').textContent.includes("Sem servidor próprio não há tempo real seguro"));
   d.getElementById("videoUrlInput").value="https://youtu.be/abc123";
-  d.getElementById("videoOffsetInput").value="12:30";
+  d.getElementById("videoOffset1Input").value="12:30";
+  d.getElementById("videoOffset2Input").value="70:00";
   click(d.getElementById("videoSaveBtn"));
   const savedVideo=w.__ctx.store.games.find(g=>g.id===sessGame.id);
   check("link video e desfasamento guardados no jogo para Drive",
     savedVideo.videoUrl.includes("youtu.be/abc123") && savedVideo.videoOffsetSeconds===750 &&
+    savedVideo.videoOffsets[2]===4200 &&
+    w.__ctx.videoUrlAt(savedVideo,{parte:2,t:1860},5).includes("t=4255") &&
     d.getElementById("clipList").innerHTML.includes("t="));
+  // Pacote: avaliacao defensiva pos-jogo ligada ao evento.
+  d.getElementById("defAjuda").value="2"; d.getElementById("defRecuo").value="1";
+  d.getElementById("defDuelo").value="0"; d.getElementById("defBloco").value="2";
+  d.getElementById("defReviewNote").value="ajuda cedo";
+  click(d.getElementById("defReviewSave"));
+  check("pacote avaliacao defensiva guardada e resumida",
+    d.querySelector('[data-game-section="eventos"]').textContent.includes("Resumo defensivo graduado") &&
+    savedVideo.events.some(e=>(e.avaliacoesDefensivas||[]).some(r=>r.ajuda===2&&r.bloco===2)));
+  // Pacote: reconciliacao oficial com correccao assistida auditavel.
+  const appGoals=savedVideo.events.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo");
+  const firstScorer=appGoals[0];
+  w.__ctx.store.fap={escaloes:{senior:{competicao:"Liga",equipas:[],jogos:[{
+    id:999,jogoNum:1,jornada:savedVideo.jornada,data:savedVideo.date,casa:"Equipa A",fora:"Equipa B",
+    golosCasa:appGoals.length+1,golosFora:savedVideo.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length,
+    boletim:{casa:[{numero:firstScorer.numero,cipa:firstScorer.cipa||"",nome:firstScorer.jogadora,nomeCurto:firstScorer.jogadora,
+      golos:appGoals.filter(e=>e.numero===firstScorer.numero).length+1,exclusoes:0,desqualificacao:""}],
+      fora:[]}}]},sub18:{jogos:[]}}};
+  w.__ctx.abrirJogo(sessGame.id);
+  click(d.querySelector('[data-game-tab="fap"]'));
+  check("pacote reconciliacao FAP mostra diferenca e limites 7m tempos",
+    d.querySelector('[data-game-section="fap"]').textContent.includes("Reconciliacao oficial") &&
+    d.querySelector('[data-game-section="fap"]').textContent.includes("nao vem no boletim") &&
+    !!d.querySelector("[data-rec-apply]"));
+  const eventsBeforeRec=savedVideo.events.length;
+  click(d.querySelector("[data-rec-apply]"));
+  check("pacote correccao reconciliacao adiciona com auditoria sem apagar original",
+    savedVideo.events.length===eventsBeforeRec+1 &&
+    savedVideo.events.at(-1).origem==="reconciliacao-fap" &&
+    savedVideo.reconciliacao.decisoes.length===1);
   w.__ctx.fecharPerfil();
+  // Pacote: foco numa jogadora nao troca equipa apos golo.
+  const focusSel=d.getElementById("focusPlayerSel");
+  focusSel.value=[...focusSel.options].find(o=>o.textContent.includes("Jogadora Tres")).value;
+  focusSel.dispatchEvent(new w.Event("change",{bubbles:true}));
+  const focusGame=w.__ctx.store.games.find(g=>g.id===sessGame.id);
+  click(btn("Golo"));
+  click([...d.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Pivot"&&r.dataset.zona==="Centro"));
+  check("pacote foco mantem jogadora e equipa apos evento",
+    focusGame.focusPlayer.nome==="Jogadora Tres" && focusGame.team==="Adversário" &&
+    focusGame.player[1]==="Jogadora Tres" &&
+    d.getElementById("focusPanel").textContent.includes("Foco activo"));
+  const focusSel2=d.getElementById("focusPlayerSel"); focusSel2.value="";
+  focusSel2.dispatchEvent(new w.Event("change",{bubbles:true}));
+  check("pacote desligar foco volta registo normal",!focusGame.focusPlayer);
   click(d.getElementById("endBtn"));
   click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="treino"]'));
   check("treino tem sessao presenca carga e historico separados por escalao",

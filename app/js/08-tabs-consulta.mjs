@@ -19,6 +19,8 @@ const renderVoicePanel = (...args) => callModule("renderVoicePanel", ...args);
 const restoreStore = (...args) => callModule("restoreStore", ...args);
 const save = (...args) => callModule("save", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
+const dashboardHtml = (...args) => callModule("dashboardHtml", ...args);
+const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 // Navegacao principal: Hoje, Ao vivo, Jogos, Equipas, Mais. Bloqueio Ao vivo exacto.
@@ -193,14 +195,7 @@ function renderCreateTab(){
     só tem o que estiver neste aparelho ou vier da Drive.</p>
     <p class="row"><button class="primary" id="emptySyncBtn" style="flex:1;padding:14px">Ir sincronizar com a Drive</button></p>
   </section>`:""}
-  <section class="card"><h2>Hoje</h2>
-    <div class="dashGrid">
-      <div class="dashCard"><span class="hint">Jogos reais na base</span><b>${jogosReais.length}</b><span class="hint">${jogosReais.reduce((n,g)=>n+g.events.length,0)} eventos registados · ${vaziosPorTerminar.length} vazio(s) por terminar${vaziosPorTerminar.length?" — apagar antes de sincronizar":""} (teste excluído)</span></div>
-      <div class="dashCard"><span class="hint">Atletas com CIPA</span><b>${Object.keys(ctx.store.atletas||{}).length}</b><span class="hint">${Object.values(ctx.store.atletas||{}).filter(a=>a.fotoUrl).length} com foto FPA</span></div>
-      <div class="dashCard"><span class="hint">Último jogo</span><b>${last?scoreOf(last).join("–"):"—"}</b><span class="hint">${last?escHtml(last.date)+" · "+escHtml(last.teamName)+" x "+escHtml(last.oppName):"Sem jogos terminados"}</span></div>
-      <div class="dashCard"><span class="hint">Sincronização Drive</span><b>${ctx.driveConfig.lastSync?"✓":"○"}</b><span class="hint">${ctx.driveConfig.lastSync||"ainda não confirmada"}${ctx.store.pendingDriveSync?" · alterações por enviar":""}</span></div>
-    </div>
-  </section>
+  <section class="card"><h2>Hoje</h2>${dashboardHtml()}</section>
   <section class="card"><h2>Criar jogo</h2>
     <p class="hint">Equipas e plantéis vêm da base de dados sincronizada da Drive. Ao criar, abre logo o Ao vivo e bloqueia as outras abas.</p>
     <div class="filters">
@@ -234,6 +229,7 @@ function renderCreateTab(){
     $("createCompetitionList").innerHTML=compsForEsc(esc).map(c=>`<option value="${c}">`).join("");};
   ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=()=>{refreshLists();preview();});
   refreshLists(); preview();
+  bindDashboard();
   const egb=$("emptyGamesBtn"); if(egb)egb.onclick=()=>setTab("jogos");
   const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
     const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};

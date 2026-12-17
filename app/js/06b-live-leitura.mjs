@@ -422,8 +422,8 @@ $("saveTargets").onclick=()=>{const targets={};
   document.querySelectorAll("[data-target]").forEach(inp=>{if(inp.value!=="")targets[inp.dataset.target]=Number(inp.value);});
   ctx.game.targets=targets;save();renderAlerts();alert("Alvos guardados neste jogo.");};
 $("flipBtn").onclick = () => { ctx.game.courtFlip = !ctx.game.courtFlip; save(); renderCourt(); };
-$("teamLus").onclick = () => { ctx.game.team="MinhaEquipa"; ctx.game.player=null; save(); renderPlayers(); };
-$("teamAdv").onclick = () => { ctx.game.team="Adversário"; ctx.game.player=null; save(); renderPlayers(); };
+$("teamLus").onclick = () => { if(ctx.game.focusPlayer){alert("Modo uma jogadora activo. Desliga o foco para trocar de equipa.");return;} ctx.game.team="MinhaEquipa"; ctx.game.player=null; save(); renderPlayers(); };
+$("teamAdv").onclick = () => { if(ctx.game.focusPlayer){alert("Modo uma jogadora activo. Desliga o foco para trocar de equipa.");return;} ctx.game.team="Adversário"; ctx.game.player=null; save(); renderPlayers(); };
 $("grBtn").onclick = () => {
   const grid = $("grGrid");
   if(grid.style.display !== "none"){ grid.style.display = "none"; return; }

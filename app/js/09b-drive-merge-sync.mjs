@@ -167,6 +167,7 @@ function mergeDriveDatabase(remote){
     if(remote.voiceEnabled!==undefined)ctx.store.voiceEnabled=!!remote.voiceEnabled;
     if(remote.photosSenior!==undefined)ctx.store.photosSenior=!!remote.photosSenior;
     if(remote.photosYouth!==undefined)ctx.store.photosYouth=!!remote.photosYouth;
+    if(Array.isArray(remote.dashboardTiles))ctx.store.dashboardTiles=remote.dashboardTiles;
     ctx.store.prefsUpdatedAt=remotePrefsAt;
   }else if(!localPrefsAt && !remotePrefsAt){
     if(ctx.store.fastModeDefault===undefined && remote.fastModeDefault!==undefined)ctx.store.fastModeDefault=!!remote.fastModeDefault;
@@ -287,6 +288,7 @@ async function driveDatabasePayload(revision){
     treinos: ctx.store.treinos||[], deletedTreinos: ctx.store.deletedTreinos||{},
     deletedAtletas: ctx.store.deletedAtletas||{},
     photosSenior: ctx.store.photosSenior!==false, photosYouth: !!ctx.store.photosYouth,
+    dashboardTiles: Array.isArray(ctx.store.dashboardTiles)?ctx.store.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],
     games: view.games,
     deletedGames: ctx.store.deletedGames || {}
   }, null, 2);
@@ -774,7 +776,7 @@ $("importDatabaseFile").onchange=e=>{
       restoreStore({games:data.games,current:data.current,atletas:data.atletas||{},equipas:data.equipas||[],
         deletedGames:data.deletedGames||{},deletedAtletas:data.deletedAtletas||{},
         treinos:data.treinos||[],deletedTreinos:data.deletedTreinos||{},fap:data.fap||null,
-        photosSenior:data.photosSenior!==false,photosYouth:!!data.photosYouth,
+        photosSenior:data.photosSenior!==false,photosYouth:!!data.photosYouth,dashboardTiles:data.dashboardTiles,
         deviceId:ctx.store.deviceId,pendingDriveSync:true},"a base de dados importada");
     else throw new Error("formato");
   }).catch(()=>alert("Ficheiro de base/backup não reconhecido. Nada foi alterado."));

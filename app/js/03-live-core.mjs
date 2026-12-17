@@ -10,7 +10,7 @@ const save = (...args) => callModule("save", ...args);
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 const partSec = () => ctx.game.clockElapsed + (ctx.game.clockStart ? (Date.now()-ctx.game.clockStart)/1000 : 0);
 const clockSec = () => (ctx.game.part-1)*1800 + partSec();
-const fmtClock = s => String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
+const fmtClock = s => s==null||!isFinite(Number(s)) ? "--:--" : String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
 const oppLabel = () => ctx.game.oppName || "Adversário";
 const homeLabel = () => ctx.game.homeName || "MinhaEquipa";
 
@@ -68,7 +68,10 @@ function addEvent(tipo, zona, extra){
   const wasTimeout = ctx.pendingResult==="Time-out";
   const ev = ctx.game.events[ctx.game.events.length-1];
   // A posse muda quase sempre nestes eventos: pré-seleccionar a outra equipa.
-  if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado) && !ctx.wizard){
+  if(ctx.game.focusPlayer){
+    // Foco numa jogadora: nao trocar equipa nem perder a atleta fixada.
+    try{callModule("applyFocusSelection");}catch(e){}
+  }else if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado) && !ctx.wizard){
     ctx.game.team = ctx.game.team==="MinhaEquipa" ? "Adversário" : "MinhaEquipa"; ctx.game.player=null; }
   ctx.pendingResult=null;
   // Etapa 1: situacao manual explicita (incl. 7x6) persiste ate o Andre

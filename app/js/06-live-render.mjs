@@ -12,6 +12,7 @@ const homeLabel = (...args) => callModule("homeLabel", ...args);
 const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const oppLabel = (...args) => callModule("oppLabel", ...args);
 const save = (...args) => callModule("save", ...args);
+const renderFocusPanel = (...args) => callModule("renderFocusPanel", ...args);
 // handball_muse modulo 06-live-render.js - Jogadoras, resultados, mapa e sistemas do Ao vivo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function renderPlayers(){
@@ -25,7 +26,8 @@ function renderPlayers(){
   $("grHomeLabel").textContent = "GR "+homeLabel()+" em campo:";
   $("players").innerHTML = ctx.game.rosters[ctx.game.team].map(p =>
     `<button class="player ${ctx.game.player&&ctx.game.player[0]===p[0]?"sel":""}" data-n="${p[0]}">${fotoHtml(p[2],p[1],false,ctx.game.escalao)}<b>${p[0]}</b><span>${escHtml(nomeCurto(p[1]))}</span></button>`).join("");
-  document.querySelectorAll(".player").forEach(b => b.onclick = () => {
+  document.querySelectorAll("#players .player").forEach(b => b.onclick = () => {
+    if(ctx.game.focusPlayer){ alert("Modo uma jogadora activo. Desliga o foco para voltar ao registo normal."); return; }
     ctx.game.player = ctx.game.rosters[ctx.game.team].find(p => p[0]==b.dataset.n); save(); renderPlayers(); });
   $("situacao").innerHTML = SITUACOES.map(s =>
     `<button class="sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
@@ -51,6 +53,7 @@ function renderPlayers(){
   $("onCourt").style.display=ctx.game.fastMode?"none":"";
   $("minutesHint").textContent=ctx.game.onCourt.length+" em campo ("+homeLabel()+"). Minutos por atleta no perfil e no jogo.";
   renderPlayPicker();
+  renderFocusPanel();
   $("selPlayer").textContent = ctx.game.player
     ? "· " + (ctx.game.team==="MinhaEquipa"?homeLabel():oppLabel()) + " nº" + ctx.game.player[0] + " " + nomeCurto(ctx.game.player[1])
     : "· escolhe a jogadora";
