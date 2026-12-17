@@ -231,3 +231,13 @@ sincronização. Teste renderizado de jogo TESTE completo guarda a ordem
 do cabeçalho, resultados, especiais e das 14 zonas. Etapa 5 aguarda
 confirmação no aparelho de André.
 
+
+### v8.22.0 — Etapa 5 visual: relatórios e fichas premium
+
+Relatórios, perfil de atleta, ficha de equipa e jogo terminado partilham
+largura, ritmo, grelha de cartões e caixas fixas de foto/logo. PDF A4
+em retrato com grelha de duas colunas, KPI em quatro, cabeçalhos sem
+órfãos, cartões inteiros, tabelas ajustadas à folha e controlos de ecrã
+fora da impressão. Só apresentação: lógica, dados, sincronização e
+botões/ordem do Ao vivo intactos. Etapa 6 aguarda confirmação de André
+no aparelho.

@@ -26,7 +26,7 @@ export function callModule(name, ...args) {
   if (typeof fn !== "function") throw new Error("Modulo nao carregado: " + name);
   return fn(...args);
 }
-export const ASSET_VERSION = "v8.21.1";
+export const ASSET_VERSION = "v8.22.0";
 const LAZY_LOADERS = {
   relatorios: () => import("./05-relatorios-fap.mjs?v=" + ASSET_VERSION),
   leitura: async () => { await import("./14c-fase4-ui.mjs?v=" + ASSET_VERSION); await import("./15b-fase5-ui.mjs?v=" + ASSET_VERSION); },
