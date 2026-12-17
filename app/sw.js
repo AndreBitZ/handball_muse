@@ -1,6 +1,6 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
 // HTML: rede primeiro, cache como recurso. Restantes ficheiros: cache primeiro.
-const VERSION = "v8.25.2";
+const VERSION = "v8.25.3";
 const CACHE = "muse-andebol-" + VERSION;
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./css/app.css", "./js/main.mjs", "./js/atualizar.js", "./js/contexto.mjs", "./js/00-contratos-dados.mjs", "./js/01-utils-xg.mjs", "./js/01b-campo-oficial.mjs", "./js/02-store-migracao.mjs", "./js/02b-armazenamento-local.mjs", "./js/03-live-core.mjs", "./js/04-jogos-equipas-perfis.mjs", "./js/05-relatorios-fap.mjs", "./js/06-live-render.mjs", "./js/06b-live-leitura.mjs", "./js/07-export-drive-config.mjs", "./js/08-tabs-consulta.mjs", "./js/08b-consulta-abas.mjs", "./js/09-drive.mjs", "./js/09b-drive-merge-sync.mjs", "./js/11-etapa3-treino.mjs", "./js/11b-etapa3-voz.mjs", "./js/10-main-boot.mjs", "./js/12-etapa4-posses.mjs", "./js/13-fragmentos-drive.mjs", "./js/14-fase4-core.mjs", "./js/14b-fase4-worker.mjs", "./js/14c-fase4-ui.mjs", "./js/15-fase5-core.mjs", "./js/15b-fase5-ui.mjs", "./js/16-etapa8-decisao.mjs", "./js/17-pacote-prioritario.mjs", "./js/17b-pacote-ui.mjs", "./js/18-posicoes-zerozero.mjs"];
 

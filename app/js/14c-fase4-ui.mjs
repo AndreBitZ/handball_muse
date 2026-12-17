@@ -2,10 +2,10 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.25.2";
-import { escHtml, ZONES } from "./01-utils-xg.mjs?v=v8.25.2";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.25.2";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.25.2";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.25.3";
+import { escHtml, ZONES } from "./01-utils-xg.mjs?v=v8.25.3";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.25.3";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.25.3";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -74,7 +74,7 @@ function temporalFiltersHtml(options, selected) {
 }
 function replayHtml(g, frames) {
   if (!frames.length) return '<p class="hint">Sem eventos para replay.</p>';
-  return `<div id="replayBox">
+  return `<div id="replayBox" class="replayBox">
     <div class="row" style="align-items:center">
       <button id="replayPlay" class="primary" style="flex:1;padding:12px;font-weight:900">▶ Play</button>
       <button id="replayPrev" style="flex:1;padding:12px">← Evento</button>
@@ -99,9 +99,9 @@ function frameHtml(g, f, total) {
     ${escHtml(g.teamName)} ${f.score[0]}–${f.score[1]} ${escHtml(g.oppName)}</p>
     <p class="hint" style="text-align:center">Evento ${f.i + 1}/${total} · ${f.parte}.ª parte · ${fmtClock(f.t)} ·
     xG total acumulado ${fmt2(f.xgTotal[0])}–${fmt2(f.xgTotal[1])} · momentum golos ${f.goalDiff > 0 ? "+" : ""}${f.goalDiff}</p>
-    ${HandballCourt.halfCourtSvg(pos ? `<circle cx="${pos[0]}" cy="${pos[1]}" r="0.55"
+    <div class="replayCourtWrap">${HandballCourt.halfCourtSvg(pos ? `<circle cx="${pos[0]}" cy="${pos[1]}" r="0.55"
       fill="${mine ? "var(--lus)" : "#b91c1c"}" stroke="#fff" stroke-width="0.16">
-      <title>${escHtml(f.zone)}</title></circle>` : "", "Replay em meio campo oficial de andebol")}
+      <title>${escHtml(f.zone)}</title></circle>` : "", "Replay em meio campo oficial de andebol")}</div>
     <p style="text-align:center"><b>${escHtml(mine ? g.teamName : g.oppName)}</b> · ${f.numero} ${escHtml(f.jogadora)} ·
     <b>${escHtml(f.resultado)}</b>${f.tipo ? " · " + escHtml(f.tipo + (f.zona ? " " + f.zona : "")) : ""}${f.xg != null ? " · xG " + fmt2(f.xg) : ""}${f.situacao ? " · " + escHtml(f.situacao) : ""}</p>`;
 }

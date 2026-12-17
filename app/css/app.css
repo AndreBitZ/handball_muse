@@ -935,3 +935,11 @@
 .appConfirmCard{width:min(560px,100%);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
 .appConfirmCard p{white-space:pre-line;line-height:1.45}.appConfirmCard button{min-height:48px;flex:1}
 @media print{.appFeedback,.appConfirmOverlay{display:none!important}}
+
+  /* Replay por eventos contido: campo legivel sem ocupar o ecra todo */
+  .replayBox{max-width:760px;margin:0 auto}
+  .replayCourtWrap{width:min(520px,100%);margin:8px auto}
+  .replayCourtWrap svg{width:100%;height:auto;max-height:min(52vh,520px)}
+  .replayBox .row button,.replayBox .row select{min-height:48px}
+  #replayRange{min-height:44px;accent-color:var(--hm-accent)}
+  @media (max-width:600px){.replayCourtWrap{width:min(420px,100%)}.replayCourtWrap svg{max-height:46vh}}

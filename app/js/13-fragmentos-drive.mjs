@@ -108,11 +108,31 @@ export function fapScore(fap){
 export function chooseFap(local,remote){
   if(!remote||!remote.escaloes) return local||remote||null;
   if(!local||!local.escaloes) return remote;
-  const lt=Date.parse(local.actualizado||local.updatedAt||"")||0;
-  const rt=Date.parse(remote.actualizado||remote.updatedAt||"")||0;
-  if(rt>lt&&fapScore(remote)>=fapScore(local)*0.9) return remote;
-  if(lt>rt&&fapScore(local)>=fapScore(remote)*0.9) return local;
-  return fapScore(remote)>fapScore(local)?remote:local;
+  const lt=Date.parse(local.actualizado||local.updatedAt||local.dataRecolha||"")||0;
+  const rt=Date.parse(remote.actualizado||remote.updatedAt||remote.dataRecolha||"")||0;
+  let winner,loser;
+  if(rt>lt&&fapScore(remote)>=fapScore(local)*0.9){winner=remote;loser=local;}
+  else if(lt>rt&&fapScore(local)>=fapScore(remote)*0.9){winner=local;loser=remote;}
+  else if(fapScore(remote)>fapScore(local)){winner=remote;loser=local;}
+  else{winner=local;loser=remote;}
+  // Nunca perder calendario/jogos/classificacao na escolha entre blocos:
+  // um bloco antigo sem calendario nao pode esconder o fim de semana.
+  const out=clone(winner); out.escaloes=out.escaloes||{};
+  const union=(a,b,keyFn)=>{const m=new Map();[...(b||[]),...(a||[])].forEach(x=>{if(x)m.set(keyFn(x),clone(x));});return [...m.values()];};
+  Object.entries(loser.escaloes||{}).forEach(([k,esc])=>{
+    const cur=out.escaloes[k]=out.escaloes[k]||clone(esc||{});
+    const id=x=>String(x.id||x.jogoNum||`${x.data||x.date||""}|${x.casa||""}|${x.fora||""}`);
+    if((cur.calendario||[]).length||(esc.calendario||[]).length)cur.calendario=union(cur.calendario,esc.calendario,id);
+    if((cur.jogos||[]).length||(esc.jogos||[]).length)cur.jogos=union(cur.jogos,esc.jogos,id);
+    if((cur.classificacao||[]).length||(esc.classificacao||[]).length)cur.classificacao=union(cur.classificacao,esc.classificacao,x=>String(x.equipa||x.nome||x.posicao||JSON.stringify(x)));
+    const teams=new Map();
+    [...(esc.equipas||[]),...(cur.equipas||[])].forEach(t=>{if(!t)return;const key=String(t.nome||t.name||"").toLowerCase();const prev=teams.get(key);
+      if(!prev)teams.set(key,clone(t));else{const merged={...clone(prev),...clone(t)};
+        const plantel=new Map();[...(prev.plantel||[]),...(t.plantel||[])].forEach(a=>{if(a)plantel.set(String(a.cipa||a.numero+"|"+a.nome),{...(plantel.get(String(a.cipa||a.numero+"|"+a.nome))||{}),...clone(a)});});
+        if((prev.plantel||[]).length||(t.plantel||[]).length)merged.plantel=[...plantel.values()];teams.set(key,merged);}});
+    cur.equipas=[...teams.values()];
+  });
+  return out;
 }
 // Atleta: campos do mais recente, lacunas preenchidas pelo outro,
 // inscricoes unidas (nunca perder inscricao por merge).

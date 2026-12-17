@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.25.2";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.2";
+import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.25.3";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.3";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -32,19 +32,26 @@ export function weekendWindow(now=new Date()){
   const iso=x=>x.toISOString().slice(0,10);
   return {sabado:iso(sat),domingo:iso(sun),inicio:iso(sat),fim:iso(sun)};
 }
+const fixtureDate=v=>{const t=String(v||"").trim();
+  let m=t.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m)return `${m[1]}-${m[2]}-${m[3]}`;
+  m=t.match(/^(\d{1,2})[\/.-](\d{1,2})[\/.-](\d{4})/);
+  return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:"";};
 export function weekendFixtures(fap,minhaEquipa,now=new Date()){
   const w=weekendWindow(now),out=[];
   const candidates=(Array.isArray(minhaEquipa)?minhaEquipa:[minhaEquipa]).filter(Boolean);
-  let totalCalendario=0,calendarioNaJanela=0,equipaUsada="";
+  let totalCalendario=0,calendarioNaJanela=0,futuros=0,equipaUsada=""; const porEscalao={};
   const labels={senior:"Sénior Feminino",sub18:"Sub18 Feminino"};
   Object.entries((fap&&fap.escaloes)||{}).forEach(([key,esc])=>{
     const rows=[...((esc&&esc.calendario)||[]),...((esc&&esc.jogos)||[])];
     const seen=new Set();
     totalCalendario+=(esc&&esc.calendario||[]).length;
-    rows.forEach(j=>{
-      if(!j||j.data<w.inicio||j.data>w.fim)return;
+    porEscalao[key]={calendario:(esc&&esc.calendario||[]).length,janela:0};
+    rows.forEach(raw=>{
+      const j={...raw,data:fixtureDate(raw&&(raw.data||raw.date||raw.dataJogo))};
+      if(j.data>=w.inicio&&j.golosCasa==null)futuros++;
+      if(!j.data||j.data<w.inicio||j.data>w.fim)return;
       const id=String(j.id||j.jogoNum||`${j.data}|${j.casa}|${j.fora}`);
-      if(seen.has(id))return;seen.add(id);calendarioNaJanela++;
+      if(seen.has(id))return;seen.add(id);calendarioNaJanela++;porEscalao[key].janela++;
       const hit=candidates.find(c=>teamMatches(c,j.casa)||teamMatches(c,j.fora));
       if(candidates.length&&!hit)return;
       if(hit&&!equipaUsada)equipaUsada=hit;
@@ -53,7 +60,7 @@ export function weekendFixtures(fap,minhaEquipa,now=new Date()){
     });
   });
   return {janela:w,jogos:out.sort((a,b)=>String(a.data+a.hora).localeCompare(String(b.data+b.hora))),
-    diagnostico:{totalCalendario,calendarioNaJanela,equipaUsada,
+    diagnostico:{totalCalendario,calendarioNaJanela,futuros,porEscalao,equipaUsada,candidatos:candidates,
       semCalendario:totalCalendario===0,semMatch:candidates.length>0&&calendarioNaJanela>0&&out.length===0}};
 }
 export function normalizeDashboardTiles(value) {

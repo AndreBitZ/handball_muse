@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.2";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.2";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.25.2";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.2";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.25.2";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.3";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.3";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.25.3";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.3";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.25.3";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -231,9 +231,9 @@ function renderCreateTab(){
       <span>${escHtml(j.competicao||"")}${j.recinto?" · "+escHtml(j.recinto):""}</span>
       ${j.realizado?"":`<button class="primary" data-weekend-prepare="${i}">Preparar jogo</button>`}</div>
       <div class="coachTeam">${crest(j.fora,j.escalao)}<b>${escHtml(j.fora)}</b></div></article>`).join("")
-      :`<div class="coachEmpty"><b>${weekendDiag.semCalendario?"Calendário FAP futuro ainda não está neste aparelho.":"Sem jogos FAP deste fim de semana na base."}</b><span>Toca Sincronizar Drive uma vez para receber a revisão mais recente com calendário sénior e Sub18. Se a sincronização parar, a mensagem diz a causa; nada é apagado. À segunda-feira esta secção passa automaticamente para o fim de semana seguinte.</span><button class="primary" id="weekendSyncBtn">Ir sincronizar com a Drive</button></div>`}
+      :`<div class="coachEmpty"><b>${weekendDiag.semCalendario?"Calendário FAP futuro ainda não está neste aparelho.":"Sem jogos FAP deste fim de semana na base."}</b><span>Toca Sincronizar Drive uma vez para receber a revisão mais recente com calendário sénior e Sub18. Se a sincronização parar, a mensagem diz a causa; nada é apagado. À segunda-feira esta secção passa automaticamente para o fim de semana seguinte.</span><button class="primary" id="weekendSyncBtn">Sincronizar agora com a Drive</button></div>`}
     ${weekendFallback?`<p class="hint">⚠ A minha equipa guardada (${escHtml(ctx.store.minhaEquipa||"por definir")}) não casou com o calendário; a mostrar todos os jogos FAP do fim de semana para não esconder jogos. Confirma A minha equipa em Definições.</p>`:""}
-    <p class="hint">Fonte: calendário FAP guardado na Drive, sénior e Sub18 separados. À segunda-feira muda automaticamente para o próximo fim de semana.</p></section>`;
+    <p class="hint">Diagnóstico neste aparelho: calendário FAP ${weekendDiag.totalCalendario||0} jogo(s), ${weekendDiag.calendarioNaJanela||0} nesta janela (${escHtml(fimSemana.janela.sabado)} a ${escHtml(fimSemana.janela.domingo)}), ${weekendDiag.futuros||0} futuro(s)${weekendDiag.equipaUsada?", equipa casada: "+escHtml(weekendDiag.equipaUsada):""}. Fonte: calendário FAP guardado na Drive, sénior e Sub18 separados. À segunda-feira muda automaticamente para o próximo fim de semana.</p></section>`;
   const coachPanel=last?`<div class="coachLast">
       <div class="coachTeam">${crest(last.teamName,last.escalao)}<b>${escHtml(last.teamName)}</b></div>
       <div class="coachScore"><b>${scoreOf(last)[0]}–${scoreOf(last)[1]}</b>
@@ -308,7 +308,10 @@ function renderCreateTab(){
   ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=()=>{refreshLists();preview();});
   refreshLists(); preview();
   bindDashboard();
-  const wsb=$("weekendSyncBtn"); if(wsb)wsb.onclick=()=>{setTab("definicoes");const dd=$("driveDetails");if(dd)dd.open=true;renderDrive();};
+  const wsb=$("weekendSyncBtn"); if(wsb)wsb.onclick=async()=>{wsb.disabled=true;wsb.textContent="A sincronizar com a Drive…";
+    try{await callModule("syncDriveDatabase",true);renderCreateTab();}
+    catch(e){wsb.disabled=false;wsb.textContent="Sincronizar agora com a Drive";
+      mostrarMensagem("Sincronização parada: "+(e.message||e)+"\nNada foi apagado. Confirma ligação/conta em Definições e tenta outra vez.");}};
   document.querySelectorAll("[data-weekend-prepare]").forEach(btn=>btn.onclick=()=>{
     const j=fimSemana.jogos[Number(btn.dataset.weekendPrepare)]; if(!j)return;
     const mineHome=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa);
