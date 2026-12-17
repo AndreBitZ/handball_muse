@@ -156,6 +156,7 @@ function mergeDriveDatabase(remote){
   ctx.store.equipas=[...equipas.values()];
   ctx.store.atletas = atletas;
   ctx.store.fap = HandballFragments.chooseFap(ctx.store.fap,remote.fap);
+  ctx.store.posicoesZerozero = ctx.HandballZerozero?ctx.HandballZerozero.chooseZerozeroBlock(ctx.store.posicoesZerozero,remote.posicoesZerozero):(ctx.store.posicoesZerozero||remote.posicoesZerozero||null);
   // Preferencias com carimbo: vence o mais recente; sem carimbo remoto,
   // nunca regredir a escolha local (desligar explicito fica desligado).
   const localPrefsAt=String(ctx.store.prefsUpdatedAt||""), remotePrefsAt=String(remote.prefsUpdatedAt||"");
@@ -289,6 +290,7 @@ async function driveDatabasePayload(revision){
     deletedAtletas: ctx.store.deletedAtletas||{},
     photosSenior: ctx.store.photosSenior!==false, photosYouth: !!ctx.store.photosYouth,
     dashboardTiles: Array.isArray(ctx.store.dashboardTiles)?ctx.store.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],
+    posicoesZerozero: ctx.store.posicoesZerozero||null,
     games: view.games,
     deletedGames: ctx.store.deletedGames || {}
   }, null, 2);
@@ -776,7 +778,7 @@ $("importDatabaseFile").onchange=e=>{
       restoreStore({games:data.games,current:data.current,atletas:data.atletas||{},equipas:data.equipas||[],
         deletedGames:data.deletedGames||{},deletedAtletas:data.deletedAtletas||{},
         treinos:data.treinos||[],deletedTreinos:data.deletedTreinos||{},fap:data.fap||null,
-        photosSenior:data.photosSenior!==false,photosYouth:!!data.photosYouth,dashboardTiles:data.dashboardTiles,
+        photosSenior:data.photosSenior!==false,photosYouth:!!data.photosYouth,dashboardTiles:data.dashboardTiles,posicoesZerozero:data.posicoesZerozero||null,
         deviceId:ctx.store.deviceId,pendingDriveSync:true},"a base de dados importada");
     else throw new Error("formato");
   }).catch(()=>alert("Ficheiro de base/backup não reconhecido. Nada foi alterado."));

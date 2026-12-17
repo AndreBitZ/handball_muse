@@ -12,7 +12,7 @@ import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.12.0",APP_VERSION==="v8.12.0");
+check("APP_VERSION v8.13.0",APP_VERSION==="v8.13.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -334,7 +334,7 @@ check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
   !src05.includes('?"sub18":"senior"')&&!src08.slice(src08.indexOf("function rosterForTeam")).includes("Object.values((ctx.store.fap")&&
   src08.includes("fapEscalaoKey(escalao)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
 check("etapa3 profundidade so plantel da equipa/escalao",
-  src04.includes("roster.filter(i=>i.a.posicao===pos)")&&
+  src04.includes("roster.filter(i=>(ctx.HandballZerozero")&&
   !src04.includes("Object.values(ctx.store.atletas||{}).filter(a=>a.posicao===pos)"));
 console.log(`${n}/${n} testes core OK`);
 
@@ -445,6 +445,7 @@ console.log(`${n}/${n} testes core OK`);
 
 // ---- Pacote prioritario: reconciliacao, foco, tiles, defesa, video ----
 import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs";
+import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs";
 const HP=HandballPriority;
 check("pacote tiles normaliza defaults e ordem",HP.normalizeDashboardTiles(["forma","x","base","forma"]).join()==="forma,base"&&HP.normalizeDashboardTiles([]).length===4);
 const gRec={id:"gr",teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-12",jornada:"J07",fpaGameId:999,
@@ -498,4 +499,10 @@ check("pacote correccao sem tempo fora bloco/clips/posses",
  HandballFase4.temporalMaps({events:[{t:null,parte:null,equipa:"MinhaEquipa",resultado:"Golo"}]},"bloco").length===0&&
  HandballFase4.playlists({events:[{t:null,equipa:"MinhaEquipa",resultado:"Golo"}]}).length===0&&
  HP.videoSecond({videoOffsets:{1:10,2:20}},{t:null,parte:null})===null);
+console.log(`${n}/${n} testes core OK`);
+
+const zzBlock={actualizado:"2026-12-17T14:30:00Z",escaloes:{senior:{porCipa:{"111":{posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq",recolhidoEm:"2026-12-17"}}},sub18:{porCipa:{"111":{posicaoZerozero:"Central",posicaoApp:"Central"}}}}};
+check("zerozero mapa posicoes e sem lado nao preenche",HandballZerozero.mapZerozeroPosition("Guarda Redes")==="GR"&&HandballZerozero.mapZerozeroPosition("Ponta")===""&&HandballZerozero.mapZerozeroPosition("Lateral")==="");
+check("zerozero so preenche vazia e manual manda",HandballZerozero.effectivePosition({cipa:"111"},zzBlock,"111","Sénior Feminino").posicao==="Ponta Esq"&&HandballZerozero.effectivePosition({cipa:"111",posicao:"Pivot"},zzBlock,"111","Sénior Feminino").posicao==="Pivot");
+check("zerozero nao mistura escalao",HandballZerozero.effectivePosition({cipa:"111"},zzBlock,"111","Sub18 Feminino").posicao==="Central");
 console.log(`${n}/${n} testes core OK`);

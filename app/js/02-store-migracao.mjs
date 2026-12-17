@@ -126,7 +126,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:true,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:true,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posicoesZerozero:null};
 }
 ctx.store.appVersion = APP_VERSION;
 if(!Number.isFinite(Number(ctx.store.localRevision)))ctx.store.localRevision=0;
@@ -137,6 +137,7 @@ if(!ctx.store.deletedAtletas||typeof ctx.store.deletedAtletas!=="object")ctx.sto
 if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
 if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
 if(!Array.isArray(ctx.store.dashboardTiles))ctx.store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
+if(ctx.store.posicoesZerozero===undefined)ctx.store.posicoesZerozero=null;
 if(ctx.store.pendingDriveSync===undefined) ctx.store.pendingDriveSync = true;
 if(!ctx.store.deviceId) ctx.store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 if(!ctx.store.atletas) ctx.store.atletas = {};

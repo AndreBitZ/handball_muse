@@ -114,8 +114,8 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       <p class="hint">${insc.map(i=>escHtml(i.equipa)+" · "+escHtml(i.escalao)+" · nº "+escHtml(i.numero)+" · "+escHtml(i.epoca)).join("<br>")}
       ${a.anoNascimento?"<br>Ano de nascimento: "+a.anoNascimento:""}</p>
       <label>Posição principal <select id="perfilPosicao" style="font-size:16px;padding:8px">
-      ${["","GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(x=>`<option ${a.posicao===x?"selected":""}>${x}</option>`).join("")}
-      </select></label>
+      ${(()=>{const ef=ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(a,ctx.store.posicoesZerozero,cipa,escSel):{posicao:a.posicao||""};return ["","GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(x=>`<option ${ef.posicao===x?"selected":""}>${x}</option>`).join("");})()}
+      </select></label>${(()=>{const ef=ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(a,ctx.store.posicoesZerozero,cipa,escSel):null;return ef&&ef.origem==="zerozero"?'<p class="hint">Posição sugerida zerozero (fonte externa, não oficial): '+escHtml(ef.sugestao.posicaoZerozero||ef.posicao)+' · recolhida '+escHtml(String(ef.sugestao.recolhidoEm||ctx.store.posicoesZerozero.actualizado||"").slice(0,10))+'. Editar acima passa a manual e nunca é sobrescrito.</p>':ef&&ef.sugestao?'<p class="hint">Sugestão zerozero sem lado definido: '+escHtml(ef.sugestao.posicaoZerozero||"")+' (não preenche posição principal).</p>':"";})()}
       <div style="margin-top:10px"><label>Objectivo golos época <input id="perfilObjGolos" type="number" min="0" value="${a.objectivoGolos||""}" style="width:80px;font-size:16px;padding:8px"></label>
       <label>Objectivo rating <input id="perfilObjRating" type="number" min="4" max="10" step="0.1" value="${a.objectivoRating||""}" style="width:80px;font-size:16px;padding:8px"></label></div></div>
       <button data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
@@ -173,7 +173,7 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     if(!confirm("Apagar esta atleta da app?\n\nRemove identidade, foto e objectivos e limpa nome/CIPA de eventos, planteis e treinos. Resultados e totais de equipa ficam."))return;
     if(!confirm("Confirmar outra vez: apagar atleta com tombstone sincronizado?"))return;
     deleteAthleteWithTombstone(cipa); fecharPerfil(); alert("Atleta apagada. Sincroniza com a Drive para propagar o tombstone."); };
-  const posSel=$("perfilPosicao"); if(posSel)posSel.onchange=()=>{a.posicao=posSel.value;save();};
+  const posSel=$("perfilPosicao"); if(posSel)posSel.onchange=()=>{a.posicao=posSel.value;a.posicaoOrigem="manual";a.posicaoEditadaEm=new Date().toISOString();save();};
   const og=$("perfilObjGolos"),or=$("perfilObjRating");
   if(og)og.onchange=()=>{a.objectivoGolos=Number(og.value)||null;save();abrirPerfilJogadora(cipa,backTeam,escSel);};
   if(or)or.onchange=()=>{a.objectivoRating=Number(or.value)||null;save();abrirPerfilJogadora(cipa,backTeam,escSel);};
@@ -203,7 +203,7 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr></table></div>`:'<p class="hint">Sem jogos terminados registados.</p>'}
     <h3>Profundidade por posição — ${teamName} ${escalao}</h3>
     <p class="hint">${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
-      const n=roster.filter(i=>i.a.posicao===pos).length;
+      const n=roster.filter(i=>(ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao).posicao:i.a.posicao)===pos).length;
       return pos+": "+n;}).join(" · ")}</p>
     <h3>Plantel</h3>
     ${roster.map(i=>`<div class="gameRow"><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(i.a.cipa)}" data-team="${escHtml(teamName)}" data-season="${escHtml(season)}" data-escalao="${escHtml(escalao)}">${fotoHtml(i.a.cipa,i.a.nomeCurto,false,escalao)}<b>${i.numero}</b> ${escHtml(i.a.nomeCurto)}</span></div>`).join("")||'<p class="hint">Plantel por carregar na base.</p>'}

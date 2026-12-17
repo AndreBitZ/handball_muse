@@ -160,6 +160,7 @@ export async function buildFragments(store, revision, opts) {
         deletedGames: clone(store.deletedGames || {}),
         deletedTreinos: clone(store.deletedTreinos || {}),
         deletedAtletas: clone(store.deletedAtletas || {}),
+        posicoesZerozero: clone(store.posicoesZerozero || null),
         prefs: {
           fastModeDefault: !!store.fastModeDefault,
           goalZoneEnabled: !!store.goalZoneEnabled,
@@ -319,6 +320,7 @@ export async function assembleFragments(manifest, fragmentsByKey) {
     voiceEnabled: prefs.voiceEnabled !== false, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,
     dashboardTiles: clone(Array.isArray(prefs.dashboardTiles)?prefs.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
+    posicoesZerozero: clone(meta.posicoesZerozero || null),
     treinos, deletedTreinos, deletedAtletas, games, deletedGames
   };
 }

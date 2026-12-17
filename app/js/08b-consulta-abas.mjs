@@ -182,7 +182,7 @@ function renderPlayersTab(){
   const cmpDraw=()=>{
     const A=agg0.players[$("cmpA")&&$("cmpA").value],B=agg0.players[$("cmpB")&&$("cmpB").value];
     if(!A||!B||!$("cmpResult"))return;
-    const pos=c=>{const a=ctx.store.atletas&&ctx.store.atletas[c];return a&&a.posicao?a.posicao:"posição por definir";};
+    const pos=c=>{const a=ctx.store.atletas&&ctx.store.atletas[c];const ef=a&&ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(a,ctx.store.posicoesZerozero,c):null;return ef&&ef.posicao?ef.posicao+(ef.origem==="zerozero"?" (zerozero)":""):"posição por definir";};
     $("cmpResult").innerHTML=`<div class="row" style="align-items:center;margin:10px 0">
       <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name)}<b>${escHtml(A.name)}</b><br><span class="hint">${pos(A.cipa)}</span><br>${ratingHtml(A.pts)}</div>
       <b>VS</b>
