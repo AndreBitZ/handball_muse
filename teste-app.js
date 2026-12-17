@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.21.0 JS", d.body.textContent.includes("v8.21.0 (JS)"));
+  check("rodapé v8.21.1 JS", d.body.textContent.includes("v8.21.1 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.21.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.21.1" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -892,8 +892,23 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.21.0")&&idx.includes("app.css?v=v8.21.0")&&
+      idx.includes("main.mjs?v=v8.21.1")&&idx.includes("app.css?v=v8.21.1")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
+    const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
+      rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
+    check("actualizacao retomar app verifica SW sem guarda sessionStorage",
+      boot.includes('register("sw.js",{updateViaCache:"none"})')&&
+      boot.includes('addEventListener("pageshow",checkSwUpdate)')&&
+      boot.includes('visibilityState==="visible"')&&
+      !boot.includes("hm-sw-reload"));
+    check("actualizar app navega cache-busting sem tocar dados",
+      boot.includes('location.replace(location.pathname+"?atualizar="+Date.now()')&&
+      boot.includes('k.startsWith("muse-andebol-")')&&
+      !boot.includes("localStorage.clear")&&!boot.includes("indexedDB.deleteDatabase")&&
+      rootIdx.includes('app/index.html?atualizar="+Date.now()'));
+    check("SW install tolerante e preserva fotos",
+      sw.includes("Promise.allSettled(FILES.map")&&
+      sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v",VERSION)'));
     const cssRel=fs.readFileSync(APP_DIR+"css/app.css","utf8");
     check("relatorios premium print A4 cartoes nao partem",
       cssRel.includes("@page{size:A4")&&cssRel.includes(".relPlayerCard")&&

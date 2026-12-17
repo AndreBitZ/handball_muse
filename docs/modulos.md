@@ -216,6 +216,10 @@ remates/xG. Só apresentação: lógica, dados, sincronização e ordem ou
 alvos dos botões ao vivo intactos. Etapa 4 aguarda confirmação no
 aparelho de André.
 
+### v8.21.1 — Entrega de actualização fiável
+
+- Verificação do service worker ao retomar a app (visível/pageshow/focus/online), URL canónico `sw.js` com `updateViaCache:"none"`, install tolerante a falhas parciais durante a propagação do Pages, cache de fotos preservada e botão Actualizar com navegação cache-busting no mesmo caminho, sem tocar localStorage/IndexedDB. Sem Etapa 5.
+
 ### v8.21.0 — Etapa 4 visual: Ao vivo polido
 
 Só polimento visual do Ao vivo: marcador, relógio e parte mais

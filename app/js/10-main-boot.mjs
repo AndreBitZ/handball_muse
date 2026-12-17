@@ -41,30 +41,52 @@ setInterval(() => { $("clock").textContent = fmtClock(partSec()); renderTimers()
   }
 }, 500);
 { const fv=$("appVersion"); if(fv) fv.textContent="muse_andebol app · "+ASSET_VERSION+" (JS)"; }
+try{ const u=new URL(location.href);
+  if(u.searchParams.has("atualizar")){ u.searchParams.delete("atualizar");
+    history.replaceState(null,"",u.pathname+(u.search||"")+u.hash); }
+}catch(e){}
 if("serviceWorker" in navigator){
-  let swReloaded=false;
+  let swReloaded=false, swRegistration=null, lastSwCheck=0;
+  const checkSwUpdate=()=>{ const now=Date.now();
+    if(!swRegistration||now-lastSwCheck<60000)return;
+    lastSwCheck=now; swRegistration.update().catch(()=>{}); };
   navigator.serviceWorker.addEventListener("controllerchange",()=>{
-    // Nunca recarregar a meio de jogo activo; sem jogo, uma vez so.
+    // Nunca recarregar a meio de jogo activo; sem jogo, uma vez por pagina.
+    // Sem guarda em sessionStorage: ela podia bloquear a segunda entrega
+    // quando a primeira recarga ainda apanhava a versao antiga no Pages.
     if(swReloaded||(ctx.game&&!ctx.game.finished))return;
-    try{ if(sessionStorage.getItem("hm-sw-reload")==ASSET_VERSION)return;
-      sessionStorage.setItem("hm-sw-reload",ASSET_VERSION); }catch(e){}
     swReloaded=true; location.reload();
   });
-  navigator.serviceWorker.register("sw.js?v="+ASSET_VERSION,{updateViaCache:"none"})
-    .then(reg=>reg.update()).catch(()=>{});
+  // URL canonico sem query + updateViaCache none: a verificacao ignora a
+  // cache HTTP. Retomar a app suspensa no iOS nao recarrega a pagina, por
+  // isso voltar a verificar ao ficar visivel/pageshow/focus/online.
+  navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
+    .then(reg=>{ swRegistration=reg; lastSwCheck=Date.now(); return reg.update(); })
+    .catch(()=>{});
+  document.addEventListener("visibilitychange",()=>{
+    if(document.visibilityState==="visible")checkSwUpdate(); });
+  window.addEventListener("pageshow",checkSwUpdate);
+  window.addEventListener("focus",checkSwUpdate);
+  window.addEventListener("online",checkSwUpdate);
 }
 $("updateBtn").onclick = async () => {
+  const btn=$("updateBtn"); if(btn){btn.disabled=true;btn.textContent="A actualizar…";}
   try{
     if("serviceWorker" in navigator){
       const regs = await navigator.serviceWorker.getRegistrations();
       await Promise.all(regs.map(r => r.unregister()));
     }
     if(window.caches){
+      // So caches da app: fotos FPA ficam, dados locais nunca sao tocados.
       const keys = await caches.keys();
-      await Promise.all(keys.map(k => caches.delete(k)));
+      await Promise.all(keys.filter(k=>k.startsWith("muse-andebol-"))
+        .map(k => caches.delete(k)));
     }
   }catch(e){}
-  location.reload(true);
+  // Navegacao nova com query unica: reload simples podia ser servido pela
+  // cache HTTP/CDN com o HTML antigo. Mesmo caminho/origem, por isso
+  // localStorage e IndexedDB (jogos) ficam intactos.
+  location.replace(location.pathname+"?atualizar="+Date.now()+location.hash);
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
