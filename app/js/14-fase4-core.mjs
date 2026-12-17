@@ -178,6 +178,53 @@ export function temporalMaps(g, dimension) {
   return [...groups.values()].sort(order);
 }
 
+// Subfiltros dos mapas temporais (v8.15.0): opcoes de valor por dimensao
+// para mostrar UMA fatia de cada vez, sem scroll por todas. Bloco traz os
+// 12 blocos 0-5..55-60 e Parte as duas partes, mesmo vazios (n=0 honesto);
+// sistema/situacao/tipo so valores presentes. "Todos" soma as fatias.
+// Calculo intacto: so organiza os grupos ja calculados por temporalMaps.
+const SITUACAO_ORDER = ["Igualdade", "Superioridade", "Inferioridade", "7x6"];
+export function temporalFilterOptions(groups, dimension) {
+  groups = groups || [];
+  const blankSide = () => ({ shots: 0, goals: 0, xg: 0, perdas: 0, events: 0, zones: {} });
+  const blankGroup = (key, label) => ({ key, label, n: 0, MinhaEquipa: blankSide(), "Adversário": blankSide() });
+  let slices;
+  if (dimension === "bloco") {
+    const byKey = new Map(groups.map(g => [g.key, g]));
+    slices = Array.from({ length: 12 }, (_, b) =>
+      byKey.get(String(b)) || blankGroup(String(b), (b * 5) + "-" + (b * 5 + 5) + "'"));
+  } else if (dimension === "parte") {
+    const byKey = new Map(groups.map(g => [g.key, g]));
+    slices = [1, 2].map(p => byKey.get(String(p)) || blankGroup(String(p), p + ".ª parte"));
+  } else if (dimension === "situacao") {
+    slices = [...groups].sort((a, b) => {
+      const ia = SITUACAO_ORDER.indexOf(a.key), ib = SITUACAO_ORDER.indexOf(b.key);
+      return (ia < 0 ? 99 : ia) - (ib < 0 ? 99 : ib) || b.n - a.n;
+    });
+  } else slices = [...groups];
+  const todos = blankGroup("__todos", "Todos");
+  for (const gr of slices) {
+    todos.n += gr.n || 0;
+    for (const side of ["MinhaEquipa", "Adversário"]) {
+      const t = todos[side], s = gr[side] || blankSide();
+      t.shots += s.shots || 0; t.goals += s.goals || 0; t.xg += s.xg || 0;
+      t.perdas += s.perdas || 0; t.events += s.events || 0;
+      for (const [z, zz] of Object.entries(s.zones || {})) {
+        const tz = t.zones[z] = t.zones[z] || { shots: 0, goals: 0 };
+        tz.shots += zz.shots || 0; tz.goals += zz.goals || 0;
+      }
+    }
+  }
+  return [todos, ...slices];
+}
+// Valor seleccionado: mantem se ainda valido, senao primeira fatia
+// (nunca "Todos" por defeito: o filtro nasce numa fatia concreta).
+export function pickTemporalOption(options, selectedKey) {
+  options = options || [];
+  return options.find(o => o.key === selectedKey)
+    || options.find(o => o.key !== "__todos") || options[0] || null;
+}
+
 // Replay por eventos: um frame por evento, marcador e xG acumulado das
 // duas equipas, momentum = diferenca de golos/xG ate esse evento.
 export function replayFrames(g) {
@@ -227,5 +274,6 @@ export function computeGameReading(g) {
     replay: replayFrames(g), playlists: playlists(g) };
 }
 export const HandballFase4 = Object.freeze({ hashGame, gamesKey, aggregateGames,
-  createAggregateCache, temporalMaps, TEMPORAL_DIMENSIONS, replayFrames, playlists,
+  createAggregateCache, temporalMaps, temporalFilterOptions, pickTemporalOption,
+  TEMPORAL_DIMENSIONS, replayFrames, playlists,
   computeGameReading, zoneOf, ZONE_LABELS, pointsOf });

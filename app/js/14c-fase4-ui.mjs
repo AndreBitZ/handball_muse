@@ -46,14 +46,19 @@ function zoneGrid(side) {
       title: z + ": " + zz.goals + " golos em " + zz.shots + " remates" }];
   })));
 }
-function temporalHtml(g, temporal, dim) {
-  const groups = temporal[dim] || [];
-  if (!groups.length) return '<p class="hint">Sem dados registados para esta dimensão (não inventado).</p>';
-  return groups.map(gr => `<h4>${escHtml(gr.label)} · n=${gr.n} remate(s)</h4>
-    <div class="mapsGrid">
-      <div><p class="hint"><b>${escHtml(g.teamName)}</b> · ${gr.MinhaEquipa.goals}/${gr.MinhaEquipa.shots} golos/remates · xG total ${fmt2(gr.MinhaEquipa.xg)} (n=${gr.MinhaEquipa.shots}) · ${gr.MinhaEquipa.perdas} perdas</p>${zoneGrid(gr.MinhaEquipa)}</div>
-      <div><p class="hint"><b>${escHtml(g.oppName)}</b> · ${gr["Adversário"].goals}/${gr["Adversário"].shots} golos/remates · xG total ${fmt2(gr["Adversário"].xg)} (n=${gr["Adversário"].shots}) · ${gr["Adversário"].perdas} perdas</p>${zoneGrid(gr["Adversário"])}</div>
-    </div>`).join("");
+// Subfiltros (v8.15.0): segunda linha de botoes com os valores da
+// dimensao; mostra SO a fatia seleccionada, sem scroll por todas.
+function temporalSliceHtml(g, gr) {
+  if (!gr) return '<p class="hint">Sem dados registados para esta dimensão (não inventado).</p>';
+  const side = (name, s) => `<div><p class="hint"><b>${escHtml(name)}</b> · ${s.goals}/${s.shots} golos/remates · xG total ${fmt2(s.xg)} (n=${s.shots}) · ${s.perdas} perdas</p>${zoneGrid(s)}</div>`;
+  return `<h4>${escHtml(gr.label)} · n=${gr.n} remate(s)</h4>
+    ${gr.n ? "" : '<p class="hint">Sem remates registados nesta fatia (não inventado).</p>'}
+    <div class="mapsGrid">${side(g.teamName, gr.MinhaEquipa)}${side(g.oppName, gr["Adversário"])}</div>`;
+}
+function temporalFiltersHtml(options, selected) {
+  return `<div class="temporalFilters" role="group" aria-label="Filtrar valor">${options.map(o =>
+    `<button data-temporal-value="${escHtml(o.key)}" aria-pressed="${o === selected}"
+      class="temporalChip${o === selected ? " primary" : ""}${o.n ? "" : " empty"}">${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}</div>`;
 }
 function replayHtml(g, frames) {
   if (!frames.length) return '<p class="hint">Sem eventos para replay.</p>';
@@ -115,11 +120,28 @@ export async function bindFase4(g) {
     ["situacao", "Situação numérica"], ["tipo", "Tipo"]];
   box.innerHTML = `<p class="hint">Cálculo ${via === "worker" ? "em worker (fora da thread principal)" : "diferido (worker indisponível neste aparelho)"} · hash ${escHtml(reading.hash)}</p>
     <div class="row">${dims.map(([d, l], i) => `<button data-temporal="${d}" class="${i ? "" : "primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
-    <div id="temporalBox">${temporalHtml(g, reading.temporal, "bloco")}</div>
+    <div id="temporalFilters"></div>
+    <div id="temporalBox"></div>
     <h3>Replay por eventos</h3>${replayHtml(g, reading.replay)}`;
+  // Estado por dimensao: trocar de dimensao e voltar mantem a fatia;
+  // valor invalido cai para a primeira fatia dessa dimensao.
+  const selByDim = {};
+  const drawTemporal = dim => {
+    const options = HandballFase4.temporalFilterOptions(reading.temporal[dim] || [], dim);
+    const selected = HandballFase4.pickTemporalOption(options, selByDim[dim]);
+    if (selected) selByDim[dim] = selected.key;
+    const fbox = $("temporalFilters"), tbox = $("temporalBox");
+    if (!fbox || !tbox) return;
+    fbox.innerHTML = temporalFiltersHtml(options, selected);
+    tbox.innerHTML = temporalSliceHtml(g, selected);
+    fbox.querySelectorAll("[data-temporal-value]").forEach(btn => btn.onclick = () => {
+      selByDim[dim] = btn.dataset.temporalValue; drawTemporal(dim);
+    });
+  };
+  drawTemporal("bloco");
   box.querySelectorAll("[data-temporal]").forEach(btn => btn.onclick = () => {
     box.querySelectorAll("[data-temporal]").forEach(b => b.classList.toggle("primary", b === btn));
-    $("temporalBox").innerHTML = temporalHtml(g, reading.temporal, btn.dataset.temporal);
+    drawTemporal(btn.dataset.temporal);
   });
   const pl = $("fase4Playlists"); if (pl) { pl.innerHTML = playlistsHtml(g, reading.playlists);
     pl.querySelectorAll("[data-fase4-local-clip]").forEach(b => b.onclick = () => {

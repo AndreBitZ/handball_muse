@@ -9,6 +9,7 @@ const dom = new JSDOM(html, {
   runScripts: "dangerously", pretendToBeVisual: true,
   beforeParse(window) {
     window.alert = () => {}; window.confirm = () => true;
+    window.Worker = undefined; // fase 4 usa fallback diferido, deterministico
     window.navigator.vibrate = () => {};
     window.URL.createObjectURL = () => "blob:x";
     window.HTMLElement.prototype.scrollIntoView = () => {};
@@ -21,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.14.0", d.body.textContent.includes("v8.14.0"));
+  check("rodapé v8.15.0", d.body.textContent.includes("v8.15.0"));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
   check("Criar jogo desbloqueado sem jogo activo", !d.querySelector('[data-tab="inicio"]').disabled);
   check("controlos ao vivo escondidos fora da aba Ao vivo",
@@ -146,7 +147,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.14.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.15.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -663,8 +664,37 @@ try {
     afterDelete.games.flatMap(g=>g.events).every(e=>e.cipa!=="123"&&e.jogadora!=="Jogadora Um") &&
     afterDelete.games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo").length===goalsBeforeDelete);
 } catch (e) { fail.push("excepção: " + e.message); }
+// Reabre um jogo com eventos: a pagina anterior foi substituida entretanto.
+try{ const gFim=w.__ctx.store.games.find(g=>g.events.length); if(gFim) w.__ctx.abrirJogo(gFim.id); }catch(e){}
 setTimeout(()=>{
   try{
+    // Subfiltros mapas temporais v8.15.0 (render assincrono fase 4).
+    const chips=[...d.querySelectorAll("[data-temporal-value]")];
+    check("subfiltros bloco Todos+12 chips com n",
+      chips.length===13&&chips[0].textContent.includes("Todos")&&
+      chips[1].textContent.includes("0-5'")&&chips[12].textContent.includes("55-60'")&&
+      chips.every(c=>c.textContent.includes("n=")));
+    check("subfiltro mostra so uma fatia seleccionada",
+      d.querySelectorAll("#temporalBox h4").length===1&&
+      d.querySelector("#temporalBox h4").textContent.includes("0-5'")&&
+      chips[1].getAttribute("aria-pressed")==="true"&&chips[1].classList.contains("primary"));
+    click(chips[2]); // 5-10'
+    check("subfiltro troca fatia sem listar todas",
+      d.querySelectorAll("#temporalBox h4").length===1&&
+      d.querySelector("#temporalBox h4").textContent.includes("5-10'")&&
+      d.querySelector('[data-temporal-value="1"]').getAttribute("aria-pressed")==="true");
+    click(d.querySelector('[data-temporal="parte"]'));
+    const parteChips=[...d.querySelectorAll("[data-temporal-value]")];
+    check("subfiltro parte Todos 1a 2a",
+      parteChips.length===3&&parteChips[1].textContent.includes("1.ª parte")&&
+      d.querySelector("#temporalBox h4").textContent.includes("1.ª parte"));
+    click(d.querySelector('[data-temporal="bloco"]'));
+    check("subfiltro voltar a bloco mantem fatia 5-10",
+      d.querySelector("#temporalBox h4").textContent.includes("5-10'")&&
+      d.querySelector('[data-temporal-value="1"]').classList.contains("primary"));
+    click(d.querySelector('[data-temporal="situacao"]'));
+    check("subfiltro situacao so valores presentes",
+      [...d.querySelectorAll("[data-temporal-value]")].map(c=>c.dataset.temporalValue).join()==="__todos,Igualdade");
     const w3alerts=globalThis.__w3alerts||[];
     check("sync bloqueado enquanto houver casca vazia por terminar",
       w3alerts.some(m=>m.includes("Sincronização parada")));
@@ -673,4 +703,4 @@ console.log("OK:", ok.length); ok.forEach(x => console.log("  ✓", x));
 console.log("FALHAS:", fail.length); fail.forEach(x => console.log("  ✗", x));
 console.log("ERROS JS:", errors.length); errors.forEach(x => console.log("  !", x));
 process.exit(fail.length || errors.length ? 1 : 0);
-},50);
+},600); // tempo para o render diferido fase 4 (subfiltros) assentar
