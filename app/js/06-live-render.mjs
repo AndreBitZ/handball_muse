@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -27,7 +27,7 @@ function renderPlayers(){
   $("players").innerHTML = ctx.game.rosters[ctx.game.team].map(p =>
     `<button class="player ${ctx.game.player&&ctx.game.player[0]===p[0]?"sel":""}" data-n="${p[0]}">${fotoHtml(p[2],p[1],false,ctx.game.escalao)}<b>${p[0]}</b><span>${escHtml(nomeCurto(p[1]))}</span></button>`).join("");
   document.querySelectorAll("#players .player").forEach(b => b.onclick = () => {
-    if(ctx.game.focusPlayer){ alert("Modo uma jogadora activo. Desliga o foco para voltar ao registo normal."); return; }
+    if(ctx.game.focusPlayer){ mostrarMensagem("Modo uma jogadora activo. Desliga o foco para voltar ao registo normal."); return; }
     ctx.game.player = ctx.game.rosters[ctx.game.team].find(p => p[0]==b.dataset.n); save(); renderPlayers(); });
   $("situacao").innerHTML = SITUACOES.map(s =>
     `<button class="sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
@@ -43,7 +43,7 @@ function renderPlayers(){
   $("onCourt").innerHTML=ctx.game.rosters.MinhaEquipa.map(pl=>{
     const key=pl[2]||pl[1];const on=ctx.game.onCourt.includes(key);
     const mins=Math.floor((ctx.game.minutesByCipa[key]||0)/60);
-    return `<button class="player ${on?"sel":""}" data-court="${key}"><b>${pl[0]}</b><span>${nomeCurto(pl[1])}</span><small>${on?"EM CAMPO":"banco"} · ${mins}'</small></button>`;}).join("");
+    return `<button class="player ${on?"sel":""}" data-court="${key}"><b>${pl[0]}</b><span>${escHtml(nomeCurto(pl[1]))}</span><small>${on?"EM CAMPO":"banco"} · ${mins}'</small></button>`;}).join("");
   document.querySelectorAll("[data-court]").forEach(b=>b.onclick=()=>{
     const key=b.dataset.court;
     ctx.game.onCourt=ctx.game.onCourt.includes(key)?ctx.game.onCourt.filter(x=>x!==key):[...ctx.game.onCourt,key];
@@ -124,11 +124,11 @@ function renderCourt(){
      <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}">${label}</text>`; }).join("")
     + `<g transform="scale(30)">${HandballCourt.halfCourtLinesSvg()}</g>`;
   document.querySelectorAll(".zone").forEach(r => r.onclick = () => {
-    if(!ctx.pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
+    if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
     finishShot(r.dataset.tipo, r.dataset.zona); });
   $("specialShots").innerHTML = SPECIAL.map(s => `<button class="res" data-tipo="${s}">${s}</button>`).join("");
   document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {
-    if(!ctx.pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
+    if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
     finishShot(b.dataset.tipo, null); });
 }
 function teamStats(team){

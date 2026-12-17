@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.23.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.23.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.24.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.24.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -244,11 +244,11 @@ function openEventEditor(index,opts={}){
     const shot=$("editTipo").value;
     const situacao=$("editSituacao").value;
     const tm=String($("editTempo").value).trim().match(/^(\d{1,2}):([0-5]\d)$/);
-    if(!tm){alert("Tempo inválido. Usa mm:ss, por exemplo 42:15.");return;}
+    if(!tm){mostrarMensagem("Tempo inválido. Usa mm:ss, por exemplo 42:15.");return;}
     const t=(+tm[1])*60+(+tm[2]);
-    if(t>3599){alert("Tempo fora do jogo (máximo 59:59).");return;}
-    if(SHOT_RESULTS.includes(resultado)&&!shot){alert("Resultado de remate precisa de tipo/zona.");return;}
-    if(resultado!=="Time-out"&&!pl){alert("Escolhe a jogadora no plantel dessa equipa.");return;}
+    if(t>3599){mostrarMensagem("Tempo fora do jogo (máximo 59:59).");return;}
+    if(SHOT_RESULTS.includes(resultado)&&!shot){mostrarMensagem("Resultado de remate precisa de tipo/zona.");return;}
+    if(resultado!=="Time-out"&&!pl){mostrarMensagem("Escolhe a jogadora no plantel dessa equipa.");return;}
     let tipo=null,zona=null;
     if(SHOT_RESULTS.includes(resultado)&&shot){
       const m=shot.match(/^(Ponta|Penetração|Pivot|6m|9m) (Esq|Centro|Dir)$/);
@@ -402,7 +402,7 @@ $("seteGuiado").onclick = () => {
   $("wizardHint").innerHTML = '<span class="warn">Passo 1 de 3: escolhe a jogadora que ganhou o 7m e toca outra vez no botão.</span>';
   $("seteGuiado").textContent = "Confirmar quem ganhou o 7m"; };
 function wizardAdvance(){
-  if(!ctx.game.player){ alert("Escolhe primeiro a jogadora."); return true; }
+  if(!ctx.game.player){ mostrarMensagem("Escolhe primeiro a jogadora."); return true; }
   if(ctx.wizard.step===1){
     ctx.pendingResult="7m"; const t=ctx.game.team; addEvent(null,null,{situacao:"Igualdade"});
     ctx.wizard={step:2, team:t};
@@ -421,16 +421,16 @@ function wizardAdvance(){
 }
 $("saveTargets").onclick=()=>{const targets={};
   document.querySelectorAll("[data-target]").forEach(inp=>{if(inp.value!=="")targets[inp.dataset.target]=Number(inp.value);});
-  ctx.game.targets=targets;save();renderAlerts();alert("Alvos guardados neste jogo.");};
+  ctx.game.targets=targets;save();renderAlerts();mostrarMensagem("Alvos guardados neste jogo.");};
 $("flipBtn").onclick = () => { ctx.game.courtFlip = !ctx.game.courtFlip; save(); renderCourt(); };
-$("teamLus").onclick = () => { if(ctx.game.focusPlayer){alert("Modo uma jogadora activo. Desliga o foco para trocar de equipa.");return;} ctx.game.team="MinhaEquipa"; ctx.game.player=null; save(); renderPlayers(); };
-$("teamAdv").onclick = () => { if(ctx.game.focusPlayer){alert("Modo uma jogadora activo. Desliga o foco para trocar de equipa.");return;} ctx.game.team="Adversário"; ctx.game.player=null; save(); renderPlayers(); };
+$("teamLus").onclick = () => { if(ctx.game.focusPlayer){mostrarMensagem("Modo uma jogadora activo. Desliga o foco para trocar de equipa.");return;} ctx.game.team="MinhaEquipa"; ctx.game.player=null; save(); renderPlayers(); };
+$("teamAdv").onclick = () => { if(ctx.game.focusPlayer){mostrarMensagem("Modo uma jogadora activo. Desliga o foco para trocar de equipa.");return;} ctx.game.team="Adversário"; ctx.game.player=null; save(); renderPlayers(); };
 $("grBtn").onclick = () => {
   const grid = $("grGrid");
   if(grid.style.display !== "none"){ grid.style.display = "none"; return; }
   grid.style.display = "grid";
   grid.innerHTML = ctx.game.rosters.MinhaEquipa.map(p =>
-    `<button class="player ${ctx.game.gr===p[1]?"sel":""}" data-grhome="${p[0]}"><b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
+    `<button class="player ${ctx.game.gr===p[1]?"sel":""}" data-grhome="${p[0]}"><b>${p[0]}</b><span>${escHtml(nomeCurto(p[1]))}</span></button>`).join("");
   grid.querySelectorAll("[data-grhome]").forEach(b => b.onclick = () => {
     const p = ctx.game.rosters.MinhaEquipa.find(x => x[0]==b.dataset.grhome);
     ctx.game.gr = p[1]; grid.style.display = "none"; save(); renderPlayers(); }); };
@@ -439,7 +439,7 @@ $("grAdvBtn").onclick = () => {
   if(grid.style.display !== "none"){ grid.style.display = "none"; return; }
   grid.style.display = "grid";
   grid.innerHTML = ctx.game.rosters["Adversário"].map(p =>
-    `<button class="player ${ctx.game.grAdv===p[0]+" "+p[1]?"sel":""}" data-gr="${p[0]}"><b>${p[0]}</b><span>${nomeCurto(p[1])}</span></button>`).join("");
+    `<button class="player ${ctx.game.grAdv===p[0]+" "+p[1]?"sel":""}" data-gr="${p[0]}"><b>${p[0]}</b><span>${escHtml(nomeCurto(p[1]))}</span></button>`).join("");
   grid.querySelectorAll("[data-gr]").forEach(b => b.onclick = () => {
     const p = ctx.game.rosters["Adversário"].find(x => x[0]==b.dataset.gr);
     ctx.game.grAdv = p[0]+" "+p[1];
@@ -468,7 +468,7 @@ $("endBtn").onclick = () => {
   ctx.game.clockElapsed = partSec(); ctx.game.clockStart = null; ctx.game.clockHeartbeatAt=null; ctx.game.finished = true;
   ctx.store.activeGameId=null; ctx.selectedGameId=ctx.game.id;
   setWakeLock(false); save(); render(); setTab("jogos");
-  alert(`Fim do jogo: ${escHtml(homeLabel())} ${L.goals}–${A.goals} ${escHtml(oppLabel())}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`); };
+  mostrarMensagem(`Fim do jogo: ${escHtml(homeLabel())} ${L.goals}–${A.goals} ${escHtml(oppLabel())}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`); };
 $("undoBtn").onclick = () => { const ev=ctx.game.events.pop();
   if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])]; save(); render(); };
 $("lastUndo").onclick = () => { const ev=ctx.game.events.pop();
@@ -476,17 +476,17 @@ $("lastUndo").onclick = () => { const ev=ctx.game.events.pop();
 $("gameSel").onchange = e => { if(isLiveLocked()){renderGames();return;} ctx.store.current = e.target.value;
   ctx.game = ctx.store.games.find(g=>g.id===ctx.store.current); ctx.pendingResult=null; save(); render(); };
 $("minhaEquipaInput").value=ctx.store.minhaEquipa||"";
-$("minhaEquipaBtn").onclick=()=>{ctx.store.minhaEquipa=$("minhaEquipaInput").value.trim()||"";save();alert("A minha equipa: "+ctx.store.minhaEquipa+". Jogos novos nascem com esta equipa; dados antigos intactos.");render();};
+$("minhaEquipaBtn").onclick=()=>{ctx.store.minhaEquipa=$("minhaEquipaInput").value.trim()||"";save();mostrarMensagem("A minha equipa: "+ctx.store.minhaEquipa+". Jogos novos nascem com esta equipa; dados antigos intactos.");render();};
 $("testGameBtn").onclick=()=>{
   const g=newGame("TESTE "+new Date().toISOString().slice(0,16).replace("T"," "));
   g.teste=true;g.oppName="Equipa Teste";g.jornada="TESTE";
   ctx.store.games.push(g);ctx.game=g;ctx.store.current=g.id;ctx.store.activeGameId=g.id;
   save();setTab("live");render();
-  alert("Jogo TESTE criado. Regista à vontade: não conta para estatísticas, relatórios nem perfis. Apaga no fim em Jogos, ou fica guardado marcado TESTE.");
+  mostrarMensagem("Jogo TESTE criado. Regista à vontade: não conta para estatísticas, relatórios nem perfis. Apaga no fim em Jogos, ou fica guardado marcado TESTE.");
 };
 $("newGameBtn").onclick = () => setTab("inicio");
 $("deleteGameBtn").onclick = () => {
-  if(!ctx.store.games.some(g=>g.id===ctx.game.id))return alert("Sem jogo guardado para apagar. Cria um jogo ou sincroniza com a Drive.");
+  if(!ctx.store.games.some(g=>g.id===ctx.game.id))return mostrarMensagem("Sem jogo guardado para apagar. Cria um jogo ou sincroniza com a Drive.");
   if(!confirm(`Apagar definitivamente "${ctx.game.name}" e os ${ctx.game.events.length} eventos registados?`)) return;
   if(!confirm("Tens a certeza? Exporta o JSON antes se quiseres guardar uma cópia.")) return;
   if(ctx.store.activeGameId===ctx.game.id)ctx.store.activeGameId=null;
@@ -553,6 +553,6 @@ $("saveRosters").onclick = () => {
   const adv = parse($("rosterAdv").value,ctx.game.rosters["Adversário"],ctx.game.oppName);
   if(lus.length) ctx.game.rosters.MinhaEquipa = lus;
   if(adv.length) ctx.game.rosters["Adversário"] = adv;
-  ctx.game.player = null; save(); render(); alert("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
+  ctx.game.player = null; save(); render(); mostrarMensagem("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
 export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderIndex, playerStats, renderIndividual, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, wizardAdvance, setWakeLock });
 export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderIndex, playerStats, renderIndividual, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, wizardAdvance, setWakeLock };

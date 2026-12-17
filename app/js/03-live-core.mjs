@@ -1,7 +1,7 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import { semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
@@ -54,7 +54,7 @@ function addEvent(tipo, zona, extra){
   const nowMs = Date.now();
   if(key===ctx.lastAddKey && nowMs-ctx.lastAddAt<600) return; // anti-duplo-toque
   ctx.lastAddKey = key; ctx.lastAddAt = nowMs;
-  if(!ctx.game.player && ctx.pendingResult!=="Time-out"){ alert("Escolhe primeiro a jogadora."); return; }
+  if(!ctx.game.player && ctx.pendingResult!=="Time-out"){ mostrarMensagem("Escolhe primeiro a jogadora."); return; }
   ctx.game.events.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
     t:Math.round(clockSec()), equipa:ctx.game.team,
     numero:ctx.game.player?ctx.game.player[0]:null, jogadora:ctx.game.player?semAcentos(ctx.game.player[1]):null,

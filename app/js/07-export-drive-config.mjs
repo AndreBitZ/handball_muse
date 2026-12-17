@@ -1,8 +1,8 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -215,20 +215,20 @@ function bindVideoSection(g,rerender){
     const url=validVideoUrl($("videoUrlInput").value);
     const off1=parseVideoOffset($("videoOffset1Input").value);
     const off2=parseVideoOffset($("videoOffset2Input").value);
-    if($("videoUrlInput").value.trim()&&!url){alert("Link de vídeo inválido. Cola um endereço http/https completo.");return;}
-    if($("videoUrlInput").value.trim()&&!url){alert("O vídeo não fica na Drive nem aceita link inválido. Usa link YouTube ou selecciona o MP4 local neste aparelho.");return;}
-    if(off1===null||off2===null){alert("Desfasamento inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
+    if($("videoUrlInput").value.trim()&&!url){mostrarMensagem("Link de vídeo inválido. Cola um endereço http/https completo.");return;}
+    if($("videoUrlInput").value.trim()&&!url){mostrarMensagem("O vídeo não fica na Drive nem aceita link inválido. Usa link YouTube ou selecciona o MP4 local neste aparelho.");return;}
+    if(off1===null||off2===null){mostrarMensagem("Desfasamento inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
     g.videoUrl=url; g.videoOffsetSeconds=off1; g.videoOffsets={1:off1,2:off2}; g.updatedAt=new Date().toISOString();
     save(); rerender();
   };
   const rm=$("videoRemoveBtn");
-  if(rm)rm.onclick=()=>{ if(confirm("Remover o link do vídeo deste jogo? O vídeo em si não é apagado.")){
+  if(rm)rm.onclick=async()=>{ if(await confirmarNaApp("Remover o link do vídeo deste jogo? O vídeo em si não é apagado.")){
     g.videoUrl=""; g.videoOffsetSeconds=0; g.videoOffsets={1:0,2:0}; g.updatedAt=new Date().toISOString(); save(); rerender(); } };
   const localFile=$("videoLocalFile");
   if(localFile)localFile.onchange=()=>{
     const f=localFile.files&&localFile.files[0]; if(!f)return;
     if(!/\.mp4$/i.test(f.name)&&(f.type&&f.type!=="video/mp4")){
-      alert("Selecciona um ficheiro MP4."); return; }
+      mostrarMensagem("Selecciona um ficheiro MP4."); return; }
     const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
     localVideoFiles.set(g.id,{url:URL.createObjectURL(f),name:f.name});
     // So metadados/referencia; o ficheiro nunca e enviado nem sincronizado.

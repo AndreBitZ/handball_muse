@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.23.0";
+export const APP_VERSION="v8.24.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -84,4 +84,54 @@ export function xgOf(ev){
   if(!SHOT_RESULTS.includes(ev.resultado)) return null;
   if(ev.tipo && ev.tipo.startsWith("CA")) return XG["CA"];
   return XG[ev.tipo+" "+ev.zona] ?? XG[ev.tipo] ?? null;
+}
+
+// Feedback nao bloqueante: mensagens e confirmacoes dentro da app, texto
+// sempre via textContent (sem innerHTML de dados importados). Confirmacoes
+// destrutivas continuam duplas onde ja eram; so muda a superficie.
+let feedbackQueue=[], feedbackShowing=false, feedbackTimer=null;
+function feedbackHost(){
+  if(typeof document==="undefined") return null;
+  let h=document.getElementById("appFeedback");
+  if(!h){h=document.createElement("div");h.id="appFeedback";h.className="appFeedback";
+    h.setAttribute("aria-live","polite");document.body.appendChild(h);}
+  return h;
+}
+function showNextFeedback(){
+  const h=feedbackHost(); if(!h||feedbackShowing||!feedbackQueue.length)return;
+  feedbackShowing=true; const item=feedbackQueue.shift();
+  const box=document.createElement("div"); box.className="appToast "+(item.kind||"info");
+  box.setAttribute("role",item.kind==="erro"?"alert":"status");
+  const txt=document.createElement("span"); txt.textContent=String(item.message??"");
+  const close=document.createElement("button"); close.type="button"; close.textContent="Fechar";
+  close.setAttribute("aria-label","Fechar mensagem");
+  const done=()=>{clearTimeout(feedbackTimer);box.remove();feedbackShowing=false;showNextFeedback();};
+  close.onclick=done; box.append(txt,close); h.replaceChildren(box);
+  feedbackTimer=setTimeout(done,Math.min(12000,Math.max(3500,String(item.message||"").length*45)));
+}
+export function mostrarMensagem(message,kind){
+  const text=String(message??"");
+  if(typeof document==="undefined") return text;
+  feedbackQueue=[{message:text,kind:kind||(/erro|falh|inv[aá]lid|não foi|nao foi/i.test(text)?"erro":"info")}];
+  feedbackShowing=false; clearTimeout(feedbackTimer); showNextFeedback(); return text;
+}
+export function confirmarNaApp(message,confirmLabel){
+  if(typeof document==="undefined") return Promise.resolve(false);
+  return new Promise(resolve=>{
+    const overlay=document.createElement("div"); overlay.className="appConfirmOverlay";
+    overlay.setAttribute("role","dialog"); overlay.setAttribute("aria-modal","true");
+    const card=document.createElement("div"); card.className="appConfirmCard";
+    const txt=document.createElement("p"); txt.textContent=String(message??"");
+    const row=document.createElement("div"); row.className="row";
+    const cancel=document.createElement("button"); cancel.type="button"; cancel.textContent="Cancelar";
+    const ok=document.createElement("button"); ok.type="button"; ok.className="primary";
+    ok.textContent=confirmLabel||"Confirmar";
+    const done=value=>{document.removeEventListener("keydown",onKey);overlay.remove();resolve(value);};
+    const onKey=e=>{if(e.key==="Escape")done(false);};
+    cancel.onclick=()=>done(false); ok.onclick=()=>done(true);
+    overlay.onclick=e=>{if(e.target===overlay)done(false);};
+    document.addEventListener("keydown",onKey);
+    row.append(cancel,ok); card.append(txt,row); overlay.appendChild(card);
+    document.body.appendChild(overlay); cancel.focus();
+  });
 }

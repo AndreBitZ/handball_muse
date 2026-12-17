@@ -1,11 +1,11 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, fapEscalaoKey, isYouthEscalao, safeHttpUrl } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.23.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.23.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.23.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, fapEscalaoKey, isYouthEscalao, safeHttpUrl , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.24.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.24.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.24.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.24.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function fapEscalaoData(escalao,season){
@@ -268,8 +268,8 @@ function renderReportsTab(){
   $("reportTeamVisualBtn").onclick=()=>relatorioVisual("adversario");
   $("reportScoutBtn").onclick=()=>scoutingVisual();
   $("reportCopyBtn").onclick=async()=>{try{if(!navigator.clipboard)throw new Error("sem clipboard");
-      await navigator.clipboard.writeText($("reportOut").value);alert("Relatório copiado.");}
-    catch(e){$("reportOut").select();alert("Não foi possível copiar automaticamente; o texto ficou seleccionado.");}};
+      await navigator.clipboard.writeText($("reportOut").value);mostrarMensagem("Relatório copiado.");}
+    catch(e){$("reportOut").select();mostrarMensagem("Não foi possível copiar automaticamente; o texto ficou seleccionado.");}};
   $("reportDownloadBtn").onclick=()=>download("relatorio_handball_muse.txt",$("reportOut").value,"text/plain");
 }
 function fapData(){return ctx.store.fap||{equipas:{},atletas:{},escaloes:{}};}
@@ -337,7 +337,7 @@ function fapHistoricoHtml(team,escalao,season){
 function treinoVisual(escalaoArg,seasonArg){
   const escSel=escalaoArg||"";
   const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&(!escSel||g.escalao===escSel)&&(!seasonArg||g.season===seasonArg)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  const g=games[0]; if(!g)return alert("Sem jogos terminados neste escalão.");
+  const g=games[0]; if(!g)return mostrarMensagem("Sem jogos terminados neste escalão.");
   const agg=aggregateEvents([g]);
   const A=Object.values(agg.teams).find(t=>sameTeam(t.name,g.teamName))||{};
   const B=Object.values(agg.teams).find(t=>sameTeam(t.name,g.oppName))||{};
@@ -446,7 +446,7 @@ function relatorioVisual(tipo){
   let header="",body="",fap="",relGame=null;
   const relEsc=tipo==="jogo"?(games.find(x=>x.id===$("reportGame").value)?.escalao||games[0]?.escalao||""):$("reportEscalao").value;
   if(tipo==="jogo"){
-    const g=games.find(x=>x.id===$("reportGame").value)||games[0]; relGame=g; if(!g)return alert("Sem jogos terminados.");
+    const g=games.find(x=>x.id===$("reportGame").value)||games[0]; relGame=g; if(!g)return mostrarMensagem("Sem jogos terminados.");
     const agg=aggregateEvents([g]);const ts=Object.values(agg.teams).map(t=>({...t,escalao:g.escalao}));
     const A=ts.find(t=>sameTeam(t.name,g.teamName))||ts[0]||{},B=ts.find(t=>sameTeam(t.name,g.oppName))||ts[1]||{};
     header=reportHeaderHtml("Ficha de jogo",g.teamName+" x "+g.oppName,

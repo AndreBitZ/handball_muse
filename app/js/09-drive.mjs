@@ -1,7 +1,7 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import {APP_VERSION, escHtml } from "./01-utils-xg.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import {APP_VERSION, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -114,7 +114,7 @@ function restoreStore(newStore,label){
   ctx.applyingRemote=true; save(); ctx.applyingRemote=false;
   ctx.store.pendingDriveSync=true; if(typeof ctx.writeEmergency==="function")ctx.writeEmergency();
   render(); renderDrive(); renderPreflight();
-  alert("Restauro concluído: "+ctx.store.games.length+" jogo(s). Sincroniza com a Drive quando confirmares que está correcto.");
+  mostrarMensagem("Restauro concluído: "+ctx.store.games.length+" jogo(s). Sincroniza com a Drive quando confirmares que está correcto.");
   return true;
 }
 async function testDriveConnection(){
@@ -127,7 +127,7 @@ async function testDriveConnection(){
   ctx.driveConfig.lastTest=new Date().toLocaleString("pt-PT"); saveDriveConfig(); renderDrive();
   const msg="Ligação OK: conta Google autorizada, pasta handballmuse acessível"+
     (dbFile?", base de dados encontrada.":", base de dados ainda não encontrada.");
-  driveStatus(msg); alert(msg);
+  driveStatus(msg); mostrarMensagem(msg);
   return {root,baseFolder,dbFile};
 }
 async function dryRunDriveSync(){
@@ -237,7 +237,7 @@ async function chooseDriveFolder(){
       ctx.driveConfig.database = true;
       saveDriveConfig(); renderDrive();
       driveStatus("Pasta handballmuse escolhida. Nada foi sincronizado: carrega Testar ligação e Simular sincronização.");
-      alert("Pasta handballmuse escolhida. Nada foi sincronizado ainda.\n\nCarrega Testar ligação e depois Simular sincronização.");
+      mostrarMensagem("Pasta handballmuse escolhida. Nada foi sincronizado ainda.\n\nCarrega Testar ligação e depois Simular sincronização.");
     })
     .build();
   picker.setVisible(true);

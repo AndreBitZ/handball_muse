@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import { escHtml, semAcentos } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import { escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.24.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -89,7 +89,7 @@ function bindDashboard() {
     let selected = HandballPriority.normalizeDashboardTiles(ctx.store.dashboardTiles);
     if (box.checked && !selected.includes(box.dataset.dashboardTile)) selected.push(box.dataset.dashboardTile);
     if (!box.checked) selected = selected.filter(id => id !== box.dataset.dashboardTile);
-    if (!selected.length) { alert("Mantem pelo menos um tile no Hoje."); box.checked = true; return; }
+    if (!selected.length) { mostrarMensagem("Mantem pelo menos um tile no Hoje."); box.checked = true; return; }
     ctx.store.dashboardTiles = selected;
     ctx.store.prefsUpdatedAt = new Date().toISOString(); save();
     callModule("renderCreateTab");
@@ -181,18 +181,19 @@ function reconciliationHtml(g) {
 }
 function bindReconciliation(g, rerender) {
   const r = HandballPriority.reconcileGame(g, ctx.store.fap);
-  document.querySelectorAll("[data-rec-apply]").forEach(btn => btn.onclick = () => {
+  document.querySelectorAll("[data-rec-apply]").forEach(btn => btn.onclick = async () => {
     const p = r.proposals[Number(btn.dataset.recApply)]; if (!p) return;
-    if (!confirm("Aplicar correccao de reconciliacao?\n\n" + p.label +
-      "\n\nO original fica preservado na auditoria e podes desfazer.")) return;
     const sel = document.querySelector('[data-rec-candidate="' + btn.dataset.recApply + '"]');
+    const candidateIds = sel ? [sel.value] : undefined;
+    if (!await confirmarNaApp("Aplicar correccao de reconciliacao?\n\n" + p.label +
+      "\n\nO original fica preservado na auditoria e podes desfazer.")) return;
     try {
-      HandballPriority.applyReconciliation(g, p, { eventIds: sel ? [sel.value] : undefined });
+      HandballPriority.applyReconciliation(g, p, { eventIds: candidateIds });
       save(); rerender();
-    } catch (e) { alert(e.message); }
+    } catch (e) { mostrarMensagem(e.message); }
   });
-  document.querySelectorAll("[data-rec-undo]").forEach(btn => btn.onclick = () => {
-    if (!confirm("Desfazer esta correccao de reconciliacao e restaurar o original?")) return;
+  document.querySelectorAll("[data-rec-undo]").forEach(btn => btn.onclick = async () => {
+    if (!await confirmarNaApp("Desfazer esta correccao de reconciliacao e restaurar o original?")) return;
     if (HandballPriority.undoReconciliation(g, btn.dataset.recUndo)) { save(); rerender(); }
   });
 }
@@ -235,28 +236,28 @@ function bindDefensiveReview(g, rerender) {
     if (!opened) {
       let url = ""; try { url = callModule("videoUrlAt", g, e, 5); } catch (err) {}
       if (url) window.open(url, "_blank", "noopener,noreferrer");
-      else alert("Selecciona o MP4 local ou guarda o link YouTube acima para abrir o clip.");
+      else mostrarMensagem("Selecciona o MP4 local ou guarda o link YouTube acima para abrir o clip.");
     }
   };
   saveBtn.onclick = () => {
     const e = g.events[Number($("defReviewEvent").value)];
     const raw = $("defReviewPlayer").value.split("|");
-    if (!e || raw.length < 4) return alert("Escolhe evento e defensora.");
+    if (!e || raw.length < 4) return mostrarMensagem("Escolhe evento e defensora.");
     const grades = HandballPriority.normalizeDefensiveReview({
       ajuda: $("defAjuda").value, recuo: $("defRecuo").value,
       duelo: $("defDuelo").value, bloco: $("defBloco").value,
       nota: $("defReviewNote").value
     });
     if ([grades.ajuda, grades.recuo, grades.duelo, grades.bloco].every(v => v == null))
-      return alert("Gradua pelo menos uma componente defensiva.");
+      return mostrarMensagem("Gradua pelo menos uma componente defensiva.");
     e.avaliacoesDefensivas = Array.isArray(e.avaliacoesDefensivas) ? e.avaliacoesDefensivas : [];
     e.avaliacoesDefensivas.push({ id: "def-" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7),
       equipa: raw[0], numero: Number(raw[1]), cipa: raw[2] || null, nome: semAcentos(raw[3]),
       ...grades, createdAt: new Date().toISOString(), origem: "video-pos-jogo" });
     g.updatedAt = new Date().toISOString(); save(); rerender();
   };
-  document.querySelectorAll("[data-def-review-delete]").forEach(btn => btn.onclick = () => {
-    if (!confirm("Apagar esta avaliacao defensiva? O evento original fica intacto.")) return;
+  document.querySelectorAll("[data-def-review-delete]").forEach(btn => btn.onclick = async () => {
+    if (!await confirmarNaApp("Apagar esta avaliacao defensiva? O evento original fica intacto.")) return;
     const [eventId, reviewId] = btn.dataset.defReviewDelete.split("|");
     const e = g.events.find(x => x.id === eventId);
     if (e) e.avaliacoesDefensivas = (e.avaliacoesDefensivas || []).filter(r => r.id !== reviewId);

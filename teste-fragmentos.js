@@ -182,7 +182,7 @@ const setFragmented = (dev, on) => {
   const upsA2 = drive.uploadsSince(mark);
   check("segunda sync sem alteracoes: 0 fragmentos gravados (prova delta)",
     upsA2.filter(n => n.startsWith("fragmento_")).length === 0 &&
-    dev.alerts.slice(alertsA2).join(" ").includes("0 fragmento(s) gravado(s), 6 reutilizado(s)"));
+    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 6 reutilizado(s)"));
   check("segunda sync mantem manifesto e espelho central na nova revisao",
     drive.contentOf("handball_muse_manifesto.json").revision ===
       drive.contentOf("handball_muse_base_dados.json").revision);
@@ -227,7 +227,7 @@ const setFragmented = (dev, on) => {
   const alertsBefore = dev.alerts.length;
   await dev.ctx.syncDriveDatabase(true);
   check("checksum adulterado: fallback para a central antiga, sync conclui",
-    dev.alerts.slice(alertsBefore).join(" ").includes("usada a base central antiga") &&
+    dev.d.body.textContent.includes("usada a base central antiga") &&
     dev.ctx.store.games.find(g => g.id === "g1").events.length === 2);
   check("checksum adulterado: reparacao registada na fila pendentes",
     (savedConfig(dev).pendingFragments || []).some(p => p.key === "jogo:g1"));
@@ -256,7 +256,7 @@ const setFragmented = (dev, on) => {
     centralAfterF.revision > manifestAfterF.revision &&
     centralAfterF.games.find(g => g.id === "g2").events.length === 2 &&
     (savedConfig(dev).pendingFragments || []).length >= 1 &&
-    dev.alerts.slice(alertsF).join(" ").includes("Fragmentada falhou"));
+    dev.d.body.textContent.includes("Fragmentada falhou"));
   const byKeyOld = {};
   manifestAfterF.fragments.forEach(e => {
     byKeyOld[e.key] = JSON.parse(drive.byName(e.path.slice(-1)[0])[0].content);

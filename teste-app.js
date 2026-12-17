@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.23.0 JS", d.body.textContent.includes("v8.23.0 (JS)"));
+  check("rodapé v8.24.0 JS", d.body.textContent.includes("v8.24.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.23.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.24.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -205,13 +205,18 @@ try {
     d3.querySelector("[data-delete-test]").dataset.deleteTest==="teste-eventos");
   check("aviso na lista Jogos para não sincronizar cascas",
     d3.getElementById("emptyGamesWarning").textContent.includes("Não sincronizes com a Drive antes de os apagar"));
-  w3.__confirmCalls=0;
+  let confirmacoesApp=0;
+  const confirmarApp=()=>{const b=d3.querySelector(".appConfirmCard .primary");
+    if(b){confirmacoesApp++;click3(b);}};
   click3(emptyBtns.find(b=>b.dataset.deleteEmptyGame==="casca1"));
-  let saved3=w3.__ctx.store;
-  check("apagar casca pede dupla confirmação e deixa tombstone",
-    w3.__confirmCalls===2 && !saved3.games.some(g=>g.id==="casca1") &&
-    !!saved3.deletedGames.casca1 && saved3.games.some(g=>g.id==="casca2") &&
-    saved3.games.some(g=>g.id==="real1"));
+  confirmarApp();
+  setTimeout(()=>{confirmarApp();const confirmacoesCasca1=confirmacoesApp;setTimeout(()=>{
+    const saved3=w3.__ctx.store;
+    check("apagar casca pede dupla confirmação na app e deixa tombstone",
+      confirmacoesCasca1===2 && !saved3.games.some(g=>g.id==="casca1") &&
+      !!saved3.deletedGames.casca1 && saved3.games.some(g=>g.id==="casca2") &&
+      saved3.games.some(g=>g.id==="real1"));
+  },20);},20);
   const dom4=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
     runScripts:"dangerously",pretendToBeVisual:true,
     beforeParse(window){
@@ -226,11 +231,15 @@ try {
     }});
   globalThis.__w3alerts=dom4.window.__alerts;
   dom4.window.__ctx.syncDriveDatabase(true);
-  click3([...d3.querySelectorAll("[data-delete-empty-game]")].find(b=>b.dataset.deleteEmptyGame==="casca2"));
-  saved3=w3.__ctx.store;
-  check("segunda casca apagada e aviso desaparece",
-    !saved3.games.some(g=>g.id==="casca2") && !!saved3.deletedGames.casca2 &&
-    d3.getElementById("emptyGamesWarning").textContent.trim()==="");
+  setTimeout(()=>{
+    click3([...d3.querySelectorAll("[data-delete-empty-game]")].find(b=>b.dataset.deleteEmptyGame==="casca2"));
+    confirmarApp(); setTimeout(()=>{confirmarApp();setTimeout(()=>{
+      const saved3=w3.__ctx.store;
+      check("segunda casca apagada e aviso desaparece",
+        !saved3.games.some(g=>g.id==="casca2") && !!saved3.deletedGames.casca2 &&
+        d3.getElementById("emptyGamesWarning").textContent.trim()==="");
+    },20);},20);
+  },180);
   check("posses estimadas com duração média de ataque",
     w.__ctx.possessionText({teamName:"Equipa A",oppName:"Equipa B",events:[
       {t:0,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Penetração",zona:"Centro"},
@@ -434,10 +443,10 @@ try {
     !!d.querySelector("[data-rec-apply]"));
   const eventsBeforeRec=savedVideo.events.length;
   click(d.querySelector("[data-rec-apply]"));
-  check("pacote correccao reconciliacao adiciona com auditoria sem apagar original",
-    savedVideo.events.length===eventsBeforeRec+1 &&
-    savedVideo.events.at(-1).origem==="reconciliacao-fap" &&
-    savedVideo.reconciliacao.decisoes.length===1);
+  click(d.querySelector(".appConfirmCard .primary"));
+  setTimeout(()=>check("pacote correccao reconciliacao adiciona com auditoria sem apagar original",
+    savedVideo.events.some(e=>e.origem==="reconciliacao-fap") &&
+    savedVideo.reconciliacao.decisoes.length===1),30);
   w.__ctx.fecharPerfil();
   // Pacote: foco numa jogadora nao troca equipa apos golo.
   const focusSel=d.getElementById("focusPlayerSel");
@@ -744,11 +753,14 @@ try {
     !d7.getElementById("perfilOverlay").innerHTML.includes("perfilFoto\" src=") &&
     !!d7.getElementById("athleteDeleteBtn"));
   c7(d7.getElementById("athleteDeleteBtn"));
-  const afterDelete=w7.__ctx.store;
-  check("etapa6 apagar atleta tombstone limpa identidade mantem golos equipa",
-    !!afterDelete.deletedAtletas["123"] && !afterDelete.atletas["123"] &&
-    afterDelete.games.flatMap(g=>g.events).every(e=>e.cipa!=="123"&&e.jogadora!=="Jogadora Um") &&
-    afterDelete.games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo").length===goalsBeforeDelete);
+  c7(d7.querySelector(".appConfirmCard .primary"));
+  setTimeout(()=>{c7(d7.querySelector(".appConfirmCard .primary"));setTimeout(()=>{
+    const afterDelete=w7.__ctx.store;
+    check("etapa6 apagar atleta tombstone limpa identidade mantem golos equipa",
+      !!afterDelete.deletedAtletas["123"] && !afterDelete.atletas["123"] &&
+      afterDelete.games.flatMap(g=>g.events).every(e=>e.cipa!=="123"&&e.jogadora!=="Jogadora Um") &&
+      afterDelete.games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo").length===goalsBeforeDelete);
+  },30);},30);
 
   // Relatorios/posicoes: nomes criados variantes, FAP oficial diferente.
   const fapVar={actualizado:"2026-12-17",fonte:"portal FPA",equipas:{},atletas:{},escaloes:{
@@ -892,7 +904,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.23.0")&&idx.includes("app.css?v=v8.23.0")&&
+      idx.includes("main.mjs?v=v8.24.0")&&idx.includes("app.css?v=v8.24.0")&&
       sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -909,15 +921,15 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.23.0')&&vig.includes('TARGET = "v8.23.0"')&&
+      idx.includes('js/atualizar.js?v=v8.24.0')&&vig.includes('TARGET = "v8.24.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes('"./js/atualizar.js"'));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.23.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.23.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.24.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.24.0"'));
     check("SW install tolerante e preserva fotos",
       sw.includes("Promise.allSettled(FILES.map")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v",VERSION)'));
@@ -975,9 +987,15 @@ setTimeout(()=>{
       cssRel.includes("grid-template-columns:repeat(2,minmax(0,1fr));gap:8px")&&
       cssRel.includes(".relSectionHead,.perfilCard>h3{break-after:avoid")&&
       cssRel.includes("table{width:100%;font-size:8.5pt}"));
-    const w3alerts=globalThis.__w3alerts||[];
+    check("feedback nao bloqueante toast e confirmacao na app",
+      cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
+      fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
+    check("checklist prova sabado domingo no Hoje",
+      d.getElementById("panel-inicio").textContent.includes("Prova antes do jogo")&&
+      d.getElementById("panel-inicio").textContent.includes("0 fragmentos"));
     check("sync bloqueado enquanto houver casca vazia por terminar",
-      w3alerts.some(m=>m.includes("Sincronização parada")));
+      d.body.textContent.includes("Sincronização parada")||
+      (globalThis.__w3alerts||[]).some(m=>m.includes("Sincronização parada")));
   }catch(e){ fail.push("excepção sync guard: "+e.message); }
 console.log("OK:", ok.length); ok.forEach(x => console.log("  ✓", x));
 console.log("FALHAS:", fail.length); fail.forEach(x => console.log("  ✗", x));

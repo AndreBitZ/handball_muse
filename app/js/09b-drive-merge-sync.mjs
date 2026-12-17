@@ -1,9 +1,9 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import { slugId } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.23.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import { slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.24.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -504,7 +504,7 @@ async function syncDriveDatabase(manual){
     const msg="Sincronização parada: tens "+cascas.length+" jogo(s) vazio(s) por terminar neste aparelho (0 eventos).\n\n"+
       "Não sincronizes antes de os apagar, senão estas cascas entram na base central.\n"+
       "Vai a Jogos e carrega Apagar jogo vazio em cada uma. Depois sincroniza.";
-    if(manual)alert(msg);
+    if(manual)mostrarMensagem(msg);
     if(typeof ctx.driveStatus==="function"&&document.getElementById("driveStatus"))driveStatus(msg.replace(/\n+/g," "));
     return null;
   }
@@ -648,7 +648,7 @@ async function syncDriveDatabase(manual){
     if(ctx.localChangeCounter === snapshotCounter) ctx.store.pendingDriveSync = false;
     ctx.applyingRemote = true; save(); ctx.applyingRemote = false;
     saveDriveConfig(); renderDrive();
-    if(manual) alert("Base de dados sincronizada com a Drive:\nhandballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+"\n\n"+syncGames().length+" jogo(s) na base de dados."+fragmentNote);
+    if(manual) mostrarMensagem("Base de dados sincronizada com a Drive:\nhandballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+"\n\n"+syncGames().length+" jogo(s) na base de dados."+fragmentNote);
     return saved;
   })();
   try { return await ctx.driveSyncPromise; }
@@ -685,7 +685,7 @@ async function uploadGameToDrive(){
   }
   const synced=await syncDriveDatabase(false);
   if(!synced && shellSyncBlock().length){
-    alert("Não guardado na Drive: apaga primeiro os jogos vazios por terminar em Jogos (Apagar jogo vazio).");
+    mostrarMensagem("Não guardado na Drive: apaga primeiro os jogos vazios por terminar em Jogos (Apagar jogo vazio).");
     return;
   }
   const path = driveGamePath(ctx.game);
@@ -702,34 +702,34 @@ async function uploadGameToDrive(){
   ctx.driveConfig.lastUpload = new Date().toLocaleString("pt-PT");
   saveDriveConfig(); renderDrive();
   ctx.game.driveSavedAt = new Date().toISOString(); save();
-  alert("Base de dados sincronizada.\n\nJogo guardado em:\nhandballmuse/"+path.join("/")+"\n\n"+csv.name+"\n"+json.name);
+  mostrarMensagem("Base de dados sincronizada.\n\nJogo guardado em:\nhandballmuse/"+path.join("/")+"\n\n"+csv.name+"\n"+json.name);
 }
 const driveAction = fn => async () => {
   try { await fn(); }
   catch(e){
     $("driveDetails").open = true;
     const msg=translateDriveError(e);
-    driveStatus(msg); alert(msg);
+    driveStatus(msg); mostrarMensagem(msg);
   }
 };
-const clearCred=(field,label)=>{ if(!ctx.driveConfig[field]){alert(label+" ja nao esta configurado neste aparelho.");return;}
+const clearCred=(field,label)=>{ if(!ctx.driveConfig[field]){mostrarMensagem(label+" ja nao esta configurado neste aparelho.");return;}
   if(!confirm("Apagar "+label+" guardado neste aparelho?\n\nA sincronizacao Drive deixa de funcionar ate colares um valor novo. Jogos e dados nao sao apagados."))return;
   if(!confirm("Confirmar outra vez: apagar "+label+" deste aparelho?"))return;
-  ctx.driveConfig[field]=""; saveDriveConfig(); renderDrive(); alert(label+" apagado deste aparelho."); };
+  ctx.driveConfig[field]=""; saveDriveConfig(); renderDrive(); mostrarMensagem(label+" apagado deste aparelho."); };
 const clearClientBtn=$("driveClearClientIdBtn"); if(clearClientBtn)clearClientBtn.onclick=()=>clearCred("clientId","o Client ID");
 const clearKeyBtn=$("driveClearApiKeyBtn"); if(clearKeyBtn)clearKeyBtn.onclick=()=>clearCred("apiKey","a API key");
 $("driveSaveConfigBtn").onclick = driveAction(async () => {
   readDriveConfigFromInputs();
-  alert("Configuração Google guardada neste aparelho.");
+  mostrarMensagem("Configuração Google guardada neste aparelho.");
 });
 $("driveConnectBtn").onclick = driveAction(async () => {
   await driveAccessToken(true);
   if(ctx.driveConfig.folderChosen){
     driveStatus("Conta Google ligada nesta sessão. Nada foi sincronizado: testa e simula antes de Sincronizar agora.");
-    alert("Conta Google ligada. Nada foi sincronizado ainda.\n\nCarrega Testar ligação e Simular sincronização.");
+    mostrarMensagem("Conta Google ligada. Nada foi sincronizado ainda.\n\nCarrega Testar ligação e Simular sincronização.");
   } else {
     driveStatus("Conta Google ligada nesta sessão. Agora escolhe a pasta raiz handballmuse.");
-    alert("Conta Google ligada. Agora carrega Escolher pasta handballmuse.");
+    mostrarMensagem("Conta Google ligada. Agora carrega Escolher pasta handballmuse.");
   }
 });
 $("driveDatabase").onchange = driveAction(async () => {
@@ -751,7 +751,7 @@ $("driveSyncBtn").onclick = driveAction(() => syncDriveDatabase(true));
 $("driveUploadBtn").onclick = driveAction(uploadGameToDrive);
 $("driveBtn").onclick = () => {
   if(isLiveLocked()){
-    alert("Modo Ao vivo bloqueado. A sincronização fica pendente e pode ser feita no intervalo com relógio parado ou no Fim do jogo.");
+    mostrarMensagem("Modo Ao vivo bloqueado. A sincronização fica pendente e pode ser feita no intervalo com relógio parado ou no Fim do jogo.");
     return;
   }
   if(!ctx.driveConfig.clientId || !ctx.driveConfig.apiKey || !ctx.driveConfig.folderChosen){
@@ -762,11 +762,11 @@ $("driveBtn").onclick = () => {
   }
   driveAction(() => syncDriveDatabase(true))();
 };
-$("preflightBtn").onclick=()=>{ renderPreflight(); alert("Inventário actualizado."); };
+$("preflightBtn").onclick=()=>{ renderPreflight(); mostrarMensagem("Inventário actualizado."); };
 $("localBackupBtn").onclick=()=>{
   const stamp=new Date().toISOString().slice(0,16).replace("T","_").replace(":","");
   download("handball_muse_backup_local_"+stamp+".json",localBackupContent(),"application/json");
-  alert("Backup completo descarregado. Guarda-o fora do browser antes da primeira sincronização.");
+  mostrarMensagem("Backup completo descarregado. Guarda-o fora do browser antes da primeira sincronização.");
 };
 $("driveTestBtn").onclick=driveAction(testDriveConnection);
 $("driveDryRunBtn").onclick=driveAction(dryRunDriveSync);
@@ -791,7 +791,7 @@ $("importDatabaseFile").onchange=e=>{
         photosSenior:data.photosSenior!==false,photosYouth:!!data.photosYouth,dashboardTiles:data.dashboardTiles,posicoesZerozero:data.posicoesZerozero||null,
         deviceId:ctx.store.deviceId,pendingDriveSync:true},"a base de dados importada");
     else throw new Error("formato");
-  }).catch(()=>alert("Ficheiro de base/backup não reconhecido. Nada foi alterado."));
+  }).catch(()=>mostrarMensagem("Ficheiro de base/backup não reconhecido. Nada foi alterado."));
 };
 renderDrive(); renderPreflight();
 $("importBtn").onclick = () => $("importFile").click();
@@ -801,10 +801,10 @@ $("importFile").onchange = e => {
     const data = JSON.parse(txt);
     const r = mergeSessionGame(data);
     save(); render();
-    alert(r.created
+    mostrarMensagem(r.created
       ? "Sessão/jogo importado ("+r.code+"): "+r.total+" evento(s). Regista neste mesmo jogo; no fim exporta a sessão para devolver."
       : "Segundo registador: sessão "+r.code+" fundida sem duplicar. "+r.added+" evento(s) novo(s), "+r.total+" no total.");
-  }).catch(()=>alert("Ficheiro JSON/sessão não reconhecido. Nada foi alterado."));
+  }).catch(()=>mostrarMensagem("Ficheiro JSON/sessão não reconhecido. Nada foi alterado."));
   e.target.value="";
 };
 export const api = registerModule("09b-drive-merge-sync.mjs", { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, sha256Hex, driveDatabasePayload, writeDerivedGames, shellSyncBlock, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, writeFragmentedDrive, assertRemoteUnchanged, rotateBackups, syncGames, syncStoreView, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction });

@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.23.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.24.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -473,13 +473,13 @@ function deleteGameWithTombstone(id){
   if(ctx.game && ctx.game.id===id){ ctx.game=ctx.store.games[0]||newGame("Sem jogo"); ctx.pendingResult=null; }
   save();
 }
-function deleteEmptyGame(id){
+async function deleteEmptyGame(id){
   const g=ctx.store.games.find(x=>x.id===id);
   if(!g) return false;
-  if(!isEmptyGame(g)){ alert("Este jogo tem eventos registados e não pode ser apagado como jogo vazio."); return false; }
+  if(!isEmptyGame(g)){ mostrarMensagem("Este jogo tem eventos registados e não pode ser apagado como jogo vazio."); return false; }
   const label=(g.date||"")+" · "+(g.jornada?g.jornada+" · ":"")+(g.teamName||"A minha equipa")+" x "+(g.oppName||"Adversário");
-  if(!confirm("Apagar este jogo vazio?\n\n"+label+"\n0 eventos registados. Não se perde nenhum registo.")) return false;
-  if(!confirm("Confirmas apagar definitivamente esta casca vazia?\n\nFica marcada como apagada para não voltar na sincronização.")) return false;
+  if(!await confirmarNaApp("Apagar este jogo vazio?\n\n"+label+"\n0 eventos registados. Não se perde nenhum registo.")) return false;
+  if(!await confirmarNaApp("Confirmas apagar definitivamente esta casca vazia?\n\nFica marcada como apagada para não voltar na sincronização.")) return false;
   deleteGameWithTombstone(id);
   return true;
 }

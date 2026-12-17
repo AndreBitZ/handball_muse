@@ -1,7 +1,7 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import { escHtml, seasonOf, semAcentos } from "./01-utils-xg.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
@@ -92,9 +92,9 @@ function saveTrainingSession(session){
   save();
   return clean;
 }
-function deleteTrainingSession(id){
+async function deleteTrainingSession(id){
   ensureTrainingStore();
-  if(!confirm("Apagar esta sessão de treino? Fica marcada como apagada para não voltar na sincronização."))return false;
+  if(!await confirmarNaApp("Apagar esta sessão de treino? Fica marcada como apagada para não voltar na sincronização."))return false;
   ctx.store.deletedTreinos[id]=new Date().toISOString();
   ctx.store.treinos=ctx.store.treinos.filter(s=>s.id!==id);
   save();return true;
@@ -182,13 +182,13 @@ function renderTrainingSessions(){
   $("trainingFocusBtn").onclick=()=>{
     syncDraft();
     const suggestion=weeklyFocusSuggestion(ctx.trainingDraft.escalao,ctx.trainingDraft.teamName);
-    if(!suggestion){alert("Sem jogo terminado deste escalão/equipa para gerar foco.");return;}
+    if(!suggestion){mostrarMensagem("Sem jogo terminado deste escalão/equipa para gerar foco.");return;}
     ctx.trainingDraft.focus=suggestion;$("trainingFocus").value=suggestion;
   };
   $("trainingSaveBtn").onclick=()=>{
     syncDraft();
-    if(!ctx.trainingDraft.teamName){alert("Escreve a equipa da sessão.");return;}
-    if(!ctx.trainingDraft.date){alert("Escolhe a data da sessão.");return;}
+    if(!ctx.trainingDraft.teamName){mostrarMensagem("Escreve a equipa da sessão.");return;}
+    if(!ctx.trainingDraft.date){mostrarMensagem("Escolhe a data da sessão.");return;}
     const session=saveTrainingSession({
       date:ctx.trainingDraft.date,season:ctx.trainingDraft.season,escalao:ctx.trainingDraft.escalao,
       teamName:ctx.trainingDraft.teamName,focus:ctx.trainingDraft.focus,durationMin:ctx.trainingDraft.durationMin,
@@ -199,10 +199,10 @@ function renderTrainingSessions(){
     });
     ctx.trainingDraft.rows={};
     renderTrainingSessions();
-    alert("Sessão guardada: "+session.date+" · "+session.escalao+" · "+session.teamName+". Sincroniza na Drive quando puderes.");
+    mostrarMensagem("Sessão guardada: "+session.date+" · "+session.escalao+" · "+session.teamName+". Sincroniza na Drive quando puderes.");
   };
-  host.querySelectorAll("[data-delete-training]").forEach(btn=>btn.onclick=()=>{
-    if(deleteTrainingSession(btn.dataset.deleteTraining))renderTrainingSessions();
+  host.querySelectorAll("[data-delete-training]").forEach(btn=>btn.onclick=async()=>{
+    if(await deleteTrainingSession(btn.dataset.deleteTraining))renderTrainingSessions();
   });
 }
 export const api = registerModule("11-etapa3-treino.mjs", { trainingSessions, trainingRoster, trainingLoadOf, trainingStatsForAthlete, trainingHistoryHtml, weeklyFocusSuggestion, saveTrainingSession, deleteTrainingSession, renderTrainingSessions });

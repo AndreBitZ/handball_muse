@@ -1,0 +1,40 @@
+# Estado e prioridades — v8.24.0
+
+Actualizado após avaliação profunda de 17 dez 2026. Pacote seguro antes do
+jogo de sábado: sem mudar botões, ordem ou lógica de registo ao vivo, sem
+remover espelho central, sem rodar API key sem decisão do André e sem
+activar extras opcionais.
+
+## Fechado nesta versão
+
+- Actualização: imports internos versionados, vigilante clássico fora do
+  grafo de módulos, sonda HTML `no-store` ao retomar/focar/voltar online,
+  nunca recarrega com jogo activo e nunca toca localStorage/IndexedDB.
+- Feedback: `alert()` eliminado da app; mensagens em toast não bloqueante
+  com texto via `textContent`. Confirmações fora do registo crítico
+  (cascas vazias, TESTE, atleta, treino, vídeo, tracking, reconciliação,
+  avaliação defensiva e saída de emergência) passam a diálogo na app,
+  mantendo dupla confirmação onde já existia.
+- Confirmacões mantidas nativas por segurança operacional antes de sábado:
+  terminar/apagar jogo real, apagar/editar evento, restaurar backup,
+  primeira sincronização Drive e apagar credenciais guardadas.
+- XSS prioritário: nomes de equipa/jogadora, datalists, preview de criação
+  e snapshot pré-jogo escapados. `innerHTML` continua a existir para
+  templates internos; dados importados devem entrar escapados ou por
+  `textContent`.
+- Retenção: backups 14 recentes + 1/mês/12 meses, lixo recuperável.
+  Fragmentos órfãos têm plano dry-run `orphanRetentionPlan`: referenciados
+  pelo manifesto ficam sempre; candidatos só órfãos com mais de 90 dias;
+  nada é apagado sem aprovação explícita.
+- Checklist de prova sábado/domingo visível no Hoje, recolhida.
+
+## Continua dependente de prova/decisão
+
+- André confirmar rodapé v8.24.0 (JS) e jogo TESTE completo no aparelho.
+- Rotação da API key exposta: só quando André disser.
+- Fotos Sub18: preferência guardada pode estar ligada; decisão consciente.
+- Espelho central: remover só após mais provas delta em jogo real.
+- Tracking: POC com vídeo real a seguir a bola; sem passar, não entra.
+- xG: refit apenas Janeiro/Março, com aprovação antes de aplicar.
+- Refactor grande de módulos/CSS histórico: depois do fim de semana,
+  cirúrgico e com testes de comportamento idêntico.

@@ -73,6 +73,29 @@ export function backupRetention(files, now){
   return {keep:parsed.filter(x=>keep.has(x.file.id)).map(x=>x.file),
     trash:parsed.filter(x=>!keep.has(x.file.id)).map(x=>x.file)};
 }
+// Orfaos: plano DRY-RUN apenas. Referenciados pelo manifesto ficam sempre;
+// candidatos so fragmentos imutaveis nao referenciados com >90 dias.
+// Nunca apaga: devolve lista para decisao explicita e lixo recuperavel.
+export function orphanRetentionPlan(files, manifest, now){
+  const refs=new Set();
+  const add=v=>{if(!v)return; if(typeof v==="string")refs.add(v);
+    else if(Array.isArray(v))v.forEach(add);
+    else if(typeof v==="object"){["fileId","id","checksum","name","path"].forEach(k=>add(v[k]));}};
+  add(manifest&&manifest.fragments); add(manifest&&manifest.entries); add(manifest&&manifest.files);
+  const at=now?new Date(now).getTime():Date.now(), cutoff=at-90*864e5;
+  const keep=[],candidates=[],review=[];
+  (files||[]).forEach(f=>{
+    const name=String(f&&f.name||""), id=String(f&&f.id||"");
+    const referenced=refs.has(id)||refs.has(name)||[...refs].some(r=>name.includes(r));
+    const modified=Date.parse(f&&(f.modifiedTime||f.createdTime)||"")||0;
+    const fragment=/fragment|handball_muse_.*_[a-f0-9]{16,}\.json$/i.test(name);
+    if(referenced||!fragment)keep.push(f);
+    else if(modified&&modified<cutoff)candidates.push(f);
+    else review.push(f);
+  });
+  return {dryRun:true,requiresApproval:true,keep,candidates,review,
+    policy:"referenciados sempre; candidatos orfaos >90 dias; nada apagado sem aprovacao"};
+}
 // FAP: escolher o mais rico/recente; empate fica o local (sem regressao).
 export function fapScore(fap){
   if(!fap||!fap.escaloes) return -1;
@@ -341,6 +364,6 @@ export function pendingEntries(fragments, revision, error, queuedAt) {
 export const HandballFragments = Object.freeze({
   FRAGMENT_SCHEMA, MANIFEST_SCHEMA, MANIFEST_NAME, FRAGMENT_VERSION,
   canonicalJson, sha256Hex, fragmentChecksum, contentChecksum, mapLimit,
-  backupRetention, fapScore, chooseFap, mergeAthlete, buildFragments, buildManifest,
+  backupRetention, orphanRetentionPlan, fapScore, chooseFap, mergeAthlete, buildFragments, buildManifest,
   validateManifest, diffFragments, assembleFragments, pendingEntries
 });

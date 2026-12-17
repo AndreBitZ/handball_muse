@@ -1,10 +1,10 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import { SHOT_RESULTS, escHtml, fapEscalaoKey, isYouthEscalao, safeHttpUrl, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.23.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.23.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import { SHOT_RESULTS, escHtml, fapEscalaoKey, isYouthEscalao, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.24.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.24.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.24.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -170,10 +170,10 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     <div id="perfilHistEquipas" hidden><h3>Equipas onde jogou</h3>${equipasHist||'<p class="hint">Sem inscrições registadas.</p>'}</div>
   </div>`;
   const arb=$("athleteReportBtn"); if(arb)arb.onclick=()=>abrirRelatorios("",insc?insc.equipa:"",escSel,insc?insc.epoca:"");
-  const adb=$("athleteDeleteBtn"); if(adb)adb.onclick=()=>{
-    if(!confirm("Apagar esta atleta da app?\n\nRemove identidade, foto e objectivos e limpa nome/CIPA de eventos, planteis e treinos. Resultados e totais de equipa ficam."))return;
-    if(!confirm("Confirmar outra vez: apagar atleta com tombstone sincronizado?"))return;
-    deleteAthleteWithTombstone(cipa); fecharPerfil(); alert("Atleta apagada. Sincroniza com a Drive para propagar o tombstone."); };
+  const adb=$("athleteDeleteBtn"); if(adb)adb.onclick=async()=>{
+    if(!await confirmarNaApp("Apagar esta atleta da app?\n\nRemove identidade, foto e objectivos e limpa nome/CIPA de eventos, planteis e treinos. Resultados e totais de equipa ficam."))return;
+    if(!await confirmarNaApp("Confirmar outra vez: apagar atleta com tombstone sincronizado?"))return;
+    deleteAthleteWithTombstone(cipa); fecharPerfil(); mostrarMensagem("Atleta apagada. Sincroniza com a Drive para propagar o tombstone."); };
   const posSel=$("perfilPosicao"); if(posSel)posSel.onchange=()=>{a.posicao=posSel.value;a.posicaoOrigem="manual";a.posicaoEditadaEm=new Date().toISOString();save();};
   const og=$("perfilObjGolos"),or=$("perfilObjRating");
   if(og)og.onchange=()=>{a.objectivoGolos=Number(og.value)||null;save();abrirPerfilJogadora(cipa,backTeam,escSel);};
@@ -208,7 +208,7 @@ function abrirPerfilEquipa(teamName,season,escalao){
   const roster=[...rosterMap.values()].sort((x,y)=>x.numero-y.numero);
   const logoUrl=logoEquipaUrl(teamName,escalao); const logo=safeHttpUrl(logoUrl)?`<img class="perfilLogo" src="${escHtml(safeHttpUrl(logoUrl))}" alt="" referrerpolicy="no-referrer" data-img-fallback>`:"";
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
-    <div class="perfilTopo">${logo}<div style="flex:1"><h2 style="margin:0">${teamName}</h2>
+    <div class="perfilTopo">${logo}<div style="flex:1"><h2 style="margin:0">${escHtml(teamName)}</h2>
     <p class="hint">${escalao} · ${season} · ${roster.length} atleta(s) no plantel</p></div>
     <button data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
     <p class="row"><button id="teamReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios / scouting desta equipa</button></p>
@@ -218,7 +218,7 @@ function abrirPerfilEquipa(teamName,season,escalao){
     <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td><td>${t.perdas+t.roubos}</td>
     <td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td><td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td>
     <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr></table></div></details>`:'<p class="hint">Sem jogos terminados registados.</p>'}
-    <h3>Profundidade por posição — ${teamName} ${escalao}</h3>
+    <h3>Profundidade por posição — ${escHtml(teamName)} ${escHtml(escalao)}</h3>
     <p class="hint">${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
       const n=roster.filter(i=>ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,
         {nome:i.a.nomeCurto,numero:i.numero,equipa:teamName}).posicao===pos).length;

@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.23.0";
-import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.23.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.24.0";
+import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.24.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.24.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -88,15 +88,15 @@ function renderGamesTab(){
       ctx.game=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame); ctx.store.current=ctx.game.id;
       ctx.store.activeGameId=ctx.game.id; save(); setTab("live"); render();
     });
-    document.querySelectorAll("[data-delete-empty-game]").forEach(btn=>btn.onclick=ev=>{
+    document.querySelectorAll("[data-delete-empty-game]").forEach(btn=>btn.onclick=async ev=>{
       ev.stopPropagation();
-      if(deleteEmptyGame(btn.dataset.deleteEmptyGame))draw();});
-    document.querySelectorAll("[data-delete-test]").forEach(btn=>btn.onclick=ev=>{
+      if(await deleteEmptyGame(btn.dataset.deleteEmptyGame))draw();});
+    document.querySelectorAll("[data-delete-test]").forEach(btn=>btn.onclick=async ev=>{
       ev.stopPropagation();
       const tg=ctx.store.games.find(x=>x.id===btn.dataset.deleteTest);
       if(!tg||!tg.teste)return;
-      if(!confirm("Apagar este jogo TESTE e os "+tg.events.length+" eventos de teste?"))return;
-      if(!confirm("Confirmas apagar definitivamente o jogo TESTE? Fica marcado como apagado para não voltar na sincronização."))return;
+      if(!await confirmarNaApp("Apagar este jogo TESTE e os "+tg.events.length+" eventos de teste?"))return;
+      if(!await confirmarNaApp("Confirmas apagar definitivamente o jogo TESTE? Fica marcado como apagado para não voltar na sincronização."))return;
       deleteGameWithTombstone(tg.id);draw();});
     drawDetail();
   };
@@ -342,7 +342,7 @@ function renderTabs(){
     $("clockBtn"),$("partBtn"),$("endBtn"),$("undoBtn"),$("exportBtn"),$("jsonBtn"),$("xgChip")];
   liveHeader.forEach(el=>{ if(el)el.style.display=ctx.currentTab==="live"?"":"none"; });
   const snap=$("preGameSnapshot");
-  if(snap)snap.innerHTML=ctx.game&&ctx.game.preGameSnapshot?`<p class="hint"><b>Antes do jogo:</b> ${ctx.game.preGameSnapshot}</p>`:"";
+  if(snap)snap.innerHTML=ctx.game&&ctx.game.preGameSnapshot?`<p class="hint"><b>Antes do jogo:</b> ${escHtml(ctx.game.preGameSnapshot)}</p>`:"";
 }
 function setupTabs(){
   if(!ctx.store.equipas)ctx.store.equipas=[];
@@ -350,9 +350,9 @@ function setupTabs(){
   if(active){ctx.game=active;ctx.store.current=active.id;ctx.currentTab="live";}
   else{ctx.store.activeGameId=null;ctx.currentTab=TABS.includes(ctx.store.uiTab)&&ctx.store.uiTab!=="live"?ctx.store.uiTab :"inicio";}
   document.querySelectorAll(".tabBtn").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.tab));
-  $("exitLiveBtn").onclick=()=>{
-    if(!confirm("Sair do Ao vivo sem terminar?\n\nO jogo fica guardado por terminar e pode ser retomado na aba Jogos. As outras abas desbloqueiam."))return;
-    if(!confirm("Confirmas a saída de emergência? O relógio pára neste momento."))return;
+  $("exitLiveBtn").onclick=async()=>{
+    if(!await confirmarNaApp("Sair do Ao vivo sem terminar?\n\nO jogo fica guardado por terminar e pode ser retomado na aba Jogos. As outras abas desbloqueiam."))return;
+    if(!await confirmarNaApp("Confirmas a saída de emergência? O relógio pára neste momento."))return;
     ctx.game.clockElapsed=partSec();ctx.game.clockStart=null;ctx.game.clockHeartbeatAt=null;setWakeLock(false);
     ctx.store.activeGameId=null;save();setTab("inicio");render();
   };

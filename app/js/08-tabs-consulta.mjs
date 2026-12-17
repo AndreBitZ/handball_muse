@@ -1,9 +1,9 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.23.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml } from "./01-utils-xg.mjs?v=v8.23.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.23.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.23.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.24.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, fapEscalaoKey, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.24.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.24.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.24.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -113,7 +113,7 @@ function filterHtml(prefix){
   const comps=compsFor(defEsc);
   setTimeout(()=>{const e=$(prefix+"Escalao"),c=$(prefix+"Competition");if(!e||!c)return;
     e.addEventListener("change",()=>{const cur=c.value;
-      c.innerHTML=`<option value="">Todos os campeonatos</option>`+compsFor(e.value).map(x=>`<option ${x===cur?"selected":""}>${x}</option>`).join("");});
+      c.innerHTML=`<option value="">Todos os campeonatos</option>`+compsFor(e.value).map(x=>`<option value="${escHtml(x)}" ${x===cur?"selected":""}>${escHtml(x)}</option>`).join("");});
   },0);
   return `<div class="filters">
     <select id="${prefix}Season"><option value="">Todas as épocas</option>${seasons.map(x=>`<option ${x==="2026-27"?"selected":""}>${x}</option>`).join("")}</select>
@@ -186,7 +186,7 @@ function renderSettingsTab(){
   if(phS)phS.onchange=()=>{ctx.store.photosSenior=!!phS.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
   if(phY)phY.onchange=()=>{ctx.store.photosYouth=!!phY.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
   const psb=$("playsSaveBtn");
-  if(psb)psb.onclick=()=>{ctx.store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();alert("Jogadas guardadas: "+ctx.store.plays.length);};
+  if(psb)psb.onclick=()=>{ctx.store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
   renderDrive();
 }
 function renderCreateTab(){
@@ -242,17 +242,26 @@ function renderCreateTab(){
     <div class="heroStat"><b>${jogosReais.length}</b><span>jogos reais na base</span></div>
     <div class="heroStat"><b>${ctx.store.pendingDriveSync?"Por enviar":"Em dia"}</b><span>sincronização Drive</span></div></div></div>
     ${dashboardHtml()}</section>
+  <section class="card"><details class="detailBox"><summary><b>Prova antes do jogo — checklist sábado/domingo</b></summary>
+    <ol class="hint" style="line-height:1.7">
+      <li>Confirmar rodapé da versão actual (JS), sem apagar dados do Safari.</li>
+      <li>Jogo TESTE: iniciar, pausar, retomar, golo, perda, 7m guiado, edição, fim da 1.ª parte, fim do jogo.</li>
+      <li>Exportar backup local e sincronizar uma vez; segunda sincronização sem alterações deve gravar 0 fragmentos.</li>
+      <li>Plantéis e guarda-redes número a número com boletim oficial; alvos pré-jogo definidos.</li>
+      <li>Voz, zona da baliza e jogada nomeada desligadas salvo prova no aparelho.</li>
+      <li>Depois do jogo: confirmar marcador antes de sincronizar; domingo repetir curto em Sub18 e decidir fotos jovens.</li>
+    </ol></details></section>
   <section class="card"><p class="sectionLead">Próximo jogo</p><p class="sectionQuestion">Quem joga, em que escalão e jornada?</p>
     <div class="filters">
       <input id="createSeason" value="${seasonOf(new Date().toISOString().slice(0,10))}" placeholder="Época">
       <select id="createEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option><option>Sub16 Feminino</option><option>Sénior Masculino</option><option>Sub18 Masculino</option><option>Sub16 Masculino</option></select>
-      <input id="createCompetition" list="createCompetitionList" placeholder="Campeonato"><datalist id="createCompetitionList">${compsForEsc("Sénior Feminino").map(c=>`<option value="${c}">`).join("")}</datalist>
+      <input id="createCompetition" list="createCompetitionList" placeholder="Campeonato"><datalist id="createCompetitionList">${compsForEsc("Sénior Feminino").map(c=>`<option value="${escHtml(c)}">`).join("")}</datalist>
       <input id="createJornada" placeholder="Jornada">
       <input id="createDate" type="date" value="${new Date().toISOString().slice(0,10)}">
       <input id="createFpa" placeholder="Jogo FPA: número / ID">
     </div>
     <div class="filters" style="margin-top:8px">
-      <input id="createHome" list="createTeamList" value="${escHtml(ctx.store.minhaEquipa||"")}" placeholder="A minha equipa"><datalist id="createTeamList">${names.map(n=>`<option value="${n}">`).join("")}</datalist>
+      <input id="createHome" list="createTeamList" value="${escHtml(ctx.store.minhaEquipa||"")}" placeholder="A minha equipa"><datalist id="createTeamList">${names.map(n=>`<option value="${escHtml(n)}">`).join("")}</datalist>
       <input id="createAway" list="createTeamList" placeholder="Adversário">
     </div>
     <details class="detailBox"><summary>Equipa nova que ainda não existe</summary><div class="filters">
@@ -267,12 +276,12 @@ function renderCreateTab(){
     const home=$("createHome").value.trim(),away=$("createAway").value.trim();
     const rh=rosterForTeam(home,season,esc),ra=rosterForTeam(away,season,esc);
     $("createRosterPreview").innerHTML=
-      `<b>${home}:</b> ${rh.length} atleta(s) na base · <b>${away}:</b> ${ra.length} atleta(s) na base.`+
+      `<b>${escHtml(home)}:</b> ${rh.length} atleta(s) na base · <b>${escHtml(away)}:</b> ${ra.length} atleta(s) na base.`+
       (rh.length&&ra.length?" Plantéis serão carregados por CIPA.":" Plantel em falta será editável no Ao vivo antes do apito.");
   };
   const refreshLists=()=>{const season=$("createSeason").value,esc=$("createEscalao").value;
-    $("createTeamList").innerHTML=namesFor(season,esc).map(n=>`<option value="${n}">`).join("");
-    $("createCompetitionList").innerHTML=compsForEsc(esc).map(c=>`<option value="${c}">`).join("");};
+    $("createTeamList").innerHTML=namesFor(season,esc).map(n=>`<option value="${escHtml(n)}">`).join("");
+    $("createCompetitionList").innerHTML=compsForEsc(esc).map(c=>`<option value="${escHtml(c)}">`).join("");};
   ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=()=>{refreshLists();preview();});
   refreshLists(); preview();
   bindDashboard();
@@ -280,20 +289,20 @@ function renderCreateTab(){
   const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
     const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};
   $("createTeamBtn").onclick=()=>{
-    const name=$("createNewTeam").value.trim(); if(!name)return alert("Escreve o nome da nova equipa.");
+    const name=$("createNewTeam").value.trim(); if(!name)return mostrarMensagem("Escreve o nome da nova equipa.");
     ctx.store.equipas=ctx.store.equipas||[];
     const rec={id:slugId(name),name,season:$("createSeason").value,escalao:$("createEscalao").value,
       competition:$("createCompetition").value};
     if(!ctx.store.equipas.some(t=>t.id===rec.id&&t.season===rec.season&&t.escalao===rec.escalao))
       ctx.store.equipas.push(rec);
     save(); renderCreateTab(); renderTabs();
-    alert("Equipa criada na base local e marcada para sincronizar com a Drive: "+name);
+    mostrarMensagem("Equipa criada na base local e marcada para sincronizar com a Drive: "+name);
   };
   $("createGameBtn").onclick=()=>{
     const season=$("createSeason").value,esc=$("createEscalao").value;
     const home=$("createHome").value.trim(),away=$("createAway").value.trim();
-    if(!home||!away)return alert("Escreve as duas equipas, ou sincroniza com a Drive para as carregar.");
-    if(home===away)return alert("As duas equipas têm de ser diferentes.");
+    if(!home||!away)return mostrarMensagem("Escreve as duas equipas, ou sincroniza com a Drive para as carregar.");
+    if(home===away)return mostrarMensagem("As duas equipas têm de ser diferentes.");
     const jornada=($("createJornada").value.match(/\d+/)||[""])[0];
     const g=newGame(home+" x "+away+(jornada?" — J"+String(+jornada).padStart(2,"0"):""));
     Object.assign(g,{season,escalao:esc,teamName:home,oppName:away,

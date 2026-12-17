@@ -926,3 +926,12 @@
     .emptyState,.relEmpty,.loadingState{animation:none;box-shadow:none;background:#fff}
     .loadingState::before,.loadingState::after{display:none}
   }
+
+/* v8.24 feedback nao bloqueante */
+.appFeedback{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;width:min(680px,calc(100vw - 24px));pointer-events:none}
+.appToast{pointer-events:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:16px;background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 18px 48px rgba(0,0,0,.28);white-space:pre-line;line-height:1.35}
+.appToast.erro{border-color:#dc2626}.appToast button{min-height:44px;flex:0 0 auto}
+.appConfirmOverlay{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:18px}
+.appConfirmCard{width:min(560px,100%);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
+.appConfirmCard p{white-space:pre-line;line-height:1.45}.appConfirmCard button{min-height:48px;flex:1}
+@media print{.appFeedback,.appConfirmOverlay{display:none!important}}
