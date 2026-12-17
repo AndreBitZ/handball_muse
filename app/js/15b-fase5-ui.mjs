@@ -6,6 +6,7 @@
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { escHtml } from "./01-utils-xg.mjs";
 import { HandballFase5 } from "./15-fase5-core.mjs";
+import { HandballCourt } from "./01b-campo-oficial.mjs";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -57,13 +58,22 @@ function emptyHtml(g) {
 function heatHtml(g, tracking, team, name) {
   const h = F5.heatmap(tracking, team);
   const max = Math.max(1, ...h.grid.flat());
+  const cw = 40 / h.cols, ch = 20 / h.rows;
+  const cells = h.grid.flatMap((row,r) => row.map((v,c) => {
+    const obs = h.observedShare[r][c], x = c*cw, y = r*ch;
+    return obs < 0.05
+      ? `<g><title>não observado</title><rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill="url(#naoObservado)"/>
+         <text x="${x+cw/2}" y="${y+ch/2+0.35}" font-size="1" text-anchor="middle" fill="var(--muted)">n/o</text></g>`
+      : `<g><title>${v} posições · observado em ${pct(obs)} dos frames</title>
+         <rect x="${x}" y="${y}" width="${cw}" height="${ch}" fill-opacity="0.82"
+           fill="hsl(${Math.round(120 - 120 * v / max)} 75% ${88 - Math.round(38 * v / max)}%)"/>
+         ${v ? `<text x="${x+cw/2}" y="${y+ch/2+0.45}" font-size="1.25" font-weight="800" text-anchor="middle" fill="#111">${v}</text>` : ""}</g>`;
+  })).join("");
   return `<div><p class="hint"><b>${escHtml(name)}</b> · n=${h.total} posições</p>
-  <div style="display:grid;grid-template-columns:repeat(${h.cols},1fr);gap:3px">
-  ${h.grid.flatMap((row,r) => row.map((v,c) => { const obs=h.observedShare[r][c];
-    return obs<0.05
-    ? `<div title="não observado" style="height:26px;border-radius:5px;background:repeating-linear-gradient(45deg,#9ca3af33 0 5px,transparent 5px 10px);font-size:10px;display:flex;align-items:center;justify-content:center">n/o</div>`
-    : `<div title="${v} posições · observado em ${pct(obs)} dos frames" style="height:26px;border-radius:5px;background:hsl(${Math.round(120 - 120 * v / max)} 75% ${88 - Math.round(38 * v / max)}%);font-size:11px;display:flex;align-items:center;justify-content:center">${v || ""}</div>`; })).join("")}
-  </div><p class="hint">Cinzento n/o = não observado, não é zero. Heatmap só da zona visível.</p></div>`;
+  ${HandballCourt.courtSvg(`<defs><pattern id="naoObservado" width="1.4" height="1.4" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
+    <rect width="1.4" height="1.4" fill="#9ca3af22"/><line x1="0" y1="0" x2="0" y2="1.4" stroke="#9ca3af88" stroke-width="0.45"/></pattern></defs>${cells}`,
+    "Heatmap em campo oficial de andebol 40 por 20 metros")}
+  <p class="hint">Cinzento n/o = não observado, não é zero. Heatmap só da zona visível, sobre campo oficial 40x20.</p></div>`;
 }
 
 function trackingHtml(g, tracking, warnings) {
@@ -117,23 +127,21 @@ function bindReplay(g, tracking) {
     const f = frames[idx]; range.value = idx;
     const dots = f.players.map(p => {
       const mine = p.team === "MinhaEquipa";
-      return `<div title="${escHtml(mine ? g.teamName : g.oppName)}${p.identityVerified && p.numero != null ? " nº" + p.numero : " (anónima)"} · conf. ${pct(p.confidence)}"
-        style="position:absolute;left:${p.x / 40 * 100}%;top:${p.y / 20 * 100}%;transform:translate(-50%,-50%);
-        width:20px;height:20px;border-radius:50%;background:${mine ? "var(--lus)" : "#b91c1c"};
-        border:2px solid #fff;color:#fff;font-size:10px;font-weight:900;display:flex;align-items:center;justify-content:center">
-        ${p.identityVerified && p.numero != null ? p.numero : ""}</div>`;
+      return `<g><title>${escHtml(mine ? g.teamName : g.oppName)}${p.identityVerified && p.numero != null ? " nº" + p.numero : " (anónima)"} · conf. ${pct(p.confidence)}</title>
+        <circle class="courtPlayer" cx="${p.x}" cy="${p.y}" r="0.62" fill="${mine ? "var(--lus)" : "#b91c1c"}"/>
+        ${p.identityVerified && p.numero != null ? `<text class="courtPlayerText" x="${p.x}" y="${p.y + 0.26}">${p.numero}</text>` : ""}</g>`;
     }).join("");
-    const poly = f.visibleArea ? f.visibleArea.polygon.map(q => (q.x/40*100)+","+(q.y/20*100)).join(" ") : "";
+    const poly = f.visibleArea ? f.visibleArea.polygon.map(q => q.x + "," + q.y).join(" ") : "";
+    const shade = poly ? `<path fill-rule="evenodd" fill="#6b728055"
+      d="M0 0 H40 V20 H0 Z M${f.visibleArea.polygon.map(q => q.x + " " + q.y).join(" L")} Z"/>
+      <polygon points="${poly}" fill="none" stroke="var(--accent)" stroke-width="0.14" stroke-dasharray="0.5 0.35"/>` : "";
     $("fase5Frame").innerHTML = `<p class="hint" style="text-align:center">Frame ${idx + 1}/${frames.length} ·
       ${f.parte}.ª parte · ${fmtClock(f.t)} · ${f.players.length} posições na zona visível
       (${f.visibleArea ? f.visibleArea.side + ", " + pct(f.visibleArea.coverageCourt) + " do campo" : "sem área"}) ·
       <span style="color:var(--lus);font-weight:900">●</span> ${escHtml(g.teamName)}
       <span style="color:#b91c1c;font-weight:900">●</span> ${escHtml(g.oppName)}</p>
-      <div style="position:relative;height:220px;border:2px solid var(--border);border-radius:12px;background:repeating-linear-gradient(45deg,#9ca3af26 0 8px,transparent 8px 16px)">
-      <svg viewBox="0 0 100 100" preserveAspectRatio="none" style="position:absolute;inset:0;width:100%;height:100%">
-      <polygon points="${poly}" fill="var(--card)" stroke="var(--border)" stroke-width="0.7"/></svg>
-      <div style="position:absolute;left:50%;top:0;bottom:0;border-left:2px dashed var(--border)"></div>${dots}</div>
-      <p class="hint">Sombreado = fora do enquadramento, não observado.</p>`;
+      ${HandballCourt.courtSvg(shade + dots, "Replay posicional em campo oficial de andebol 40 por 20 metros")}
+      <p class="hint">Sombreado = fora do enquadramento, não observado. Campo oficial 40x20, zona visível a tracejado.</p>`;
   };
   const stop = () => { if (timer) clearInterval(timer); timer = null;
     const b = $("fase5Play"); if (b) b.textContent = "▶ Play"; };

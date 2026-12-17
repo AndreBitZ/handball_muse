@@ -2,14 +2,25 @@
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { HandballContracts } from "./app/js/00-contratos-dados.mjs";
-import { APP_VERSION, XG, semAcentos, escHtml, xgOf } from "./app/js/01-utils-xg.mjs";
+import { APP_VERSION, XG, ZONES, semAcentos, escHtml, xgOf } from "./app/js/01-utils-xg.mjs";
+import { HandballCourt } from "./app/js/01b-campo-oficial.mjs";
 import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs";
 import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs";
 import { HandballFase4 } from "./app/js/14-fase4-core.mjs";
 import { HandballFase5 } from "./app/js/15-fase5-core.mjs";
 import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.2.0",APP_VERSION==="v8.2.0");
+check("APP_VERSION v8.3.0",APP_VERSION==="v8.3.0");
+// Desenhos oficiais: geometria em metros, nao futebol.
+const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
+check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
+check("linhas oficiais 6m/9m/7m/4m/meio/substituicao",['area-baliza-6m','tiro-livre-9m','marca-7m','marca-4m-gr','meio-campo','substituicao'].every(k=>courtSvgT.includes('data-court-line="'+k+'"'))&&(courtSvgT.match(/area-baliza-6m/g)||[]).length===2);
+check("arcos 6m raio 6 dos postes e 9m tracejado",courtSvgT.includes('A 6 6')&&courtSvgT.includes('A 9 9')&&courtSvgT.includes('courtLineDashed'));
+check("meio campo oficial 20x20 baliza centrada 3m",halfSvgT.includes('width="20" height="20"')&&halfSvgT.includes('M 2.5 0 A 6 6')&&halfSvgT.includes('M 0 2.958 A 9 9')&&halfSvgT.includes('x="8.42"'));
+check("baliza oficial 3x2 postes 8cm riscas",HandballCourt.COURT.goalWidthM===3&&HandballCourt.COURT.goalHeightM===2&&HandballCourt.COURT.postM===0.08&&goalSvgT.includes('width="300" height="200"')&&goalSvgT.includes('data-goal-frame="3x2-postes-8cm"')&&goalSvgT.includes('#d92323'));
+check("baliza 3x3 compativel registo",(goalSvgT.match(/data-goal-zone=/g)||[]).length===9&&goalSvgT.includes('data-goal-zone="Alto Esq"')&&goalSvgT.includes('data-goal-zone="Baixo Dir"'));
+check("mapa zonas sobre meio campo oficial",HandballCourt.shotZoneMapSvg({"Ponta Esq":{value:"1/2"},CA:{value:"2/3"}}).includes('data-court-line="area-baliza-6m"'));
+check("mapa ao vivo 4 linhas exactas Andre",ZONES.length===14&&[...new Set(ZONES.map(z=>z[4]))].length===4&&ZONES.slice(0,5).map(z=>z[0]).join("|")==="Ponta Esq|Penetração Esq|Penetração Centro|Penetração Dir|Ponta Dir");
 check("xgOf penetracao centro",xgOf({resultado:"Golo",tipo:"Penetração",zona:"Centro"})===XG["Penetração Centro"]);
 check("xgOf nao-remate null",xgOf({resultado:"Perda Bola"})===null);
 check("semAcentos",semAcentos("Inês Bárbara")==="Ines Barbara");

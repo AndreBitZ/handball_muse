@@ -2,6 +2,7 @@
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf } from "./01-utils-xg.mjs";
+import { HandballCourt } from "./01b-campo-oficial.mjs";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -74,11 +75,13 @@ function finishShot(tipo,zona){
   if(ctx.store.goalZoneEnabled && ["Golo","Defesa"].includes(ctx.pendingResult)){
     ctx.pendingShot={tipo,zona};
     $("goalZonePicker").innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>Zona da baliza (opcional)</b> — onde entrou / foi defendida. Podes saltar.</p>
-      <div class="goalGrid">${GOAL_ZONES.map(z=>`<button data-goal-zone="${z}">${z}</button>`).join("")}</div>
+      ${HandballCourt.goalSvg({}, {interactive:true})}
+      <p class="hint">Baliza oficial de andebol: 3 m de largura por 2 m de altura, postes e trave de 8 cm às riscas vermelhas e brancas.</p>
       <p><button id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
     $("goalZonePicker").scrollIntoView({behavior:"smooth",block:"center"});
-    $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>b.onclick=()=>{
-      const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,{zonaBaliza:b.dataset.goalZone});});
+    $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>{
+      const pick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,{zonaBaliza:b.dataset.goalZone});};
+      b.onclick=pick; b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};});
     $("goalZoneSkip").onclick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona);};
     return;
   }
@@ -103,11 +106,14 @@ function renderCourt(){
   $("flipHint").textContent = ctx.game.courtFlip
     ? "Campo virado (2.ª parte): esquerda e direita do ecrã estão trocadas, o registo fica correcto."
     : "Campo na orientação da 1.ª parte. Ao intervalo vira sozinho.";
-  $("court").innerHTML = `<rect x="255" y="372" width="90" height="8" fill="var(--adv)"></rect>` + ZONES.map(z => {
+  // Fundo: meio campo oficial proporcional (20x20m a 30px/m), baliza em
+  // cima; as 4 linhas exactas do Andre ficam por cima, sem mudar toques/flip.
+  $("court").innerHTML = `<rect class="courtSurface" x="0" y="0" width="600" height="600"></rect>` + ZONES.map(z => {
     const zona = flipZona(z[2]);
     const label = z[0].replace(/ (Esq|Centro|Dir)$/, " " + zona);
     return `<rect class="zone" x="${z[3]}" y="${z[4]}" width="${z[5]}" height="${z[6]}" rx="10" data-tipo="${z[1]}" data-zona="${zona}"></rect>
-     <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}">${label}</text>`; }).join("");
+     <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}">${label}</text>`; }).join("")
+    + `<g transform="scale(30)">${HandballCourt.halfCourtLinesSvg()}</g>`;
   document.querySelectorAll(".zone").forEach(r => r.onclick = () => {
     if(!ctx.pendingResult){ alert("Escolhe primeiro o resultado do remate."); return; }
     finishShot(r.dataset.tipo, r.dataset.zona); });

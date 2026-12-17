@@ -4,6 +4,7 @@
 import { ctx, ensureLazy } from "./contexto.mjs";
 import { HandballContracts } from "./00-contratos-dados.mjs";
 import { APP_VERSION } from "./01-utils-xg.mjs";
+import { HandballCourt } from "./01b-campo-oficial.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 import { HandballFragments } from "./13-fragmentos-drive.mjs";
 import "./02-store-migracao.mjs";
@@ -20,7 +21,7 @@ import "./11b-etapa3-voz.mjs";
 import "./10-main-boot.mjs";
 
 export const EAGER_MODULES = Object.freeze([
-  "contexto.mjs","00-contratos-dados.mjs","01-utils-xg.mjs","12-etapa4-posses.mjs",
+  "contexto.mjs","00-contratos-dados.mjs","01-utils-xg.mjs","01b-campo-oficial.mjs","12-etapa4-posses.mjs",
   "02-store-migracao.mjs","03-live-core.mjs","04-jogos-equipas-perfis.mjs",
   "06-live-render.mjs","06b-live-leitura.mjs","07-export-drive-config.mjs",
   "08-tabs-consulta.mjs","08b-consulta-abas.mjs","09-drive.mjs",
@@ -33,6 +34,7 @@ export const LAZY_MODULE_FILES = Object.freeze({
   treino: "11-etapa3-treino.mjs"
 });
 ctx.modules["00-contratos-dados.mjs"]=Object.freeze(["HandballContracts"]);
+ctx.modules["01b-campo-oficial.mjs"]=Object.freeze(["HandballCourt"]);
 ctx.modules["01-utils-xg.mjs"]=Object.freeze(["APP_VERSION","semAcentos","slugId","escHtml","xgOf"]);
 ctx.modules["12-etapa4-posses.mjs"]=Object.freeze(["HandballPossessions"]);
 ctx.modules["13-fragmentos-drive.mjs"]=Object.freeze(["HandballFragments"]);
@@ -42,6 +44,7 @@ ctx.HandballFragments = HandballFragments;
 ctx.possessionStats = HandballPossessions.stats;
 ctx.possessionText = HandballPossessions.text;
 ctx.possessionHtml = HandballPossessions.html;
+ctx.HandballCourt = HandballCourt;
 ctx.APP_VERSION = APP_VERSION;
 
 // Ponte minima documentada: apenas os nomes usados por onclick inline no

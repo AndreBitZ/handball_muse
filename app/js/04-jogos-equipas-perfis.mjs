@@ -3,6 +3,7 @@
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { SHOT_RESULTS, semAcentos, xgOf } from "./01-utils-xg.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
+import { HandballCourt } from "./01b-campo-oficial.mjs";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -131,8 +132,8 @@ function abrirPerfilJogadora(cipa,backTeam){
         const col=r>=8?"#15803d":r>=7?"#65a30d":r>=6?"#f59e0b":"#b91c1c";
         return `<div class="formDot" style="background:${col};width:auto;padding:0 10px" title="${g.date} ${g.oppName}">${r.toFixed(1).replace(".",",")}</div>`;}).join("")}</div>
       <p class="hint">Onde remata e marca (golos/remates)</p>
-      <div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const e2=n?gl/n:0;
-        return `<div class="zoneCell" style="background:${n?`hsl(${Math.round(e2*120)} 70% 72%)`:"var(--border)"}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div>`;
+      ${HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=zc(z),gl=zg(z);const e2=n?gl/n:0;
+        return [z,{value:gl+"/"+n,bg:n?`hsl(${Math.round(e2*120)} 70% 72%)`:"var(--border)",title:z+": "+gl+" golos em "+n+" remates"}];})))}`;
     })()}
     <div class="row" style="margin:12px 0">
       <button id="perfilTabJogos" class="primary" style="flex:1;padding:14px">Histórico de jogos</button>
@@ -222,19 +223,18 @@ function abrirJogo(id,backCipa){
       const shotMapHtml=(teamKey,teamName)=>{
         const zc=z=>g.events.filter(e=>e.equipa===teamKey&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
         const zg=z=>g.events.filter(e=>e.equipa===teamKey&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z)).length;
-        return `<div><h3>Mapa de remates ${teamName} (golos/remates)</h3><div class="zoneGrid">${zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
-          const bg=n?`hsl(${Math.round(eff*120)} 70% 72%)`:"var(--border)";
-          return `<div class="zoneCell" style="background:${bg}">${gl}/${n}<small>${z}</small></div>`;}).join("")}</div></div>`;};
+        return `<div><h3>Mapa de remates ${teamName} (golos/remates)</h3>${HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
+          return [z,{value:gl+"/"+n,bg:n?`hsl(${Math.round(eff*120)} 70% 72%)`:"var(--border)",title:z+": "+gl+" golos em "+n+" remates"}];})))}</div>`;};
       const goalHeatHtml=(teamKey,teamName)=>{
         const oppKey=teamKey==="MinhaEquipa"?"Adversário":"MinhaEquipa";
         const faced=g.events.filter(e=>e.equipa===oppKey&&["Golo","Defesa"].includes(e.resultado));
         const withZone=faced.filter(e=>e.zonaBaliza);
         const gz=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
         return `<div><h3>Baliza ${teamName} — golos sofridos / defesas por zona</h3>
-          ${withZone.length?`<div class="goalHeat">${gz.map(z=>{const gl=withZone.filter(e=>e.zonaBaliza===z&&e.resultado==="Golo").length;
+          ${withZone.length?HandballCourt.goalSvg(Object.fromEntries(gz.map(z=>{const gl=withZone.filter(e=>e.zonaBaliza===z&&e.resultado==="Golo").length;
             const df=withZone.filter(e=>e.zonaBaliza===z&&e.resultado==="Defesa").length;
             const bg=(gl+df)?`hsl(${Math.round((df/(gl+df))*120)} 70% 72%)`:"var(--border)";
-            return `<div class="zoneCell" style="background:${bg}">${gl}/${df}<small>${z}</small></div>`;}).join("")}</div>`
+            return [z,{value:gl+"/"+df,bg,title:z+": "+gl+" golos sofridos / "+df+" defesas"}];})))
           :'<p class="hint">Sem zona da baliza registada neste jogo.</p>'}
           <p class="hint">Zona da baliza em ${withZone.length} de ${faced.length} remates enquadrados sofridos${faced.length-withZone.length?" · "+(faced.length-withZone.length)+" sem zona registada (dados antigos ou saltado, não inventado)":""}.</p></div>`;};
       const playSummaryHtml=()=>{

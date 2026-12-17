@@ -284,3 +284,18 @@ pipeline, posições fora da zona recusadas sem extrapolação, heatmap com
 células não observadas, forma/transição/contexto limitados à zona e à
 amostra, POC separado em cobertura temporal, detecção na zona visível
 e frames calibrados. Vídeo MP4 local/YouTube, nunca Drive.
+
+### Desenhos oficiais de andebol (v8.3.0)
+
+`01b-campo-oficial.mjs` é a fonte única dos desenhos: campo inteiro
+40x20 m proporcional, meio campo 20x20 m, áreas de baliza de 6 m com
+segmento de 3 m e quartos de círculo de raio 6 m a partir dos postes,
+linha de tiro livre de 9 m tracejada, marcas de 7 m e 4 m, meio-campo,
+marcas de substituição a 4,5 m do centro e balizas centradas de 3 m.
+A baliza frontal é 3x2 m proporcional, com postes/trave quadrados de
+8 cm às riscas vermelhas/brancas e a grelha 3x3 de registo existente.
+Mapa ao vivo mantém as 4 linhas exactas de toque sobre o meio campo
+oficial; mapas de remate, mapas temporais, replay por eventos, heatmap
+e replay posicional usam o mesmo SVG, com zona visível sobreposta no
+tracking. Linhas desenhadas com espessura mínima legível em ecrã pequeno;
+as posições e proporções são as oficiais.

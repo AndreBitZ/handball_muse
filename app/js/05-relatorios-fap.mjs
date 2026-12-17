@@ -2,6 +2,7 @@
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { SHOT_RESULTS } from "./01-utils-xg.mjs";
+import { HandballCourt } from "./01b-campo-oficial.mjs";
 import { HandballPossessions } from "./12-etapa4-posses.mjs";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
@@ -146,7 +147,7 @@ function scoutingVisual(){
   const agg=aggregateEvents(games);const t=agg.teams[team];
   const threats=Object.values(agg.players).filter(pl=>pl.team===team).sort((a,b)=>b.goals-a.goals).slice(0,5);
   const totalGoals=threats.reduce((n,pl)=>n+pl.goals,0);
-  const zones=["Ponta Esq","Penetração Centro","Ponta Dir","Pivot Centro","6m Centro","9m Centro","CA","7m"];
+  const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
   const conceded=z=>games.flatMap(g=>g.events).filter(e=>e.resultado==="Golo"&&e.equipa!=="MinhaEquipa"&&false).length;
   const oppGoalsByZone=z=>games.flatMap(g=>g.events).filter(e=>{
     const isTeam=(g.teamName===team&&e.equipa==="MinhaEquipa")||(g.oppName===team&&e.equipa==="Adversário");
@@ -167,7 +168,7 @@ function scoutingVisual(){
     ${threats.map(pl=>`<div class="gameRow"><span>${fotoHtml(pl.cipa,pl.name)}<b>${pl.numero}</b> ${pl.name}</span><span>${ratingHtml(pl.pts)} <b>${pl.goals} golos</b> · ${pl.shots} rem.</span></div>`).join("")||'<p class="hint">Sem ameaças registadas.</p>'}
     ${t&&t.goals?`<p class="hint">Top 5 = ${Math.round(100*totalGoals/t.goals)}% dos golos registados da equipa.</p>`:""}
     <h3>De onde marca (golos por zona)</h3>
-    <div class="zoneGrid">${zones.map(z=>{const n=oppGoalsByZone(z);return `<div class="zoneCell" style="background:${n?"hsl("+Math.max(0,120-n*12)+" 70% 72%)":"var(--border)"}">${n}<small>${z}</small></div>`;}).join("")}</div>
+    ${HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=oppGoalsByZone(z);return [z,{value:String(n),bg:n?"hsl("+Math.max(0,120-n*12)+" 70% 72%)":"var(--border)",title:z+": "+n+" golos"}];})))}
     <h3>Dados FAP (oficial)</h3>
     ${fapThreats.length?fapThreats.map(pl=>`<div class="gameRow"><span><b>${pl.numero}</b> ${pl.nomeCurto||pl.nome}</span><b>${pl.golosFAP||0} golos FAP</b></div>`).join(""):'<p class="hint">Plantel FAP desta equipa entra com a recolha completa dos boletins.</p>'}
     ${fapHistoricoHtml(team,esc)}

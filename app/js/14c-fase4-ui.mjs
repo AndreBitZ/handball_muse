@@ -5,6 +5,7 @@
 import { ctx, registerModule, callModule } from "./contexto.mjs";
 import { escHtml, ZONES } from "./01-utils-xg.mjs";
 import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs";
+import { HandballCourt } from "./01b-campo-oficial.mjs";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -38,9 +39,12 @@ export async function gameReading(g) {
 }
 const fmt2 = v => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
 function zoneGrid(side) {
-  return `<div class="zoneGrid">${ZONE_LABELS.map(z => { const zz = side.zones[z] || { shots: 0, goals: 0 };
+  return HandballCourt.shotZoneMapSvg(Object.fromEntries(ZONE_LABELS.map(z => {
+    const zz = side.zones[z] || { shots: 0, goals: 0 };
     const bg = zz.shots ? `hsl(${Math.round(zz.goals / zz.shots * 120)} 70% 72%)` : "var(--border)";
-    return `<div class="zoneCell" style="background:${bg}">${zz.goals}/${zz.shots}<small>${escHtml(z)}</small></div>`; }).join("")}</div>`;
+    return [z, { value: zz.goals + "/" + zz.shots, bg,
+      title: z + ": " + zz.goals + " golos em " + zz.shots + " remates" }];
+  })));
 }
 function temporalHtml(g, temporal, dim) {
   const groups = temporal[dim] || [];
@@ -67,10 +71,11 @@ function replayHtml(g, frames) {
   </div>`;
 }
 function frameHtml(g, f, total) {
-  const zonePos = { "Ponta Esq": [10, 18], "Penetração Esq": [30, 18], "Penetração Centro": [50, 18],
-    "Penetração Dir": [70, 18], "Ponta Dir": [90, 18], "Pivot Esq": [30, 38], "Pivot Centro": [50, 38],
-    "Pivot Dir": [70, 38], "6m Esq": [30, 58], "6m Centro": [50, 58], "6m Dir": [70, 58],
-    "9m Esq": [30, 78], "9m Centro": [50, 78], "9m Dir": [70, 78], "CA": [50, 92], "7m": [50, 48], "BA": [50, 8] };
+  // Posicoes esquematicas da zona registada, em metros no meio campo oficial.
+  const zonePos = { "Ponta Esq": [2.3, 3.1], "Penetração Esq": [6.3, 3.1], "Penetração Centro": [10, 3.1],
+    "Penetração Dir": [13.9, 3.1], "Ponta Dir": [17.7, 3.1], "Pivot Esq": [6.3, 7.3], "Pivot Centro": [10, 7.3],
+    "Pivot Dir": [13.9, 7.3], "6m Esq": [6.3, 11.5], "6m Centro": [10, 11.5], "6m Dir": [13.9, 11.5],
+    "9m Esq": [6.3, 15.7], "9m Centro": [10, 15.7], "9m Dir": [13.9, 15.7], "CA": [10, 19], "7m": [10, 7], "BA": [10, 1] };
   const pos = zonePos[f.zone];
   const mine = f.equipa === "MinhaEquipa";
   return `<p style="text-align:center;font-size:22px;font-weight:900;margin:8px 0">
@@ -78,10 +83,9 @@ function frameHtml(g, f, total) {
     <p class="hint" style="text-align:center">Evento ${f.i + 1}/${total} · ${f.parte}.ª parte · ${fmtClock(f.t)} ·
     xG ${fmt2(f.xgTotal[0])}–${fmt2(f.xgTotal[1])} · momentum golos ${f.goalDiff > 0 ? "+" : ""}${f.goalDiff} ·
     xG ${f.xgDiff > 0 ? "+" : ""}${fmt2(f.xgDiff)}</p>
-    <div style="position:relative;height:180px;border:2px solid var(--border);border-radius:12px;background:var(--card)">
-      <div style="position:absolute;left:35%;right:35%;top:0;height:26px;border:2px solid var(--border);border-top:none;border-radius:0 0 60px 60px"></div>
-      ${pos ? `<div title="${escHtml(f.zone)}" style="position:absolute;left:${pos[0]}%;top:${pos[1]}%;transform:translate(-50%,-50%);width:22px;height:22px;border-radius:50%;background:${mine ? "var(--lus)" : "#b91c1c"};border:3px solid #fff;box-shadow:0 1px 5px rgba(0,0,0,.4)"></div>` : ""}
-    </div>
+    ${HandballCourt.halfCourtSvg(pos ? `<circle cx="${pos[0]}" cy="${pos[1]}" r="0.55"
+      fill="${mine ? "var(--lus)" : "#b91c1c"}" stroke="#fff" stroke-width="0.16">
+      <title>${escHtml(f.zone)}</title></circle>` : "", "Replay em meio campo oficial de andebol")}
     <p style="text-align:center"><b>${escHtml(mine ? g.teamName : g.oppName)}</b> · ${f.numero} ${escHtml(f.jogadora)} ·
     <b>${escHtml(f.resultado)}</b>${f.tipo ? " · " + escHtml(f.tipo + (f.zona ? " " + f.zona : "")) : ""}${f.xg != null ? " · xG " + fmt2(f.xg) : ""}${f.situacao ? " · " + escHtml(f.situacao) : ""}</p>`;
 }
