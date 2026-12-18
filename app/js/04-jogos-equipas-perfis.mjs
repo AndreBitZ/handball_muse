@@ -1,10 +1,10 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.29.0";
-import { SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.29.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.29.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.29.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.29.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.30.0";
+import { SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.30.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.30.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.30.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -265,11 +265,42 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
     else rows.sort((a,b)=>b.shots-a.shots||b.events-a.events||a.key.localeCompare(b.key,"pt"));
     return rows;
   };
-  const dimTable=(title,rows,totalShots,note)=>`<section class="teamCollectiveSection"><h3>${escHtml(title)}</h3>
-    ${note?`<p class="hint">${escHtml(note)}</p>`:""}
-    ${rows.length?`<div class="tableWrap"><table><tr><th>Grupo</th><th>Eventos</th><th>Remates</th><th>% remates</th><th>Golos</th><th>Efic.</th><th>xG total (n)</th><th>xG/remate</th><th>Perdas</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th></tr>
-    ${rows.map(r=>`<tr><td><b>${escHtml(r.key)}</b></td><td>${r.events}</td><td>${r.shots}</td><td>${pct(r.shots,totalShots)}</td><td>${r.goals}</td><td>${pct(r.goals,r.shots)}</td><td>${fmtPt(r.xg)} (n=${r.xgN})</td><td>${r.shots?fmtPt(r.xg/r.shots):"—"}</td><td>${r.perdas}</td><td>${r.faltas}</td><td>${r.sete}</td><td>${r.excl}</td></tr>`).join("")}</table></div>`
-    :'<p class="hint">Sem eventos registados nesta dimensão.</p>'}</section>`;
+  const dimTable=(title,rows,totalShots,note,tone="attack")=>{
+    const maxShots=Math.max(1,...rows.map(r=>r.shots));
+    const ranked=rows.map(r=>{
+      const share=totalShots?Math.round(100*r.shots/totalShots):0;
+      const width=r.shots?Math.max(4,Math.round(100*r.shots/maxShots)):0;
+      const eff=r.shots?Math.round(100*r.goals/r.shots):null;
+      const extras=[r.perdas?`${r.perdas} perdas`:"",r.faltas?`${r.faltas} faltas sofr.`:"",
+        r.sete?`${r.sete} 7m ganhos`:"",r.excl?`${r.excl} excl.`:""].filter(Boolean);
+      return `<article class="tcDimRow tcTone-${tone}">
+        <div class="tcDimTop"><b>${escHtml(r.key)}</b><span class="tcDimScore">${r.goals}<small>/${r.shots}</small></span></div>
+        <div class="tcDimTrack" role="img" aria-label="${escHtml(r.key)}: ${r.goals} golos em ${r.shots} remates, ${share}% dos remates">
+          <span style="width:${width}%"></span></div>
+        <div class="tcDimMeta"><span>${share}% remates</span><span>${eff==null?"—":eff+"%"} efic.</span>
+          <span>xG ${fmtPt(r.xg)} (n=${r.xgN})</span><span>${r.shots?fmtPt(r.xg/r.shots):"—"} xG/remate</span>
+          ${extras.map(x=>`<span>${escHtml(x)}</span>`).join("")}</div>
+      </article>`;}).join("");
+    const isZones=title.startsWith("Zonas de remate");
+    const court=isZones?HandballCourt.shotZoneMapSvg(Object.fromEntries(rows.map(r=>{
+      const eff=r.shots?r.goals/r.shots:0;
+      return [r.key,{value:r.goals+"/"+r.shots,
+        bg:r.shots?`hsl(${Math.round(eff*125)} 72% 72%)`:"var(--hm-surface-3)",
+        title:`${r.key}: ${r.goals} golos em ${r.shots} remates · ${pct(r.goals,r.shots)} · xG ${fmtPt(r.xg)} (n=${r.xgN})`}];}))):"";
+    const unknown=isZones?rows.find(r=>r.key==="Tipo/zona não registado"):null;
+    return `<section class="teamCollectiveSection tcVisualSection"><div class="tcSectionHead">
+      <div><span class="tcEyebrow">Dados obtidos</span><h3>${escHtml(title)}</h3></div>
+      <span class="tcSectionTotal"><b>${totalShots}</b><small>remates</small></span></div>
+    ${note?`<p class="hint tcNote">${escHtml(note)}</p>`:""}
+    ${rows.length?`${isZones?`<div class="tcZoneLayout"><div class="tcCourtCard">
+        <div class="tcCourtHead"><b>Campo oficial</b><span>golos/remates · cor = eficácia</span></div>
+        ${court}${unknown?`<p class="tcUnknown">Tipo/zona não registado: <b>${unknown.goals}/${unknown.shots}</b></p>`:""}
+      </div><div class="tcDimList">${ranked}</div></div>`
+      :`<div class="tcDimGrid">${ranked}</div>`}
+    <details class="detailBox tcDetails"><summary>Ver tabela exacta — ${escHtml(title)}</summary>
+    <div class="tableWrap"><table><tr><th>Grupo</th><th>Eventos</th><th>Remates</th><th>% remates</th><th>Golos</th><th>Efic.</th><th>xG total (n)</th><th>xG/remate</th><th>Perdas</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th></tr>
+    ${rows.map(r=>`<tr><td><b>${escHtml(r.key)}</b></td><td>${r.events}</td><td>${r.shots}</td><td>${pct(r.shots,totalShots)}</td><td>${r.goals}</td><td>${pct(r.goals,r.shots)}</td><td>${fmtPt(r.xg)} (n=${r.xgN})</td><td>${r.shots?fmtPt(r.xg/r.shots):"—"}</td><td>${r.perdas}</td><td>${r.faltas}</td><td>${r.sete}</td><td>${r.excl}</td></tr>`).join("")}</table></div></details>`
+    :'<p class="hint">Sem eventos registados nesta dimensão.</p>'}</section>`;};
   const zoneKey=e=>!e.tipo?"Tipo/zona não registado":e.tipo.startsWith("CA")?"CA":(e.tipo==="7m"||e.tipo==="BA")?e.tipo:(e.tipo+" "+(e.zona||"")).trim();
   const typeKey=e=>!e.tipo?"Tipo não registado":e.tipo.startsWith("CA")?"CA":e.tipo;
   const zones=groupRows(own,zoneKey,["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA","Tipo/zona não registado"]);
@@ -368,71 +399,188 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
   });
   fapGames.sort((a,b)=>String(a.data||"").localeCompare(String(b.data||"")));
   const logoUrl=safeImageUrl(logoEquipaUrl(teamName,escalao,season));
-  const logo=logoUrl?`<img class="perfilLogo" src="${escHtml(logoUrl)}" alt="" referrerpolicy="no-referrer" data-img-fallback>`:"";
+  const teamInitials=semAcentos(teamName).split(/\s+/).filter(Boolean).slice(0,2)
+    .map(x=>x[0]).join("").toUpperCase()||"—";
+  const logo=logoUrl?`<img class="perfilLogo" src="${escHtml(logoUrl)}" alt="" referrerpolicy="no-referrer" data-img-fallback>`
+    :`<div class="perfilLogo tcLogoFallback" aria-hidden="true">${escHtml(teamInitials)}</div>`;
   const seasonLabel=season||"Todas as épocas";
+  const oppGoals=t?t.conceded:count(opp,e=>e.resultado==="Golo");
+  const ownLosses=t?t.perdas+t.roubos:count(own,e=>losses.includes(e.resultado));
+  const oppLosses=count(opp,e=>losses.includes(e.resultado));
+  const compareBar=(label,left,right,leftName,rightName,format=v=>v,note="")=>{
+    const max=Math.max(1,Math.abs(left),Math.abs(right));
+    const lw=Math.max(left?4:0,Math.round(100*Math.abs(left)/max));
+    const rw=Math.max(right?4:0,Math.round(100*Math.abs(right)/max));
+    return `<article class="tcCompare">
+      <div class="tcCompareLabels"><span><small>${escHtml(leftName)}</small><b>${escHtml(format(left))}</b></span>
+      <strong>${escHtml(label)}</strong>
+      <span><small>${escHtml(rightName)}</small><b>${escHtml(format(right))}</b></span></div>
+      <div class="tcCompareTracks" role="img" aria-label="${escHtml(label)}: ${escHtml(leftName)} ${escHtml(format(left))}, ${escHtml(rightName)} ${escHtml(format(right))}">
+        <span class="tcTrack tcTrackLeft"><i style="width:${lw}%"></i></span>
+        <span class="tcTrack tcTrackRight"><i style="width:${rw}%"></i></span></div>
+      ${note?`<p>${escHtml(note)}</p>`:""}</article>`;};
+  const kpiCard=(value,label,detail,tone="blue")=>`<article class="tcKpi tcKpi-${tone}">
+    <b>${escHtml(value)}</b><span>${escHtml(label)}</span><small>${escHtml(detail)}</small></article>`;
+  const outcomeRows=Object.entries(poss.desfechos).sort((a,b)=>b[1]-a[1]);
+  const outcomeTotal=Math.max(1,outcomeRows.reduce((n,x)=>n+x[1],0));
+  const gkEff=faced.length?Math.round(100*saves/faced.length):0;
   $("perfilOverlay").innerHTML=`<div class="perfilCard teamCollective" data-team-collective="${escHtml(teamName)}">
-    <p><button type="button" data-action="voltar-equipas" style="font-weight:800">← Voltar a Equipas</button></p>
-    <div class="perfilTopo">${logo}<div style="flex:1"><span class="screenEyebrow" style="color:var(--hm-muted)">Acumuladas gerais colectivas</span>
-    <h2 style="margin:0">${escHtml(teamName)}</h2>
-    <p class="hint">${escHtml(escalao)} · ${escHtml(seasonLabel)}${competition?" · "+escHtml(competition):""} · ${games.length} jogo(s) terminado(s) registado(s) · ${roster.length} atleta(s) no plantel único</p>
-    ${fapTeam2&&fapTeam2.nome!==teamName?`<p class="hint">Nome oficial FAP: ${escHtml(fapTeam2.nome)} (mesma identidade, sem duplicar)</p>`:""}</div>
-    <button data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
-    <p class="row"><button id="teamReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios / scouting desta equipa</button></p>
-    <section class="teamCollectiveSection teamObtained"><h3>Dados obtidos — acumuladas colectivas</h3>
-    ${t?`<div class="kpiGrid">
-      <div class="kpi" style="background:var(--lus)"><b>${t.games}</b><span>Jogos · ${t.wins}-${t.draws}-${t.losses} V-E-D</span></div>
-      <div class="kpi" style="background:#15803d"><b>${t.goals}-${t.conceded}</b><span>Golos marcados-sofridos</span></div>
-      <div class="kpi" style="background:#7c3aed"><b>${fmtPt(t.xg)}</b><span>xG total (n=${t.shots})</span></div>
-      <div class="kpi" style="background:#b45309"><b>${fmtPt(t.xgPerShot)}</b><span>xG/remate</span></div>
-      <div class="kpi" style="background:var(--adv)"><b>${t.perdas+t.roubos}</b><span>Perdas sem remate</span></div>
+    <div class="tcTopActions">
+      <button type="button" data-action="voltar-equipas">← Voltar a Equipas</button>
+      <button type="button" data-action="fechar-perfil">Fechar</button>
     </div>
-    <div class="tableWrap"><table><tr><th>Métrica colectiva</th><th>Total</th><th>Média/jogo</th><th>Denominador</th></tr>
-    ${totals.map(r=>`<tr><td><b>${escHtml(r[0])}</b></td><td>${escHtml(r[1])}</td><td>${escHtml(r[2])}</td><td>${escHtml(r[3])}</td></tr>`).join("")}</table></div>`
+    <header class="perfilTopo tcHero">${logo}
+      <div class="tcHeroMain">
+        <span class="screenEyebrow">Acumuladas gerais colectivas</span>
+        <h2>${escHtml(teamName)}</h2>
+        <div class="tcHeroChips">
+          <span>${escHtml(escalao)}</span><span>${escHtml(seasonLabel)}</span>
+          ${competition?`<span>${escHtml(competition)}</span>`:""}
+          <span>${games.length} jogo(s) terminado(s) registado(s)</span>
+          <span>${roster.length} atleta(s) no plantel único</span>
+        </div>
+        ${fapTeam2&&fapTeam2.nome!==teamName?`<p class="tcOfficialName">Nome oficial FAP: <b>${escHtml(fapTeam2.nome)}</b> · mesma identidade, sem duplicar</p>`:""}
+      </div>
+      ${t?`<div class="tcHeroRecord" aria-label="${t.wins} vitórias, ${t.draws} empates, ${t.losses} derrotas">
+        <small>V-E-D</small><b>${t.wins}-${t.draws}-${t.losses}</b>
+        <span>${t.goals}-${t.conceded} golos</span>
+        <span>${t.goals-t.conceded>=0?"+":""}${t.goals-t.conceded} diferença</span>
+      </div>`:""}
+    </header>
+    <p class="tcReportRow"><button id="teamReportBtn">Relatórios / scouting desta equipa</button></p>
+    <section class="teamCollectiveSection teamObtained tcVisualSection">
+      <div class="tcSectionHead"><div><span class="tcEyebrow">Leitura rápida</span>
+      <h3>Dados obtidos — acumuladas colectivas</h3></div>
+      ${t?`<span class="tcSectionTotal"><b>${t.games}</b><small>jogos</small></span>`:""}</div>
+    ${t?`<div class="tcKpiGrid">
+      ${kpiCard(t.games,"Jogos",`${t.wins}-${t.draws}-${t.losses} V-E-D`,"blue")}
+      ${kpiCard(`${t.goals}-${t.conceded}`,"Golos marcados-sofridos",`${avg(t.goals)} marcados · ${avg(t.conceded)} sofridos/jogo`,"green")}
+      ${kpiCard(pct(t.goals,t.shots),"Eficácia",`${t.goals}/${t.shots} remates`,"violet")}
+      ${kpiCard(fmtPt(t.xg),"xG total",`n=${t.shots} remates`,"violet")}
+      ${kpiCard(fmtPt(t.xgPerShot),"xG/remate",`${fmtPt(t.xg)} / ${t.shots}`,"amber")}
+      ${kpiCard(ownLosses,"Perdas sem remate",`${avg(ownLosses)}/jogo`,"red")}
+    </div>
+    <div class="tcAttackDefence">
+      <div class="tcSubHead"><span>Ataque</span><b>contra</b><span>Defesa</span></div>
+      ${compareBar("Golos",t.goals,oppGoals,"Marcados","Sofridos")}
+      ${compareBar("Remates",t.shots,oppShots,"Feitos","Sofridos")}
+      ${compareBar("xG total",t.xg,oppXg,"Criado","Concedido",v=>fmtPt(v),`n=${t.shots} remates feitos · n=${oppShots} remates sofridos`)}
+      ${compareBar("Eficácia",t.shots?100*t.goals/t.shots:0,oppShots?100*oppGoals/oppShots:0,"Ataque","Adversários",v=>Math.round(v)+"%",`${t.goals}/${t.shots} contra ${oppGoals}/${oppShots}`)}
+      ${compareBar("Perdas sem remate",ownLosses,oppLosses,"Equipa","Adversários",v=>v,"Menos é melhor dos dois lados.")}
+    </div>
+    <details class="detailBox tcDetails" open><summary>Todas as métricas colectivas</summary>
+      <div class="tcMetricGrid">${totals.map(r=>`<article class="tcMetric">
+        <span>${escHtml(r[0])}</span><b>${escHtml(r[1])}</b>
+        <small>Média/jogo: ${escHtml(r[2])}</small><small>${escHtml(r[3])}</small>
+      </article>`).join("")}</div>
+    </details>`
     :'<p class="hint">Sem jogos terminados registados para esta equipa neste filtro.</p>'}</section>
     ${dimTable("Zonas de remate — colectivo",zones,ownShots,"Percentagem e xG usam remates da equipa como denominador; n é remates com xG reconhecido.")}
     ${dimTable("Tipos de remate/acção — colectivo",types,ownShots,"CA agrupa 1ª, 2ª e 3ª vaga; tipo não registado fica visível, não é inventado.")}
     ${dimTable("Situação numérica — colectivo",situations,ownShots,"Igualdade, Superioridade, Inferioridade e 7x6; desconhecida separada.")}
     ${dimTable("Contra sistema defensivo adversário",systemsAgainst,ownShots,"Sistema registado no evento ofensivo da equipa.")}
-    ${dimTable("Defesa colectiva — remates sofridos por sistema usado",systemsUsed,oppShots,"Eventos adversários agrupados pelo sistema defensivo registado; golos são sofridos.")}
-    <section class="teamCollectiveSection"><h3>Partes — colectivo</h3><div class="tableWrap"><table>
+    ${dimTable("Defesa colectiva — remates sofridos por sistema usado",systemsUsed,oppShots,"Eventos adversários agrupados pelo sistema defensivo registado; golos são sofridos.","defence")}
+    <section class="teamCollectiveSection tcVisualSection">
+      <div class="tcSectionHead"><div><span class="tcEyebrow">Ritmo do jogo</span>
+      <h3>Partes — colectivo</h3></div></div>
+      <div class="tcPartsGrid">${parts.map(r=>`<article class="tcPartCard">
+        <div class="tcPartHead"><span>${r.part}.ª parte</span><b>${r.goals}-${r.conceded}</b>
+          <small>${r.goals-r.conceded>=0?"+":""}${r.goals-r.conceded} golos</small></div>
+        ${compareBar("Golos",r.goals,r.conceded,"Marcados","Sofridos")}
+        ${compareBar("Remates",r.shots,r.shotsAgainst,"Feitos","Sofridos",v=>v,`Eficácia ${pct(r.goals,r.shots)}`)}
+        ${compareBar("xG total",r.xg,r.xgAgainst,"Criado","Concedido",v=>fmtPt(v),`n=${r.shots} contra n=${r.shotsAgainst}`)}
+        <div class="tcChipRow"><span>${r.perdas} perdas</span><span>${r.excl} exclusões/desqualificações</span></div>
+      </article>`).join("")}</div>
+      <details class="detailBox tcDetails"><summary>Ver tabela exacta — Partes</summary>
+      <div class="tableWrap"><table>
       <tr><th>Parte</th><th>Golos</th><th>Sofridos</th><th>Remates</th><th>Rem. sofridos</th><th>Efic.</th><th>xG total (n)</th><th>xG sofrido (n)</th><th>Perdas</th><th>Excl.</th></tr>
       ${parts.map(r=>`<tr><td><b>${r.part}.ª parte</b></td><td>${r.goals}</td><td>${r.conceded}</td><td>${r.shots}</td><td>${r.shotsAgainst}</td><td>${pct(r.goals,r.shots)}</td><td>${fmtPt(r.xg)} (n=${r.shots})</td><td>${fmtPt(r.xgAgainst)} (n=${r.shotsAgainst})</td><td>${r.perdas}</td><td>${r.excl}</td></tr>`).join("")}
-    </table></div></section>
-    <section class="teamCollectiveSection"><h3>Posses e PACE — colectivo</h3>
-      <div class="kpiGrid">
-        <div class="kpi"><b>${poss.posses}</b><span>Posses ligadas</span></div>
-        <div class="kpi"><b>${poss.posses?fmtPt(poss.golos/poss.posses):"—"}</b><span>Golos/posse (${poss.golos}/${poss.posses})</span></div>
-        <div class="kpi"><b>${poss.posses?fmtPt(poss.xg/poss.posses):"—"}</b><span>xG/posse · xG total ${fmtPt(poss.xg)} (n=${poss.rematesComXg})</span></div>
-        <div class="kpi"><b>${poss.posses?fmtPt(poss.remates/poss.posses):"—"}</b><span>Remates/posse (${poss.remates}/${poss.posses})</span></div>
-        <div class="kpi"><b>${poss.posses?fmtPt(poss.perdas/poss.posses):"—"}</b><span>Perdas/posse (${poss.perdas}/${poss.posses})</span></div>
-        <div class="kpi"><b>${poss.paceSimples}</b><span>PACE simples · ${avg(poss.paceSimples)}/jogo</span></div>
-        <div class="kpi"><b>${poss.paceCompleto}</b><span>PACE completo · ${avg(poss.paceCompleto)}/jogo</span></div>
-        <div class="kpi"><b>${poss.terminais}/${poss.posses}</b><span>Posses com desfecho terminal</span></div>
+      </table></div></details>
+    </section>
+    <section class="teamCollectiveSection tcVisualSection">
+      <div class="tcSectionHead"><div><span class="tcEyebrow">Ataques derivados</span>
+      <h3>Posses e PACE — colectivo</h3></div>
+      <span class="tcSectionTotal"><b>${poss.posses}</b><small>posses</small></span></div>
+      <div class="tcKpiGrid tcKpiGridCompact">
+        ${kpiCard(poss.posses,"Posses ligadas",`${avg(poss.posses)}/jogo`,"blue")}
+        ${kpiCard(poss.posses?fmtPt(poss.golos/poss.posses):"—","Golos/posse",`${poss.golos}/${poss.posses}`,"green")}
+        ${kpiCard(poss.posses?fmtPt(poss.xg/poss.posses):"—","xG/posse",`xG total ${fmtPt(poss.xg)} (n=${poss.rematesComXg})`,"violet")}
+        ${kpiCard(poss.posses?fmtPt(poss.remates/poss.posses):"—","Remates/posse",`${poss.remates}/${poss.posses}`,"amber")}
+        ${kpiCard(poss.posses?fmtPt(poss.perdas/poss.posses):"—","Perdas/posse",`${poss.perdas}/${poss.posses}`,"red")}
+        ${kpiCard(`${poss.terminais}/${poss.posses}`,"Desfecho terminal",`${poss.semTempo} posses sem tempo`,"blue")}
       </div>
-      <p class="hint">PACE simples = remates + perdas sem remate. PACE completo = registos excepto Time-out, exclusões e desqualificação. Posses são derivadas; ${poss.semTempo} sem tempo e janela média ${poss.possesComTempo?Math.round(poss.duracao/poss.possesComTempo)+"s em "+poss.possesComTempo+" posses com tempo":"sem posses com tempo"}.</p>
-      <p class="hint">Desfechos: ${Object.entries(poss.desfechos).sort((a,b)=>b[1]-a[1]).map(([k,v])=>escHtml(k)+" "+v).join(" · ")||"sem posses deriváveis"}.</p>
+      <div class="tcPaceGrid">
+        <article class="tcPaceCard"><span>PACE simples</span><b>${poss.paceSimples}</b>
+          <small>${avg(poss.paceSimples)}/jogo · remates + perdas sem remate</small>
+          <div class="tcPaceTrack"><i style="width:${poss.paceCompleto?Math.max(4,Math.round(100*poss.paceSimples/poss.paceCompleto)):0}%"></i></div>
+        </article>
+        <article class="tcPaceCard tcPaceComplete"><span>PACE completo</span><b>${poss.paceCompleto}</b>
+          <small>${avg(poss.paceCompleto)}/jogo · registos excepto Time-out, exclusões e desqualificação</small>
+          <div class="tcPaceTrack"><i style="width:100%"></i></div>
+        </article>
+      </div>
+      <div class="tcOutcomeCard"><div class="tcSubHead"><span>Desfechos das posses</span>
+        <b>${poss.possesComTempo?Math.round(poss.duracao/poss.possesComTempo)+"s janela média":"sem tempo"}</b></div>
+        ${outcomeRows.length?`<div class="tcOutcomeBar" role="img" aria-label="Desfechos: ${escHtml(outcomeRows.map(([k,v])=>k+" "+v).join(", "))}">
+          ${outcomeRows.map(([k,v],i)=>`<span class="tcOutcomeSeg tcOutcome-${i%6}" style="width:${Math.max(2,100*v/outcomeTotal)}%" title="${escHtml(k)}: ${v}"></span>`).join("")}
+        </div><div class="tcOutcomeLegend">${outcomeRows.map(([k,v],i)=>
+          `<span><i class="tcOutcome-${i%6}"></i>${escHtml(k)} <b>${v}</b> · ${Math.round(100*v/outcomeTotal)}%</span>`).join("")}</div>`
+        :'<p class="hint">Sem posses deriváveis.</p>'}
+        <p class="hint">Posses são derivadas; ${poss.semTempo} sem tempo e janela média ${poss.possesComTempo?Math.round(poss.duracao/poss.possesComTempo)+"s em "+poss.possesComTempo+" posses com tempo":"sem posses com tempo"}.</p>
+      </div>
     </section>
-    <section class="teamCollectiveSection"><h3>Guarda-redes — colectivo</h3>
-      <div class="kpiGrid">
-        <div class="kpi"><b>${faced.length}</b><span>Remates enquadrados sofridos</span></div>
-        <div class="kpi"><b>${saves}</b><span>Defesas colectivas</span></div>
-        <div class="kpi"><b>${gkConceded}</b><span>Golos sofridos enquadrados</span></div>
-        <div class="kpi"><b>${pct(saves,faced.length)}</b><span>Eficácia GR (${saves}/${faced.length})</span></div>
-        <div class="kpi"><b>${fmtPt(gkXg)}</b><span>xG sofrido enquadrado (n=${faced.length})</span></div>
-        <div class="kpi"><b>${gkPoints==null?"—":fmtPt(gkPoints,1)}</b><span>Pontos GR colectivo</span></div>
-      </div><p class="hint">Só Golo/Defesa adversários entram no denominador GR; remates fora/poste não contam como enfrentados pela GR.</p>
+    <section class="teamCollectiveSection tcVisualSection">
+      <div class="tcSectionHead"><div><span class="tcEyebrow">Última linha</span>
+      <h3>Guarda-redes — colectivo</h3></div>
+      <span class="tcSectionTotal"><b>${faced.length}</b><small>enquadrados</small></span></div>
+      <div class="tcGkLayout">
+        <div class="tcGkRing" style="--tc-gk:${gkEff}" role="img"
+          aria-label="Eficácia guarda-redes ${pct(saves,faced.length)}, ${saves} defesas em ${faced.length} remates enquadrados">
+          <div><b>${pct(saves,faced.length)}</b><span>Eficácia GR</span><small>${saves}/${faced.length}</small></div>
+        </div>
+        <div class="tcGkMain">
+          ${compareBar("Remates enquadrados",saves,gkConceded,"Defesas colectivas","Golos sofridos enquadrados")}
+          ${compareBar("xG sofrido enquadrado",gkXg,gkConceded,"xG enfrentado","Golos sofridos",v=>fmtPt(v),`n=${faced.length} remates enquadrados`)}
+          <div class="tcKpiGrid tcKpiGridCompact">
+            ${kpiCard(faced.length,"Enquadrados sofridos","Golo + Defesa adversários","blue")}
+            ${kpiCard(fmtPt(gkXg),"xG sofrido enquadrado",`n=${faced.length}`,"violet")}
+            ${kpiCard(gkPoints==null?"—":fmtPt(gkPoints,1),"Pontos GR colectivo","100 + 10 × (xG − golos)","green")}
+          </div>
+        </div>
+      </div>
+      <p class="hint tcNote">Só Golo/Defesa adversários entram no denominador GR; remates fora/poste não contam como enfrentados pela GR.</p>
     </section>
-    <section class="teamCollectiveSection teamFap"><h3>Dados FAP — oficial, separados</h3>
-      ${fapEsc2?`<p><b>${escHtml(fapEsc2.competicao||"Competição FAP")}</b> · ${escHtml(fapSeason||seasonLabel)}${clas?` · ${escHtml(clas.posicao)}.º · ${escHtml(clas.pontos)} pts · ${escHtml(clas.jogos??"—")} jogos · ${escHtml(clas.golosMarcados??"—")}-${escHtml(clas.golosSofridos??"—")} golos`:" · sem classificação recolhida"} · plantel FAP ${fapTeam2&&fapTeam2.plantel?fapTeam2.plantel.length:0} atleta(s)</p>
-      <h4>Resultados/calendário FAP</h4>
-      ${fapGames.length?fapGames.map(j=>`<div class="gameRow"><span>${escHtml(j.data||"")} ${escHtml(j.hora||"")} · ${escHtml(j.jornada||"")} · ${escHtml(j.casa)} x ${escHtml(j.fora)}${j.recinto?" · "+escHtml(j.recinto):""}</span><b>${escHtml(j.resultado||((j.golosCasa??"")!==""||(j.golosFora??"")!==""?(j.golosCasa??"")+"–"+(j.golosFora??""):"por jogar"))}</b></div>`).join(""):'<p class="hint">Sem jogos FAP recolhidos para esta equipa.</p>'}`
+    <section class="teamCollectiveSection teamFap tcVisualSection tcFapSection">
+      <div class="tcSectionHead"><div><span class="tcEyebrow">Fonte oficial</span>
+      <h3>Dados FAP — oficial, separados</h3></div>
+      ${clas?`<span class="tcSectionTotal"><b>${escHtml(clas.posicao)}.º</b><small>classificação</small></span>`:""}</div>
+      ${fapEsc2?`<div class="tcFapHead"><div><b>${escHtml(fapEsc2.competicao||"Competição FAP")}</b>
+        <span>${escHtml(fapSeason||seasonLabel)} · plantel FAP ${fapTeam2&&fapTeam2.plantel?fapTeam2.plantel.length:0} atleta(s)</span></div>
+        ${clas?`<div class="tcFapStats">
+          <span><b>${escHtml(clas.pontos)}</b><small>pts</small></span>
+          <span><b>${escHtml(clas.jogos??"—")}</b><small>jogos</small></span>
+          <span><b>${escHtml(clas.golosMarcados??"—")}-${escHtml(clas.golosSofridos??"—")}</b><small>golos</small></span>
+        </div>`:'<span class="tcFapMissing">Sem classificação recolhida</span>'}</div>
+      <h4 class="tcSubTitle">Resultados/calendário FAP</h4>
+      ${fapGames.length?`<div class="tcFapGames">${fapGames.map(j=>`<article class="tcFapGame">
+        <span class="tcFapDate">${escHtml(j.data||"")} ${escHtml(j.hora||"")}<small>${escHtml(j.jornada||"")}</small></span>
+        <span class="tcFapTeams"><b>${escHtml(j.casa)}</b><small>x</small><b>${escHtml(j.fora)}</b>
+        ${j.recinto?`<small>${escHtml(j.recinto)}</small>`:""}</span>
+        <strong>${escHtml(j.resultado||((j.golosCasa??"")!==""||(j.golosFora??"")!==""?(j.golosCasa??"")+"–"+(j.golosFora??""):"por jogar"))}</strong>
+      </article>`).join("")}</div>`:'<p class="hint">Sem jogos FAP recolhidos para esta equipa.</p>'}`
       :`<p class="hint">Sem dados FAP recolhidos para ${escHtml(escalao)} · ${escHtml(seasonLabel)}${fapSeason&&season&&fapSeason!==season?" (coleccao guardada é de "+escHtml(fapSeason)+" e não é apresentada como desta época)":""}. Não se usa FAP de outro escalão/época.</p>`}
     </section>
-    <section class="teamCollectiveSection"><h3>Plantel único</h3>
-    <p class="hint">Toca numa atleta para o perfil individual. Profundidade: ${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
-      const n=roster.filter(i=>ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,
-        {nome:i.a.nomeCurto,numero:i.numero,equipa:teamName}).posicao===pos).length;
-      return pos+": "+n;}).join(" · ")} · Sem posição: ${roster.filter(i=>!ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,{nome:i.a.nomeCurto,numero:i.numero,equipa:teamName}).posicao).length}</p>
+    <section class="teamCollectiveSection tcVisualSection">
+      <div class="tcSectionHead"><div><span class="tcEyebrow">App + FAP, sem duplicar</span>
+      <h3>Plantel único</h3></div>
+      <span class="tcSectionTotal"><b>${roster.length}</b><small>atletas</small></span></div>
+      <p class="hint tcNote">Toca numa atleta para o perfil individual.</p>
+      <div class="tcDepthGrid">${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
+        const n=roster.filter(i=>ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,
+          {nome:i.a.nomeCurto,numero:i.numero,equipa:teamName}).posicao===pos).length;
+        return `<span class="${n?"":"tcDepthEmpty"}"><b>${n}</b><small>${escHtml(pos)}</small></span>`;}).join("")}
+        <span class="tcDepthEmpty"><b>${roster.filter(i=>!ctx.HandballZerozero.effectivePosition(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,{nome:i.a.nomeCurto,numero:i.numero,equipa:teamName}).posicao).length}</b><small>Sem posição</small></span>
+      </div>
     ${roster.length?`<div class="rosterGrid teamRosterGrid">${roster.map(i=>{
       const clickable=i.a.cipa&&ctx.store.atletas[i.a.cipa];
       const pos=ctx.HandballZerozero.positionLabel(i.a,ctx.store.posicoesZerozero,i.a.cipa,escalao,{nome:i.a.nomeCurto,numero:i.numero,equipa:teamName});
@@ -441,8 +589,17 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
         <span class="rosterName">${escHtml(nomeCurto(i.a.nomeCurto))}</span>
         <span class="rosterPosition">${escHtml(pos)}${i.origens.size?" · "+escHtml([...i.origens].join(" + ")):""}</span></div>`;}).join("")}</div>`
       :'<p class="hint">Plantel por carregar na base.</p>'}</section>
-    <section class="teamCollectiveSection"><h3>Jogos registados</h3>
-    ${games.map(g=>`<div class="gameRow nomeClicavel" data-action="abrir-jogo" data-id="${escHtml(g.id)}"><span>${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</span><span class="hint">${g.events.length} eventos ›</span></div>`).join("")||'<p class="hint">Sem jogos.</p>'}
+    <section class="teamCollectiveSection tcVisualSection">
+      <div class="tcSectionHead"><div><span class="tcEyebrow">Dados obtidos</span>
+      <h3>Jogos registados</h3></div>
+      <span class="tcSectionTotal"><b>${games.length}</b><small>jogos</small></span></div>
+      ${games.length?`<div class="tcGamesGrid">${games.map(g=>`<article class="tcGameCard nomeClicavel"
+        data-action="abrir-jogo" data-id="${escHtml(g.id)}" role="button" tabindex="0"
+        title="Abrir ${escHtml(g.teamName)} x ${escHtml(g.oppName)}">
+        <span class="tcGameMeta">${escHtml(g.date)} · ${escHtml(g.jornada||"")}</span>
+        <span class="tcGameTeams"><b>${escHtml(g.teamName)}</b><strong>${scoreOf(g).join("–")}</strong><b>${escHtml(g.oppName)}</b></span>
+        <span class="tcGameEvents">${g.events.length} eventos <i>›</i></span>
+      </article>`).join("")}</div>`:'<p class="hint">Sem jogos.</p>'}
     </section>
   </div>`;
   const trb=$("teamReportBtn"); if(trb)trb.onclick=()=>abrirRelatorios("",teamName,escalao,season);

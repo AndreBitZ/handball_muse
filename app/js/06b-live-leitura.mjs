@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.29.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.29.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.29.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.29.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.29.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.30.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.30.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.30.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.30.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);

@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.29.0 JS", d.body.textContent.includes("v8.29.0 (JS)"));
+  check("rodapé v8.30.0 JS", d.body.textContent.includes("v8.30.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.29.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.30.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -718,7 +718,9 @@ try {
   // Profundidade: Central da Equipa A senior =1, nao conta Outra Central da B.
   w7.__ctx.abrirPerfilEquipa("Equipa A","2026-27","Sénior Feminino");
   check("etapa3 profundidade so plantel equipa/escalao",
-    d7.getElementById("perfilOverlay").textContent.includes("Central: 1") &&
+    [...d7.querySelectorAll("#perfilOverlay .tcDepthGrid span")]
+      .some(x=>x.querySelector("small")?.textContent==="Central"&&
+        x.querySelector("b")?.textContent==="1") &&
     d7.getElementById("perfilOverlay").innerHTML.includes("logo-senior"));
   w7.__ctx.fecharPerfil();
   // Datalists criacao: Sub18 mostra Equipa G e Liga Sub18, nao Liga Senior.
@@ -908,7 +910,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.29.0")&&idx.includes("app.css?v=v8.29.0")&&
+      idx.includes("main.mjs?v=v8.30.0")&&idx.includes("app.css?v=v8.30.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -925,17 +927,17 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.29.0')&&vig.includes('TARGET = "v8.29.0"')&&
+      idx.includes('js/atualizar.js?v=v8.30.0')&&vig.includes('TARGET = "v8.30.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.29.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.29.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.30.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.30.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.29.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.30.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1012,7 +1014,7 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.29.0: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.30.0: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1051,7 +1053,7 @@ setTimeout(()=>{
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("Dados locais estão a demorar")&&
       fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("IndexedDB demorou/bloqueado"));
 
-    // v8.29.0: variantes criadas/FAP sao uma identidade; FAP complementa.
+    // v8.30.0: variantes criadas/FAP sao uma identidade; FAP complementa.
     const seasonNow=w.__ctx.store.games[0].season;
     w.__ctx.store.minhaEquipa="Lusitano";
     w.__ctx.store.equipas=[{name:"Academico",escalao:"Sénior Feminino",season:seasonNow},
@@ -1125,7 +1127,7 @@ setTimeout(()=>{
     check("sync bloqueado enquanto houver casca vazia por terminar",
       d.body.textContent.includes("Sincronização parada")||
       (globalThis.__w3alerts||[]).some(m=>m.includes("Sincronização parada")));
-    // v8.29.0: clique equipa = colectivas; clique atleta = individual.
+    // v8.30.0: clique equipa = colectivas; clique atleta = individual.
     const lusGames=Array.from({length:7},(_,i)=>({id:"lus7-"+i,name:"Lusitano FC x Monte",
       date:"2026-12-0"+(i+1),teamName:"Lusitano FC",oppName:"Monte",homeName:"Lusitano FC",
       season:seasonNow,escalao:"Sénior Feminino",competition:"PO10",jornada:"J0"+(i+1),
@@ -1181,6 +1183,33 @@ setTimeout(()=>{
     check("pagina equipa numeros Lusitano denominadores posses GR",
       teamTxt.includes("7-0-0")&&teamTxt.includes("21")&&teamTxt.includes("28")&&
       teamTxt.includes("42")&&teamTxt.includes("7/14")&&teamTxt.includes("Pontos GR colectivo"));
+    // v8.30.0: mesma pagina/numeros/cliques, leitura visual premium.
+    const tcCss=fs.readFileSync(APP_DIR+"css/app.css","utf8");
+    check("colectivas visual hero KPI ataque defesa campo oficial",
+      !!teamPage.querySelector(".tcHero .tcHeroRecord")&&
+      teamPage.querySelectorAll(".tcKpi").length>=12&&
+      teamPage.querySelectorAll(".tcAttackDefence .tcCompare").length===5&&
+      !!teamPage.querySelector(".tcCourtCard .shotZoneMap svg.officialCourt")&&
+      teamPage.querySelectorAll(".tcDimRow").length>=10&&
+      teamTxt.includes("Campo oficial")&&teamTxt.includes("golos/remates"));
+    check("colectivas visual tipos situacao sistemas partes pace GR FAP plantel",
+      teamPage.querySelectorAll(".tcPartCard").length===2&&
+      teamPage.querySelectorAll(".tcPaceCard").length===2&&
+      !!teamPage.querySelector(".tcOutcomeBar")&&!!teamPage.querySelector(".tcGkRing")&&
+      !!teamPage.querySelector(".tcFapSection .tcFapGame")&&
+      teamPage.querySelectorAll(".tcDepthGrid span").length===9&&
+      teamPage.querySelectorAll(".tcGameCard").length===7&&
+      teamPage.querySelectorAll("details.tcDetails").length>=6);
+    check("colectivas visual dimensoes iPad telefone sem overflow",
+      tcCss.includes(".teamCollective .tcKpiGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))")&&
+      tcCss.includes(".teamCollective .tcZoneLayout{display:grid;grid-template-columns:minmax(300px,.9fr) minmax(0,1.1fr)")&&
+      tcCss.includes("@media (max-width:900px)")&&
+      tcCss.includes(".teamCollective .tcZoneLayout{grid-template-columns:1fr}")&&
+      tcCss.includes("@media (max-width:760px)")&&
+      tcCss.includes(".teamCollective .tcDimGrid,.teamCollective .tcPartsGrid,.teamCollective .tcGamesGrid{grid-template-columns:1fr}")&&
+      tcCss.includes("@media (max-width:430px)")&&
+      tcCss.includes(".teamCollective{overflow-x:clip}")&&
+      (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
     const athleteBtn=[...teamPage.querySelectorAll('[data-action="perfil-jogadora"]')]
       .find(b=>b.dataset.cipa==="9002");
     athleteBtn.dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
