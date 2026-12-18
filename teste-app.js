@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.27.0 JS", d.body.textContent.includes("v8.27.0 (JS)"));
+  check("rodapé v8.27.1 JS", d.body.textContent.includes("v8.27.1 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.27.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.27.1" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -908,7 +908,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.27.0")&&idx.includes("app.css?v=v8.27.0")&&
+      idx.includes("main.mjs?v=v8.27.1")&&idx.includes("app.css?v=v8.27.1")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -925,17 +925,17 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.27.0')&&vig.includes('TARGET = "v8.27.0"')&&
+      idx.includes('js/atualizar.js?v=v8.27.1')&&vig.includes('TARGET = "v8.27.1"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.27.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.27.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.27.1"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.27.1"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.27.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.27.1")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1012,7 +1012,7 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.27.0: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.27.1: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1036,9 +1036,9 @@ setTimeout(()=>{
       d.querySelector('[data-tab="live"]').disabled&&!w.__ctx.store.activeGameId);
     check("HTML inicial Ao vivo escondido antes do JS provar jogo activo",
       fs.readFileSync(APP_DIR+"index.html","utf8").includes('<main id="panel-live" hidden>'));
-    check("checklist prova sabado domingo no Hoje",
-      d.getElementById("panel-inicio").textContent.includes("Prova antes do jogo")&&
-      d.getElementById("panel-inicio").textContent.includes("0 fragmentos"));
+    check("sem checklist prova sabado domingo no Hoje",
+      !d.getElementById("panel-inicio").textContent.includes("Prova antes do jogo")&&
+      !d.getElementById("panel-inicio").textContent.includes("checklist sábado/domingo"));
     check("hoje jogos fim semana e FAP fora caminho primeiro ecra",
       d.getElementById("panel-inicio").textContent.includes("Jogos do fim de semana")&&
       !fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("await loadDeferredData()")&&

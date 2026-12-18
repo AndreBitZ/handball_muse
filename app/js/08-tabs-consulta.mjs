@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.27.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.27.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.27.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.27.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.27.1";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.1";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.27.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.27.1";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.27.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -218,7 +218,7 @@ function renderSettingsTab(){
   renderDrive();
   restoreFormState($("panel-definicoes"),preserved);
 }
-// v8.27.0: cache compacta do calendario (so fixtures proximos + logos),
+// v8.27.1: cache compacta do calendario (so fixtures proximos + logos),
 // para o Hoje mostrar o fim de semana antes do FAP completo carregar.
 // Derivada local, nunca sincroniza, nunca inventa: sem cache e sem FAP,
 // o estado honesto de sincronizar continua.
@@ -340,15 +340,6 @@ function renderCreateTab(){
     <div class="heroStat"><b>${ctx.store.pendingDriveSync?"Por enviar":"Em dia"}</b><span>sincronização Drive</span></div></div></div>
     ${dashboardHtml()}</section>
   ${weekendHtml}
-  <section class="card"><details class="detailBox"><summary><b>Prova antes do jogo — checklist sábado/domingo</b></summary>
-    <ol class="hint" style="line-height:1.7">
-      <li>Confirmar rodapé da versão actual (JS), sem apagar dados do Safari.</li>
-      <li>Jogo TESTE: iniciar, pausar, retomar, golo, perda, 7m guiado, edição, fim da 1.ª parte, fim do jogo.</li>
-      <li>Exportar backup local e sincronizar uma vez; segunda sincronização sem alterações deve gravar 0 fragmentos.</li>
-      <li>Plantéis e guarda-redes número a número com boletim oficial; alvos pré-jogo definidos.</li>
-      <li>Voz, zona da baliza e jogada nomeada desligadas salvo prova no aparelho.</li>
-      <li>Depois do jogo: confirmar marcador antes de sincronizar; domingo repetir curto em Sub18 e decidir fotos jovens.</li>
-    </ol></details></section>
   <section class="card"><p class="sectionLead">Próximo jogo</p><p class="sectionQuestion">Quem joga, em que escalão e jornada?</p>
     <div class="filters">
       <input id="createSeason" value="${seasonOf(localIsoDate())}" placeholder="Época">
