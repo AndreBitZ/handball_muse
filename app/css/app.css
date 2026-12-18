@@ -983,7 +983,7 @@
 .teamCollective .rosterName,.teamCollective .rosterPosition{display:block;width:100%;overflow-wrap:break-word}
 .teamCollective .rosterName{font-weight:850;margin-top:4px}.teamCollective .rosterPosition{font-size:12.5px;color:var(--muted);margin-top:4px}
 
-/* v8.32.1 Acumuladas colectivas premium visual-first.
+/* v8.33.0 Acumuladas colectivas premium visual-first.
    Apresentacao apenas: numeros, logica e cliques intactos. */
 .teamCollective{overflow-x:clip}
 .teamCollective .tcTopActions{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -1219,7 +1219,7 @@
 }
 
 
-/* v8.32.1 Ao vivo: uma so dashboard, dois planteis lado a lado.
+/* v8.33.0 Ao vivo: uma so dashboard, dois planteis lado a lado.
    Cartao selecciona equipa+jogadora para o evento; Entrar/Sair e GR sao
    controlos proprios, sem dashboard duplicada em cima/baixo. */
 .liveRosters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
@@ -1251,7 +1251,7 @@
   .liveRosterGrid{grid-template-columns:repeat(auto-fill,minmax(min(96px,100%),1fr))}
 }
 
-/* v8.32.1 Ao vivo em tres linhas (pedido Andre):
+/* v8.33.0 Ao vivo em tres linhas (pedido Andre):
    1) Jogo | Alvos pre-jogo + Alertas ao vivo por baixo;
    2) apenas os dois planteis, largura total, lado a lado;
    3) restante como estava: registo | leitura/sistemas/confronto. */
@@ -1267,4 +1267,28 @@
 }
 @media (max-width:979px){
   .liveTopRow,.liveRestRow{grid-template-columns:minmax(0,1fr)}
+}
+
+/* v8.33.0 Ao vivo: recolha separada da leitura. */
+#liveViewNav{flex:1 0 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#liveViewNav[hidden]{display:none!important}
+#liveViewNav button{min-height:52px;padding:10px 6px;font-weight:900;line-height:1.15}
+#liveViewNav button.sel{background:var(--lus);color:#fff;border-color:var(--lus)}
+.liveView{display:grid;gap:12px;min-width:0}
+.liveView[hidden]{display:none!important}
+.liveViewHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.liveViewHead h2{margin:0;font-size:24px}
+.liveBackBtn{min-height:52px;padding:12px 18px;font-weight:950}
+.liveStatsGrid{display:grid;gap:12px;align-items:start;min-width:0}
+.liveStatsGrid .card{min-width:0;overflow-x:auto}
+#liveViewRecolha .liveTopRow{grid-template-columns:minmax(0,1fr)}
+#liveViewRecolha .liveRestRow{grid-template-columns:minmax(0,1fr)}
+@media (min-width:980px){
+  .liveStatsGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #liveViewRecolha .liveRegisterCol{grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:start}
+  #liveViewRecolha #courtCard{grid-column:1/-1}
+}
+@media (max-width:699px){
+  #liveViewNav{grid-template-columns:repeat(2,minmax(0,1fr))}
+  #liveViewNav button{font-size:14px}
 }

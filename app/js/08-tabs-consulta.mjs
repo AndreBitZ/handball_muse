@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.32.1";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.32.1";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.32.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.32.1";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.32.1";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.33.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.33.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.33.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.33.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.33.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -317,7 +317,7 @@ function renderSettingsTab(){
   renderDrive();
   restoreFormState($("panel-definicoes"),preserved);
 }
-// v8.32.1: cache compacta do calendario (so fixtures proximos + logos),
+// v8.33.0: cache compacta do calendario (so fixtures proximos + logos),
 // para o Hoje mostrar o fim de semana antes do FAP completo carregar.
 // Derivada local, nunca sincroniza, nunca inventa: sem cache e sem FAP,
 // o estado honesto de sincronizar continua.

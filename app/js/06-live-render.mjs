@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.32.1";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.32.1";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.32.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.33.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.33.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.33.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -63,7 +63,7 @@ function seleccionarGR(team,pl){
     }
     g.onCourtByTeam[team].push(key);
   }
-  if(team==="MinhaEquipa")g.gr=pl[1]; else g.grAdv=pl[0]+" "+pl[1];
+  if(team==="MinhaEquipa")g.gr=pl[0]+" "+pl[1]; else g.grAdv=pl[0]+" "+pl[1];
   g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
   return true;
 }

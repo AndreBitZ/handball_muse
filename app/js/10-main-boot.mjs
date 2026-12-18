@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.32.1";
+import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.33.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -155,7 +155,7 @@ $("updateBtn").onclick = async () => {
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-// Etapa 7 + v8.32.1 performance: primeiro ecra rapido e honesto.
+// Etapa 7 + v8.33.0 performance: primeiro ecra rapido e honesto.
 // Skeleton imediato (sem dados inventados), nucleo IndexedDB a seguir,
 // FAP/treinos pesados em idle depois da primeira pintura. Render inicial
 // so do separador visivel; render() completo do Ao vivo apenas com jogo
@@ -175,7 +175,7 @@ function bootLockUi(locked){
     const live=document.getElementById("panel-live");
     if(live)live.hidden=true;
     [document.querySelector(".score"),$("clock"),$("partLabel"),$("clockBtn"),
-     $("partBtn"),$("endBtn"),$("undoBtn"),$("exportBtn"),$("jsonBtn"),$("xgChip")]
+     $("partBtn"),$("endBtn"),$("undoBtn"),$("exportBtn"),$("jsonBtn"),$("xgChip"),$("liveViewNav")]
       .forEach(el=>{if(el)el.style.display="none";});
   }
 }

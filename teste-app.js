@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.32.1 JS", d.body.textContent.includes("v8.32.1 (JS)"));
+  check("rodapé v8.33.0 JS", d.body.textContent.includes("v8.33.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -69,26 +69,26 @@ try {
     d.querySelector('[data-roster-team="Adversário"]').textContent.includes("Equipa B") &&
     d.querySelector('[data-roster-team="MinhaEquipa"]').textContent.includes("Equipa A") &&
     !d.getElementById("teamLus") && !d.getElementById("onCourtTeams"));
-  check("Ao vivo tres linhas Jogo|Alvos+Alertas, planteis largura total, restante depois",
+  check("Ao vivo recolha separada e tres botoes de consulta abaixo dos controlos",
     (()=>{const live=d.getElementById("panel-live");
-      const rows=[...live.children].map(x=>x.className);
-      const top=live.querySelector(".liveTopRow"), side=live.querySelector(".liveTopSide");
-      const ros=live.querySelector(".liveRostersCard"), rest=live.querySelector(".liveRestRow");
-      const css=fs.readFileSync(APP_DIR+"css/app.css","utf8");
-      return rows.join("|")==="liveTopRow|card liveRostersCard|liveRestRow"&&
-        top.children[0].querySelector("h2").textContent==="Jogo"&&
-        [...side.querySelectorAll("h2")].map(x=>x.textContent).join("|")
-          ==="Alvos pré-jogo|Alertas ao vivo — ameaça e oportunidade"&&
-        ros.querySelector("#liveRosters")&&!ros.querySelector("#situacao")&&
-        !ros.querySelector("#results")&&!ros.querySelector("#intervalo")&&
-        rest.querySelector(".liveRegisterCol #situacao")&&
-        rest.querySelector(".liveRegisterCol #results")&&
-        rest.querySelector(".liveRegisterCol #court")&&
-        [...rest.querySelectorAll(".liveReadingCol h2")].slice(0,3).map(x=>x.textContent).join("|")
-          ==="Leitura de intervalo — decisão em 30 segundos|Sistemas defensivos — o que cada um concede|Confronto ao vivo"&&
-        css.includes("#panel-live{grid-template-columns:minmax(0,1fr)}")&&
-        css.includes(".liveRostersCard{width:100%")&&
-        css.includes("@media (max-width:979px)");})());
+      const nav=d.getElementById("liveViewNav");
+      const headerButtons=[...d.querySelector("header").querySelectorAll("button")].map(x=>x.textContent.trim());
+      const recolha=d.getElementById("liveViewRecolha");
+      return [...live.children].map(x=>x.id).join("|")==="liveViewRecolha|liveViewGeral|liveViewIndividual|liveViewTimeline"&&
+        [...nav.querySelectorAll("button")].map(x=>x.textContent.trim()).join("|")==="Recolha|Estatística Geral|Estatística Individual|Time Line"&&
+        headerButtons.indexOf("JSON")<headerButtons.indexOf("Recolha")&&
+        !recolha.hidden&&d.getElementById("liveViewGeral").hidden&&
+        recolha.querySelector("#liveRosters")&&recolha.querySelector("#results")&&recolha.querySelector("#court")&&
+        !recolha.querySelector("#summary")&&!recolha.querySelector("#individual")&&!recolha.querySelector("#timeline")&&
+        d.getElementById("liveViewGeral").querySelector("#targets")&&
+        d.getElementById("liveViewGeral").querySelector("#alerts")&&
+        d.getElementById("liveViewGeral").querySelector("#summary")&&
+        d.getElementById("liveViewGeral").querySelector("#grGeneral")&&
+        d.getElementById("liveViewIndividual").querySelector("#individual")&&
+        d.getElementById("liveViewIndividual").querySelector("#grIndividual")&&
+        d.getElementById("liveViewTimeline").querySelector("#timeline")&&
+        d.getElementById("liveViewTimeline").querySelector("#events")&&
+        d.getElementById("liveViewTimeline").querySelector("#liveReplay");})());
   click(d.querySelector('[data-gr-team="Adversário"][data-gr-select="18"]'));
   check("GR adversária escolhida no mesmo cartao",
     d.querySelector('[data-roster-team="Adversário"]').textContent.includes("GR: 18 Guarda Dois"));
@@ -99,7 +99,7 @@ try {
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Penetração" && r.dataset.zona === "Centro"));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); click(btn("Defesa"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Ponta" && r.dataset.zona === "Esq"));
-  const scorers = d.getElementById("scorers").textContent;
+  const scorers = d.getElementById("grGeneral").textContent+" "+d.getElementById("grIndividual").textContent;
   check("estatística individual GR adversária", scorers.includes("18 Guarda Dois"));
   check("eficácia GR adversária 50%", scorers.includes("50%"));
   check("Pontos GR individual presente", scorers.includes("Pontos GR"));
@@ -112,6 +112,37 @@ try {
   click([...d.querySelectorAll("#specialShots button")].find(b => b.textContent.trim() === "CA 1ª"));
   check("golo CA conta no marcador", d.getElementById("scoreLus").textContent === "2");
   check("golo CA na timeline", d.getElementById("timeline").textContent.includes("CA 1ª"));
+  check("timeline atribui golo sofrido e zona a GR adversaria",
+    d.getElementById("timeline").textContent.includes("GR adversária 18 Guarda Dois: golo sofrido")&&
+    d.getElementById("timeline").textContent.includes("zona Penetração Centro"));
+  check("geral e individual GR por zona enfrentada defesa golo xG",
+    d.getElementById("grGeneral").textContent.includes("Penetração Centro")&&
+    d.getElementById("grIndividual").textContent.includes("Ponta Esq")&&
+    d.getElementById("grIndividual").textContent.includes("Golos sofridos")&&
+    d.getElementById("grIndividual").textContent.includes("xG enfrentado"));
+  click(d.querySelector('[data-gr-team="Adversário"][data-gr-select="10"]'));
+  click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); click(btn("Defesa"));
+  click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Ponta" && r.dataset.zona === "Dir"));
+  check("troca GR atribui defesa seguinte a nova GR sem reescrever anterior",
+    d.getElementById("grIndividual").textContent.includes("18 Guarda Dois")&&
+    d.getElementById("grIndividual").textContent.includes("10 Jogadora Tres")&&
+    d.getElementById("timeline").textContent.includes("GR adversária 10 Jogadora Tres: defesa"));
+  click(d.querySelector('#liveViewNav [data-live-view="geral"]'));
+  check("aba Estatistica Geral abre e recolha esconde com marcador relogio visiveis",
+    !d.getElementById("liveViewGeral").hidden&&d.getElementById("liveViewRecolha").hidden&&
+    d.getElementById("clock").style.display!=="none"&&d.querySelector(".score").style.display!=="none");
+  click(d.querySelector('#liveViewNav [data-live-view="individual"]'));
+  check("aba Estatistica Individual abre com minutos rating e GR",
+    !d.getElementById("liveViewIndividual").hidden&&
+    d.getElementById("individual").textContent.includes("Rating")&&
+    d.getElementById("grIndividual").textContent.includes("Pontos GR"));
+  click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
+  check("aba Time Line abre replay eventos e edicao",
+    !d.getElementById("liveViewTimeline").hidden&&
+    d.getElementById("liveReplay").textContent.includes("GR adversária")&&
+    !!d.querySelector("#events [data-edit-event]"));
+  click(d.querySelector('#liveViewTimeline [data-live-view="recolha"]'));
+  check("voltar a recolha claro",!d.getElementById("liveViewRecolha").hidden&&d.getElementById("liveViewTimeline").hidden);
   click(d.getElementById("endBtn"));
   check("fim do jogo desbloqueia e abre Jogos",
     !d.getElementById("panel-jogos").hidden && !d.querySelector('[data-tab="equipas"]').disabled &&
@@ -190,7 +221,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.32.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.33.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -547,7 +578,7 @@ try {
     d.querySelectorAll('[data-roster-team="Adversário"] .livePlayerCard.onCourt').length===7);
   click(d.querySelector('[data-gr-team="MinhaEquipa"][data-gr-select="8"]'));
   check("trocar GR com sete substitui GR anterior sem passar de sete",
-    focusGame.gr==="Casa Jogadora 8" && focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    focusGame.gr==="8 Casa Jogadora 8" && focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
     focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 8") &&
     !focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 1"));
   click(courtBtn("MinhaEquipa",8));
@@ -698,7 +729,7 @@ try {
     dEtapa4.querySelectorAll("[data-roster-team]").length===2);
   check("etapa4 ordem cabecalho ao vivo intacta",
     [...dEtapa4.querySelector("header").children].map(el=>el.id||el.className).join("|")===
-    "score|clock|partLabel|clockBtn|partBtn|endBtn|undoBtn|exportBtn|jsonBtn|driveBtn|xgChip|savedAt");
+    "score|clock|partLabel|clockBtn|partBtn|endBtn|undoBtn|exportBtn|jsonBtn|liveViewNav|driveBtn|xgChip|savedAt");
   check("etapa4 ordem resultados especiais e mapa intacta",
     [...dEtapa4.querySelectorAll("#results .res")].map(b=>b.dataset.r).join("|")===
       "Golo|Defesa|Fora / Poste|Perda Bola|Falha Técnica|Falta Sofrida|Roubo Sofrido|Bloco|Roubo Feito|7m|Exclusão 2'|Time-out|Desqualificação" &&
@@ -1001,7 +1032,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.32.1")&&idx.includes("app.css?v=v8.32.1")&&
+      idx.includes("main.mjs?v=v8.33.0")&&idx.includes("app.css?v=v8.33.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1018,17 +1049,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.32.1')&&vig.includes('TARGET = "v8.32.1"')&&
+      idx.includes('js/atualizar.js?v=v8.33.0')&&vig.includes('TARGET = "v8.33.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.32.1"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.32.1"'));
+      mainM.includes('from "./contexto.mjs?v=v8.33.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.33.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.32.1")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.33.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
