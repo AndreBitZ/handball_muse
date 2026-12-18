@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.26.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.26.0";
+import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.27.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.27.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -106,7 +106,7 @@ function appCounts(events, equipa) {
     desqualificacoes: evs.filter(e => e.resultado === "Desqualificação").length,
     seteTentativas: evs.filter(e => e.tipo === "7m" && SHOTS.includes(e.resultado)).length,
     seteGolos: evs.filter(e => e.tipo === "7m" && e.resultado === "Golo").length,
-    temposGolos: evs.filter(e => e.resultado === "Golo" && Number.isFinite(Number(e.t)))
+    temposGolos: evs.filter(e => e.resultado === "Golo" && e.t != null && Number.isFinite(Number(e.t)))
       .map(e => Number(e.t)).sort((a, b) => a - b)
   };
 }
@@ -241,6 +241,18 @@ export function reconcileGame(game, fap) {
 
 export function applyReconciliation(game, proposal, opts = {}) {
   if (!game || !proposal) throw new Error("Proposta de reconciliacao invalida.");
+  // Validar ANTES de tocar em dados: excesso sem candidatos suficientes
+  // nao pode anular parte dos eventos e depois falhar sem auditoria.
+  let excessTargets = null;
+  if (proposal.kind === "excess") {
+    const ids = opts.eventIds && opts.eventIds.length ? opts.eventIds : proposal.candidates;
+    excessTargets = (game.events || []).filter(ev =>
+      ids && ids.includes(ev.id) && ev.resultado === proposal.resultado &&
+      ev.equipa === proposal.equipa);
+    if (excessTargets.length < proposal.count)
+      throw new Error("Nao ha eventos candidatos suficientes para corrigir o excesso. Nada foi alterado.");
+    excessTargets = excessTargets.slice(0, proposal.count);
+  }
   if (!game.reconciliacao || typeof game.reconciliacao !== "object")
     game.reconciliacao = { decisoes: [], original: null };
   if (!Array.isArray(game.reconciliacao.decisoes)) game.reconciliacao.decisoes = [];
@@ -267,18 +279,13 @@ export function applyReconciliation(game, proposal, opts = {}) {
       game.events.push(ev); decision.addedEventIds.push(ev.id);
     }
   } else if (proposal.kind === "excess") {
-    const ids = opts.eventIds && opts.eventIds.length ? opts.eventIds : proposal.candidates;
-    let left = proposal.count;
-    (game.events || []).forEach(ev => {
-      if (!left || !ids.includes(ev.id) || ev.resultado !== proposal.resultado) return;
+    excessTargets.forEach(ev => {
       decision.changed.push({ eventId: ev.id, before: clone(ev) });
       ev.resultadoOriginalReconciliacao = ev.resultado;
       ev.resultado = proposal.resultado + " anulado reconciliacao";
       ev.reconciliacaoId = decision.id;
       ev.notaReconciliacao = "Original preservado; anulado apos comparacao com boletim FAP.";
-      left--;
     });
-    if (left) throw new Error("Nao ha eventos candidatos suficientes para corrigir o excesso.");
   } else throw new Error("Tipo de proposta desconhecido.");
   game.reconciliacao.decisoes.push(decision);
   game.reconciliacao.updatedAt = decision.at;
@@ -306,6 +313,7 @@ export function undoReconciliation(game, decisionId) {
 export function focusSummary(game, focus) {
   if (!game || !focus) return null;
   const evs = (game.events || []).filter(e => e.equipa === focus.equipa &&
+    !String(e.resultado || "").includes("anulado") &&
     ((focus.cipa && String(e.cipa || "") === String(focus.cipa)) ||
      (!focus.cipa && Number(e.numero) === Number(focus.numero))));
   const shots = evs.filter(e => SHOTS.includes(e.resultado));

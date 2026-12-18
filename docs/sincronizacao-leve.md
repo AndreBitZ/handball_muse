@@ -103,7 +103,7 @@ real continua necessária: sincronizar duas vezes e confirmar
 - Espelho central mantido até delta real provado no aparelho.
   Fragmentos órfãos não são apagados em massa.
 
-## v8.26.0 — 8 medidas de velocidade (ordem do André, 18 Dez 2026)
+## v8.27.0 — 8 medidas de velocidade (ordem do André, 18 Dez 2026)
 
 1. Delta só do que mudou: fragmentos por jogo/meta/atletas/FAP/treinos;
    sem delta, manifesto e espelho não são reescritos e a revisão fica.

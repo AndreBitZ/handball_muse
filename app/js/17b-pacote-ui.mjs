@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
-import { escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.26.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.27.0";
+import { escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.27.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -162,10 +162,11 @@ function reconciliationHtml(g) {
   const proposals = r.proposals.map((p, i) => `<div class="gameRow"><span><b>${escHtml(p.label)}</b><br>
       <span class="hint">${p.kind === "add" ? "Adiciona evento sem tempo/tipo/zona inventados." :
         "Anula o evento escolhido preservando o original na auditoria."}</span></span>
-      <span>${p.kind === "excess" ? `<select data-rec-candidate="${i}">${p.candidates.map(id => {
+      <span>${p.kind === "excess" ? `<span class="hint">Escolhe exactamente ${p.count} evento(s) a anular:</span>` +
+        p.candidates.map((id, ci) => {
         const e = g.events.find(x => x.id === id);
-        return `<option value="${escHtml(id)}">${fmtClock(e && e.t)} · ${escHtml(e && e.resultado)}${e && e.tipo ? " · " + escHtml(e.tipo) : ""}</option>`;
-      }).join("")}</select>` : ""}
+        return `<label style="display:block"><input type="checkbox" data-rec-candidate="${i}" value="${escHtml(id)}" ${ci < p.count ? "checked" : ""}> ${e && e.parte ? e.parte + ".ª parte · " : ""}${fmtClock(e && e.t)} · ${escHtml(e && e.resultado)}${e && e.tipo ? " · " + escHtml(e.tipo) : ""}</label>`;
+      }).join("") : ""}
       <button class="primary" data-rec-apply="${i}" style="padding:12px">Aplicar correccao</button></span></div>`).join("");
   return `<h3>Reconciliacao oficial pos-jogo — app vs boletim FAP</h3>
     <p class="hint">Jogo FAP correspondente por ${escHtml(r.reason)}: ${escHtml(r.fapGame.casa)} x ${escHtml(r.fapGame.fora)} · ${escHtml(r.fapGame.jornada || "")} · ${escHtml(r.fapGame.data || "")}. Dados obtidos e Dados FAP continuam separados; correccao so com confirmacao e auditoria, original nunca apagado.</p>
@@ -183,8 +184,12 @@ function bindReconciliation(g, rerender) {
   const r = HandballPriority.reconcileGame(g, ctx.store.fap);
   document.querySelectorAll("[data-rec-apply]").forEach(btn => btn.onclick = async () => {
     const p = r.proposals[Number(btn.dataset.recApply)]; if (!p) return;
-    const sel = document.querySelector('[data-rec-candidate="' + btn.dataset.recApply + '"]');
-    const candidateIds = sel ? [sel.value] : undefined;
+    const checked = [...document.querySelectorAll('[data-rec-candidate="' + btn.dataset.recApply + '"]:checked')]
+      .map(x => x.value);
+    if (p.kind === "excess" && checked.length !== p.count) {
+      mostrarMensagem("Escolhe exactamente " + p.count + " evento(s) a anular. Nada foi alterado."); return;
+    }
+    const candidateIds = p.kind === "excess" ? checked : undefined;
     if (!await confirmarNaApp("Aplicar correccao de reconciliacao?\n\n" + p.label +
       "\n\nO original fica preservado na auditoria e podes desfazer.")) return;
     try {
@@ -212,7 +217,7 @@ function defensiveReviewHtml(g) {
   return `<h3>Avaliacao defensiva pos-jogo por video</h3>
     <p class="hint">Fora do registo ao vivo. Escolhe o evento/clip e a defensora; gradua ajuda, recuo, duelo e bloco de -2 a +2. Nao avalia quem nao foi observada.</p>
     <div class="row"><select id="defReviewEvent" style="flex:2;padding:12px">
-      ${events.map(({ e, i }) => `<option value="${i}">${e.parte || 1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · nº${e.numero ?? ""} ${escHtml(e.jogadora || "")} · ${escHtml(e.resultado)}${e.tipo ? " · " + escHtml(e.tipo) : ""}</option>`).join("")}
+      ${events.map(({ e, i }) => `<option value="${i}">${e.parte ? e.parte + ".ª parte" : "parte desconhecida"} · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · nº${e.numero ?? ""} ${escHtml(e.jogadora || "")} · ${escHtml(e.resultado)}${e.tipo ? " · " + escHtml(e.tipo) : ""}</option>`).join("")}
     </select><button id="defReviewClip" style="flex:1;padding:12px">▶ Clip do evento</button></div>
     <p class="row"><select id="defReviewPlayer" style="flex:1;padding:12px">${rosterOpts("MinhaEquipa")}${rosterOpts("Adversário")}</select></p>
     <div class="row">${grade("defAjuda", "Ajuda")}${grade("defRecuo", "Recuo")}${grade("defDuelo", "Duelo")}${grade("defBloco", "Bloco")}</div>

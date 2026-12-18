@@ -1,7 +1,7 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints } from "./01-utils-xg.mjs?v=v8.26.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints } from "./01-utils-xg.mjs?v=v8.27.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -35,7 +35,7 @@ export function hashGame(g) {
   for (const e of (g && g.events) || []) {
     mix(e.id); mix(e.t); mix(e.parte); mix(e.equipa); mix(e.numero); mix(e.jogadora); mix(e.cipa);
     mix(e.resultado); mix(e.tipo); mix(e.zona); mix(e.situacao); mix(e.sistemaDefensivo);
-    mix(e.gr); mix(e.grAdv); mix(e.zonaBaliza); mix(e.jogada);
+    mix(e.gr); mix(e.grAdv); mix(e.zonaBaliza); mix(e.jogada); mix(e.anulado?1:0); mix(e.reconciliacao);
   }
   for (const [k,v] of Object.entries((g && g.minutesByCipa) || {})) { mix(k); mix(v); }
   return (h >>> 0).toString(36) + "-" + (((g && g.events) || []).length);
@@ -52,7 +52,7 @@ export function aggregateGames(games) {
   for (const g of games) {
     const sides = [["MinhaEquipa", g.teamName], ["Adversário", g.oppName]];
     const score = { MinhaEquipa: 0, "Adversário": 0 };
-    for (const e of g.events || []) if (e.resultado === "Golo") score[e.equipa]++;
+    for (const e of g.events || []) if (!e.anulado && e.resultado === "Golo") score[e.equipa]++;
     for (const [side, name] of sides) {
       const t = teams[name] = teams[name] || blankTeam(name); t.games++;
       const other = side === "MinhaEquipa" ? "Adversário" : "MinhaEquipa";
@@ -61,6 +61,7 @@ export function aggregateGames(games) {
     }
     const exclByPlayer = {};
     for (const e of g.events || []) {
+      if (e.anulado) continue;
       const teamName = e.equipa === "MinhaEquipa" ? g.teamName : g.oppName;
       const t = teams[teamName]; if (!t) continue;
       if (SHOT_RESULTS.includes(e.resultado)) { t.shots++; t.xg += xgOf(e) || 0;
@@ -147,11 +148,11 @@ export function createAggregateCache(storage, maxEntries) {
 // Mapas temporais: dimensao bloco|parte|sistema|situacao|tipo. Cada grupo
 // traz as duas equipas e o n (remates) visivel; zona sem remates = 0/0.
 const DIMENSIONS = {
-  bloco: e => { if(e.t==null)return null; const b = Math.min(11, Math.floor((e.t || 0) / 300)); return [String(b), (b * 5) + "-" + (b * 5 + 5) + "'"]; },
-  parte: e => e.parte==null?null:[String(e.parte), e.parte + ".ª parte"],
-  sistema: e => e.sistemaDefensivo ? [e.sistemaDefensivo, "Contra " + e.sistemaDefensivo] : null,
-  situacao: e => e.situacao ? [e.situacao, e.situacao] : null,
-  tipo: e => e.tipo ? [(e.tipo.startsWith("CA")?"CA":e.tipo), (e.tipo.startsWith("CA")?"CA (1ª/2ª/3ª)":e.tipo)] : null
+  bloco: e => { if(e.t==null)return ["sem-tempo","Sem tempo registado"]; const b = Math.min(11, Math.floor((e.t || 0) / 300)); return [String(b), (b * 5) + "-" + (b * 5 + 5) + "'"]; },
+  parte: e => e.parte==null?["sem-parte","Parte desconhecida"]:[String(e.parte), e.parte + ".ª parte"],
+  sistema: e => e.sistemaDefensivo ? [e.sistemaDefensivo, "Contra " + e.sistemaDefensivo] : ["sem-sistema","Sistema não registado"],
+  situacao: e => e.situacao ? [e.situacao, e.situacao] : ["sem-situacao","Situação desconhecida"],
+  tipo: e => e.tipo ? [(e.tipo.startsWith("CA")?"CA":e.tipo), (e.tipo.startsWith("CA")?"CA (1ª/2ª/3ª)":e.tipo)] : ["sem-tipo","Tipo não registado"]
 };
 export const TEMPORAL_DIMENSIONS = Object.freeze(Object.keys(DIMENSIONS));
 export function temporalMaps(g, dimension) {
@@ -159,6 +160,7 @@ export function temporalMaps(g, dimension) {
   const groups = new Map();
   const blank = () => ({ shots: 0, goals: 0, xg: 0, perdas: 0, events: 0, zones: {} });
   for (const e of (g && g.events) || []) {
+    if (e.anulado) continue;
     const d = fn(e); if (!d) continue;
     if (!groups.has(d[0])) groups.set(d[0], { key: d[0], label: d[1], n: 0,
       MinhaEquipa: blank(), "Adversário": blank() });
@@ -228,7 +230,7 @@ export function pickTemporalOption(options, selectedKey) {
 // Replay por eventos: um frame por evento, marcador e xG acumulado das
 // duas equipas, momentum = diferenca de golos/xG ate esse evento.
 export function replayFrames(g) {
-  const evs = [...((g && g.events) || [])].sort((a, b) =>
+  const evs = [...((g && g.events) || [])].filter(e=>!e.anulado).sort((a, b) =>
     ((a.t==null)-(b.t==null)) || (a.parte || 1) - (b.parte || 1) || (a.t || 0) - (b.t || 0));
   let a = 0, b = 0, xa = 0, xb = 0;
   return evs.map((e, i) => {
@@ -245,7 +247,7 @@ export function replayFrames(g) {
 // Playlists de clips pos-jogo por tema, das duas equipas. Devolve indices
 // dos eventos ordenados; o link de video constroi-se na UI com o offset.
 export function playlists(g) {
-  const evs = [...((g && g.events) || [])].filter(e=>e.t!=null)
+  const evs = [...((g && g.events) || [])].filter(e=>e.t!=null&&!e.anulado)
     .sort((x, y) => (x.parte || 1) - (y.parte || 1) || (x.t || 0) - (y.t || 0));
   const themes = [
     ["golos-pivot-sofridos", "Golos de pivot sofridos", e => e.equipa === "Adversário" && e.resultado === "Golo" && e.tipo === "Pivot"],

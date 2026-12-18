@@ -1,61 +1,166 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
-// v8.26.0 performance: JS/CSS versionados sao cache-first (a query ?v=
-// muda a cada versao, por isso cache antiga nunca serve codigo novo);
-// HTML navega rede-primeiro com prazo curto e cai para cache se a rede
-// demorar, para o primeiro ecra nao ficar preso a 27 pedidos no-store.
-const VERSION = "v8.26.0";
+// v8.27.0: precache EXACTO das URLs pedidas pela app (?v=v8.27.0 em
+// JS/CSS, incluindo lazy 05/11/14c/15b e worker 14b). Guardar sem query e
+// servir com ignoreSearch:false era um miss garantido offline. O bump de
+// versao faz-se por sed global de v8.27.0, por isso as strings ficam
+// literais. Se um ficheiro do precache falhar, a instalacao falha e a
+// cache antiga continua a servir: nunca activar uma versao incompleta.
+const VERSION = "v8.27.0";
 const CACHE = "muse-andebol-" + VERSION;
-const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./css/app.css", "./js/main.mjs", "./js/atualizar.js", "./js/contexto.mjs", "./js/00-contratos-dados.mjs", "./js/01-utils-xg.mjs", "./js/01b-campo-oficial.mjs", "./js/02-store-migracao.mjs", "./js/02b-armazenamento-local.mjs", "./js/03-live-core.mjs", "./js/04-jogos-equipas-perfis.mjs", "./js/06-live-render.mjs", "./js/06b-live-leitura.mjs", "./js/07-export-drive-config.mjs", "./js/08-tabs-consulta.mjs", "./js/08b-consulta-abas.mjs", "./js/09-drive.mjs", "./js/09b-drive-merge-sync.mjs", "./js/11b-etapa3-voz.mjs", "./js/10-main-boot.mjs", "./js/12-etapa4-posses.mjs", "./js/13-fragmentos-drive.mjs", "./js/14-fase4-core.mjs", "./js/16-etapa8-decisao.mjs", "./js/17-pacote-prioritario.mjs", "./js/17b-pacote-ui.mjs", "./js/18-posicoes-zerozero.mjs"];
+const FILES = [
+  "./",
+  "./index.html",
+  "./manifest.webmanifest?v=v8.27.0",
+  "./icon.svg?v=v8.27.0",
+  "./icon.svg",
+  "./css/app.css?v=v8.27.0",
+  "./js/atualizar.js?v=v8.27.0",
+  "./js/main.mjs?v=v8.27.0",
+  "./js/contexto.mjs?v=v8.27.0",
+  "./js/00-contratos-dados.mjs?v=v8.27.0",
+  "./js/01-utils-xg.mjs?v=v8.27.0",
+  "./js/01b-campo-oficial.mjs?v=v8.27.0",
+  "./js/02-store-migracao.mjs?v=v8.27.0",
+  "./js/02b-armazenamento-local.mjs?v=v8.27.0",
+  "./js/03-live-core.mjs?v=v8.27.0",
+  "./js/04-jogos-equipas-perfis.mjs?v=v8.27.0",
+  "./js/05-relatorios-fap.mjs?v=v8.27.0",
+  "./js/06-live-render.mjs?v=v8.27.0",
+  "./js/06b-live-leitura.mjs?v=v8.27.0",
+  "./js/07-export-drive-config.mjs?v=v8.27.0",
+  "./js/08-tabs-consulta.mjs?v=v8.27.0",
+  "./js/08b-consulta-abas.mjs?v=v8.27.0",
+  "./js/09-drive.mjs?v=v8.27.0",
+  "./js/09b-drive-merge-sync.mjs?v=v8.27.0",
+  "./js/10-main-boot.mjs?v=v8.27.0",
+  "./js/11-etapa3-treino.mjs?v=v8.27.0",
+  "./js/11b-etapa3-voz.mjs?v=v8.27.0",
+  "./js/12-etapa4-posses.mjs?v=v8.27.0",
+  "./js/13-fragmentos-drive.mjs?v=v8.27.0",
+  "./js/14-fase4-core.mjs?v=v8.27.0",
+  "./js/14b-fase4-worker.mjs?v=v8.27.0",
+  "./js/14c-fase4-ui.mjs?v=v8.27.0",
+  "./js/15-fase5-core.mjs?v=v8.27.0",
+  "./js/15b-fase5-ui.mjs?v=v8.27.0",
+  "./js/16-etapa8-decisao.mjs?v=v8.27.0",
+  "./js/17-pacote-prioritario.mjs?v=v8.27.0",
+  "./js/17b-pacote-ui.mjs?v=v8.27.0",
+  "./js/18-posicoes-zerozero.mjs?v=v8.27.0"
+];
 
 self.addEventListener("install", e => {
-  // allSettled: um ficheiro a falhar durante a propagacao do Pages nao
-  // pode abortar a instalacao inteira e deixar o SW antigo a mandar.
-  // Query de versao distingue a chave CDN/HTTP sem mudar o ficheiro servido.
-  e.waitUntil(caches.open(CACHE).then(c => Promise.allSettled(FILES.map(async f => {
-    const r=await fetch(f+(f.includes("?")?"&":"?")+"v="+VERSION,{cache:"no-store"});
-    if(r.ok) await c.put(f,r);
-  }))).then(() => self.skipWaiting()));
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE);
+    const failed = [];
+    await Promise.all(FILES.map(async f => {
+      try {
+        const res = await fetch(f, { cache: "no-store" });
+        if (!res.ok) throw new Error(res.status + " " + f);
+        await cache.put(f, res);
+      } catch (err) { failed.push(f); }
+    }));
+    if (failed.length)
+      throw new Error("Precache incompleto (" + failed.join(", ") +
+        "); versao anterior mantida.");
+    await self.skipWaiting();
+  })());
 });
 self.addEventListener("activate", e => {
   e.waitUntil(caches.keys()
     .then(keys => Promise.all(keys.filter(k => k !== CACHE && k !== "fotos-fpa").map(k => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
+
+function offlineResponse(request) {
+  if (request.mode === "navigate") {
+    return new Response(
+      "<!DOCTYPE html><html lang=\"pt\"><meta charset=\"utf-8\">" +
+      "<meta name=\"viewport\" content=\"width=device-width,initial-scale=1\">" +
+      "<title>muse_andebol — sem ligação</title>" +
+      "<body style=\"font-family:system-ui;padding:24px\">" +
+      "<h1>Sem ligação e sem cópia offline completa</h1>" +
+      "<p>Nada foi apagado neste aparelho. Volta a ligar a rede e tenta outra vez.</p>" +
+      "<button onclick=\"location.reload()\" style=\"padding:14px 20px;font-size:16px\">Tentar outra vez</button>",
+      { status: 503, headers: { "Content-Type": "text/html; charset=utf-8" } });
+  }
+  return new Response("Offline: recurso nao esta na cache desta versao.",
+    { status: 503, headers: { "Content-Type": "text/plain; charset=utf-8" } });
+}
+
 self.addEventListener("fetch", e => {
-  if (new URL(e.request.url).origin !== self.location.origin) return;
-  const isAsset = /\.(js|mjs|css)(\?|$)/.test(e.request.url);
-  if (isAsset) {
-    // Cache-first exacto por versao: sem rede no arranque normal.
-    e.respondWith(caches.match(e.request,{ignoreSearch:false}).then(hit => hit ||
-      fetch(e.request).then(res => {
-        if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put(e.request,copy));}
+  const url = new URL(e.request.url);
+  // Fotos FPA (cross-origin): cache propria; offline devolve erro explicito
+  // para o fallback de imagem da app actuar, nunca uma promessa rejeitada.
+  if (url.href.includes("si.fpa.pt/blob/obj_anexo/FOTO_CIPA/")) {
+    e.respondWith((async () => {
+      const cache = await caches.open("fotos-fpa");
+      const hit = await cache.match(e.request);
+      const hitAt = hit ? Date.parse(hit.headers.get("date") || "") || 0 : 0;
+      if (hit && (!hitAt || Date.now() - hitAt < 30 * 86400000)) return hit;
+      if (hit) await cache.delete(e.request);
+      try {
+        const res = await fetch(e.request);
+        if (res.ok) {
+          await cache.put(e.request, res.clone());
+          const keys = await cache.keys();
+          // Limite duro no proprio SW: nao depende da app abrir/renderizar.
+          for (let i = 0; i < keys.length - 150; i++) await cache.delete(keys[i]);
+        }
         return res;
-      })));
+      } catch (err) { return offlineResponse(e.request); }
+    })());
+    return;
+  }
+  if (url.origin !== self.location.origin || e.request.method !== "GET") return;
+  const isAsset = /\.(js|mjs|css)(\?|$)/.test(url.pathname + url.search);
+  if (isAsset) {
+    // Cache-first exacto por versao: sem rede no arranque normal. Miss +
+    // offline = 503 explicito (o chamador lazy mostra erro e retry);
+    // nunca servir HTML nem codigo de outra versao no lugar do modulo.
+    e.respondWith((async () => {
+      const hit = await caches.match(e.request, { ignoreSearch: false });
+      if (hit) return hit;
+      try {
+        const res = await fetch(e.request);
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE).then(c => c.put(e.request, copy));
+        }
+        return res;
+      } catch (err) { return offlineResponse(e.request); }
+    })());
     return;
   }
   if (e.request.mode === "navigate") {
-    const fresh=new URL(e.request.url);
-    if(!fresh.searchParams.has("atualizar")) fresh.searchParams.set("v",VERSION);
-    const network=fetch(fresh.href,{cache:"no-store"}).then(res => {
-      if(res.ok){const copy=res.clone();caches.open(CACHE).then(c=>c.put("./index.html",copy));}
+    const fresh = new URL(e.request.url);
+    if (!fresh.searchParams.has("atualizar")) fresh.searchParams.set("v", VERSION);
+    const network = fetch(fresh.href, { cache: "no-store" }).then(res => {
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put("./index.html", copy));
+      }
       return res;
     });
     // Rede primeiro, mas nao prender o primeiro ecra: se demorar >1200ms
     // e houver cache, serve cache; o vigilante de actualizacao trata do resto.
     e.respondWith(Promise.race([
       network,
-      new Promise(resolve=>setTimeout(()=>resolve(null),1200))
-    ]).then(res=>res||caches.match("./index.html").then(hit=>hit||network))
-      .catch(()=>caches.match("./index.html")));
+      new Promise(resolve => setTimeout(() => resolve(null), 1200))
+    ]).then(async res => res || await caches.match("./index.html") ||
+        await network.catch(() => null) || offlineResponse(e.request))
+      .catch(async () => await caches.match("./index.html") || offlineResponse(e.request)));
     return;
   }
-  e.respondWith(
-    caches.match(e.request, {ignoreSearch: true}).then(hit => hit || fetch(e.request).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy));
+  e.respondWith((async () => {
+    const hit = await caches.match(e.request, { ignoreSearch: false });
+    if (hit) return hit;
+    try {
+      const res = await fetch(e.request);
+      if (res.ok) {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy));
+      }
       return res;
-    }))
-  );
+    } catch (err) { return offlineResponse(e.request); }
+  })());
 });
-
-self.addEventListener('fetch',e=>{if(e.request.url.includes('si.fpa.pt/blob/obj_anexo/FOTO_CIPA/')){e.respondWith(caches.open('fotos-fpa').then(async c=>{const hit=await c.match(e.request);if(hit)return hit;const res=await fetch(e.request);if(res.ok)c.put(e.request,res.clone());return res;}));}});

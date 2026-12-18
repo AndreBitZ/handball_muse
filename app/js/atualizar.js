@@ -5,7 +5,7 @@
 // so desregista o SW, apaga caches "muse-andebol-*" e navega com query
 // unica na mesma origem (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.26.0";
+  var TARGET = "v8.27.0";
   var GUARD = "hm-update-guard";
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
@@ -41,12 +41,23 @@
     var el = document.getElementById("appVersion");
     return !!(el && /\(JS\)/.test(el.textContent || ""));
   }
+  var navigating = false;
   function cleanNavigate(target) {
+    // Offline nunca desregistar SW nem apagar cache: a copia guardada e a
+    // unica forma de abrir a app e os jogos continuam locais.
+    if (navigator && navigator.onLine === false) {
+      var btn0 = document.getElementById("updateBtn");
+      if (btn0) btn0.textContent = "Actualização " + target +
+        " disponível quando voltar a ligação (cópia offline mantida)";
+      return;
+    }
     try {
       if (sessionStorage.getItem(GUARD) === target) return; // sem loops
       sessionStorage.setItem(GUARD, target);
     } catch (e) {}
     var go = function () {
+      if (navigating) return;
+      navigating = true;
       location.replace(location.pathname + "?atualizar=" + Date.now() + location.hash);
     };
     var jobs = [];
@@ -111,5 +122,5 @@
   });
   window.addEventListener("pageshow", function () { checkMismatch(); probe(); });
   window.addEventListener("focus", probe);
-  window.addEventListener("online", probe);
+  window.addEventListener("online", function () { lastProbe = 0; checkMismatch(); probe(); });
 })();

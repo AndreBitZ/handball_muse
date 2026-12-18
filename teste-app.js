@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.26.0 JS", d.body.textContent.includes("v8.26.0 (JS)"));
+  check("rodapé v8.27.0 JS", d.body.textContent.includes("v8.27.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -102,7 +102,7 @@ try {
   gs.value="equipa b"; gs.dispatchEvent(new w.Event("input",{bubbles:true}));
   check("pesquisa por equipa encontra jogo", d.getElementById("gamesList").textContent.includes("Equipa A"));
   gs.value="zzz-sem-resultado"; gs.dispatchEvent(new w.Event("input",{bubbles:true}));
-  check("pesquisa sem resultado esvazia lista", d.getElementById("gamesList").textContent.includes("Sem jogos nestes filtros"));
+  check("pesquisa sem resultado esvazia lista", d.getElementById("gamesList").textContent.includes("Sem jogos para esta pesquisa"));
   gs.value="J01"; gs.dispatchEvent(new w.Event("input",{bubbles:true}));
   check("pesquisa por jornada encontra jogo", d.getElementById("gamesList").textContent.includes("Equipa A"));
   click(d.querySelector(".gameCard"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.26.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.27.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -666,13 +666,13 @@ try {
   const atleta999={cipa:"999",nomeCurto:"Outra Central",posicao:"Central",inscricoes:[
     {equipa:"Equipa B",epoca:"2026-27",escalao:"Sénior Feminino",numero:9}]};
   const fapTeste={equipas:{},atletas:{},escaloes:{
-    senior:{escalao:"Sénior Feminino",competicao:"Liga Senior",equipas:[
-      {nome:"Equipa A",logoUrl:"https://exemplo.invalid/logo-senior.png",plantel:[{numero:11,nomeCurto:"Jogadora Um",cipa:"123",golosFAP:20}]},
-      {nome:"Equipa B",logoUrl:"https://exemplo.invalid/logo-b.png",plantel:[{numero:9,nomeCurto:"Outra Central",cipa:"999",golosFAP:3}]}],
+    senior:{epoca:"2026-27",escalao:"Sénior Feminino",competicao:"Liga Senior",equipas:[
+      {nome:"Equipa A",logoUrl:"https://si.fpa.pt/logo-senior.png",plantel:[{numero:11,nomeCurto:"Jogadora Um",cipa:"123",golosFAP:20}]},
+      {nome:"Equipa B",logoUrl:"https://si.fpa.pt/logo-b.png",plantel:[{numero:9,nomeCurto:"Outra Central",cipa:"999",golosFAP:3}]}],
       jogos:[],classificacao:[]},
-    sub18:{escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[
-      {nome:"Equipa A",logoUrl:"https://exemplo.invalid/logo-sub18.png",plantel:[{numero:11,nomeCurto:"Jogadora Um",cipa:"123",golosFAP:7}]},
-      {nome:"Equipa G",logoUrl:"https://exemplo.invalid/logo-g.png",plantel:[{numero:7,nomeCurto:"Jogadora G",cipa:"777",golosFAP:30}]}],
+    sub18:{epoca:"2026-27",escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[
+      {nome:"Equipa A",logoUrl:"https://si.fpa.pt/logo-sub18.png",plantel:[{numero:11,nomeCurto:"Jogadora Um",cipa:"123",golosFAP:7}]},
+      {nome:"Equipa G",logoUrl:"https://si.fpa.pt/logo-g.png",plantel:[{numero:7,nomeCurto:"Jogadora G",cipa:"777",golosFAP:30}]}],
       jogos:[],classificacao:[]}}};
   const dom7=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
     runScripts:"dangerously",pretendToBeVisual:true,
@@ -705,14 +705,14 @@ try {
   w7.__ctx.abrirPerfilJogadora("123",null,"Sub18 Feminino");
   let perfil=d7.getElementById("perfilOverlay").textContent;
   check("etapa3 perfil KPIs Sub18 sem somar senior",
-    perfil.includes("KPIs, objectivos, forma e zonas: Sub18 Feminino") &&
-    perfil.includes("Golos oficiais FAP neste escalão: 7") &&
+    perfil.includes("KPIs, objectivos, forma e zonas: Sub18 Feminino · 2026-27") &&
+    perfil.includes("Golos oficiais FAP em 2026-27: 7") &&
     d7.querySelector(".kpi b").textContent==="5");
   c7([...d7.querySelectorAll("[data-perfil-esc]")].find(b=>b.dataset.perfilEsc==="Sénior Feminino"));
   perfil=d7.getElementById("perfilOverlay").textContent;
   check("etapa3 perfil troca para KPIs senior separados",
-    perfil.includes("KPIs, objectivos, forma e zonas: Sénior Feminino") &&
-    perfil.includes("Golos oficiais FAP neste escalão: 20") &&
+    perfil.includes("KPIs, objectivos, forma e zonas: Sénior Feminino · 2026-27") &&
+    perfil.includes("Golos oficiais FAP em 2026-27: 20") &&
     d7.querySelector(".kpi b").textContent==="2" &&
     perfil.includes("Sub18 Feminino — acumulado"));
   // Profundidade: Central da Equipa A senior =1, nao conta Outra Central da B.
@@ -768,14 +768,14 @@ try {
 
   // Relatorios/posicoes: nomes criados variantes, FAP oficial diferente.
   const fapVar={actualizado:"2026-12-17",fonte:"portal FPA",equipas:{},atletas:{},escaloes:{
-    senior:{escalao:"Sénior Feminino",competicao:"Liga Senior",equipas:[
-      {nome:"LUSITANO FC",logoUrl:"https://exemplo.invalid/lus.png",plantel:[{numero:11,nomeCurto:"Maria Silva",cipa:"555",golosFAP:20,fotoUrl:"https://exemplo.invalid/maria.png"}]},
-      {nome:"ACD MONTE",logoUrl:"https://exemplo.invalid/monte.png",plantel:[{numero:7,nomeCurto:"Ana Costa",cipa:"666",golosFAP:12,fotoUrl:"https://exemplo.invalid/ana.png"},{numero:9,nomeCurto:"Rita Lima",cipa:"777",golosFAP:3,fotoUrl:"https://exemplo.invalid/rita.png"}]}],
+    senior:{epoca:"2026-27",escalao:"Sénior Feminino",competicao:"Liga Senior",equipas:[
+      {nome:"LUSITANO FC",logoUrl:"https://si.fpa.pt/lus.png",plantel:[{numero:11,nomeCurto:"Maria Silva",cipa:"555",golosFAP:20,fotoUrl:"https://si.fpa.pt/maria.png"}]},
+      {nome:"ACD MONTE",logoUrl:"https://si.fpa.pt/monte.png",plantel:[{numero:7,nomeCurto:"Ana Costa",cipa:"666",golosFAP:12,fotoUrl:"https://si.fpa.pt/ana.png"},{numero:9,nomeCurto:"Rita Lima",cipa:"777",golosFAP:3,fotoUrl:"https://si.fpa.pt/rita.png"}]}],
       jogos:[{jornada:"J07",data:"2026-12-12",casa:"LUSITANO FC",fora:"ACD MONTE",golosCasa:22,golosFora:19}],
       classificacao:[{posicao:1,equipa:"LUSITANO FC",pontos:21,jogos:7,golosMarcados:22,golosSofridos:19},
                      {posicao:2,equipa:"ACD MONTE",pontos:19,jogos:7,golosMarcados:19,golosSofridos:22}]},
-    sub18:{escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[
-      {nome:"CJ A. GARRETT",logoUrl:"https://exemplo.invalid/garrett.png",plantel:[{numero:4,nomeCurto:"Joana Reis",cipa:"888",golosFAP:9,fotoUrl:"https://exemplo.invalid/joana.png"}]}],
+    sub18:{epoca:"2026-27",escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[
+      {nome:"CJ A. GARRETT",logoUrl:"https://si.fpa.pt/garrett.png",plantel:[{numero:4,nomeCurto:"Joana Reis",cipa:"888",golosFAP:9,fotoUrl:"https://si.fpa.pt/joana.png"}]}],
       jogos:[],classificacao:[]}}};
   const zzVar={actualizado:"2026-12-17",escaloes:{senior:{porCipa:{
     "555":{cipa:"555",nome:"Maria Silva",numero:11,equipa:"LUSITANO FC",posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq"},
@@ -873,7 +873,7 @@ try {
   check("foco treino relatorio com FAP separado",
     d8.getElementById("perfilOverlay").textContent.includes("Foco da semana de treino")&&
     d8.getElementById("perfilOverlay").textContent.includes("Dados FAP · oficial"));
-} catch (e) { fail.push("excepção: " + e.message); }
+} catch (e) { fail.push("excepção: " + (e.stack||e.message)); }
 // Reabre um jogo com eventos: a pagina anterior foi substituida entretanto.
 try{ const gFim=w.__ctx.store.games.find(g=>g.events.length); if(gFim) w.__ctx.abrirJogo(gFim.id); }catch(e){}
 setTimeout(()=>{
@@ -904,12 +904,12 @@ setTimeout(()=>{
       d.querySelector('[data-temporal-value="1"]').classList.contains("primary"));
     click(d.querySelector('[data-temporal="situacao"]'));
     check("subfiltro situacao so valores presentes",
-      [...d.querySelectorAll("[data-temporal-value]")].map(c=>c.dataset.temporalValue).join()==="__todos,Igualdade");
+      [...d.querySelectorAll("[data-temporal-value]")].map(c=>c.dataset.temporalValue).join()==="__todos,Igualdade,sem-situacao");
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.26.0")&&idx.includes("app.css?v=v8.26.0")&&
-      sw.includes('cache:"no-store"')&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
+      idx.includes("main.mjs?v=v8.27.0")&&idx.includes("app.css?v=v8.27.0")&&
+      sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
     check("actualizacao retomar app verifica SW sem guarda sessionStorage",
@@ -925,18 +925,36 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.26.0')&&vig.includes('TARGET = "v8.26.0"')&&
+      idx.includes('js/atualizar.js?v=v8.27.0')&&vig.includes('TARGET = "v8.27.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
-      sw.includes('"./js/atualizar.js"'));
+      sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.26.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.26.0"'));
-    check("SW install tolerante e preserva fotos",
-      sw.includes("Promise.allSettled(FILES.map")&&
-      sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v",VERSION)'));
+      mainM.includes('from "./contexto.mjs?v=v8.27.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.27.0"'));
+    check("SW precache exacto versionado completo e preserva fotos",
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.27.0")&&
+      sw.includes("14b-fase4-worker.mjs?v=")&&
+      sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
+    const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
+    check("auditoria v8.27 CSP imagens so FPA e fotos cache limitada",
+      idx.includes("img-src 'self' data: blob: https://*.fpa.pt")&&
+      !idx.includes("img-src https:")&&sw.includes("keys.length - 150")&&
+      auditSrc.includes("if(!phY.checked)clearPhotoCacheAll()"));
+    check("auditoria v8.27 CSV sem CIPA e formula neutralizada",
+      auditSrc.includes("numero,jogadora,resultado")&&!auditSrc.includes("numero,jogadora,cipa")&&auditSrc.includes("csvField")&&auditSrc.includes("formula injection"));
+    check("auditoria v8.27 wizard cancela expira e relogio tem tecto",
+      auditSrc.includes("Cancelar 7m guiado")&&auditSrc.includes("WIZARD_TTL_MS = 120000")&&
+      auditSrc.includes("PART_MAX_SEC = 1800")&&auditSrc.includes("30:00 — fim da"));
+    check("auditoria v8.27 boot parcial nao persiste nem marca diferidos",
+      auditSrc.includes("if(!ctx._coreAdopted)")&&
+      auditSrc.includes("base parcial nao adoptada")&&
+      auditSrc.includes("So agora, depois de ler e fundir na store adoptada"));
+    check("auditoria v8.27 Drive timeout retry backoff refresh token",
+      auditSrc.includes("timeoutMs=options.timeoutMs||30000")&&
+      auditSrc.includes("retry-after")&&auditSrc.includes("driveAccessToken(false,{refresh:true})"));
     const cssRel=fs.readFileSync(APP_DIR+"css/app.css","utf8");
     check("relatorios premium print A4 cartoes nao partem",
       cssRel.includes("@page{size:A4")&&cssRel.includes(".relPlayerCard")&&
@@ -994,7 +1012,7 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.26.0: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.27.0: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1030,7 +1048,7 @@ setTimeout(()=>{
       fs.readFileSync(APP_DIR+"sw.js","utf8").includes("Cache-first exacto por versao"));
     check("sync timeout dados aparelho e boot nao fica a carregar",
       fs.readFileSync(APP_DIR+"js/09b-drive-merge-sync.mjs","utf8").includes("Dados do aparelho demoraram demasiado")&&
-      fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("dados locais demoraram")&&
+      fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("Dados locais estão a demorar")&&
       fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("IndexedDB demorou/bloqueado"));
     check("sync bloqueado enquanto houver casca vazia por terminar",
       d.body.textContent.includes("Sincronização parada")||

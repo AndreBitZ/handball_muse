@@ -125,23 +125,35 @@ export function zerozeroSuggestion(block,cipa,escalao,identity){
   const am=matchAthleteIdentity({...identity,cipa:null},pool);
   return am.match||null;
 }
+const KNOWN_POSITIONS=new Set(["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"]);
+export function knownPosition(raw){
+  const mapped=mapZerozeroPosition(raw);
+  if(mapped)return mapped;
+  const clean=String(raw||"").trim();
+  return KNOWN_POSITIONS.has(clean)?clean:"";
+}
 export function effectivePosition(athlete,block,cipa,escalao,identity){
-  if(athlete&&athlete.posicao)return {posicao:athlete.posicao,origem:athlete.posicaoOrigem||"manual"};
+  if(athlete&&athlete.posicao&&knownPosition(athlete.posicao))
+    return {posicao:knownPosition(athlete.posicao),origem:athlete.posicaoOrigem||"manual"};
   if(athlete&&athlete.posicaoOrigem==="manual"&&athlete.posicaoEditadaEm)
     return {posicao:"",origem:"manual",sugestao:null};
   const fapPos=identity&&(identity.posicaoFap||identity.fapPosicao);
-  if(fapPos)return {posicao:mapZerozeroPosition(fapPos)||fapPos,origem:"fap"};
+  // Posicao externa crua nunca entra no rotulo: so lista conhecida/mapeada.
+  if(fapPos&&knownPosition(fapPos))return {posicao:knownPosition(fapPos),origem:"fap"};
   const id={...(identity||{}),nome:(identity&&(identity.nome||identity.nomeCurto))||athlete&&(athlete.nomeCurto||athlete.nome),
     numero:identity&&identity.numero,equipa:identity&&(identity.equipa||identity.team)};
   const s=zerozeroSuggestion(block,cipa||athlete&&athlete.cipa,escalao,id);
-  if(s&&(s.posicaoApp||mapZerozeroPosition(s.posicaoZerozero)))
-    return {posicao:s.posicaoApp||mapZerozeroPosition(s.posicaoZerozero),origem:"zerozero",sugestao:s};
+  if(s&&(knownPosition(s.posicaoApp)||mapZerozeroPosition(s.posicaoZerozero)))
+    return {posicao:knownPosition(s.posicaoApp)||mapZerozeroPosition(s.posicaoZerozero),origem:"zerozero",sugestao:s};
   return {posicao:"",origem:"",sugestao:s};
 }
 export function positionLabel(athlete,block,cipa,escalao,identity){
   const ef=effectivePosition(athlete,block,cipa,escalao,identity);
   if(ef.posicao)return ef.posicao+(ef.origem==="zerozero"?" (zerozero)":ef.origem==="fap"?" (FAP)":"");
-  if(ef.sugestao&&ef.sugestao.posicaoZerozero)return ef.sugestao.posicaoZerozero+" (zerozero, sem lado)";
+  // Sugestao sem lado: so rotulos externos curtos e sem markup; o resto
+  // cai para "por definir" em vez de ecoar texto importado.
+  const raw=String(ef.sugestao&&ef.sugestao.posicaoZerozero||"").trim();
+  if(raw&&raw.length<=40&&!/[<>"'`]/.test(raw))return raw+" (zerozero, sem lado)";
   return "posição por definir";
 }
 export function chooseZerozeroBlock(local,remote){
@@ -150,6 +162,6 @@ export function chooseZerozeroBlock(local,remote){
   return local||remote||null;
 }
 export const HandballIdentity=Object.freeze({normalizeIdentityText,teamIdentityKey,teamMatchScore,sameTeamIdentity,
-  matchTeamIdentity,athleteNameKey,matchAthleteIdentity,escalaoBlockKey,mapZerozeroPosition,
+  matchTeamIdentity,athleteNameKey,matchAthleteIdentity,escalaoBlockKey,mapZerozeroPosition,knownPosition,
   zerozeroSuggestion,effectivePosition,positionLabel,chooseZerozeroBlock});
 export const HandballZerozero=HandballIdentity;

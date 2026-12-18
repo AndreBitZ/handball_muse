@@ -1,7 +1,7 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
-import {APP_VERSION, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.27.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -47,7 +47,7 @@ function renderDrive(){
     check((ctx.driveConfig.apiKey||"").length>=20,"API key configurada (valor oculto)")+
     check(!!ctx.driveToken && Date.now()<ctx.driveTokenExpiry-60000,"Conta Google ligada nesta sessão")+
     check(!!ctx.driveConfig.folderChosen && !!ctx.driveConfig.folderId,"Pasta raiz escolhida na Drive")+
-    check(!!ctx.driveConfig.lastSync,"Primeira sincronização confirmada"+(ctx.driveConfig.lastSync?": "+ctx.driveConfig.lastSync:""));
+    check(!!ctx.driveConfig.lastSync,"Primeira sincronização confirmada"+(ctx.driveConfig.lastSync?": "+escHtml(ctx.driveConfig.lastSync):""));
   if(!ctx.driveConfig.clientId || !ctx.driveConfig.apiKey)
     driveStatus("Base de dados Drive por ligar: falta a configuração única do Google, Client ID e API key. Os jogos estão guardados neste aparelho.");
   else if(!ctx.driveConfig.folderChosen)
@@ -80,15 +80,25 @@ function renderPreflight(){
   $("preflightInventory").innerHTML =
     `<b>Inventário deste aparelho:</b> ${inv.rows.length} jogo(s), ${inv.totalEvents} eventos, `+
     `${Object.keys(ctx.store.atletas||{}).length} atleta(s) com CIPA na cópia local, ${inv.empty} jogo(s) vazio(s).`+
-    inv.rows.map(r=>`<div>• ${escHtml(r.g.date)} · ${escHtml(r.g.season)} · ${escHtml(r.g.escalao)} · ${r.g.jornada||"sem jornada"} · `+
+    inv.rows.map(r=>`<div>• ${escHtml(r.g.date)} · ${escHtml(r.g.season)} · ${escHtml(r.g.escalao)} · ${escHtml(r.g.jornada||"sem jornada")} · `+
       `${escHtml(r.g.teamName)} ${r.goalsL}–${r.goalsA} ${escHtml(r.g.oppName)} · ${r.g.events.length} eventos · `+
       `CIPA ${r.withCipa}/${r.roster}${r.issues.length?" · ⚠ "+r.issues.length+" aviso(s)":" · ✓"}</div>`).join("")+
     (inv.duplicates.length?`<div><b>⚠ Possíveis duplicados:</b> ${escHtml(inv.duplicates.join("; "))}</div>`:"<div>✓ Sem duplicados detectados.</div>");
   return inv;
 }
 function localBackupContent(){
+  // Backup completo so com FAP resolvido (escaloes presentes). Se o bloco
+  // FAP estiver apenas referenciado/lazy, o ficheiro diz-lo explicitamente
+  // em vez de parecer completo.
+  const fap=ctx.store.fap;
+  const fapCompleto=!fap||!!fap.escaloes||
+    (!fap.ref&&(Object.keys(fap.equipas||{}).length>0||
+      Object.keys(fap.atletas||{}).length>0));
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
-    exportedAt:new Date().toISOString(),appVersion:APP_VERSION,store:ctx.store},null,2);
+    exportedAt:new Date().toISOString(),appVersion:APP_VERSION,
+    _meta:{fapCompleto,
+      aviso:fapCompleto?"":"FAP nao resolvido neste aparelho (so referencia/lazy): este backup nao contem o bloco FAP completo. Sincroniza/abre os dados FAP e volta a exportar."},
+    store:ctx.store},null,2);
 }
 function snapshotBeforeRestore(){
   const payload=JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store});
@@ -107,7 +117,9 @@ function restoreStore(newStore,label){
   if(!ctx.store.deletedGames) ctx.store.deletedGames={};
   if(!ctx.store.deletedAtletas) ctx.store.deletedAtletas={};
   if(!ctx.store.atletas) ctx.store.atletas={};
+  const fotosApagadas=Object.keys(ctx.store.deletedAtletas).map(k=>ctx.store.atletas[k]&&ctx.store.atletas[k].fotoUrl).filter(Boolean);
   Object.keys(ctx.store.deletedAtletas).forEach(k=>delete ctx.store.atletas[k]);
+  if(fotosApagadas.length)clearPhotoCacheUrls(fotosApagadas).catch(()=>{});
   if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
   if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
   if(!ctx.store.deviceId) ctx.store.deviceId=Date.now().toString(36)+Math.random().toString(36).slice(2,9);
@@ -157,7 +169,7 @@ async function dryRunDriveSync(){
   }
   const html=`<b>Simulação sem gravar:</b> ${inv.rows.length} jogo(s) locais, ${inv.totalEvents} eventos, `+
     `${inv.duplicates.length} possível(is) duplicado(s).<div>${escHtml(remoteInfo)}</div>`+
-    `<div>Pastas de jogo previstas:</div>`+paths.map(p=>`<div>• ${p}</div>`).join("");
+    `<div>Pastas de jogo previstas:</div>`+paths.map(p=>`<div>• ${escHtml(p)}</div>`).join("");
   $("dryRunResult").innerHTML=html;
   return html;
 }
@@ -166,7 +178,7 @@ function translateDriveError(e){
   if(/origin|redirect_uri|idpiframe|not.*allowed/i.test(msg))
     return "Origem não autorizada no Google Cloud. Confirma a origem JavaScript https://andrebitz.github.io no cliente OAuth. Detalhe: "+msg;
   if(/access_denied|not.*test user|verification/i.test(msg))
-    return "Google recusou o acesso. Confirma que andretojal91@gmail.com está como utilizador de teste no ecrã de consentimento OAuth. Detalhe: "+msg;
+    return "Google recusou o acesso. Confirma que a conta Google usada está como utilizador de teste no ecrã de consentimento OAuth. Detalhe: "+msg;
   if(/api.*not.*enabled|SERVICE_DISABLED|has not been used/i.test(msg))
     return "API Google não activada. Activa Google Drive API e Google Picker API no projecto. Detalhe: "+msg;
   if(/popup|interrompido/i.test(msg))
@@ -176,45 +188,72 @@ function translateDriveError(e){
 function readDriveConfigFromInputs(){
   // Campo vazio = manter o valor guardado (nunca mostrado). Valor colado
   // substitui. Apagar e botao proprio com confirmacao.
-  const newClientId=$("driveClientId").value.trim();
-  const newApiKey=$("driveApiKey").value.trim();
+  const idEl=$("driveClientId"), keyEl=$("driveApiKey");
+  const newClientId=idEl?idEl.value.trim():"";
+  const newApiKey=keyEl?keyEl.value.trim():"";
   if(newClientId)ctx.driveConfig.clientId=newClientId;
   if(newApiKey)ctx.driveConfig.apiKey=newApiKey;
-  $("driveClientId").value=""; $("driveApiKey").value="";
-  ctx.driveConfig.database = $("driveDatabase").checked;
+  if(idEl)idEl.value=""; if(keyEl)keyEl.value="";
+  const dbBox=$("driveDatabase");
+  if(dbBox)ctx.driveConfig.database = dbBox.checked;
   const fragBox=$("driveFragmented");
   if(fragBox) ctx.driveConfig.fragmented = fragBox.checked === true;
-  if(!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(ctx.driveConfig.clientId))
+  if(!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(ctx.driveConfig.clientId||""))
     throw new Error("Client ID inválido. Tem de terminar em .apps.googleusercontent.com.");
-  if(ctx.driveConfig.apiKey.length < 20)
+  if(String(ctx.driveConfig.apiKey||"").length < 20)
     throw new Error("API key inválida ou incompleta.");
   saveDriveConfig(); renderDrive();
 }
 const loadScriptOnce = src => new Promise((resolve,reject) => {
-  if(document.querySelector('script[src="'+src+'"]')) return resolve();
+  if(src.includes("accounts.google.com/gsi")&&window.google&&google.accounts&&google.accounts.oauth2)return resolve();
+  const existing=document.querySelector('script[src="'+src+'"]');
+  if(existing&&existing.dataset.hmLoaded==="1") return resolve();
+  if(existing) existing.remove(); // tentativa anterior falhada/pendurada
   const sc = document.createElement("script");
-  sc.src = src; sc.async = true; sc.onload = resolve;
-  sc.onerror = () => reject(new Error("Sem rede para carregar o login Google."));
+  sc.src = src; sc.async = true;
+  const timer=setTimeout(()=>{ sc.remove();
+    reject(new Error("Sem rede para carregar o login Google (tempo esgotado).")); },20000);
+  sc.onload = () => { clearTimeout(timer); sc.dataset.hmLoaded="1"; resolve(); };
+  sc.onerror = () => { clearTimeout(timer); sc.remove();
+    reject(new Error("Sem rede para carregar o login Google.")); };
   document.head.appendChild(sc);
 });
-async function driveAccessToken(forceConsent){
+// Token: pedido unico partilhado (single-flight). Pedidos paralelos e
+// refresh apos 401 nao abrem varias janelas GIS nem correm em corrida.
+async function driveAccessToken(forceConsent,opts){
   readDriveConfigFromInputs();
-  if(ctx.driveToken && Date.now() < ctx.driveTokenExpiry - 60000 && !forceConsent) return ctx.driveToken;
-  await loadScriptOnce("https://accounts.google.com/gsi/client");
-  return new Promise((resolve,reject) => {
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: ctx.driveConfig.clientId,
-      scope: DRIVE_SCOPE,
-      callback: resp => {
-        if(resp.error) return reject(new Error("Google recusou a autorização: "+resp.error));
-        ctx.driveToken = resp.access_token;
-        ctx.driveTokenExpiry = Date.now() + ((resp.expires_in || 3600) * 1000);
-        resolve(ctx.driveToken);
-      },
-      error_callback: err => reject(new Error("Login Google interrompido"+(err && err.type ? " ("+err.type+")" : "")+"."))
+  const refresh=!!(opts&&opts.refresh);
+  if(!refresh&&ctx.driveToken && Date.now() < ctx.driveTokenExpiry - 60000 && !forceConsent)
+    return ctx.driveToken;
+  if(ctx._driveTokenPromise) return ctx._driveTokenPromise;
+  ctx._driveTokenPromise=(async()=>{
+    await loadScriptOnce("https://accounts.google.com/gsi/client");
+    const token=await new Promise((resolve,reject) => {
+      let settled=false;
+      const timer=setTimeout(()=>{ if(!settled){settled=true;
+        reject(new Error("Login Google interrompido (tempo esgotado). Tenta outra vez."));} },180000);
+      const done=(fn,v)=>{ if(!settled){settled=true;clearTimeout(timer);fn(v);} };
+      const client = google.accounts.oauth2.initTokenClient({
+        client_id: ctx.driveConfig.clientId,
+        scope: DRIVE_SCOPE,
+        callback: resp => {
+          if(resp.error) return done(reject,new Error("Google recusou a autorização: "+resp.error));
+          ctx.driveToken = resp.access_token;
+          ctx.driveTokenExpiry = Date.now() + ((resp.expires_in || 3600) * 1000);
+          done(resolve,ctx.driveToken);
+        },
+        error_callback: err => done(reject,new Error("Login Google interrompido"+(err && err.type ? " ("+err.type+")" : "")+"."))
+      });
+      client.requestAccessToken({prompt: forceConsent ? "consent" : ""});
     });
-    client.requestAccessToken({prompt: forceConsent ? "consent" : ""});
-  });
+    // Token novo disponivel: derivados pendentes de uma sessao anterior
+    // retomam sem esperar pela proxima sincronizacao manual.
+    if(typeof ctx.resumeDerivedGames==="function")
+      Promise.resolve().then(()=>ctx.resumeDerivedGames()).catch(()=>{});
+    return token;
+  })();
+  try{ return await ctx._driveTokenPromise; }
+  finally{ ctx._driveTokenPromise=null; }
 }
 async function chooseDriveFolder(){
   const token = await driveAccessToken(false);
@@ -236,6 +275,11 @@ async function chooseDriveFolder(){
       if(data.action !== google.picker.Action.PICKED) return;
       const doc = data.docs && data.docs[0];
       if(!doc) return;
+      if(ctx.driveConfig.folderId!==doc.id){
+        // IDs em cache pertencem a raiz antiga: revalidar do zero.
+        ctx.driveConfig.folderIds={}; ctx.driveConfig.fileIds={};
+        ctx.driveConfig.databaseFileId=null;
+      }
       ctx.driveConfig.folderId = doc.id;
       ctx.driveConfig.folderName = doc.name||"";
       ctx.driveConfig.folderChosen = true;
@@ -247,70 +291,161 @@ async function chooseDriveFolder(){
     .build();
   picker.setVisible(true);
 }
-async function driveFetch(url, options){
-  const token = await driveAccessToken(false);
-  const stats=ctx._syncStats;
-  if(stats){ stats.requests++; stats.bytesUp+=new TextEncoder().encode(String((options&&options.body)||"")).length; }
-  const res = await fetch(url, Object.assign({}, options || {}, {
-    headers: Object.assign({Authorization: "Bearer "+token}, (options && options.headers) || {})
-  }));
-  const text = await res.text();
-  if(stats) stats.bytesDown+=new TextEncoder().encode(text).length;
-  let data = {};
-  try { data = text ? JSON.parse(text) : {}; } catch(e) {}
-  if(!res.ok){
-    const detail = data.error && data.error.message ? data.error.message : ("HTTP "+res.status);
-    throw new Error("Drive: "+detail);
+const driveQueryEscape = v => String(v).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
+function purgeCachedDriveId(id){
+  if(!id) return false;
+  let changed=false;
+  for(const field of ["folderIds","fileIds"]){
+    const cache=ctx.driveConfig[field]||{};
+    Object.keys(cache).forEach(k=>{ if(cache[k]===id){ delete cache[k]; changed=true; } });
   }
-  return data;
+  if(ctx.driveConfig.databaseFileId===id){ ctx.driveConfig.databaseFileId=null; changed=true; }
+  if(changed) saveDriveConfig();
+  return changed;
+}
+const driveSleep = ms => new Promise(r=>setTimeout(r,ms));
+// Drive: timeout por pedido, retry com backoff+jitter em 429/5xx/rede
+// (escritas POST nao idempotentes so repetem em 429/401, antes de a Drive
+// processar, para nao duplicar ficheiros/pastas), e 401 com refresh de
+// token unico partilhado + uma repeticao.
+async function driveFetch(url, options){
+  options=options||{};
+  const method=String(options.method||"GET").toUpperCase();
+  const timeoutMs=options.timeoutMs||30000;
+  const maxAttempts=options.maxAttempts||3;
+  const fetchOptions=Object.assign({},options);
+  delete fetchOptions.timeoutMs; delete fetchOptions.maxAttempts;
+  let refreshed=false;
+  for(let attempt=1;;attempt++){
+    const token=await driveAccessToken(false);
+    const stats=ctx._syncStats;
+    if(stats){ stats.requests++;
+      stats.bytesUp+=new TextEncoder().encode(String(options.body||"")).length; }
+    let res,text;
+    const controller=typeof AbortController!=="undefined"?new AbortController():null;
+    const timer=controller?setTimeout(()=>controller.abort(),timeoutMs):null;
+    try{
+      res=await fetch(url,Object.assign({},fetchOptions,{
+        headers:Object.assign({Authorization:"Bearer "+token},options.headers||{}),
+        signal:controller?controller.signal:undefined
+      }));
+      text=await res.text();
+    }catch(e){
+      if(timer)clearTimeout(timer);
+      const timedOut=e&&(e.name==="AbortError");
+      const err=new Error(timedOut
+        ? "Drive: tempo esgotado ("+Math.round(timeoutMs/1000)+"s) sem resposta."
+        : "Drive: sem rede ou ligação interrompida ("+(e&&e.message||e)+").");
+      err.code=timedOut?"timeout":"network";
+      const retryable=method!=="POST";
+      if(retryable&&attempt<maxAttempts){
+        await driveSleep(Math.min(8000,500*Math.pow(2,attempt-1))+Math.random()*400);
+        continue;
+      }
+      throw err;
+    }
+    if(timer)clearTimeout(timer);
+    if(stats) stats.bytesDown+=new TextEncoder().encode(text).length;
+    let data={};
+    try{ data=text?JSON.parse(text):{}; }catch(e){}
+    if(res.ok) return data;
+    const detail=data.error&&data.error.message?data.error.message:("HTTP "+res.status);
+    const err=new Error("Drive: "+detail);
+    err.status=res.status;
+    if(res.status===401&&!refreshed){
+      refreshed=true;
+      // So o primeiro 401 limpa/renova; os outros esperam pelo mesmo
+      // pedido unico em driveAccessToken.
+      if(ctx.driveToken===token){ ctx.driveToken=null; ctx.driveTokenExpiry=0; }
+      await driveAccessToken(false,{refresh:true});
+      continue;
+    }
+    if(res.status===404){
+      // ID em cache stale: purgar qualquer cache que aponte para IDs
+      // presentes no URL para a proxima resolucao pesquisar de novo.
+      let decoded=url; try{ decoded=decodeURIComponent(url); }catch(e){}
+      const ids=new Set([...Object.values(ctx.driveConfig.folderIds||{}),
+        ...Object.values(ctx.driveConfig.fileIds||{}),ctx.driveConfig.databaseFileId]);
+      ids.forEach(id=>{ if(id&&decoded.includes(id)) purgeCachedDriveId(id); });
+    }
+    const retryableStatus=res.status===429||res.status>=500;
+    const retryable=retryableStatus&&(method!=="POST"||res.status===429);
+    if(retryable&&attempt<maxAttempts){
+      const retryAfter=Number(res.headers&&res.headers.get&&res.headers.get("retry-after"));
+      const wait=Number.isFinite(retryAfter)&&retryAfter>0
+        ? Math.min(30000,retryAfter*1000)
+        : Math.min(8000,500*Math.pow(2,attempt-1))+Math.random()*400;
+      await driveSleep(wait);
+      continue;
+    }
+    throw err;
+  }
 }
 async function findDriveChild(name,parentId,mimeType){
-  const q = "name = '"+name.replace(/'/g,"\\'")+"' and '"+parentId+"' in parents and trashed = false"+
-    (mimeType ? " and mimeType = '"+mimeType+"'" : "");
+  const q = "name = '"+driveQueryEscape(name)+"' and '"+driveQueryEscape(parentId)+"' in parents and trashed = false"+
+    (mimeType ? " and mimeType = '"+driveQueryEscape(mimeType)+"'" : "");
   const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,mimeType,webViewLink,modifiedTime,appProperties)&pageSize=10");
-  return found.files && found.files[0];
+  const files=(found.files||[]).slice()
+    .sort((a,b)=>String(b.modifiedTime||"").localeCompare(String(a.modifiedTime||"")));
+  return files[0];
 }
-async function ensureDrivePath(parts){
+async function ensureDrivePath(parts,retried){
   // Dedupe por prefixo: caminhos paralelos que partilham pastas nao criam
   // pastas duplicadas (fragmento gravado numa copia e manifesto noutra).
   ctx._ensureFolderPromises=ctx._ensureFolderPromises||{};
+  ctx.driveConfig.folderIds=ctx.driveConfig.folderIds||{};
   let parentId=ctx.driveConfig.folderId;
   if(!parentId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
   const walked=[];
-  for(const name of parts){
-    walked.push(name);
-    const key=walked.join("/");
-    if(!ctx._ensureFolderPromises[key]){
-      const parentAtStart=parentId;
-      ctx._ensureFolderPromises[key]=(async()=>{
-        let folder=ctx.driveConfig.folderIds[key]?{id:ctx.driveConfig.folderIds[key],name}:null;
-        if(!folder)folder=await findDriveChild(name,parentAtStart,"application/vnd.google-apps.folder");
-        if(!folder){
-          folder=await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink",{
-            method:"POST",headers:{"Content-Type":"application/json"},
-            body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parentAtStart]})
-          });
-        }
-        ctx.driveConfig.folderIds[key]=folder.id;
-        saveDriveConfig();
-        return folder.id;
-      })();
+  try{
+    for(const name of parts){
+      walked.push(name);
+      const key=walked.join("/");
+      if(!ctx._ensureFolderPromises[key]){
+        const parentAtStart=parentId;
+        ctx._ensureFolderPromises[key]=(async()=>{
+          let folder=ctx.driveConfig.folderIds[key]?{id:ctx.driveConfig.folderIds[key],name}:null;
+          if(!folder)folder=await findDriveChild(name,parentAtStart,"application/vnd.google-apps.folder");
+          if(!folder){
+            folder=await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink",{
+              method:"POST",headers:{"Content-Type":"application/json"},
+              body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parentAtStart]})
+            });
+          }
+          ctx.driveConfig.folderIds[key]=folder.id;
+          saveDriveConfig();
+          return folder.id;
+        })();
+      }
+      try{ parentId=await ctx._ensureFolderPromises[key]; }
+      finally{ delete ctx._ensureFolderPromises[key]; }
     }
-    try{ parentId=await ctx._ensureFolderPromises[key]; }
-    finally{ delete ctx._ensureFolderPromises[key]; }
+    return parentId;
+  }catch(e){
+    // Pasta em cache apagada/movida: purgar prefixos deste caminho e
+    // revalidar uma vez desde a raiz em vez de falhar para sempre.
+    if(!retried&&(e.status===404||e.status===403)){
+      Object.keys(ctx.driveConfig.folderIds).forEach(k=>{
+        if(parts.join("/").startsWith(k)) delete ctx.driveConfig.folderIds[k]; });
+      saveDriveConfig();
+      return ensureDrivePath(parts,true);
+    }
+    throw e;
   }
-  return parentId;
 }
 const driveGamePath = g => { classifyGame(g); return [g.season,g.escalao,g.teamName,g.competition,"Jogos",
-  g.date+" - "+(g.jornada||"Jogo")+" - "+g.name.replace(/\s+—\s+J\d+$/,"")]; };
+  g.date+" - "+(g.jornada||"Jogo")+" - "+String(g.name||"").replace(/\s+—\s+J\d+$/,"")]; };
 async function findDriveFiles(names,folderId){
   // Medida 4: metadados em lote, um pedido para central+manifesto+FAP.
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
-  const esc=n=>n.replace(/'/g,"\\'");
-  const q = "("+names.map(n=>"name = '"+esc(n)+"'").join(" or ")+") and '"+folderId+"' in parents and trashed = false";
-  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime,appProperties)&pageSize=20");
+  const q = "("+names.map(n=>"name = '"+driveQueryEscape(n)+"'").join(" or ")+") and '"+driveQueryEscape(folderId)+"' in parents and trashed = false";
+  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime,appProperties)&pageSize=50");
   const byName={};
-  (found.files||[]).forEach(f=>{ if(!byName[f.name])byName[f.name]=f; });
+  // Duplicados com o mesmo nome: fica o mais recente, nunca o primeiro
+  // arbitrario que a Drive devolver.
+  (found.files||[]).slice()
+    .sort((a,b)=>String(b.modifiedTime||"").localeCompare(String(a.modifiedTime||"")))
+    .forEach(f=>{ if(!byName[f.name])byName[f.name]=f; });
   ctx.driveConfig.fileIds=ctx.driveConfig.fileIds||{};
   Object.values(byName).forEach(f=>{ ctx.driveConfig.fileIds[folderId+"/"+f.name]=f.id; });
   return byName;
@@ -323,12 +458,15 @@ async function findDriveFile(name,folderId){
 async function driveFileMetadata(fileId){
   if(!fileId) return null;
   try{ return await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,name,modifiedTime,appProperties,trashed"); }
-  catch(e){ return null; }
+  catch(e){
+    if(e.status===404){ purgeCachedDriveId(fileId); return null; }
+    throw e; // rede/5xx nao e "ficheiro ausente": quem decide tem de saber
+  }
 }
-async function uploadDriveFile(name, content, mimeType, existingFile, folderId, metadataExtra){
+async function uploadDriveFile(name, content, mimeType, existingFile, folderId, metadataExtra,retried){
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
   const existing = existingFile === undefined ? await findDriveFile(name,folderId) : existingFile;
-  const boundary = "muse_andebol_"+Date.now().toString(36);
+  const boundary = "muse_andebol_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
   const metadata = Object.assign(existing ? {name} : {name, parents:[folderId]}, metadataExtra || {});
   const body = "--"+boundary+"\r\nContent-Type: application/json; charset=UTF-8\r\n\r\n"+
     JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"; charset=UTF-8\r\n\r\n"+
@@ -336,11 +474,29 @@ async function uploadDriveFile(name, content, mimeType, existingFile, folderId, 
   const url = existing
     ? "https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(existing.id)+"?uploadType=multipart&fields=id,name,webViewLink"
     : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink";
-  return driveFetch(url, {
-    method: existing ? "PATCH" : "POST",
-    headers: {"Content-Type": "multipart/related; boundary="+boundary},
-    body
-  });
+  try{
+    const saved=await driveFetch(url, {
+      method: existing ? "PATCH" : "POST",
+      headers: {"Content-Type": "multipart/related; boundary="+boundary},
+      body, timeoutMs: 90000
+    });
+    ctx.driveConfig.fileIds=ctx.driveConfig.fileIds||{};
+    if(saved&&saved.id) ctx.driveConfig.fileIds[folderId+"/"+name]=saved.id;
+    return saved;
+  }catch(e){
+    // ID existente stale (apagado/movido) ou pasta stale: purgar caches,
+    // pesquisar de novo pelo nome e repetir uma vez.
+    if(!retried&&(e.status===404||e.status===403)){
+      if(existing) purgeCachedDriveId(existing.id);
+      purgeCachedDriveId(folderId);
+      const found=await findDriveFile(name,folderId).catch(()=>null);
+      if(found&&(!existing||found.id!==existing.id))
+        return uploadDriveFile(name,content,mimeType,found,folderId,metadataExtra,true);
+      if(existing&&!found)
+        return uploadDriveFile(name,content,mimeType,null,folderId,metadataExtra,true);
+    }
+    throw e;
+  }
 }
-export const api = registerModule("09-drive.mjs", { renderDrive, gameInventory, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile });
-export { renderDrive, gameInventory, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile };
+export const api = registerModule("09-drive.mjs", { renderDrive, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile });
+export { renderDrive, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile };

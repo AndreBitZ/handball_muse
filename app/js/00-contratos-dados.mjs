@@ -193,7 +193,7 @@
       pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",localRevision:Number(s.localRevision)||0,storageVersion:Number(s.storageVersion)||0,appVersion:s.appVersion||"",prefsUpdatedAt:s.prefsUpdatedAt||null,uiTab:s.uiTab||null,
       equipas:s.equipas||[],plays:s.plays||[],
       fastModeDefault:!!s.fastModeDefault,goalZoneEnabled:!!s.goalZoneEnabled,dashboardTiles:s.dashboardTiles||[],posicoesZerozero:s.posicoesZerozero||null,
-      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled!==false,
+      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,
       updatedAt:new Date().toISOString()};
     return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta,fap:s.fap||null};
   }

@@ -159,6 +159,10 @@ export function chooseFap(local,remote){
   });
   return out;
 }
+export function fapIsComplete(fap){ return !fap||!!fap.escaloes; }
+export function fapIsRefPlaceholder(fap){
+  return !!(fap&&fap.ref&&!fap.escaloes);
+}
 // Atleta: campos do mais recente, lacunas preenchidas pelo outro,
 // inscricoes unidas (nunca perder inscricao por merge).
 export function mergeAthlete(local,remote){
@@ -170,6 +174,15 @@ export function mergeAthlete(local,remote){
   const key=i=>[i.epoca||"",i.escalao||"",i.equipa||"",i.jornada||"",i.numero||""].join("|");
   const ins=new Map(); [...(older.inscricoes||[]),...(newer.inscricoes||[])].forEach(i=>ins.set(key(i),clone(i)));
   if(ins.size) out.inscricoes=[...ins.values()];
+  // Posicao manual manda sempre: uma copia remota mais recente sem a
+  // edicao manual nao a apaga; entre manuais vence a editada mais tarde.
+  const manual=[local,remote].filter(a=>a&&a.posicaoOrigem==="manual")
+    .sort((x,y)=>String(x.posicaoEditadaEm||"").localeCompare(String(y.posicaoEditadaEm||""))).pop();
+  if(manual){ out.posicao=manual.posicao||""; out.posicaoOrigem="manual";
+    out.posicaoEditadaEm=manual.posicaoEditadaEm||out.posicaoEditadaEm; }
+  // Objectivos por epoca: uniao, o atleta mais recente vence conflitos.
+  if(local.objectivos||remote.objectivos)
+    out.objectivos=Object.assign({},clone(older.objectivos||{}),clone(newer.objectivos||{}));
   return out;
 }
 
@@ -207,6 +220,11 @@ export async function buildFragments(store, revision, opts) {
   const rev = Number(revision);
   if (!Number.isInteger(rev) || rev < 1)
     throw new Error("Fragmentos: revisao invalida (" + revision + "). Nada foi gravado.");
+  // FAP apenas referenciado (lazy por resolver) nunca entra num fragmento
+  // novo: substituia o bloco completo no manifesto. So reutilizar a
+  // entrada remota existente, ou resolver antes de construir.
+  if(fapIsRefPlaceholder(store.fap)&&!((opts&&opts.reuseEntries)&&(opts.reuseEntries.fap)))
+    throw new Error("Fragmentos: FAP por resolver (so referencia). Nada foi gravado; resolve o bloco FAP completo ou reutiliza a entrada remota.");
   const seen = new Set();
   store.games.forEach(g => {
     if (!g || !g.id || !Array.isArray(g.events))
@@ -236,7 +254,7 @@ export async function buildFragments(store, revision, opts) {
           goalZoneEnabled: !!store.goalZoneEnabled,
           playEnabled: !!store.playEnabled,
           plays: clone(store.plays || []),
-          voiceEnabled: store.voiceEnabled !== false,
+          voiceEnabled: store.voiceEnabled === true,
           photosSenior: store.photosSenior !== false,
           photosYouth: !!store.photosYouth,
           dashboardTiles: clone(Array.isArray(store.dashboardTiles)?store.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
@@ -310,13 +328,16 @@ export async function validateManifest(manifest) {
     fail("versao mais nova (" + manifest.version + "). Actualiza a app antes de sincronizar.");
   if (!Number.isInteger(manifest.revision) || manifest.revision < 1) fail("revisao invalida.");
   if (!Array.isArray(manifest.fragments) || !manifest.fragments.length) fail("sem fragmentos.");
-  const keys = new Set(), kinds = {};
+  const keys = new Set(), kinds = {}, paths = new Set();
   manifest.fragments.forEach(e => {
     if (!e || !e.key || !e.kind || !Array.isArray(e.path) || !e.path.length ||
         e.path.some(p => typeof p !== "string" || !p) || !HEX64.test(e.checksum || ""))
       fail("entrada invalida (" + (e && e.key) + ").");
     if (keys.has(e.key)) fail("chave duplicada (" + e.key + ").");
     keys.add(e.key); kinds[e.kind] = (kinds[e.kind] || 0) + 1;
+    const pathKey=e.path.join("/");
+    if (paths.has(pathKey)) fail("caminho duplicado (" + pathKey + ").");
+    paths.add(pathKey);
     if (e.kind === "jogo" && e.key !== "jogo:" + e.key.slice(5)) fail("chave de jogo invalida.");
   });
   REQUIRED_KINDS.forEach(k => {
@@ -401,11 +422,12 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     atletas, fap: clone((byKind.fap || {}).fap || null),
     fastModeDefault: !!prefs.fastModeDefault, goalZoneEnabled: !!prefs.goalZoneEnabled,
     playEnabled: !!prefs.playEnabled, plays: clone(prefs.plays || []),
-    voiceEnabled: prefs.voiceEnabled !== false, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
+    voiceEnabled: prefs.voiceEnabled === true, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,
     dashboardTiles: clone(Array.isArray(prefs.dashboardTiles)?prefs.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
     posicoesZerozero: clone(meta.posicoesZerozero || null),
     treinos, deletedTreinos, deletedAtletas, games, deletedGames,
+    _fapIncomplete: !!reusedEntries.fap,
     _reusedFragmentEntries: reusedEntries
   };
 }
@@ -426,7 +448,7 @@ export function pendingEntries(fragments, revision, error, queuedAt) {
 export const HandballFragments = Object.freeze({
   FRAGMENT_SCHEMA, MANIFEST_SCHEMA, MANIFEST_NAME, FRAGMENT_VERSION,
   canonicalJson, sha256Hex, fragmentChecksum, contentChecksum, mapLimit,
-  centralMirrorDue, backupDue, compactJson, formatSyncTimings,
+  centralMirrorDue, backupDue, compactJson, formatSyncTimings, fapIsComplete, fapIsRefPlaceholder,
   backupRetention, orphanRetentionPlan, fapScore, chooseFap, mergeAthlete, buildFragments, buildManifest,
   validateManifest, diffFragments, assembleFragments, pendingEntries
 });

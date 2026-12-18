@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.26.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.26.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.27.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.27.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.27.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -139,7 +139,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:true,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posicoesZerozero:null};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posicoesZerozero:null};
 }
 ctx.store.appVersion = APP_VERSION;
 if(!Number.isFinite(Number(ctx.store.localRevision)))ctx.store.localRevision=0;
@@ -159,7 +159,7 @@ if(ctx.store.playEnabled===undefined) ctx.store.playEnabled=false;
 if(!Array.isArray(ctx.store.plays)) ctx.store.plays=[];
 if(!Array.isArray(ctx.store.treinos)) ctx.store.treinos=[];
 if(!ctx.store.deletedTreinos||typeof ctx.store.deletedTreinos!=="object") ctx.store.deletedTreinos={};
-if(ctx.store.voiceEnabled===undefined) ctx.store.voiceEnabled=true;
+if(ctx.store.voiceEnabled===undefined) ctx.store.voiceEnabled=false;
 freezeRecoveredClocks(ctx.store);
 ctx.store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; classifyGame(g); });
 // Fase 1 camadas: contratos versionados, migracao aditiva nao destrutiva.
@@ -183,15 +183,28 @@ ctx.idbPromise=null; ctx.idbEntityStatus="por verificar";
 ctx.storageStatus="IndexedDB por verificar"; ctx.quotaStatus=null;
 ctx._persistedSignatures=null; ctx._persistQueue=Promise.resolve();
 ctx._persistPending=null; ctx._deferredDataPromise=null; ctx._deferredLoaded=false;
+// Maquina de estados do arranque: a store preliminar (emergencia/legado/
+// vazia) NUNCA e autoritativa nem persistivel como integral. So depois de
+// adoptStore() do nucleo IndexedDB (ou migracao legada completa/vazio
+// provado) e que save/persist/sync podem tocar na base. FAP/treinos so
+// contam carregados depois de lidos E adoptados em loadDeferredData().
+ctx._coreAdopted=false; ctx._bootPromise=null; ctx._bootError=null;
+ctx._deferredError=null; ctx._deferredScheduled=false;
 function idbOpen(){
-  if(!("indexedDB" in window))return Promise.resolve(null);
+  if(!("indexedDB" in window))
+    return Promise.reject(new Error("IndexedDB indisponivel neste aparelho/browser"));
   if(ctx.idbPromise)return ctx.idbPromise;
-  ctx.idbPromise=new Promise(resolve=>{
+  ctx.idbPromise=new Promise((resolve,reject)=>{
     let settled=false;
-    const finish=v=>{if(settled)return;settled=true;clearTimeout(timer);resolve(v);};
-    const timer=setTimeout(()=>{ctx.idbEntityStatus="IndexedDB demorou/bloqueado; nova tentativa possivel";
-      ctx.idbPromise=null;finish(null);},4000);
-    const req=indexedDB.open("handball_muse",2);
+    const finish=(fn,v)=>{if(settled)return;settled=true;clearTimeout(timer);fn(v);};
+    const timer=setTimeout(()=>{
+      ctx.idbEntityStatus="IndexedDB demorou/bloqueado; nova tentativa possivel";
+      ctx.idbPromise=null;
+      finish(reject,new Error("IndexedDB demorou/bloqueado a abrir; dados nao foram lidos nem apagados"));
+    },4000);
+    let req;
+    try{ req=indexedDB.open("handball_muse",2); }
+    catch(e){ ctx.idbPromise=null; finish(reject,e); return; }
     req.onupgradeneeded=()=>{
       const db=req.result;
       const schema=HandballContracts.IDB_SCHEMA.stores;
@@ -201,35 +214,50 @@ function idbOpen(){
         (def.indexes||[]).forEach(ix=>{ if(!os.indexNames.contains(ix)) os.createIndex(ix,ix,{unique:false}); });
       });
     };
-    req.onsuccess=()=>{if(settled){try{req.result.close();}catch(e){}return;}finish(req.result);};
-    req.onerror=()=>{ctx.idbEntityStatus="indisponivel";ctx.idbPromise=null;finish(null);};
-    req.onblocked=()=>{ctx.idbEntityStatus="bloqueado por outra aba/versao antiga";};
+    req.onsuccess=()=>{if(settled){try{req.result.close();}catch(e){}return;}finish(resolve,req.result);};
+    req.onerror=()=>{ctx.idbEntityStatus="IndexedDB indisponivel";ctx.idbPromise=null;
+      finish(reject,req.error||new Error("IndexedDB indisponivel"));};
+    req.onblocked=()=>{ctx.idbEntityStatus="IndexedDB bloqueado por outra aba/versao antiga";};
   });
+  // Evita unhandled rejection se um chamador abandonar a promessa; quem
+  // fizer await continua a receber o erro.
+  ctx.idbPromise.catch(()=>{});
   return ctx.idbPromise;
 }
 function idbTxDone(tx){return new Promise((resolve,reject)=>{tx.oncomplete=()=>resolve(true);tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);});}
+function idbRead(storeName,makeRequest,label){
+  return idbOpen().then(db=>new Promise((resolve,reject)=>{
+    let done=false;
+    const fin=(fn,v)=>{if(done)return;done=true;clearTimeout(t);fn(v);};
+    const t=setTimeout(()=>{
+      ctx.idbEntityStatus="IndexedDB demorou/bloqueado; nova tentativa possivel";
+      fin(reject,new Error("IndexedDB demorou/bloqueado a ler "+label+
+        "; leitura incompleta nao foi adoptada nem gravada"));
+    },4000);
+    try{
+      const req=makeRequest(db);
+      req.onsuccess=()=>fin(resolve,req.result??null);
+      req.onerror=()=>fin(reject,req.error||new Error("Erro IndexedDB a ler "+label));
+    }catch(e){fin(reject,e);}
+  }));
+}
 function idbGet(storeName,key){
-  return idbOpen().then(db=>{ if(!db)return null;
-    return new Promise(resolve=>{let done=false;const fin=v=>{if(!done){done=true;clearTimeout(t);resolve(v);}};
-      const t=setTimeout(()=>fin(null),4000);
-      try{const req=db.transaction(storeName).objectStore(storeName).get(key);
-      req.onsuccess=()=>fin(req.result||null); req.onerror=()=>fin(null);}catch(e){fin(null);} }); });
+  return idbRead(storeName,db=>db.transaction(storeName).objectStore(storeName).get(key),
+    storeName+"/"+key);
 }
 function idbGetAll(storeName){
-  return idbOpen().then(db=>{ if(!db)return [];
-    return new Promise(resolve=>{let done=false;const fin=v=>{if(!done){done=true;clearTimeout(t);resolve(v);}};
-      const t=setTimeout(()=>fin([]),4000);
-      try{const req=db.transaction(storeName).objectStore(storeName).getAll();
-      req.onsuccess=()=>fin(req.result||[]); req.onerror=()=>fin([]);}catch(e){fin([]);} }); });
+  return idbRead(storeName,db=>db.transaction(storeName).objectStore(storeName).getAll(),
+    storeName).then(rows=>{
+      if(!Array.isArray(rows))throw new Error("IndexedDB devolveu leitura invalida em "+storeName);
+      return rows;
+    });
 }
 async function idbQueryIndex(storeName,indexName,value){
-  const db=await idbOpen(); if(!db)return [];
-  return new Promise(resolve=>{
-    try{
-      const req=db.transaction(storeName).objectStore(storeName).index(indexName).getAll(value);
-      req.onsuccess=()=>resolve(req.result||[]); req.onerror=()=>resolve([]);
-    }catch(e){resolve([]);}
-  });
+  const rows=await idbRead(storeName,
+    db=>db.transaction(storeName).objectStore(storeName).index(indexName).getAll(value),
+    storeName+"."+indexName);
+  if(!Array.isArray(rows))throw new Error("IndexedDB devolveu leitura invalida em "+storeName);
+  return rows;
 }
 function evictOptionalCaches(){
   ["muse_andebol_agg_cache_v1","muse_andebol_agg_cache_v2","muse_andebol_fragment_cache_v1"]
@@ -239,6 +267,13 @@ function evictOptionalCaches(){
   if(window.caches)caches.delete("fotos-fpa").catch(()=>{});
 }
 function writeEmergency(){
+  // Antes da adopcao do nucleo, a store em memoria pode ser parcial
+  // (so emergencia) ou legada integral: sobrescrever a chave local
+  // destruiria a fonte de recuperacao. Nao tocar.
+  if(!ctx._coreAdopted){
+    ctx.storageStatus="a carregar dados do aparelho; nada gravado sobre a base";
+    return false;
+  }
   try{
     localStorage.setItem("muse_andebol_v2",
       JSON.stringify(HandballLocalStorage.emergencySnapshot(ctx.store,ctx.game)));
@@ -269,7 +304,7 @@ function projectOneGame(g){
   return {game:ent.games[0],events:ent.events};
 }
 async function idbWritePlan(plan){
-  const db=await idbOpen(); if(!db)throw new Error("IndexedDB indisponivel");
+  const db=await idbOpen();
   const names=["games","events","athletes","trainings","meta","kv"];
   const tx=db.transaction(names,"readwrite");
   if(plan.full){
@@ -303,10 +338,36 @@ async function idbWritePlan(plan){
   await idbTxDone(tx);
 }
 function buildPersistPlan(full){
+  if(!ctx._coreAdopted)
+    throw new Error("Base ainda nao adoptada; persistencia recusada para nao gravar base parcial");
   ctx.store.storageVersion=2;
   const sig=HandballLocalStorage.signatures(ctx.store);
-  if(full||!ctx._persistedSignatures){
+  if(!ctx._deferredLoaded){
+    // FAP/treinos ainda nao adoptados: as assinaturas em memoria sao de
+    // uma base parcial. Nunca as reclamar como persistidas nem as usar
+    // para apagar/substituir o que esta em IndexedDB.
+    const prev=ctx._persistedSignatures||{};
+    sig.treinos=prev.treinos||"diferido-por-adoptar";
+    sig.fap=prev.fap||"diferido-por-adoptar";
+  }
+  if(full&&ctx._deferredLoaded){
     return {full:true,entities:HandballContracts.projectEntities(ctx.store),signatures:sig};
+  }
+  // full pedido antes dos diferidos degrada para incremental do nucleo:
+  // jogos/atletas/meta sim, trainings/kv(fap) nunca sao limpos.
+  if(!ctx._persistedSignatures){
+    const plan={full:false,deletedGames:[],signatures:sig,
+      games:(ctx.store.games||[]).map(projectOneGame),
+      athletes:HandballContracts.projectEntities(
+        {games:[],atletas:ctx.store.atletas||{},treinos:[]}).athletes,
+      meta:HandballContracts.projectEntities({games:[],atletas:{},treinos:[],
+        ...HandballLocalStorage.settingsFromStore(ctx.store)}).meta};
+    if(ctx._deferredLoaded){
+      plan.trainings=HandballContracts.projectEntities(
+        {games:[],atletas:{},treinos:ctx.store.treinos||[]}).trainings;
+      plan.fap=ctx.store.fap||null;
+    }
+    return plan;
   }
   const diff=HandballLocalStorage.diffSignatures(ctx._persistedSignatures,sig,ctx.game&&ctx.game.id);
   const plan={full:false,deletedGames:diff.deletedGames,signatures:sig,
@@ -316,12 +377,16 @@ function buildPersistPlan(full){
       ...HandballLocalStorage.settingsFromStore(ctx.store)}).meta;
   if(diff.atletas)plan.athletes=HandballContracts.projectEntities(
     {games:[],atletas:ctx.store.atletas||{},treinos:[]}).athletes;
-  if(diff.treinos)plan.trainings=HandballContracts.projectEntities(
+  if(ctx._deferredLoaded&&diff.treinos)plan.trainings=HandballContracts.projectEntities(
     {games:[],atletas:{},treinos:ctx.store.treinos||[]}).trainings;
-  if(diff.fap)plan.fap=ctx.store.fap||null;
+  if(ctx._deferredLoaded&&diff.fap)plan.fap=ctx.store.fap||null;
   return plan;
 }
 function queuePersist(full){
+  if(!ctx._coreAdopted){
+    ctx.storageStatus="a carregar dados do aparelho; persistencia adiada sem gravar base parcial";
+    return Promise.resolve(false);
+  }
   // Coalesce toques rapidos: se ainda nao comecou, o plano pendente e
   // substituido pelo estado mais recente; nunca perde o ultimo evento.
   if(ctx._persistPending){ctx._persistPending.full=ctx._persistPending.full||!!full;return ctx._persistQueue;}
@@ -343,7 +408,7 @@ function queuePersist(full){
           ctx.storageStatus="quota recuperada apos limpar caches opcionais";}
         catch(e2){ctx.storageStatus="IndexedDB sem espaco; emergencia local guardada";writeEmergency();}
       }else{
-        ctx.storageStatus="IndexedDB indisponivel; emergencia local guardada";writeEmergency();
+        ctx.storageStatus="IndexedDB indisponivel/bloqueado; emergencia local guardada, base integral nao substituida";writeEmergency();
       }
       refreshQuotaStatus();
     }
@@ -377,98 +442,177 @@ function adoptStore(store){
   if(!active){ctx.store.activeGameId=null;if(ctx.store.uiTab==="live")ctx.store.uiTab="inicio";}
   ctx.game=active||ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
   if(active)ctx.store.current=active.id;
-  ctx._persistedSignatures=HandballLocalStorage.signatures(ctx.store);
+  const sig=HandballLocalStorage.signatures(ctx.store);
+  if(!ctx._deferredLoaded){
+    // Nucleo adoptado, FAP/treinos ainda nao: nao reclamar assinaturas
+    // parciais como se fossem o conteudo persistido dos diferidos.
+    sig.treinos="diferido-por-adoptar"; sig.fap="diferido-por-adoptar";
+  }
+  ctx._persistedSignatures=sig;
+  ctx._coreAdopted=true; ctx._bootError=null;
 }
 async function loadDeferredData(){
   if(ctx._deferredLoaded)return true;
-  const _t0=(typeof performance!=="undefined"?performance.now():Date.now());
   if(ctx._deferredDataPromise)return ctx._deferredDataPromise;
+  const _t0=(typeof performance!=="undefined"?performance.now():Date.now());
   ctx._deferredDataPromise=(async()=>{
-    const db=await idbOpen(); if(!db){ctx._deferredLoaded=true;return false;}
+    // Nunca adoptar diferidos sobre a store preliminar: primeiro o
+    // nucleo tem de estar adoptado, senao a adopcao do nucleo apagaria
+    // FAP/treinos ja marcados como carregados.
+    if(!ctx._coreAdopted){
+      const booted=await idbBoot();
+      if(!booted||!ctx._coreAdopted)
+        throw ctx._bootError||new Error("Dados do aparelho ainda nao carregaram; FAP/treinos nao adoptados");
+      if(ctx._deferredLoaded)return true;
+    }
+    await idbOpen();
     const [trainings,fap]=await Promise.all([idbGetAll("trainings"),idbGet("kv","fap")]);
+    if(!Array.isArray(trainings))throw new Error("Treinos IndexedDB invalidos; nao adoptados");
+    // Assinaturas do que esta realmente persistido, antes da fusao com
+    // alteracoes feitas enquanto os diferidos nao tinham chegado.
+    const rawSig=HandballLocalStorage.signatures({games:[],atletas:{},
+      treinos:trainings,fap:fap||null});
+    const deletedTreinos=ctx.store.deletedTreinos||{};
     const treinoById=new Map();
-    [...(trainings||[]),...(ctx.store.treinos||[])].forEach(t=>{if(t&&t.id)treinoById.set(t.id,t);});
+    [...trainings,...(ctx.store.treinos||[])].forEach(t=>{
+      if(!t||!t.id)return;
+      const deletedAt=deletedTreinos[t.id];
+      if(deletedAt&&String(t.updatedAt||"")<=String(deletedAt))return;
+      treinoById.set(t.id,t);
+    });
     ctx.store.treinos=[...treinoById.values()];
     const score=f=>{if(!f||!f.escaloes)return -1;let n=0;Object.values(f.escaloes).forEach(e=>{if(e)n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.calendario||[]).length*4+(e.calendario||[]).filter(j=>j&&j.golosCasa==null).length*2+(e.classificacao||[]).length*5;});return n;};
     if(fap&&score(fap)>=score(ctx.store.fap))ctx.store.fap=fap;
     sanitizeDeletedGames(ctx.store);
-    ctx._deferredLoaded=true;
+    // So agora, depois de ler e fundir na store adoptada, esta carregado.
+    ctx._deferredLoaded=true; ctx._deferredError=null;
     ctx.bootTimings=Object.assign({},ctx.bootTimings,{deferredMs:Math.round((typeof performance!=="undefined"?performance.now():Date.now())-_t0)});
-    ctx._persistedSignatures=HandballLocalStorage.signatures(ctx.store);
+    if(!ctx._persistedSignatures)ctx._persistedSignatures=HandballLocalStorage.signatures(ctx.store);
+    ctx._persistedSignatures.treinos=rawSig.treinos;
+    ctx._persistedSignatures.fap=rawSig.fap;
+    // Alteracoes pre-diferidos (ex.: sync/remoto) nao ficam mascaradas
+    // pelas assinaturas: persistir a fusao se difere do que estava gravado.
+    const mergedSig=HandballLocalStorage.signatures(ctx.store);
+    if(mergedSig.treinos!==rawSig.treinos||mergedSig.fap!==rawSig.fap)queuePersist(false);
     return true;
-  })().catch(()=>{ctx._deferredLoaded=true;return false;});
+  })().catch(e=>{
+    // Erro explicito e retry possivel: nunca marcar carregado, nunca
+    // tratar timeout como FAP/treinos vazios.
+    ctx._deferredLoaded=false; ctx._deferredError=e;
+    ctx.storageStatus="IndexedDB demorou/bloqueado a carregar FAP/treinos; base parcial nao adoptada nem gravada como integral";
+    if(!/bloqueado|demorou|indisponivel/i.test(ctx.idbEntityStatus||""))
+      ctx.idbEntityStatus="IndexedDB bloqueado/indisponivel nos diferidos";
+    return false;
+  }).finally(()=>{ctx._deferredDataPromise=null;});
   return ctx._deferredDataPromise;
 }
-async function idbBoot(){
-  const db=await idbOpen();
+async function idbBootOnce(){
   refreshQuotaStatus();
-  if(!db){
-    ctx.storageStatus="sem IndexedDB; emergencia local";
-    ctx._deferredLoaded=true;
-    return false;
-  }
-  try{
-    const meta=await idbGet("meta","meta");
-    const emergency=ctx._emergencyLocal;
-    const source=HandballLocalStorage.chooseBootSource({
-      hasEntities:!!meta,storageVersion:Number(meta&&meta.storageVersion)||0,
-      idbRevision:Number(meta&&meta.localRevision)||0,
-      emergencyRevision:Number(emergency&&emergency.localRevision)||0,
-      hasLegacy:!!ctx._legacyLocalStore||!!(await idbGet("kv","store")),
-      hasEmergency:!!emergency});
-    if(source==="entidades"||source==="entidades+emergencia"){
-      const ent=await idbReadEntities(false);
-      const store=HandballContracts.reconstructStore(ent,{});
-      if(source==="entidades+emergencia"&&emergency&&emergency.activeGame){
-        const i=store.games.findIndex(g=>g.id===emergency.activeGame.id);
-        if(i>=0)store.games[i]=emergency.activeGame;else store.games.push(emergency.activeGame);
-        Object.assign(store,emergency.settings||{});
-        store.localRevision=emergency.localRevision;
-      }
-      adoptStore(store);
-      ctx.storageStatus="IndexedDB entidades (fonte principal)";
-      // v8.26.0: FAP/treinos NAO bloqueiam o primeiro ecra. O Hoje usa
-      // cache compacta do fim de semana; o bloco FAP completo (calendario,
-      // planteis e fotos de todas as equipas) entra em idle depois da
-      // primeira pintura e redesenha uma vez. Sync/relatorios continuam a
-      // chamar loadDeferredData antes de usar a base completa.
-      ctx._deferredScheduled=true;
-      if(source==="entidades+emergencia")queuePersist(false);
-      return true;
+  await idbOpen();
+  const meta=await idbGet("meta","meta");
+  const emergency=ctx._emergencyLocal;
+  const legacyKvRaw=ctx._legacyLocalStore?null:await idbGet("kv","store");
+  const source=HandballLocalStorage.chooseBootSource({
+    hasEntities:!!meta,storageVersion:Number(meta&&meta.storageVersion)||0,
+    idbRevision:Number(meta&&meta.localRevision)||0,
+    emergencyRevision:Number(emergency&&emergency.localRevision)||0,
+    hasLegacy:!!ctx._legacyLocalStore||!!legacyKvRaw,
+    hasEmergency:!!emergency});
+  if(source==="entidades"||source==="entidades+emergencia"){
+    const ent=await idbReadEntities(false);
+    if(!ent.meta)throw new Error("Meta IndexedDB desapareceu durante a leitura; base nao adoptada");
+    const expectedEvents=(ent.games||[]).reduce((n,g)=>n+(Number(g&&g.eventCount)||0),0);
+    const knownGames=new Set((ent.games||[]).map(g=>g&&g.id));
+    if(ent.events.length!==expectedEvents||ent.events.some(e=>!knownGames.has(e&&e.gameId)))
+      throw new Error("Leitura IndexedDB incompleta (jogos/eventos nao batem); base parcial nao adoptada nem gravada");
+    const store=HandballContracts.reconstructStore(ent,{});
+    if(source==="entidades+emergencia"&&emergency&&emergency.activeGame){
+      const i=store.games.findIndex(g=>g.id===emergency.activeGame.id);
+      if(i>=0)store.games[i]=emergency.activeGame;else store.games.push(emergency.activeGame);
+      Object.assign(store,emergency.settings||{});
+      store.localRevision=emergency.localRevision;
     }
-    // Migracao segura: fonte legada completa -> entidades -> verificar
-    // contagens -> so depois localStorage passa a emergencia pequena.
-    let legacy=ctx._legacyLocalStore;
-    if(!legacy){
-      const raw=await idbGet("kv","store");
-      try{legacy=raw?JSON.parse(raw):null;}catch(e){}
-    }
-    if(legacy&&Array.isArray(legacy.games)){
-      adoptStore(legacy);
-      ctx._persistedSignatures=null;
-      await queuePersist(true);
-      const check=await idbReadEntities(true);
-      const expectedEvents=ctx.store.games.reduce((n,g)=>n+(g.events||[]).length,0);
-      if(check.games.length!==ctx.store.games.length||check.events.length!==expectedEvents)
-        throw new Error("verificacao de migracao IndexedDB falhou");
-      ctx._deferredLoaded=true;
-      writeEmergency();
-      ctx.storageStatus="migrado para IndexedDB entidades; rollback antigo intacto";
-      return true;
-    }
-    ctx._deferredLoaded=true;
-    ctx._persistedSignatures=HandballLocalStorage.signatures(ctx.store);
-    queuePersist(true);
-    writeEmergency();
+    ctx._deferredLoaded=false;
+    adoptStore(store);
+    ctx.storageStatus="IndexedDB entidades (fonte principal); FAP/treinos a carregar";
+    // FAP/treinos NAO bloqueiam o primeiro ecra depois do nucleo. O Hoje
+    // usa cache compacta do fim de semana; o bloco completo entra em idle
+    // e redesenha preservando formulario/pesquisa/filtros.
+    ctx._deferredScheduled=true;
+    if(source==="entidades+emergencia")queuePersist(false);
     return true;
-  }catch(e){
-    ctx.storageStatus="erro IndexedDB; dados locais preservados";
-    ctx._deferredLoaded=true;
-    return false;
   }
+  // Migracao segura: fonte legada completa -> entidades -> verificar
+  // contagens -> so depois localStorage passa a emergencia pequena.
+  let legacy=ctx._legacyLocalStore;
+  if(!legacy&&legacyKvRaw){
+    try{legacy=typeof legacyKvRaw==="string"?JSON.parse(legacyKvRaw):legacyKvRaw;}
+    catch(e){throw new Error("Base legada IndexedDB ilegivel; nada foi substituido nem apagado");}
+  }
+  if(legacy&&Array.isArray(legacy.games)){
+    // A fonte legada e integral: FAP/treinos ja estao nesta store.
+    ctx._deferredLoaded=true; ctx._deferredError=null;
+    adoptStore(legacy);
+    ctx._persistedSignatures=null;
+    await queuePersist(true);
+    const check=await idbReadEntities(true);
+    const expectedEvents=ctx.store.games.reduce((n,g)=>n+(g.events||[]).length,0);
+    if(check.games.length!==ctx.store.games.length||check.events.length!==expectedEvents||
+       check.athletes.length!==Object.keys(ctx.store.atletas||{}).length||
+       check.trainings.length!==(ctx.store.treinos||[]).length||
+       (!!ctx.store.fap)!==(!!check.fap))
+      throw new Error("verificacao de migracao IndexedDB falhou; rollback antigo intacto");
+    writeEmergency();
+    ctx.storageStatus="migrado para IndexedDB entidades; rollback antigo intacto";
+    return true;
+  }
+  if(legacy)throw new Error("Base legada sem jogos validos; nada foi substituido nem apagado");
+  if(source==="emergencia"&&emergency){
+    // So emergencia e sem entidades/legado: nao inventar uma base vazia
+    // integral por cima. Erro explicito; a emergencia fica intacta para
+    // recuperacao/sync decidido pelo utilizador.
+    throw new Error("So existe copia de emergencia neste aparelho; base integral nao encontrada no IndexedDB. Nada foi apagado nem substituido");
+  }
+  // Vazio so depois de provar que nao ha entidades orfas sem meta: um
+  // timeout ja rejeita acima, nunca chega aqui como "vazio".
+  const [games,events,athletes,trainings,fap]=await Promise.all([
+    idbGetAll("games"),idbGetAll("events"),idbGetAll("athletes"),
+    idbGetAll("trainings"),idbGet("kv","fap")]);
+  if(games.length||events.length||athletes.length||trainings.length||fap)
+    throw new Error("IndexedDB tem entidades sem meta; base nao tratada como vazia nem substituida");
+  ctx._deferredLoaded=true; ctx._deferredError=null;
+  adoptStore(ctx.store);
+  ctx._persistedSignatures=null;
+  await queuePersist(true);
+  writeEmergency();
+  ctx.storageStatus="IndexedDB vazio confirmado; base nova criada";
+  return true;
+}
+function idbBoot(){
+  if(ctx._coreAdopted&&!ctx._bootError)return Promise.resolve(true);
+  if(ctx._bootPromise)return ctx._bootPromise;
+  ctx._bootPromise=idbBootOnce().then(ok=>{
+    ctx._bootError=null; return ok;
+  }).catch(e=>{
+    // Falha explicita, sem adopcao parcial e sem marcar diferidos.
+    ctx._coreAdopted=false; ctx._deferredLoaded=false; ctx._bootError=e;
+    ctx.storageStatus="erro IndexedDB demorou/bloqueado/indisponivel; dados locais preservados, base parcial nao adoptada";
+    if(!/bloqueado|demorou|indisponivel/i.test(ctx.idbEntityStatus||""))
+      ctx.idbEntityStatus="IndexedDB bloqueado/indisponivel";
+    return false;
+  }).finally(()=>{ctx._bootPromise=null;});
+  return ctx._bootPromise;
 }
 async function idbRestoreIfNeeded(){return idbBoot();}
 const save = (opts) => {
+  if(!ctx._coreAdopted){
+    // Arranque lento/falhado: nao gravar emergencia, entidades nem sync
+    // a partir da store preliminar parcial.
+    ctx.storageStatus="a carregar dados do aparelho; gravacao adiada sem tocar na base";
+    const el0=document.getElementById("savedAt");
+    if(el0)el0.textContent="⚠ a carregar dados do aparelho — nada gravado sobre a base";
+    return false;
+  }
   const full=!!(opts&&opts.full)||ctx.applyingRemote;
   if(!ctx.applyingRemote){
     if(ctx.game)ctx.game.updatedAt=new Date().toISOString();
@@ -484,6 +628,7 @@ const save = (opts) => {
     (ctx.quotaStatus&&(ctx.quotaStatus.level==="aviso"||ctx.quotaStatus.level==="critico")
       ?" · ⚠ armazenamento quase cheio":"");
   if(!ctx.applyingRemote&&typeof ctx.scheduleDriveSync==="function")scheduleDriveSync();
+  return true;
 };
 
 // Cascas vazias: jogos guardados sem nenhum evento (preparações antigas).
@@ -533,7 +678,9 @@ function deleteAthleteWithTombstone(cipa){
   const key=String(cipa||""); if(!key)return false;
   if(!ctx.store.deletedAtletas)ctx.store.deletedAtletas={};
   ctx.store.deletedAtletas[key]=new Date().toISOString();
+  const fotoApagar=ctx.store.atletas&&ctx.store.atletas[key]&&ctx.store.atletas[key].fotoUrl;
   scrubAthleteIdentity(ctx.store,key);
+  if(fotoApagar)clearPhotoCacheUrls([fotoApagar]).catch(()=>{});
   ctx.store.pendingDriveSync=true; save(); return true;
 }
 export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone });

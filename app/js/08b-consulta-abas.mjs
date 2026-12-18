@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.26.0";
-import { escHtml, fapEscalaoKey, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.26.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.26.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.27.0";
+import { escHtml, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.27.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.27.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -12,8 +12,8 @@ const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const deleteEmptyGame = (...args) => callModule("deleteEmptyGame", ...args);
 const deleteGameWithTombstone = (...args) => callModule("deleteGameWithTombstone", ...args);
 const emptyUnfinishedGames = (...args) => callModule("emptyUnfinishedGames", ...args);
-const fapEscalaoHtml = (...args) => callModule("fapEscalaoHtml", ...args);
-const fapHistoricoHtml = (...args) => callModule("fapHistoricoHtml", ...args);
+const fapEscalaoHtml = (...args) => tryCallModule("fapEscalaoHtml", "", ...args);
+const fapHistoricoHtml = (...args) => tryCallModule("fapHistoricoHtml", "", ...args);
 const fecharPerfil = (...args) => callModule("fecharPerfil", ...args);
 const filterHtml = (...args) => callModule("filterHtml", ...args);
 const filterValues = (...args) => callModule("filterValues", ...args);
@@ -28,15 +28,56 @@ const render = (...args) => callModule("render", ...args);
 const renderCreateTab = (...args) => callModule("renderCreateTab", ...args);
 const renderReportsTab = (...args) => callModule("renderReportsTab", ...args);
 const renderSettingsTab = (...args) => callModule("renderSettingsTab", ...args);
-const renderTrainingSessions = (...args) => callModule("renderTrainingSessions", ...args);
+const renderTrainingSessions = (...args) => tryCallModule("renderTrainingSessions", undefined, ...args);
 const save = (...args) => callModule("save", ...args);
 const scoreOf = (...args) => callModule("scoreOf", ...args);
 const setWakeLock = (...args) => callModule("setWakeLock", ...args);
 const treinoVisual = (...args) => callModule("treinoVisual", ...args);
 const vsBarHtml = (...args) => callModule("vsBarHtml", ...args);
-const logoEquipaUrl = (...args) => callModule("logoEquipaUrl", ...args);
+// Como no Hoje: logo vive no lazy de relatorios; Jogos usa fallback local
+// no FAP adoptado e iniciais, nunca crasha por lazy ainda nao carregado.
+const logoEquipaUrl = (name, escalao) => {
+  const esc = normalizeEscalao(escalao);
+  const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
+  if (fromLazy) return fromLazy;
+  const key = fapKeyForEscalao(esc);
+  const escFap = key && ctx.store && ctx.store.fap && ctx.store.fap.escaloes
+    ? ctx.store.fap.escaloes[key] : null;
+  const match = escFap ? HandballIdentity.matchTeamIdentity(name, escFap.equipas || []).match : null;
+  if (match && match.logoUrl) return match.logoUrl;
+  const created = (ctx.store && ctx.store.equipas || []).find(t =>
+    normalizeEscalao(t.escalao) === esc && HandballIdentity.sameTeamIdentity(t.name, name) &&
+    (t.logoUrl || t.logo));
+  return created ? (created.logoUrl || created.logo) : null;
+};
+function showLazyError(tab, err, retry) {
+  const panel = $("panel-" + tab) || $("panel-inicio");
+  const msg = "Não foi possível carregar esta parte da app (sem ligação ou cache incompleta). " +
+    "Nada foi apagado e os dados guardados continuam neste aparelho.";
+  const status = document.getElementById("bootStatus");
+  if (status) {
+    status.hidden = false;
+    status.innerHTML = "";
+    const span = document.createElement("span");
+    span.textContent = "⚠ " + msg + " ";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.textContent = "Tentar outra vez";
+    btn.onclick = () => { status.hidden = true; retry(); };
+    status.append(span, btn);
+  }
+  if (panel && !panel.innerHTML.trim()) {
+    panel.hidden = false;
+    panel.innerHTML = `<section class="card"><p class="sectionLead">Erro a carregar</p>
+      <p class="sectionQuestion">${escHtml(msg)}</p>
+      <p class="row"><button class="primary" data-lazy-retry style="flex:1;padding:14px">Tentar outra vez</button></p></section>`;
+    const b = panel.querySelector("[data-lazy-retry]");
+    if (b) b.onclick = () => retry();
+  }
+  if (typeof mostrarMensagem === "function") mostrarMensagem(msg);
+}
 // handball_muse modulo 08b-consulta-abas.js - Jogos, equipas, Mais e bloqueio de abas.
 function renderGamesTab(){
+  const preserved=captureFormState($("panel-jogos"));
   $("panel-jogos").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Jogos</span>
     <h2>Que jogo queres rever?</h2><p>Resultado grande primeiro. Filtra só se precisares.</p>
     <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>!g.teste).length}</b><span>jogos na base</span></div>
@@ -46,7 +87,7 @@ function renderGamesTab(){
     <div id="emptyGamesWarning"></div>
     ${filterHtml("games")}
     <div class="filters"><input id="gamesSearch" type="search" placeholder="Pesquisar por equipa, jornada ou data (ex.: J07, 2026-12)" style="flex:1;font-size:16px;padding:12px"></div>
-    <div id="gamesList"></div><div id="gameDetail"></div></section>`;
+    <div id="gamesSearchNotice"></div><div id="gamesList"></div><div id="gameDetail"></div></section>`;
   const draw=()=>{
     const vazios=emptyUnfinishedGames();
     $("emptyGamesWarning").innerHTML=vazios.length?`<div style="border:2px solid #b45309;border-radius:12px;padding:12px"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar neste aparelho (0 eventos).</b><br>
@@ -54,9 +95,18 @@ function renderGamesTab(){
     ${vazios.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button data-delete-empty-warning="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}</div>`:"";
     document.querySelectorAll("[data-delete-empty-warning]").forEach(btn=>btn.onclick=async ev=>{
       ev.stopPropagation(); if(await deleteEmptyGame(btn.dataset.deleteEmptyWarning))draw();});
-    const q=semAcentos(($("gamesSearch")&&$("gamesSearch").value)||"").toLowerCase();
-    const filtered=filteredGames("games",false).filter(g=>!q ||
-      semAcentos([g.teamName,g.oppName,g.jornada,g.date,g.name,g.competition,g.escalao].join(" ")).toLowerCase().includes(q));
+    const q=semAcentos(($("gamesSearch")&&$("gamesSearch").value)||"").toLowerCase().trim();
+    const matchesQ=g=>!q||semAcentos([g.teamName,g.oppName,g.jornada,g.date,g.name,g.competition,normalizeEscalao(g.escalao),g.season].join(" ")).toLowerCase().includes(q);
+    // Pesquisa atravessa epoca/escalao/campeonato: um jogo fora dos filtros
+    // nunca fica escondido em silencio. O aviso diz que os filtros estao
+    // ignorados enquanto houver texto de pesquisa.
+    const filtered=q
+      ? [...ctx.store.games].filter(matchesQ).sort((a,b)=>String(b.date).localeCompare(String(a.date)))
+      : filteredGames("games",false);
+    const notice=$("gamesSearchNotice");
+    if(notice)notice.innerHTML=q
+      ? `<p class="hint" role="status">Pesquisa em <b>todas as épocas, escalões e campeonatos</b> (${filtered.length} resultado(s)); os filtros acima estão ignorados enquanto pesquisares. Apaga a pesquisa para voltar aos filtros.</p>`
+      : "";
     const games=[...vazios,...filtered.filter(g=>!vazios.some(v=>v.id===g.id))];
     const crest=(name,escalao)=>{const url=safeHttpUrl(logoEquipaUrl(name,escalao));
       const ini=semAcentos(name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
@@ -70,7 +120,7 @@ function renderGamesTab(){
       const estado=g.teste?"TESTE":isEmptyGame(g)?"Vazio por terminar":g.finished?"Terminado":"Por terminar";
       const estadoCls=g.teste?"stateTest":g.finished?"stateDone":"stateOpen";
       return `<article class="gameCard ${g.finished?"gameDone":"gameOpen"}" ${g.finished?`data-action="abrir-jogo" data-id="${escHtml(g.id)}" role="button" tabindex="0" aria-label="Abrir ${escHtml(g.teamName)} ${a}–${b} ${escHtml(g.oppName)}"`:''}>
-        <div class="gameMeta"><span>${escHtml(g.date)}</span>${g.jornada?`<span>${escHtml(g.jornada)}</span>`:""}<span>${escHtml(g.escalao)}</span>
+        <div class="gameMeta"><span>${escHtml(g.date)}</span>${g.jornada?`<span>${escHtml(g.jornada)}</span>`:""}<span>${escHtml(normalizeEscalao(g.escalao))}</span>
         <span class="statePill ${estadoCls}">${estado}</span></div>
         <div class="matchup">
           <div class="matchTeam ${a>b?"winner":""}">${crest(g.teamName,g.escalao)}<b>${escHtml(g.teamName)}</b></div>
@@ -85,7 +135,7 @@ function renderGamesTab(){
         ${isEmptyGame(g)?`<button data-delete-empty-game="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
         ${g.teste&&!isEmptyGame(g)?`<button data-delete-test="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
       </article>`;
-    }).join("")}</div>`:'<p class="emptyState">Sem jogos nestes filtros.</p>';
+    }).join("")}</div>`:q?'<p class="emptyState">Sem jogos para esta pesquisa em todas as épocas/escalões.</p>':'<p class="emptyState">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{ctx.selectedGameId=btn.dataset.openGame;drawDetail();});
     document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
       ctx.game=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame); ctx.store.current=ctx.game.id;
@@ -111,7 +161,7 @@ function renderGamesTab(){
       <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td>
       <td>${t.perdas+t.roubos}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
     const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
-      `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-escalao="${escHtml(g.escalao)}">${fotoHtml(p.cipa,p.name,false,g.escalao)}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.goals}</td><td>${p.shots}</td>
+      `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-escalao="${escHtml(normalizeEscalao(g.escalao))}">${fotoHtml(p.cipa,p.name,false,normalizeEscalao(g.escalao))}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.goals}</td><td>${p.shots}</td>
        <td>${p.xg.toFixed(2)} (n=${p.shots})</td><td>${p.perdas}</td><td>${p.pts.toFixed(1)}</td></tr>`).join("");
     const timeline=g.events.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${
       escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${escHtml(e.jogadora??"")} · <b>${escHtml(e.resultado)}</b>${
@@ -130,9 +180,11 @@ function renderGamesTab(){
   };
   ["gamesSeason","gamesEscalao","gamesCompetition"].forEach(id=>$(id).onchange=draw);
   $("gamesSearch").oninput=draw;
+  if(preserved&&Object.keys(preserved.fields||{}).length)restoreFormState($("panel-jogos"),preserved);
   draw();
 }
 function renderTeamsTab(){
+  const preserved=captureFormState($("panel-equipas"));
   $("panel-equipas").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Equipas</span>
     <h2>Quem está mais forte neste recorte?</h2><p>Plantéis com foto e posição primeiro. Tabela completa recolhida.</p>
     <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>jogos terminados</span></div>
@@ -162,9 +214,9 @@ function renderTeamsTab(){
       if(!exists)byTeam[label].push(item);
     };
     Object.values(ctx.store.atletas||{}).forEach(a=>(a.inscricoes||[]).forEach(i=>{
-      if(i.epoca===f.season&&i.escalao===f.escalao)addRoster(i.equipa,{...i,a});
+      if(i.epoca===f.season&&normalizeEscalao(i.escalao)===normalizeEscalao(f.escalao))addRoster(i.equipa,{...i,a});
     }));
-    const fapKey=fapEscalaoKey(f.escalao);
+    const fapKey=fapKeyForEscalao(f.escalao);
     const fapEsc=fapKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[fapKey]:null;
     (fapEsc&&fapEsc.equipas||[]).forEach(t=>(t.plantel||[]).forEach(pl=>addRoster(t.nome,
       {equipa:t.nome,epoca:f.season,escalao:f.escalao,numero:pl.numero,
@@ -176,12 +228,15 @@ function renderTeamsTab(){
         ${fotoHtml(i.a.cipa,i.a.nomeCurto,false,f.escalao)}<b>${i.numero}</b><span>${escHtml(i.a.nomeCurto)}</span><small>${escHtml(HandballIdentity.positionLabel(i.a,ctx.store.posicoesZerozero,i.a.cipa,f.escalao,{nome:i.a.nomeCurto,numero:i.numero,equipa:team}))}</small></div>`).join("")}
       </div></div>`).join("");
     if(cards)$("teamsAgg").innerHTML+=`<h3>Plantéis</h3><div class="teamCards">${cards}</div>`;
-    $("teamsAgg").innerHTML+=fapEscalaoHtml(f.escalao)||fapHistoricoHtml("",f.escalao);
+    $("teamsAgg").innerHTML+=fapEscalaoHtml(normalizeEscalao(f.escalao))||fapHistoricoHtml("",normalizeEscalao(f.escalao))||
+      (ctx.lazyLoaded&&ctx.lazyLoaded.relatorios?"":'<p class="hint">Dados FAP oficiais carregam com a parte de relatórios; plantéis locais já estão visíveis acima.</p>');
   };
   ["teamsSeason","teamsEscalao","teamsCompetition"].forEach(id=>$(id).onchange=draw);
+  if(preserved&&Object.keys(preserved.fields||{}).length)restoreFormState($("panel-equipas"),preserved);
   draw();
 }
 function renderPlayersTab(){
+  const preserved=captureFormState($("panel-jogadoras"));
   $("panel-jogadoras").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Atletas</span>
     <h2>Quem está a render mais?</h2><p>Comparação primeiro. Tabela completa recolhida.</p>
     <div class="heroStats"><div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas com CIPA</span></div>
@@ -218,6 +273,7 @@ function renderPlayersTab(){
       :'<p class="emptyState">Sem jogos terminados nestes filtros.</p>';
   };
   ["playersSeason","playersEscalao","playersCompetition"].forEach(id=>$(id).onchange=draw);
+  if(preserved&&Object.keys(preserved.fields||{}).length)restoreFormState($("panel-jogadoras"),preserved);
   draw();
   const cmpDraw=()=>{
     const A=agg0.players[$("cmpA")&&$("cmpA").value],B=agg0.players[$("cmpB")&&$("cmpB").value];
@@ -265,7 +321,10 @@ function renderTreinoTab(){
     :'<p class="emptyState">Sem jogos terminados registados. Sincroniza com a Drive ou regista um jogo.</p>'}
     <p class="row"><button id="treinoRelatoriosBtn" style="flex:1;padding:14px">Abrir Relatórios e scouting</button></p>
   </section><div id="trainingSessions"></div>`;
-  const fb=$("treinoFocoBtn"); if(fb)fb.onclick=()=>treinoVisual("");
+  const fb=$("treinoFocoBtn"); if(fb)fb.onclick=async()=>{
+    const pending=ensureLazy(["relatorios","treino"]);
+    try{ if(pending)await pending; treinoVisual(""); }
+    catch(e){ showLazyError("treino",e,()=>fb.onclick()); } };
   $("treinoRelatoriosBtn").onclick=()=>setTab("relatorios");
   if(typeof ctx.renderTrainingSessions==="function")renderTrainingSessions();
 }
@@ -276,7 +335,7 @@ function abrirRelatorios(gameId,teamName,escalao,season){
       if(![...$("reportSeason").options].some(o=>o.value===season)){
         const o=document.createElement("option");o.value=season;o.textContent=season;$("reportSeason").appendChild(o);}
       $("reportSeason").value=season;}
-    if(escalao&&$("reportEscalao")){$("reportEscalao").value=escalao;
+    if(escalao&&$("reportEscalao")){$("reportEscalao").value=normalizeEscalao(escalao);
       $("reportEscalao").dispatchEvent(new Event("change",{bubbles:true}));}
     if(gameId&&$("reportGame")&&[...$("reportGame").options].some(o=>o.value===gameId)){
       $("reportGame").value=gameId;
@@ -286,7 +345,8 @@ function abrirRelatorios(gameId,teamName,escalao,season){
       if(opt)$("reportTeam").value=opt.value;
     } };
   const pending=ensureLazy(["relatorios"]);
-  if(pending)pending.then(apply); else apply();
+  if(pending)pending.then(apply).catch(e=>showLazyError("relatorios",e,
+    ()=>abrirRelatorios(gameId,teamName,escalao,season))); else apply();
 }
 function activeUnfinishedGame(){
   return (ctx.store.games||[]).find(g=>g.id===ctx.store.activeGameId&&!g.finished)||null;
@@ -304,27 +364,79 @@ function normalizeLiveState(){
   return null;
 }
 function isLiveLocked(){return !!activeUnfinishedGame();}
-function setTab(tab){
-  if(tab!=="live"&&tab!=="inicio"&&typeof ctx.loadDeferredData==="function"&&!ctx._deferredLoaded){
-    ctx.loadDeferredData().then(()=>{if(ctx.currentTab===tab)setTab(tab);});
+function panelForTab(tab){
+  return document.getElementById("panel-"+(tab==="live"?"live":tab));
+}
+function redrawPreserving(tab, draw){
+  const panel=panelForTab(tab);
+  const state=panel?captureFormState(panel):null;
+  draw();
+  if(panel&&state){
+    restoreFormState(panel,state);
+    // Reaplicar estado derivado sem apagar o que o utilizador escreveu.
+    if(tab==="inicio")["createSeason","createEscalao","createHome","createAway"].forEach(id=>{
+      const el=document.getElementById(id);
+      if(el&&state.fields[id])el.dispatchEvent(new Event("change",{bubbles:true}));});
+    if(tab==="jogos"){
+      const search=document.getElementById("gamesSearch");
+      if(search&&state.fields.gamesSearch)search.dispatchEvent(new Event("input",{bubbles:true}));
+    }
+    if(tab==="equipas"||tab==="jogadoras"){
+      const prefix=tab==="equipas"?"teams":"players";
+      [prefix+"Season",prefix+"Escalao",prefix+"Competition"].forEach(id=>{
+        const el=document.getElementById(id);
+        if(el&&state.fields[id])el.dispatchEvent(new Event("change",{bubbles:true}));});
+    }
   }
+}
+function setTab(tab){
+  const requestedTab=tab;
   if(isLiveLocked()&&tab!=="live") tab="live";
   if(tab==="live"&&!isLiveLocked()) tab="inicio";
+  const sameTab=ctx.currentTab===tab;
   ctx.currentTab=tab; ctx.store.uiTab=tab;
   renderTabs();
-  // Lazy: relatorios/FAP e treino so carregam quando abertos.
+  // Diferidos: render ja com o nucleo; quando FAP/treinos adoptarem,
+  // redesenhar a mesma aba preservando formulario/pesquisa/filtros.
+  // Falha nao entra em loop nem marca carregado: erro visivel + retry.
+  if(tab!=="live"&&typeof ctx.loadDeferredData==="function"&&!ctx._deferredLoaded&&ctx._coreAdopted){
+    ctx.loadDeferredData().then(ok=>{
+      if(ctx.currentTab!==tab)return;
+      if(ok)setTab(tab);
+      else showLazyError(tab,ctx._deferredError,()=>setTab(tab));
+    }).catch(e=>{ if(ctx.currentTab===tab)showLazyError(tab,e,()=>setTab(tab)); });
+  }
   const lazyNeeds=tab==="equipas"||tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:[];
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
-  if(pending){ pending.then(()=>{ if(ctx.currentTab===tab)setTab(tab); }); return; }
-  if(tab==="inicio")renderCreateTab();
-  if(tab==="relatorios")renderReportsTab();
-  if(tab==="definicoes")renderSettingsTab();
-  if(tab==="jogos")renderGamesTab();
-  if(tab==="equipas")renderTeamsTab();
-  if(tab==="jogadoras")renderPlayersTab();
-  if(tab==="mais")renderMaisTab();
-  if(tab==="treino")renderTreinoTab();
-  window.scrollTo({top:0,behavior:"smooth"});
+  if(pending){
+    pending.then(()=>{ if(ctx.currentTab===tab)setTab(tab); })
+      .catch(e=>{
+        if(ctx.currentTab!==tab)return;
+        // Equipas/Treino tem leitura local util sem o lazy: mostrar essa
+        // parte e o erro/retry, em vez de ecra vazio ou crash.
+        if(tab==="equipas")redrawPreserving(tab,renderTeamsTab);
+        if(tab==="treino")redrawPreserving(tab,renderTreinoTab);
+        showLazyError(tab,e,()=>setTab(requestedTab));
+      });
+    return;
+  }
+  const draw=()=>{
+    if(tab==="inicio")renderCreateTab();
+    if(tab==="relatorios")renderReportsTab();
+    if(tab==="definicoes")renderSettingsTab();
+    if(tab==="jogos")renderGamesTab();
+    if(tab==="equipas")renderTeamsTab();
+    if(tab==="jogadoras")renderPlayersTab();
+    if(tab==="mais")renderMaisTab();
+    if(tab==="treino")renderTreinoTab();
+  };
+  try{
+    if(sameTab)redrawPreserving(tab,draw); else draw();
+  }catch(e){
+    showLazyError(tab,e,()=>setTab(requestedTab));
+    return;
+  }
+  if(!sameTab)window.scrollTo({top:0,behavior:"smooth"});
 }
 function renderTabs(){
   const locked=!!normalizeLiveState();
@@ -384,7 +496,11 @@ function setupTabs(){
     if(ctx.currentTab==="jogos")renderGamesTab();
     if(ctx.currentTab==="equipas")renderTeamsTab();
   };
-  if(pending)pending.then(drawInitial); else drawInitial();
+  if(pending)pending.then(drawInitial).catch(e=>{
+    if(ctx.currentTab==="equipas")renderTeamsTab();
+    if(ctx.currentTab==="treino")renderTreinoTab();
+    showLazyError(ctx.currentTab,e,()=>setTab(ctx.currentTab));
+  }); else drawInitial();
 }
-export const api = registerModule("08b-consulta-abas.mjs", { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs });
-export { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs };
+export const api = registerModule("08b-consulta-abas.mjs", { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving, showLazyError });
+export { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving, showLazyError };

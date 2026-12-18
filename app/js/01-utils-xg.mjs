@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.26.0";
+export const APP_VERSION="v8.27.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -51,9 +51,10 @@ export const COMPETITIONS = {};
 // Feminino; outro escalao devolve null (estado vazio honesto), nunca cai
 // para senior em silencio nem herda pelo nome da equipa.
 export const ESCALOES = ["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"];
-export const fapEscalaoKey = escalao =>
-  escalao==="Sénior Feminino" ? "senior" :
-  escalao==="Sub18 Feminino" ? "sub18" : null;
+export const fapEscalaoKey = escalao => {
+  const k=semAcentos(escalao||"").toLowerCase().replace(/\s+/g,"");
+  return k==="seniorfeminino" ? "senior" : k==="sub18feminino" ? "sub18" : null;
+};
 export const slugId = txt => semAcentos(txt||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 
 // Posses ligadas vivem no modulo encapsulado 12-etapa4-posses.mjs.
@@ -79,6 +80,96 @@ export const sanitizeVideoUrl = raw => {
   return url && !isDriveVideoUrl(url) ? url : "";
 };
 export const isYouthEscalao = escalao => /sub\s*(16|18)|juvenil|junior/i.test(String(escalao||""));
+// Imagens (fotos/logos) so da FPA por https: um fotoUrl/logoUrl vindo de
+// backup/Drive adulterado nao pode apontar para dominio arbitrario (nem
+// servir de beacon de tracking). Espelha o img-src apertado pedido ao CSP.
+export const safeImageUrl = raw => {
+  const url=safeHttpUrl(raw); if(!url) return "";
+  const u=new URL(url), host=u.hostname.toLowerCase();
+  return u.protocol==="https:" && (host==="fpa.pt"||host.endsWith(".fpa.pt")) ? url : "";
+};
+// Epoca da coleccao FAP recolhida: o bloco nao traz epoca no escalao, por
+// isso infere-se da data de recolha/jogos. Sem isto, a coleccao corrente
+// era apresentada como se fosse de uma epoca antiga pedida no relatorio.
+export const fapCollectionSeason = (fap,esc) => {
+  const explicit=(esc&&(esc.epoca||esc.season))||(fap&&(fap.epoca||fap.season));
+  if(explicit) return String(explicit);
+  const parseDate=v=>{ const s=String(v||"").trim(); if(!s) return "";
+    let m=s.match(/^(\d{4})-(\d{2})-(\d{2})/); if(m) return m[1]+"-"+m[2]+"-"+m[3];
+    m=s.match(/^(\d{1,2})[/-](\d{1,2})[/-](\d{4})/);
+    return m?m[3]+"-"+String(m[2]).padStart(2,"0")+"-"+String(m[1]).padStart(2,"0"):""; };
+  const dates=[fap&&fap.actualizadoEm,fap&&fap.actualizado,fap&&fap.dataRecolha,
+    esc&&esc.actualizado,
+    ...(((esc&&esc.jogos)||[]).map(j=>j&&j.data)),
+    ...(((esc&&esc.calendario)||[]).map(j=>j&&j.data))]
+    .map(parseDate).filter(Boolean).sort();
+  return dates.length?seasonOf(dates[dates.length-1]):"";
+};
+// Cache de fotos FPA (Cache Storage "fotos-fpa", servida pelo service
+// worker): limite de entradas + expiracao por idade (cabecalho Date da
+// resposta guardada), limpeza por URL ao apagar atleta/desligar jovens.
+// Tudo best-effort e assincrono: nunca bloqueia render nem lanca.
+export const PHOTO_CACHE_NAME="fotos-fpa";
+export const PHOTO_CACHE_MAX_ENTRIES=150;
+export const PHOTO_CACHE_MAX_AGE_DAYS=30;
+const photoCacheCleared=new Set();
+let photoPrunePromise=null;
+export async function clearPhotoCacheUrls(urls){
+  try{
+    if(typeof caches==="undefined") return 0;
+    const list=[...new Set((urls||[]).map(u=>safeImageUrl(u)).filter(Boolean))];
+    if(!list.length) return 0;
+    const cache=await caches.open(PHOTO_CACHE_NAME);
+    let removed=0;
+    for(const url of list) if(await cache.delete(url)) removed++;
+    return removed;
+  }catch(e){ return 0; }
+}
+export async function clearPhotoCacheAll(){
+  try{ if(typeof caches==="undefined") return false;
+    return await caches.delete(PHOTO_CACHE_NAME); }catch(e){ return false; }
+}
+export function schedulePhotoCacheClear(url){
+  const clean=safeImageUrl(url);
+  if(!clean||photoCacheCleared.has(clean)) return;
+  photoCacheCleared.add(clean);
+  clearPhotoCacheUrls([clean]).catch(()=>{});
+}
+export function prunePhotoCache(force){
+  if(typeof caches==="undefined"||typeof localStorage==="undefined") return Promise.resolve(0);
+  if(photoPrunePromise) return photoPrunePromise;
+  const KEY="muse_andebol_fotos_cache_prune_v1";
+  try{
+    const last=Number(localStorage.getItem(KEY)||0);
+    if(!force && Date.now()-last<86400000) return Promise.resolve(0);
+    localStorage.setItem(KEY,String(Date.now()));
+  }catch(e){}
+  photoPrunePromise=(async()=>{
+    try{
+      const cache=await caches.open(PHOTO_CACHE_NAME);
+      const keys=await cache.keys();
+      const cutoff=Date.now()-PHOTO_CACHE_MAX_AGE_DAYS*86400000;
+      const dated=[];
+      let removed=0;
+      for(const req of keys){
+        let at=0;
+        try{ const hit=await cache.match(req);
+          at=hit?Date.parse(hit.headers.get("date")||"")||0:0; }catch(e){}
+        dated.push({req,at});
+        if(at&&at<cutoff){ if(await cache.delete(req)) removed++; }
+      }
+      const alive=dated.filter(d=>!(d.at&&d.at<cutoff))
+        .sort((a,b)=>(a.at||0)-(b.at||0));
+      while(alive.length>PHOTO_CACHE_MAX_ENTRIES){
+        const old=alive.shift();
+        if(await cache.delete(old.req)) removed++;
+      }
+      return removed;
+    }catch(e){ return 0; }
+    finally{ photoPrunePromise=null; }
+  })();
+  return photoPrunePromise;
+}
 
 export function xgOf(ev){
   if(!SHOT_RESULTS.includes(ev.resultado)) return null;

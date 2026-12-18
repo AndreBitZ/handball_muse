@@ -171,9 +171,14 @@ def parse_boletim_html(html, expect_comp):
         panes[key] = rows
     return comp_ok, panes
 
+def season_of(date):
+    y,m=int(str(date)[:4]),int(str(date)[5:7]); start=y if m>=7 else y-1
+    return f"{start}-{str(start+1)[2:]}"
+
 def collect(escaloes, cutoff, fetch_json=getjson, fetch_html=get, sleep=time.sleep, log=print,
             anteriores=None, recolher_fotos_flag=True, fetch_foto_html=None):
-    out = {'fonte': 'FPA portal oficial (portal.fpa.pt / ws.fpa.pt)', 'actualizado': cutoff,
+    epoca = season_of(cutoff) if 'season_of' in globals() else ''
+    out = {'epoca': epoca, 'fonte': 'FPA portal oficial (portal.fpa.pt / ws.fpa.pt)', 'actualizado': cutoff,
            'actualizadoEm': datetime.datetime.now(datetime.timezone.utc).isoformat().replace('+00:00', 'Z'),
            'plantelNota': PLANTEL_NOTA, 'escaloes': {}}
     falhas = []
@@ -250,7 +255,7 @@ def collect(escaloes, cutoff, fetch_json=getjson, fetch_html=get, sleep=time.sle
             falhas.append({'escalao': esc, 'jogo': None, 'erro': f'classificacao formato: {e}'})
             classificacao = []
         out['escaloes'][esc] = {'competicao': cfg['competicao'], 'prova': cfg['prova'], 'fase': cfg['fase'],
-            'zona': cfg['zona'], 'label': cfg.get('label', esc), 'plantelNota': PLANTEL_NOTA,
+            'zona': cfg['zona'], 'epoca': epoca, 'label': cfg.get('label', esc), 'plantelNota': PLANTEL_NOTA,
             'equipas': eq_list, 'jogos': jogos, 'calendario': calendario, 'classificacao': classificacao}
         log(esc, 'equipas', len(eq_list), 'jogos', len(jogos),
             'atletas', sum(len(e['plantel']) for e in eq_list), flush=True)
@@ -339,7 +344,7 @@ def merge_into_base(base, fap):
                   # Timestamp (nao so a data): recolha no mesmo dia tem de
                   # ganhar a escolha FAP local/remoto da app sem regressao.
                   'actualizado': fap.get('actualizadoEm') or fap.get('actualizado'),
-                  'dataRecolha': fap.get('actualizado'),
+                  'dataRecolha': fap.get('actualizado'), 'epoca': fap.get('epoca'),
                   'plantelNota': PLANTEL_NOTA, 'escaloes': escaloes,
                   'fotos': fap.get('fotos'),
                   'validacao': fap.get('validacao'), 'checksum': checksum(escaloes)}

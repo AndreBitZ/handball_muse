@@ -33,13 +33,77 @@ function inlineModules() {
     wrap("08b-consulta-abas.mjs"), wrap("09-drive.mjs"),
     wrap("09b-drive-merge-sync.mjs"), wrap("11-etapa3-treino.mjs"),
     wrap("11b-etapa3-voz.mjs"), wrap("17b-pacote-ui.mjs"), wrap("14c-fase4-ui.mjs"), wrap("15b-fase5-ui.mjs"), wrap("10-main-boot.mjs"),
-    strip(read("main.mjs"))
+    strip(read("main.mjs")),
+    // Harness: simula nucleo ja adoptado (boot real assincrono e provado
+    // por testes estaticos/core); sem isto JSDOM sincrono via skeleton.
+    "ctx._coreAdopted=true;ctx._deferredLoaded=true;if(ctx.setupTabs)ctx.setupTabs();if(ctx.render)ctx.render();"
   ];
   return parts.map(c => "<script>" + c + "</" + "script>").join("\n");
 }
+
+// IndexedDB minimo mas fiel ao contrato usado: open/upgrade, get/getAll,
+// put/delete/clear, index getAll/openCursor e oncomplete assincrono.
+// Sem isto o boot seguro (v8.27) bloqueia correctamente em JSDOM.
+const FAKE_IDB = `<script>
+window.TextEncoder=window.TextEncoder||class{encode(s){return new Uint8Array([...unescape(encodeURIComponent(String(s)))].map(c=>c.charCodeAt(0)));}};
+if(!window.crypto||!window.crypto.subtle){const fakeSubtle={digest:async(_alg,data)=>{const bytes=new Uint8Array(data);const out=new Uint8Array(32);let h1=0x811c9dc5,h2=0x01000193;for(let i=0;i<bytes.length;i++){h1=Math.imul(h1^bytes[i],0x01000193);h2=Math.imul(h2+bytes[i]+i,0x85ebca6b);}for(let i=0;i<32;i++){h1=Math.imul(h1^(h1>>>13),0x5bd1e995);h2=Math.imul(h2^(h2>>>15),0x27d4eb2f);out[i]=(h1^h2>>>(i%24))&255;}return out.buffer;}};try{Object.defineProperty(window,"crypto",{value:{subtle:fakeSubtle,getRandomValues:a=>{for(let i=0;i<a.length;i++)a[i]=Math.floor(Math.random()*256);return a;}}});}catch(e){window.crypto={subtle:fakeSubtle};}}
+window.structuredClone=window.structuredClone||(v=>v===undefined?undefined:JSON.parse(JSON.stringify(v)));
+window.IDBKeyRange={only:v=>({only:v})};
+window.indexedDB={open(name,version){
+  const req={result:null,error:null};
+  setTimeout(()=>{
+    if(!window.__fakeIdb)window.__fakeIdb={stores:{}};
+    const data=window.__fakeIdb;
+    const makeStore=(storeName,tx)=>{
+      const st=data.stores[storeName]||(data.stores[storeName]={keyPath:null,indexes:{},rows:new Map()});
+      const done=(result)=>{const r={result,error:null};setTimeout(()=>{r.onsuccess&&r.onsuccess();tx&&tx._done();},0);return r;};
+      const keyOf=(row,key)=>key!==undefined?key:(st.keyPath?row[st.keyPath]:undefined);
+      return {
+        get indexNames(){return {contains:n=>n in st.indexes};},
+        createIndex(n){st.indexes[n]=true;},
+        get:k=>done(st.rows.has(k)?structuredClone(st.rows.get(k)):undefined),
+        getAll:v=>done([...st.rows.values()].filter(r=>v===undefined||r[Object.keys(st.indexes)[0]]===v).map(r=>structuredClone(r))),
+        put:(row,key)=>{st.rows.set(keyOf(row,key),structuredClone(row));return done(keyOf(row,key));},
+        delete:k=>{st.rows.delete(k);return done(undefined);},
+        clear:()=>{st.rows.clear();return done(undefined);},
+        index:indexName=>({
+          getAll:v=>done([...st.rows.values()].filter(r=>r[indexName]===v).map(r=>structuredClone(r))),
+          openCursor:range=>{
+            const entries=[...st.rows.entries()].filter(([,r])=>!range||r[indexName]===range.only);
+            const r={result:null,error:null};let i=0;
+            const step=()=>setTimeout(()=>{
+              if(i>=entries.length){r.result=null;r.onsuccess&&r.onsuccess();tx&&tx._done();return;}
+              const [k,row]=entries[i];
+              r.result={primaryKey:k,value:structuredClone(row),delete:()=>st.rows.delete(k),continue:()=>{i++;step();}};
+              r.onsuccess&&r.onsuccess();
+            },0);
+            step();return r;
+          }
+        })
+      };
+    };
+    const db={
+      objectStoreNames:{contains:n=>n in data.stores},
+      createObjectStore(n,opts){data.stores[n]={keyPath:opts&&opts.keyPath||null,indexes:{},rows:new Map()};return makeStore(n,null);},
+      transaction(names){
+        let pending=0,finished=false;
+        const tx={error:null,_done(){pending--;if(pending<=0&&!finished){finished=true;setTimeout(()=>tx.oncomplete&&tx.oncomplete(),0);}},
+          objectStore:n=>{pending++;const s=makeStore(n,tx);setTimeout(()=>tx._done(),20);return s;}};
+        return tx;
+      },
+      close(){}
+    };
+    req.result=db;req.transaction=db.transaction([]);
+    if(req.onupgradeneeded)req.onupgradeneeded();
+    setTimeout(()=>req.onsuccess&&req.onsuccess(),0);
+  },0);
+  return req;
+}};
+</script>`;
+
 function appHtml() {
   return fs.readFileSync(APP_DIR + "index.html", "utf8")
-    .replace(/<link rel="stylesheet"[^>]*>/, "")
+    .replace(/<link rel="stylesheet"[^>]*>/, FAKE_IDB)
     .replace(/<script type="module" src="js\/main\.mjs(?:\?v=[^"]*)?"><\/script>/, inlineModules);
 }
 module.exports = { inlineModules, appHtml };

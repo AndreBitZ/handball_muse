@@ -1,41 +1,43 @@
 // handball_muse entrada ES (fase 2 completa): todos os modulos sao ES modules
 // com interfaces explicitas via contexto.mjs. Relatorios/FAP e treino sao
 // lazy: so carregam quando abertos (aba, perfil, pagina de jogo, relatorio).
-import { ctx, ensureLazy } from "./contexto.mjs?v=v8.26.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.26.0";
-import { APP_VERSION } from "./01-utils-xg.mjs?v=v8.26.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.26.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.26.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.26.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.26.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.26.0";
-import { HandballZerozero } from "./18-posicoes-zerozero.mjs?v=v8.26.0";
-import "./02-store-migracao.mjs?v=v8.26.0";
-import "./03-live-core.mjs?v=v8.26.0";
-import "./04-jogos-equipas-perfis.mjs?v=v8.26.0";
-import "./06-live-render.mjs?v=v8.26.0";
-import "./06b-live-leitura.mjs?v=v8.26.0";
-import "./07-export-drive-config.mjs?v=v8.26.0";
-import "./08-tabs-consulta.mjs?v=v8.26.0";
-import "./08b-consulta-abas.mjs?v=v8.26.0";
-import "./09-drive.mjs?v=v8.26.0";
-import "./09b-drive-merge-sync.mjs?v=v8.26.0";
-import "./11b-etapa3-voz.mjs?v=v8.26.0";
-import "./17b-pacote-ui.mjs?v=v8.26.0";
-import "./10-main-boot.mjs?v=v8.26.0";
+import { ctx, ensureLazy, normalizeEscalao } from "./contexto.mjs?v=v8.27.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.27.0";
+import { APP_VERSION } from "./01-utils-xg.mjs?v=v8.27.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.27.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.27.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.27.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.27.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.27.0";
+import { HandballZerozero } from "./18-posicoes-zerozero.mjs?v=v8.27.0";
+import "./02-store-migracao.mjs?v=v8.27.0";
+import "./03-live-core.mjs?v=v8.27.0";
+import "./04-jogos-equipas-perfis.mjs?v=v8.27.0";
+import "./06-live-render.mjs?v=v8.27.0";
+import "./06b-live-leitura.mjs?v=v8.27.0";
+import "./07-export-drive-config.mjs?v=v8.27.0";
+import "./08-tabs-consulta.mjs?v=v8.27.0";
+import "./08b-consulta-abas.mjs?v=v8.27.0";
+import "./09-drive.mjs?v=v8.27.0";
+import "./09b-drive-merge-sync.mjs?v=v8.27.0";
+import "./11b-etapa3-voz.mjs?v=v8.27.0";
+import "./17b-pacote-ui.mjs?v=v8.27.0";
+import "./10-main-boot.mjs?v=v8.27.0";
 
 export const EAGER_MODULES = Object.freeze([
   "contexto.mjs","00-contratos-dados.mjs","01-utils-xg.mjs","01b-campo-oficial.mjs","12-etapa4-posses.mjs",
   "02-store-migracao.mjs","03-live-core.mjs","04-jogos-equipas-perfis.mjs",
   "06-live-render.mjs","06b-live-leitura.mjs","07-export-drive-config.mjs",
-  "08-tabs-consulta.mjs","08b-consulta-abas.mjs","09-drive.mjs",
+  "02b-armazenamento-local.mjs","08-tabs-consulta.mjs","08b-consulta-abas.mjs","09-drive.mjs",
   "09b-drive-merge-sync.mjs","11b-etapa3-voz.mjs","10-main-boot.mjs",
-  "13-fragmentos-drive.mjs","16-etapa8-decisao.mjs","17-pacote-prioritario.mjs","17b-pacote-ui.mjs","18-posicoes-zerozero.mjs"
+  "13-fragmentos-drive.mjs","14-fase4-core.mjs","16-etapa8-decisao.mjs","17-pacote-prioritario.mjs","17b-pacote-ui.mjs","18-posicoes-zerozero.mjs"
 ]);
 export const LAZY_MODULE_FILES = Object.freeze({
   relatorios: "05-relatorios-fap.mjs",
   leitura: "14c-fase4-ui.mjs+15b-fase5-ui.mjs",
-  treino: "11-etapa3-treino.mjs"
+  treino: "11-etapa3-treino.mjs",
+  worker: "14b-fase4-worker.mjs",
+  fase5: "15-fase5-core.mjs"
 });
 ctx.modules["00-contratos-dados.mjs"]=Object.freeze(["HandballContracts"]);
 ctx.modules["01b-campo-oficial.mjs"]=Object.freeze(["HandballCourt"]);
@@ -59,16 +61,44 @@ ctx.APP_VERSION = APP_VERSION;
 
 // Etapa 6: sem handlers inline nem ponte global. HTML gerado usa
 // data-action/data-* escapados; um unico listener delegado despacha.
-const lazyCall=(mods,fn,...args)=>{const p=ensureLazy(mods);return p?p.then(()=>ctx[fn](...args)):ctx[fn](...args);};
+const lazyCall=(mods,fn,...args)=>{
+  const run=()=>{
+    if(typeof ctx[fn]!=="function")throw new Error("Funcao nao carregada: "+fn);
+    return ctx[fn](...args);
+  };
+  const fail=e=>{
+    const msg="Não foi possível abrir esta parte da app (sem ligação ou cache incompleta). Nada foi apagado.";
+    const status=document.getElementById("bootStatus");
+    if(status){
+      status.hidden=false; status.innerHTML="";
+      const span=document.createElement("span"); span.textContent="⚠ "+msg+" ";
+      const btn=document.createElement("button"); btn.type="button";
+      btn.textContent="Tentar outra vez";
+      btn.onclick=()=>{status.hidden=true; lazyCall(mods,fn,...args);};
+      status.append(span,btn);
+    }else if(typeof ctx.mostrarMensagem==="function")ctx.mostrarMensagem(msg);
+  };
+  try{
+    const p=ensureLazy(mods);
+    if(p)return p.then(run).catch(fail);
+    return run();
+  }catch(e){ fail(e); return undefined; }
+};
 document.addEventListener("click",ev=>{
   const el=ev.target.closest&&ev.target.closest("[data-action]"); if(!el)return;
   const d=el.dataset;
   if(d.action==="abrir-jogo")lazyCall(["relatorios","leitura"],"abrirJogo",d.id,d.back||undefined);
   else if(d.action==="perfil-jogadora")lazyCall(["relatorios","treino"],"abrirPerfilJogadora",d.cipa,
-    d.team?{team:d.team,season:d.season||"",escalao:d.escalao||""}:null,d.escalao||undefined);
-  else if(d.action==="perfil-equipa")lazyCall(["relatorios"],"abrirPerfilEquipa",d.team,d.season||"",d.escalao||"");
+    d.team?{team:d.team,season:d.season||"",escalao:normalizeEscalao(d.escalao)}:null,
+    d.escalao?normalizeEscalao(d.escalao):undefined);
+  else if(d.action==="perfil-equipa")lazyCall(["relatorios"],"abrirPerfilEquipa",d.team,d.season||"",normalizeEscalao(d.escalao));
   else if(d.action==="fechar-perfil")ctx.fecharPerfil();
   else if(d.action==="print")window.print();
+});
+document.addEventListener("keydown",ev=>{
+  if(ev.key!=="Enter"&&ev.key!==" ")return;
+  const el=ev.target.closest&&ev.target.closest('[data-action][role="button"]'); if(!el)return;
+  ev.preventDefault(); el.dispatchEvent(new MouseEvent("click",{bubbles:true}));
 });
 document.addEventListener("error",ev=>{
   const el=ev.target;

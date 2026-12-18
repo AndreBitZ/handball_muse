@@ -1,7 +1,7 @@
 // handball_muse modulo 11b-etapa3-voz.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
-import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.26.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.27.0";
+import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.27.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -9,7 +9,13 @@ const finishShot = (...args) => callModule("finishShot", ...args);
 function ensureTrainingStore(){
   if(!Array.isArray(ctx.store.treinos))ctx.store.treinos=[];
   if(!ctx.store.deletedTreinos||typeof ctx.store.deletedTreinos!=="object")ctx.store.deletedTreinos={};
-  if(ctx.store.voiceEnabled===undefined)ctx.store.voiceEnabled=true;
+  // Voz OFF por defeito (extra opcional). Preferencia explicita existente
+  // respeita-se: ligar em Definicoes grava voiceEnabled=true E
+  // prefsUpdatedAt. Um true antigo sem prefsUpdatedAt e o defeito antigo
+  // da app, nao uma escolha distinguivel: passa a desligado uma vez.
+  if(ctx.store.voiceEnabled===undefined)ctx.store.voiceEnabled=false;
+  else if(ctx.store.voiceEnabled===true && !ctx.store.prefsUpdatedAt && !ctx.store.voiceExplicit)
+    ctx.store.voiceEnabled=false;
   return ctx.store.treinos;
 }
 // ---------- Voz opcional, sempre confirmada ----------
@@ -112,13 +118,21 @@ function confirmVoicePreview(){
   const cmd=ctx.voicePending;ctx.voicePending=null;
   ctx.game.team=cmd.equipa;ctx.game.player=cmd.player;ctx.pendingResult=cmd.resultado;
   if($("voicePreview"))$("voicePreview").hidden=true;
-  if(SHOT_RESULTS.includes(cmd.resultado))finishShot(cmd.tipo,cmd.zona);
-  else addEvent(cmd.tipo,cmd.zona);
-  if($("voiceStatus"))$("voiceStatus").textContent="Evento gravado após confirmação: "+voicePreviewText(cmd);
-  return true;
+  const gravou=SHOT_RESULTS.includes(cmd.resultado)?finishShot(cmd.tipo,cmd.zona):addEvent(cmd.tipo,cmd.zona);
+  if($("voiceStatus"))$("voiceStatus").textContent=gravou
+    ? "Evento gravado após confirmação: "+voicePreviewText(cmd)
+    : ctx.pendingShot
+      ? "Falta a zona da baliza (ou Saltar) para gravar: "+voicePreviewText(cmd)
+      : "Evento NÃO gravado (confirmação recusada ou dados em falta): "+voicePreviewText(cmd);
+  return !!gravou;
 }
 function startVoiceRecognition(){
   const status=$("voiceStatus");
+  ensureTrainingStore();
+  if(ctx.store.voiceEnabled!==true){
+    if(status)status.textContent="Voz desligada nas Definições. O registo por toque continua completo.";
+    return false;
+  }
   if(!voiceSupported()){
     if(status)status.textContent="Voz indisponível neste navegador/aparelho (no iOS/Safari pode não existir). Usa o toque ou escreve o comando para interpretar.";
     return false;
@@ -143,7 +157,7 @@ function startVoiceRecognition(){
 function renderVoicePanel(){
   const panel=$("voicePanel");if(!panel)return;
   ensureTrainingStore();
-  panel.style.display=ctx.store.voiceEnabled===false?"none":"";
+  panel.style.display=ctx.store.voiceEnabled===true?"":"none";
   const btn=$("voiceBtn"),status=$("voiceStatus");
   if(btn){
     btn.disabled=!voiceSupported();

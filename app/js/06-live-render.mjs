@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.26.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.27.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.27.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -13,6 +13,7 @@ const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const oppLabel = (...args) => callModule("oppLabel", ...args);
 const save = (...args) => callModule("save", ...args);
 const renderFocusPanel = (...args) => callModule("renderFocusPanel", ...args);
+const wizardValido = (...args) => callModule("wizardValido", ...args);
 // handball_muse modulo 06-live-render.js - Jogadoras, resultados, mapa e sistemas do Ao vivo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function renderPlayers(){
@@ -79,8 +80,11 @@ function renderPlayPicker(){
 }
 const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
 function finishShot(tipo,zona){
-  const wizardShot = ctx.wizard&&ctx.wizard.step===3&&tipo==="7m";
-  const shotExtra = wizardShot?{situacao:"Superioridade"}:null;
+  // Superioridade so no remate final de um wizard valido, da mesma equipa.
+  // Wizard expirado/de outra equipa: remate directo, situacao corrente.
+  const wiz=wizardValido();
+  const wizardShot = !!(wiz&&wiz.step===3&&tipo==="7m"&&ctx.game.team===wiz.team);
+  const shotExtra = wizardShot?{situacao:"Superioridade",wizardToken:wiz.id}:null;
   if(ctx.store.goalZoneEnabled && ["Golo","Defesa"].includes(ctx.pendingResult)){
     ctx.pendingShot={tipo,zona,extra:shotExtra};
     $("goalZonePicker").innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>Zona da baliza (opcional)</b> — onde entrou / foi defendida. Podes saltar.</p>
@@ -89,12 +93,17 @@ function finishShot(tipo,zona){
       <p><button id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
     $("goalZonePicker").scrollIntoView({behavior:"smooth",block:"center"});
     $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>{
-      const pick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,Object.assign({},ps.extra||{},{zonaBaliza:b.dataset.goalZone}));};
+      const pick=()=>{const ps=ctx.pendingShot;if(!ps)return;
+        // So fecha o selector se gravou: cancelar a confirmacao do relogio
+        // parado mantem zona/resultado para repetir sem refazer o fluxo.
+        if(addEvent(ps.tipo,ps.zona,Object.assign({},ps.extra||{},{zonaBaliza:b.dataset.goalZone}))){
+          ctx.pendingShot=null;$("goalZonePicker").innerHTML="";}};
       b.onclick=pick; b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};});
-    $("goalZoneSkip").onclick=()=>{const ps=ctx.pendingShot;ctx.pendingShot=null;$("goalZonePicker").innerHTML="";addEvent(ps.tipo,ps.zona,ps.extra||undefined);};
-    return;
+    $("goalZoneSkip").onclick=()=>{const ps=ctx.pendingShot;if(!ps)return;
+      if(addEvent(ps.tipo,ps.zona,ps.extra||undefined)){ctx.pendingShot=null;$("goalZonePicker").innerHTML="";}};
+    return false;
   }
-  addEvent(tipo,zona,shotExtra||undefined);
+  return addEvent(tipo,zona,shotExtra||undefined);
 }
 function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
@@ -143,8 +152,12 @@ function teamStats(team){
   const seteGolos = shots.filter(e=>e.tipo==="7m"&&e.resultado==="Golo").length;
   const paceSimples = shots.length + evs.filter(e =>
     ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado)).length;
+  // PACE completo: todos os registos validos excepto Time-out/exclusoes/
+  // desqualificacao. Evento anulado na reconciliacao nao conta em nenhum
+  // PACE; evento sem tempo conta no volume (tempo desconhecido, nao zero).
   const paceCompleto = evs.filter(e =>
-    !["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado)).length;
+    !["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado) &&
+    !String(e.resultado||"").includes("anulado")).length;
   return {goals, shots:shots.length, efic:shots.length?Math.round(100*goals/shots.length)+"%":"—",
           xg:+xg.toFixed(2), perdas, roubos, faltas, sete:seteTent+" / "+seteGolos,
           paceSimples, paceCompleto, paragens:paceCompleto-paceSimples};

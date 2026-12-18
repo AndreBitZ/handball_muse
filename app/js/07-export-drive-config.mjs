@@ -1,8 +1,8 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
-import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.26.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.27.0";
+import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.27.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -13,12 +13,25 @@ const save = (...args) => callModule("save", ...args);
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function download(name, content, type){
   const a = document.createElement("a");
-  a.href = URL.createObjectURL(new Blob([content],{type})); a.download = name; a.click(); }
-const gameFileBase = () => "muse_andebol_"+ctx.game.date+"_"+semAcentos(ctx.game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+  const url=URL.createObjectURL(new Blob([content],{type}));
+  a.href = url; a.download = String(name||"ficheiro").replace(/[\\/:*?"<>|]/g,"-");
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),4000); }
+const gameFileBase = () => "muse_andebol_"+String(ctx.game.date||"").replace(/[^0-9-]/g,"")+"_"+semAcentos(ctx.game.name).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+// CSV sem CIPA (identificador oculto nunca sai em exportacao/derivado) e
+// com escape RFC4180 + neutralizacao de formula injection (=,+,-,@,|,%).
+function csvField(value){
+  if(value==null) return "";
+  if(typeof value==="number") return Number.isFinite(value)?String(value):"";
+  let s=String(value);
+  if(/^\s*[=+\-@|%]/.test(s)||/^[\t\r]/.test(s)) s="'"+s;
+  return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
+}
 function csvContent(g){ g=g||ctx.game;
-  const head = "segundos,minuto,parte,equipa,numero,cipa,jogadora,resultado,tipo,zona,zona_baliza,jogada,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,xg\n";
-  const body = g.events.map(e => [e.t,Math.floor(e.t/60),e.parte??"",e.equipa,e.numero??"",e.cipa??"",e.jogadora??"",
-    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",xgOf(e)??""].join(",")).join("\n");
+  const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,zona_baliza,jogada,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,xg\n";
+  const body = (g.events||[]).map(e => [e.t,Number.isFinite(Number(e.t))?Math.floor(Number(e.t)/60):"",e.parte??"",e.equipa,e.numero??"",e.jogadora??"",
+    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",xgOf(e)??""]
+    .map(csvField).join(",")).join("\n");
   return head+body;
 }
 const jsonContent = g => { g=g||ctx.game; return JSON.stringify(Object.assign({},g,{
@@ -54,8 +67,30 @@ if(!ctx.driveConfig.folderIds) ctx.driveConfig.folderIds = {};
 if(!ctx.driveConfig.fileIds) ctx.driveConfig.fileIds = {};
 if(!Array.isArray(ctx.driveConfig.pendingDerivedKeys)) ctx.driveConfig.pendingDerivedKeys = [];
 const driveStatus = msg => { $("driveStatus").textContent = msg; };
+let driveConfigQuotaWarned=false;
+function pruneDriveIdCaches(){
+  // IDs em cache crescem sem limite (pastas/fragmentos por epoca): poda
+  // os mais antigos; um ID podado so custa uma nova pesquisa na Drive.
+  for(const field of ["folderIds","fileIds"]){
+    const cache=ctx.driveConfig[field];
+    if(!cache||typeof cache!=="object") continue;
+    const keys=Object.keys(cache);
+    if(keys.length>300) keys.slice(0,keys.length-300).forEach(k=>delete cache[k]);
+  }
+}
 function saveDriveConfig(){
-  localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(ctx.driveConfig));
+  pruneDriveIdCaches();
+  try{ localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(ctx.driveConfig)); }
+  catch(e){
+    // Quota cheia: libertar caches de IDs e tentar uma vez; avisar uma vez
+    // em vez de falhar a sincronizacao em silencio.
+    ctx.driveConfig.folderIds={}; ctx.driveConfig.fileIds={};
+    try{ localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(ctx.driveConfig)); }
+    catch(e2){
+      if(!driveConfigQuotaWarned){ driveConfigQuotaWarned=true;
+        mostrarMensagem("Armazenamento do browser cheio: a configuração Drive não ficou guardada neste aparelho. Os jogos não foram apagados; liberta espaço e sincroniza outra vez."); }
+    }
+  }
 }
 
 // Etapa 2 + correccao fase 5: video NUNCA fica na Drive. Duas fontes:
@@ -206,7 +241,7 @@ function renderClipList(g){
   const clips=clipEvents(g,f);
   el.innerHTML=`<p class="hint">${clips.length} clip(s)${(g.videoUrl||hasLocalVideo(g))?"":" — guarda o link YouTube ou selecciona o MP4 local para abrir cada clip"}.</p>
     ${hasLocalVideo(g)&&clips.length?'<p class="row"><button id="clipPlaylistPlay" class="primary" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>':""}`+
-    clips.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${escHtml(e.jogadora||"")} · <b>${escHtml(e.resultado)}</b>${e.tipo?" · "+escHtml(e.tipo+(e.zona?" "+e.zona:"")):""}</span><span>${hasLocalVideo(g)?`<button data-local-clip="${videoSecond(g,e,5)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`:videoLinkHtml(g,e,"clip "+fmtClock(videoSecond(g,e,5)))}</span></div>`).join("");
+    clips.map(e=>`<div class="gameRow"><span>${escHtml(e.parte||1)}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${escHtml(e.numero??"")} ${escHtml(e.jogadora||"")} · <b>${escHtml(e.resultado)}</b>${e.tipo?" · "+escHtml(e.tipo+(e.zona?" "+e.zona:"")):""}</span><span>${hasLocalVideo(g)?`<button data-local-clip="${videoSecond(g,e,5)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`:videoLinkHtml(g,e,"clip "+fmtClock(videoSecond(g,e,5)))}</span></div>`).join("");
   const playBtn=$("clipPlaylistPlay");
   if(playBtn)playBtn.onclick=()=>playLocalPlaylist(g,clips,{label:"clips filtrados"});
   el.querySelectorAll("[data-local-clip]").forEach(b=>b.onclick=()=>seekLocalVideo(g,Number(b.dataset.localClip)));
@@ -304,5 +339,5 @@ function mergeSessionGame(incoming){
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame });
-export { download, gameFileBase, csvContent, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame });
+export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
