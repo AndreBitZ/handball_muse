@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.0";
-import { escHtml, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.1";
+import { escHtml, safeHttpUrl, safeImageUrl, fapCollectionSeason, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.1";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.1";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -50,6 +50,29 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
+function showRenderError(tab, err, retry) {
+  const panel = $("panel-" + tab) || $("panel-inicio");
+  const detail = String((err && err.message) || err || "erro desconhecido");
+  const msg = "Erro interno ao desenhar esta parte da app. Nada foi apagado e os dados guardados continuam neste aparelho. Detalhe: " + detail;
+  const status = document.getElementById("bootStatus");
+  if (status) {
+    status.hidden = false; status.innerHTML = "";
+    const span = document.createElement("span"); span.textContent = "⚠ " + msg + " ";
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.textContent = "Tentar outra vez";
+    btn.onclick = () => { status.hidden = true; retry(); };
+    status.append(span, btn);
+  }
+  if (panel && !panel.querySelector("[data-team-identity],.gamesGrid,.screenHero")) {
+    panel.hidden = false;
+    panel.innerHTML = `<section class="card"><p class="sectionLead">Erro a desenhar</p>
+      <p class="sectionQuestion">${escHtml(msg)}</p>
+      <p class="row"><button class="primary" data-lazy-retry style="flex:1;padding:14px">Tentar outra vez</button></p></section>`;
+    const b = panel.querySelector("[data-lazy-retry]");
+    if (b) b.onclick = () => retry();
+  }
+  if (typeof mostrarMensagem === "function") mostrarMensagem(msg);
+}
 function showLazyError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
   const msg = "Não foi possível carregar esta parte da app (sem ligação ou cache incompleta). " +
@@ -461,7 +484,7 @@ function setTab(tab){
       else showLazyError(tab,ctx._deferredError,()=>setTab(tab));
     }).catch(e=>{ if(ctx.currentTab===tab)showLazyError(tab,e,()=>setTab(tab)); });
   }
-  const lazyNeeds=tab==="equipas"||tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:[];
+  const lazyNeeds=tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:[]; // Equipas/Hoje/Jogos: leitura local, sem lazy
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
   if(pending){
     pending.then(()=>{ if(ctx.currentTab===tab)setTab(tab); })
@@ -469,8 +492,8 @@ function setTab(tab){
         if(ctx.currentTab!==tab)return;
         // Equipas/Treino tem leitura local util sem o lazy: mostrar essa
         // parte e o erro/retry, em vez de ecra vazio ou crash.
-        if(tab==="equipas")redrawPreserving(tab,renderTeamsTab);
-        if(tab==="treino")redrawPreserving(tab,renderTreinoTab);
+        try{ if(tab==="treino")redrawPreserving(tab,renderTreinoTab); }
+        catch(renderErr){ showRenderError(tab,renderErr,()=>setTab(requestedTab)); return; }
         showLazyError(tab,e,()=>setTab(requestedTab));
       });
     return;
@@ -488,7 +511,7 @@ function setTab(tab){
   try{
     if(sameTab)redrawPreserving(tab,draw); else draw();
   }catch(e){
-    showLazyError(tab,e,()=>setTab(requestedTab));
+    showRenderError(tab,e,()=>setTab(requestedTab));
     return;
   }
   if(!sameTab)window.scrollTo({top:0,behavior:"smooth"});
@@ -539,7 +562,7 @@ function setupTabs(){
     ctx.store.activeGameId=null;save();setTab("inicio");render();
   };
   renderCreateTab();renderTabs();
-  const lazyNeeds=ctx.currentTab==="equipas"||ctx.currentTab==="relatorios"?["relatorios"]:
+  const lazyNeeds=ctx.currentTab==="relatorios"?["relatorios"]:
     ctx.currentTab==="treino"?["relatorios","treino"]:[];
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
   const drawInitial=()=>{
@@ -552,10 +575,10 @@ function setupTabs(){
     if(ctx.currentTab==="equipas")renderTeamsTab();
   };
   if(pending)pending.then(drawInitial).catch(e=>{
-    if(ctx.currentTab==="equipas")renderTeamsTab();
-    if(ctx.currentTab==="treino")renderTreinoTab();
+    try{ if(ctx.currentTab==="treino")renderTreinoTab(); }
+    catch(renderErr){ showRenderError(ctx.currentTab,renderErr,()=>setTab(ctx.currentTab)); return; }
     showLazyError(ctx.currentTab,e,()=>setTab(ctx.currentTab));
-  }); else drawInitial();
+  }); else { try{drawInitial();}catch(e){showRenderError(ctx.currentTab,e,()=>setTab(ctx.currentTab));} }
 }
-export const api = registerModule("08b-consulta-abas.mjs", { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving, showLazyError });
-export { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving, showLazyError };
+export const api = registerModule("08b-consulta-abas.mjs", { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving, showLazyError, showRenderError });
+export { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving, showLazyError, showRenderError };

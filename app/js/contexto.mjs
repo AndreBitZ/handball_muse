@@ -114,12 +114,25 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.28.0";
-const LAZY_LOADERS = {
-  relatorios: () => import("./05-relatorios-fap.mjs?v=" + ASSET_VERSION),
-  leitura: async () => { await import("./14c-fase4-ui.mjs?v=" + ASSET_VERSION); await import("./15b-fase5-ui.mjs?v=" + ASSET_VERSION); },
-  treino: () => import("./11-etapa3-treino.mjs?v=" + ASSET_VERSION)
+export const ASSET_VERSION = "v8.28.1";
+const LAZY_FILES = {
+  relatorios: ["./05-relatorios-fap.mjs"],
+  leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],
+  treino: ["./11-etapa3-treino.mjs"]
 };
+// Retry automatico: 1a tentativa URL canonica versionada (cache SW exacto);
+// se falhar online (cache incompleta/mista apos actualizacao), 2a tentativa
+// com &retry= unico fura o cache-first do SW e vai a rede (Pages). Offline
+// falha nas duas e o chamador mostra erro visivel com retry manual.
+async function loadLazyFile(file) {
+  try { return await import(file + "?v=" + ASSET_VERSION); }
+  catch (first) {
+    await new Promise(r => setTimeout(r, 400));
+    return import(file + "?v=" + ASSET_VERSION + "&retry=" + Date.now());
+  }
+}
+const LAZY_LOADERS = Object.fromEntries(Object.entries(LAZY_FILES).map(([name, files]) =>
+  [name, async () => { for (const f of files) await loadLazyFile(f); }]));
 export const LAZY_MODULES = Object.freeze(Object.keys(LAZY_LOADERS));
 // Devolve null se ja carregado (render sincrono preservado), senao Promise.
 // Falha (offline/cache incompleta) nunca marca carregado: a promessa em
@@ -150,4 +163,15 @@ export function ensureLazy(names) {
     }
     return ctx.lazyPromises[n];
   }));
+}
+
+// Pre-carregamento em idle (online, sem jogo activo): popula cache SW e
+// modulos lazy antes do toque, sem bloquear primeiro ecra. Falha silenciosa:
+// o toque posterior volta a tentar com retry automatico.
+export function prefetchLazy() {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) return;
+  if (ctx.game && !ctx.game.finished) return;
+  const run = () => { const p = ensureLazy(LAZY_MODULES); if (p) p.catch(() => {}); };
+  if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 5000 });
+  else setTimeout(run, 1500);
 }
