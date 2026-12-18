@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.34.0 JS", d.body.textContent.includes("v8.34.0 (JS)"));
+  check("rodapé v8.35.0 JS", d.body.textContent.includes("v8.35.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -69,6 +69,44 @@ try {
     d.querySelector('[data-roster-team="Adversário"]').textContent.includes("Equipa B") &&
     d.querySelector('[data-roster-team="MinhaEquipa"]').textContent.includes("Equipa A") &&
     !d.getElementById("teamLus") && !d.getElementById("onCourtTeams"));
+  // Foto FPA nos cartoes Ao vivo (senior e Sub18), iniciais sem foto e
+  // preferencia jovens respeitada; numero/nome/posicao continuam no cartao.
+  const liveFotoFap={escaloes:{
+    senior:{label:"Senior Feminino",equipas:[
+      {nome:"Equipa A",plantel:[{numero:11,nomeCurto:"Jogadora Um",fotoUrl:"https://si.fpa.pt/blob/obj_anexo/FOTO_CIPA/casa.jpg"}]},
+      {nome:"Equipa B",plantel:[{numero:10,nomeCurto:"Jogadora Tres",fotoUrl:"https://si.fpa.pt/blob/obj_anexo/FOTO_CIPA/fora.jpg"}]}]},
+    sub18:{label:"Sub18 Feminino",equipas:[
+      {nome:"Equipa A",plantel:[{numero:11,nomeCurto:"Jogadora Um",fotoUrl:"https://si.fpa.pt/blob/obj_anexo/FOTO_CIPA/sub18.jpg"}]},
+      {nome:"Equipa B",plantel:[{numero:10,nomeCurto:"Jogadora Tres",fotoUrl:"https://si.fpa.pt/blob/obj_anexo/FOTO_CIPA/sub18b.jpg"}]}]}}};
+  const liveFotoAntes={fap:w.__ctx.store.fap,escalao:w.__ctx.game.escalao,
+    photosSenior:w.__ctx.store.photosSenior,photosYouth:w.__ctx.store.photosYouth};
+  w.__ctx.store.fap=liveFotoFap; w.__ctx.store.photosSenior=true; w.__ctx.render();
+  const liveFotoCards=[...d.querySelectorAll(".livePlayerCard")];
+  const liveFotoCasa=liveFotoCards.find(x=>x.dataset.liveTeam==="MinhaEquipa"&&x.dataset.n==="11");
+  const liveFotoFora=liveFotoCards.find(x=>x.dataset.liveTeam==="Adversário"&&x.dataset.n==="10");
+  const liveSemFoto=liveFotoCards.find(x=>x.dataset.liveTeam==="MinhaEquipa"&&x.dataset.n==="31");
+  check("Ao vivo foto FPA fixa lazy nos dois planteis com numero nome posicao",
+    !!liveFotoCasa.querySelector(".livePlayerPhoto img.foto")&&
+    !!liveFotoFora.querySelector(".livePlayerPhoto img.foto")&&
+    liveFotoCasa.querySelector("img.foto").getAttribute("loading")==="lazy"&&
+    liveFotoCasa.querySelector("img.foto").getAttribute("decoding")==="async"&&
+    liveFotoCasa.querySelector("img.foto").getAttribute("width")==="52"&&
+    liveFotoCasa.textContent.includes("11")&&liveFotoCasa.textContent.includes("Jogadora Um")&&
+    /posição|GR|Ponta|Lateral|Central|Pivot|Universal/.test(liveFotoCasa.textContent));
+  check("Ao vivo sem foto mostra iniciais no mesmo circulo",
+    !!liveSemFoto.querySelector(".livePlayerPhoto .livePlayerInitials")&&
+    !liveSemFoto.querySelector(".livePlayerPhoto img")&&
+    liveSemFoto.querySelector(".livePlayerInitials").textContent==="JD");
+  w.__ctx.game.escalao="Sub18 Feminino"; w.__ctx.store.photosYouth=false; w.__ctx.render();
+  check("Ao vivo Sub18 sem preferencia jovens fica so iniciais",
+    !d.querySelector("#liveRosters .livePlayerPhoto img")&&
+    d.querySelectorAll("#liveRosters .livePlayerInitials").length===5);
+  w.__ctx.store.photosYouth=true; w.__ctx.render();
+  check("Ao vivo Sub18 com fotos jovens activas mostra foto FPA",
+    d.querySelectorAll("#liveRosters .livePlayerPhoto img.foto").length===2);
+  w.__ctx.store.fap=liveFotoAntes.fap; w.__ctx.game.escalao=liveFotoAntes.escalao;
+  w.__ctx.store.photosSenior=liveFotoAntes.photosSenior;
+  w.__ctx.store.photosYouth=liveFotoAntes.photosYouth; w.__ctx.render();
   check("Ao vivo recolha separada e tres botoes de consulta abaixo dos controlos",
     (()=>{const live=d.getElementById("panel-live");
       const nav=d.getElementById("liveViewNav");
@@ -95,7 +133,7 @@ try {
   check("GR adversaria entra nas sete em campo da sua equipa",
     w.__ctx.game.onCourtByTeam["Adversário"].length===1 &&
     d.querySelector('[data-roster-team="Adversário"]').textContent.includes("1/7 em campo"));
-  click(btn("11")); click(btn("Golo"));
+  click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); click(btn("Golo"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Penetração" && r.dataset.zona === "Centro"));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); click(btn("Defesa"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Ponta" && r.dataset.zona === "Esq"));
@@ -234,7 +272,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.34.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.35.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -422,7 +460,7 @@ try {
   check("selector jogadora focada so com modo activo nas Definicoes", !!d.getElementById("focusPlayerSel"));
   check("jogada opcional aparece no Ao vivo", d.getElementById("playPicker").textContent.includes("Jogada Um"));
   click([...d.querySelectorAll("[data-play]")].find(b=>b.dataset.play==="Jogada Um"));
-  click(btn("11")); click(btn("Golo"));
+  click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); click(btn("Golo"));
   click([...d.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
   check("zona baliza pede toque opcional só remate enquadrado", !!d.querySelector('[data-goal-zone="Alto Esq"]') && !!d.getElementById("goalZoneSkip"));
   check("baliza renderizada oficial 3x2 com postes as riscas",
@@ -658,7 +696,7 @@ try {
   const b5=txt=>[...d5.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(txt));
   const saved5=()=>w5.__ctx.store.games.find(g=>g.id==="etapa1");
   c5(b5("7x6"));
-  c5(b5("11")); c5(b5("Golo"));
+  c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); c5(b5("Golo"));
   c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="BA"));
   c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); c5(b5("Perda Bola"));
   check("7x6 manual persiste em dois eventos seguidos",
@@ -668,9 +706,9 @@ try {
   check("botão Automática devolve situação às exclusões",
     saved5().situacaoManual===false && saved5().situacao==="Igualdade");
   // Wizard: Igualdade, Igualdade, Superioridade.
-  c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); c5(d5.getElementById("seteGuiado")); c5(b5("11")); c5(d5.getElementById("seteGuiado"));
-  c5(b5("10")); c5(d5.getElementById("seteGuiado"));
-  c5(b5("31")); c5(b5("Golo"));
+  c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); c5(d5.getElementById("seteGuiado")); c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); c5(d5.getElementById("seteGuiado"));
+  c5(d5.querySelector('[data-select-team="Adversário"][data-select-player="10"]')); c5(d5.getElementById("seteGuiado"));
+  c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); c5(b5("Golo"));
   c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="7m"));
   const wiz=saved5().events.slice(-3);
   check("wizard 7m gera Igualdade Igualdade Superioridade na ordem",
@@ -759,7 +797,7 @@ try {
   check("etapa4 TESTE relogio pausa mostra Retomar",
     dEtapa4.getElementById("clockBtn").textContent==="Retomar" && !testGame.clockStart);
   cEtapa4(dEtapa4.getElementById("clockBtn"));
-  cEtapa4(bEtapa4("11"));
+  cEtapa4(dEtapa4.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
   check("etapa4 TESTE equipa e jogadora seleccionadas visiveis",
     dEtapa4.querySelector('[data-roster-team="MinhaEquipa"]').classList.contains("teamSel") &&
     dEtapa4.querySelector('[data-live-team="MinhaEquipa"].livePlayerCard.sel').dataset.n==="11" &&
@@ -1045,7 +1083,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.34.0")&&idx.includes("app.css?v=v8.34.0")&&
+      idx.includes("main.mjs?v=v8.35.0")&&idx.includes("app.css?v=v8.35.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1062,23 +1100,23 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.34.0')&&vig.includes('TARGET = "v8.34.0"')&&
+      idx.includes('js/atualizar.js?v=v8.35.0')&&vig.includes('TARGET = "v8.35.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.34.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.34.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.35.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.35.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.34.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.35.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
     check("auditoria v8.27 CSP imagens so FPA e fotos cache limitada",
       idx.includes("img-src 'self' data: blob: https://*.fpa.pt")&&
-      !idx.includes("img-src https:")&&sw.includes("keys.length - 150")&&
+      !idx.includes("img-src https:")&&sw.includes("keys.length - 320")&&
       auditSrc.includes("if(!phY.checked)clearPhotoCacheAll()"));
     check("auditoria v8.27 CSV sem CIPA e formula neutralizada",
       auditSrc.includes("numero,jogadora,resultado")&&!auditSrc.includes("numero,jogadora,cipa")&&auditSrc.includes("csvField")&&auditSrc.includes("formula injection"));

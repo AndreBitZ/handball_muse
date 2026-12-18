@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.34.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.34.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.34.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.34.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.34.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.35.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.35.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.35.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.35.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.35.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -39,7 +39,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.34.0: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.35.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;

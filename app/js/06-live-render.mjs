@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.34.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.34.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.34.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.35.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.35.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.35.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -83,6 +83,37 @@ function renderPlayers(){
         {nome:pl[1],numero:pl[0],equipa:courtLabel(team)});
     return athlete&&athlete.posicao?athlete.posicao:"posição por definir";
   };
+
+  // Foto ao vivo para identificar depressa: atleta conhecida primeiro,
+  // depois plantel FAP do escalao do jogo (CIPA; sem CIPA, equipa+numero+
+  // nome normalizados). Indice construido uma vez por render, nunca por
+  // cartao. fotoHtml aplica dominio FPA e a preferencia senior/Sub18;
+  // sem foto (ou erro de rede) ficam as iniciais no mesmo tamanho fixo.
+  const normFotoKey=v=>semAcentos(String(v||"")).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+  const fapFotoPorCipa=new Map(),fapFotoPorEquipaNumeroNome=new Map();
+  const youthGame=/sub\s*(16|18)|juvenil|junior/i.test(String(ctx.game.escalao||""));
+  Object.entries((ctx.store.fap&&ctx.store.fap.escaloes)||{}).forEach(([key,esc])=>{
+    const label=String((esc&&esc.label)||key||"");
+    const youthEsc=/sub\s*(16|18)|juvenil|junior/i.test(label+" "+key);
+    if(ctx.game.escalao&&youthEsc!==youthGame)return;
+    ((esc&&esc.equipas)||[]).forEach(team=>{
+      ((team&&team.plantel)||[]).forEach(pl=>{
+        if(!pl||!pl.fotoUrl)return;
+        if(pl.cipa&&!fapFotoPorCipa.has(String(pl.cipa)))
+          fapFotoPorCipa.set(String(pl.cipa),pl.fotoUrl);
+        const k=normFotoKey(team.nome)+"|"+String(pl.numero??"")+"|"+
+          normFotoKey(nomeCurto(pl.nomeCurto||pl.nome||""));
+        if(!fapFotoPorEquipaNumeroNome.has(k))fapFotoPorEquipaNumeroNome.set(k,pl.fotoUrl);
+      });
+    });
+  });
+  const livePhotoHtml=(team,pl)=>{
+    const fallback=(pl[2]&&fapFotoPorCipa.get(String(pl[2])))||
+      fapFotoPorEquipaNumeroNome.get(normFotoKey(courtLabel(team))+"|"+String(pl[0])+"|"+normFotoKey(nomeCurto(pl[1])))||"";
+    const words=semAcentos(nomeCurto(pl[1])).split(/\s+/).filter(Boolean);
+    const initials=((words[0]||"?")[0]+(words.length>1?words[words.length-1][0]:"")).toUpperCase();
+    return `<span class="livePlayerPhoto" aria-hidden="true"><span class="livePlayerInitials">${escHtml(initials)}</span>${fotoHtml(pl[2]||"",pl[1],false,ctx.game.escalao,fallback)}</span>`;
+  };
   // Uma so dashboard: adversario a esquerda, a minha equipa a direita.
   // O cartao selecciona para o evento; Entrar/Sair e GR sao botoes proprios.
   const rosterHtml=team=>{
@@ -99,7 +130,7 @@ function renderPlayers(){
         (!ctx.game.player[2]||!pl[2]||String(ctx.game.player[2])===String(pl[2]));
       return `<article class="livePlayerCard ${on?"onCourt":"bench"} ${selected?"sel":""} ${isGr?"isGr":""}" data-live-team="${team}" data-n="${escHtml(pl[0])}">
         <button class="livePlayerMain player ${selected?"sel":""}" data-select-player="${escHtml(pl[0])}" data-select-team="${team}" aria-pressed="${selected?"true":"false"}" aria-label="Seleccionar ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))} para o evento">
-          <b>${escHtml(pl[0])}</b><span>${escHtml(nomeCurto(pl[1]))}</span>
+          ${livePhotoHtml(team,pl)}<b>${escHtml(pl[0])}</b><span>${escHtml(nomeCurto(pl[1]))}</span>
           <small>${escHtml(positionOf(team,pl,isGr))}</small>
           <small class="liveCourtState">${on?"EM CAMPO":"banco"} · ${mins}'${isGr?" · GR":""}</small>
         </button>

@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.34.0";
+export const APP_VERSION="v8.35.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -121,7 +121,7 @@ export const fapCollectionSeason = (fap,esc) => {
 // resposta guardada), limpeza por URL ao apagar atleta/desligar jovens.
 // Tudo best-effort e assincrono: nunca bloqueia render nem lanca.
 export const PHOTO_CACHE_NAME="fotos-fpa";
-export const PHOTO_CACHE_MAX_ENTRIES=150;
+export const PHOTO_CACHE_MAX_ENTRIES=320;
 export const PHOTO_CACHE_MAX_AGE_DAYS=30;
 const photoCacheCleared=new Set();
 let photoPrunePromise=null;
