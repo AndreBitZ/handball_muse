@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.3";
-import { escHtml, safeHttpUrl, safeImageUrl, fapCollectionSeason, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.3";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.3";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.3";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.29.0";
+import { escHtml, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.29.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.29.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.29.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -181,11 +181,11 @@ function renderGamesTab(){
     if(!g){$("gameDetail").innerHTML="";return;}
     const agg=aggregateEvents([g]);
     const rows=Object.values(agg.teams).map(t=>`<tr><td>${escHtml(t.name)}</td><td>${Number.isFinite(t.goals)?t.goals:0}</td><td>${Number.isFinite(t.shots)?t.shots:0}</td>
-      <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${(Number.isFinite(t.xg)?t.xg:0).toFixed(2)}} (n=${Number.isFinite(t.shots)?t.shots:0})</td>
+      <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${fmtPt(t.xg)} (n=${Number.isFinite(t.shots)?t.shots:0})</td>
       <td>${t.perdas+t.roubos}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
     const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
       `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-escalao="${escHtml(normalizeEscalao(g.escalao))}">${fotoHtml(p.cipa,p.name,false,normalizeEscalao(g.escalao))}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.goals}</td><td>${p.shots}</td>
-       <td>${p.xg.toFixed(2)} (n=${p.shots})</td><td>${p.perdas}</td><td>${p.pts.toFixed(1)}</td></tr>`).join("");
+       <td>${p.xg.toFixed(2).replace(".",",")} (n=${p.shots})</td><td>${p.perdas}</td><td>${p.pts.toFixed(1).replace(".",",")}</td></tr>`).join("");
     const timeline=g.events.map(e=>`<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${
       escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${e.numero??""} ${escHtml(e.jogadora??"")} · <b>${escHtml(e.resultado)}</b>${
       e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}</span></div>`).join("");
@@ -279,7 +279,7 @@ function renderTeamsTab(){
       return url?`<span class="crest"><img src="${escHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback></span>`
         :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};
     const rows=entities.filter(e=>e.agg).map(e=>{const t=e.agg;
-      return `<tr><td>${crest(e)} <b>${escHtml(e.name)}</b>${e.fap&&!HandballIdentity.sameTeamIdentity(e.fap.nome,e.name)?`<span class="teamOfficialName">FAP: ${escHtml(e.fap.nome)}</span>`:""}</td><td>${Number.isFinite(t.games)?t.games:0}</td><td>${Number.isFinite(t.goals)?t.goals:0}</td><td>${Number.isFinite(t.shots)?t.shots:0}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${(Number.isFinite(t.xg)?t.xg:0).toFixed(2)}.replace(".",",")} (n=${Number.isFinite(t.shots)?t.shots:0})</td><td>${!Number.isFinite(t.xgPerShot)?"—":t.xgPerShot.toFixed(2)}.replace(".",",")}</td><td>${Number.isFinite(t.perdas)?t.perdas:0}</td><td>${Number.isFinite(t.roubos)?t.roubos:0}</td><td>${Number.isFinite(t.excl)?t.excl:0}</td><td>${Number.isFinite(t.seteGoals)?t.seteGoals:0}/${Number.isFinite(t.seteShots)?t.seteShots:0}</td></tr>`;}).join("");
+      return `<tr><td><button type="button" class="teamNameLink" data-action="perfil-equipa" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" data-competition="${escHtml(f.competition||"")}" title="Ver acumuladas colectivas de ${escHtml(e.name)}">${crest(e)} <b>${escHtml(e.name)}</b><span>Acumuladas colectivas ›</span></button>${e.fap&&!HandballIdentity.sameTeamIdentity(e.fap.nome,e.name)?`<span class="teamOfficialName">FAP: ${escHtml(e.fap.nome)}</span>`:""}</td><td>${Number.isFinite(t.games)?t.games:0}</td><td>${Number.isFinite(t.goals)?t.goals:0}</td><td>${Number.isFinite(t.shots)?t.shots:0}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${fmtPt(t.xg)} (n=${Number.isFinite(t.shots)?t.shots:0})</td><td>${fmtPt(t.xgPerShot)}</td><td>${Number.isFinite(t.perdas)?t.perdas:0}</td><td>${Number.isFinite(t.roubos)?t.roubos:0}</td><td>${Number.isFinite(t.excl)?t.excl:0}</td><td>${Number.isFinite(t.seteGoals)?t.seteGoals:0}/${Number.isFinite(t.seteShots)?t.seteShots:0}</td></tr>`;}).join("");
     const cards=entities.map(e=>{
       const official=e.fap&&e.fap.nome;
       const roster=e.roster.slice().sort((a,b)=>(Number(a.numero)||999)-(Number(b.numero)||999)||String(a.nome).localeCompare(String(b.nome),"pt"));
@@ -293,12 +293,12 @@ function renderTeamsTab(){
           <span class="rosterName">${escHtml(nomeCurto(pl.nome))}</span>
           <span class="rosterPosition">${escHtml(pos)}${origin?" · "+escHtml(origin):""}</span></div>`;}).join("")}</div>`
         :'<p class="hint">Sem plantel registado.</p>';
-      const obtained=e.agg?`${Number.isFinite(e.agg.games)?e.agg.games:0} jogo(s) registado(s) · ${e.agg.goals} golos · ${e.agg.shots} remates · xG total ${(Number.isFinite(e.agg.xg)?e.agg.xg:0).toFixed(2)}.replace(".",",")} (n=${e.agg.shots})`
+      const obtained=e.agg?`${Number.isFinite(e.agg.games)?e.agg.games:0} jogo(s) registado(s) · ${e.agg.goals} golos · ${e.agg.shots} remates · xG total ${fmtPt(e.agg.xg)} (n=${e.agg.shots})`
         :(e.created?"Equipa criada, ainda sem jogos registados.":"Sem jogos registados na app.");
       const clas=e.classificacao;
       const fapInfo=e.fap||clas?`${escHtml((fapEsc&&fapEsc.competicao)||"Dados oficiais FAP")}${clas?` · ${escHtml(clas.posicao)}.º · ${escHtml(clas.pontos)} pts · ${escHtml(clas.jogos??"")} jogos · ${escHtml(clas.golosMarcados??"")}-${escHtml(clas.golosSofridos??"")}`:""}${e.fap&&e.fap.plantel?` · plantel FAP ${e.fap.plantel.length} atleta(s)`:""}`
         :"Sem correspondência FAP nesta época/escalão.";
-      return `<div class="dashCard" data-team-identity="${escHtml(e.name)}"><h3>${crest(e)} ${escHtml(e.name)}</h3>
+      return `<div class="dashCard" data-team-identity="${escHtml(e.name)}"><h3><button type="button" class="teamNameLink" data-action="perfil-equipa" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" data-competition="${escHtml(f.competition||"")}" title="Ver acumuladas colectivas de ${escHtml(e.name)}">${crest(e)} ${escHtml(e.name)}<span>Acumuladas colectivas ›</span></button></h3>
         ${official&&official!==e.name?`<span class="teamOfficialName">Nome oficial FAP: ${escHtml(official)}</span>`:""}
         <p class="teamIdentityBadges">${e.agg||e.created?'<span>Dados obtidos</span>':""}${e.fap||clas?'<span>Dados FAP</span>':""}</p>
         <section class="teamSourceSection"><h4>Dados obtidos</h4><p>${escHtml(obtained)}</p></section>
@@ -306,7 +306,7 @@ function renderTeamsTab(){
         <section class="teamSourceSection"><h4>Plantel único</h4>${rosterHtml}</section></div>`;
     }).join("");
     panel.innerHTML=`<h2>Equipas</h2>${filterHtml("team",f)}
-      <p class="hint">Uma equipa por identidade, época e escalão. A FAP complementa a equipa criada/registada; não cria outra equipa nem outro plantel.</p>
+      <p class="hint">Uma equipa por identidade, época e escalão. Toca na equipa para acumuladas gerais colectivas; toca numa atleta para o perfil individual. A FAP complementa a equipa criada/registada; não cria outra equipa nem outro plantel.</p>
       ${rows?`<div class="tableWrap"><table><tr><th>Equipa</th><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG total</th><th>xG/remate</th><th>Perdas</th><th>Roubos sofr.</th><th>Excl.</th><th>7m</th></tr>${rows}</table></div>`:'<p class="hint">Sem jogos registados neste filtro.</p>'}
       <h3>Equipas e plantéis</h3>${cards?`<div class="teamCards">${cards}</div>`:'<p class="hint">Sem equipas neste filtro.</p>'}`;
     ["teamSeason","teamEscalao","teamCompetition"].forEach(id=>{const el=$(id);if(el)el.onchange=draw;});
@@ -327,13 +327,13 @@ function renderPlayersTab(){
       `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-team="${escHtml(p.team)}" data-season="${escHtml(filterValues('players').season)}" data-escalao="${escHtml(filterValues('players').escalao)}">${fotoHtml(p.cipa,p.name,false,filterValues('players').escalao)}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.games.size}</td><td>${p.goals}</td>
        <td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
        <td>${escHtml(HandballIdentity.positionLabel(p.cipa&&ctx.store.atletas[p.cipa],ctx.store.posicoesZerozero,p.cipa,filterValues('players').escalao,{nome:p.name,numero:p.numero,equipa:p.team}))}</td>
-       <td>${p.shots?(p.xg/p.shots).toFixed(3):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
+       <td>${p.shots?(p.xg/p.shots).toFixed(3).replace(".",","):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
        <td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.pts)}</td>
-       <td>${p.events?((p.pts-100)/p.events*10).toFixed(1):"—"}</td></tr>`).join("");
+       <td>${p.events?((p.pts-100)/p.events*10).toFixed(1).replace(".",","):"—"}</td></tr>`).join("");
     const grs=Object.values(agg.goalkeepers).sort((a,b)=>b.saves-a.saves).map(gr=>
       `<tr><td>${escHtml(gr.team)} · ${escHtml(gr.name)}</td><td>${gr.saves}</td><td>${gr.faced}</td>
        <td>${gr.faced?Math.round(100*gr.saves/gr.faced)+"%":"—"}</td>
-       <td>${(100+10*(gr.xgFaced-gr.conceded)).toFixed(1)}</td></tr>`).join("");
+       <td>${(100+10*(gr.xgFaced-gr.conceded)).toFixed(1).replace(".",",")}</td></tr>`).join("");
     const plist=Object.values(agg.players).sort((a,b)=>b.pts-a.pts);
     const teams=[...new Set(plist.map(pl=>pl.team))].sort();
     const teamOpts=sel=>teams.map(t=>`<option ${t===sel?"selected":""}>${t}</option>`).join("");

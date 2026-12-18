@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.28.3";
+export const APP_VERSION="v8.29.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -56,6 +56,12 @@ export const fapEscalaoKey = escalao => {
   return k==="seniorfeminino" ? "senior" : k==="sub18feminino" ? "sub18" : null;
 };
 export const slugId = txt => semAcentos(txt||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
+// Decimal portugues unico para ecrã/texto: nunca ".replace" literal nem
+// ponto decimal em xG, rating, PACE, posses ou medias.
+export const fmtPt = (value,digits=2) => {
+  const n=Number(value);
+  return Number.isFinite(n)?n.toFixed(digits).replace(".",","):"—";
+};
 
 // Posses ligadas vivem no modulo encapsulado 12-etapa4-posses.mjs.
 

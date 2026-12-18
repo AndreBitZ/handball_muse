@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.28.3";
-import { escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.3";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.28.3";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.29.0";
+import { escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.29.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.29.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -37,7 +37,7 @@ function dashboardTile(id) {
     if (!last) return ["Ataque e defesa", "—", "Sem jogos terminados"];
     const same = finished.filter(g => g.escalao === last.escalao && g.teamName === last.teamName);
     const gm = same.reduce((n, g) => n + score(g)[0], 0), gs = same.reduce((n, g) => n + score(g)[1], 0);
-    return ["Ataque e defesa", same.length ? (gm / same.length).toFixed(1) + " / " + (gs / same.length).toFixed(1) : "—",
+    return ["Ataque e defesa", same.length ? (gm / same.length).toFixed(1).replace(".",",") + " / " + (gs / same.length).toFixed(1).replace(".",",") : "—",
       "golos marcados/sofridos por jogo · " + last.escalao + " · n=" + same.length];
   }
   if (id === "fap") {

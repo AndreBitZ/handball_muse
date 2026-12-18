@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.3";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.3";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.28.3";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.3";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.28.3";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.29.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.29.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.29.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.29.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.29.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -218,7 +218,7 @@ function renderSettingsTab(){
   renderDrive();
   restoreFormState($("panel-definicoes"),preserved);
 }
-// v8.28.3: cache compacta do calendario (so fixtures proximos + logos),
+// v8.29.0: cache compacta do calendario (so fixtures proximos + logos),
 // para o Hoje mostrar o fim de semana antes do FAP completo carregar.
 // Derivada local, nunca sincroniza, nunca inventa: sem cache e sem FAP,
 // o estado honesto de sincronizar continua.
@@ -425,7 +425,7 @@ function renderCreateTab(){
     const prior=ctx.store.games.filter(x=>x.season===season&&normalizeEscalao(x.escalao)===esc&&x.finished&&!x.teste);
     const aggTeams=aggregateEvents(prior).teams;
     const agg=Object.values(aggTeams).find(t=>HandballIdentity.sameTeamIdentity(t.name,away));
-    g.preGameSnapshot=agg?`Resumo ${away} antes do jogo: ${agg.games} jogo(s), ${agg.goals} golos marcados, ${agg.conceded} sofridos, xG ${agg.xg.toFixed(2)}, ${agg.perdas+agg.roubos} perdas/roubos sofridos.`:
+    g.preGameSnapshot=agg?`Resumo ${away} antes do jogo: ${agg.games} jogo(s), ${agg.goals} golos marcados, ${agg.conceded} sofridos, xG ${agg.xg.toFixed(2).replace(".",",")}, ${agg.perdas+agg.roubos} perdas/roubos sofridos.`:
       `Sem jogos terminados de ${away} nesta época/escalão na base.`;
     ctx.store.games.push(g); ctx.store.current=g.id; ctx.store.activeGameId=g.id; ctx.game=g;
     save(); setTab("live"); render();

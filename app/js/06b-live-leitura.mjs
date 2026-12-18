@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.28.3";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.3";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.28.3";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.3";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.3";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.29.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.29.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.29.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.29.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.29.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -45,10 +45,10 @@ function renderSummary(){
   $("summary").innerHTML+=`<h3>Posses e eficiência ao vivo</h3><div class="tableWrap"><table>
     <tr><th></th><th>${escHtml(homeLabel())}</th><th>${escHtml(oppLabel())}</th></tr>
     ${prow("Posses ligadas",poss.MinhaEquipa.posses,poss["Adversário"].posses)}
-    ${prow("Golos/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.golosPorPosse.toFixed(2):"—",poss["Adversário"].posses?poss["Adversário"].golosPorPosse.toFixed(2):"—")}
-    ${prow("xG/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.xgPorPosse.toFixed(2):"—",poss["Adversário"].posses?poss["Adversário"].xgPorPosse.toFixed(2):"—")}
-    ${prow("Remates/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.rematesPorPosse.toFixed(2):"—",poss["Adversário"].posses?poss["Adversário"].rematesPorPosse.toFixed(2):"—")}
-    ${prow("Perdas/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.perdasPorPosse.toFixed(2):"—",poss["Adversário"].posses?poss["Adversário"].perdasPorPosse.toFixed(2):"—")}
+    ${prow("Golos/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.golosPorPosse.toFixed(2).replace(".",","):"—",poss["Adversário"].posses?poss["Adversário"].golosPorPosse.toFixed(2).replace(".",","):"—")}
+    ${prow("xG/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.xgPorPosse.toFixed(2).replace(".",","):"—",poss["Adversário"].posses?poss["Adversário"].xgPorPosse.toFixed(2).replace(".",","):"—")}
+    ${prow("Remates/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.rematesPorPosse.toFixed(2).replace(".",","):"—",poss["Adversário"].posses?poss["Adversário"].rematesPorPosse.toFixed(2).replace(".",","):"—")}
+    ${prow("Perdas/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.perdasPorPosse.toFixed(2).replace(".",","):"—",poss["Adversário"].posses?poss["Adversário"].perdasPorPosse.toFixed(2).replace(".",","):"—")}
     </table></div><p class="hint">${escHtml(HandballPossessions.coverageText(poss.coverage))}</p>`;
 }
 function efficacyRows(keyFn, labels){
@@ -144,7 +144,7 @@ function grIndividual(){
     const conceded = evs.filter(e=>e.resultado==="Golo").length;
     const xgFaced = evs.reduce((a,e)=>a+(xgOf(e)||0),0);
     rows.push(`<tr><td>${label}</td><td>${saves}</td><td>${evs.length}</td>`+
-      `<td>${Math.round(100*saves/evs.length)}%</td><td>${(100+10*(xgFaced-conceded)).toFixed(1)}</td></tr>`);
+      `<td>${Math.round(100*saves/evs.length)}%</td><td>${(100+10*(xgFaced-conceded)).toFixed(1).replace(".",",")}</td></tr>`);
   };
   const facedBy = (team, field) => {
     const names = [...new Set(ctx.game.events.map(e=>e[field]).filter(Boolean))];
@@ -171,7 +171,7 @@ function renderIndex(){
   $("indexTable").innerHTML = sorted.length ?
     "<table><tr><th>Jogadora</th><th>Pontos</th><th>Pontos/10 ev.</th><th>Perdas</th></tr>" +
     sorted.map(([k,v])=>`<tr><td>${k.replace("Adversário",oppLabel()).replace("|"," · ")}</td>` +
-      `<td>${v.pts.toFixed(1)}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1):"—"}</td><td>${v.perdas}</td></tr>`).join("") +
+      `<td>${v.pts.toFixed(1).replace(".",",")}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1).replace(".",","):"—"}</td><td>${v.perdas}</td></tr>`).join("") +
     "</table>" : '<p class="hint">Sem eventos ainda.</p>';
 }
 ctx.indSel= null;
@@ -211,9 +211,9 @@ function renderIndividual(){
     "<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Pontos</th><th>/10 ev.</th></tr>" +
     rows.map(([k,v])=>`<tr data-ind="${k}" style="cursor:pointer${ctx.indSel===k?";font-weight:700":""}">`+
       `<td>${v.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${escHtml(v.nome)}</td><td>${v.golos}</td><td>${v.remates}</td>`+
-      `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2)} (n=${v.remates})</td>`+
+      `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2).replace(".",",")} (n=${v.remates})</td>`+
       `<td>${v.perdas}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.exclN}</td>`+
-      `<td>${v.pts.toFixed(1)}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1):"—"}</td></tr>`).join("") +
+      `<td>${v.pts.toFixed(1).replace(".",",")}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1).replace(".",","):"—"}</td></tr>`).join("") +
     "</table>";
   document.querySelectorAll("[data-ind]").forEach(r => r.onclick = () => {
     ctx.indSel = ctx.indSel===r.dataset.ind ? null : r.dataset.ind; renderIndividual(); });
@@ -223,8 +223,8 @@ function renderIndividual(){
       Object.entries(obj).map(([k,[g,t]])=>`<tr><td>${k}</td><td>${g}/${t}</td><td>${t?Math.round(100*g/t)+"%":"—"}</td></tr>`).join("")+"</table>";
     $("individualDetail").innerHTML =
       `<p style="margin:12px 0 2px"><b>Ficha: ${v.equipa==="MinhaEquipa"?homeLabel():oppLabel()} · ${escHtml(v.nome)}</b> — `+
-      `${v.golos} golos em ${v.remates} remates, xG total ${v.xg.toFixed(2)} (n=${v.remates} remates), ${v.perdas} perdas, `+
-      `${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${v.pts.toFixed(1)} pontos.</p>`+
+      `${v.golos} golos em ${v.remates} remates, xG total ${v.xg.toFixed(2).replace(".",",")} (n=${v.remates} remates), ${v.perdas} perdas, `+
+      `${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${v.pts.toFixed(1).replace(".",",")} pontos.</p>`+
       tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
   } else $("individualDetail").innerHTML = "";
 }
@@ -391,7 +391,7 @@ function renderTimeline(){
     const xg = xgOf(e);
     html+=`<div class="ev"><span><span style="color:${cor}">●</span> ${e.t==null?"tempo desconhecido":fmtClock(e.t)} · `+
       `${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")} · <b>${escHtml(e.resultado)}</b>`+
-      `${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!==null?" · xG "+xg.toFixed(2):""}${score}</span></div>`;
+      `${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!==null?" · xG "+xg.toFixed(2).replace(".",","):""}${score}</span></div>`;
   }
   $("timeline").innerHTML = html || '<p class="hint">Sem eventos ainda. A timeline constrói-se à medida que registas.</p>';
 }
@@ -422,7 +422,7 @@ function renderDefSystems(){
       if(!shots.length) return "";
       const g=shots.filter(e=>e.resultado==="Golo").length;
       const xg=shots.reduce((a,e)=>a+(xgOf(e)||0),0);
-      return `<tr><td>${sy}</td><td>${shots.length}</td><td>${g}</td><td>${xg.toFixed(2)}</td>` +
+      return `<tr><td>${sy}</td><td>${shots.length}</td><td>${g}</td><td>${xg.toFixed(2).replace(".",",")}</td>` +
         `<td>${Math.round(100*g/shots.length)}%</td></tr>`;
     }).join("");
     return rows ? `<p class="hint">${titulo}</p><table><tr><th>Sistema</th><th>Remates</th><th>Golos</th><th>xG</th><th>Eficácia</th></tr>${rows}</table>` : "";

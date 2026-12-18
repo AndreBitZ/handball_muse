@@ -1,11 +1,11 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.28.3";
-import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.3";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.28.3";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.3";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.28.3";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.3";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.29.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.29.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.29.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.29.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.29.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.29.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function fapEscalaoData(escalao,season){
@@ -209,7 +209,7 @@ function relatorioTexto(tipo){
     const gs=gamesForTeam(games,team,esc,season);
     const agg=aggregateEvents(gs);const t=mergedTeamAgg(agg,team);
     const lines=[`FICHA DE ADVERSARIO — ${team} (${esc}${season?" · "+season:""})`,"","Dados obtidos (app):"];
-    if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG total ${fmtRel(t.xg)} (n=${t.shots} remates), ${t.perdas+t.roubos} perdas/roubos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1):"-"}`);
+    if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG total ${fmtRel(t.xg)} (n=${t.shots} remates), ${t.perdas+t.roubos} perdas/roubos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1).replace(".",","):"-"}`);
     else lines.push("Sem jogos registados desta equipa nos dados obtidos.");
     lines.push("","Principais jogadoras (dados obtidos; posição manual/FAP/zerozero):");
     playersForTeamGames(gs,team).sort((a,b)=>b.goals-a.goals)

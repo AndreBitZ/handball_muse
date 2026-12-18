@@ -3,7 +3,7 @@
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
 // 7m ganho+exclusao+remate 7m e uma posse, Bloco/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.28.3";
+import { escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.29.0";
   var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
@@ -204,8 +204,8 @@ import { escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.28.3";
   }
   function possessionText(g){
     var st=possessionStats(g),a=st.MinhaEquipa,b=st["Adversário"];
-    var fmt=function(o){var pp=function(v){return o.posses?v.toFixed(2):"—";};
-      return o.posses+" posses"+(o.possesSemTempo?" ("+o.possesSemTempo+" sem tempo)":"")+", "+pp(o.golosPorPosse)+" golos/posse, xG total "+o.xg.toFixed(2)+
+    var fmt=function(o){var pp=function(v){return o.posses?v.toFixed(2).replace(".",","):"—";};
+      return o.posses+" posses"+(o.possesSemTempo?" ("+o.possesSemTempo+" sem tempo)":"")+", "+pp(o.golosPorPosse)+" golos/posse, xG total "+o.xg.toFixed(2).replace(".",",")+
       " (n="+o.rematesComXg+" remates; "+pp(o.xgPorPosse)+"/posse), "+pp(o.rematesPorPosse)+
       " remates/posse, "+pp(o.perdasPorPosse)+" perdas/posse, janela média "+
       (o.duracaoMedia==null?"— (sem posses com tempo)":Math.round(o.duracaoMedia)+"s")+
