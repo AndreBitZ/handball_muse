@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.33.0">
-<link rel="icon" href="icon.svg?v=v8.33.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.34.0">
+<link rel="icon" href="icon.svg?v=v8.34.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.33.0">
+<link rel="stylesheet" href="css/app.css?v=v8.34.0">
 </head>
 <body>
 <div id="flash"></div>
@@ -115,7 +115,6 @@
 
   <section class="card" id="courtCard">
     <h2>3 · Onde foi o remate</h2>
-    <p class="hint"><button id="flipBtn">Virar o campo</button> <span id="flipHint"></span></p>
     <svg viewBox="-12 -12 624 644" id="court" aria-label="Meio campo oficial de andebol, mapa de remate"></svg>
     <div class="row" style="margin-top:8px" id="specialShots"></div>
     <div id="playPicker"></div>
@@ -211,49 +210,49 @@
     </details>
   </section>
   </div>
-  <div id="liveViewGeral" class="liveView" data-live-panel="geral" hidden>
+  <div id="liveViewGeral" class="liveView liveStatsView liveGeneralView" data-live-panel="geral" hidden>
   <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Estatística Geral</h2></div>
   <div class="liveStatsGrid">
-  <section class="card"><h2>Alvos pré-jogo</h2><div id="targets"></div>
+  <section class="card liveStatCard liveTargetsCard"><h2>Alvos pré-jogo</h2><div id="targets"></div>
   <details><summary>Editar alvos deste jogo</summary><div id="targetEditor"></div>
   <p><button class="primary" id="saveTargets" style="width:100%;padding:14px">Guardar alvos</button></p></details></section>
-  <section class="card"><h2>Alertas ao vivo — ameaça e oportunidade</h2><div id="alerts"></div></section>
-  <section class="card"><h2>Leitura de intervalo — decisão em 30 segundos</h2><div id="intervalo"></div></section>
-  <section class="card"><h2>Confronto ao vivo</h2><div id="summary"></div></section>
-  <section class="card"><h2>Eficácia por tipo · corredor · situação</h2><div id="efficacy"></div></section>
-  <section class="card"><h2>Sistemas defensivos — o que cada um concede</h2><div id="defSystems"></div></section>
-  <section class="card"><h2>Blocos de 5 minutos — golos e PACE</h2><div id="blocks"></div></section>
-  <section class="card"><h2>Guarda-redes — geral</h2><div id="grGeneral"></div></section>
+  <section class="card liveStatCard liveAlertsCard"><h2>Alertas ao vivo — ameaça e oportunidade</h2><div id="alerts"></div></section>
+  <section class="card liveStatCard liveIntervalCard"><h2>Leitura de intervalo — decisão em 30 segundos</h2><div id="intervalo"></div></section>
+  <section class="card liveStatCard liveSummaryCard"><h2>Confronto ao vivo</h2><div id="summary"></div></section>
+  <section class="card liveStatCard liveEfficacyCard"><h2>Eficácia por tipo · corredor · situação</h2><div id="efficacy"></div></section>
+  <section class="card liveStatCard liveSystemsCard"><h2>Sistemas defensivos — o que cada um concede</h2><div id="defSystems"></div></section>
+  <section class="card liveStatCard liveBlocksCard"><h2>Blocos de 5 minutos — golos e PACE</h2><div id="blocks"></div></section>
+  <section class="card liveStatCard liveGrCard"><h2>Guarda-redes — geral</h2><div id="grGeneral"></div></section>
   </div>
   </div>
-  <div id="liveViewIndividual" class="liveView" data-live-panel="individual" hidden>
+  <div id="liveViewIndividual" class="liveView liveStatsView liveIndividualView" data-live-panel="individual" hidden>
   <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Estatística Individual</h2></div>
   <div class="liveStatsGrid">
-  <section class="card"><h2>Marcadoras · disciplina</h2><div id="scorers"></div></section>
-  <section class="card"><h2>Índice de pontos</h2><div id="indexTable"></div></section>
-  <section class="card"><h2>Estatística individual completa</h2>
+  <section class="card liveStatCard liveScorersCard"><h2>Marcadoras · disciplina</h2><div id="scorers"></div></section>
+  <section class="card liveStatCard liveIndexCard"><h2>Índice de pontos</h2><div id="indexTable"></div></section>
+  <section class="card liveStatCard liveIndividualCard"><h2>Estatística individual completa</h2>
     <p class="hint">Toca numa jogadora para ver a ficha por tipo, zona e situação.</p>
     <div id="individual"></div><div id="individualDetail"></div></section>
-  <section class="card"><h2>Guarda-redes — individual</h2><div id="grIndividual"></div></section>
+  <section class="card liveStatCard liveGrCard"><h2>Guarda-redes — individual</h2><div id="grIndividual"></div></section>
   </div>
   </div>
-  <div id="liveViewTimeline" class="liveView" data-live-panel="timeline" hidden>
+  <div id="liveViewTimeline" class="liveView liveStatsView liveTimelineView" data-live-panel="timeline" hidden>
   <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Time Line</h2></div>
-  <section class="card"><h2>Replay por eventos</h2><div id="liveReplay"></div></section>
-  <section class="card">
+  <section class="card liveStatCard liveReplayCard"><h2>Replay por eventos</h2><div id="liveReplay"></div></section>
+  <section class="card liveStatCard liveTimelineCard">
     <h2>Timeline do jogo</h2>
     <div class="row" id="tlFilters"></div>
     <div id="timeline"></div>
   </section>
-  <section class="card">
+  <section class="card liveStatCard liveEventsCard">
     <h2>Eventos</h2>
     <div id="events"></div>
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.33.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.34.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.33.0"></script>
-<script type="module" src="js/main.mjs?v=v8.33.0"></script>
+<script src="js/atualizar.js?v=v8.34.0"></script>
+<script type="module" src="js/main.mjs?v=v8.34.0"></script>
 </body>
 </html>

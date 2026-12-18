@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.33.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.33.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.33.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.34.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.34.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.34.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -232,9 +232,7 @@ function renderResults(){
 }
 function renderCourt(){
   const flipZona = z => !ctx.game.courtFlip ? z : z==="Esq" ? "Dir" : z==="Dir" ? "Esq" : z;
-  $("flipHint").textContent = ctx.game.courtFlip
-    ? "Campo virado (2.ª parte): esquerda e direita do ecrã estão trocadas, o registo fica correcto."
-    : "Campo na orientação da 1.ª parte. Ao intervalo vira sozinho.";
+  // Orientacao automatica por parte; sem controlo manual no ecra.
   // Fundo: meio campo oficial proporcional (20x20m a 30px/m), baliza em
   // cima; as 4 linhas exactas do Andre ficam por cima, sem mudar toques/flip.
   $("court").innerHTML = `<rect class="courtSurface" x="0" y="0" width="600" height="600"></rect>` + ZONES.map(z => {
