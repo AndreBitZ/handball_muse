@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.31.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.31.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.31.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.32.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.32.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.32.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -73,49 +73,56 @@ function renderPlayers(){
   if(!ctx.game.finished)ctx.game.fastMode=!!ctx.store.fastModeDefault;
   if(!ctx.store.focusModeEnabled)ctx.game.focusPlayer=null;
   normalizeCourtState(ctx.game);
-  $("teamLus").textContent=(ctx.game.homeName&&ctx.game.homeName!=="MinhaEquipa")?ctx.game.homeName:(ctx.game.teamName||ctx.store.minhaEquipa||"A minha equipa");
-  $("teamAdv").textContent=ctx.game.oppName||"Adversário";
   autoSituacao();
-  $("teamLus").className = "teamBtn" + (ctx.game.team==="MinhaEquipa"?" sel-lus":"");
-  $("teamAdv").className = "teamBtn" + (ctx.game.team==="Adversário"?" sel-adv":"");
-  $("teamAdv").textContent = oppLabel();
-  $("teamLus").textContent = homeLabel();
-  $("grHomeLabel").textContent = "GR "+homeLabel()+" em campo:";
-  $("players").innerHTML = ctx.game.rosters[ctx.game.team].map(p =>
-    `<button class="player ${ctx.game.player&&ctx.game.player[0]===p[0]?"sel":""}" data-n="${p[0]}">${fotoHtml(p[2],p[1],false,ctx.game.escalao)}<b>${p[0]}</b><span>${escHtml(nomeCurto(p[1]))}</span></button>`).join("");
-  document.querySelectorAll("#players .player").forEach(b => b.onclick = () => {
-    if(ctx.game.focusPlayer){ mostrarMensagem("Modo uma jogadora activo. Escolhe Sem jogadora focada ou desactiva o modo nas Definições."); return; }
-    ctx.game.player = ctx.game.rosters[ctx.game.team].find(p => p[0]==b.dataset.n); save(); renderPlayers(); });
-  $("situacao").innerHTML = SITUACOES.map(s =>
-    `<button class="sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
-    `<button class="sit ${!ctx.game.situacaoManual?"sel":""}" data-s-auto="1" title="Situação calculada pelas exclusões activas">Automática</button>` +
-    (ctx.game.situacaoManual?`<span class="hint">manual: ${escHtml(ctx.game.situacao)} fica até mudares</span>`:`<span class="hint">automática: ${escHtml(ctx.game.situacao)}</span>`);
-  document.querySelectorAll("#situacao [data-s]").forEach(b => b.onclick = () => {
-    ctx.game.situacao=b.dataset.s; ctx.game.situacaoManual=true; save(); renderPlayers(); });
-  document.querySelectorAll("#situacao [data-s-auto]").forEach(b => b.onclick = () => {
-    ctx.game.situacaoManual=false; autoSituacao(); save(); renderPlayers(); });
-  const grLabel=(roster,value)=>{
-    const p=(roster||[]).find(x=>value===x[1]||value===x[0]+" "+x[1]);
-    return p?p[0]+" "+nomeCurto(p[1]):(value||"— escolher —");
-  };
-  $("grBtn").textContent = grLabel(ctx.game.rosters.MinhaEquipa,ctx.game.gr);
-  $("grAdvBtn").textContent = grLabel(ctx.game.rosters["Adversário"],ctx.game.grAdv);
-  const courtTeam=COURT_TEAMS.includes(ctx.onCourtTeam)?ctx.onCourtTeam:"MinhaEquipa";
-  ctx.onCourtTeam=courtTeam;
   const courtLabel=team=>team==="MinhaEquipa"?homeLabel():oppLabel();
-  $("onCourtTeams").innerHTML=COURT_TEAMS.map(team=>
-    `<button class="teamBtn ${courtTeam===team?(team==="MinhaEquipa"?"sel-lus":"sel-adv"):""}" data-court-team="${team}">${escHtml(courtLabel(team))} · ${ctx.game.onCourtByTeam[team].length}/7 em campo</button>`).join("");
-  document.querySelectorAll("[data-court-team]").forEach(b=>b.onclick=()=>{
-    ctx.onCourtTeam=b.dataset.courtTeam; renderPlayers();
+  const positionOf=(team,pl,isGr)=>{
+    if(isGr)return "GR em campo";
+    const athlete=pl[2]&&ctx.store.atletas?ctx.store.atletas[pl[2]]:null;
+    if(ctx.HandballZerozero&&ctx.HandballZerozero.positionLabel)
+      return ctx.HandballZerozero.positionLabel(athlete,ctx.store.posicoesZerozero,pl[2],ctx.game.escalao,
+        {nome:pl[1],numero:pl[0],equipa:courtLabel(team)});
+    return athlete&&athlete.posicao?athlete.posicao:"posição por definir";
+  };
+  // Uma so dashboard: adversario a esquerda, a minha equipa a direita.
+  // O cartao selecciona para o evento; Entrar/Sair e GR sao botoes proprios.
+  const rosterHtml=team=>{
+    const roster=ctx.game.rosters[team]||[];
+    const grAtual=grPlayerOf(team,ctx.game);
+    const grTxt=grAtual?grAtual[0]+" "+nomeCurto(grAtual[1]):"por escolher";
+    const cards=roster.map(pl=>{
+      const key=courtKey(pl),on=ctx.game.onCourtByTeam[team].includes(key);
+      const secs=(ctx.game.minutesByCourt[team]||{})[key] ??
+        (team==="MinhaEquipa"?(ctx.game.minutesByCipa[key]||0):0);
+      const mins=Math.floor((Number(secs)||0)/60);
+      const isGr=!!grAtual&&courtKey(grAtual)===key;
+      const selected=ctx.game.team===team&&ctx.game.player&&String(ctx.game.player[0])===String(pl[0])&&
+        (!ctx.game.player[2]||!pl[2]||String(ctx.game.player[2])===String(pl[2]));
+      return `<article class="livePlayerCard ${on?"onCourt":"bench"} ${selected?"sel":""} ${isGr?"isGr":""}" data-live-team="${team}" data-n="${escHtml(pl[0])}">
+        <button class="livePlayerMain player ${selected?"sel":""}" data-select-player="${escHtml(pl[0])}" data-select-team="${team}" aria-pressed="${selected?"true":"false"}" aria-label="Seleccionar ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))} para o evento">
+          <b>${escHtml(pl[0])}</b><span>${escHtml(nomeCurto(pl[1]))}</span>
+          <small>${escHtml(positionOf(team,pl,isGr))}</small>
+          <small class="liveCourtState">${on?"EM CAMPO":"banco"} · ${mins}'${isGr?" · GR":""}</small>
+        </button>
+        <div class="livePlayerActions">
+          <button data-court="${escHtml(key)}" data-court-player-team="${team}" data-court-n="${escHtml(pl[0])}" aria-label="${on?"Tirar":"Pôr"} ${escHtml(nomeCurto(pl[1]))} ${on?"de":"em"} campo">${on?"Sair":"Entrar"}</button>
+          <button data-gr-select="${escHtml(pl[0])}" data-gr-team="${team}" class="${isGr?"sel":""}" aria-pressed="${isGr?"true":"false"}" aria-label="Escolher ${escHtml(nomeCurto(pl[1]))} como guarda-redes de ${escHtml(courtLabel(team))}">GR${isGr?" ✓":""}</button>
+        </div>
+      </article>`;
+    }).join("");
+    return `<section class="liveRoster ${team==="MinhaEquipa"?"liveRosterHome":"liveRosterAway"} ${ctx.game.team===team?"teamSel":""}" data-roster-team="${team}">
+      <header><strong>${escHtml(courtLabel(team))}</strong><span>${ctx.game.onCourtByTeam[team].length}/7 em campo</span><small>GR: ${escHtml(grTxt)}</small></header>
+      <div class="liveRosterGrid">${cards||'<p class="hint">Plantel vazio — carrega as equipas reais ou edita os plantéis antes do jogo.</p>'}</div>
+    </section>`;
+  };
+  $("liveRosters").className="liveRosters"+(ctx.game.fastMode?" fastMode":"");
+  $("liveRosters").innerHTML=rosterHtml("Adversário")+rosterHtml("MinhaEquipa");
+  document.querySelectorAll("[data-select-player]").forEach(b=>b.onclick=()=>{
+    if(ctx.game.focusPlayer){ mostrarMensagem("Modo uma jogadora activo. Escolhe Sem jogadora focada ou desactiva o modo nas Definições."); return; }
+    const team=b.dataset.selectTeam;
+    ctx.game.team=team;
+    ctx.game.player=(ctx.game.rosters[team]||[]).find(p=>String(p[0])===String(b.dataset.selectPlayer))||null;
+    save(); renderPlayers();
   });
-  const grAtual=grPlayerOf(courtTeam,ctx.game);
-  $("onCourt").innerHTML=(ctx.game.rosters[courtTeam]||[]).map(pl=>{
-    const key=courtKey(pl),on=ctx.game.onCourtByTeam[courtTeam].includes(key);
-    const secs=(ctx.game.minutesByCourt[courtTeam]||{})[key] ??
-      (courtTeam==="MinhaEquipa"?(ctx.game.minutesByCipa[key]||0):0);
-    const mins=Math.floor((Number(secs)||0)/60);
-    const isGr=!!grAtual&&courtKey(grAtual)===key;
-    return `<button class="player ${on?"sel":""}" data-court="${escHtml(key)}" data-court-player-team="${courtTeam}"><b>${pl[0]}</b><span>${escHtml(nomeCurto(pl[1]))}</span><small>${on?"EM CAMPO":"banco"} · ${mins}'${isGr?" · GR":""}</small></button>`;}).join("");
   document.querySelectorAll("[data-court]").forEach(b=>b.onclick=()=>{
     const team=b.dataset.courtPlayerTeam,key=b.dataset.court;
     const selected=ctx.game.onCourtByTeam[team]||[];
@@ -134,10 +141,29 @@ function renderPlayers(){
     ctx.game.onCourt=[...ctx.game.onCourtByTeam.MinhaEquipa];
     ctx.game.updatedAt=new Date().toISOString();
     save();renderPlayers();});
-  $("onCourtPanel").style.display=ctx.game.fastMode?"none":"";
-  $("minutesHint").textContent=COURT_TEAMS.map(team=>
-    courtLabel(team)+": "+ctx.game.onCourtByTeam[team].length+"/7 em campo").join(" · ")+
-    ". Trocar de equipa não perde as selecções. Minutos por atleta no perfil e no jogo.";
+  document.querySelectorAll("[data-gr-select]").forEach(b=>b.onclick=()=>{
+    const team=b.dataset.grTeam;
+    const pl=(ctx.game.rosters[team]||[]).find(p=>String(p[0])===String(b.dataset.grSelect));
+    if(!pl)return;
+    const atual=grPlayerOf(team,ctx.game);
+    if(atual&&courtKey(atual)===courtKey(pl)){
+      if(team==="MinhaEquipa")ctx.game.gr=null; else ctx.game.grAdv=null;
+    }else if(!seleccionarGR(team,pl))return;
+    ctx.game.updatedAt=new Date().toISOString();
+    save();renderPlayers();});
+  $("situacao").innerHTML = SITUACOES.map(s =>
+    `<button class="sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
+    `<button class="sit ${!ctx.game.situacaoManual?"sel":""}" data-s-auto="1" title="Situação calculada pelas exclusões activas">Automática</button>` +
+    (ctx.game.situacaoManual?`<span class="hint">manual: ${escHtml(ctx.game.situacao)} fica até mudares</span>`:`<span class="hint">automática: ${escHtml(ctx.game.situacao)}</span>`);
+  document.querySelectorAll("#situacao [data-s]").forEach(b => b.onclick = () => {
+    ctx.game.situacao=b.dataset.s; ctx.game.situacaoManual=true; save(); renderPlayers(); });
+  document.querySelectorAll("#situacao [data-s-auto]").forEach(b => b.onclick = () => {
+    ctx.game.situacaoManual=false; autoSituacao(); save(); renderPlayers(); });
+  $("minutesHint").textContent=ctx.game.fastMode
+    ? "Registo rápido activo nas Definições: minutos/substituições escondidos; os dois plantéis continuam visíveis para seleccionar o evento."
+    : ["Adversário","MinhaEquipa"].map(team=>
+      courtLabel(team)+": "+ctx.game.onCourtByTeam[team].length+"/7 em campo").join(" · ")+
+      ". Minutos por atleta no perfil e no jogo.";
   renderPlayPicker();
   renderFocusPanel();
   $("selPlayer").textContent = ctx.game.player

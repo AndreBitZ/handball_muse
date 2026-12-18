@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.31.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.31.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.31.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.31.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.31.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.32.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.32.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.32.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.32.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.32.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -629,32 +629,6 @@ $("saveTargets").onclick=()=>{const targets={};
   document.querySelectorAll("[data-target]").forEach(inp=>{if(inp.value!=="")targets[inp.dataset.target]=Number(inp.value);});
   ctx.game.targets=targets;save();renderAlerts();mostrarMensagem("Alvos guardados neste jogo.");};
 $("flipBtn").onclick = () => { ctx.game.courtFlip = !ctx.game.courtFlip; save(); renderCourt(); };
-$("teamLus").onclick = () => { if(ctx.game.focusPlayer){mostrarMensagem("Modo uma jogadora activo. Escolhe Sem jogadora focada ou desactiva o modo nas Definições para trocar de equipa.");return;} ctx.game.team="MinhaEquipa"; ctx.game.player=null; save(); renderPlayers(); };
-$("teamAdv").onclick = () => { if(ctx.game.focusPlayer){mostrarMensagem("Modo uma jogadora activo. Escolhe Sem jogadora focada ou desactiva o modo nas Definições para trocar de equipa.");return;} ctx.game.team="Adversário"; ctx.game.player=null; save(); renderPlayers(); };
-$("grBtn").onclick = () => {
-  const grid = $("grGrid");
-  if(grid.style.display !== "none"){ grid.style.display = "none"; return; }
-  grid.style.display = "grid";
-  grid.innerHTML = ctx.game.rosters.MinhaEquipa.map(p =>
-    `<button class="player ${ctx.game.gr===p[1]?"sel":""}" data-grhome="${p[0]}"><b>${p[0]}</b><span>${escHtml(nomeCurto(p[1]))}</span></button>`).join("");
-  grid.querySelectorAll("[data-grhome]").forEach(b => b.onclick = () => {
-    const p = ctx.game.rosters.MinhaEquipa.find(x => x[0]==b.dataset.grhome);
-    if(!seleccionarGR("MinhaEquipa",p))return;
-    ctx.game.updatedAt=new Date().toISOString();
-    grid.style.display = "none"; save(); renderPlayers(); }); };
-$("grAdvBtn").onclick = () => {
-  const grid = $("grAdvGrid");
-  if(grid.style.display !== "none"){ grid.style.display = "none"; return; }
-  grid.style.display = "grid";
-  grid.innerHTML = ctx.game.rosters["Adversário"].map(p =>
-    `<button class="player ${ctx.game.grAdv===p[0]+" "+p[1]?"sel":""}" data-gr="${p[0]}"><b>${p[0]}</b><span>${escHtml(nomeCurto(p[1]))}</span></button>`).join("");
-  grid.querySelectorAll("[data-gr]").forEach(b => b.onclick = () => {
-    const p = ctx.game.rosters["Adversário"].find(x => x[0]==b.dataset.gr);
-    if(!seleccionarGR("Adversário",p))return;
-    ctx.game.updatedAt=new Date().toISOString();
-    grid.style.display = "none";
-    save(); renderPlayers(); });
-  grid.style.display = "grid"; };
 async function setWakeLock(on){
   try{ if(on && "wakeLock" in navigator) ctx.wakeLock = await navigator.wakeLock.request("screen");
        else if(ctx.wakeLock){ await ctx.wakeLock.release(); ctx.wakeLock=null; } }catch(e){}

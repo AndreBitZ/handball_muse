@@ -983,7 +983,7 @@
 .teamCollective .rosterName,.teamCollective .rosterPosition{display:block;width:100%;overflow-wrap:break-word}
 .teamCollective .rosterName{font-weight:850;margin-top:4px}.teamCollective .rosterPosition{font-size:12.5px;color:var(--muted);margin-top:4px}
 
-/* v8.31.0 Acumuladas colectivas premium visual-first.
+/* v8.32.0 Acumuladas colectivas premium visual-first.
    Apresentacao apenas: numeros, logica e cliques intactos. */
 .teamCollective{overflow-x:clip}
 .teamCollective .tcTopActions{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -1218,6 +1218,35 @@
     print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
 
-/* v8.31.0 em campo nas duas equipas */
-#onCourtTeams .teamBtn{font-size:15px;padding:12px 8px}
-#onCourt .player small{display:block;margin-top:3px}
+
+/* v8.32.0 Ao vivo: uma so dashboard, dois planteis lado a lado.
+   Cartao selecciona equipa+jogadora para o evento; Entrar/Sair e GR sao
+   controlos proprios, sem dashboard duplicada em cima/baixo. */
+.liveRosters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.liveRoster{border:2px solid var(--hm-border-strong);border-radius:var(--hm-radius-lg);padding:9px;background:var(--hm-surface);min-width:0}
+.liveRosterAway{border-top:6px solid var(--hm-away)}
+.liveRosterHome{border-top:6px solid var(--hm-primary)}
+.liveRoster.teamSel{box-shadow:0 0 0 3px var(--hm-focus)}
+.liveRoster>header{display:grid;gap:1px;margin-bottom:8px;text-align:center}
+.liveRoster>header strong{font-size:17px;line-height:1.15;overflow-wrap:anywhere}
+.liveRoster>header span{font-weight:950}
+.liveRoster>header small{color:var(--hm-muted);font-weight:750;overflow-wrap:anywhere}
+.liveRosterGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(104px,100%),1fr));gap:7px}
+.livePlayerCard{display:grid;gap:5px;min-width:0}
+.livePlayerMain{width:100%;min-height:104px;padding:8px 4px}
+.livePlayerMain b{font-size:24px}
+.livePlayerMain span{font-size:12px;overflow-wrap:anywhere}
+.livePlayerMain small{display:block;margin-top:2px;font-size:11px;line-height:1.15;color:var(--hm-muted);font-weight:750;overflow-wrap:anywhere}
+.livePlayerCard.onCourt .livePlayerMain{background:var(--hm-live-selected-bg);border-color:var(--hm-focus)}
+.livePlayerCard.onCourt .liveCourtState{color:var(--hm-text);font-weight:950}
+.livePlayerCard.sel .livePlayerMain{outline:4px solid var(--hm-focus);outline-offset:1px}
+.livePlayerCard.isGr .livePlayerMain{box-shadow:inset 0 0 0 3px var(--hm-ok)}
+.livePlayerActions{display:grid;grid-template-columns:1fr auto;gap:5px}
+.livePlayerActions button{min-height:40px;padding:7px 8px;font-size:13px;font-weight:900}
+.livePlayerActions button.sel{background:var(--hm-ok);color:#fff;border-color:var(--hm-ok)}
+.liveRosters.fastMode .livePlayerActions{display:none}
+.liveRosters.fastMode .livePlayerMain{min-height:92px}
+@media (max-width:699px){
+  .liveRosters{grid-template-columns:1fr}
+  .liveRosterGrid{grid-template-columns:repeat(auto-fill,minmax(min(96px,100%),1fr))}
+}

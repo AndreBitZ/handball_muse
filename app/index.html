@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.31.0">
-<link rel="icon" href="icon.svg?v=v8.31.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.32.0">
+<link rel="icon" href="icon.svg?v=v8.32.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.31.0">
+<link rel="stylesheet" href="css/app.css?v=v8.32.0">
 </head>
 <body>
 <div id="flash"></div>
@@ -67,29 +67,15 @@
   </section>
 
   <section class="card">
-    <h2>1 · Equipa e jogadora</h2>
-    <div class="row">
-      <button class="teamBtn" id="teamLus">A minha equipa</button>
-      <button class="teamBtn" id="teamAdv">Adversário</button>
-    </div>
-    <div class="grid" id="players" style="margin-top:10px"></div>
+    <h2>1 · Plantéis — toca na jogadora para o evento</h2>
+    <p class="hint">Os dois plantéis estão sempre visíveis, lado a lado. Tocar no cartão selecciona equipa e jogadora para registar; <b>Entrar/Sair</b> mexe só no campo e <b>GR</b> escolhe a guarda-redes em campo.</p>
+    <div id="liveRosters" class="liveRosters" aria-label="Plantéis das duas equipas"></div>
+    <p class="hint" id="minutesHint"></p>
     <div id="focusPanel"></div>
-    <div id="onCourtPanel">
-      <p class="hint" style="margin:12px 0 4px">Em campo / substituições — escolhe a equipa, depois toca para entrar ou sair (sete em campo em cada equipa, GR incluída; minutos contam com o relógio a correr)</p>
-      <div class="row" id="onCourtTeams"></div>
-      <div class="grid" id="onCourt" style="margin-top:8px"></div>
-      <p class="hint" id="minutesHint"></p>
-    </div>
     <div class="row" style="margin-top:10px" id="situacao"></div>
     <p class="hint" style="margin:12px 0 4px">Sistema defensivo em campo (muda só quando o sistema muda; fica registado em cada evento)</p>
     <div class="row" id="defLusRow"></div>
     <div class="row" id="defAdvRow" style="margin-top:6px"></div>
-    <p class="hint"><span id="grHomeLabel">GR da minha equipa em campo:</span> <button id="grBtn">— escolher —</button>
-      <span class="hint">(toca para escolher no plantel; muda só na substituição)</span></p>
-    <div class="grid" id="grGrid" style="display:none;margin-top:8px"></div>
-    <p class="hint">GR adversária em campo: <button id="grAdvBtn">— escolher —</button>
-      <span class="hint">(toca para escolher no plantel adversário; muda só na substituição)</span></p>
-    <div class="grid" id="grAdvGrid" style="display:none;margin-top:8px"></div>
   </section>
 
   <section class="card">
@@ -239,9 +225,9 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.31.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.32.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.31.0"></script>
-<script type="module" src="js/main.mjs?v=v8.31.0"></script>
+<script src="js/atualizar.js?v=v8.32.0"></script>
+<script type="module" src="js/main.mjs?v=v8.32.0"></script>
 </body>
 </html>
