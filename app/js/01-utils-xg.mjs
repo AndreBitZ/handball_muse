@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.28.2";
+export const APP_VERSION="v8.28.3";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
@@ -59,7 +59,12 @@ export const slugId = txt => semAcentos(txt||"").toLowerCase().replace(/[^a-z0-9
 
 // Posses ligadas vivem no modulo encapsulado 12-etapa4-posses.mjs.
 
-export const escHtml = txt => String(txt??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+export const escHtml = txt => {
+  if(txt==null)return "";
+  if(typeof txt==="number")return Number.isFinite(txt)?String(txt):"—";
+  if(typeof txt==="object"||typeof txt==="function")return "";
+  return String(txt).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+};
 export const escAttr = escHtml;
 // Etapa 6: URLs vindos de Drive/FAP/backup/sessao nunca entram crus em
 // href/src. So http/https; javascript:/data:/vbscript: caem para vazio.

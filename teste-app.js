@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.28.2 JS", d.body.textContent.includes("v8.28.2 (JS)"));
+  check("rodapé v8.28.3 JS", d.body.textContent.includes("v8.28.3 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.28.2" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.28.3" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -908,7 +908,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.28.2")&&idx.includes("app.css?v=v8.28.2")&&
+      idx.includes("main.mjs?v=v8.28.3")&&idx.includes("app.css?v=v8.28.3")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -925,17 +925,17 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.28.2')&&vig.includes('TARGET = "v8.28.2"')&&
+      idx.includes('js/atualizar.js?v=v8.28.3')&&vig.includes('TARGET = "v8.28.3"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.28.2"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.28.2"'));
+      mainM.includes('from "./contexto.mjs?v=v8.28.3"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.28.3"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.28.2")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.28.3")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1012,7 +1012,7 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.28.2: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.28.3: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1051,7 +1051,7 @@ setTimeout(()=>{
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("Dados locais estão a demorar")&&
       fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("IndexedDB demorou/bloqueado"));
 
-    // v8.28.2: variantes criadas/FAP sao uma identidade; FAP complementa.
+    // v8.28.3: variantes criadas/FAP sao uma identidade; FAP complementa.
     const seasonNow=w.__ctx.store.games[0].season;
     w.__ctx.store.minhaEquipa="Lusitano";
     w.__ctx.store.equipas=[{name:"Academico",escalao:"Sénior Feminino",season:seasonNow},
@@ -1094,9 +1094,23 @@ setTimeout(()=>{
       acadCards[0].querySelector(".rosterPosition").textContent.includes("app + FAP")&&
       !!acadCards[0].querySelector(".rosterCard img"));
     const cssRoster=fs.readFileSync(APP_DIR+"css/app.css","utf8");
-    check("plantel nome posicao linhas separadas sem overflow",
-      cssRoster.includes(".rosterCard .rosterName,.rosterCard .rosterPosition{display:block")&&
-      cssRoster.includes("overflow-wrap:anywhere")&&cssRoster.includes("minmax(min(112px,100%),1fr)"));
+    const equipasTxt=d.getElementById("panel-equipas").textContent;
+    const jogosCells=[...d.querySelectorAll("#panel-equipas table tr")].slice(1)
+      .map(tr=>tr.children[1]&&tr.children[1].textContent.trim());
+    check("Equipas coluna Jogos numerica sem undefined NaN object",
+      jogosCells.length>0&&jogosCells.every(x=>/^\d+$/.test(x))&&
+      !/undefined|NaN|\[object/.test(equipasTxt));
+    check("plantel cartao clicavel em coluna foto numero nome posicao",
+      cssRoster.includes("#panel-equipas .rosterCard.nomeClicavel")&&
+      cssRoster.includes("display:flex;flex-direction:column")&&
+      cssRoster.includes("minmax(min(128px,100%),1fr)")&&
+      cssRoster.includes("width:56px;height:56px"));
+    // Dimensoes: painel iPad 1180/1024 -> 3 equipas; cartao equipa
+    // desconta padding painel/cartao; plantel 2 por linha >=128px.
+    const teamW=w=>(w-24-2*14)/3, rosterW=w=>(teamW(w)-32-8)/2;
+    check("dimensoes iPad 3 colunas equipas plantel legivel",
+      cssRoster.includes("@media (min-width:980px){#panel-equipas .teamCards{grid-template-columns:repeat(3,minmax(0,1fr))}}")&&
+      teamW(1180)>360&&rosterW(1180)>=150&&teamW(1024)>310&&rosterW(1024)>=128);
     w.__ctx.currentTab="inicio";w.__ctx.renderCreateTab();
     check("Hoje Estarreja Garrett apos FAP adoptado e cache compacta",
       d.getElementById("panel-inicio").textContent.includes("ESTARREJA AC")&&

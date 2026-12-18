@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.2";
-import { escHtml, safeHttpUrl, safeImageUrl, fapCollectionSeason, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.2";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.2";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.2";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.3";
+import { escHtml, safeHttpUrl, safeImageUrl, fapCollectionSeason, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.3";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.3";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.3";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -180,8 +180,8 @@ function renderGamesTab(){
     const g=ctx.store.games.find(x=>x.id===ctx.selectedGameId);
     if(!g){$("gameDetail").innerHTML="";return;}
     const agg=aggregateEvents([g]);
-    const rows=Object.values(agg.teams).map(t=>`<tr><td>${escHtml(t.name)}</td><td>${t.goals}</td><td>${t.shots}</td>
-      <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td>
+    const rows=Object.values(agg.teams).map(t=>`<tr><td>${escHtml(t.name)}</td><td>${Number.isFinite(t.goals)?t.goals:0}</td><td>${Number.isFinite(t.shots)?t.shots:0}</td>
+      <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${(Number.isFinite(t.xg)?t.xg:0).toFixed(2)}} (n=${Number.isFinite(t.shots)?t.shots:0})</td>
       <td>${t.perdas+t.roubos}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
     const players=Object.values(agg.players).sort((a,b)=>b.pts-a.pts).map(p=>
       `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-escalao="${escHtml(normalizeEscalao(g.escalao))}">${fotoHtml(p.cipa,p.name,false,normalizeEscalao(g.escalao))}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.goals}</td><td>${p.shots}</td>
@@ -279,7 +279,7 @@ function renderTeamsTab(){
       return url?`<span class="crest"><img src="${escHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback></span>`
         :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};
     const rows=entities.filter(e=>e.agg).map(e=>{const t=e.agg;
-      return `<tr><td>${crest(e)} <b>${escHtml(e.name)}</b>${e.fap&&!HandballIdentity.sameTeamIdentity(e.fap.nome,e.name)?`<span class="teamOfficialName">FAP: ${escHtml(e.fap.nome)}</span>`:""}</td><td>${t.jogos}</td><td>${t.goals}</td><td>${t.shots}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2).replace(".",",")} (n=${t.shots})</td><td>${t.xgPerShot==null?"—":t.xgPerShot.toFixed(2).replace(".",",")}</td><td>${t.perdas}</td><td>${t.roubos}</td><td>${t.excl}</td><td>${t.seteGoals}/${t.seteShots}</td></tr>`;}).join("");
+      return `<tr><td>${crest(e)} <b>${escHtml(e.name)}</b>${e.fap&&!HandballIdentity.sameTeamIdentity(e.fap.nome,e.name)?`<span class="teamOfficialName">FAP: ${escHtml(e.fap.nome)}</span>`:""}</td><td>${Number.isFinite(t.games)?t.games:0}</td><td>${Number.isFinite(t.goals)?t.goals:0}</td><td>${Number.isFinite(t.shots)?t.shots:0}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${(Number.isFinite(t.xg)?t.xg:0).toFixed(2)}.replace(".",",")} (n=${Number.isFinite(t.shots)?t.shots:0})</td><td>${!Number.isFinite(t.xgPerShot)?"—":t.xgPerShot.toFixed(2)}.replace(".",",")}</td><td>${Number.isFinite(t.perdas)?t.perdas:0}</td><td>${Number.isFinite(t.roubos)?t.roubos:0}</td><td>${Number.isFinite(t.excl)?t.excl:0}</td><td>${Number.isFinite(t.seteGoals)?t.seteGoals:0}/${Number.isFinite(t.seteShots)?t.seteShots:0}</td></tr>`;}).join("");
     const cards=entities.map(e=>{
       const official=e.fap&&e.fap.nome;
       const roster=e.roster.slice().sort((a,b)=>(Number(a.numero)||999)-(Number(b.numero)||999)||String(a.nome).localeCompare(String(b.nome),"pt"));
@@ -293,7 +293,7 @@ function renderTeamsTab(){
           <span class="rosterName">${escHtml(nomeCurto(pl.nome))}</span>
           <span class="rosterPosition">${escHtml(pos)}${origin?" · "+escHtml(origin):""}</span></div>`;}).join("")}</div>`
         :'<p class="hint">Sem plantel registado.</p>';
-      const obtained=e.agg?`${e.agg.jogos} jogo(s) registado(s) · ${e.agg.goals} golos · ${e.agg.shots} remates · xG total ${e.agg.xg.toFixed(2).replace(".",",")} (n=${e.agg.shots})`
+      const obtained=e.agg?`${Number.isFinite(e.agg.games)?e.agg.games:0} jogo(s) registado(s) · ${e.agg.goals} golos · ${e.agg.shots} remates · xG total ${(Number.isFinite(e.agg.xg)?e.agg.xg:0).toFixed(2)}.replace(".",",")} (n=${e.agg.shots})`
         :(e.created?"Equipa criada, ainda sem jogos registados.":"Sem jogos registados na app.");
       const clas=e.classificacao;
       const fapInfo=e.fap||clas?`${escHtml((fapEsc&&fapEsc.competicao)||"Dados oficiais FAP")}${clas?` · ${escHtml(clas.posicao)}.º · ${escHtml(clas.pontos)} pts · ${escHtml(clas.jogos??"")} jogos · ${escHtml(clas.golosMarcados??"")}-${escHtml(clas.golosSofridos??"")}`:""}${e.fap&&e.fap.plantel?` · plantel FAP ${e.fap.plantel.length} atleta(s)`:""}`

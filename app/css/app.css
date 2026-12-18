@@ -945,3 +945,25 @@
   @media (max-width:600px){.replayCourtWrap{width:min(420px,100%)}.replayCourtWrap svg{max-height:46vh}}
 
 .teamIdentityBadges{display:flex;gap:6px;flex-wrap:wrap}.teamIdentityBadges span{border:1px solid var(--border);border-radius:999px;padding:2px 8px;font-size:11px;font-weight:800}.teamSourceSection{margin-top:12px;padding-top:10px;border-top:1px solid var(--border)}.teamSourceSection h4{margin:0 0 6px}.teamOfficialName{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
+
+/* v8.28.3 Equipas iPad: 3 equipas por linha, plantel legivel.
+   Causa anterior: .nomeClicavel{display:inline-flex} punha foto, numero,
+   nome e posicao lado a lado nos cartoes clicaveis e esmagava o texto. */
+#panel-equipas .teamCards{display:grid;grid-template-columns:1fr;gap:14px;align-items:start}
+#panel-equipas .teamCards>.dashCard{min-width:0;width:100%}
+@media (min-width:700px){#panel-equipas .teamCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (min-width:980px){#panel-equipas .teamCards{grid-template-columns:repeat(3,minmax(0,1fr))}}
+#panel-equipas .rosterGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(128px,100%),1fr));gap:8px}
+#panel-equipas .rosterCard,#panel-equipas .rosterCard.nomeClicavel{
+  display:flex;flex-direction:column;align-items:center;justify-content:flex-start;
+  min-width:0;width:100%;min-height:44px;padding:10px 8px;text-align:center;
+  text-decoration:none;overflow:hidden}
+#panel-equipas .rosterCard img.foto,#panel-equipas .rosterCard img{
+  width:56px;height:56px;flex:0 0 56px;display:block;margin:0 auto 6px;
+  border-radius:50%;object-fit:cover}
+#panel-equipas .rosterCard b{display:block;width:100%;font-size:22px;line-height:1.1;margin:0}
+#panel-equipas .rosterCard .rosterName,#panel-equipas .rosterCard .rosterPosition{
+  display:block;width:100%;min-width:0;overflow-wrap:break-word;word-break:normal;hyphens:auto}
+#panel-equipas .rosterCard .rosterName{font-size:14px;font-weight:850;line-height:1.25;margin-top:4px}
+#panel-equipas .rosterCard .rosterPosition{font-size:12.5px;line-height:1.35;margin-top:4px}
+#panel-equipas .tableWrap{max-width:100%;overflow-x:auto}
