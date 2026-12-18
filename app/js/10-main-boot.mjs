@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.25.4";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.26.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -94,7 +94,7 @@ $("updateBtn").onclick = async () => {
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-// Etapa 7 + v8.25.4 performance: primeiro ecra rapido e honesto.
+// Etapa 7 + v8.26.0 performance: primeiro ecra rapido e honesto.
 // Skeleton imediato (sem dados inventados), nucleo IndexedDB a seguir,
 // FAP/treinos pesados em idle depois da primeira pintura. Render inicial
 // so do separador visivel; render() completo do Ao vivo apenas com jogo

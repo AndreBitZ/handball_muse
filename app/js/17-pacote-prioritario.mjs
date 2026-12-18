@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.25.4";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.25.4";
+import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.26.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.26.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")

@@ -1,7 +1,7 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.4";
-import {APP_VERSION, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.4";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
+import {APP_VERSION, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -25,12 +25,17 @@ function renderDrive(){
   if(cs)cs.textContent="Google OAuth Client ID: "+(ctx.driveConfig.clientId?"configurado neste aparelho (valor oculto)":"por configurar");
   if(ks)ks.textContent="Google API key: "+(ctx.driveConfig.apiKey?"configurada neste aparelho (valor oculto)":"por configurar");
   $("driveDatabase").checked = ctx.driveConfig.database !== false;
+  const mirrorBox=$("driveCentralMirrorDaily");
+  if(mirrorBox) mirrorBox.checked = !(ctx.driveConfig.centralMirrorDailyExplicit===true && ctx.driveConfig.centralMirrorDaily===false);
+  const timingsEl=$("driveSyncTimings");
+  if(timingsEl) timingsEl.textContent = ctx.driveConfig.lastSyncTimings ?
+    "Ultima sincronizacao: "+ctx.driveConfig.lastSyncTimings+"." : "";
   const fragBox=$("driveFragmented"), fragStatus=$("driveFragmentStatus");
   if(fragBox) fragBox.checked = ctx.driveConfig.fragmented === true;
   if(fragStatus){
     const pending=(ctx.driveConfig.pendingFragments||[]).length;
     fragStatus.textContent = ctx.driveConfig.fragmented === true
-      ? "Fragmentada ligada por defeito: fragmentos alterados + manifesto, base central como espelho. ⚠ Actualiza e sincroniza todos os aparelhos; nao mistures ligada e desligada"+
+      ? "Fragmentada ligada por defeito: so fragmentos alterados + manifesto; espelho central diario/manual/recuperacao. ⚠ Actualiza e sincroniza todos os aparelhos; nao mistures ligada e desligada"+
         (ctx.driveConfig.lastFragmentRevision ? " · última revisão fragmentada "+ctx.driveConfig.lastFragmentRevision : "")+
         (pending ? " · ⚠ "+pending+" fragmento(s) pendente(s) da última tentativa — sincroniza outra vez para retomar" : " · sem fragmentos pendentes")+"."
       : "Fragmentada desligada por preferência explícita deste aparelho: sincroniza só a base central. ⚠ Não mistures aparelhos com a fragmentada ligada e desligada"+
@@ -244,10 +249,13 @@ async function chooseDriveFolder(){
 }
 async function driveFetch(url, options){
   const token = await driveAccessToken(false);
+  const stats=ctx._syncStats;
+  if(stats){ stats.requests++; stats.bytesUp+=new TextEncoder().encode(String((options&&options.body)||"")).length; }
   const res = await fetch(url, Object.assign({}, options || {}, {
     headers: Object.assign({Authorization: "Bearer "+token}, (options && options.headers) || {})
   }));
   const text = await res.text();
+  if(stats) stats.bytesDown+=new TextEncoder().encode(text).length;
   let data = {};
   try { data = text ? JSON.parse(text) : {}; } catch(e) {}
   if(!res.ok){
@@ -263,32 +271,59 @@ async function findDriveChild(name,parentId,mimeType){
   return found.files && found.files[0];
 }
 async function ensureDrivePath(parts){
-  let parentId = ctx.driveConfig.folderId; if(!parentId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
+  // Dedupe por prefixo: caminhos paralelos que partilham pastas nao criam
+  // pastas duplicadas (fragmento gravado numa copia e manifesto noutra).
+  ctx._ensureFolderPromises=ctx._ensureFolderPromises||{};
+  let parentId=ctx.driveConfig.folderId;
+  if(!parentId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
   const walked=[];
   for(const name of parts){
     walked.push(name);
     const key=walked.join("/");
-    let folder = ctx.driveConfig.folderIds[key] ? {id:ctx.driveConfig.folderIds[key],name} : null;
-    if(!folder) folder = await findDriveChild(name,parentId,"application/vnd.google-apps.folder");
-    if(!folder){
-      folder = await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink",{
-        method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parentId]})
-      });
+    if(!ctx._ensureFolderPromises[key]){
+      const parentAtStart=parentId;
+      ctx._ensureFolderPromises[key]=(async()=>{
+        let folder=ctx.driveConfig.folderIds[key]?{id:ctx.driveConfig.folderIds[key],name}:null;
+        if(!folder)folder=await findDriveChild(name,parentAtStart,"application/vnd.google-apps.folder");
+        if(!folder){
+          folder=await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink",{
+            method:"POST",headers:{"Content-Type":"application/json"},
+            body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parentAtStart]})
+          });
+        }
+        ctx.driveConfig.folderIds[key]=folder.id;
+        saveDriveConfig();
+        return folder.id;
+      })();
     }
-    ctx.driveConfig.folderIds[key]=folder.id;
-    parentId=folder.id;
+    try{ parentId=await ctx._ensureFolderPromises[key]; }
+    finally{ delete ctx._ensureFolderPromises[key]; }
   }
-  saveDriveConfig();
   return parentId;
 }
 const driveGamePath = g => { classifyGame(g); return [g.season,g.escalao,g.teamName,g.competition,"Jogos",
   g.date+" - "+(g.jornada||"Jogo")+" - "+g.name.replace(/\s+—\s+J\d+$/,"")]; };
+async function findDriveFiles(names,folderId){
+  // Medida 4: metadados em lote, um pedido para central+manifesto+FAP.
+  folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
+  const esc=n=>n.replace(/'/g,"\\'");
+  const q = "("+names.map(n=>"name = '"+esc(n)+"'").join(" or ")+") and '"+folderId+"' in parents and trashed = false";
+  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime,appProperties)&pageSize=20");
+  const byName={};
+  (found.files||[]).forEach(f=>{ if(!byName[f.name])byName[f.name]=f; });
+  ctx.driveConfig.fileIds=ctx.driveConfig.fileIds||{};
+  Object.values(byName).forEach(f=>{ ctx.driveConfig.fileIds[folderId+"/"+f.name]=f.id; });
+  return byName;
+}
 async function findDriveFile(name,folderId){
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
-  const q = "name = '"+name.replace(/'/g,"\\'")+"' and '"+folderId+"' in parents and trashed = false";
-  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime,appProperties)&pageSize=10");
-  return found.files && found.files[0];
+  const byName=await findDriveFiles([name],folderId);
+  return byName[name];
+}
+async function driveFileMetadata(fileId){
+  if(!fileId) return null;
+  try{ return await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,name,modifiedTime,appProperties,trashed"); }
+  catch(e){ return null; }
 }
 async function uploadDriveFile(name, content, mimeType, existingFile, folderId, metadataExtra){
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
@@ -307,5 +342,5 @@ async function uploadDriveFile(name, content, mimeType, existingFile, folderId, 
     body
   });
 }
-export const api = registerModule("09-drive.mjs", { renderDrive, gameInventory, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, uploadDriveFile });
-export { renderDrive, gameInventory, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, uploadDriveFile };
+export const api = registerModule("09-drive.mjs", { renderDrive, gameInventory, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile });
+export { renderDrive, gameInventory, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile };

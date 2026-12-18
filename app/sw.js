@@ -1,9 +1,9 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
-// v8.25.4 performance: JS/CSS versionados sao cache-first (a query ?v=
+// v8.26.0 performance: JS/CSS versionados sao cache-first (a query ?v=
 // muda a cada versao, por isso cache antiga nunca serve codigo novo);
 // HTML navega rede-primeiro com prazo curto e cai para cache se a rede
 // demorar, para o primeiro ecra nao ficar preso a 27 pedidos no-store.
-const VERSION = "v8.25.4";
+const VERSION = "v8.26.0";
 const CACHE = "muse-andebol-" + VERSION;
 const FILES = ["./", "./index.html", "./manifest.webmanifest", "./icon.svg", "./css/app.css", "./js/main.mjs", "./js/atualizar.js", "./js/contexto.mjs", "./js/00-contratos-dados.mjs", "./js/01-utils-xg.mjs", "./js/01b-campo-oficial.mjs", "./js/02-store-migracao.mjs", "./js/02b-armazenamento-local.mjs", "./js/03-live-core.mjs", "./js/04-jogos-equipas-perfis.mjs", "./js/06-live-render.mjs", "./js/06b-live-leitura.mjs", "./js/07-export-drive-config.mjs", "./js/08-tabs-consulta.mjs", "./js/08b-consulta-abas.mjs", "./js/09-drive.mjs", "./js/09b-drive-merge-sync.mjs", "./js/11b-etapa3-voz.mjs", "./js/10-main-boot.mjs", "./js/12-etapa4-posses.mjs", "./js/13-fragmentos-drive.mjs", "./js/14-fase4-core.mjs", "./js/16-etapa8-decisao.mjs", "./js/17-pacote-prioritario.mjs", "./js/17b-pacote-ui.mjs", "./js/18-posicoes-zerozero.mjs"];
 

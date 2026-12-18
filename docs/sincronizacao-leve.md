@@ -102,3 +102,33 @@ real continua necessária: sincronizar duas vezes e confirmar
   carimbo remoto nunca regredem a escolha local.
 - Espelho central mantido até delta real provado no aparelho.
   Fragmentos órfãos não são apagados em massa.
+
+## v8.26.0 — 8 medidas de velocidade (ordem do André, 18 Dez 2026)
+
+1. Delta só do que mudou: fragmentos por jogo/meta/atletas/FAP/treinos;
+   sem delta, manifesto e espelho não são reescritos e a revisão fica.
+2. Espelho central só diário/manual/recuperação (fragmentada falhou ou
+   desligada); flag reversível em Definições volta ao espelho em cada sync.
+   Botão "Gravar espelho central agora" força espelho + backup.
+3. FAP lazy: entrada FAP do manifesto reutilizada sem descarregar o bloco
+   completo; calendário compacto local serve o Hoje e o bloco entra em
+   segundo plano depois da sincronização.
+4. Drive em lote/paralelo limitado: metadados central+manifesto+FAP num
+   pedido, IDs de ficheiros/pastas reutilizados, pastas deduplicadas por
+   prefixo, uploads de fragmentos com limite 3, leituras com limite 4.
+5. Derivados (`jogo.json`, `eventos.csv`, índice adversário) em fila
+   persistida em segundo plano, fora do tempo crítico da sincronização.
+6. Backup completo diário/manual/recuperação, não em cada sincronização;
+   retenção 14 recentes + 1/mês em lixo recuperável mantém-se.
+7. Payload mínimo compacto: JSON sem indentação e sem índices derivados
+   reconstruíveis no espelho. Sem gzip binário: ficheiros continuam legíveis
+   e restauráveis directamente.
+8. Tempos por fase visíveis (leitura, fusão, concorrência, FAP, fragmentos,
+   espelho, total) com pedidos Drive e KB enviados/recebidos, guardados em
+   `driveConfig.lastSyncTimings` e mostrados nas Definições.
+
+Rollback: desmarcar "Espelho central só diário/manual" repõe o comportamento
+antigo sem apagar nada; manifesto/fragmentos antigos continuam legíveis e a
+base central antiga continua fallback. Prova pendente: duas sincronizações
+no aparelho principal (primeira com delta, segunda 0 fragmentos sem
+reescrever manifesto/espelho) antes do jogo de sábado.

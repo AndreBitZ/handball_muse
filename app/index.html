@@ -10,7 +10,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon.svg">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.25.4">
+<link rel="stylesheet" href="css/app.css?v=v8.26.0">
 </head>
 <body>
 <div id="flash"></div>
@@ -183,14 +183,17 @@
       </p>
       <p><label style="font-weight:800"><input type="checkbox" id="driveDatabase" style="width:auto"> Drive como base de dados (sincronização automática)</label></p>
       <p><label style="font-weight:800"><input type="checkbox" id="driveFragmented" style="width:auto"> Drive fragmentada (ligada por defeito)</label></p>
-      <p class="hint" id="driveFragmentStatus">Fragmentada ligada por defeito: fragmentos alterados + manifesto, base central como espelho.</p>
-      <p class="hint">Com a fragmentada ligada, cada sincronização grava só os fragmentos alterados (atletas, FAP, treinos, meta e um por jogo), depois o manifesto, e a seguir a base central completa como espelho de rollback. Nunca apaga nada na Drive. ⚠ Actualiza e sincroniza todos os aparelhos que usam esta base: não mistures aparelhos com a fragmentada ligada e desligada. Desligar aqui é uma preferência explícita deste aparelho.</p>
+      <p class="hint" id="driveFragmentStatus">Fragmentada ligada por defeito: so fragmentos alterados + manifesto; espelho central diario/manual/recuperacao.</p>
+      <p><label style="font-weight:800"><input type="checkbox" id="driveCentralMirrorDaily" style="width:auto"> Espelho central só diário/manual (sincronização rápida)</label></p>
+      <p class="hint" id="driveSyncTimings"></p>
+      <p class="hint">Com a fragmentada ligada, a sincronização normal grava só os fragmentos alterados (atletas, FAP, treinos, meta e um por jogo) e depois o manifesto; sem alterações, não reescreve nada. A base central completa fica como espelho diário, manual ou de recuperação se a fragmentada falhar. Desmarcar a opção acima volta ao espelho em cada sincronização. Nunca apaga nada na Drive. ⚠ Actualiza e sincroniza todos os aparelhos que usam esta base: não mistures aparelhos com a fragmentada ligada e desligada. Desligar aqui é uma preferência explícita deste aparelho.</p>
       <p class="row">
         <button id="driveFolderBtn">Escolher pasta handballmuse</button>
         <button id="driveSyncBtn" class="primary">Sincronizar agora</button>
       </p>
       <p class="row">
         <button id="driveUploadBtn">Guardar CSV + JSON do jogo</button>
+        <button id="driveMirrorBtn">Gravar espelho central agora</button>
       </p>
       <p class="hint">Estrutura: <b>handballmuse / época / escalão / equipa / campeonato / Jogos / jogo</b>. A base central fica em <b>00 - Base de Dados</b>. CIPA, nome completo e data de nascimento ficam só na base privada; na app vês número, primeiro e último nome.</p>
     </details>
@@ -232,9 +235,9 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.25.4</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.26.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.25.4"></script>
-<script type="module" src="js/main.mjs?v=v8.25.4"></script>
+<script src="js/atualizar.js?v=v8.26.0"></script>
+<script type="module" src="js/main.mjs?v=v8.26.0"></script>
 </body>
 </html>

@@ -1,8 +1,8 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.4";
-import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.4";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.25.4";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
+import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.26.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -25,7 +25,7 @@ const jsonContent = g => { g=g||ctx.game; return JSON.stringify(Object.assign({}
   _meta:{fonteCanonica:"handballmuse/00 - Base de Dados/handball_muse_base_dados.json",
     derivadoEm:new Date().toISOString(), revisaoBase:ctx.driveConfig.lastRevision||null,
     caminhoDrive:"handballmuse/"+driveGamePath(g).join("/")}
-}),null,2); };
+})); };
 $("exportBtn").onclick = () => download(gameFileBase()+".csv", csvContent(), "text/csv");
 $("jsonBtn").onclick = () => download(gameFileBase()+".json", jsonContent(), "application/json");
 
@@ -51,6 +51,8 @@ else
   ctx.driveConfig.fragmented = true;
 if(!Array.isArray(ctx.driveConfig.pendingFragments)) ctx.driveConfig.pendingFragments = [];
 if(!ctx.driveConfig.folderIds) ctx.driveConfig.folderIds = {};
+if(!ctx.driveConfig.fileIds) ctx.driveConfig.fileIds = {};
+if(!Array.isArray(ctx.driveConfig.pendingDerivedKeys)) ctx.driveConfig.pendingDerivedKeys = [];
 const driveStatus = msg => { $("driveStatus").textContent = msg; };
 function saveDriveConfig(){
   localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(ctx.driveConfig));

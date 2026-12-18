@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.25.4";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.25.4";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.25.4";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.25.4";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.26.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.26.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.26.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.26.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -427,7 +427,7 @@ async function idbBoot(){
       }
       adoptStore(store);
       ctx.storageStatus="IndexedDB entidades (fonte principal)";
-      // v8.25.4: FAP/treinos NAO bloqueiam o primeiro ecra. O Hoje usa
+      // v8.26.0: FAP/treinos NAO bloqueiam o primeiro ecra. O Hoje usa
       // cache compacta do fim de semana; o bloco FAP completo (calendario,
       // planteis e fotos de todas as equipas) entra em idle depois da
       // primeira pintura e redesenha uma vez. Sync/relatorios continuam a

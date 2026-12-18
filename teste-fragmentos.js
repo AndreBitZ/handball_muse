@@ -35,9 +35,9 @@ class FakeDrive {
     this.calls.push(call);
     if (u.includes("/drive/v3/files?q=")) {
       const q = decodeURIComponent(u.split("q=")[1].split("&")[0]);
-      const name = (q.match(/name = '([^']+)'/) || [])[1];
+      const names = [...q.matchAll(/name = '([^']+)'/g)].map(m=>m[1]);
       const parent = (q.match(/'([^']+)' in parents/) || [])[1];
-      const list = name ? this.find(name, parent)
+      const list = names.length ? names.flatMap(name=>this.find(name, parent))
         : [...this.files.values()].filter(f=>f.parents.includes(parent)&&!f.trashed);
       return this.resp({ files: list.map(f => this.pub(f)) });
     }
@@ -183,9 +183,15 @@ const setFragmented = (dev, on) => {
   check("segunda sync sem alteracoes: 0 fragmentos gravados (prova delta)",
     upsA2.filter(n => n.startsWith("fragmento_")).length === 0 &&
     dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 6 reutilizado(s)"));
-  check("segunda sync mantem manifesto e espelho central na nova revisao",
-    drive.contentOf("handball_muse_manifesto.json").revision ===
-      drive.contentOf("handball_muse_base_dados.json").revision);
+  check("v8.26 segunda sync sem delta: manifesto/espelho nao reescritos, revisao fica",
+    !upsA2.includes("handball_muse_manifesto.json") &&
+    !upsA2.includes("handball_muse_base_dados.json") &&
+    drive.contentOf("handball_muse_manifesto.json").revision === manifestA.revision &&
+    dev.d.body.textContent.includes("Tempos:") &&
+    dev.d.body.textContent.includes("pedido(s) Drive"));
+  check("v8.26 tempos por fase guardados e visiveis",
+    /leitura \d+ ms/.test(savedConfig(dev).lastSyncTimings||"") &&
+    dev.d.getElementById("driveSyncTimings").textContent.includes("Ultima sincronizacao"));
 
   // B: desligar explicito fica registado e so central; religar explicito volta
   setFragmented(dev, false);
@@ -266,8 +272,8 @@ const setFragmented = (dev, on) => {
     assembledOld.games.find(g => g.id === "g2").events.length === 1);
   drive.failUploadName = null;
   await dev.ctx.syncDriveDatabase(true);
-  check("retomar: manifesto actualizado e fila limpa",
-    drive.contentOf("handball_muse_manifesto.json").revision ===
+  check("retomar: manifesto actualizado, fila limpa, espelho diario pode ficar atras",
+    drive.contentOf("handball_muse_manifesto.json").revision >
       drive.contentOf("handball_muse_base_dados.json").revision &&
     (savedConfig(dev).pendingFragments || []).length === 0);
 
@@ -275,6 +281,8 @@ const setFragmented = (dev, on) => {
   mark = drive.calls.length;
   const devNovo = makeDevice(drive, emptyStore(), { lastSync: undefined });
   await devNovo.ctx.syncDriveDatabase(true);
+  await new Promise(r=>setTimeout(r,30));
+  if(devNovo.ctx._deferredFapPromise) await devNovo.ctx._deferredFapPromise;
   const downloadsG = drive.downloadsSince(mark);
   check("aparelho novo: le manifesto+fragmentos, nao descarrega a central",
     downloadsG.includes("handball_muse_manifesto.json") &&
@@ -331,6 +339,9 @@ const setFragmented = (dev, on) => {
     devExplicito.d.getElementById("driveFragmentStatus").textContent.includes("preferência explícita"));
 
   // L: etapa4 cache+FAP inalterado na segunda sync; cascas fora do payload
+  await dev.ctx.syncDriveDatabase(true); // aquece cache/FAP lazy
+  await new Promise(r=>setTimeout(r,30));
+  if(dev.ctx._deferredFapPromise)await dev.ctx._deferredFapPromise;
   mark=drive.calls.length;
   await dev.ctx.syncDriveDatabase(true);
   const upsL=drive.uploadsSince(mark), downsL=drive.downloadsSince(mark);
@@ -342,7 +353,7 @@ const setFragmented = (dev, on) => {
   const shell2=Object.assign(game("casca2","Sénior Feminino","J08","Equipa B"),{events:[],finished:false});
   const activeShell=Object.assign(game("activa","Sénior Feminino","J08","Equipa B"),{events:[],finished:false});
   dev.ctx.store.games.push(shell2,activeShell); dev.ctx.store.activeGameId="activa";
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncDriveDatabase(true,{forceCentralMirror:true});
   const centralL=drive.contentOf("handball_muse_base_dados.json");
   const manifestL=drive.contentOf("handball_muse_manifesto.json");
   check("etapa4 casca nao activa fora central/manifesto, activa dentro",
@@ -356,6 +367,7 @@ const setFragmented = (dev, on) => {
   for(let i=0;i<20;i++){ const d=new Date(Date.UTC(2025,0,1+i));
     drive.add({name:"handball_muse_base_dados_"+d.toISOString().slice(0,10)+"_0900_rev"+(100+i)+".json",
       mimeType:"application/json",parents:[backupsFolder.id],content:"{}"}); }
+  dev.ctx.driveConfig.lastBackupDate=null;
   await dev.ctx.syncDriveDatabase(true);
   const backupsAlive=[...drive.files.values()].filter(f=>f.parents.includes(backupsFolder.id)&&!f.trashed&&f.name.startsWith("handball_muse_base_dados_"));
   const backupsTrashed=[...drive.files.values()].filter(f=>f.parents.includes(backupsFolder.id)&&f.trashed);
@@ -365,18 +377,37 @@ const setFragmented = (dev, on) => {
   const centralBeforeN=drive.contentOf("handball_muse_base_dados.json");
   drive.onUpload=(name,d)=>{ if(name.startsWith("handball_muse_base_dados_2")){
     const c=d.byName("handball_muse_base_dados.json")[0];
-    c.appProperties={hmRevision:String(centralBeforeN.revision+5)}; d.onUpload=null; } };
+    c.appProperties={hmRevision:String(centralBeforeN.revision+50)}; d.onUpload=null; } };
   let concErr="";
-  try{ await dev.ctx.syncDriveDatabase(true); }catch(e){ concErr=String(e.message||e); }
+  try{ await dev.ctx.syncDriveDatabase(true,{forceBackup:true}); }catch(e){ concErr=String(e.message||e); }
   check("etapa4 concorrencia aborta sem ultimo-ganha silencioso",
     concErr.includes("Outro aparelho sincronizou") &&
     drive.contentOf("handball_muse_base_dados.json").revision===centralBeforeN.revision);
   const cFix=drive.byName("handball_muse_base_dados.json")[0];
   cFix.appProperties={hmRevision:String(centralBeforeN.revision)};
   await dev.ctx.syncDriveDatabase(true);
-  check("etapa4 sync seguinte funde e conclui",
-    drive.contentOf("handball_muse_base_dados.json").revision>centralBeforeN.revision);
+  check("etapa4 sync seguinte funde e conclui (manifesto manda, espelho diario pode ficar)",
+    drive.contentOf("handball_muse_manifesto.json").revision>=centralBeforeN.revision &&
+    dev.d.body.textContent.includes("0 fragmento(s) gravado(s)"));
 
+  // O: v8.26 medidas - flag espelho reversivel, derivados segundo plano, compacto
+  const mirrorBox=dev.d.getElementById("driveCentralMirrorDaily");
+  check("v8.26 flag espelho diario ligada por defeito na UI", mirrorBox && mirrorBox.checked===true);
+  mirrorBox.checked=false; mirrorBox.dispatchEvent(new dev.w.MouseEvent("change",{bubbles:true}));
+  check("v8.26 desligar flag guarda preferencia explicita",
+    savedConfig(dev).centralMirrorDaily===false && savedConfig(dev).centralMirrorDailyExplicit===true);
+  mark=drive.calls.length;
+  await dev.ctx.syncDriveDatabase(true);
+  check("v8.26 flag desligada volta a espelho em cada sync",
+    drive.uploadsSince(mark).includes("handball_muse_base_dados.json"));
+  mirrorBox.checked=true; mirrorBox.dispatchEvent(new dev.w.MouseEvent("change",{bubbles:true}));
+  const fragFile=drive.byName(drive.contentOf("handball_muse_manifesto.json").fragments[0].path.slice(-1)[0])[0];
+  check("v8.26 payload fragmento compacto sem indentacao",
+    fragFile.content.startsWith("{\"schema\"") && !fragFile.content.includes("\n  \""));
+  await dev.ctx.flushDerivedGames().catch(()=>{});
+  check("v8.26 derivados segundo plano concluem e fila limpa",
+    (savedConfig(dev).pendingDerivedKeys||[]).length===0 &&
+    drive.byName("eventos.csv").length>=1 && drive.byName("jogo.json").length>=1);
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
     devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&
     devLegado.errors.length === 0 && devExplicito.errors.length === 0);

@@ -11,8 +11,9 @@
 //   nunca e sobrescrito nem apagado. Por isso uma sincronizacao interrompida
 //   antes do manifesto deixa o manifesto antigo valido e legivel.
 // - O manifesto e pequeno (so entradas key/kind/path/checksum/revisao) e e
-//   escrito por ultimo; a base central antiga continua a ser escrita depois
-//   como espelho/rollback. Leitura fragmentada so com manifesto e checksums
+//   escrito por ultimo; a base central e espelho diario/manual/recuperacao
+//   (v8.26, flag reversivel), nao custo de cada sincronizacao normal.
+//   Leitura fragmentada so com manifesto e checksums
 //   validos; qualquer falha cai para a base central (ver 09b).
 // - O checksum de um fragmento cobre {kind,key,data} canonico, NUNCA a
 //   revisao: senao todos os fragmentos mudavam em cada sincronizacao e o
@@ -56,6 +57,30 @@ export async function mapLimit(items, limit, fn){
     while(next<items.length){ const i=next++; out[i]=await fn(items[i],i); }
   });
   await Promise.all(workers); return out;
+}
+// v8.26 medidas 2/6/7/8 (puras, testaveis): espelho central e backup
+// completo diarios/manuais/recuperacao, nunca custo de cada sync normal;
+// payload JSON compacto (sem indentacao: mesmo conteudo, menos bytes na
+// rede; gzip binario quebraria leitura/restauro directo dos ficheiros).
+export function centralMirrorDue(config, today, force){
+  if(force) return true;
+  if(!config || config.fragmented!==true) return true; // sem fragmentos, central e canonica
+  if(config.centralMirrorDailyExplicit===true && config.centralMirrorDaily===false) return true; // flag reversivel: espelho sempre
+  return config.lastCentralMirrorDate!==today;
+}
+export function backupDue(config, today, force){
+  if(force) return true;
+  return !config || config.lastBackupDate!==today;
+}
+export const compactJson = value => JSON.stringify(value);
+export function formatSyncTimings(phases, stats){
+  const parts=Object.entries(phases||{}).filter(([,v])=>Number.isFinite(v))
+    .map(([k,v])=>k+" "+Math.round(v)+" ms");
+  let out=parts.join(", ");
+  if(stats) out+=(out?"; ":"")+(stats.requests||0)+" pedido(s) Drive, "+
+    Math.round((stats.bytesUp||0)/1024)+" KB enviados, "+
+    Math.round((stats.bytesDown||0)/1024)+" KB recebidos";
+  return out;
 }
 // Retencao de backups: 14 mais recentes + 1 por mes nos ultimos 12 meses.
 // Nunca devolve para lixo o unico backup nem apaga dados reais: so nomes
@@ -227,8 +252,17 @@ export async function buildFragments(store, revision, opts) {
     specs.push({ kind: "jogo", key: "jogo:" + g.id, data: { game }, game: g });
   });
 
-  const fragments = [];
-  for (const spec of specs) {
+  const reuse = (opts && opts.reuseEntries) || {};
+  const fragments = await mapLimit(specs, 4, async spec => {
+    const reused = reuse[spec.kind] || reuse[spec.key];
+    if (reused && reused.checksum && Array.isArray(reused.path)) {
+      // FAP lazy: reutilizar entrada remota sem descarregar nem reescrever
+      // o bloco pesado; manifesto continua a apontar para o mesmo ficheiro.
+      return { key: spec.key, kind: spec.kind, path: [...reused.path],
+        fileName: reused.path[reused.path.length-1], revision: reused.revision,
+        checksum: reused.checksum, bytes: reused.bytes || 0,
+        data: spec.data, content: null, reused: true };
+    }
     const checksum = await fragmentChecksum(spec.kind, spec.key, spec.data);
     const fileName = "fragmento_" + spec.kind + "_" + checksum + ".json";
     let folder;
@@ -243,11 +277,11 @@ export async function buildFragments(store, revision, opts) {
     }
     const fileObject = { schema: FRAGMENT_SCHEMA, version: FRAGMENT_VERSION,
       kind: spec.kind, key: spec.key, revision: rev, checksum, data: spec.data };
-    const content = JSON.stringify(fileObject, null, 2);
-    fragments.push({ key: spec.key, kind: spec.kind, path: [...folder, fileName],
+    const content = compactJson(fileObject);
+    return { key: spec.key, kind: spec.kind, path: [...folder, fileName],
       fileName, revision: rev, checksum, bytes: byteLen(content),
-      data: spec.data, content });
-  }
+      data: spec.data, content };
+  });
   return { revision: rev, fragments };
 }
 
@@ -318,12 +352,17 @@ export function diffFragments(fragments, previousManifest) {
 // fragmentsByKey: Map ou objecto simples key -> objecto do ficheiro.
 // Qualquer checksum que nao bata lanca erro; quem chama cai para a central
 // ou recusa sem sobrescrever.
-export async function assembleFragments(manifest, fragmentsByKey) {
+export async function assembleFragments(manifest, fragmentsByKey, opts) {
   await validateManifest(manifest);
   const get = key => (fragmentsByKey instanceof Map)
     ? fragmentsByKey.get(key) : (fragmentsByKey || {})[key];
   const byKind = {}, games = [];
+  const reuseKinds = new Set((opts && opts.reuseKinds) || []);
+  const reusedEntries = {};
   for (const entry of manifest.fragments) {
+    if (reuseKinds.has(entry.kind) && !get(entry.key)) {
+      reusedEntries[entry.kind] = entry; byKind[entry.kind] = {}; continue;
+    }
     const frag = get(entry.key);
     if (!frag) throw new Error("Fragmento em falta: " + entry.key + ". Nada foi sobrescrito.");
     if (frag.schema !== FRAGMENT_SCHEMA || frag.kind !== entry.kind || frag.key !== entry.key)
@@ -366,7 +405,8 @@ export async function assembleFragments(manifest, fragmentsByKey) {
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,
     dashboardTiles: clone(Array.isArray(prefs.dashboardTiles)?prefs.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
     posicoesZerozero: clone(meta.posicoesZerozero || null),
-    treinos, deletedTreinos, deletedAtletas, games, deletedGames
+    treinos, deletedTreinos, deletedAtletas, games, deletedGames,
+    _reusedFragmentEntries: reusedEntries
   };
 }
 
@@ -386,6 +426,7 @@ export function pendingEntries(fragments, revision, error, queuedAt) {
 export const HandballFragments = Object.freeze({
   FRAGMENT_SCHEMA, MANIFEST_SCHEMA, MANIFEST_NAME, FRAGMENT_VERSION,
   canonicalJson, sha256Hex, fragmentChecksum, contentChecksum, mapLimit,
+  centralMirrorDue, backupDue, compactJson, formatSyncTimings,
   backupRetention, orphanRetentionPlan, fapScore, chooseFap, mergeAthlete, buildFragments, buildManifest,
   validateManifest, diffFragments, assembleFragments, pendingEntries
 });

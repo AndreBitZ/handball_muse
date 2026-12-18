@@ -106,7 +106,7 @@ w.fetch = async (url, options = {}) => {
     ["fusão mantém jogo local e jogo remoto", saved.games.some(g => g.id === "local1") && saved.games.some(g => g.id === "remote1")],
     ["conflito fica com versão mais recente", saved.games.find(g => g.id === "local1").name.includes("mais recente")],
     ["jogo apagado não regressa", !saved.games.some(g => g.id === "deleted1") && !!saved.deletedGames.deleted1],
-    ["base de dados gravada na Drive com revisão seguinte", !!dbUpload && dbUpload.body.includes('"revision": 8') && dbUpload.body.includes("remote1")],
+    ["base de dados gravada na Drive com revisão seguinte", !!dbUpload && dbUpload.body.includes('"revision":8') && dbUpload.body.includes("remote1")],
     ["sincronização deixa de estar pendente", saved.pendingDriveSync === false],
     ["estado mostra base sincronizada", d.getElementById("driveStatus").textContent.includes("Base de dados sincronizada")],
     ["CIPA ligado ao plantel sem aparecer no ecrã", JSON.stringify(saved).includes("999999") && !d.body.textContent.includes("999999")],
@@ -118,13 +118,13 @@ w.fetch = async (url, options = {}) => {
     ["FAP remoto preservado no merge (aparelho sem FAP não apaga)", !!(saved.fap && saved.fap.escaloes && saved.fap.escaloes.senior)],
     ["payload com checksum de integridade", !!dbUpload && dbUpload.body.includes('"checksum"')],
     ["integridade rejeita jogo duplicado", (()=>{try{w.__ctx.validateDatabaseObject({schema:"handball_muse_database",games:[{id:"x",events:[]},{id:"x",events:[]}]} ,"teste");return false;}catch(e){return true;}})()],
-    ["índice de adversários na base", !!dbUpload && dbUpload.body.includes("adversarios") && dbUpload.body.includes("caminhoCanonico")],
+    ["v8.26 payload minimo sem indices derivados", !!dbUpload && !dbUpload.body.includes("adversarios") && !dbUpload.body.includes("validacao")],
     ["sync leve: FAP separado gravado antes da base central", (()=>{const fi=calls.findIndex(c=>c.body.includes("handball_muse_fap.json"));const di=calls.findIndex(c=>c.url.includes("/upload/drive/v3/files/db1"));return fi>=0&&di>fi;})()],
-    ["sync leve: base central sem escaloes pesados, com referencia FAP", !!dbUpload && dbUpload.body.includes('"ref": "handball_muse_fap.json"') && !dbUpload.body.includes('"senior"')],
+    ["sync leve: base central sem escaloes pesados, com referencia FAP", !!dbUpload && dbUpload.body.includes('"ref":"handball_muse_fap.json"') && !dbUpload.body.includes('"senior"')],
     ["aparelho novo: merge com referencia resolvida preserva FAP", !!(saved.fap&&saved.fap.escaloes)],
     ["treinos fundem local e remoto sem misturar escaloes", saved.treinos.some(t=>t.id==="treino-local"&&t.escalao==="Sénior Feminino") && saved.treinos.some(t=>t.id==="treino-remoto"&&t.escalao==="Sub18 Feminino")],
     ["treino apagado nao regressa no merge", !saved.treinos.some(t=>t.id==="treino-apagado") && !!saved.deletedTreinos["treino-apagado"]],
-    ["payload Drive inclui treinos e carga", !!dbUpload && dbUpload.body.includes('"treinos"') && dbUpload.body.includes('"cargaTotal": 490')],
+    ["payload Drive inclui treinos e carga", !!dbUpload && dbUpload.body.includes('"treinos"') && dbUpload.body.includes('"cargaTotal":490')],
     ["interface explicita de modulos", !!(w.__ctx.modules&&w.__ctx.modules["09b-drive-merge-sync.mjs"].includes("syncDriveDatabase"))]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
