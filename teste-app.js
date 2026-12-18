@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.30.0 JS", d.body.textContent.includes("v8.30.0 (JS)"));
+  check("rodapé v8.30.1 JS", d.body.textContent.includes("v8.30.1 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.30.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.30.1" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -878,7 +878,7 @@ try {
 } catch (e) { fail.push("excepção: " + (e.stack||e.message)); }
 // Reabre um jogo com eventos: a pagina anterior foi substituida entretanto.
 try{ const gFim=w.__ctx.store.games.find(g=>g.events.length); if(gFim) w.__ctx.abrirJogo(gFim.id); }catch(e){}
-setTimeout(()=>{
+setTimeout(async()=>{
   try{
     // Subfiltros mapas temporais v8.17.0 (render assincrono fase 4).
     const chips=[...d.querySelectorAll("[data-temporal-value]")];
@@ -910,7 +910,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.30.0")&&idx.includes("app.css?v=v8.30.0")&&
+      idx.includes("main.mjs?v=v8.30.1")&&idx.includes("app.css?v=v8.30.1")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -927,17 +927,17 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.30.0')&&vig.includes('TARGET = "v8.30.0"')&&
+      idx.includes('js/atualizar.js?v=v8.30.1')&&vig.includes('TARGET = "v8.30.1"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.30.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.30.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.30.1"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.30.1"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.30.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.30.1")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1014,7 +1014,7 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.30.0: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.30.1: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1053,7 +1053,7 @@ setTimeout(()=>{
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("Dados locais estão a demorar")&&
       fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("IndexedDB demorou/bloqueado"));
 
-    // v8.30.0: variantes criadas/FAP sao uma identidade; FAP complementa.
+    // v8.30.1: variantes criadas/FAP sao uma identidade; FAP complementa.
     const seasonNow=w.__ctx.store.games[0].season;
     w.__ctx.store.minhaEquipa="Lusitano";
     w.__ctx.store.equipas=[{name:"Academico",escalao:"Sénior Feminino",season:seasonNow},
@@ -1127,7 +1127,7 @@ setTimeout(()=>{
     check("sync bloqueado enquanto houver casca vazia por terminar",
       d.body.textContent.includes("Sincronização parada")||
       (globalThis.__w3alerts||[]).some(m=>m.includes("Sincronização parada")));
-    // v8.30.0: clique equipa = colectivas; clique atleta = individual.
+    // v8.30.1: clique equipa = colectivas; clique atleta = individual.
     const lusGames=Array.from({length:7},(_,i)=>({id:"lus7-"+i,name:"Lusitano FC x Monte",
       date:"2026-12-0"+(i+1),teamName:"Lusitano FC",oppName:"Monte",homeName:"Lusitano FC",
       season:seasonNow,escalao:"Sénior Feminino",competition:"PO10",jornada:"J0"+(i+1),
@@ -1183,7 +1183,7 @@ setTimeout(()=>{
     check("pagina equipa numeros Lusitano denominadores posses GR",
       teamTxt.includes("7-0-0")&&teamTxt.includes("21")&&teamTxt.includes("28")&&
       teamTxt.includes("42")&&teamTxt.includes("7/14")&&teamTxt.includes("Pontos GR colectivo"));
-    // v8.30.0: mesma pagina/numeros/cliques, leitura visual premium.
+    // v8.30.1: mesma pagina/numeros/cliques, leitura visual premium.
     const tcCss=fs.readFileSync(APP_DIR+"css/app.css","utf8");
     check("colectivas visual hero KPI ataque defesa campo oficial",
       !!teamPage.querySelector(".tcHero .tcHeroRecord")&&
@@ -1225,7 +1225,69 @@ setTimeout(()=>{
       .dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
     check("voltar equipas fecha pagina colectiva",
       d.getElementById("perfilOverlay").hidden&&!d.getElementById("panel-equipas").hidden);
-  }catch(e){ fail.push("excepção sync guard: "+e.message); }
+
+    // v8.30.1: TESTE a partir do jogo sénior do fim de semana usa
+    // equipas/plantéis reais únicos; TESTE vazio existente repara-se
+    // no Ao vivo sem apagar eventos.
+    w.__ctx.store.atletas["9004"]={cipa:"9004",nomeCurto:"Ana Guarda",posicao:"GR",posicaoOrigem:"manual",
+      inscricoes:[{equipa:"Lusitano FC",escalao:"Sénior Feminino",epoca:seasonNow,numero:1}]};
+    w.__ctx.store.atletas["9005"]={cipa:"9005",nomeCurto:"Rita Guarda",posicao:"GR",posicaoOrigem:"manual",
+      inscricoes:[{equipa:"Estarreja AC",escalao:"Sénior Feminino",epoca:seasonNow,numero:12}]};
+    const lusFap=w.__ctx.store.fap.escaloes.senior.equipas.find(t=>t.nome==="LUSITANO FC");
+    lusFap.plantel.push({cipa:"9004",numero:1,nome:"Ana Guarda"},
+      {cipa:"9002",numero:11,nome:"Maria Silva"});
+    w.__ctx.store.fap.escaloes.senior.equipas.push({nome:"ESTARREJA AC",plantel:[
+      {cipa:"9005",numero:12,nome:"Rita Guarda"},
+      {cipa:"9006",numero:7,nome:"Ines Costa"},
+      {cipa:"9006",numero:7,nome:"Ines Costa"}]});
+    w.__ctx.store.minhaEquipa="Lusitano";
+    w.__ctx.currentTab="inicio";w.__ctx.renderCreateTab();
+    const weekendTestBtn=d.querySelector("[data-weekend-test]");
+    check("Hoje jogo fim semana tem Criar TESTE com estas equipas",
+      !!weekendTestBtn&&weekendTestBtn.textContent.includes("Criar TESTE com estas equipas"));
+    click(weekendTestBtn);
+    await new Promise(r=>setTimeout(r,30));
+    const weekendTest=w.__ctx.game;
+    check("TESTE Estarreja Lusitano equipas reais plantéis únicos GR números",
+      weekendTest.teste===true&&weekendTest.teamName==="LUSITANO FC"&&
+      weekendTest.oppName==="ESTARREJA AC"&&weekendTest.fixtureHome==="ESTARREJA AC"&&
+      weekendTest.fixtureAway==="LUSITANO FC"&&
+      weekendTest.rosters.MinhaEquipa.length===3&&
+      weekendTest.rosters["Adversário"].length===2&&
+      new Set(weekendTest.rosters.MinhaEquipa.map(x=>x[2])).size===3&&
+      d.getElementById("teamLus").textContent.includes("LUSITANO")&&
+      d.getElementById("teamAdv").textContent.includes("ESTARREJA")&&
+      d.querySelectorAll("#players .player").length===3&&
+      d.getElementById("grBtn").textContent.includes("1 Ana Guarda")&&
+      d.getElementById("grAdvBtn").textContent.includes("12 Rita Guarda")&&
+      !d.getElementById("panel-live").hidden);
+    const emptyTest=w.__ctx.newGame("TESTE vazio prova");
+    emptyTest.teste=true;emptyTest.teamName="A minha equipa";emptyTest.homeName="MinhaEquipa";
+    emptyTest.oppName="Equipa Teste";emptyTest.jornada="TESTE";
+    emptyTest.events=[{id:"ev-preservar",t:60,parte:1,equipa:"MinhaEquipa",numero:11,
+      jogadora:"Maria Silva",resultado:"Golo",tipo:"Penetração",zona:"Centro",situacao:"Igualdade"}];
+    w.__ctx.store.games.push(emptyTest);w.__ctx.game=emptyTest;
+    w.__ctx.store.current=emptyTest.id;w.__ctx.store.activeGameId=emptyTest.id;
+    w.__ctx.currentTab="live";w.__ctx.render();
+    check("TESTE vazio existente mostra reparação equipas reais preseleccionadas",
+      !!d.getElementById("repairTestBtn")&&
+      d.getElementById("testRepair").textContent.includes("carregar equipas reais")&&
+      d.getElementById("repairHome").value==="LUSITANO FC"&&
+      d.getElementById("repairAway").value==="ESTARREJA AC"&&
+      d.getElementById("testRepair").textContent.includes("3 jogadora(s)")&&
+      d.getElementById("testRepair").textContent.includes("2 jogadora(s)"));
+    click(d.getElementById("repairTestBtn"));
+    await new Promise(r=>setTimeout(r,30));
+    check("reparar TESTE vazio carrega plantéis GR sem apagar eventos",
+      w.__ctx.game.id===emptyTest.id&&emptyTest.events.length===1&&
+      emptyTest.events[0].id==="ev-preservar"&&emptyTest.teamName==="LUSITANO FC"&&
+      emptyTest.oppName==="ESTARREJA AC"&&emptyTest.rosters.MinhaEquipa.length===3&&
+      emptyTest.rosters["Adversário"].length===2&&
+      d.querySelectorAll("#players .player").length===3&&
+      d.getElementById("grBtn").textContent.includes("1 Ana Guarda")&&
+      d.getElementById("grAdvBtn").textContent.includes("12 Rita Guarda")&&
+      !d.getElementById("repairTestBtn"));
+  }catch(e){ fail.push("excepção sync guard: "+(e.stack||e.message)); }
 console.log("OK:", ok.length); ok.forEach(x => console.log("  ✓", x));
 console.log("FALHAS:", fail.length); fail.forEach(x => console.log("  ✗", x));
 console.log("ERROS JS:", errors.length); errors.forEach(x => console.log("  !", x));

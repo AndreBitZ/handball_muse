@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.30.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.30.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.30.1";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.1";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.30.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -38,8 +38,12 @@ function renderPlayers(){
     ctx.game.situacao=b.dataset.s; ctx.game.situacaoManual=true; save(); renderPlayers(); });
   document.querySelectorAll("#situacao [data-s-auto]").forEach(b => b.onclick = () => {
     ctx.game.situacaoManual=false; autoSituacao(); save(); renderPlayers(); });
-  $("grBtn").textContent = ctx.game.gr || "— escolher —";
-  $("grAdvBtn").textContent = ctx.game.grAdv || "— escolher —";
+  const grLabel=(roster,value)=>{
+    const p=(roster||[]).find(x=>value===x[1]||value===x[0]+" "+x[1]);
+    return p?p[0]+" "+nomeCurto(p[1]):(value||"— escolher —");
+  };
+  $("grBtn").textContent = grLabel(ctx.game.rosters.MinhaEquipa,ctx.game.gr);
+  $("grAdvBtn").textContent = grLabel(ctx.game.rosters["Adversário"],ctx.game.grAdv);
   if(!ctx.game.onCourt)ctx.game.onCourt=[]; if(!ctx.game.minutesByCipa)ctx.game.minutesByCipa={};
   $("onCourt").innerHTML=ctx.game.rosters.MinhaEquipa.map(pl=>{
     const key=pl[2]||pl[1];const on=ctx.game.onCourt.includes(key);
