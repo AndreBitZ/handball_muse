@@ -408,6 +408,77 @@ const setFragmented = (dev, on) => {
   check("v8.26 derivados segundo plano concluem e fila limpa",
     (savedConfig(dev).pendingDerivedKeys||[]).length===0 &&
     drive.byName("eventos.csv").length>=1 && drive.byName("jogo.json").length>=1);
+  // P: escritor externo rev+1 com calendario, metadados/checksums stale,
+  // aparelho com alteracoes pendentes e calendario local 0 (caso Andre)
+  const manifestBeforeP=drive.contentOf("handball_muse_manifesto.json");
+  const centralBeforeP=drive.contentOf("handball_muse_base_dados.json");
+  const extRev=manifestBeforeP.revision+1;
+  const remoteStoreP=JSON.parse(JSON.stringify(centralBeforeP));
+  remoteStoreP.revision=extRev;
+  remoteStoreP.fap={revision:extRev-1,checksum:"0".repeat(64),escaloes:{
+    senior:{label:"Senior Feminino",equipas:[{nome:"Equipa A"}],jogos:[],classificacao:[],
+      calendario:[{id:"ext-senior",data:"2026-12-19",hora:"21:00",casa:"ESTARREJA AC",fora:"Equipa A",jornada:"J08",golosCasa:null}]},
+    sub18:{label:"Sub18 Feminino",equipas:[{nome:"Equipa A"}],jogos:[],classificacao:[],
+      calendario:[{id:"ext-sub18",data:"2026-12-20",hora:"15:00",casa:"Equipa A",fora:"CJ A. GARRETT",jornada:"J10",golosCasa:null}]}}};
+  const builtP=await dev.ctx.HandballFragments.buildFragments(remoteStoreP,extRev);
+  const fapFragP=builtP.fragments.find(f=>f.kind==="fap");
+  const oldFapEntryP=manifestBeforeP.fragments.find(e=>e.kind==="fap");
+  const oldFapFileP=drive.byName(oldFapEntryP.path.slice(-1)[0])[0];
+  drive.add({name:fapFragP.fileName,mimeType:"application/json",parents:oldFapFileP.parents,content:fapFragP.content});
+  const entriesP=manifestBeforeP.fragments.map(e=>e.kind==="fap"
+    ? {key:fapFragP.key,kind:fapFragP.kind,path:fapFragP.path,checksum:fapFragP.checksum,bytes:fapFragP.bytes,revision:extRev} : e);
+  const manifestP=await dev.ctx.HandballFragments.buildManifest(entriesP,extRev,manifestBeforeP);
+  const manifestFileP=drive.byName("handball_muse_manifesto.json")[0];
+  manifestFileP.content=JSON.stringify(manifestP);
+  manifestFileP.appProperties={hmRevision:String(extRev-1)};
+  const centralFileP=drive.byName("handball_muse_base_dados.json")[0];
+  remoteStoreP.checksum="0".repeat(64); remoteStoreP.fapChecksum="0".repeat(64);
+  centralFileP.content=JSON.stringify(remoteStoreP);
+  centralFileP.appProperties={hmRevision:String(extRev-1)};
+  let separateP=drive.byName("handball_muse_fap.json")[0];
+  if(!separateP)separateP=drive.add({name:"handball_muse_fap.json",mimeType:"application/json",parents:centralFileP.parents,content:"{}"});
+  separateP.content=JSON.stringify({schema:"handball_muse_fap",version:1,revision:extRev,checksum:"0".repeat(64),fap:remoteStoreP.fap});
+  separateP.appProperties={hmRevision:String(extRev-1),hmFapChecksum:"0".repeat(64)};
+  dev.ctx.store.fap={escaloes:{senior:{equipas:[{nome:"Equipa A"}]}}};
+  dev.ctx.store.pendingDriveSync=true;
+  dev.ctx.store.photosYouth=true; dev.ctx.store.prefsUpdatedAt=new Date().toISOString();
+  dev.ctx.driveConfig.lastRevision=manifestBeforeP.revision;
+  dev.ctx.driveConfig.lastFragmentRevision=manifestBeforeP.revision;
+  dev.ctx.driveConfig.lastBackupDate=new Date().toISOString().slice(0,10);
+  dev.w.localStorage.removeItem("muse_andebol_fragment_cache_v1");
+  await dev.ctx.syncDriveDatabase(true);
+  const calP=Object.values(dev.ctx.store.fap.escaloes).reduce((n,e)=>n+(e.calendario||[]).length,0);
+  check("externo stale: sync adopta calendario Estarreja/Garrett com pendentes locais",
+    calP===2 && dev.ctx.store.pendingDriveSync===false &&
+    dev.d.body.textContent.includes("ESTARREJA AC") && dev.d.body.textContent.includes("CJ A. GARRETT"));
+  check("externo stale: revisao avanca e metadados reparados, diagnostico verdade",
+    drive.contentOf("handball_muse_manifesto.json").revision>extRev &&
+    drive.byName("handball_muse_base_dados.json")[0].appProperties.hmRevision===
+      String(drive.contentOf("handball_muse_manifesto.json").revision) &&
+    savedConfig(dev).lastRemoteCalendarCount===2 && !savedConfig(dev).lastSyncError);
+
+  // Q: fragmento FAP adulterado + checksum central stale: recuperacao pela
+  // central estruturalmente valida com calendario, sem prender a sync
+  const manifestQ=drive.contentOf("handball_muse_manifesto.json");
+  const fapEntryQ=manifestQ.fragments.find(e=>e.kind==="fap");
+  const fapFileQ=drive.byName(fapEntryQ.path.slice(-1)[0])[0];
+  const tamperedQ=JSON.parse(fapFileQ.content); tamperedQ.data.fap.escaloes.senior.calendario=[];
+  fapFileQ.content=JSON.stringify(tamperedQ);
+  const centralFileQ=drive.byName("handball_muse_base_dados.json")[0];
+  const centralQ=JSON.parse(centralFileQ.content); centralQ.revision=manifestQ.revision; centralQ.checksum="0".repeat(64);
+  centralFileQ.content=JSON.stringify(centralQ);
+  centralFileQ.appProperties={hmRevision:String(manifestQ.revision-1)};
+  manifestFileP.appProperties={hmRevision:String(manifestQ.revision-1)};
+  dev.ctx.store.fap={escaloes:{senior:{equipas:[{nome:"Equipa A"}]}}};
+  dev.ctx.store.pendingDriveSync=true;
+  dev.w.localStorage.removeItem("muse_andebol_fragment_cache_v1");
+  await dev.ctx.syncDriveDatabase(true);
+  const calQ=Object.values(dev.ctx.store.fap.escaloes).reduce((n,e)=>n+(e.calendario||[]).length,0);
+  let centralChecksumOkQ=true;
+  try{await dev.ctx.verifyDatabaseChecksum(drive.contentOf("handball_muse_base_dados.json"),"teste Q");}catch(e){centralChecksumOkQ=false;}
+  check("recuperacao checksum: calendario adoptado e central reescrita reparada",
+    calQ===2 && dev.ctx.store.pendingDriveSync===false && centralChecksumOkQ &&
+    drive.contentOf("handball_muse_manifesto.json").revision>manifestQ.revision);
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
     devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&
     devLegado.errors.length === 0 && devExplicito.errors.length === 0);

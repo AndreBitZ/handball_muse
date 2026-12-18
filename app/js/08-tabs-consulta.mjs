@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.1";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.1";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.28.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.1";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.28.1";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.2";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.2";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.28.2";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.2";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.28.2";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -218,7 +218,7 @@ function renderSettingsTab(){
   renderDrive();
   restoreFormState($("panel-definicoes"),preserved);
 }
-// v8.28.1: cache compacta do calendario (so fixtures proximos + logos),
+// v8.28.2: cache compacta do calendario (so fixtures proximos + logos),
 // para o Hoje mostrar o fim de semana antes do FAP completo carregar.
 // Derivada local, nunca sincroniza, nunca inventa: sem cache e sem FAP,
 // o estado honesto de sincronizar continua.
@@ -308,7 +308,7 @@ function renderCreateTab(){
     ${weekendFallback?`<p class="hint">⚠ A minha equipa guardada (${escHtml(ctx.store.minhaEquipa||"por definir")}) não casou com o calendário; a mostrar todos os jogos FAP do fim de semana para não esconder jogos. Confirma A minha equipa em Definições.</p>`:""}
     ${!fapTemCalendario&&!fimSemana.jogos.length&&!ctx._deferredLoaded&&!ctx._deferredError?`<p class="hint">A carregar calendário FAP em segundo plano… os jogos do fim de semana aparecem aqui sem bloquear o Hoje.</p>`:""}
     ${ctx._deferredError&&!ctx._deferredLoaded?`<p class="hint">⚠ FAP/treinos ainda não carregaram do IndexedDB (demorou/bloqueado). O núcleo está visível, nada foi apagado nem tratado como vazio. <button id="deferredRetryHoje">Tentar outra vez</button></p>`:""}
-    <p class="hint">Diagnóstico neste aparelho: calendário FAP ${weekendDiag.totalCalendario||0} jogo(s), ${weekendDiag.calendarioNaJanela||0} nesta janela (${escHtml(fimSemana.janela.sabado)} a ${escHtml(fimSemana.janela.domingo)}), ${weekendDiag.futuros||0} futuro(s)${weekendDiag.equipaUsada?", equipa casada: "+escHtml(weekendDiag.equipaUsada):""}. Fonte: calendário FAP guardado na Drive, sénior e Sub18 separados. À segunda-feira muda automaticamente para o próximo fim de semana.</p></section>`;
+    <p class="hint">Diagnóstico neste aparelho: calendário FAP ${weekendDiag.totalCalendario||0} jogo(s), ${weekendDiag.calendarioNaJanela||0} nesta janela (${escHtml(fimSemana.janela.sabado)} a ${escHtml(fimSemana.janela.domingo)}), ${weekendDiag.futuros||0} futuro(s)${weekendDiag.equipaUsada?", equipa casada: "+escHtml(weekendDiag.equipaUsada):""}. Última sincronização confirmada: ${escHtml(ctx.driveConfig.lastSync||"ainda não confirmada")}${ctx.store.pendingDriveSync?" · alterações locais por enviar":""}${ctx.driveConfig.lastSyncAttempt?". Última tentativa: "+escHtml(ctx.driveConfig.lastSyncAttempt):""}${ctx.driveConfig.lastRemoteRevision?"; revisão Drive vista: "+escHtml(ctx.driveConfig.lastRemoteRevision)+", calendário remoto: "+escHtml(ctx.driveConfig.lastRemoteCalendarCount??"?")+" jogo(s)":""}${ctx.driveConfig.lastSyncError?". ⚠ Última tentativa parou: "+escHtml(ctx.driveConfig.lastSyncError):""}. Fonte: calendário FAP guardado na Drive, sénior e Sub18 separados. À segunda-feira muda automaticamente para o próximo fim de semana.</p></section>`;
   const coachPanel=last?`<div class="coachLast">
       <div class="coachTeam">${crest(last.teamName,last.escalao)}<b>${escHtml(last.teamName)}</b></div>
       <div class="coachScore"><b>${scoreOf(last)[0]}–${scoreOf(last)[1]}</b>
@@ -376,8 +376,8 @@ function renderCreateTab(){
   bindDashboard();
   const wsb=$("weekendSyncBtn"); if(wsb)wsb.onclick=async()=>{wsb.disabled=true;wsb.textContent="A sincronizar com a Drive…";
     try{await callModule("syncDriveDatabase",true);renderCreateTab();}
-    catch(e){wsb.disabled=false;wsb.textContent="Sincronizar agora com a Drive";
-      mostrarMensagem("Sincronização parada: "+(e.message||e)+"\nNada foi apagado. Confirma ligação/conta em Definições e tenta outra vez.");}};
+    catch(e){renderCreateTab();
+      mostrarMensagem("Sincronização parada: "+(e.message||e)+"\nNada foi apagado. O diagnóstico no Hoje mostra a revisão/calendário vistos na Drive e a causa.");}};
   const drh=$("deferredRetryHoje"); if(drh)drh.onclick=async()=>{drh.disabled=true;drh.textContent="A tentar…";
     const ok=typeof ctx.loadDeferredData==="function"?await ctx.loadDeferredData():false;
     if(ok)renderCreateTab(); else {drh.disabled=false;drh.textContent="Tentar outra vez";

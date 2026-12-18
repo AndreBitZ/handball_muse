@@ -1,9 +1,9 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.28.1";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.1";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.28.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.28.2";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.2";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.28.2";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.2";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -490,6 +490,24 @@ function fapCalendarCount(fap){
   return fap&&fap.escaloes?Object.values(fap.escaloes)
     .reduce((n,e)=>n+((e&&e.calendario)||[]).length,0):0;
 }
+async function databaseCoreChecksum(db){
+  const core={revision:db.revision,current:db.current,atletas:db.atletas||{},
+    games:db.games,deletedGames:db.deletedGames||{}};
+  if(db.treinos!==undefined||db.deletedTreinos!==undefined){
+    core.treinos=db.treinos||[];core.deletedTreinos=db.deletedTreinos||{};}
+  if(db.deletedAtletas!==undefined)core.deletedAtletas=db.deletedAtletas||{};
+  if(Number(db.checksumVersion)>=2){core.fap=db.fap||null;core.fapChecksum=db.fapChecksum||null;core.equipas=db.equipas||[];}
+  return sha256Hex(JSON.stringify(core));
+}
+function recordSyncDiagnostic(remote,error){
+  ctx.driveConfig.lastSyncAttempt=new Date().toLocaleString("pt-PT");
+  if(remote){
+    ctx.driveConfig.lastRemoteRevision=Number(remote.revision)||null;
+    ctx.driveConfig.lastRemoteCalendarCount=fapCalendarCount(remote.fap);
+  }
+  ctx.driveConfig.lastSyncError=error?String(error.message||error):null;
+  saveDriveConfig();
+}
 function localFapNeedsRemote(remoteRevision){
   if(fapCalendarCount(ctx.store.fap)===0)return true;
   const known=Math.max(Number(ctx.driveConfig.lastRevision)||0,
@@ -527,8 +545,15 @@ async function resolveRemoteFap(remote,databaseFolderId,opts){
         throw new Error("Integridade: ficheiro FAP separado inválido. Nada foi sobrescrito.");
       const calc=await HandballFragments.contentChecksum(fapDoc.fap).catch(()=>null);
       const declared=fapDoc.checksum||remote.fap.checksum||(fapFile.appProperties||{}).hmFapChecksum;
-      if(declared && calc && declared!==calc)
-        throw new Error("Integridade: checksum FAP não bate. Sincronização parada, nada foi sobrescrito.");
+      if(declared && calc && declared!==calc){
+        // Escritor externo pode deixar wrapper/metadados da revisao anterior
+        // com conteudo novo valido. Calendario presente + revisao do doc
+        // nao inferior a base: adoptar e reparar checksum na proxima escrita,
+        // em vez de prender o aparelho sem calendario.
+        if(fapCalendarCount(fapDoc.fap)>0&&(Number(fapDoc.revision)||0)>=(Number(remote.revision)||0)){
+          remote._fapChecksumRepaired=true;
+        }else throw new Error("Integridade: checksum FAP não bate. Sincronização parada, nada foi sobrescrito.");
+      }
       if(declared&&!calc)
         throw new Error("Integridade: sem SHA-256 para verificar o FAP separado. Sincronização parada, nada foi sobrescrito.");
       remote.fap=fapDoc.fap; remote.fapChecksum=calc;
@@ -708,11 +733,15 @@ async function assertRemoteUnchanged(databaseFolderId,expectedRevision,ownRevisi
   const revOf=f=>f&&f.appProperties?Number(f.appProperties.hmRevision):NaN;
   const seen=[revOf(central),revOf(manifest)].filter(Number.isFinite);
   const newest=seen.length?Math.max(...seen):null;
-  if(newest!==null && newest!==expectedRevision && newest!==ownRevision)
+  // Metadados appProperties mais antigos que o conteudo lido sao stale
+  // (escritor externo actualizou ficheiros sem actualizar hmRevision):
+  // nao sao concorrencia. So revisao de metadados MAIOR que a lida bloqueia;
+  // a escrita desta sync repara os metadados.
+  if(newest!==null && newest>expectedRevision && newest!==ownRevision)
     throw new Error("Outro aparelho sincronizou entretanto (revisão "+newest+" na Drive, esta tentativa partiu da "+expectedRevision+"). Nada foi gravado nesta tentativa; sincroniza outra vez para fundir.");
   if(expectedRevision===0 && (central||manifest) && newest===null)
     throw new Error("Outro aparelho criou a base entretanto. Nada foi gravado nesta tentativa; sincroniza outra vez para fundir.");
-  return true;
+  return {staleMetadata:newest!==null&&newest<expectedRevision,metadataRevision:newest};
 }
 async function rotateBackups(backupFolderId){
   const q="'"+backupFolderId+"' in parents and trashed = false";
@@ -744,7 +773,7 @@ async function fetchDeferredFap(reusedEntry,separateFile){
         const calc=await HandballFragments.contentChecksum(fap).catch(()=>null);
         const declared=(doc&&doc.checksum)||
           (separateFile.appProperties&&separateFile.appProperties.hmFapChecksum);
-        if(declared&&calc!==declared) return false; // nao adoptar FAP nao verificado
+        if(declared&&calc!==declared&&fapCalendarCount(fap)===0) return false; // sem calendario, nao adoptar FAP nao verificado
       }
     }
     if(fap&&fap.escaloes){
@@ -813,6 +842,10 @@ async function completeRemoteForBackup(remote,databaseFolderId){
       }
     }
   }
+  if(remote._checksumRecovery){
+    if(copy.fap&&copy.fap.escaloes)copy.fapChecksum=await HandballFragments.contentChecksum(copy.fap).catch(()=>null);
+    copy.checksum=await databaseCoreChecksum(copy);
+  }
   await assertCompleteDatabase(copy,"backup");
   await verifyDatabaseChecksum(copy,"backup");
   return copy;
@@ -859,6 +892,7 @@ async function syncDriveDatabase(manual,opts){
     return null;
   }
   if(ctx.driveSyncPromise) return ctx.driveSyncPromise;
+  let syncRemoteSeen=null;
   ctx.driveSyncPromise = (async () => {
     const syncStart=Date.now();
     const phases={}; let phaseStart=syncStart;
@@ -910,10 +944,25 @@ async function syncDriveDatabase(manual,opts){
     if(!remote && existing){
       progress(30,"a ler a base da Drive");
       remote = await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existing.id)+"?alt=media");
-      await verifyDatabaseChecksum(remote,"base lida da Drive");
+      try{ await verifyDatabaseChecksum(remote,"base lida da Drive"); }
+      catch(e){
+        // Recuperacao: manifesto valido da mesma revisao ou mais antiga +
+        // central estruturalmente valida com calendario FAP. Escritor
+        // externo que bumpou revisao sem recalcular checksum nao pode
+        // prender a sync nem esconder o fim de semana; fundir com o local
+        // (pendentes preservados) e reescrever reparado na revisao seguinte.
+        const recoverable=previousManifest&&Number(remote.revision)>=Number(previousManifest.revision)&&
+          Array.isArray(remote.games)&&remote.games.length>0;
+        if(!recoverable)throw e;
+        validateDatabaseObject(remote,"base lida da Drive (recuperacao)");
+        remote._checksumRecovery=String(e.message||e);
+        fragmentNote+=" ⚠ Checksum da base central nao batia ("+(e.message||e)+
+          "); manifesto valido rev"+previousManifest.revision+" e estrutura/calendario verificados, fusao de recuperacao e reescrita reparada nesta sincronizacao.";
+      }
       await resolveRemoteFap(remote,databaseFolderId,{lazy:true});
       if(remote._fapSeparateFile)reusedFapSeparate=remote._fapSeparateFile;
     }
+    syncRemoteSeen=remote;
     if((reusedFapEntry||reusedFapSeparate)&&localFapNeedsRemote(remote&&remote.revision)){
       progress(35,"a descarregar calendário FAP");
       const adopted=await fetchDeferredFap(reusedFapEntry,reusedFapSeparate);
@@ -945,6 +994,10 @@ async function syncDriveDatabase(manual,opts){
         }
       }
       progress(60,"a fundir dados"); mergeDriveDatabase(remote);
+      recordSyncDiagnostic(remote,null);
+      // Calendario adoptado fica persistido/cache Hoje mesmo se a escrita
+      // seguinte falhar: nunca voltar a 0 por falha posterior a fusao.
+      rerenderAfterFapAdoption();
       // Manifesto pode estar a frente do espelho diario: proxima revisao
       // tem de passar os dois, nunca reutilizar numero ja usado.
       revision=Math.max(Number(remote.revision)||0,
@@ -970,8 +1023,17 @@ async function syncDriveDatabase(manual,opts){
     const mirrorDue=HandballFragments.centralMirrorDue(ctx.driveConfig,today,opts.forceCentralMirror);
     // Medida 1: sem delta, sem reparacao e sem espelho devido, nao reescrever
     // manifesto nem central. Revisao fica; segunda sync e leitura+fusao so.
+    const checksumRecovery=!!(remote&&remote._checksumRecovery);
+    const metaRev=f=>f&&f.appProperties?Number(f.appProperties.hmRevision):NaN;
+    const staleRemoteMetadata=
+      (previousManifest&&Number(previousManifest.revision)===expectedRevision&&
+        Number.isFinite(metaRev(prefetched[HandballFragments.MANIFEST_NAME]))&&
+        metaRev(prefetched[HandballFragments.MANIFEST_NAME])<expectedRevision)||
+      (remote&&Number(remote.revision)===expectedRevision&&
+        Number.isFinite(metaRev(existing))&&metaRev(existing)<expectedRevision&&
+        previousManifest&&Number(previousManifest.revision)===expectedRevision);
     const noDelta=!!(fragmented&&previousManifest&&plan&&!plan.toWrite.length&&
-      !plan.diff.removed.length&&!repairKeys.length);
+      !plan.diff.removed.length&&!repairKeys.length&&!checksumRecovery&&!staleRemoteMetadata);
     let saved=manifestFile||existing||null;
     if(noDelta&&!opts.forceCentralMirror){
       await assertRemoteUnchanged(databaseFolderId,expectedRevision,
@@ -1048,7 +1110,7 @@ async function syncDriveDatabase(manual,opts){
       mark("fragmentos");
       // Medida 2: espelho central diario/manual, sem fragmentada, ou
       // recuperacao se a fragmentada falhar. Flag reversivel nas Definicoes.
-      const writeMirror=!fragmented||mirrorDue||!fragmentedOk;
+      const writeMirror=!fragmented||mirrorDue||!fragmentedOk||checksumRecovery||staleRemoteMetadata;
       if(writeMirror){
         const fapComplete=await ensureLocalFapComplete(reusedFapEntry,reusedFapSeparate,existingFapFile);
         if(!fapComplete&&fragmentedOk){
@@ -1078,6 +1140,7 @@ async function syncDriveDatabase(manual,opts){
     if(derivedQueued)fragmentNote+=" "+derivedQueued+" derivado(s) em segundo plano.";
     progress(100,"concluído");
     ctx.driveConfig.lastSync=new Date().toLocaleString("pt-PT");
+    recordSyncDiagnostic(remote,null);
     if(ctx.localChangeCounter===snapshotCounter)ctx.store.pendingDriveSync=false;
     phases.total=Date.now()-syncStart;
     const timings=HandballFragments.formatSyncTimings(phases,ctx._syncStats);
@@ -1094,6 +1157,11 @@ async function syncDriveDatabase(manual,opts){
     return saved;
   })();
   try { return await ctx.driveSyncPromise; }
+  catch(e){
+    recordSyncDiagnostic(syncRemoteSeen,e);
+    rerenderAfterFapAdoption();
+    throw e;
+  }
   finally { ctx.driveSyncPromise=null; ctx._syncStats=null;
     const btn=$("driveBtn"); if(btn)btn.textContent="Sincronizar Drive"; }
 }
