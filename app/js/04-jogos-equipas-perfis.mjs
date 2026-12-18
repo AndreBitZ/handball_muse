@@ -1,10 +1,10 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.30.1";
-import { SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.30.1";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.30.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.30.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.31.0";
+import { SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.31.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.31.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.31.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.31.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -83,6 +83,18 @@ function fotoHtml(cipa,name,grande,escalao,fallbackUrl){
   return "";
 }
 function fecharPerfil(){$("perfilOverlay").hidden=true;$("perfilOverlay").innerHTML="";}
+function minutosAtletaJogo(g,cipa,nome){
+  if(g&&g.minutesByCourt&&typeof g.minutesByCourt==="object"){
+    let total=0,found=false;
+    ["MinhaEquipa","Adversário"].forEach(team=>{
+      const m=g.minutesByCourt[team]||{};
+      const v=m[cipa]!==undefined?m[cipa]:m[nome];
+      if(v!==undefined){found=true;total+=Number(v)||0;}
+    });
+    if(found)return total;
+  }
+  return Number((g&&g.minutesByCipa||{})[cipa]||(g&&g.minutesByCipa||{})[nome]||0);
+}
 function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
   const a=ctx.store.atletas&&ctx.store.atletas[cipa]; if(!a)return;
   const insc=a.inscricoes||[];
@@ -125,7 +137,7 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       const ev=g.events.filter(e=>e.cipa===cipa);
       const golos=ev.filter(e=>e.resultado==="Golo").length;
       const rem=ev.filter(e=>SHOT_RESULTS.includes(e.resultado)).length;
-      const mins=Math.floor(((g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]||0)/60);
+      const mins=Math.floor(minutosAtletaJogo(g,cipa,a.nomeCurto)/60);
       return `<div class="gameRow nomeClicavel" data-action="abrir-jogo" data-id="${escHtml(g.id)}" data-back="${escHtml(cipa)}"><span>${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</span><span><b>${golos} G</b> · ${rem} rem.${mins?" · "+mins+"'":""} ›</span></div>`;
     }).join("");
     return (typeof ctx.trainingHistoryHtml==="function"?trainingHistoryHtml(cipa,a.nomeCurto,esc):"")+
@@ -155,7 +167,7 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     <details class="detailBox"><summary>Apagar atleta — o que acontece</summary><p class="hint">Apagar atleta remove identidade, foto e objectivos e limpa nome/CIPA de eventos, plantéis e treinos. Resultados e totais de equipa ficam. Tombstone sincroniza para não regressar; backups antigos e fonte oficial FAP fora da app não são apagados por este botão.</p></details>
     ${escSet.length>1?`<div class="row" style="margin:8px 0">${escSet.map(esc=>`<button data-perfil-esc="${escHtml(esc)}" class="${esc===escSel?"primary":""}" style="flex:1;padding:12px">${escHtml(esc)}</button>`).join("")}</div>`:""}
     <p class="hint">KPIs, objectivos, forma e zonas: <b>${escHtml(escSel||"sem escalão")} · ${escHtml(seasonSel)}</b> (histórico abaixo separado por escalão, todas as épocas).</p>
-    ${(()=>{const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===escSel&&g.season===seasonSel&&(g.events.some(e=>e.cipa===cipa)||(g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]));
+    ${(()=>{const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===escSel&&g.season===seasonSel&&(g.events.some(e=>e.cipa===cipa)||minutosAtletaJogo(g,cipa,a.nomeCurto)>0));
       const agg=aggregateEvents(games);const pl=agg.players[cipa];if(!pl)return "";
       const eff=pl.shots?Math.round(100*pl.goals/pl.shots):0;
       const form=games.sort((x,y)=>String(x.date).localeCompare(String(y.date))).slice(-5).map(g=>{
@@ -175,7 +187,7 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       ${objectivo.golos?`<p class="hint">Objectivo golos ${escHtml(seasonSel)}: ${pl.goals}/${escHtml(objectivo.golos)}</p><div style="background:var(--border);border-radius:999px;height:18px;overflow:hidden"><div style="width:${Math.min(100,Math.round(100*pl.goals/objectivo.golos))}%;height:100%;background:#15803d"></div></div>`:""}
       ${objectivo.rating?`<p class="hint">Objectivo rating ${escHtml(seasonSel)}: ${ratingOf(pl.pts).toFixed(1).replace(".",",")} / ${escHtml(String(objectivo.rating).replace(".",","))}</p><div style="background:var(--border);border-radius:999px;height:18px;overflow:hidden"><div style="width:${Math.min(100,Math.round(100*ratingOf(pl.pts)/objectivo.rating))}%;height:100%;background:#b45309"></div></div>`:""}
       <p class="hint">Rating por 10 min: ${pl.ratingPer10!=null?pl.ratingPer10.toFixed(1).replace(".",",")+" ("+Math.round(pl.minutes)+" min)":"sem minutos suficientes (min. 5 min registados)"} · Pontos/jogo ${pl.ptsPerGame.toFixed(1).replace(".",",")} em ${pl.gamesCount} jogo(s)</p>
-      <p class="hint">Minutos registados: ${Math.floor(games.reduce((n,g)=>n+((g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto]||0),0)/60)}' ${games.some(g=>(g.minutesByCipa||{})[cipa]||(g.minutesByCipa||{})[a.nomeCurto])?"":"(sem registo de minutos ainda)"}</p>
+      <p class="hint">Minutos registados: ${Math.floor(games.reduce((n,g)=>n+minutosAtletaJogo(g,cipa,a.nomeCurto),0)/60)}' ${games.some(g=>minutosAtletaJogo(g,cipa,a.nomeCurto)>0)?"":"(sem registo de minutos ainda)"}</p>
       <p class="hint">Forma recente (golos por jogo)</p><div class="formDots">${form}</div>
       ${vsBarHtml("Golos / Remates",pl.goals,Math.max(0,pl.shots-pl.goals))}
       ${vsBarHtml("xG / Perdas",Math.round(pl.xg*10)/10,pl.perdas)}

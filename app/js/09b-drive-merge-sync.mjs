@@ -1,9 +1,9 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.30.1";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.1";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.30.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.30.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.31.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.31.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.31.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.31.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -178,6 +178,7 @@ function mergeDriveDatabase(remote){
   const localPrefsAt=String(ctx.store.prefsUpdatedAt||""), remotePrefsAt=String(remote.prefsUpdatedAt||"");
   if(remotePrefsAt && remotePrefsAt>localPrefsAt){
     if(remote.fastModeDefault!==undefined)ctx.store.fastModeDefault=!!remote.fastModeDefault;
+    if(remote.focusModeEnabled!==undefined)ctx.store.focusModeEnabled=!!remote.focusModeEnabled;
     if(remote.goalZoneEnabled!==undefined)ctx.store.goalZoneEnabled=!!remote.goalZoneEnabled;
     if(remote.playEnabled!==undefined)ctx.store.playEnabled=!!remote.playEnabled;
     if(Array.isArray(remote.plays))ctx.store.plays=remote.plays;
@@ -205,6 +206,12 @@ function mergeDriveDatabase(remote){
   ctx.store.current = currentId;
   linkAthletesToRosters();
   ctx.game = games.find(g => g.id === currentId) || games[0] || newGame("Sem jogo");
+  // Modos so mudam nas Definicoes: preferencia guardada manda no jogo
+  // activo apos fusao, sem controlo escondido no Ao vivo.
+  games.forEach(g=>{ if(!g.finished){
+    g.fastMode=!!ctx.store.fastModeDefault;
+    if(!ctx.store.focusModeEnabled)g.focusPlayer=null;
+  }});
   save();
   ctx.applyingRemote = false;
   render();
@@ -327,7 +334,8 @@ async function driveDatabasePayload(revision){
     current: view.current,
     atletas,
     fap: fapCompleto,
-    fastModeDefault: !!ctx.store.fastModeDefault, goalZoneEnabled: !!ctx.store.goalZoneEnabled,
+    fastModeDefault: !!ctx.store.fastModeDefault, focusModeEnabled: !!ctx.store.focusModeEnabled,
+    goalZoneEnabled: !!ctx.store.goalZoneEnabled,
     playEnabled: !!ctx.store.playEnabled, plays: ctx.store.plays||[], voiceEnabled: ctx.store.voiceEnabled===true,
     prefsUpdatedAt: ctx.store.prefsUpdatedAt||null,
     treinos: ctx.store.treinos||[], deletedTreinos: ctx.store.deletedTreinos||{},
@@ -1323,6 +1331,9 @@ $("importDatabaseFile").onchange=e=>{
         photosSenior:data.photosSenior===undefined?ctx.store.photosSenior!==false:data.photosSenior!==false,
         photosYouth:data.photosYouth===undefined?!!ctx.store.photosYouth:!!data.photosYouth,
         dashboardTiles:data.dashboardTiles,posicoesZerozero:data.posicoesZerozero||null,
+        fastModeDefault:data.fastModeDefault===undefined?!!ctx.store.fastModeDefault:!!data.fastModeDefault,
+        focusModeEnabled:data.focusModeEnabled===undefined?!!ctx.store.focusModeEnabled:!!data.focusModeEnabled,
+        prefsUpdatedAt:data.prefsUpdatedAt||ctx.store.prefsUpdatedAt||null,
         deviceId:ctx.store.deviceId,pendingDriveSync:true},"a base de dados importada");
     else throw new Error("formato");
   }).catch(()=>mostrarMensagem("Ficheiro de base/backup não reconhecido. Nada foi alterado."));

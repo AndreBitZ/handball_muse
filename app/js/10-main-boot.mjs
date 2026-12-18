@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.30.1";
+import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.31.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -56,10 +56,25 @@ setInterval(() => {
       el.innerHTML='<div class="dashCard" style="border-color:#b45309"><b>Sem registo há '+Math.floor(idle/60)+' min</b><p class="hint">Relógio a correr e nenhum evento. Confirma se estás a registar.</p></div>'+el.innerHTML;}
     if(idle<=180)ctx.game._idleWarned=false;
   }
-  if(ctx.game&&ctx.game.clockStart&&!ctx.game.finished&&partSec()<1800&&ctx.game.onCourt&&ctx.game.onCourt.length){
+  const courtSelections=ctx.game&&ctx.game.onCourtByTeam&&typeof ctx.game.onCourtByTeam==="object"
+    ?ctx.game.onCourtByTeam:{MinhaEquipa:(ctx.game&&ctx.game.onCourt)||[],"Adversário":[]};
+  const anyOnCourt=["MinhaEquipa","Adversário"].some(team=>(courtSelections[team]||[]).length);
+  if(ctx.game&&!ctx.game.fastMode&&ctx.game.clockStart&&!ctx.game.finished&&partSec()<1800&&anyOnCourt){
     if(!ctx.game.minutesByCipa)ctx.game.minutesByCipa={};
+    if(!ctx.game.minutesByCourt||typeof ctx.game.minutesByCourt!=="object")
+      ctx.game.minutesByCourt={MinhaEquipa:{},"Adversário":{}};
     const cappedDelta=Math.min(delta,Math.max(0,1800-(partSec()-delta)));
-    ctx.game.onCourt.forEach(k=>ctx.game.minutesByCipa[k]=Math.min(3600,(ctx.game.minutesByCipa[k]||0)+cappedDelta));
+    ["MinhaEquipa","Adversário"].forEach(team=>{
+      if(!ctx.game.minutesByCourt[team])ctx.game.minutesByCourt[team]={};
+      [...new Set((courtSelections[team]||[]).map(String))].forEach(k=>{
+        const next=Math.min(3600,(Number(ctx.game.minutesByCourt[team][k])||0)+cappedDelta);
+        ctx.game.minutesByCourt[team][k]=next;
+        const pl=(ctx.game.rosters&&ctx.game.rosters[team]||[]).find(x=>String(x[2]||x[1])===k);
+        // Espelho legado por CIPA (identidade unica) e equipa da casa.
+        if(team==="MinhaEquipa"||(pl&&pl[2]&&String(pl[2])===k))
+          ctx.game.minutesByCipa[k]=Math.max(Number(ctx.game.minutesByCipa[k])||0,next);
+      });
+    });
     ctx.game._minSave=(ctx.game._minSave||0)+delta;
     if(ctx.game._minSave>=15){ctx.game._minSave=0;save();}
   }
@@ -140,7 +155,7 @@ $("updateBtn").onclick = async () => {
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-// Etapa 7 + v8.30.1 performance: primeiro ecra rapido e honesto.
+// Etapa 7 + v8.31.0 performance: primeiro ecra rapido e honesto.
 // Skeleton imediato (sem dados inventados), nucleo IndexedDB a seguir,
 // FAP/treinos pesados em idle depois da primeira pintura. Render inicial
 // so do separador visivel; render() completo do Ao vivo apenas com jogo

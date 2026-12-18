@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.30.1";
-import { escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.1";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.30.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.31.0";
+import { escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.31.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.31.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -128,13 +128,20 @@ function applyFocusSelection() {
 }
 function renderFocusPanel() {
   const host = $("focusPanel"); if (!host || !ctx.game) return;
+  // Activar/desactivar e so nas Definicoes. Desactivado: sem controlo no
+  // Ao vivo e sem foco antigo a bloquear equipa/7m.
+  if (!ctx.store.focusModeEnabled) {
+    ctx.game.focusPlayer = null;
+    host.innerHTML = "";
+    return;
+  }
   const f = ctx.game.focusPlayer || null;
   const opts = focusOptions();
   const current = f ? [f.equipa, f.numero, f.cipa || ""].join("|") : "";
   const s = f ? HandballPriority.focusSummary(ctx.game, f) : null;
-  host.innerHTML = `<p class="hint" style="margin:12px 0 4px"><b>Modo uma jogadora (scouting focado)</b> — fixa uma atleta e regista so as accoes dela sem sair do jogo principal. Desligar volta ao registo normal.</p>
+  host.innerHTML = `<p class="hint" style="margin:12px 0 4px"><b>Jogadora focada (scouting)</b> — modo activo nas Definições. Escolhe a atleta; regista só as acções dela sem sair do jogo principal.</p>
     <div class="row"><select id="focusPlayerSel" style="flex:2;font-size:16px;padding:12px">
-      <option value="">Desligado — registo normal das duas equipas</option>
+      <option value="">Sem jogadora focada — registo normal das duas equipas</option>
       ${opts.map(o => `<option value="${escHtml(o.value)}" ${o.value === current ? "selected" : ""}>${escHtml(o.label)}</option>`).join("")}
     </select></div>
     ${f && s ? `<p class="warn">Foco activo: ${escHtml(f.equipa === "MinhaEquipa" ? ctx.game.teamName : ctx.game.oppName)} nº${f.numero} ${escHtml(f.nome)} · ${s.goals} golos · ${s.shots} remates · xG total ${String(s.xg).replace(".", ",")} (n=${s.shots}) · ${s.losses} perdas · ${s.blocks} blocos · ${s.steals} roubos feitos · ${s.exclusions} exclusoes. Resultado + mapa continuam a gravar no jogo principal.</p>` : ""}`;

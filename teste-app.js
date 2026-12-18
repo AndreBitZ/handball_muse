@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.30.1 JS", d.body.textContent.includes("v8.30.1 (JS)"));
+  check("rodapé v8.31.0 JS", d.body.textContent.includes("v8.31.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -67,6 +67,9 @@ try {
   click(d.getElementById("grAdvBtn"));
   click([...d.querySelectorAll("#grAdvGrid button")].find(b => b.textContent.includes("Guarda Dois")));
   check("GR adversária escolhida manualmente", d.getElementById("grAdvBtn").textContent.includes("18 Guarda Dois"));
+  check("GR adversaria entra nas sete em campo da sua equipa",
+    w.__ctx.game.onCourtByTeam["Adversário"].length===1 &&
+    d.getElementById("onCourtTeams").textContent.includes("Equipa B · 1/7 em campo"));
   click(d.getElementById("grBtn"));
   click(btn("11")); click(btn("Golo"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Penetração" && r.dataset.zona === "Centro"));
@@ -163,7 +166,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.30.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.31.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -320,14 +323,17 @@ try {
     evs.every(e=>e.schemaVersion===1&&e.origem==="app"&&e.confiancaScore>0));
   click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="definicoes"]'));
   const fmd=d.getElementById("fastModeDefault");
-  check("modo rápido por defeito configurável nas Definições", !!fmd);
+  const fme=d.getElementById("focusModeEnabled");
+  check("modos rapido e uma jogadora configuraveis so nas Definicoes", !!fmd && !!fme && !d.getElementById("fastModeBtn"));
+  fme.checked=true; fme.dispatchEvent(new w.Event("change",{bubbles:true}));
+  check("preferencia scouting focado guardada", w.__ctx.store.focusModeEnabled===true);
   fmd.checked=true; fmd.dispatchEvent(new w.Event("change",{bubbles:true}));
   check("preferência modo rápido guardada", w.__ctx.store.fastModeDefault===true);
   const emergencyLocal=JSON.parse(w.localStorage.getItem("muse_andebol_v2"));
   check("etapa7 localStorage so emergencia, sem store integral/FAP",
     emergencyLocal.schema==="handball_muse_emergency"&&!emergencyLocal.games&&!emergencyLocal.fap&&
     !!emergencyLocal.settings);
-  check("jogo novo nasce em modo rápido se defeito ligado", w.__ctx.newGame("Teste rápido").fastMode===true);
+  check("jogo novo nasce em modo rápido se activo nas Definicoes", w.__ctx.newGame("Teste rápido").fastMode===true);
   check("zona baliza e jogada desligadas por defeito",
     d.getElementById("goalZoneEnabled").checked===false && d.getElementById("playEnabled").checked===false);
   d.getElementById("goalZoneEnabled").checked=true;
@@ -341,6 +347,10 @@ try {
   click(d.getElementById("createGameBtn"));
   d.getElementById("rosterLus").value="11 Jogadora Um"; d.getElementById("rosterAdv").value="10 Jogadora Tres";
   click(d.getElementById("saveRosters"));
+  check("sem controlo registo rapido no Ao vivo e painel em campo oculto pelo modo das Definicoes",
+    !d.getElementById("fastModeBtn") && d.getElementById("onCourtPanel").style.display==="none" &&
+    w.__ctx.game.fastMode===true && !btn("Bloco"));
+  check("selector jogadora focada so com modo activo nas Definicoes", !!d.getElementById("focusPlayerSel"));
   check("jogada opcional aparece no Ao vivo", d.getElementById("playPicker").textContent.includes("Jogada Um"));
   click([...d.querySelectorAll("[data-play]")].find(b=>b.dataset.play==="Jogada Um"));
   click(btn("11")); click(btn("Golo"));
@@ -452,8 +462,12 @@ try {
   // Pacote: foco numa jogadora nao troca equipa apos golo. Foco e registo
   // ao vivo, por isso a prova corre com este jogo activo nao terminado.
   sessGame.finished=false;w.__ctx.store.activeGameId=sessGame.id;w.__ctx.game=sessGame;
-  w.__ctx.setupTabs();w.__ctx.render();
+  w.__ctx.store.focusModeEnabled=false;w.__ctx.setupTabs();w.__ctx.render();
+  check("scouting desactivado nas Definicoes remove selector do Ao vivo",
+    !d.getElementById("focusPlayerSel") && d.getElementById("focusPanel").textContent.trim()==="");
+  w.__ctx.store.focusModeEnabled=true;w.__ctx.render();
   const focusSel=d.getElementById("focusPlayerSel");
+  check("scouting activo nas Definicoes mostra escolha da atleta no Ao vivo", !!focusSel);
   focusSel.value=[...focusSel.options].find(o=>o.textContent.includes("Jogadora Tres")).value;
   focusSel.dispatchEvent(new w.Event("change",{bubbles:true}));
   const focusGame=w.__ctx.store.games.find(g=>g.id===sessGame.id);
@@ -466,6 +480,59 @@ try {
   const focusSel2=d.getElementById("focusPlayerSel"); focusSel2.value="";
   focusSel2.dispatchEvent(new w.Event("change",{bubbles:true}));
   check("pacote desligar foco volta registo normal",!focusGame.focusPlayer);
+  // Em campo: duas equipas separadas, sete cada, GR incluida, troca sem perder.
+  w.__ctx.store.fastModeDefault=false;
+  focusGame.rosters={
+    MinhaEquipa:Array.from({length:9},(_,i)=>[i+1,"Casa Jogadora "+(i+1)]),
+    "Adversário":Array.from({length:9},(_,i)=>[i+1,"Fora Jogadora "+(i+1)])};
+  focusGame.gr="Casa Jogadora 1"; focusGame.grAdv="1 Fora Jogadora 1";
+  focusGame.onCourtByTeam={MinhaEquipa:[], "Adversário":[]};
+  focusGame.onCourt=[]; focusGame.minutesByCourt={MinhaEquipa:{"Casa Jogadora 1":600},"Adversário":{"Fora Jogadora 1":900}};
+  focusGame.minutesByCipa={"Casa Jogadora 1":600,"Fora Jogadora 1":900};
+  w.__ctx.onCourtTeam="MinhaEquipa"; w.__ctx.render();
+  check("registo rapido desligado nas Definicoes mostra em campo das duas equipas",
+    focusGame.fastMode===false && d.getElementById("onCourtPanel").style.display!=="none" &&
+    d.getElementById("onCourtTeams").textContent.includes("Equipa A · 1/7 em campo") &&
+    d.getElementById("onCourtTeams").textContent.includes("Equipa B · 1/7 em campo"));
+  const courtCard=(team,n)=>[...d.querySelectorAll("[data-court]")]
+    .find(b=>b.dataset.courtPlayerTeam===team&&b.querySelector("b").textContent===String(n));
+  check("GR casa marcada em campo com minutos", courtCard("MinhaEquipa",1).classList.contains("sel") &&
+    courtCard("MinhaEquipa",1).textContent.includes("EM CAMPO") &&
+    courtCard("MinhaEquipa",1).textContent.includes("10'") &&
+    courtCard("MinhaEquipa",1).textContent.includes("GR"));
+  for(let n=2;n<=8;n++)click(courtCard("MinhaEquipa",n));
+  check("sete em campo casa com GR incluida e oitava recusada",
+    focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    !focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 8") &&
+    d.getElementById("minutesHint").textContent.includes("Equipa A: 7/7 em campo"));
+  click(d.querySelector('[data-court-team="Adversário"]'));
+  check("trocar equipa em campo mostra plantel adversario e GR/minutos",
+    courtCard("Adversário",1).classList.contains("sel") &&
+    courtCard("Adversário",1).textContent.includes("15'") &&
+    courtCard("Adversário",1).textContent.includes("GR") &&
+    focusGame.onCourtByTeam.MinhaEquipa.length===7);
+  for(let n=2;n<=8;n++)click(courtCard("Adversário",n));
+  check("sete em campo adversaria sem perder seleccoes da casa",
+    focusGame.onCourtByTeam["Adversário"].length===7 &&
+    !focusGame.onCourtByTeam["Adversário"].includes("Fora Jogadora 8") &&
+    focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    d.getElementById("minutesHint").textContent.includes("Equipa B: 7/7 em campo"));
+  click(d.querySelector('[data-court-team="MinhaEquipa"]'));
+  check("voltar equipa em campo preserva sete seleccionadas",
+    [...d.querySelectorAll("[data-court].sel")].length===7 &&
+    focusGame.onCourtByTeam["Adversário"].length===7);
+  if(d.getElementById("grGrid").style.display==="none")click(d.getElementById("grBtn")); else {click(d.getElementById("grBtn"));click(d.getElementById("grBtn"));}
+  click([...d.querySelectorAll("#grGrid button")].find(b=>b.dataset.grhome==="8"));
+  check("trocar GR com sete substitui GR anterior sem passar de sete",
+    focusGame.gr==="Casa Jogadora 8" && focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 8") &&
+    !focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 1"));
+  click(courtCard("MinhaEquipa",8));
+  check("tirar GR de campo limpa GR escolhida",
+    focusGame.gr===null && focusGame.onCourtByTeam.MinhaEquipa.length===6);
+  focusGame.rosters={MinhaEquipa:[[1,"Guarda Um"],[11,"Jogadora Um"],[31,"Jogadora Dois"]],"Adversário":[[18,"Guarda Dois"],[10,"Jogadora Tres"]]};
+  focusGame.gr=null; focusGame.grAdv=null;
+  focusGame.onCourtByTeam={MinhaEquipa:[],"Adversário":[]}; focusGame.onCourt=[];
   click(d.getElementById("endBtn"));
   click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="treino"]'));
   check("treino tem sessao presenca carga e historico separados por escalao",
@@ -910,7 +977,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.30.1")&&idx.includes("app.css?v=v8.30.1")&&
+      idx.includes("main.mjs?v=v8.31.0")&&idx.includes("app.css?v=v8.31.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -927,17 +994,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.30.1')&&vig.includes('TARGET = "v8.30.1"')&&
+      idx.includes('js/atualizar.js?v=v8.31.0')&&vig.includes('TARGET = "v8.31.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.30.1"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.30.1"'));
+      mainM.includes('from "./contexto.mjs?v=v8.31.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.31.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.30.1")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.31.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1014,7 +1081,7 @@ setTimeout(async()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.30.1: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.31.0: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1053,7 +1120,7 @@ setTimeout(async()=>{
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("Dados locais estão a demorar")&&
       fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("IndexedDB demorou/bloqueado"));
 
-    // v8.30.1: variantes criadas/FAP sao uma identidade; FAP complementa.
+    // v8.31.0: variantes criadas/FAP sao uma identidade; FAP complementa.
     const seasonNow=w.__ctx.store.games[0].season;
     w.__ctx.store.minhaEquipa="Lusitano";
     w.__ctx.store.equipas=[{name:"Academico",escalao:"Sénior Feminino",season:seasonNow},
@@ -1127,7 +1194,7 @@ setTimeout(async()=>{
     check("sync bloqueado enquanto houver casca vazia por terminar",
       d.body.textContent.includes("Sincronização parada")||
       (globalThis.__w3alerts||[]).some(m=>m.includes("Sincronização parada")));
-    // v8.30.1: clique equipa = colectivas; clique atleta = individual.
+    // v8.31.0: clique equipa = colectivas; clique atleta = individual.
     const lusGames=Array.from({length:7},(_,i)=>({id:"lus7-"+i,name:"Lusitano FC x Monte",
       date:"2026-12-0"+(i+1),teamName:"Lusitano FC",oppName:"Monte",homeName:"Lusitano FC",
       season:seasonNow,escalao:"Sénior Feminino",competition:"PO10",jornada:"J0"+(i+1),
@@ -1183,7 +1250,7 @@ setTimeout(async()=>{
     check("pagina equipa numeros Lusitano denominadores posses GR",
       teamTxt.includes("7-0-0")&&teamTxt.includes("21")&&teamTxt.includes("28")&&
       teamTxt.includes("42")&&teamTxt.includes("7/14")&&teamTxt.includes("Pontos GR colectivo"));
-    // v8.30.1: mesma pagina/numeros/cliques, leitura visual premium.
+    // v8.31.0: mesma pagina/numeros/cliques, leitura visual premium.
     const tcCss=fs.readFileSync(APP_DIR+"css/app.css","utf8");
     check("colectivas visual hero KPI ataque defesa campo oficial",
       !!teamPage.querySelector(".tcHero .tcHeroRecord")&&
@@ -1226,7 +1293,7 @@ setTimeout(async()=>{
     check("voltar equipas fecha pagina colectiva",
       d.getElementById("perfilOverlay").hidden&&!d.getElementById("panel-equipas").hidden);
 
-    // v8.30.1: TESTE a partir do jogo sénior do fim de semana usa
+    // v8.31.0: TESTE a partir do jogo sénior do fim de semana usa
     // equipas/plantéis reais únicos; TESTE vazio existente repara-se
     // no Ao vivo sem apagar eventos.
     w.__ctx.store.atletas["9004"]={cipa:"9004",nomeCurto:"Ana Guarda",posicao:"GR",posicaoOrigem:"manual",

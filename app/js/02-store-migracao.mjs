@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.30.1";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.30.1";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.1";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.30.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.31.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.31.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.31.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.31.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -52,6 +52,56 @@ function classifyGame(g){
   if(!Array.isArray(g.deletedEventIds)) g.deletedEventIds=[];
   if(!Array.isArray(g.onCourt)) g.onCourt=[];
   if(!g.minutesByCipa||typeof g.minutesByCipa!=="object"||Array.isArray(g.minutesByCipa)) g.minutesByCipa={};
+  // Em campo/minutos separados por equipa. onCourt/minutesByCipa ficam
+  // como espelho legado da equipa da casa (e CIPA), sem perder jogos antigos.
+  const courtKey=pl=>String(pl&&pl[2]||pl&&pl[1]||"");
+  const rosterKeys={MinhaEquipa:new Set((g.rosters.MinhaEquipa||[]).map(courtKey)),
+    "Adversário":new Set((g.rosters["Adversário"]||[]).map(courtKey))};
+  if(!g.onCourtByTeam||typeof g.onCourtByTeam!=="object"||Array.isArray(g.onCourtByTeam))
+    g.onCourtByTeam={MinhaEquipa:[...g.onCourt],"Adversário":[]};
+  ["MinhaEquipa","Adversário"].forEach(team=>{
+    const raw=Array.isArray(g.onCourtByTeam[team])?g.onCourtByTeam[team]:[];
+    g.onCourtByTeam[team]=[...new Set(raw.map(String))].filter(k=>rosterKeys[team].has(k));
+  });
+  if(!g.minutesByCourt||typeof g.minutesByCourt!=="object"||Array.isArray(g.minutesByCourt)){
+    g.minutesByCourt={MinhaEquipa:{},"Adversário":{}};
+    ["MinhaEquipa","Adversário"].forEach(team=>{
+      (g.rosters[team]||[]).forEach(pl=>{
+        const k=courtKey(pl);
+        // Legado so contava a equipa da casa: nao atribuir o mesmo nome
+        // a adversaria quando a chave tambem existe na casa.
+        if(k&&g.minutesByCipa[k]!==undefined&&
+          (team==="MinhaEquipa"||!rosterKeys.MinhaEquipa.has(k)))
+          g.minutesByCourt[team][k]=Number(g.minutesByCipa[k])||0;
+      });
+    });
+  }
+  ["MinhaEquipa","Adversário"].forEach(team=>{
+    if(!g.minutesByCourt[team]||typeof g.minutesByCourt[team]!=="object"||Array.isArray(g.minutesByCourt[team]))
+      g.minutesByCourt[team]={};
+    Object.keys(g.minutesByCourt[team]).forEach(k=>{
+      if(!rosterKeys[team].has(k))delete g.minutesByCourt[team][k];
+      else g.minutesByCourt[team][k]=Math.max(0,Math.min(3600,Number(g.minutesByCourt[team][k])||0));
+    });
+  });
+  // GR escolhida conta nas sete: entra se houver lugar, sem tirar ninguem
+  // por adivinha quando ja estao sete jogadoras de campo escolhidas.
+  if(!g.finished){
+    [["MinhaEquipa",g.gr],["Adversário",g.grAdv]].forEach(([team,value])=>{
+      const pl=(g.rosters[team]||[]).find(x=>value===x[1]||value===x[0]+" "+x[1]);
+      if(pl&&g.onCourtByTeam[team].length<7&&!g.onCourtByTeam[team].includes(courtKey(pl)))
+        g.onCourtByTeam[team].push(courtKey(pl));
+    });
+  }
+  g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
+  Object.entries(g.minutesByCourt.MinhaEquipa).forEach(([k,v])=>{
+    g.minutesByCipa[k]=Math.max(Number(g.minutesByCipa[k])||0,v);
+  });
+  (g.rosters["Adversário"]||[]).forEach(pl=>{
+    if(pl[2]&&g.minutesByCourt["Adversário"][String(pl[2])]!==undefined)
+      g.minutesByCipa[String(pl[2])]=Math.max(Number(g.minutesByCipa[String(pl[2])])||0,
+        g.minutesByCourt["Adversário"][String(pl[2])]);
+  });
   // Etapa 6 invariante: video nunca Drive, tambem vindo de import/merge/restore.
   g.videoUrl=sanitizeVideoUrl(g.videoUrl);
   if(!g.targets||typeof g.targets!=="object"||Array.isArray(g.targets))g.targets={};
@@ -114,7 +164,7 @@ function newGame(name){
   return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:name||"Jogo sem nome", date:now.slice(0,10), createdAt:now, updatedAt:now,
     homeName:mine, oppName:"Adversário", season:seasonOf(now.slice(0,10)),
     escalao:"Sénior Feminino", teamName:mine||"A minha equipa", competition:"Campeonato",
-    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
+    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, onCourt:[], onCourtByTeam:{MinhaEquipa:[],"Adversário":[]}, minutesByCipa:{}, minutesByCourt:{MinhaEquipa:{},"Adversário":{}}, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
     schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
@@ -139,7 +189,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posicoesZerozero:null};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posicoesZerozero:null};
 }
 ctx.store.appVersion = APP_VERSION;
 if(!Number.isFinite(Number(ctx.store.localRevision)))ctx.store.localRevision=0;
@@ -154,6 +204,8 @@ if(ctx.store.posicoesZerozero===undefined)ctx.store.posicoesZerozero=null;
 if(ctx.store.pendingDriveSync===undefined) ctx.store.pendingDriveSync = true;
 if(!ctx.store.deviceId) ctx.store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 if(!ctx.store.atletas) ctx.store.atletas = {};
+if(ctx.store.focusModeEnabled===undefined)
+  ctx.store.focusModeEnabled=(ctx.store.games||[]).some(g=>g&&!g.finished&&g.focusPlayer);
 if(ctx.store.goalZoneEnabled===undefined) ctx.store.goalZoneEnabled=false;
 if(ctx.store.playEnabled===undefined) ctx.store.playEnabled=false;
 if(!Array.isArray(ctx.store.plays)) ctx.store.plays=[];
@@ -669,6 +721,16 @@ function scrubAthleteIdentity(store,cipa){
     Object.values(g.rosters||{}).forEach(roster=>(roster||[]).forEach(p=>{
       if(String(p[2]||"")===key){p[1]="";p[2]="";touched++;}}));
     if(g.minutesByCipa&&g.minutesByCipa[key]!==undefined){delete g.minutesByCipa[key];touched++;}
+    if(g.onCourtByTeam)Object.keys(g.onCourtByTeam).forEach(team=>{
+      const before=(g.onCourtByTeam[team]||[]).length;
+      g.onCourtByTeam[team]=(g.onCourtByTeam[team]||[]).filter(k=>String(k)!==key);
+      if(g.onCourtByTeam[team].length!==before)touched++;
+    });
+    if(Array.isArray(g.onCourt))g.onCourt=g.onCourt.filter(k=>String(k)!==key);
+    if(g.minutesByCourt)Object.values(g.minutesByCourt).forEach(m=>{
+      if(m&&m[key]!==undefined){delete m[key];touched++;}
+    });
+    if(g.focusPlayer&&String(g.focusPlayer.cipa||"")===key){g.focusPlayer=null;touched++;}
   });
   (store.treinos||[]).forEach(t=>(t.presencas||[]).forEach(pr=>{
     if(String(pr.cipa||"")===key){delete pr.cipa;pr.nome="";touched++;}}));

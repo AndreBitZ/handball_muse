@@ -251,6 +251,7 @@ export async function buildFragments(store, revision, opts) {
         posicoesZerozero: clone(store.posicoesZerozero || null),
         prefs: {
           fastModeDefault: !!store.fastModeDefault,
+          focusModeEnabled: !!store.focusModeEnabled,
           goalZoneEnabled: !!store.goalZoneEnabled,
           playEnabled: !!store.playEnabled,
           plays: clone(store.plays || []),
@@ -420,7 +421,9 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     deviceId: meta.deviceId || null, current: meta.current || null,
     minhaEquipa: meta.minhaEquipa || "", equipas: clone(meta.equipas || []),
     atletas, fap: clone((byKind.fap || {}).fap || null),
-    fastModeDefault: !!prefs.fastModeDefault, goalZoneEnabled: !!prefs.goalZoneEnabled,
+    fastModeDefault: !!prefs.fastModeDefault,
+    focusModeEnabled: prefs.focusModeEnabled===undefined?undefined:!!prefs.focusModeEnabled,
+    goalZoneEnabled: !!prefs.goalZoneEnabled,
     playEnabled: !!prefs.playEnabled, plays: clone(prefs.plays || []),
     voiceEnabled: prefs.voiceEnabled === true, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,

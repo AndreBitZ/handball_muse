@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.30.1";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.30.1";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.30.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.30.1";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.30.1";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.31.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.31.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.31.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.31.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.31.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -151,8 +151,13 @@ function aplicarEquipasAoJogo(g,opts){
   if(!inRoster(rosterAway,g.grAdv))g.grAdv=grAway?grAway[0]+" "+grAway[1]:null;
   if(g.player&&!g.rosters[g.team].some(p=>Number(p[0])===Number(g.player[0])&&
     HandballIdentity.athleteNameKey(p[1])===HandballIdentity.athleteNameKey(g.player[1])))g.player=null;
-  const courtKeys=new Set(rosterHome.map(p=>String(p[2]||p[1])));
-  g.onCourt=(g.onCourt||[]).filter(k=>courtKeys.has(String(k)));
+  if(!g.onCourtByTeam||typeof g.onCourtByTeam!=="object")
+    g.onCourtByTeam={MinhaEquipa:[...(g.onCourt||[])],"Adversário":[]};
+  [["MinhaEquipa",rosterHome],["Adversário",rosterAway]].forEach(([team,roster])=>{
+    const keys=new Set(roster.map(p=>String(p[2]||p[1])));
+    g.onCourtByTeam[team]=(g.onCourtByTeam[team]||[]).filter(k=>keys.has(String(k)));
+  });
+  g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
   if(g.focusPlayer){
     const fr=g.rosters[g.focusPlayer.equipa]||[];
     if(!fr.some(p=>Number(p[0])===Number(g.focusPlayer.numero)))g.focusPlayer=null;
@@ -240,8 +245,10 @@ function renderSettingsTab(){
     <div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas na base</span></div></div></div>
     <div id="settingsDriveSlot"></div>
     <h3>Registo ao vivo</h3>
+    <p class="hint"><label><input type="checkbox" id="focusModeEnabled" ${ctx.store.focusModeEnabled?"checked":""}>
+    Modo uma jogadora (scouting focado) activo. Só se activa/desactiva aqui nas Definições; no Ao vivo escolhes apenas a atleta focada.</label></p>
     <p class="hint"><label><input type="checkbox" id="fastModeDefault" ${ctx.store.fastModeDefault?"checked":""}>
-    Modo registo rápido ligado por defeito em jogos novos (sem minutos/substituições nem Bloco/Roubo Feito; pode desligar-se em cada jogo)</label></p>
+    Modo registo rápido activo (sem minutos/substituições nem Bloco/Roubo Feito). Só se activa/desactiva aqui nas Definições e aplica-se ao jogo activo e aos jogos novos.</label></p>
     <p class="hint"><label><input type="checkbox" id="goalZoneEnabled" ${ctx.store.goalZoneEnabled?"checked":""}>
     Zona da baliza GR (opcional): toque extra só em remate enquadrado (golo/defesa), com botão Saltar. Desligado por defeito.</label></p>
     <p class="hint"><label><input type="checkbox" id="playEnabled" ${ctx.store.playEnabled?"checked":""}>
@@ -280,8 +287,22 @@ function renderSettingsTab(){
         store:JSON.parse(snap.raw)},null,2),"application/json"); };
   $("snapshotRestoreBtn").onclick=()=>{ if(!snap)return;
     restoreStore(JSON.parse(snap.raw),"o snapshot pré-migração de "+new Date(snap.savedAt).toLocaleString("pt-PT")); };
+  const fme=$("focusModeEnabled");
+  if(fme)fme.onchange=()=>{
+    ctx.store.focusModeEnabled=!!fme.checked;
+    if(!ctx.store.focusModeEnabled)(ctx.store.games||[]).forEach(g=>{
+      if(g&&!g.finished&&g.focusPlayer){g.focusPlayer=null;g.updatedAt=new Date().toISOString();}
+    });
+    ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();
+  };
   const fmd=$("fastModeDefault");
-  if(fmd)fmd.onchange=()=>{ctx.store.fastModeDefault=!!fmd.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();};
+  if(fmd)fmd.onchange=()=>{
+    ctx.store.fastModeDefault=!!fmd.checked;
+    (ctx.store.games||[]).forEach(g=>{
+      if(g&&!g.finished){g.fastMode=!!fmd.checked;g.updatedAt=new Date().toISOString();}
+    });
+    ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();
+  };
   const gze=$("goalZoneEnabled");
   if(gze)gze.onchange=()=>{ctx.store.goalZoneEnabled=!!gze.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
   const ple=$("playEnabled");
@@ -296,7 +317,7 @@ function renderSettingsTab(){
   renderDrive();
   restoreFormState($("panel-definicoes"),preserved);
 }
-// v8.30.1: cache compacta do calendario (so fixtures proximos + logos),
+// v8.31.0: cache compacta do calendario (so fixtures proximos + logos),
 // para o Hoje mostrar o fim de semana antes do FAP completo carregar.
 // Derivada local, nunca sincroniza, nunca inventa: sem cache e sem FAP,
 // o estado honesto de sincronizar continua.

@@ -1,7 +1,7 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints } from "./01-utils-xg.mjs?v=v8.30.1";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints } from "./01-utils-xg.mjs?v=v8.31.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -38,6 +38,11 @@ export function hashGame(g) {
     mix(e.gr); mix(e.grAdv); mix(e.zonaBaliza); mix(e.jogada); mix(e.anulado?1:0); mix(e.reconciliacao);
   }
   for (const [k,v] of Object.entries((g && g.minutesByCipa) || {})) { mix(k); mix(v); }
+  for (const team of ["MinhaEquipa","Adversário"]) {
+    mix(team);
+    for (const k of ((g && g.onCourtByTeam && g.onCourtByTeam[team]) || [])) mix(k);
+    for (const [k,v] of Object.entries((g && g.minutesByCourt && g.minutesByCourt[team]) || {})) { mix(k); mix(v); }
+  }
   return (h >>> 0).toString(36) + "-" + (((g && g.events) || []).length);
 }
 export const gamesKey = games => (games || []).map(g => g.id + ":" + hashGame(g)).join("|");
@@ -100,9 +105,22 @@ export function aggregateGames(games) {
         }
       }
     }
-    for (const [key, sec] of Object.entries(g.minutesByCipa || {})) {
-      const p = players[key] || Object.values(players).find(x => x.cipa === key || x.name === key);
-      if (p && Number(sec) > 0) p.minutesSec += Number(sec);
+    if (g.minutesByCourt && typeof g.minutesByCourt === "object") {
+      for (const [side, teamName] of sides) {
+        for (const [key, sec] of Object.entries(g.minutesByCourt[side] || {})) {
+          const rosterPlayer = (g.rosters && g.rosters[side] || []).find(pl => String(pl[2] || pl[1]) === String(key));
+          const p = Object.values(players).find(x =>
+            (rosterPlayer && rosterPlayer[2] && x.cipa === String(rosterPlayer[2])) ||
+            (x.team === teamName && (x.cipa === key || x.name === key ||
+              (rosterPlayer && x.numero === rosterPlayer[0] && x.name === rosterPlayer[1]))));
+          if (p && Number(sec) > 0) p.minutesSec += Number(sec);
+        }
+      }
+    } else {
+      for (const [key, sec] of Object.entries(g.minutesByCipa || {})) {
+        const p = players[key] || Object.values(players).find(x => x.cipa === key || x.name === key);
+        if (p && Number(sec) > 0) p.minutesSec += Number(sec);
+      }
     }
   }
   // Etapa 2: rating normalizado. pts passa a ser pontos POR JOGO

@@ -677,7 +677,7 @@
     box-shadow:var(--hm-shadow-md)}
   .player.sel span,.player.sel small{color:var(--hm-live-selected-text)}
   #onCourt .player small{font-weight:900}
-  #fastModeBtn,#seteGuiado{font-weight:950}
+  #seteGuiado{font-weight:950}
   .sit{background:var(--hm-surface-2);border-color:var(--hm-border-strong);
     color:var(--hm-text);font-weight:900}
   .sit.sel{background:var(--hm-accent);border-color:var(--hm-accent);
@@ -983,7 +983,7 @@
 .teamCollective .rosterName,.teamCollective .rosterPosition{display:block;width:100%;overflow-wrap:break-word}
 .teamCollective .rosterName{font-weight:850;margin-top:4px}.teamCollective .rosterPosition{font-size:12.5px;color:var(--muted);margin-top:4px}
 
-/* v8.30.1 Acumuladas colectivas premium visual-first.
+/* v8.31.0 Acumuladas colectivas premium visual-first.
    Apresentacao apenas: numeros, logica e cliques intactos. */
 .teamCollective{overflow-x:clip}
 .teamCollective .tcTopActions{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -1217,3 +1217,7 @@
   .teamCollective .tcKpi,.teamCollective .tcPaceCard,.teamCollective .tcGkRing{
     print-color-adjust:exact;-webkit-print-color-adjust:exact}
 }
+
+/* v8.31.0 em campo nas duas equipas */
+#onCourtTeams .teamBtn{font-size:15px;padding:12px 8px}
+#onCourt .player small{display:block;margin-top:3px}
