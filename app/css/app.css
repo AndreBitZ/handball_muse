@@ -660,7 +660,7 @@
     background:var(--hm-danger-bg)}
   #undoBtn,#exportBtn,#jsonBtn{border-color:var(--hm-border-strong);font-weight:850}
 
-  #panel-live>.col:first-child>.card{box-shadow:inset 5px 0 0 var(--hm-primary),var(--hm-shadow-sm)}
+  #panel-live .liveRegisterCol>.card{box-shadow:inset 5px 0 0 var(--hm-primary),var(--hm-shadow-sm)}
   #panel-live .card h2{color:var(--hm-text)}
   #selPlayer{background:var(--hm-surface-3);border:1px solid var(--hm-border);
     border-radius:var(--hm-radius-pill);padding:3px 9px;font-weight:900;
@@ -983,7 +983,7 @@
 .teamCollective .rosterName,.teamCollective .rosterPosition{display:block;width:100%;overflow-wrap:break-word}
 .teamCollective .rosterName{font-weight:850;margin-top:4px}.teamCollective .rosterPosition{font-size:12.5px;color:var(--muted);margin-top:4px}
 
-/* v8.32.0 Acumuladas colectivas premium visual-first.
+/* v8.32.1 Acumuladas colectivas premium visual-first.
    Apresentacao apenas: numeros, logica e cliques intactos. */
 .teamCollective{overflow-x:clip}
 .teamCollective .tcTopActions{display:flex;justify-content:space-between;gap:10px;margin-bottom:12px}
@@ -1219,7 +1219,7 @@
 }
 
 
-/* v8.32.0 Ao vivo: uma so dashboard, dois planteis lado a lado.
+/* v8.32.1 Ao vivo: uma so dashboard, dois planteis lado a lado.
    Cartao selecciona equipa+jogadora para o evento; Entrar/Sair e GR sao
    controlos proprios, sem dashboard duplicada em cima/baixo. */
 .liveRosters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
@@ -1249,4 +1249,22 @@
 @media (max-width:699px){
   .liveRosters{grid-template-columns:1fr}
   .liveRosterGrid{grid-template-columns:repeat(auto-fill,minmax(min(96px,100%),1fr))}
+}
+
+/* v8.32.1 Ao vivo em tres linhas (pedido Andre):
+   1) Jogo | Alvos pre-jogo + Alertas ao vivo por baixo;
+   2) apenas os dois planteis, largura total, lado a lado;
+   3) restante como estava: registo | leitura/sistemas/confronto. */
+#panel-live{grid-template-columns:minmax(0,1fr)}
+#panel-live .card{min-width:0}
+.liveTopRow,.liveRestRow{display:grid;gap:12px;min-width:0;align-items:start}
+.liveTopSide{display:grid;gap:12px;align-content:start;min-width:0}
+.liveRostersCard{width:100%;min-width:0}
+.liveRegisterCol,.liveReadingCol{min-width:0}
+@media (min-width:980px){
+  .liveTopRow{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+  .liveRestRow{grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr)}
+}
+@media (max-width:979px){
+  .liveTopRow,.liveRestRow{grid-template-columns:minmax(0,1fr)}
 }

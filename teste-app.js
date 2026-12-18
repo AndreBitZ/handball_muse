@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.32.0 JS", d.body.textContent.includes("v8.32.0 (JS)"));
+  check("rodapé v8.32.1 JS", d.body.textContent.includes("v8.32.1 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -69,6 +69,26 @@ try {
     d.querySelector('[data-roster-team="Adversário"]').textContent.includes("Equipa B") &&
     d.querySelector('[data-roster-team="MinhaEquipa"]').textContent.includes("Equipa A") &&
     !d.getElementById("teamLus") && !d.getElementById("onCourtTeams"));
+  check("Ao vivo tres linhas Jogo|Alvos+Alertas, planteis largura total, restante depois",
+    (()=>{const live=d.getElementById("panel-live");
+      const rows=[...live.children].map(x=>x.className);
+      const top=live.querySelector(".liveTopRow"), side=live.querySelector(".liveTopSide");
+      const ros=live.querySelector(".liveRostersCard"), rest=live.querySelector(".liveRestRow");
+      const css=fs.readFileSync(APP_DIR+"css/app.css","utf8");
+      return rows.join("|")==="liveTopRow|card liveRostersCard|liveRestRow"&&
+        top.children[0].querySelector("h2").textContent==="Jogo"&&
+        [...side.querySelectorAll("h2")].map(x=>x.textContent).join("|")
+          ==="Alvos pré-jogo|Alertas ao vivo — ameaça e oportunidade"&&
+        ros.querySelector("#liveRosters")&&!ros.querySelector("#situacao")&&
+        !ros.querySelector("#results")&&!ros.querySelector("#intervalo")&&
+        rest.querySelector(".liveRegisterCol #situacao")&&
+        rest.querySelector(".liveRegisterCol #results")&&
+        rest.querySelector(".liveRegisterCol #court")&&
+        [...rest.querySelectorAll(".liveReadingCol h2")].slice(0,3).map(x=>x.textContent).join("|")
+          ==="Leitura de intervalo — decisão em 30 segundos|Sistemas defensivos — o que cada um concede|Confronto ao vivo"&&
+        css.includes("#panel-live{grid-template-columns:minmax(0,1fr)}")&&
+        css.includes(".liveRostersCard{width:100%")&&
+        css.includes("@media (max-width:979px)");})());
   click(d.querySelector('[data-gr-team="Adversário"][data-gr-select="18"]'));
   check("GR adversária escolhida no mesmo cartao",
     d.querySelector('[data-roster-team="Adversário"]').textContent.includes("GR: 18 Guarda Dois"));
@@ -170,7 +190,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.32.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.32.1" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -981,7 +1001,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.32.0")&&idx.includes("app.css?v=v8.32.0")&&
+      idx.includes("main.mjs?v=v8.32.1")&&idx.includes("app.css?v=v8.32.1")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -998,17 +1018,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.32.0')&&vig.includes('TARGET = "v8.32.0"')&&
+      idx.includes('js/atualizar.js?v=v8.32.1')&&vig.includes('TARGET = "v8.32.1"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.32.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.32.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.32.1"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.32.1"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.32.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.32.1")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
