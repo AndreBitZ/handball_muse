@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.27.1";
-import { escHtml, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.27.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.27.1";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.0";
+import { escHtml, safeHttpUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -184,55 +184,110 @@ function renderGamesTab(){
   draw();
 }
 function renderTeamsTab(){
-  const preserved=captureFormState($("panel-equipas"));
-  $("panel-equipas").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Equipas</span>
-    <h2>Quem está mais forte neste recorte?</h2><p>Plantéis com foto e posição primeiro. Tabela completa recolhida.</p>
-    <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>jogos terminados</span></div>
-    <div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas na base</span></div></div></div>
-    ${filterHtml("teams")}<div id="teamsAgg"></div></section>`;
+  const panel=$("panel-equipas");
   const draw=()=>{
-    const games=filteredGames("teams",true);
-    const agg=aggregateEvents(games);
-    const rows=Object.values(agg.teams).sort((a,b)=>b.wins-a.wins||b.goals-a.goals).map(t=>
-      `<tr><td class="nomeClicavel" data-action="perfil-equipa" data-team="${escHtml(t.name)}" data-season="${escHtml(filterValues('teams').season)}" data-escalao="${escHtml(filterValues('teams').escalao)}">${escHtml(t.name)}</td><td>${t.games}</td><td>${t.wins}-${t.draws}-${t.losses}</td>
-       <td>${t.goals}</td><td>${t.conceded}</td><td>${t.shots}</td>
-       <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2)} (n=${t.shots})</td>
-       <td>${t.perdas+t.roubos}</td><td>${t.seteGoals}/${t.seteShots}</td><td>${t.excl}</td>
-       <td>${t.games?(t.paceSimples/t.games).toFixed(1):"—"}</td>
-       <td>${t.games?(t.paceCompleto/t.games).toFixed(1):"—"}</td></tr>`).join("");
-    $("teamsAgg").innerHTML=games.length?`<p class="sectionLead">${games.length} jogo(s) neste recorte</p><p class="sectionQuestion">Sénior e Sub18 separados pelos filtros acima.</p>
-      <details class="detailBox"><summary>Tabela acumulada completa</summary><div class="tableWrap"><table><tr><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Rem.</th>
-      <th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>7m</th><th>Excl.</th><th>PACE s./jogo</th><th>PACE c./jogo</th></tr>${rows}</table></div></details>`
-      :'<p class="emptyState">Sem jogos terminados nestes filtros.</p>';
-    const f=filterValues("teams");
-    const byTeam={};
-    const teamLabel=name=>Object.keys(byTeam).find(x=>HandballIdentity.sameTeamIdentity(x,name))||name;
-    const addRoster=(team,item)=>{
-      const label=teamLabel(team);byTeam[label]=byTeam[label]||[];
-      const exists=byTeam[label].some(i=>(item.a.cipa&&String(i.a.cipa)===String(item.a.cipa))||
-        (Number(i.numero)===Number(item.numero)&&HandballIdentity.athleteNameKey(i.a.nomeCurto)===HandballIdentity.athleteNameKey(item.a.nomeCurto)));
-      if(!exists)byTeam[label].push(item);
+    if(!$("teamSeason"))panel.innerHTML=`<h2>Equipas</h2>${filterHtml("team")}`;
+    const f=filterValues("team"); const games=filteredGames("team"); const agg=aggregateEvents(games);
+    const escKey=f.escalao==="Sénior Feminino"?"senior":f.escalao==="Sub18 Feminino"?"sub18":null;
+    const fapEscRaw=escKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[escKey]:null;
+    const fapSeason=fapEscRaw?fapCollectionSeason(ctx.store.fap,fapEscRaw):"";
+    const fapEsc=fapEscRaw&&(!f.season||!fapSeason||fapSeason===f.season)?fapEscRaw:null;
+    const entities=[];
+    const ensure=(name,season)=>{
+      const clean=String(name||"").trim(); if(!clean)return null;
+      const epoca=season||f.season||"";
+      let e=entities.find(x=>(!x.season||!epoca||x.season===epoca)&&
+        (HandballIdentity.sameTeamIdentity(x.name,clean)||x.aliases.some(a=>HandballIdentity.sameTeamIdentity(a,clean))));
+      if(!e){e={name:clean,season:epoca,aliases:[],agg:null,created:false,fap:null,classificacao:null,roster:[]};entities.push(e);}
+      if(!e.season&&epoca)e.season=epoca;
+      if(clean!==e.name&&!e.aliases.includes(clean))e.aliases.push(clean);
+      return e;
     };
-    Object.values(ctx.store.atletas||{}).forEach(a=>(a.inscricoes||[]).forEach(i=>{
-      if(i.epoca===f.season&&normalizeEscalao(i.escalao)===normalizeEscalao(f.escalao))addRoster(i.equipa,{...i,a});
-    }));
-    const fapKey=fapKeyForEscalao(f.escalao);
-    const fapEsc=fapKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[fapKey]:null;
-    (fapEsc&&fapEsc.equipas||[]).forEach(t=>(t.plantel||[]).forEach(pl=>addRoster(t.nome,
-      {equipa:t.nome,epoca:f.season,escalao:f.escalao,numero:pl.numero,
-       a:(pl.cipa&&ctx.store.atletas[pl.cipa])||{cipa:pl.cipa||"",nomeCurto:pl.nomeCurto||pl.nome,posicao:pl.posicao||""}})));
-    const cards=Object.entries(byTeam).sort().map(([team,list])=>`
-      <div class="dashCard"><h3 class="nomeClicavel" data-action="perfil-equipa" data-team="${escHtml(team)}" data-season="${escHtml(f.season)}" data-escalao="${escHtml(f.escalao)}">${team} ›</h3>
-      <div class="rosterGrid">${list.sort((x,y)=>x.numero-y.numero).map(i=>`
-        <div class="rosterCard" data-action="perfil-jogadora" data-cipa="${escHtml(i.a.cipa)}" data-team="${escHtml(team)}" data-season="${escHtml(f.season)}" data-escalao="${escHtml(f.escalao)}">
-        ${fotoHtml(i.a.cipa,i.a.nomeCurto,false,f.escalao)}<b>${i.numero}</b><span>${escHtml(i.a.nomeCurto)}</span><small>${escHtml(HandballIdentity.positionLabel(i.a,ctx.store.posicoesZerozero,i.a.cipa,f.escalao,{nome:i.a.nomeCurto,numero:i.numero,equipa:team}))}</small></div>`).join("")}
-      </div></div>`).join("");
-    if(cards)$("teamsAgg").innerHTML+=`<h3>Plantéis</h3><div class="teamCards">${cards}</div>`;
-    $("teamsAgg").innerHTML+=fapEscalaoHtml(normalizeEscalao(f.escalao))||fapHistoricoHtml("",normalizeEscalao(f.escalao))||
-      (ctx.lazyLoaded&&ctx.lazyLoaded.relatorios?"":'<p class="hint">Dados FAP oficiais carregam com a parte de relatórios; plantéis locais já estão visíveis acima.</p>');
+    const addAthlete=(e,pl,origin)=>{
+      if(!e||!pl)return;
+      const cipa=pl.cipa||null;
+      let hit=cipa?e.roster.find(x=>x.cipa===cipa):null;
+      if(!hit){
+        const m=HandballIdentity.matchAthleteIdentity(
+          {cipa,nome:pl.nome||pl.nomeCurto||pl.name,numero:pl.numero},
+          e.roster.map(x=>({cipa:x.cipa,nome:x.nome,numero:x.numero})));
+        if(m.match)hit=e.roster.find(x=>(x.cipa||null)===(m.match.cipa||null)&&
+          String(x.numero)===String(m.match.numero)&&
+          HandballIdentity.normalizeIdentityText(x.nome)===HandballIdentity.normalizeIdentityText(m.match.nome));
+      }
+      if(!hit){hit={cipa,numero:pl.numero,nome:pl.nomeCurto||pl.nome||pl.name||"Jogadora",
+        fotoUrl:pl.fotoUrl||"",origens:new Set()};e.roster.push(hit);}
+      if(cipa&&!hit.cipa)hit.cipa=cipa;
+      if((pl.numero!=null&&pl.numero!=="")&&(hit.numero==null||hit.numero===""))hit.numero=pl.numero;
+      if(pl.fotoUrl&&!hit.fotoUrl)hit.fotoUrl=pl.fotoUrl;
+      if(origin)hit.origens.add(origin);
+    };
+    Object.values(agg.teams).forEach(t=>{
+      const e=ensure(t.name,f.season); if(!e)return;
+      if(!e.agg)e.agg={...t,name:e.name};
+      else for(const [k,v] of Object.entries(t))if(typeof v==="number")e.agg[k]=(e.agg[k]||0)+v;
+      e.agg.xgPerShot=e.agg.shots?e.agg.xg/e.agg.shots:null;
+    });
+    (ctx.store.equipas||[]).filter(t=>t.escalao===f.escalao&&(!f.season||!t.season||t.season===f.season))
+      .forEach(t=>{const e=ensure(t.name,t.season||f.season);if(e)e.created=true;});
+    Object.entries(ctx.store.atletas||{}).forEach(([cipa,a])=>{
+      if((ctx.store.deletedAtletas||{})[cipa])return;
+      (a.inscricoes||[]).filter(i=>i.escalao===f.escalao&&(!f.season||i.epoca===f.season))
+        .forEach(i=>addAthlete(ensure(i.equipa,i.epoca),{cipa,numero:i.numero,
+          nome:a.nomeCurto||a.nome,fotoUrl:a.fotoUrl},"app"));
+    });
+    if(fapEsc){
+      (fapEsc.equipas||[]).forEach(ft=>{
+        const e=ensure(ft.nome,fapSeason||f.season); if(!e)return;
+        e.fap=ft;
+        (ft.plantel||[]).forEach(pl=>addAthlete(e,pl,"FAP"));
+      });
+      (fapEsc.classificacao||[]).forEach(c=>{
+        const e=ensure(c.equipa||c.nome,fapSeason||f.season); if(e)e.classificacao=c;
+      });
+    }
+    entities.sort((a,b)=>{
+      const am=HandballIdentity.sameTeamIdentity(a.name,ctx.store.minhaEquipa||"")?0:1;
+      const bm=HandballIdentity.sameTeamIdentity(b.name,ctx.store.minhaEquipa||"")?0:1;
+      return am-bm||a.name.localeCompare(b.name,"pt");
+    });
+    const crest=e=>{const url=safeImageUrl((e.fap&&e.fap.logoUrl)||logoEquipaUrl(e.name,f.escalao));
+      const ini=String(e.name||"?").normalize("NFD").replace(/[\u0300-\u036f]/g,"").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
+      return url?`<span class="crest"><img src="${escHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback></span>`
+        :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};
+    const rows=entities.filter(e=>e.agg).map(e=>{const t=e.agg;
+      return `<tr><td>${crest(e)} <b>${escHtml(e.name)}</b>${e.fap&&!HandballIdentity.sameTeamIdentity(e.fap.nome,e.name)?`<span class="teamOfficialName">FAP: ${escHtml(e.fap.nome)}</span>`:""}</td><td>${t.jogos}</td><td>${t.goals}</td><td>${t.shots}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${t.xg.toFixed(2).replace(".",",")} (n=${t.shots})</td><td>${t.xgPerShot==null?"—":t.xgPerShot.toFixed(2).replace(".",",")}</td><td>${t.perdas}</td><td>${t.roubos}</td><td>${t.excl}</td><td>${t.seteGoals}/${t.seteShots}</td></tr>`;}).join("");
+    const cards=entities.map(e=>{
+      const official=e.fap&&e.fap.nome;
+      const roster=e.roster.slice().sort((a,b)=>(Number(a.numero)||999)-(Number(b.numero)||999)||String(a.nome).localeCompare(String(b.nome),"pt"));
+      const athlete=pl=>pl.cipa&&ctx.store.atletas?ctx.store.atletas[pl.cipa]:null;
+      const rosterHtml=roster.length?`<div class="rosterGrid">${roster.map(pl=>{
+        const pos=HandballIdentity.positionLabel(athlete(pl),ctx.store.posicoesZerozero,pl.cipa,f.escalao,
+          {nome:pl.nome,numero:pl.numero,equipa:official||e.name});
+        const origin=[...pl.origens].join(" + ");
+        return `<div class="rosterCard${pl.cipa&&athlete(pl)?" nomeClicavel":""}"${pl.cipa&&athlete(pl)?` data-action="perfil-jogadora" data-cipa="${escHtml(pl.cipa)}" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" role="button" tabindex="0" title="Abrir perfil de ${escHtml(pl.nome)}"`:""}>
+          ${fotoHtml(pl.cipa,pl.nome,false,f.escalao,pl.fotoUrl)}<b>${escHtml(pl.numero??"—")}</b>
+          <span class="rosterName">${escHtml(nomeCurto(pl.nome))}</span>
+          <span class="rosterPosition">${escHtml(pos)}${origin?" · "+escHtml(origin):""}</span></div>`;}).join("")}</div>`
+        :'<p class="hint">Sem plantel registado.</p>';
+      const obtained=e.agg?`${e.agg.jogos} jogo(s) registado(s) · ${e.agg.goals} golos · ${e.agg.shots} remates · xG total ${e.agg.xg.toFixed(2).replace(".",",")} (n=${e.agg.shots})`
+        :(e.created?"Equipa criada, ainda sem jogos registados.":"Sem jogos registados na app.");
+      const clas=e.classificacao;
+      const fapInfo=e.fap||clas?`${escHtml((fapEsc&&fapEsc.competicao)||"Dados oficiais FAP")}${clas?` · ${escHtml(clas.posicao)}.º · ${escHtml(clas.pontos)} pts · ${escHtml(clas.jogos??"")} jogos · ${escHtml(clas.golosMarcados??"")}-${escHtml(clas.golosSofridos??"")}`:""}${e.fap&&e.fap.plantel?` · plantel FAP ${e.fap.plantel.length} atleta(s)`:""}`
+        :"Sem correspondência FAP nesta época/escalão.";
+      return `<div class="dashCard" data-team-identity="${escHtml(e.name)}"><h3>${crest(e)} ${escHtml(e.name)}</h3>
+        ${official&&official!==e.name?`<span class="teamOfficialName">Nome oficial FAP: ${escHtml(official)}</span>`:""}
+        <p class="teamIdentityBadges">${e.agg||e.created?'<span>Dados obtidos</span>':""}${e.fap||clas?'<span>Dados FAP</span>':""}</p>
+        <section class="teamSourceSection"><h4>Dados obtidos</h4><p>${escHtml(obtained)}</p></section>
+        <section class="teamSourceSection"><h4>Dados FAP</h4><p>${fapInfo}</p></section>
+        <section class="teamSourceSection"><h4>Plantel único</h4>${rosterHtml}</section></div>`;
+    }).join("");
+    panel.innerHTML=`<h2>Equipas</h2>${filterHtml("team",f)}
+      <p class="hint">Uma equipa por identidade, época e escalão. A FAP complementa a equipa criada/registada; não cria outra equipa nem outro plantel.</p>
+      ${rows?`<div class="tableWrap"><table><tr><th>Equipa</th><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG total</th><th>xG/remate</th><th>Perdas</th><th>Roubos sofr.</th><th>Excl.</th><th>7m</th></tr>${rows}</table></div>`:'<p class="hint">Sem jogos registados neste filtro.</p>'}
+      <h3>Equipas e plantéis</h3>${cards?`<div class="teamCards">${cards}</div>`:'<p class="hint">Sem equipas neste filtro.</p>'}`;
+    ["teamSeason","teamEscalao","teamCompetition"].forEach(id=>{const el=$(id);if(el)el.onchange=draw;});
   };
-  ["teamsSeason","teamsEscalao","teamsCompetition"].forEach(id=>$(id).onchange=draw);
-  if(preserved&&Object.keys(preserved.fields||{}).length)restoreFormState($("panel-equipas"),preserved);
   draw();
 }
 function renderPlayersTab(){

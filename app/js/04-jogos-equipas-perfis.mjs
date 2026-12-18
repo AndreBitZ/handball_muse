@@ -1,10 +1,10 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.27.1";
-import { SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.27.1";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.27.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.27.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.28.0";
+import { SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.28.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.28.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -66,18 +66,18 @@ function renderTimers(){
 }
 const nomeCurto = n => { const w=semAcentos(n).split(" ");
   return w.length>1 ? w[0]+" "+w[w.length-1] : w[0]; };
-function fotoHtml(cipa,name,grande,escalao){
+function fotoHtml(cipa,name,grande,escalao,fallbackUrl){
   const a=cipa&&ctx.store.atletas?ctx.store.atletas[cipa]:null;
-  if(!a||(ctx.store.deletedAtletas||{})[cipa])return "";
+  if((cipa&&(ctx.store.deletedAtletas||{})[cipa])||(!a&&!fallbackUrl))return "";
   // Etapa 6: foto jovem desligada por defeito; sem escalao conhecido,
   // atleta so jovem tambem fica sem foto ate ligarem em Definicoes.
   const youth=escalao?isYouthEscalao(escalao):
-    (a.inscricoes||[]).length>0&&(a.inscricoes||[]).every(i=>isYouthEscalao(i.escalao));
+    !!a&&(a.inscricoes||[]).length>0&&(a.inscricoes||[]).every(i=>isYouthEscalao(i.escalao));
   if(youth&&ctx.store.photosYouth!==true){
     // Jovens desligadas: nao mostrar e retirar da cache local do browser.
-    schedulePhotoCacheClear(a.fotoUrl); return ""; }
+    schedulePhotoCacheClear((a&&a.fotoUrl)||fallbackUrl); return ""; }
   if(!youth&&ctx.store.photosSenior===false)return "";
-  const url=safeImageUrl(a.fotoUrl);
+  const url=safeImageUrl((a&&a.fotoUrl)||fallbackUrl);
   if(url)prunePhotoCache().catch(()=>{});
   if(url)return `<img class="foto${grande?" fotoGrande":""}" src="${escHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback>`;
   return "";

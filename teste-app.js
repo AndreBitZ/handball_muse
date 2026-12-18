@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.27.1 JS", d.body.textContent.includes("v8.27.1 (JS)"));
+  check("rodapé v8.28.0 JS", d.body.textContent.includes("v8.28.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -163,7 +163,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.27.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.28.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -908,7 +908,7 @@ setTimeout(()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.27.1")&&idx.includes("app.css?v=v8.27.1")&&
+      idx.includes("main.mjs?v=v8.28.0")&&idx.includes("app.css?v=v8.28.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -925,17 +925,17 @@ setTimeout(()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.27.1')&&vig.includes('TARGET = "v8.27.1"')&&
+      idx.includes('js/atualizar.js?v=v8.28.0')&&vig.includes('TARGET = "v8.28.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.27.1"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.27.1"'));
+      mainM.includes('from "./contexto.mjs?v=v8.28.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.28.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.27.1")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.28.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1012,7 +1012,7 @@ setTimeout(()=>{
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
-    // Regressao v8.27.1: actualizacao/arranque com activeGameId e uiTab
+    // Regressao v8.28.0: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
     const eventosAntes=gTerminado.events.length;
@@ -1050,6 +1050,64 @@ setTimeout(()=>{
       fs.readFileSync(APP_DIR+"js/09b-drive-merge-sync.mjs","utf8").includes("Dados do aparelho demoraram demasiado")&&
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("Dados locais estão a demorar")&&
       fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("IndexedDB demorou/bloqueado"));
+
+    // v8.28.0: variantes criadas/FAP sao uma identidade; FAP complementa.
+    const seasonNow=w.__ctx.store.games[0].season;
+    w.__ctx.store.minhaEquipa="Lusitano";
+    w.__ctx.store.equipas=[{name:"Academico",escalao:"Sénior Feminino",season:seasonNow},
+      {name:"Monte",escalao:"Sénior Feminino",season:seasonNow},
+      {name:"S. Felix",escalao:"Sénior Feminino",season:seasonNow},
+      {name:"Nunalves",escalao:"Sénior Feminino",season:seasonNow}];
+    w.__ctx.store.atletas={"9001":{nome:"Maria Exemplo Silva",nomeCurto:"Maria Silva",
+      posicao:"Central",posicaoOrigem:"manual",fotoUrl:"https://si.fpa.pt/foto.png",
+      inscricoes:[{equipa:"Academico",escalao:"Sénior Feminino",epoca:seasonNow,numero:11}]}};
+    const nowT=new Date(); const dow=nowT.getDay();
+    const sat=new Date(nowT); sat.setDate(nowT.getDate()+((6-dow+7)%7||7));
+    if(dow===6)sat.setDate(nowT.getDate()); if(dow===0)sat.setDate(nowT.getDate()-1);
+    const sun=new Date(sat); sun.setDate(sat.getDate()+1);
+    const iso=x=>x.toISOString().slice(0,10);
+    w.__ctx.store.fap={actualizado:iso(nowT),escaloes:{
+      senior:{competicao:"PO10",equipas:[
+        {nome:"ACADÉMICO FC / Ribadouro",plantel:[{cipa:"9001",numero:11,nome:"Maria Silva",fotoUrl:"https://si.fpa.pt/foto.png"}]},
+        {nome:"ACD Monte",plantel:[]},{nome:"CA S. FÉLIX MARINHA",plantel:[]},
+        {nome:"SC NUN ALVARES",plantel:[]},{nome:"AD SANJOANENSE",plantel:[]}],
+        classificacao:[{equipa:"ACADÉMICO FC / Ribadouro",posicao:5,pontos:16,jogos:7,golosMarcados:180,golosSofridos:170}],
+        jogos:[],calendario:[{id:1,data:iso(sat),hora:"21:00",casa:"ESTARREJA AC",fora:"LUSITANO FC",jornada:"J08",recinto:"Mun. Estarreja"}]},
+      sub18:{competicao:"PO12",equipas:[{nome:"CJ A. GARRETT",plantel:[]}],
+        classificacao:[],jogos:[],calendario:[{id:2,data:iso(sun),hora:"15:00",casa:"LUSITANO FC",fora:"CJ A. GARRETT",jornada:"J10",recinto:"Fontelo"}]}}};
+    w.__ctx.renderTeamsTab();
+    const teamCards=[...d.querySelectorAll("#panel-equipas [data-team-identity]")];
+    const acadCards=teamCards.filter(c=>c.dataset.teamIdentity==="Academico");
+    check("Equipas identidade unica variantes Academico Monte Felix Nunalves",
+      acadCards.length===1&&
+      teamCards.filter(c=>c.dataset.teamIdentity==="Monte").length===1&&
+      teamCards.filter(c=>c.dataset.teamIdentity==="S. Felix").length===1&&
+      teamCards.filter(c=>c.dataset.teamIdentity==="Nunalves").length===1&&
+      !teamCards.some(c=>/ACADÉMICO|ACD Monte|FÉLIX MARINHA|NUN ALVARES/.test(c.dataset.teamIdentity))&&
+      teamCards.filter(c=>c.dataset.teamIdentity==="AD SANJOANENSE").length===1);
+    check("Equipas dados obtidos e FAP separados no mesmo cartao atleta uma vez",
+      acadCards[0].textContent.includes("Dados obtidos")&&acadCards[0].textContent.includes("Dados FAP")&&
+      acadCards[0].textContent.includes("Plantel único")&&
+      acadCards[0].querySelectorAll(".rosterCard").length===1&&
+      acadCards[0].querySelector(".rosterName").textContent==="Maria Silva"&&
+      acadCards[0].querySelector(".rosterPosition").textContent.includes("Central")&&
+      acadCards[0].querySelector(".rosterPosition").textContent.includes("app + FAP")&&
+      !!acadCards[0].querySelector(".rosterCard img"));
+    const cssRoster=fs.readFileSync(APP_DIR+"css/app.css","utf8");
+    check("plantel nome posicao linhas separadas sem overflow",
+      cssRoster.includes(".rosterCard .rosterName,.rosterCard .rosterPosition{display:block")&&
+      cssRoster.includes("overflow-wrap:anywhere")&&cssRoster.includes("minmax(min(112px,100%),1fr)"));
+    w.__ctx.currentTab="inicio";w.__ctx.renderCreateTab();
+    check("Hoje Estarreja Garrett apos FAP adoptado e cache compacta",
+      d.getElementById("panel-inicio").textContent.includes("ESTARREJA AC")&&
+      d.getElementById("panel-inicio").textContent.includes("CJ A. GARRETT")&&
+      d.getElementById("panel-inicio").textContent.includes("calendário FAP 2 jogo(s)")&&
+      (w.localStorage.getItem("hm_weekend_cache_v1")||"").includes("ESTARREJA AC"));
+    const syncSrc=fs.readFileSync(APP_DIR+"js/09b-drive-merge-sync.mjs","utf8");
+    check("sync FAP sem calendario ou revisao nova nao fica lazy e redesenha",
+      syncSrc.includes("localFapNeedsRemote(manifest.revision)")&&
+      syncSrc.includes("Calendário FAP não foi adoptado")&&
+      syncSrc.includes("rerenderAfterFapAdoption()")&&!syncSrc.includes("ctx.renderHoje"));
     check("sync bloqueado enquanto houver casca vazia por terminar",
       d.body.textContent.includes("Sincronização parada")||
       (globalThis.__w3alerts||[]).some(m=>m.includes("Sincronização parada")));

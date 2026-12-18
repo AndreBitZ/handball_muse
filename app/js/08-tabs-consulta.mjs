@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.27.1";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.1";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.27.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.27.1";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.27.1";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.28.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.28.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.28.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -130,11 +130,11 @@ function filteredGames(prefix,finishedOnly){
       (!f.competition||g.competition===f.competition);
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
-function filterHtml(prefix){
+function filterHtml(prefix,current){
   const currentSeason=seasonOf(localIsoDate());
   const seasons=[...new Set(ctx.store.games.map(g=>g.season).filter(Boolean).concat(currentSeason))].sort().reverse();
   const escaloes=ESCALOES;
-  const defEsc=normalizeEscalao(ctx.game&&ctx.game.escalao?ctx.game.escalao:"Sénior Feminino");
+  const defEsc=normalizeEscalao((current&&current.escalao)||(ctx.game&&ctx.game.escalao?ctx.game.escalao:"Sénior Feminino"));
   const compsFor=esc=>[...new Set(ctx.store.games.filter(g=>normalizeEscalao(g.escalao)===normalizeEscalao(esc)).map(g=>g.competition)
     .concat(COMPETITIONS[normalizeEscalao(esc)]?[COMPETITIONS[normalizeEscalao(esc)]]:[]))];
   const comps=compsFor(defEsc);
@@ -143,9 +143,9 @@ function filterHtml(prefix){
       c.innerHTML=`<option value="">Todos os campeonatos</option>`+compsFor(e.value).map(x=>`<option value="${escHtml(x)}" ${x===cur?"selected":""}>${escHtml(x)}</option>`).join("");});
   },0);
   return `<div class="filters">
-    <select id="${prefix}Season"><option value="">Todas as épocas</option>${seasons.map(x=>`<option value="${escHtml(x)}" ${x===currentSeason?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
+    <select id="${prefix}Season"><option value="">Todas as épocas</option>${seasons.map(x=>`<option value="${escHtml(x)}" ${x===((current&&current.season)||currentSeason)?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
     <select id="${prefix}Escalao">${escaloes.map(x=>`<option value="${escHtml(x)}" ${x===defEsc?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
-    <select id="${prefix}Competition"><option value="">Todos os campeonatos</option>${comps.map(x=>`<option value="${escHtml(x)}">${escHtml(x)}</option>`).join("")}</select>
+    <select id="${prefix}Competition"><option value="">Todos os campeonatos</option>${comps.map(x=>`<option value="${escHtml(x)}" ${current&&x===current.competition?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
   </div>`;
 }
 function scoreOf(g){
@@ -218,7 +218,7 @@ function renderSettingsTab(){
   renderDrive();
   restoreFormState($("panel-definicoes"),preserved);
 }
-// v8.27.1: cache compacta do calendario (so fixtures proximos + logos),
+// v8.28.0: cache compacta do calendario (so fixtures proximos + logos),
 // para o Hoje mostrar o fim de semana antes do FAP completo carregar.
 // Derivada local, nunca sincroniza, nunca inventa: sem cache e sem FAP,
 // o estado honesto de sincronizar continua.
@@ -436,5 +436,5 @@ function renderCreateTab(){
       const el=$(id); if(el&&preserved.fields[id])el.dispatchEvent(new Event("change",{bubbles:true}));});
   }
 }
-export const api = registerModule("08-tabs-consulta.mjs", { TABS, teamCatalog, rosterForTeam, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf, renderSettingsTab, renderCreateTab });
-export { TABS, teamCatalog, rosterForTeam, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf, renderSettingsTab, renderCreateTab };
+export const api = registerModule("08-tabs-consulta.mjs", { TABS, teamCatalog, rosterForTeam, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf, renderSettingsTab, renderCreateTab, weekendCacheWrite });
+export { TABS, teamCatalog, rosterForTeam, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf, renderSettingsTab, renderCreateTab, weekendCacheWrite };

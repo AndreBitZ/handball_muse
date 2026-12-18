@@ -1,9 +1,9 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.27.1";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.27.1";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.27.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.27.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.28.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.28.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.28.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.28.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -486,13 +486,38 @@ async function findDrivePathFile(parts,opts){
   if(found){ ctx.driveConfig.fileIds[cacheKey]=found.id; saveDriveConfig(); }
   return found;
 }
+function fapCalendarCount(fap){
+  return fap&&fap.escaloes?Object.values(fap.escaloes)
+    .reduce((n,e)=>n+((e&&e.calendario)||[]).length,0):0;
+}
+function localFapNeedsRemote(remoteRevision){
+  if(fapCalendarCount(ctx.store.fap)===0)return true;
+  const known=Math.max(Number(ctx.driveConfig.lastRevision)||0,
+    Number(ctx.driveConfig.lastFragmentRevision)||0);
+  return Number(remoteRevision)>known;
+}
+function rerenderAfterFapAdoption(){
+  if(typeof ctx.weekendCacheWrite==="function"&&fapCalendarCount(ctx.store.fap)>0){
+    try{ctx.weekendCacheWrite(ctx.store.fap);}catch(e){}
+  }
+  const tab=ctx.currentTab;
+  try{
+    if(tab==="inicio"&&typeof ctx.renderCreateTab==="function"){
+      if(typeof ctx.redrawPreserving==="function")ctx.redrawPreserving("inicio",ctx.renderCreateTab);
+      else ctx.renderCreateTab();
+    }else if(tab==="equipas"&&typeof ctx.renderTeamsTab==="function"){
+      if(typeof ctx.redrawPreserving==="function")ctx.redrawPreserving("equipas",ctx.renderTeamsTab);
+      else ctx.renderTeamsTab();
+    }
+  }catch(e){}
+}
 async function resolveRemoteFap(remote,databaseFolderId,opts){
   if(remote.fap && remote.fap.ref && !remote.fap.escaloes){
     const fapFile=await findDriveFile(DRIVE_FAP_NAME,databaseFolderId);
     if(!fapFile){
       if(!(ctx.store.fap && ctx.store.fap.escaloes))
         throw new Error("Integridade: base referencia FAP separado mas o ficheiro falta na Drive. Nada foi sobrescrito.");
-    }else if(opts&&opts.lazy){
+    }else if(opts&&opts.lazy&&!localFapNeedsRemote(remote.revision)){
       // Medida 3: calendario/plantel local compacto primeiro; bloco FAP
       // completo entra em segundo plano depois da sincronizacao.
       remote._fapSeparateFile=fapFile; remote.fap=ctx.store.fap||remote.fap;
@@ -578,7 +603,7 @@ async function readFragmentedRemote(databaseFolderId,existingCentral,prefetched)
     const byKey={}; let cacheHits=0; const reuseKinds=[];
     await HandballFragments.mapLimit(manifest.fragments,4,async entry=>{
       const cached=fragCacheGet(entry.checksum);
-      if(entry.kind==="fap" && !cached){ reuseKinds.push("fap"); return; }
+      if(entry.kind==="fap" && !cached && !localFapNeedsRemote(manifest.revision)){ reuseKinds.push("fap"); return; }
       if(cached && cached.checksum===entry.checksum && cached.key===entry.key){ byKey[entry.key]=cached; cacheHits++; return; }
       const file=await findDrivePathFile(entry.path);
       if(!file){ const err=new Error("Fragmento em falta na Drive: "+entry.key+" ("+entry.path.join("/")+")");
@@ -725,7 +750,7 @@ async function fetchDeferredFap(reusedEntry,separateFile){
     if(fap&&fap.escaloes){
       ctx.store.fap=HandballFragments.chooseFap(ctx.store.fap,fap);
       ctx.applyingRemote=true; save(); ctx.applyingRemote=false;
-      if(typeof ctx.renderHoje==="function")ctx.renderHoje();
+      rerenderAfterFapAdoption();
       return true;
     }
   }catch(e){/* lazy: proxima abertura/sync tenta outra vez */}
@@ -888,6 +913,14 @@ async function syncDriveDatabase(manual,opts){
       await verifyDatabaseChecksum(remote,"base lida da Drive");
       await resolveRemoteFap(remote,databaseFolderId,{lazy:true});
       if(remote._fapSeparateFile)reusedFapSeparate=remote._fapSeparateFile;
+    }
+    if((reusedFapEntry||reusedFapSeparate)&&localFapNeedsRemote(remote&&remote.revision)){
+      progress(35,"a descarregar calendário FAP");
+      const adopted=await fetchDeferredFap(reusedFapEntry,reusedFapSeparate);
+      if(!adopted||fapCalendarCount(ctx.store.fap)===0)
+        throw new Error("Calendário FAP não foi adoptado da Drive; sincronização parada antes de gravar, nada foi sobrescrito. Tenta outra vez com ligação.");
+      fragmentNote+=" Calendário FAP descarregado e adoptado nesta sincronização ("+
+        fapCalendarCount(ctx.store.fap)+" jogo(s)).";
     }
     mark("leitura");
     const expectedRevision=remote?(Number(remote.revision)||0):0;
@@ -1052,8 +1085,10 @@ async function syncDriveDatabase(manual,opts){
     fragmentNote+=" Tempos: "+timings+".";
     ctx.applyingRemote=true; save(); ctx.applyingRemote=false;
     saveDriveConfig(); renderDrive();
+    rerenderAfterFapAdoption();
     driveStatus("Base de dados sincronizada. "+timings+".");
-    scheduleDeferredFap(reusedFapEntry,reusedFapSeparate);
+    if(fapCalendarCount(ctx.store.fap)===0&&(reusedFapEntry||reusedFapSeparate))
+      scheduleDeferredFap(reusedFapEntry,reusedFapSeparate);
     if(manual)mostrarMensagem("Base de dados sincronizada com a Drive:\n"+
       syncGames().length+" jogo(s) na base de dados."+fragmentNote);
     return saved;
