@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.39.1 JS", d.body.textContent.includes("v8.39.1 (JS)"));
+  check("rodapé v8.40.0 JS", d.body.textContent.includes("v8.40.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -107,13 +107,13 @@ try {
   w.__ctx.store.fap=liveFotoAntes.fap; w.__ctx.game.escalao=liveFotoAntes.escalao;
   w.__ctx.store.photosSenior=liveFotoAntes.photosSenior;
   w.__ctx.store.photosYouth=liveFotoAntes.photosYouth; w.__ctx.render();
-  check("Ao vivo recolha separada e tres botoes de consulta abaixo dos controlos",
+  check("Ao vivo recolha separada e botoes de consulta com Mapas entre Individual e Time Line",
     (()=>{const live=d.getElementById("panel-live");
       const nav=d.getElementById("liveViewNav");
       const headerButtons=[...d.querySelector("header").querySelectorAll("button")].map(x=>x.textContent.trim());
       const recolha=d.getElementById("liveViewRecolha");
-      return [...live.children].map(x=>x.id).join("|")==="liveViewRecolha|liveViewGeral|liveViewIndividual|liveViewTimeline"&&
-        [...nav.querySelectorAll("button")].map(x=>x.textContent.trim()).join("|")==="Recolha|Estatística Geral|Estatística Individual|Time Line|Time Out"&&
+      return [...live.children].map(x=>x.id).join("|")==="liveViewRecolha|liveViewGeral|liveViewIndividual|liveViewMapas|liveViewTimeline"&&
+        [...nav.querySelectorAll("button")].map(x=>x.textContent.trim()).join("|")==="Recolha|Estatística Geral|Estatística Individual|Mapas|Time Line|Time Out"&&
         headerButtons.indexOf("JSON")<headerButtons.indexOf("Recolha")&&
         !recolha.hidden&&d.getElementById("liveViewGeral").hidden&&
         recolha.querySelector("#liveRosters")&&recolha.querySelector("#results")&&recolha.querySelector("#court")&&
@@ -124,6 +124,8 @@ try {
         d.getElementById("liveViewGeral").querySelector("#grGeneral")&&
         d.getElementById("liveViewIndividual").querySelector("#individual")&&
         d.getElementById("liveViewIndividual").querySelector("#grIndividual")&&
+        d.getElementById("liveViewMapas").querySelector("#liveMaps")&&
+        d.getElementById("liveViewMapas").querySelector("#liveMapsGr")&&
         d.getElementById("liveViewTimeline").querySelector("#timeline")&&
         d.getElementById("liveViewTimeline").querySelector("#events")&&
         d.getElementById("liveViewTimeline").querySelector("#liveReplay");})());
@@ -177,6 +179,50 @@ try {
     d.getElementById("individual").textContent.includes("pontos absolutos")&&
     d.getElementById("individual").textContent.includes("confiança")&&
     d.getElementById("individual").textContent.includes("Como é calculado o rating"));
+  click(d.querySelector('#liveViewNav [data-live-view="mapas"]'));
+  check("aba Mapas abre entre Individual e Time Line com duas equipas lado a lado",
+    !d.getElementById("liveViewMapas").hidden&&d.getElementById("liveViewIndividual").hidden&&
+    d.getElementById("liveViewTimeline").hidden&&
+    [...d.querySelectorAll("#liveViewNav [data-live-view]")].map(b=>b.dataset.liveView).join("|")==="recolha|geral|individual|mapas|timeline"&&
+    d.querySelectorAll("#liveMaps .liveMapTeam").length===2&&
+    d.querySelectorAll("#liveMaps .liveMapCourt svg.officialCourt").length===2&&
+    d.getElementById("liveMaps").textContent.includes("Equipa A")&&
+    d.getElementById("liveMaps").textContent.includes("Equipa B")&&
+    d.getElementById("liveMaps").textContent.includes("Penetração Centro")&&
+    d.getElementById("liveMaps").textContent.includes("Campo normal: Esq à esquerda · Dir à direita"));
+  check("Mapas dimensoes e subfiltros como relatorios",
+    [...d.querySelectorAll("[data-live-map-dim]")].map(b=>b.textContent.trim()).join("|")==="Bloco 5 min|Parte|Sistema defensivo|Situação numérica|Tipo"&&
+    d.querySelectorAll("[data-live-map-value]").length>=13);
+  click(d.querySelector('[data-live-map-dim="parte"]'));
+  click(d.querySelector('[data-live-map-value="1"]'));
+  check("Mapas filtro parte mostra fatia 1a parte",
+    d.querySelector(".liveMapsHeroMid").textContent.includes("1.ª parte")&&
+    d.getElementById("liveMaps").textContent.includes("remate(s) na fatia"));
+  click(d.querySelector('[data-live-map-dim="tipo"]'));
+  click([...d.querySelectorAll("[data-live-map-value]")].find(b=>b.dataset.liveMapValue==="Penetração"));
+  check("Mapas filtro tipo penetracao mantem campos das duas equipas",
+    d.querySelector(".liveMapsHeroMid").textContent.includes("Penetração")&&
+    d.querySelectorAll("#liveMaps .liveMapCourt svg.officialCourt").length===2);
+  click(d.querySelector('[data-live-map-dim="situacao"]'));
+  click(d.querySelector('[data-live-map-value="__todos"]'));
+  click(d.querySelector('[data-live-map-dim="sistema"]'));
+  click(d.querySelector('[data-live-map-value="__todos"]'));
+  check("Mapas filtros situacao e sistema navegaveis",
+    d.querySelector('[data-live-map-dim="sistema"]').classList.contains("sel")&&
+    d.querySelectorAll("[data-live-map-value]").length>=2);
+  check("Mapas GR zonas enfrentadas das duas equipas",
+    d.querySelectorAll("#liveMapsGr .liveMapGrTeam").length===2&&
+    d.querySelectorAll("#liveMapsGr .liveMapCourt svg.officialCourt").length===2&&
+    d.getElementById("liveMapsGr").textContent.includes("Equipa A")&&
+    d.getElementById("liveMapsGr").textContent.includes("Equipa B")&&
+    d.getElementById("liveMapsGr").textContent.includes("defesas/enfrentados")&&
+    d.getElementById("liveMapsGr").textContent.includes("xG enfrentado"));
+  check("Mapas premium contidos iPad telefone sem campo espelhado",
+    (()=>{const css=fs.readFileSync("app/css/app.css","utf8");
+      return css.includes(".liveMapsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))")&&
+        css.includes(".liveMapCourt{width:min(520px,100%)")&&
+        css.includes(".liveMapCourt{width:min(440px,100%)")&&
+        !d.getElementById("liveViewMapas").textContent.includes("Virar o campo");})());
   click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
   check("aba Time Line abre replay eventos e edicao",
     !d.getElementById("liveViewTimeline").hidden&&
@@ -299,7 +345,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.39.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.40.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1203,7 +1249,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.39.1")&&idx.includes("app.css?v=v8.39.1")&&
+      idx.includes("main.mjs?v=v8.40.0")&&idx.includes("app.css?v=v8.40.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1220,17 +1266,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.39.1')&&vig.includes('TARGET = "v8.39.1"')&&
+      idx.includes('js/atualizar.js?v=v8.40.0')&&vig.includes('TARGET = "v8.40.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.39.1"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.39.1"'));
+      mainM.includes('from "./contexto.mjs?v=v8.40.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.40.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.39.1")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.40.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1510,6 +1556,10 @@ setTimeout(async()=>{
       d.getElementById("perfilOverlay").textContent.includes("Maria Silva")&&
       d.getElementById("perfilOverlay").textContent.includes("Rating ajustado")&&d.getElementById("perfilOverlay").textContent.includes("Como é calculado o rating")&&
       !d.getElementById("perfilOverlay").textContent.includes("Acumuladas gerais colectivas"));
+    check("ficha atleta mapa campo contido legivel iPad telefone",
+      !!d.querySelector("#perfilOverlay .athleteZoneMap .shotZoneMap svg.officialCourt")&&
+      fs.readFileSync("app/css/app.css","utf8").includes(".athleteZoneMap{width:min(520px,100%)")&&
+      fs.readFileSync("app/css/app.css","utf8").includes(".athleteZoneMap{width:min(440px,100%)"));
     const backTeamBtn=d.querySelector('#perfilOverlay [data-action="perfil-equipa"]');
     backTeamBtn.dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
     check("retroceder atleta volta colectivas equipa",

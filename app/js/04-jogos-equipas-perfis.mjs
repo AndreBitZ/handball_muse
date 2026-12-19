@@ -1,10 +1,10 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.1";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.39.1";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.39.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.39.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.40.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.40.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.40.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.40.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.40.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -199,8 +199,8 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         const col=r>=8?"#15803d":r>=7?"#65a30d":r>=6?"#f59e0b":"#b91c1c";
         return `<div class="formDot" style="background:${col};width:auto;padding:0 10px" title="${escHtml(g.date)} ${escHtml(g.oppName)}">${r.toFixed(1).replace(".",",")}</div>`;}).join("")}</div>
       <p class="hint">Onde remata e marca (golos/remates)</p>
-      ${HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=zc(z),gl=zg(z);const e2=n?gl/n:0;
-        return [z,{value:gl+"/"+n,bg:n?`hsl(${Math.round(e2*120)} 70% 72%)`:"var(--border)",title:z+": "+gl+" golos em "+n+" remates"}];})))}`;
+      <div class="athleteZoneMap">${HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=zc(z),gl=zg(z);const e2=n?gl/n:0;
+        return [z,{value:gl+"/"+n,bg:n?`hsl(${Math.round(e2*120)} 70% 72%)`:"var(--border)",title:z+": "+gl+" golos em "+n+" remates"}];})))}</div>`;
     })()}
     <div class="row" style="margin:12px 0">
       <button id="perfilTabJogos" class="primary" style="flex:1;padding:14px">Histórico de jogos</button>

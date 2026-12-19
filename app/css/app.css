@@ -1270,11 +1270,11 @@
 }
 
 /* v8.33.0 Ao vivo: recolha separada da leitura. */
-#liveViewNav{flex:1 0 100%;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+#liveViewNav{flex:1 0 100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
 #liveViewNav[hidden]{display:none!important}
 #liveViewNav button{min-height:52px;padding:10px 6px;font-weight:900;line-height:1.15}
 #liveViewNav button.sel{background:var(--lus);color:#fff;border-color:var(--lus)}
-#timeOutBtn{grid-column:4;background:#b45309;color:#fff;border-color:#b45309}
+#timeOutBtn{grid-column:5;background:#b45309;color:#fff;border-color:#b45309}
 #timeOutPicker{grid-column:1/-1;border:2px solid #b45309;border-radius:14px;padding:12px}
 #timeOutPicker[hidden]{display:none!important}
 #timeOutPicker p{margin:0 0 10px;font-size:18px}
@@ -1299,7 +1299,7 @@
   #timeOutBtn{grid-column:2}
 }
 
-/* v8.39.1 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.40.0 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1571,7 +1571,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.39.1 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.40.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}
@@ -1598,4 +1598,75 @@
   scroll-margin-top:170px}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto!important}
+}
+
+
+/* v8.40.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
+   Esq esquerda/Dir direita; mapas legiveis sem ocupar o ecra todo. */
+.athleteZoneMap{width:min(520px,100%);margin:10px auto 4px}
+.athleteZoneMap .shotZoneMap{width:100%}
+.athleteZoneMap svg.officialCourt{width:100%;height:auto;max-height:min(58vh,520px)}
+.liveMapsView .liveMapsCard,.liveMapsView .liveMapsGrCard{grid-column:1/-1}
+.liveMapsHero{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;
+  padding:18px;border-radius:22px;color:#fff;overflow:hidden;position:relative;
+  background:linear-gradient(120deg,#1d4ed8 0%,#172554 48%,#7f1d1d 100%);box-shadow:var(--hm-shadow-md)}
+.liveMapsHero>div{display:grid;align-content:center;gap:2px;min-width:0}
+.liveMapsHero>div:last-child{text-align:right}
+.liveMapsHero small{font-weight:900;text-transform:uppercase;letter-spacing:.07em;color:#dbeafe;overflow-wrap:anywhere}
+.liveMapsHero b{font-size:clamp(42px,7vw,68px);line-height:.95;letter-spacing:-.05em;font-variant-numeric:tabular-nums}
+.liveMapsHero span{font-weight:800;color:rgba(255,255,255,.88);overflow-wrap:anywhere}
+.liveMapsHeroMid{text-align:center;padding:12px 16px;border:1px solid rgba(255,255,255,.28);
+  border-radius:18px;background:rgba(255,255,255,.13)}
+.liveMapsHeroMid strong{font-size:clamp(24px,4vw,38px);line-height:1.05;overflow-wrap:anywhere}
+.liveMapsHeroMid small{text-transform:none;letter-spacing:0;color:#fde68a}
+.liveMapDims{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin-top:14px}
+.liveMapDims button{min-height:54px;padding:10px 8px;font-weight:950;line-height:1.15;overflow-wrap:anywhere}
+.liveMapDims button.sel,.liveMapChips button.sel{background:var(--lus);color:#fff;border-color:var(--lus)}
+.liveMapChips{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.liveMapChips button{min-height:48px;padding:8px 13px;border-radius:999px;font-weight:900}
+.liveMapChips button small{display:block;font-size:11px;opacity:.82}
+.liveMapChips button.empty{opacity:.58}
+.liveMapsGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:14px;align-items:start}
+.liveMapTeam{min-width:0;padding:16px;border:1px solid var(--hm-border);border-top:7px solid var(--hm-primary);
+  border-radius:21px;background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));box-shadow:var(--hm-shadow-sm)}
+.liveMapTeam.away{border-top-color:var(--hm-away)}
+.liveMapTeamHead{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.liveMapTeamHead small{color:var(--hm-muted);font-weight:950;text-transform:uppercase;letter-spacing:.06em}
+.liveMapTeamHead h3{margin:2px 0 0;font-size:clamp(22px,3vw,31px);line-height:1.08;overflow-wrap:anywhere}
+.liveMapTeamHead>strong{font-size:clamp(38px,6vw,58px);line-height:.95;font-variant-numeric:tabular-nums;white-space:nowrap}
+.liveMapTeamHead>strong small{font-size:.48em;color:var(--hm-muted)}
+.liveMapKpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:13px 0}
+.liveMapGrTeam .liveMapKpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.liveMapKpis span{min-width:0;padding:10px 6px;border-radius:14px;background:var(--hm-surface-3);text-align:center}
+.liveMapKpis b{display:block;font-size:clamp(20px,3vw,29px);line-height:1.05;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.liveMapKpis small{display:block;margin-top:3px;color:var(--hm-muted);font-size:11px;font-weight:900;text-transform:uppercase}
+.liveMapCourt{width:min(520px,100%);margin-inline:auto}
+.liveMapCourt .shotZoneMap{width:100%}
+.liveMapCourt svg.officialCourt{width:100%;height:auto;max-height:min(58vh,520px)}
+.liveMapRanking{display:grid;gap:8px;margin-top:13px}
+.liveMapRankRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,.65fr);align-items:center;gap:12px;
+  padding:10px 11px;border-radius:14px;background:var(--hm-surface-2)}
+.liveMapRankRow b,.liveMapRankRow small{display:block;overflow-wrap:anywhere}
+.liveMapRankRow small{color:var(--hm-muted);font-weight:800;margin-top:2px}
+@media (max-width:979px){
+  .liveMapsGrid{grid-template-columns:minmax(0,1fr)}
+  .liveMapCourt{width:min(520px,100%)}
+}
+@media (max-width:699px){
+  .athleteZoneMap{width:min(440px,100%)}
+  .athleteZoneMap svg.officialCourt{max-height:min(52vh,440px)}
+  .liveMapDims{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .liveMapDims button:last-child{grid-column:1/-1}
+  .liveMapsHero{gap:8px;padding:14px}
+  .liveMapsHeroMid{padding:9px}
+  .liveMapTeam{padding:13px}
+  .liveMapCourt{width:min(440px,100%)}
+  .liveMapCourt svg.officialCourt{max-height:min(52vh,440px)}
+  .liveMapGrTeam .liveMapKpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media (max-width:480px){
+  .liveMapsHero b{font-size:38px}
+  .liveMapsHeroMid strong{font-size:22px}
+  .liveMapKpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+  .liveMapRankRow{grid-template-columns:minmax(0,1fr);gap:6px}
 }

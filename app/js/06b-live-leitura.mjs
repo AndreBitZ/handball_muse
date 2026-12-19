@@ -1,10 +1,11 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.39.1";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.1";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.39.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.39.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.39.1";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.40.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.40.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.40.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.40.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.40.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.40.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -40,7 +41,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.39.1: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.40.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -830,9 +831,201 @@ function renderIntervalo(){
     linha(trioPct<60, `Trio adversário <b>${trioPct}%</b> dos golos — ${trioPct>=60?"defesa a falhar nas referências: ajustar marcações":"golos adversários repartidos"}`) +
     (pontosGR===null?"":linha(pontosGR>=92, `Pontos GR <b>${pontosGR}</b> — ${pontosGR<92?"quase 1 golo sofrido acima do xG":"guarda-redes ao nível ou acima do esperado"}`)) + `</div>`;
 }
+
+// Mapas ao vivo (v8.40.0): mesma leitura dos relatorios de jogo, sobre o
+// jogo em curso. Campo sempre normal (Esq esquerda, Dir direita), nas
+// duas partes; filtros por bloco/parte/sistema/situacao/tipo com uma
+// fatia de cada vez. Calculo sincrono leve sobre os eventos actuais.
+const LIVE_MAP_DIMS=[["bloco","Bloco 5 min"],["parte","Parte"],["sistema","Sistema defensivo"],
+  ["situacao","Situação numérica"],["tipo","Tipo"]];
+const LIVE_MAP_ZONES=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
+  "Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir",
+  "9m Esq","9m Centro","9m Dir","CA","7m","BA"];
+function liveMapZoneKey(e){
+  if(!e.tipo)return null;
+  if(String(e.tipo).startsWith("CA"))return "CA";
+  if(e.tipo==="7m"||e.tipo==="BA")return e.tipo;
+  const z=(e.tipo+" "+(e.zona||"")).trim();
+  return LIVE_MAP_ZONES.includes(z)?z:null;
+}
+function liveMapDimValue(e,dim){
+  if(dim==="bloco"){
+    if(e.t==null||!isFinite(Number(e.t)))return ["sem-tempo","Sem tempo registado"];
+    const b=Math.min(11,Math.floor(Number(e.t)/300));
+    return [String(b),(b*5)+"-"+(b*5+5)+"'"];
+  }
+  if(dim==="parte"){
+    const part=e.parte||(e.t!=null&&Number(e.t)>=1800?2:e.t!=null?1:null);
+    return part?[String(part),part+".ª parte"]:["sem-parte","Parte desconhecida"];
+  }
+  if(dim==="sistema")return e.sistemaDefensivo?
+    [e.sistemaDefensivo,"Contra "+e.sistemaDefensivo]:["sem-sistema","Sistema não registado"];
+  if(dim==="situacao")return e.situacao?[e.situacao,e.situacao]:["sem-situacao","Situação desconhecida"];
+  if(!e.tipo)return ["sem-tipo","Tipo não registado"];
+  return String(e.tipo).startsWith("CA")?["CA","CA (1ª/2ª/3ª)"]:[e.tipo,e.tipo];
+}
+function liveMapOptions(events,dim){
+  const counts=new Map();
+  events.forEach(e=>{
+    const [key,label]=liveMapDimValue(e,dim);
+    const o=counts.get(key)||{key,label,n:0};
+    if(SHOT_RESULTS.includes(e.resultado))o.n++;
+    counts.set(key,o);
+  });
+  let slices;
+  if(dim==="bloco"){
+    slices=Array.from({length:12},(_,b)=>counts.get(String(b))||
+      {key:String(b),label:(b*5)+"-"+(b*5+5)+"'",n:0});
+    if(counts.has("sem-tempo"))slices.push(counts.get("sem-tempo"));
+  }else if(dim==="parte"){
+    slices=[1,2].map(part=>counts.get(String(part))||{key:String(part),label:part+".ª parte",n:0});
+    if(counts.has("sem-parte"))slices.push(counts.get("sem-parte"));
+  }else if(dim==="situacao"){
+    const order=["Igualdade","Superioridade","Inferioridade","7x6","sem-situacao"];
+    slices=[...counts.values()].sort((a,b)=>
+      (order.indexOf(a.key)<0?99:order.indexOf(a.key))-(order.indexOf(b.key)<0?99:order.indexOf(b.key))||b.n-a.n);
+  }else slices=[...counts.values()].sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label,"pt"));
+  return [{key:"__todos",label:"Todos",n:slices.reduce((a,o)=>a+o.n,0)},...slices];
+}
+function liveMapSide(events,team){
+  const shots=events.filter(e=>e.equipa===team&&SHOT_RESULTS.includes(e.resultado));
+  const zones={};
+  shots.forEach(e=>{
+    const z=liveMapZoneKey(e);if(!z)return;
+    const row=zones[z]=zones[z]||{shots:0,goals:0,xg:0};
+    row.shots++;if(e.resultado==="Golo")row.goals++;row.xg+=xgOf(e)||0;
+  });
+  return {shots:shots.length,goals:shots.filter(e=>e.resultado==="Golo").length,
+    xg:shots.reduce((a,e)=>a+(xgOf(e)||0),0),
+    perdas:events.filter(e=>e.equipa===team&&
+      (["Perda Bola","Falha Técnica"].includes(e.resultado)||
+       (pairInfo(e)?.kind==="roubo"&&pairInfo(e).victim.equipa===team))).length,
+    unknown:shots.filter(e=>!liveMapZoneKey(e)).length,zones};
+}
+function liveMapCourt(side,grMode){
+  return HandballCourt.shotZoneMapSvg(Object.fromEntries(LIVE_MAP_ZONES.map(z=>{
+    const row=side.zones[z]||{shots:0,goals:0,saves:0,xg:0};
+    const made=grMode?(row.saves||0):row.goals;
+    const eff=row.shots?made/row.shots:0;
+    return [z,{value:made+"/"+row.shots,
+      bg:row.shots?`hsl(${Math.round(eff*125)} 72% 72%)`:"var(--hm-surface-3)",
+      title:grMode?z+": "+made+" defesas em "+row.shots+" remates enquadrados enfrentados · "+
+          (row.shots?Math.round(100*eff)+"%":"—")+" · xG enfrentado "+fmt2(row.xg)+" (n="+row.shots+")"
+        :z+": "+row.goals+" golos em "+row.shots+" remates · "+
+          (row.shots?Math.round(100*eff)+"%":"—")+" · xG "+fmt2(row.xg)+" (n="+row.shots+")"}];
+  })));
+}
+function liveMapRanking(side,tone){
+  const rows=Object.entries(side.zones).sort((a,b)=>b[1].shots-a[1].shots||b[1].goals-a[1].goals).slice(0,5);
+  if(!rows.length)return '<p class="hint">Sem remates nesta fatia.</p>';
+  const max=Math.max(1,...rows.map(([,r])=>r.shots));
+  return `<div class="liveMapRanking">${rows.map(([z,r])=>{
+    const eff=r.shots?Math.round(100*r.goals/r.shots):0;
+    return `<div class="liveMapRankRow"><span><b>${escHtml(z)}</b><small>${r.goals}/${r.shots} · ${eff}% · xG ${fmt2(r.xg)} (n=${r.shots})</small></span>
+      <div class="liveMiniTrack ${tone}"><i style="width:${liveBarPct(r.shots,max)}%"></i></div></div>`;
+  }).join("")}</div>`;
+}
+function renderLiveMaps(){
+  const box=$("liveMaps"),grBox=$("liveMapsGr");
+  if(!box||!grBox||!ctx.game)return;
+  const events=(ctx.game.events||[]).filter(e=>!e.anulado);
+  if(!LIVE_MAP_DIMS.some(([d])=>d===ctx.liveMapDim))ctx.liveMapDim="bloco";
+  ctx.liveMapValueByDim=ctx.liveMapValueByDim||{};
+  const dim=ctx.liveMapDim;
+  const options=liveMapOptions(events,dim);
+  const selected=options.find(o=>o.key===ctx.liveMapValueByDim[dim])||options[0];
+  ctx.liveMapValueByDim[dim]=selected.key;
+  const slice=selected.key==="__todos"?events:
+    events.filter(e=>liveMapDimValue(e,dim)[0]===selected.key);
+  const sides={MinhaEquipa:liveMapSide(slice,"MinhaEquipa"),
+    "Adversário":liveMapSide(slice,"Adversário")};
+  const teamCard=(team,label,tone)=>{
+    const s=sides[team],eff=s.shots?Math.round(100*s.goals/s.shots):null;
+    return `<article class="liveMapTeam ${tone}">
+      <div class="liveMapTeamHead"><div><small>${team==="MinhaEquipa"?"A minha equipa":"Adversário"}</small>
+        <h3>${escHtml(label)}</h3></div><strong>${s.goals}<small>/${s.shots}</small></strong></div>
+      <div class="liveMapKpis"><span><b>${eff==null?"—":eff+"%"}</b><small>eficácia</small></span>
+        <span><b>${fmt2(s.xg)}</b><small>xG total (n=${s.shots})</small></span>
+        <span><b>${s.perdas}</b><small>perdas sem remate</small></span></div>
+      <div class="liveMapCourt">${liveMapCourt(s,false)}</div>
+      ${s.unknown?`<p class="hint">Tipo/zona não registado: <b>${s.unknown}</b> remate(s) fora do campo.</p>`:""}
+      ${liveMapRanking(s,tone)}
+    </article>`;
+  };
+  const exactRows=LIVE_MAP_ZONES.map(z=>{
+    const h=sides.MinhaEquipa.zones[z]||{shots:0,goals:0,xg:0};
+    const a=sides["Adversário"].zones[z]||{shots:0,goals:0,xg:0};
+    if(!h.shots&&!a.shots)return "";
+    return `<tr><td><b>${escHtml(z)}</b></td><td>${h.goals}/${h.shots}</td><td>${fmt2(h.xg)} (n=${h.shots})</td>
+      <td>${a.goals}/${a.shots}</td><td>${fmt2(a.xg)} (n=${a.shots})</td></tr>`;
+  }).join("");
+  box.innerHTML=`
+    <div class="liveMapsHero">
+      <div><small>${escHtml(homeLabel())}</small><b>${sides.MinhaEquipa.goals}/${sides.MinhaEquipa.shots}</b>
+        <span>xG total ${fmt2(sides.MinhaEquipa.xg)} (n=${sides.MinhaEquipa.shots})</span></div>
+      <div class="liveMapsHeroMid"><strong>${escHtml(selected.label)}</strong><span>${selected.n} remate(s) na fatia</span>
+        <small>Campo normal: Esq à esquerda · Dir à direita</small></div>
+      <div><small>${escHtml(oppLabel())}</small><b>${sides["Adversário"].goals}/${sides["Adversário"].shots}</b>
+        <span>xG total ${fmt2(sides["Adversário"].xg)} (n=${sides["Adversário"].shots})</span></div>
+    </div>
+    <div class="liveMapDims" role="group" aria-label="Dimensão dos mapas">
+      ${LIVE_MAP_DIMS.map(([d,label])=>`<button type="button" data-live-map-dim="${d}"
+        class="${d===dim?"sel":""}" aria-pressed="${d===dim}">${label}</button>`).join("")}
+    </div>
+    <div class="liveMapChips" role="group" aria-label="Filtrar valor dos mapas">
+      ${options.map(o=>`<button type="button" data-live-map-value="${escHtml(o.key)}"
+        class="${o.key===selected.key?"sel":""}${o.n?"":" empty"}" aria-pressed="${o.key===selected.key}">
+        ${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}
+    </div>
+    ${selected.n?"":'<p class="hint">Sem remates registados nesta fatia. Não ler como zero de desempenho.</p>'}
+    <div class="liveMapsGrid">${teamCard("MinhaEquipa",homeLabel(),"home")}
+      ${teamCard("Adversário",oppLabel(),"away")}</div>
+    ${liveExact("Ver zonas exactas — "+selected.label,
+      `<div class="tableWrap"><table><tr><th>Zona</th><th>${escHtml(homeLabel())} golos/remates</th><th>xG (n)</th>
+       <th>${escHtml(oppLabel())} golos/remates</th><th>xG (n)</th></tr>${exactRows||
+       '<tr><td colspan="5">Sem remates nesta fatia.</td></tr>'}</table></div>`)}`;
+  box.querySelectorAll("[data-live-map-dim]").forEach(btn=>btn.onclick=()=>{
+    ctx.liveMapDim=btn.dataset.liveMapDim;renderLiveMaps();
+  });
+  box.querySelectorAll("[data-live-map-value]").forEach(btn=>btn.onclick=()=>{
+    ctx.liveMapValueByDim[dim]=btn.dataset.liveMapValue;renderLiveMaps();
+  });
+
+  const grCard=(team,label,tone)=>{
+    const faced=slice.filter(e=>e.equipa!==team&&["Golo","Defesa"].includes(e.resultado));
+    const zones={};
+    faced.forEach(e=>{
+      const z=liveMapZoneKey(e);if(!z)return;
+      const row=zones[z]=zones[z]||{shots:0,goals:0,saves:0,xg:0};
+      row.shots++;if(e.resultado==="Defesa")row.saves++;else row.goals++;
+      row.xg+=xgOf(e)||0;
+    });
+    const side={shots:faced.length,goals:faced.filter(e=>e.resultado==="Golo").length,
+      saves:faced.filter(e=>e.resultado==="Defesa").length,
+      xg:faced.reduce((a,e)=>a+(xgOf(e)||0),0),zones};
+    const eff=side.shots?Math.round(100*side.saves/side.shots):null;
+    const current=ctx.game[grField(team)]||null;
+    const unknown=faced.filter(e=>!liveMapZoneKey(e)).length;
+    return `<article class="liveMapTeam liveMapGrTeam ${tone}">
+      <div class="liveMapTeamHead"><div><small>${escHtml(label)} · GR em campo</small>
+        <h3>${escHtml(grDisplay(team,current))}</h3></div>
+        <strong>${eff==null?"—":eff+"%"}</strong></div>
+      <div class="liveMapKpis"><span><b>${side.shots}</b><small>enfrentados</small></span>
+        <span><b>${side.saves}</b><small>defesas</small></span>
+        <span><b>${side.goals}</b><small>golos sofridos</small></span>
+        <span><b>${fmt2(side.xg)}</b><small>xG enfrentado (n=${side.shots})</small></span></div>
+      <div class="liveMapCourt">${liveMapCourt(side,true)}</div>
+      ${unknown?`<p class="hint">Tipo/zona não registado: <b>${unknown}</b> remate(s) enquadrado(s) fora do campo.</p>`:""}
+      <p class="hint">Células: defesas/enfrentados · cor = eficácia da GR. Golo do atacante é golo sofrido; remate defendido é defesa. Fora/poste não entra.</p>
+    </article>`;
+  };
+  grBox.innerHTML=`<p class="hint">Mesma fatia dos mapas acima: <b>${escHtml(selected.label)}</b>. Se a GR mudou, o mapa junta as GR usadas nessa fatia; a ficha individual separa cada GR.</p>
+    <div class="liveMapsGrid">${grCard("MinhaEquipa",homeLabel(),"home")}
+    ${grCard("Adversário",oppLabel(),"away")}</div>`;
+}
 ctx.liveView="recolha";
 function setLiveView(view,scroll){
-  if(!["recolha","geral","individual","timeline"].includes(view))view="recolha";
+  if(!["recolha","geral","individual","mapas","timeline"].includes(view))view="recolha";
   ctx.liveView=view;
   document.querySelectorAll("[data-live-panel]").forEach(el=>{el.hidden=el.dataset.livePanel!==view;});
   document.querySelectorAll("#liveViewNav [data-live-view]").forEach(b=>{
@@ -897,7 +1090,7 @@ function render(){
   if(ctx._liveViewGameId!==ctx.game.id){ctx._liveViewGameId=ctx.game.id;ctx.liveView="recolha";ctx.liveReplayIndex=0;}
   setLiveView(ctx.liveView||"recolha");
   renderTabs(); renderGames(); renderTestRepair(); renderClockPartButtons(); renderWizardButton(); renderAlerts(); renderIntervalo(); renderDefSystems(); renderTimers(); renderPlayers(); renderSystems(); renderResults(); renderCourt();
-  renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderIndividual(); renderEvents(); renderTimeline(); renderLiveReplay();
+  renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderIndividual(); renderLiveMaps(); renderEvents(); renderTimeline(); renderLiveReplay();
   $("flowHint").textContent = "Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa."; }
 
 function testePrecisaReparacao(g){
@@ -1292,5 +1485,5 @@ $("saveRosters").onclick = () => {
   if(lus.length) ctx.game.rosters.MinhaEquipa = lus;
   if(adv.length) ctx.game.rosters["Adversário"] = adv;
   ctx.game.player = null; save(); render(); mostrarMensagem("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
-export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton });
-export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton };
+export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton });
+export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton };
