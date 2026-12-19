@@ -2,7 +2,7 @@
 // Plus/Minus colectivo (sete exacto) e individual. O historico de sete
 // em campo nasce em lineupStints; jogos antigos sem esse historico ficam
 // assinalados como sem cobertura, nunca reconstruidos por adivinhacao.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.41.0";
+import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.42.0";
 
 const TEAMS=["MinhaEquipa","Adversário"];
 const SHOTS=["Golo","Defesa","Fora / Poste"];
@@ -97,10 +97,26 @@ function stintAt(stints,team,t){
 function emptyLine(){
   return {seconds:0,minutes:0,goalsFor:0,goalsAgainst:0,plusMinus:0,
     xgFor:0,xgAgainst:0,xgPlusMinus:0,shotsFor:0,shotsAgainst:0,
-    possessionsFor:0,possessionsAgainst:0,possessionDiff:0,
+    possessionsFor:0,possessionsAgainst:0,possessionDiff:0,situations:{},
     goalsForPer60:null,goalsAgainstPer60:null,plusMinusPer60:null,
     xgForPer60:null,xgAgainstPer60:null,xgPlusMinusPer60:null,
-    possessionsForPer60:null,possessionsAgainstPer60:null};
+    possessionsForPer60:null,possessionsAgainstPer60:null,
+    xgForPerPossession:null,xgAgainstPerPossession:null,
+    finishingFor:0,finishingAgainst:0,pmConfidencePct:0,
+    pmConfidenceLabel:"sem amostra",evidenceScore:0,
+    decisionCode:"sem-amostra",decisionLabel:"Sem amostra",
+    decisionReason:"Sem minutos de sete registados.",decisionTone:"neutral",
+    contextWarning:""};
+}
+function addSituation(row,e,own,xg){
+  const sit=e.situacao||"Situação desconhecida";
+  const sr=row.situations[sit]=row.situations[sit]||{situacao:sit,goalsFor:0,goalsAgainst:0,
+    plusMinus:0,xgFor:0,xgAgainst:0,xgPlusMinus:0,shotsFor:0,shotsAgainst:0};
+  if(own){sr.shotsFor++;sr.xgFor+=xg;if(e.resultado==="Golo")sr.goalsFor++;}
+  else{sr.shotsAgainst++;sr.xgAgainst+=xg;if(e.resultado==="Golo")sr.goalsAgainst++;}
+  sr.plusMinus=sr.goalsFor-sr.goalsAgainst;
+  sr.xgPlusMinus=sr.xgFor-sr.xgAgainst;
+  return sr;
 }
 function finishLine(o){
   o.minutes=o.seconds/60;
@@ -113,7 +129,100 @@ function finishLine(o){
   o.xgAgainstPer60=rate(o.xgAgainst);o.xgPlusMinusPer60=rate(o.xgPlusMinus);
   o.possessionsForPer60=rate(o.possessionsFor);
   o.possessionsAgainstPer60=rate(o.possessionsAgainst);
+  o.xgForPerPossession=o.possessionsFor>0?o.xgFor/o.possessionsFor:null;
+  o.xgAgainstPerPossession=o.possessionsAgainst>0?o.xgAgainst/o.possessionsAgainst:null;
+  o.finishingFor=o.goalsFor-o.xgFor;
+  o.finishingAgainst=o.goalsAgainst-o.xgAgainst;
+  const poss=o.possessionsFor+o.possessionsAgainst;
+  const timePart=o.seconds/(o.seconds+600);
+  const possPart=poss/(poss+20);
+  o.pmConfidencePct=o.seconds>0?Math.round(100*(0.68*timePart+0.32*possPart)):0;
+  o.pmConfidenceLabel=o.pmConfidencePct>=65?"boa":o.pmConfidencePct>=45?"média":
+    o.pmConfidencePct>=25?"baixa":"muito baixa";
+  // Evidência encolhida pela amostra: taxas enormes em poucos minutos
+  // não vencem uma vantagem repetida com minutos e posses reais.
+  const shrink=o.pmConfidencePct/100;
+  o.evidenceScore=((o.plusMinusPer60||0)+(o.xgPlusMinusPer60||0)*4)*shrink;
+  const sits=Object.values(o.situations||{});
+  const knownShots=sits.filter(x=>x.situacao!=="Situação desconhecida")
+    .reduce((a,x)=>a+x.shotsFor+x.shotsAgainst,0);
+  const nonEquality=sits.filter(x=>!["Igualdade","Situação desconhecida"].includes(x.situacao))
+    .reduce((a,x)=>a+x.shotsFor+x.shotsAgainst,0);
+  o.nonEqualityShare=knownShots?nonEquality/knownShots:null;
+  o.contextWarning=o.nonEqualityShare!=null&&o.nonEqualityShare>=0.5&&knownShots>=4
+    ?"Contexto enviesado: "+Math.round(o.nonEqualityShare*100)+"% dos remates conhecidos foram fora da igualdade."
+    :"";
   return o;
+}
+function classifyCombo(c){
+  const poss=c.possessionsFor+c.possessionsAgainst;
+  const set=(code,label,reason,tone)=>{c.decisionCode=code;c.decisionLabel=label;
+    c.decisionReason=reason;c.decisionTone=tone;return c;};
+  if(c.seconds<MIN_RANK_SEC||poss<6)
+    return set("amostra-curta","Amostra curta — não decidir",
+      "Menos de 3 minutos ou de 6 posses: a taxa pode ser ruído.","warn");
+  const repeated=c.stints>=2&&c.seconds>=300;
+  if(repeated&&c.plusMinus>0&&c.xgPlusMinus>0.25&&c.plusMinusPer60>0&&c.xgPlusMinusPer60>0)
+    return set("vantagem-repetida","Vantagem repetida",
+      "Positivo em golos e xG, em mais do que um período. Repetir e vigiar, sem assumir causalidade.","good");
+  if(c.plusMinus<0&&c.xgPlusMinus<0&&c.xgForPer60<c.xgAgainstPer60&&
+     (c.goalsAgainst>=2||c.xgAgainst>=1.5))
+    return set("sofre-sem-criar","Sofre sem criar",
+      "Negativo em golos e xG, com criação abaixo do concedido. Prioridade para corrigir rotação, defesa ou saída.","bad");
+  if(c.plusMinus>=0&&c.xgPlusMinus<=-0.5)
+    return set("resultado-sem-criacao","Resultado sem criação",
+      "O marcador protege o sete, mas o xG diz que foi dominado. Finalização/GR podem estar a esconder o problema.","warn");
+  if(c.xgPlusMinus>=0.5&&c.plusMinus<=0)
+    return set("cria-sem-retorno","Cria sem retorno",
+      "Cria vantagem esperada mas não a converte em marcador. Rever finalização, GR adversária e perdas no fim da posse.","warn");
+  if(c.plusMinus>0&&c.xgPlusMinus>0)
+    return set("vantagem-a-confirmar","Vantagem a confirmar",
+      "Positivo em golos e xG, mas ainda sem repetição suficiente para fechar a leitura.","good");
+  if(c.plusMinus<0&&c.xgPlusMinus<0)
+    return set("negativo","Sete negativo",
+      "Negativo em golos e xG. Não é só azar de finalização.","bad");
+  return set("equilibrado","Equilibrado",
+    "Golos e xG não apontam uma vantagem clara.","neutral");
+}
+function classifyIndividual(r){
+  const poss=r.possessionsFor+r.possessionsAgainst;
+  const set=(code,label,reason,tone)=>{r.decisionCode=code;r.decisionLabel=label;
+    r.decisionReason=reason;r.decisionTone=tone;return r;};
+  if(r.seconds<MIN_RANK_SEC||poss<6||r.pmConfidencePct<25)
+    return set("amostra-curta","Amostra curta — não decidir",
+      "Poucos minutos/posses: Plus/Minus ainda é ruído.","warn");
+  const collectiveGood=r.plusMinusPer60>0&&r.xgPlusMinusPer60>0;
+  const collectiveBad=r.plusMinusPer60<0&&r.xgPlusMinusPer60<0;
+  const individualGood=r.rating!=null&&r.rating>=6.8&&
+    (r.contributionPer60==null||r.contributionPer60>0);
+  const individualBad=r.rating!=null&&r.rating<6.2&&
+    (r.contributionPer60==null||r.contributionPer60<0);
+  if(collectiveGood&&individualGood)
+    return set("confirma-positivo","Impacto confirma o individual",
+      "Equipa ganha golos/xG com ela e o rating individual também é positivo.","good");
+  if(collectiveBad&&individualBad)
+    return set("confirma-negativo","Impacto confirma o alerta",
+      "Equipa perde golos/xG com ela e o rating individual também é negativo.","bad");
+  if(collectiveGood&&individualBad)
+    return set("coletivo-acima-individual","Coletivo acima do individual",
+      "O sete rende, mas a produção individual não acompanha: colegas, GR ou contexto podem estar a carregar o número.","warn");
+  if(collectiveBad&&individualGood)
+    return set("individual-acima-coletivo","Produz, mas o sete sofre",
+      "Rating positivo com Plus/Minus/xG negativos: não culpar a atleta sem olhar colegas, adversário e situação.","warn");
+  if(r.plusMinus>=0&&r.xgPlusMinus<=-0.5)
+    return set("resultado-sem-criacao","Resultado sem criação",
+      "Marcador favorável contra xG desfavorável: leitura frágil.","warn");
+  if(r.xgPlusMinus>=0.5&&r.plusMinus<=0)
+    return set("cria-sem-retorno","Cria sem retorno",
+      "xG favorável sem vantagem no marcador: finalização/GR/contexto a separar.","warn");
+  if(collectiveGood)
+    return set("positivo","Impacto positivo",
+      "Golos e xG positivos em campo; confirmar com rating e situação.","good");
+  if(collectiveBad)
+    return set("negativo","Impacto negativo",
+      "Golos e xG negativos em campo; confirmar com rating e situação.","bad");
+  return set("equilibrado","Equilibrado",
+    "Sem sinal colectivo claro; o rating decide a pergunta seguinte.","neutral");
 }
 function plusMinusStats(game,options){
   const g=game||{},opts=options||{};
@@ -183,18 +292,13 @@ function plusMinusStats(game,options){
       if(combo){
         if(own){combo.shotsFor++;combo.xgFor+=xg;if(e.resultado==="Golo")combo.goalsFor++;}
         else{combo.shotsAgainst++;combo.xgAgainst+=xg;if(e.resultado==="Golo")combo.goalsAgainst++;}
+        addSituation(combo,e,own,xg);
       }
       players.forEach(k=>{
         const row=indByKey[team+"|"+k];if(!row)return;
         if(own){row.shotsFor++;row.xgFor+=xg;if(e.resultado==="Golo")row.goalsFor++;}
         else{row.shotsAgainst++;row.xgAgainst+=xg;if(e.resultado==="Golo")row.goalsAgainst++;}
-        const sit=e.situacao||"Situação desconhecida";
-        const sr=row.situations[sit]=row.situations[sit]||{situacao:sit,goalsFor:0,goalsAgainst:0,
-          plusMinus:0,xgFor:0,xgAgainst:0,xgPlusMinus:0,shotsFor:0,shotsAgainst:0};
-        if(own){sr.shotsFor++;sr.xgFor+=xg;if(e.resultado==="Golo")sr.goalsFor++;}
-        else{sr.shotsAgainst++;sr.xgAgainst+=xg;if(e.resultado==="Golo")sr.goalsAgainst++;}
-        sr.plusMinus=sr.goalsFor-sr.goalsAgainst;
-        sr.xgPlusMinus=sr.xgFor-sr.xgAgainst;
+        addSituation(row,e,own,xg);
       });
     });
   });
@@ -229,12 +333,52 @@ function plusMinusStats(game,options){
       mostConceded:pick((a,b)=>b.goalsAgainst-a.goalsAgainst||(b.goalsAgainstPer60||0)-(a.goalsAgainstPer60||0)||b.seconds-a.seconds),
       eligible:eligible.length,provisional:!eligible.length&&pool.length>0
     };
-    individual[team].forEach(row=>finishLine(row));
+    collective[team].combos.forEach(classifyCombo);
+    const byCode=code=>collective[team].combos.filter(c=>c.decisionCode===code)
+      .sort((a,b)=>b.evidenceScore-a.evidenceScore||b.seconds-a.seconds);
+    collective[team].decision={
+      repeatedAdvantage:byCode("vantagem-repetida"),
+      advantageToConfirm:byCode("vantagem-a-confirmar"),
+      suffersWithoutCreating:byCode("sofre-sem-criar")
+        .sort((a,b)=>a.evidenceScore-b.evidenceScore||b.seconds-a.seconds),
+      createsWithoutReturn:byCode("cria-sem-retorno"),
+      resultWithoutCreation:byCode("resultado-sem-criacao"),
+      negative:byCode("negativo")
+        .sort((a,b)=>a.evidenceScore-b.evidenceScore||b.seconds-a.seconds)
+    };
+    individual[team].forEach(row=>{
+      finishLine(row);
+      const supplied=opts.ratings&&(opts.ratings[team+"|"+row.key]||
+        (opts.ratings[team]&&opts.ratings[team][row.key]));
+      if(supplied){
+        row.rating=supplied.rating!=null?supplied.rating:row.rating;
+        row.confidencePct=supplied.confidencePct!=null?supplied.confidencePct:row.confidencePct;
+        row.pointsAbsolute=supplied.pointsAbsolute!=null?supplied.pointsAbsolute:
+          supplied.ptsAbsolute!=null?supplied.ptsAbsolute:row.pointsAbsolute;
+        row.contributionPer60=supplied.contributionPer60!=null?supplied.contributionPer60:
+          supplied.deltaPer60!=null?supplied.deltaPer60:row.contributionPer60;
+      }
+      classifyIndividual(row);
+    });
     individual[team].sort((a,b)=>(b.plusMinusPer60??-999)-(a.plusMinusPer60??-999)||
       b.plusMinus-a.plusMinus||b.seconds-a.seconds);
   });
+  const decision={collective:{},individual:{}};
+  TEAMS.forEach(team=>{
+    decision.collective[team]=collective[team].decision;
+    const rows=individual[team].filter(r=>r.seconds>0);
+    const byCode=codes=>rows.filter(r=>codes.includes(r.decisionCode))
+      .sort((a,b)=>Math.abs(b.evidenceScore)-Math.abs(a.evidenceScore)||b.seconds-a.seconds);
+    decision.individual[team]={
+      confirms:byCode(["confirma-positivo","confirma-negativo"]),
+      contradicts:byCode(["coletivo-acima-individual","individual-acima-coletivo",
+        "resultado-sem-criacao","cria-sem-retorno"]),
+      positive:byCode(["confirma-positivo","positivo"]),
+      negative:byCode(["confirma-negativo","negativo"])
+    };
+  });
 
-  return {coverage,collective,individual,nowSec:now,minRankSec:MIN_RANK_SEC};
+  return {coverage,collective,individual,decision,nowSec:now,minRankSec:MIN_RANK_SEC};
 }
 function signed(v,digits){
   if(v==null||!isFinite(Number(v)))return "—";
@@ -256,6 +400,14 @@ function plusMinusText(game,options){
       "; "+fmt("marcou menos",h.leastScored,c=>c.goalsFor+" golos marcados")+
       "; "+fmt("sofreu menos",h.leastConceded,c=>c.goalsAgainst+" golos sofridos")+
       "; "+fmt("sofreu mais",h.mostConceded,c=>c.goalsAgainst+" golos sofridos")+".");
+    const dec=st.decision.collective[team];
+    const comboNames=c=>c.players.map(p=>p.numero+" "+p.nome).join(", ");
+    if(dec.repeatedAdvantage.length)lines.push(names[team]+" decisão — vantagem repetida: "+
+      dec.repeatedAdvantage.map(c=>comboNames(c)+" ("+signed(c.plusMinus)+", xG "+signed(c.xgPlusMinus,2)+
+      ", "+Math.floor(c.minutes)+"', confiança "+c.pmConfidencePct+"%)").join("; ")+".");
+    if(dec.suffersWithoutCreating.length)lines.push(names[team]+" decisão — sofre sem criar: "+
+      dec.suffersWithoutCreating.map(c=>comboNames(c)+" ("+signed(c.plusMinus)+", xG "+signed(c.xgPlusMinus,2)+
+      ", "+Math.floor(c.minutes)+"', confiança "+c.pmConfidencePct+"%)").join("; ")+".");
     const top=st.individual[team].filter(r=>r.seconds>0).slice(0,3);
     if(top.length)lines.push(names[team]+" individual: "+top.map(r=>
       r.numero+" "+r.nome+" "+signed(r.plusMinus)+" ("+signed(r.plusMinusPer60,1)+"/60, xG "+signed(r.xgPlusMinus,2)+", "+Math.floor(r.minutes)+"')").join("; ")+".");
@@ -265,6 +417,6 @@ function plusMinusText(game,options){
 export const HandballPlusMinus=Object.freeze({
   TEAMS:Object.freeze(TEAMS.slice()),MIN_RANK_SEC,courtKey,shortName,
   sanitizeStints,syncLineupStints,closeLineupStints,lineupSnapshot,
-  plusMinusStats,plusMinusText,signed
+  plusMinusStats,plusMinusText,signed,classifyCombo,classifyIndividual
 });
 export { syncLineupStints,closeLineupStints,lineupSnapshot,plusMinusStats,plusMinusText };

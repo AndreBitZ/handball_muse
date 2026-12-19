@@ -1299,7 +1299,7 @@
   #timeOutBtn{grid-column:2}
 }
 
-/* v8.41.0 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.42.0 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1571,7 +1571,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.41.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.42.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}
@@ -1601,7 +1601,7 @@
 }
 
 
-/* v8.41.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
+/* v8.42.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
    Esq esquerda/Dir direita; mapas legiveis sem ocupar o ecra todo. */
 .athleteZoneMap{width:min(520px,100%);margin:10px auto 4px}
 .athleteZoneMap .shotZoneMap{width:100%}
@@ -1671,7 +1671,7 @@
   .liveMapRankRow{grid-template-columns:minmax(0,1fr);gap:6px}
 }
 
-/* v8.41.0 Plus/Minus colectivo e individual premium. */
+/* v8.42.0 Plus/Minus colectivo e individual premium. */
 .livePlusMinusView{display:grid;gap:14px}
 .pmHero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,.8fr);gap:18px;align-items:center;
  background:linear-gradient(135deg,var(--hm-surface-2),var(--hm-surface));border-top:5px solid var(--hm-accent)}
@@ -1700,3 +1700,21 @@
 .pmSituations{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}.pmSituations span{background:var(--hm-surface-3);border-radius:999px;padding:6px 9px;font-size:13px}
 @media(max-width:979px){.pmHero,.pmHighlights,.pmComboList,.pmPlayerGrid{grid-template-columns:1fr}.pmMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.pmHeroStats{grid-template-columns:1fr}.pmMetrics{grid-template-columns:1fr 1fr}.pmTabs button{font-size:16px}}
+
+/* v8.42.0 Plus/Minus: sintese de decisao sem duplicar metricas. */
+.pmDecisionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.pmDecisionCard{background:var(--hm-surface-2);border:1px solid var(--hm-border);border-left:7px solid var(--hm-accent);border-radius:18px;padding:15px;min-width:0}
+.pmDecisionCard.good{border-left-color:#16a34a}.pmDecisionCard.bad{border-left-color:#dc2626}.pmDecisionCard.warn{border-left-color:#d97706}
+.pmDecisionCard>small{text-transform:uppercase;letter-spacing:.12em;font-weight:900;color:var(--hm-muted)}
+.pmDecisionCard h3{margin:4px 0 10px;font-size:23px}
+.pmDecisionCard ul{list-style:none;padding:0;margin:0;display:grid;gap:9px}
+.pmDecisionCard li{background:var(--hm-surface-3);border:1px solid var(--hm-border);border-radius:13px;padding:10px;line-height:1.35}
+.pmDecisionCard li>b{font-size:19px}.pmDecisionCard li small{display:block;color:var(--hm-muted);margin-top:3px}
+.pmDecisionBadge{border-radius:14px;padding:11px 12px;margin-top:10px;background:var(--hm-surface-3);border:1px solid var(--hm-border);border-left:6px solid var(--hm-accent)}
+.pmDecisionBadge.good{border-left-color:#16a34a}.pmDecisionBadge.bad{border-left-color:#dc2626}.pmDecisionBadge.warn{border-left-color:#d97706}
+.pmDecisionBadge b{display:block;font-size:17px}.pmDecisionBadge span{display:block;line-height:1.35;margin-top:3px}
+.pmDecisionBadge small{display:block;color:var(--hm-muted);margin-top:6px;font-weight:800}
+.pmDecisionBadge .pmContextWarn{color:#b45309}
+.pmMethodGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.pmMethodGrid span{background:var(--hm-surface-3);border:1px solid var(--hm-border);border-radius:14px;padding:12px;line-height:1.4}
+@media(max-width:979px){.pmDecisionGrid,.pmMethodGrid{grid-template-columns:1fr}}

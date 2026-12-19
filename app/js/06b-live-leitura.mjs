@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.41.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.41.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.41.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.41.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.41.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.41.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.41.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.42.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.42.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.42.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.42.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.42.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.42.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.42.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -43,7 +43,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.41.0: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.42.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -834,7 +834,7 @@ function renderIntervalo(){
     (pontosGR===null?"":linha(pontosGR>=92, `Pontos GR <b>${pontosGR}</b> — ${pontosGR<92?"quase 1 golo sofrido acima do xG":"guarda-redes ao nível ou acima do esperado"}`)) + `</div>`;
 }
 
-// Mapas ao vivo (v8.41.0): mesma leitura dos relatorios de jogo, sobre o
+// Mapas ao vivo (v8.42.0): mesma leitura dos relatorios de jogo, sobre o
 // jogo em curso. Campo sempre normal (Esq esquerda, Dir direita), nas
 // duas partes; filtros por bloco/parte/sistema/situacao/tipo com uma
 // fatia de cada vez. Calculo sincrono leve sobre os eventos actuais.
@@ -1025,7 +1025,7 @@ function renderLiveMaps(){
     <div class="liveMapsGrid">${grCard("MinhaEquipa",homeLabel(),"home")}
     ${grCard("Adversário",oppLabel(),"away")}</div>`;
 }
-// Plus/Minus (v8.41.0): colectivo por sete exacto e individual, com
+// Plus/Minus (v8.42.0): colectivo por sete exacto e individual, com
 // minutos/xG/posses/taxas por 60. Destaques colectivos exigem amostra
 // minima; sem ela sao provisórios e assinalados como ruido.
 ctx.plusMinusTab="coletivo";
@@ -1044,6 +1044,28 @@ function pmComboMetrics(c){
     <span><b>${pmRate(c.goalsForPer60)} / ${pmRate(c.goalsAgainstPer60)}</b><small>golos marcados/sofridos por 60</small></span>
   </div>`;
 }
+function pmDecisionBadge(row){
+  return `<div class="pmDecisionBadge ${escHtml(row.decisionTone||"neutral")}">
+    <b>${escHtml(row.decisionLabel||"Sem leitura")}</b>
+    <span>${escHtml(row.decisionReason||"")}</span>
+    <small>Confiança Plus/Minus ${row.pmConfidencePct||0}% (${escHtml(row.pmConfidenceLabel||"muito baixa")})</small>
+    ${row.contextWarning?`<small class="pmContextWarn">${escHtml(row.contextWarning)}</small>`:""}
+  </div>`;
+}
+function pmSituationChips(row){
+  const sits=Object.values(row.situations||{}).sort((a,b)=>
+    b.shotsFor+b.shotsAgainst-(a.shotsFor+a.shotsAgainst));
+  return sits.length?`<div class="pmSituations">${sits.map(x=>
+    `<span><b>${escHtml(x.situacao)}</b> ${x.goalsFor}–${x.goalsAgainst} golos · xG ${pmSigned(x.xgPlusMinus,2)}</span>`).join("")}</div>`:"";
+}
+function pmComboShort(c){
+  return `<li><b>${pmSigned(c.plusMinus)}</b> <span>${c.players.map(x=>escHtml(x.numero+" "+x.nome)).join(", ")}</span>
+    <small>${pmMinutes(c.seconds)} · ${c.stints} período(s) · xG ${pmSigned(c.xgPlusMinus,2)} · posses ${c.possessionsFor}–${c.possessionsAgainst} · confiança ${c.pmConfidencePct}%</small></li>`;
+}
+function pmPlayerShort(r){
+  return `<li><b>${escHtml(r.numero+" "+r.nome)}</b> <span>${escHtml(r.decisionLabel)}</span>
+    <small>${pmSigned(r.plusMinus)} (${pmRate(r.plusMinusPer60)}/60) · xG ${pmSigned(r.xgPlusMinus,2)} · rating ${r.rating==null?"—":fmt1(r.rating)} · ${pmMinutes(r.seconds)} · confiança ${r.pmConfidencePct}%</small></li>`;
+}
 function pmHighlight(label,c,metric,tone){
   if(!c)return `<article class="pmHighlight empty"><small>${escHtml(label)}</small><b>Sem sete exacto</b><span>Selecciona 7 em campo para começar a medir.</span></article>`;
   return `<article class="pmHighlight ${tone}"><small>${escHtml(label)}</small>
@@ -1055,17 +1077,15 @@ function renderPlusMinus(){
   if(!["coletivo","individual"].includes(ctx.plusMinusTab))ctx.plusMinusTab="coletivo";
   const poss=HandballPossessions.stats(ctx.game);
   const now=(ctx.game.part-1)*1800+partSec();
-  const st=HandballPlusMinus.plusMinusStats(ctx.game,{nowSec:now,possessions:poss.possessions});
-  const ratingByKey={};
+  const ratings={};
   Object.values(playerStats()).forEach(v=>{
-    ratingByKey[v.equipa+"|"+v.numero+" "+v.nome.replace(/^\d+\s+/,"")]=v;
-    if(v.cipa)ratingByKey[v.equipa+"|"+v.cipa]=v;
+    const value={rating:v.rating,confidencePct:v.confidencePct,
+      pointsAbsolute:v.ptsAbsolute,contributionPer60:v.deltaPer60};
+    ratings[v.equipa+"|"+v.numero+" "+v.nome.replace(/^\d+\s+/,"")]=value;
+    if(v.cipa)ratings[v.equipa+"|"+v.cipa]=value;
   });
-  TEAMS_PM.forEach(team=>st.individual[team].forEach(r=>{
-    const v=ratingByKey[team+"|"+r.key]||ratingByKey[team+"|"+r.numero+" "+r.nome];
-    if(v){r.rating=v.rating;r.confidencePct=v.confidencePct;
-      r.pointsAbsolute=v.ptsAbsolute;r.contributionPer60=v.deltaPer60;}
-  }));
+  const st=HandballPlusMinus.plusMinusStats(ctx.game,
+    {nowSec:now,possessions:poss.possessions,ratings});
   const tabs=`<div class="pmTabs" role="tablist" aria-label="Plus Minus colectivo ou individual">
     ${[["coletivo","Coletivo"],["individual","Individual"]].map(([k,label])=>
       `<button type="button" role="tab" data-pm-tab="${k}" aria-selected="${ctx.plusMinusTab===k}" class="${ctx.plusMinusTab===k?"sel":""}">${label}</button>`).join("")}</div>`;
@@ -1096,6 +1116,21 @@ function renderPlusMinus(){
       return `<section class="card pmTeam ${tone}"><div class="pmTeamHead"><div><small>${team==="MinhaEquipa"?"A minha equipa":"Adversário"}</small>
         <h2>${escHtml(label)}</h2></div><span>${data.combos.length} combinação(ões) exacta(s) · ${h.eligible} com amostra mínima</span></div>
         ${h.provisional?'<p class="warn">Nenhum sete atingiu 3 minutos: os quatro destaques abaixo são provisórios e podem ser ruído.</p>':""}
+        <div class="pmDecisionGrid">
+          <article class="pmDecisionCard good"><small>Decisão colectiva</small>
+            <h3>Vantagem repetida</h3>
+            ${data.decision.repeatedAdvantage.length?`<ul>${data.decision.repeatedAdvantage.map(pmComboShort).join("")}</ul>`
+              :'<p class="hint">Ainda nenhum sete positivo em golos e xG em períodos repetidos.</p>'}
+            ${data.decision.advantageToConfirm.length?`<p class="hint"><b>A confirmar:</b> ${data.decision.advantageToConfirm.length} sete(s) positivo(s) sem repetição suficiente.</p>`:""}
+          </article>
+          <article class="pmDecisionCard bad"><small>Alerta colectivo</small>
+            <h3>Sofre sem criar</h3>
+            ${data.decision.suffersWithoutCreating.length?`<ul>${data.decision.suffersWithoutCreating.map(pmComboShort).join("")}</ul>`
+              :'<p class="hint">Nenhum sete com amostra mínima está negativo em golos e xG com criação abaixo do concedido.</p>'}
+            ${data.decision.resultWithoutCreation.length?`<p class="hint"><b>Resultado sem criação:</b> ${data.decision.resultWithoutCreation.length} sete(s) protegido(s) pelo marcador contra o xG.</p>`:""}
+            ${data.decision.createsWithoutReturn.length?`<p class="hint"><b>Cria sem retorno:</b> ${data.decision.createsWithoutReturn.length} sete(s) com xG a favor sem vantagem no marcador.</p>`:""}
+          </article>
+        </div>
         <div class="pmHighlights">
           ${pmHighlight("Sete que marcou mais golos",h.mostScored,c=>c.goalsFor+" golos marcados",tone)}
           ${pmHighlight("Sete que marcou menos golos",h.leastScored,c=>c.goalsFor+" golos marcados",tone)}
@@ -1106,7 +1141,7 @@ function renderPlusMinus(){
         <div class="pmComboList">${data.combos.map(c=>`<article class="pmCombo ${tone}">
           <div class="pmComboTop"><strong>${pmSigned(c.plusMinus)} <small>Plus/Minus</small></strong>
           <span>${pmRate(c.plusMinusPer60)}/60 · xG ${pmSigned(c.xgPlusMinus,2)}</span></div>
-          ${pmPlayersChips(c)}${pmComboMetrics(c)}
+          ${pmPlayersChips(c)}${pmDecisionBadge(c)}${pmComboMetrics(c)}${pmSituationChips(c)}
           <em class="${c.sampleOk?"ok":"warn"}">${escHtml(c.sampleLabel)}</em></article>`).join("")||
           '<p class="hint">Selecciona exactamente 7 em campo para criar a primeira combinação.</p>'}</div>
         ${liveExact("Ver sete exacto — tabela completa",exact)}</section>`;
@@ -1124,8 +1159,21 @@ function renderPlusMinus(){
           <td>${pmRate(r.xgPlusMinusPer60,2)}</td><td>${r.possessionsFor}–${r.possessionsAgainst}</td>
           <td>${r.rating==null?"—":fmt1(r.rating)}</td><td>${r.confidencePct==null?"—":r.confidencePct+"%"}</td></tr>`).join("")}</table></div>`
         :'<p class="hint">Sem minutos em campo registados.</p>';
+      const dec=st.decision.individual[team];
       return `<section class="card pmTeam ${tone}"><div class="pmTeamHead"><div><small>Individual</small>
         <h2>${escHtml(label)}</h2></div><span>ordenado por Plus/Minus por 60</span></div>
+        <div class="pmDecisionGrid">
+          <article class="pmDecisionCard good"><small>Cruzamento com rating</small>
+            <h3>Impacto confirma</h3>
+            ${dec.confirms.length?`<ul>${dec.confirms.map(pmPlayerShort).join("")}</ul>`
+              :'<p class="hint">Ainda sem atleta com Plus/Minus, xG e rating alinhados com amostra suficiente.</p>'}
+          </article>
+          <article class="pmDecisionCard warn"><small>Cruzamento com rating</small>
+            <h3>Impacto contradiz — investigar</h3>
+            ${dec.contradicts.length?`<ul>${dec.contradicts.map(pmPlayerShort).join("")}</ul>`
+              :'<p class="hint">Sem contradição forte entre impacto colectivo, xG e produção individual.</p>'}
+          </article>
+        </div>
         <div class="pmPlayerGrid">${rows.map((r,i)=>{
           const sits=Object.values(r.situations||{}).sort((a,b)=>b.shotsFor+b.shotsAgainst-(a.shotsFor+a.shotsAgainst));
           return `<article class="pmPlayer ${tone}"><div class="pmPlayerTop"><span class="liveRank">${i+1}</span>
@@ -1139,13 +1187,20 @@ function renderPlusMinus(){
               <span><b>${r.possessionsFor}–${r.possessionsAgainst}</b><small>posses a favor–contra</small></span>
               <span><b>${r.pointsAbsolute==null?"—":fmt1(r.pointsAbsolute)}</b><small>pontos absolutos · contrib./60 ${r.contributionPer60==null?"—":pmRate(r.contributionPer60)}</small></span>
             </div>
-            ${sits.length?`<div class="pmSituations">${sits.map(s=>`<span><b>${escHtml(s.situacao)}</b> ${s.goalsFor}–${s.goalsAgainst} golos · xG ${pmSigned(s.xgPlusMinus,2)}</span>`).join("")}</div>`:""}
+            ${pmDecisionBadge(r)}${pmSituationChips(r)}
           </article>`;}).join("")||'<p class="hint">Sem minutos em campo registados.</p>'}</div>
         ${liveExact("Ver Plus/Minus individual exacto",exact)}</section>`;
     }).join("");
   }
   box.innerHTML=hero+tabs+body+
-    `<section class="card"><h2>Leitura fria</h2><p class="hint">Plus/Minus bruto favorece quem joga mais e quem apanha minutos fáceis. Lê sempre com minutos, taxa por 60, xG Plus/Minus, posses, situação numérica e rating. Um sete com menos de 3 minutos é ruído, não sentença.</p></section>`;
+    `<section class="card pmMethod"><h2>Como a decisão é classificada</h2>
+      <div class="pmMethodGrid">
+        <span><b>Vantagem repetida</b> positivo em golos e xG, pelo menos 5 minutos e 2 períodos.</span>
+        <span><b>Sofre sem criar</b> negativo em golos e xG, criação por 60 abaixo do concedido.</span>
+        <span><b>Confirma / contradiz</b> cruza Plus/Minus e xG por 60 com rating, contribuição/60 e confiança.</span>
+        <span><b>Amostra curta</b> menos de 3 minutos ou 6 posses não decide rotação.</span>
+      </div>
+      <p class="hint">Confiança Plus/Minus combina minutos e posses. Situação numérica fora da igualdade é assinalada quando domina a amostra. Isto ordena perguntas de rotação; não prova causalidade — colegas, adversário, GR, exclusões e marcador continuam dentro do número.</p></section>`;
   box.querySelectorAll("[data-pm-tab]").forEach(b=>b.onclick=()=>{
     ctx.plusMinusTab=b.dataset.pmTab;renderPlusMinus();});
 }
