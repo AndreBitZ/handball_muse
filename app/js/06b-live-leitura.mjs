@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.36.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.36.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.36.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.36.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.36.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.37.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.37.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.37.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.37.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -39,7 +39,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.36.0: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.37.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -222,13 +222,25 @@ function grShotEvents(team,value){
   return ctx.game.events.filter(e=>e.equipa!==team&&["Golo","Defesa"].includes(e.resultado)&&
     (value===undefined||(e[field]||null)===value));
 }
-function grAggregate(evs){
+function grMinutes(team,value){
+  if(!value)return 0;
+  const pl=(ctx.game.rosters[team]||[]).find(x=>value===x[1]||value===x[0]+" "+x[1]);
+  const byCourt=(ctx.game.minutesByCourt&&ctx.game.minutesByCourt[team])||{};
+  const keys=[pl&&pl[2],pl&&pl[1],value].filter(Boolean);
+  for(const k of keys)if(byCourt[k]!=null)return (Number(byCourt[k])||0)/60;
+  if(team==="MinhaEquipa")for(const k of keys)
+    if(ctx.game.minutesByCipa&&ctx.game.minutesByCipa[k]!=null)return (Number(ctx.game.minutesByCipa[k])||0)/60;
+  return 0;
+}
+function grAggregate(evs,team,value){
   const saves=evs.filter(e=>e.resultado==="Defesa").length;
   const conceded=evs.filter(e=>e.resultado==="Golo").length;
   const xg=evs.reduce((a,e)=>a+(xgOf(e)||0),0);
-  return {faced:evs.length,saves,conceded,xg,
+  const minutes=team?grMinutes(team,value):0;
+  const rb=goalkeeperRatingBreakdown({xgFaced:xg,conceded,faced:evs.length,minutes,games:1});
+  return {faced:evs.length,saves,conceded,xg,minutes,...rb,
     eff:evs.length?Math.round(100*saves/evs.length)+"%":"—",
-    pontos:evs.length?100+10*(xg-conceded):null};
+    pontos:rb.pontosGR};
 }
 function grZoneRows(evs){
   const zones={};
@@ -254,24 +266,24 @@ function grZoneVisual(evs){
   }).join("")}</div>`;
 }
 function grVisualCard(team,value,current){
-  const evs=grShotEvents(team,value),a=grAggregate(evs);
+  const evs=grShotEvents(team,value),a=grAggregate(evs,team,value);
   const pct=a.faced?Math.round(100*a.saves/a.faced):0;
   const label=value===undefined?grTeamLabel(team):grTeamLabel(team)+" · "+grDisplay(team,value);
   return `<article class="liveGrVisual ${team==="MinhaEquipa"?"home":"away"}">
     <div class="liveGrRing" style="--live-gr:${pct}"><div><b>${a.eff}</b><span>eficácia</span></div></div>
     <div class="liveGrMain"><h3>${escHtml(label)}</h3>
       <p>${current?"GR em campo · ":""}${a.faced} enfrentados · ${a.saves} defesas · ${a.conceded} golos sofridos</p>
-      <div class="liveGrKpis"><span><b>${fmt2(a.xg)}</b><small>xG enfrentado (n=${a.faced})</small></span><span><b>${a.pontos==null?"—":fmt1(a.pontos)}</b><small>Pontos GR</small></span></div>
+      <div class="liveGrKpis"><span><b>${fmt2(a.xg)}</b><small>xG enfrentado (n=${a.faced})</small></span><span><b>${a.pontos==null?"—":fmt1(a.pontos)}</b><small>Pontos GR absolutos</small></span><span><b>${fmt1(a.rating)}</b><small>Rating GR ajustado</small></span><span><b>${a.confidencePct}%</b><small>confiança ${escHtml(a.confidenceLabel)} · ${Math.floor(a.minutes||0)} min</small></span></div>
       ${grZoneVisual(evs)}
     </div></article>`;
 }
 function renderGrGeneral(){
   const rows=["MinhaEquipa","Adversário"].map(team=>{
-    const evs=grShotEvents(team),a=grAggregate(evs);
+    const evs=grShotEvents(team),a=grAggregate(evs,team,ctx.game[grField(team)]||null);
     const current=ctx.game[grField(team)]||null;
     return `<tr><td><b>${escHtml(grTeamLabel(team))}</b><br><small>GR em campo: ${escHtml(grDisplay(team,current))}</small></td>`+
       `<td>${a.faced}</td><td>${a.saves}</td><td>${a.conceded}</td><td>${a.eff}</td>`+
-      `<td>${fmt2(a.xg)} (n=${a.faced})</td><td>${a.pontos==null?"—":fmt1(a.pontos)}</td></tr>`;
+      `<td>${fmt2(a.xg)} (n=${a.faced})</td><td>${a.pontos==null?"—":fmt1(a.pontos)}</td><td>${fmt1(a.rating)}</td><td>${a.deltaPer60==null?"—":fmt1(a.deltaPer60)}</td><td>${a.confidencePct}% ${escHtml(a.confidenceLabel)}</td></tr>`;
   }).join("");
   const zones=["MinhaEquipa","Adversário"].map(team=>{
     const evs=grShotEvents(team);
@@ -280,7 +292,7 @@ function renderGrGeneral(){
   $("grGeneral").innerHTML=
     `<div class="liveGrGrid">${["MinhaEquipa","Adversário"].map(team=>grVisualCard(team,undefined,true)).join("")}</div>`+
     '<p class="hint">Golo do atacante conta como golo sofrido da GR adversária seleccionada; remate defendido conta como defesa dessa GR. Remates fora/poste não entram na eficácia da GR.</p>'+
-    liveExact("Ver GR geral exacta",`<div class="tableWrap"><table><tr><th>Equipa / GR</th><th>Enfrentados</th><th>Defesas</th><th>Golos sofridos</th><th>Eficácia</th><th>xG enfrentado</th><th>Pontos GR</th></tr>${rows}</table></div>${zones}`);
+    liveExact("Ver GR geral exacta",`<div class="tableWrap"><table><tr><th>Equipa / GR</th><th>Enfrentados</th><th>Defesas</th><th>Golos sofridos</th><th>Eficácia</th><th>xG enfrentado</th><th>Pontos GR</th><th>Rating GR</th><th>Contrib./60</th><th>Confiança</th></tr>${rows}</table></div>${zones}`);
 }
 function grIndividual(){
   const blocks=[];
@@ -292,11 +304,11 @@ function grIndividual(){
       return;
     }
     values.forEach(value=>{
-      const evs=grShotEvents(team,value),a=grAggregate(evs);
+      const evs=grShotEvents(team,value),a=grAggregate(evs,team,value);
       const current=(ctx.game[field]||null)===value;
       blocks.push(`<div class="grIndividualBlock">${grVisualCard(team,value,current)}`+liveExact("Ver GR individual exacta — "+grDisplay(team,value),`<p style="margin:12px 0 4px"><b>${escHtml(grTeamLabel(team))} · ${escHtml(grDisplay(team,value))}</b>${current?" · GR em campo":""}</p>`+
-        `<div class="tableWrap"><table><tr><th>Enfrentados</th><th>Defesas</th><th>Golos sofridos</th><th>Eficácia</th><th>xG enfrentado</th><th>Pontos GR</th></tr>`+
-        `<tr><td>${a.faced}</td><td>${a.saves}</td><td>${a.conceded}</td><td>${a.eff}</td><td>${fmt2(a.xg)} (n=${a.faced})</td><td>${a.pontos==null?"—":fmt1(a.pontos)}</td></tr></table></div>`+
+        `<div class="tableWrap"><table><tr><th>Enfrentados</th><th>Defesas</th><th>Golos sofridos</th><th>Eficácia</th><th>xG enfrentado</th><th>Pontos GR</th><th>Rating GR</th><th>Contrib./60</th><th>Confiança</th></tr>`+
+        `<tr><td>${a.faced}</td><td>${a.saves}</td><td>${a.conceded}</td><td>${a.eff}</td><td>${fmt2(a.xg)} (n=${a.faced})</td><td>${a.pontos==null?"—":fmt1(a.pontos)}</td><td>${fmt1(a.rating)}</td><td>${a.deltaPer60==null?"—":fmt1(a.deltaPer60)}</td><td>${a.confidencePct}% ${escHtml(a.confidenceLabel)}</td></tr></table></div>`+
         grZoneTable(evs))+`</div>`);
     });
   });
@@ -356,18 +368,29 @@ function renderIndex(){
       if(pair.kind==="roubo"&&pair.counterpartRole==="sofreu")idx[ck].perdas++;
     }
   });
-  const sorted = Object.entries(idx).sort((a,b)=>b[1].pts-a[1].pts);
+  Object.entries(idx).forEach(([k,v])=>{
+    const team=k.startsWith("MinhaEquipa")?"MinhaEquipa":"Adversário";
+    const nome=k.slice(team.length+1), bare=nome.replace(/^\d+\s+/,"");
+    const pl=(ctx.game.rosters[team]||[]).find(x=>x[0]+" "+semAcentos(x[1])===nome);
+    const byCourt=(ctx.game.minutesByCourt&&ctx.game.minutesByCourt[team])||{};
+    let secs=0; for(const key of [pl&&pl[2],bare,nome].filter(Boolean))
+      if(byCourt[key]!=null){secs=Number(byCourt[key])||0;break;}
+    v.minutos=secs/60;
+    Object.assign(v,ratingBreakdown({delta:v.pts-100,minutes:v.minutos,events:v.eventos,games:1}));
+    v.ptsAbsolute=v.absolutePoints;
+  });
+  const sorted = Object.entries(idx).sort((a,b)=>b[1].rating-a[1].rating||b[1].confidence-a[1].confidence||b[1].ptsAbsolute-a[1].ptsAbsolute);
   if(!sorted.length){$("indexTable").innerHTML='<div class="liveEmptyVisual"><b>Sem índice ainda</b><span>Sem eventos de jogadora registados.</span></div>';return;}
   const maxDelta=Math.max(1,...sorted.map(([,v])=>Math.abs(v.pts-100)));
-  const exact="<table><tr><th>Jogadora</th><th>Pontos</th><th>Pontos/10 ev.</th><th>Perdas</th></tr>" +
+  const exact="<table><tr><th>Jogadora</th><th>Rating ajustado</th><th>Min.</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Confiança</th><th>Perdas</th></tr>" +
     sorted.map(([k,v])=>`<tr><td>${escHtml(k.replace("Adversário",oppLabel()).replace("MinhaEquipa",homeLabel()).replace("|"," · "))}</td>` +
-      `<td>${v.pts.toFixed(1).replace(".",",")}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1).replace(".",","):"—"}</td><td>${v.perdas}</td></tr>`).join("") +
+      `<td>${fmt1(v.rating)}</td><td>${Math.floor(v.minutos||0)}'</td><td>${v.ptsAbsolute.toFixed(1).replace(".",",")}</td><td>${v.deltaPer60==null?"—":fmt1(v.deltaPer60)}</td><td>${v.confidencePct}% ${escHtml(v.confidenceLabel)}</td><td>${v.perdas}</td></tr>`).join("") +
     "</table>";
   $("indexTable").innerHTML=`<div class="liveIndexList">${sorted.map(([k,v],i)=>{
       const team=k.startsWith("MinhaEquipa")?"home":"away";
       const name=k.replace("Adversário",oppLabel()).replace("MinhaEquipa",homeLabel()).replace("|"," · ");
       const delta=v.pts-100;
-      return `<div class="liveIndexRow ${team}"><span class="liveRank">${i+1}</span><div><b>${escHtml(name)}</b><small>${v.eventos} eventos · ${v.perdas} perdas · ${v.eventos?fmt1(delta/v.eventos*10):"—"} pontos/10 ev.</small><div class="liveMiniTrack ${team}"><i style="width:${liveBarPct(Math.abs(delta),maxDelta)}%"></i></div></div><strong>${fmt1(v.pts)}</strong></div>`;
+      return `<div class="liveIndexRow ${team}"><span class="liveRank">${i+1}</span><div><b>${escHtml(name)}</b><small>${Math.floor(v.minutos||0)} min · ${v.eventos} eventos · ${v.perdas} perdas · contrib./60 ${v.deltaPer60==null?"—":fmt1(v.deltaPer60)} · confiança ${v.confidencePct}%</small><div class="liveMiniTrack ${team}"><i style="width:${liveBarPct(Math.abs(delta),maxDelta)}%"></i></div></div><strong>${fmt1(v.rating)}</strong></div>`;
     }).join("")}</div>`+liveExact("Ver índice exacto",exact);
 }
 ctx.indSel= null;
@@ -428,21 +451,22 @@ function playerStats(){
       for(const k of keys){if(ctx.game.minutesByCipa&&ctx.game.minutesByCipa[k]!=null){secs=Number(ctx.game.minutesByCipa[k])||0;break;}}
     }
     v.minutos=secs/60;
-    v.rating=Math.max(4,Math.min(10,6.5+(v.pts-100)/18));
+    Object.assign(v,ratingBreakdown({delta:v.pts-100,minutes:v.minutos,events:v.eventos,games:1}));
+    v.ptsAbsolute=v.absolutePoints;
   });
   return m;
 }
 function renderIndividual(){
   const m = playerStats();
-  const rows = Object.entries(m).sort((a,b)=>b[1].pts-a[1].pts);
+  const rows = Object.entries(m).sort((a,b)=>b[1].rating-a[1].rating||b[1].confidence-a[1].confidence||b[1].ptsAbsolute-a[1].ptsAbsolute);
   if(!rows.length){ $("individual").innerHTML='<div class="liveEmptyVisual"><b>Sem jogadoras ainda</b><span>Sem eventos ainda.</span></div>';
     $("individualDetail").innerHTML=""; return; }
-  const exactTable="<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Min.</th><th>Rating</th><th>Pontos</th><th>/10 ev.</th></tr>" +
+  const exactTable="<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Min.</th><th>Rating ajustado</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Confiança</th></tr>" +
     rows.map(([k,v])=>`<tr data-ind="${escHtml(k)}" style="cursor:pointer${ctx.indSel===k?";font-weight:700":""}">`+
       `<td>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</td><td>${v.golos}</td><td>${v.remates}</td>`+
       `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2).replace(".",",")} (n=${v.remates})</td>`+
       `<td>${v.perdas}</td><td>${v.blocosFeitos}/${v.blocosSofridos}</td><td>${v.roubosFeitos}/${v.roubosSofridos}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.exclN}</td><td>${Math.floor(v.minutos||0)}'</td><td>${fmt1(v.rating||6.5)}</td>`+
-      `<td>${v.pts.toFixed(1).replace(".",",")}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1).replace(".",","):"—"}</td></tr>`).join("") +
+      `<td>${v.ptsAbsolute.toFixed(1).replace(".",",")}</td><td>${v.deltaPer60==null?"—":fmt1(v.deltaPer60)}</td><td>${v.confidencePct}% ${escHtml(v.confidenceLabel)}</td></tr>`).join("") +
     "</table>";
   const cards=rows.map(([k,v],i)=>{
     const tone=v.equipa==="MinhaEquipa"?"home":"away";
@@ -453,10 +477,12 @@ function renderIndividual(){
       <b>${escHtml(v.nome)}</b><small>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${Math.floor(v.minutos||0)}' em campo</small>
       <span class="livePlayerStatKpis"><span><strong>${v.golos}</strong><small>golos</small></span><span><strong>${v.remates}</strong><small>remates</small></span><span><strong>${v.remates?eff+"%":"—"}</strong><small>eficácia</small></span><span><strong>${fmt2(v.xg)}</strong><small>xG (n=${v.remates})</small></span></span>
       <span class="liveMiniTrack ${tone}"><i style="width:${eff}%"></i></span>
-      <span class="livePlayerStatMeta">${v.perdas} perdas · blocos ${v.blocosFeitos} feitos/${v.blocosSofridos} sofridos · roubos ${v.roubosFeitos} feitos/${v.roubosSofridos} sofridos · ${v.faltas} faltas sofridas · ${v.sete} 7m ganhos · ${v.exclN} exclusões · ${fmt1(v.pts)} pontos</span>
+      <span class="livePlayerStatMeta">${v.perdas} perdas · blocos ${v.blocosFeitos} feitos/${v.blocosSofridos} sofridos · roubos ${v.roubosFeitos} feitos/${v.roubosSofridos} sofridos · ${v.faltas} faltas sofridas · ${v.sete} 7m ganhos · ${v.exclN} exclusões · ${fmt1(v.ptsAbsolute)} pontos absolutos · contrib./60 ${v.deltaPer60==null?"—":fmt1(v.deltaPer60)} · confiança ${v.confidencePct}%</span>
     </button>`;
   }).join("");
-  $("individual").innerHTML=`<div class="livePlayerStatGrid">${cards}</div>`+liveExact("Ver estatística individual exacta",exactTable);
+  $("individual").innerHTML=`<div class="livePlayerStatGrid">${cards}</div>`+
+    liveExact("Como é calculado o rating",`<p class="hint">${escHtml(RATING_FORMULA_PT)}</p>`)+
+    liveExact("Ver estatística individual exacta",exactTable);
   document.querySelectorAll("[data-ind]").forEach(r => r.onclick = () => {
     ctx.indSel = ctx.indSel===r.dataset.ind ? null : r.dataset.ind; renderIndividual(); });
   if(ctx.indSel && m[ctx.indSel]){
@@ -471,11 +497,11 @@ function renderIndividual(){
     };
     const exactDetail=`<p style="margin:12px 0 2px"><b>Ficha: ${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</b> — `+
       `${v.golos} golos em ${v.remates} remates, xG total ${v.xg.toFixed(2).replace(".",",")} (n=${v.remates} remates), ${v.perdas} perdas, `+
-      `${v.blocosFeitos} blocos feitos, ${v.blocosSofridos} sofridos, ${v.roubosFeitos} roubos feitos, ${v.roubosSofridos} sofridos, ${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${Math.floor(v.minutos||0)} minutos, rating ${fmt1(v.rating||6.5)}, ${v.pts.toFixed(1).replace(".",",")} pontos.</p>`+
+      `${v.blocosFeitos} blocos feitos, ${v.blocosSofridos} sofridos, ${v.roubosFeitos} roubos feitos, ${v.roubosSofridos} sofridos, ${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${Math.floor(v.minutos||0)} minutos, rating ajustado ${fmt1(v.rating||6.5)}, ${v.ptsAbsolute.toFixed(1).replace(".",",")} pontos absolutos, contribuição/60 ${v.deltaPer60==null?"sem minutos":fmt1(v.deltaPer60)}, confiança ${v.confidencePct}% (${v.confidenceLabel}).</p>`+
       tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
     $("individualDetail").innerHTML=
       `<article class="livePlayerDetail ${v.equipa==="MinhaEquipa"?"home":"away"}">
-        <div class="livePlayerDetailHead"><div><small>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())}</small><h3>${escHtml(v.nome)}</h3><p>${Math.floor(v.minutos||0)} minutos · ${fmt1(v.pts)} pontos · ${v.eventos?fmt1((v.pts-100)/v.eventos*10):"—"} pontos/10 ev.</p></div>
+        <div class="livePlayerDetailHead"><div><small>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())}</small><h3>${escHtml(v.nome)}</h3><p>${Math.floor(v.minutos||0)} minutos · ${fmt1(v.ptsAbsolute)} pontos absolutos · contribuição/60 ${v.deltaPer60==null?"—":fmt1(v.deltaPer60)} · confiança ${v.confidencePct}% (${escHtml(v.confidenceLabel)}${v.exposureEstimated?", exposição estimada":""})</p></div>
         <div class="liveRatingRing" style="--live-rating:${Math.round((v.rating||6.5)*10)}"><div><b>${fmt1(v.rating||6.5)}</b><span>rating</span></div></div></div>
         <div class="liveKpiGrid">
           ${liveKpi(v.golos+"/"+v.remates,"Golos / remates",(v.remates?Math.round(100*v.golos/v.remates)+"%":"—")+" de eficácia","green")}

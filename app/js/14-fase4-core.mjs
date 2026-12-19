@@ -1,7 +1,8 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, pairInfo, pairPoints } from "./01-utils-xg.mjs?v=v8.36.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints } from "./01-utils-xg.mjs?v=v8.37.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.37.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -52,128 +53,229 @@ export const gamesKey = games => (games || []).map(g => g.id + ":" + hashGame(g)
 export function aggregateGames(games) {
   games = (games || []).filter(g => !g.teste);
   const teams = {}, players = {}, goalkeepers = {};
-  const blankTeam = name => ({ name, games: 0, wins: 0, draws: 0, losses: 0, goals: 0, conceded: 0,
-    shots: 0, xg: 0, perdas: 0, roubos: 0, blocosFeitos: 0, blocosSofridos: 0,
-    roubosFeitos: 0, roubosSofridos: 0, faltas: 0, seteWon: 0, seteShots: 0, seteGoals: 0,
-    excl: 0, paceSimples: 0, paceCompleto: 0 });
+  const blankDim = () => ({ events:0, shots:0, goals:0, saves:0, conceded:0, xg:0, xgN:0, perdas:0, faltas:0, sete:0, excl:0 });
+  const addDim = (obj,key,e,extra={}) => {
+    const r=obj[key||"Não registado"]=obj[key||"Não registado"]||blankDim(); r.events++;
+    if(SHOT_RESULTS.includes(e.resultado)){ r.shots++; const x=xgOf(e); if(x!=null){r.xg+=x;r.xgN++;}
+      if(e.resultado==="Golo")r.goals++; if(e.resultado==="Defesa")r.saves++; }
+    if(extra.perda)r.perdas++; if(e.resultado==="Falta Sofrida")r.faltas++;
+    if(e.resultado==="7m")r.sete++;
+    if(["Exclusão 2'","Desqualificação"].includes(e.resultado))r.excl++;
+    return r;
+  };
+  const dims = () => ({ zones:{}, types:{}, situations:{}, systems:{}, parts:{} });
+  const addDims=(d,e,systemKey,extra={})=>{
+    addDim(d.zones,zoneOfEvent(e)||"Tipo/zona não registado",e,extra);
+    addDim(d.types,!e.tipo?"Tipo não registado":e.tipo.startsWith("CA")?"CA":e.tipo,e,extra);
+    addDim(d.situations,e.situacao||"Situação desconhecida",e,extra);
+    addDim(d.systems,systemKey||"Sistema não registado",e,extra);
+    addDim(d.parts,String(e.parte||(Number(e.t)>=1800?2:1)),e,extra);
+  };
+  const blankTeam = name => ({ name, games:0, wins:0, draws:0, losses:0, goals:0, conceded:0,
+    events:0, shots:0, shotsAgainst:0, saves:0, xg:0, xgAgainst:0, xgShots:0, xgShotsAgainst:0,
+    perdas:0, perdaBola:0, falhaTecnica:0, roubos:0, perdasSemRemate:0,
+    blocosFeitos:0, blocosSofridos:0, roubosFeitos:0, roubosSofridos:0,
+    faltas:0, faltasCometidas:0, seteWon:0, seteConceded:0, seteShots:0, seteGoals:0,
+    seteShotsAgainst:0, seteGoalsAgainst:0, excl:0, exclusoes:0, desqualificacoes:0, timeouts:0,
+    paceSimples:0, paceCompleto:0, playerMinutesSec:0,
+    coverage:{events:0,withPlayer:0,withSituation:0,withTime:0,shots:0,shotsWithXg:0},
+    attack:dims(), defence:dims(),
+    possessions:{posses:0,golos:0,xg:0,remates:0,rematesComXg:0,perdas:0,terminais:0,semTempo:0,
+      possesComTempo:0,duracao:0,desfechos:{}} });
+  const blankPlayer = (key,cipa,name,team,numero) => ({ key, cipa:cipa||"", name:name||"", team, numero:numero??null,
+    games:[], events:0, goals:0, shots:0, savesAgainst:0, foraPoste:0, xg:0, xgShots:0,
+    perdas:0, perdaBola:0, falhaTecnica:0, faltas:0, sete:0, seteShots:0, seteGoals:0,
+    excl:0, exclusoes:0, desqualificacoes:0, blocosFeitos:0, blocosSofridos:0,
+    roubosFeitos:0, roubosSofridos:0, pts:100, ptsDelta:0, minutesSec:0, ...dims() });
+  const ensurePlayer=(key,cipa,name,team,numero,gameId)=>{
+    const p=players[key]=players[key]||blankPlayer(key,cipa,name,team,numero);
+    if(gameId&&!p.games.includes(gameId))p.games.push(gameId);
+    if(name)p.name=name; if(team)p.team=team; if(numero!=null)p.numero=numero; if(cipa)p.cipa=String(cipa);
+    return p;
+  };
   for (const g of games) {
     const sides = [["MinhaEquipa", g.teamName], ["Adversário", g.oppName]];
-    const score = { MinhaEquipa: 0, "Adversário": 0 };
+    const score = { MinhaEquipa:0, "Adversário":0 };
     for (const e of g.events || []) if (!e.anulado && e.resultado === "Golo") score[e.equipa]++;
-    for (const [side, name] of sides) {
-      const t = teams[name] = teams[name] || blankTeam(name); t.games++;
-      const other = side === "MinhaEquipa" ? "Adversário" : "MinhaEquipa";
-      if (score[side] > score[other]) t.wins++; else if (score[side] < score[other]) t.losses++; else t.draws++;
-      t.goals += score[side]; t.conceded += score[other];
+    for (const [side,name] of sides) {
+      const t=teams[name]=teams[name]||blankTeam(name); t.games++;
+      const other=side==="MinhaEquipa"?"Adversário":"MinhaEquipa";
+      if(score[side]>score[other])t.wins++; else if(score[side]<score[other])t.losses++; else t.draws++;
+      t.goals+=score[side]; t.conceded+=score[other];
+      try{
+        const st=HandballPossessions.stats(g)[side], po=t.possessions;
+        ["posses","golos","xg","remates","rematesComXg","perdas"].forEach(k=>po[k]+=st[k]||0);
+        po.terminais+=st.possesTerminais||0; po.semTempo+=st.possesSemTempo||0;
+        po.possesComTempo+=st.possesComTempo||0; po.duracao+=st.duracao||0;
+        Object.entries(st.desfechos||{}).forEach(([k,v])=>po.desfechos[k]=(po.desfechos[k]||0)+v);
+      }catch(e){/* posses derivadas nunca bloqueiam o agregado */}
     }
-    const exclByPlayer = {};
+    const exclByPlayer={};
     for (const e of g.events || []) {
-      if (e.anulado) continue;
-      const teamName = e.equipa === "MinhaEquipa" ? g.teamName : g.oppName;
-      const t = teams[teamName]; if (!t) continue;
-      if (SHOT_RESULTS.includes(e.resultado)) { t.shots++; t.xg += xgOf(e) || 0;
-        if (e.tipo === "7m") { t.seteShots++; if (e.resultado === "Golo") t.seteGoals++; } }
-      if (["Perda Bola", "Falha Técnica"].includes(e.resultado)) t.perdas++;
-      const pair = pairInfo(e);
-      if (pair) {
-        const makerTeam = teams[pair.makerTeam === "MinhaEquipa" ? g.teamName : g.oppName];
-        const victimTeam = teams[pair.victimTeam === "MinhaEquipa" ? g.teamName : g.oppName];
-        if (pair.kind === "bloco") { if(makerTeam)makerTeam.blocosFeitos++; if(victimTeam)victimTeam.blocosSofridos++; }
-        else { if(makerTeam)makerTeam.roubosFeitos++; if(victimTeam){victimTeam.roubosSofridos++; victimTeam.roubos++;} }
-        if (victimTeam) victimTeam.paceSimples++;
+      if(e.anulado)continue;
+      const teamName=e.equipa==="MinhaEquipa"?g.teamName:g.oppName;
+      const oppName=e.equipa==="MinhaEquipa"?g.oppName:g.teamName;
+      const t=teams[teamName], ot=teams[oppName]; if(!t)continue;
+      const pair=pairInfo(e);
+      const isLoss=PERDAS.includes(e.resultado)||(pair&&pair.kind==="roubo"&&pair.victim.equipa===e.equipa);
+      t.events++; t.coverage.events++;
+      if(e.jogadora||e.numero!=null||e.cipa)t.coverage.withPlayer++;
+      if(e.situacao)t.coverage.withSituation++;
+      if(e.t!=null&&isFinite(Number(e.t)))t.coverage.withTime++;
+      if(SHOT_RESULTS.includes(e.resultado)){
+        const x=xgOf(e); t.shots++; t.coverage.shots++; if(x!=null){t.xg+=x;t.xgShots++;t.coverage.shotsWithXg++;}
+        if(ot){ot.shotsAgainst++; if(x!=null){ot.xgAgainst+=x;ot.xgShotsAgainst++;}
+          if(e.resultado==="Defesa")ot.saves++;}
+        if(e.tipo==="7m"){t.seteShots++; if(e.resultado==="Golo")t.seteGoals++;
+          if(ot){ot.seteShotsAgainst++; if(e.resultado==="Golo")ot.seteGoalsAgainst++;}}
       }
-      if (e.resultado === "Falta Sofrida") t.faltas++;
-      if (e.resultado === "7m") t.seteWon++;
-      if (["Exclusão 2'", "Desqualificação"].includes(e.resultado)) t.excl++;
-      if (!pair && (SHOT_RESULTS.includes(e.resultado) || PERDAS.includes(e.resultado))) t.paceSimples++;
-      if (!["Time-out", "Exclusão 2'", "Desqualificação"].includes(e.resultado)) t.paceCompleto++;
-      if (e.jogadora) {
-        const key = e.cipa || (teamName + "|" + e.numero + "|" + e.jogadora);
-        const p = players[key] = players[key] || { key, cipa: e.cipa || "", name: e.jogadora, team: teamName,
-          numero: e.numero, games: [], events: 0, goals: 0, shots: 0, xg: 0, perdas: 0, faltas: 0, sete: 0, excl: 0, blocosFeitos: 0, blocosSofridos: 0, roubosFeitos: 0, roubosSofridos: 0, pts: 100, ptsDelta: 0, minutesSec: 0 };
-        if (!p.games.includes(g.id)) p.games.push(g.id);
-        p.team = teamName; p.numero = e.numero; p.name = e.jogadora;
-        const exclKey = g.id + "|" + key; exclByPlayer[exclKey] = exclByPlayer[exclKey] || 0;
-        p.ptsDelta += pointsOf(e, exclByPlayer[exclKey]);
-        if (e.resultado === "Exclusão 2'") { exclByPlayer[exclKey]++; p.excl++; }
-        if (e.resultado === "Desqualificação") p.excl++;
-        if (e.resultado !== "Time-out") p.events++;
-        if (SHOT_RESULTS.includes(e.resultado)) { p.shots++; p.xg += xgOf(e) || 0; if (e.resultado === "Golo") p.goals++; }
-        if (PERDAS.includes(e.resultado)) p.perdas++;
-        if (e.resultado === "Falta Sofrida") p.faltas++;
-        if (e.resultado === "7m") p.sete++;
-        if (pair) {
-          if (pair.kind === "bloco") p[pair.primaryRole === "fez" ? "blocosFeitos" : "blocosSofridos"]++;
-          else p[pair.primaryRole === "fez" ? "roubosFeitos" : "roubosSofridos"]++;
+      if(e.resultado==="Perda Bola"){t.perdas++;t.perdaBola++;}
+      if(e.resultado==="Falha Técnica"){t.perdas++;t.falhaTecnica++;}
+      if(pair){
+        const makerTeam=teams[pair.makerTeam==="MinhaEquipa"?g.teamName:g.oppName];
+        const victimTeam=teams[pair.victimTeam==="MinhaEquipa"?g.teamName:g.oppName];
+        if(pair.kind==="bloco"){if(makerTeam)makerTeam.blocosFeitos++;if(victimTeam)victimTeam.blocosSofridos++;}
+        else{if(makerTeam)makerTeam.roubosFeitos++;if(victimTeam){victimTeam.roubosSofridos++;victimTeam.roubos++;}}
+        if(victimTeam)victimTeam.paceSimples++;
+      }
+      if(e.resultado==="Falta Sofrida"){t.faltas++; if(ot)ot.faltasCometidas++;}
+      if(e.resultado==="7m"){t.seteWon++; if(ot)ot.seteConceded++;}
+      if(e.resultado==="Exclusão 2'"){t.excl++;t.exclusoes++;}
+      if(e.resultado==="Desqualificação"){t.excl++;t.desqualificacoes++;}
+      if(e.resultado==="Time-out")t.timeouts++;
+      if(!pair&&(SHOT_RESULTS.includes(e.resultado)||PERDAS.includes(e.resultado)))t.paceSimples++;
+      if(!["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado))t.paceCompleto++;
+      addDims(t.attack,e,e.sistemaDefensivo,{perda:isLoss});
+      if(ot)addDims(ot.defence,e,e.sistemaDefensivo,{perda:false});
+      if(e.jogadora){
+        const key=e.cipa||(teamName+"|"+e.numero+"|"+e.jogadora);
+        const p=ensurePlayer(key,e.cipa,e.jogadora,teamName,e.numero,g.id);
+        const exclKey=g.id+"|"+key; exclByPlayer[exclKey]=exclByPlayer[exclKey]||0;
+        p.ptsDelta+=pointsOf(e,exclByPlayer[exclKey]);
+        if(e.resultado==="Exclusão 2'"){exclByPlayer[exclKey]++;p.excl++;p.exclusoes++;}
+        if(e.resultado==="Desqualificação"){p.excl++;p.desqualificacoes++;}
+        if(e.resultado!=="Time-out")p.events++;
+        if(SHOT_RESULTS.includes(e.resultado)){p.shots++;const x=xgOf(e);if(x!=null){p.xg+=x;p.xgShots++;}
+          if(e.resultado==="Golo")p.goals++; if(e.resultado==="Defesa")p.savesAgainst++;
+          if(e.resultado==="Fora / Poste")p.foraPoste++;
+          if(e.tipo==="7m"){p.seteShots++;if(e.resultado==="Golo")p.seteGoals++;}}
+        if(PERDAS.includes(e.resultado))p.perdas++;
+        if(e.resultado==="Perda Bola")p.perdaBola++;
+        if(e.resultado==="Falha Técnica")p.falhaTecnica++;
+        if(e.resultado==="Falta Sofrida")p.faltas++;
+        if(e.resultado==="7m")p.sete++;
+        if(pair){
+          if(pair.kind==="bloco")p[pair.primaryRole==="fez"?"blocosFeitos":"blocosSofridos"]++;
+          else p[pair.primaryRole==="fez"?"roubosFeitos":"roubosSofridos"]++;
         }
+        addDims(p,e,e.sistemaDefensivo,{perda:isLoss});
       }
-      // Contraparte identificada conta individual sem duplicar o evento:
-      // estatistica fez/sofreu, pontos espelhados e envolvimento no indice.
-      if (pair && pair.counterpart.identified) {
-        const c = pair.counterpart;
-        const cTeamName = c.equipa === "MinhaEquipa" ? g.teamName : g.oppName;
-        const cKey = c.cipa || (cTeamName + "|" + c.numero + "|" + c.jogadora);
-        const cp = players[cKey] = players[cKey] || { key: cKey, cipa: c.cipa || "", name: c.jogadora, team: cTeamName,
-          numero: c.numero, games: [], events: 0, goals: 0, shots: 0, xg: 0, perdas: 0, faltas: 0, sete: 0, excl: 0,
-          blocosFeitos: 0, blocosSofridos: 0, roubosFeitos: 0, roubosSofridos: 0, pts: 100, ptsDelta: 0, minutesSec: 0 };
-        if (!cp.games.includes(g.id)) cp.games.push(g.id);
-        cp.team = cTeamName; cp.numero = c.numero; cp.name = c.jogadora;
-        cp.events++;
-        cp.ptsDelta += pairPoints(pair.kind, pair.counterpartRole);
-        if (pair.kind === "bloco") cp[pair.counterpartRole === "fez" ? "blocosFeitos" : "blocosSofridos"]++;
-        else {
-          cp[pair.counterpartRole === "fez" ? "roubosFeitos" : "roubosSofridos"]++;
-          if (pair.counterpartRole === "sofreu") cp.perdas++;
-        }
+      if(pair&&pair.counterpart.identified){
+        const c=pair.counterpart, cTeamName=c.equipa==="MinhaEquipa"?g.teamName:g.oppName;
+        const cKey=c.cipa||(cTeamName+"|"+c.numero+"|"+c.jogadora);
+        const cp=ensurePlayer(cKey,c.cipa,c.jogadora,cTeamName,c.numero,g.id);
+        cp.events++; cp.ptsDelta+=pairPoints(pair.kind,pair.counterpartRole);
+        if(pair.kind==="bloco")cp[pair.counterpartRole==="fez"?"blocosFeitos":"blocosSofridos"]++;
+        else{cp[pair.counterpartRole==="fez"?"roubosFeitos":"roubosSofridos"]++;
+          if(pair.counterpartRole==="sofreu"){cp.perdas++;}}
+        addDims(cp,e,e.sistemaDefensivo,{perda:pair.kind==="roubo"&&pair.counterpartRole==="sofreu"});
       }
-      if (["Golo", "Defesa"].includes(e.resultado)) {
-        const grName = e.equipa === "MinhaEquipa" ? e.grAdv : e.gr;
-        const grTeam = e.equipa === "MinhaEquipa" ? g.oppName : g.teamName;
-        if (grName) {
-          const key = grTeam + "|" + grName;
-          const gr = goalkeepers[key] = goalkeepers[key] || { name: grName, team: grTeam, faced: 0, saves: 0, conceded: 0, xgFaced: 0 };
-          gr.faced++; gr.xgFaced += xgOf(e) || 0;
-          if (e.resultado === "Defesa") gr.saves++; else gr.conceded++;
+      if(["Golo","Defesa"].includes(e.resultado)){
+        const grName=e.equipa==="MinhaEquipa"?e.grAdv:e.gr;
+        const grTeam=e.equipa==="MinhaEquipa"?g.oppName:g.teamName;
+        if(grName){
+          const key=grTeam+"|"+grName;
+          const gr=goalkeepers[key]=goalkeepers[key]||{key,name:grName,team:grTeam,games:[],faced:0,saves:0,
+            conceded:0,xgFaced:0,xgShots:0,minutesSec:0,...dims()};
+          if(!gr.games.includes(g.id))gr.games.push(g.id);
+          gr.faced++; const x=xgOf(e); if(x!=null){gr.xgFaced+=x;gr.xgShots++;}
+          if(e.resultado==="Defesa")gr.saves++;else gr.conceded++;
+          addDims(gr,e,e.sistemaDefensivo,{});
         }
       }
     }
-    if (g.minutesByCourt && typeof g.minutesByCourt === "object") {
-      for (const [side, teamName] of sides) {
-        for (const [key, sec] of Object.entries(g.minutesByCourt[side] || {})) {
-          const rosterPlayer = (g.rosters && g.rosters[side] || []).find(pl => String(pl[2] || pl[1]) === String(key));
-          const p = Object.values(players).find(x =>
-            (rosterPlayer && rosterPlayer[2] && x.cipa === String(rosterPlayer[2])) ||
-            (x.team === teamName && (x.cipa === key || x.name === key ||
-              (rosterPlayer && x.numero === rosterPlayer[0] && x.name === rosterPlayer[1]))));
-          if (p && Number(sec) > 0) p.minutesSec += Number(sec);
-        }
-      }
-    } else {
-      for (const [key, sec] of Object.entries(g.minutesByCipa || {})) {
-        const p = players[key] || Object.values(players).find(x => x.cipa === key || x.name === key);
-        if (p && Number(sec) > 0) p.minutesSec += Number(sec);
+    // Minutos: criar tambem quem so esteve em campo (sem evento), nas
+    // duas equipas. minutesByCourt manda; legado so como fallback.
+    const addMinutes=(side,teamName,key,sec)=>{
+      sec=Math.max(0,Number(sec)||0); if(!sec)return;
+      const roster=(g.rosters&&g.rosters[side])||[];
+      const rp=roster.find(pl=>String(pl[2]||pl[1])===String(key)||String(pl[1])===String(key)||
+        String(pl[0]+" "+pl[1])===String(key));
+      let p=Object.values(players).find(x=>
+        (rp&&rp[2]&&x.cipa===String(rp[2]))||
+        (x.team===teamName&&(x.cipa===String(key)||x.name===key||
+          (rp&&x.numero===rp[0]&&x.name===rp[1]))));
+      if(!p&&rp)p=ensurePlayer(rp[2]||(teamName+"|"+rp[0]+"|"+rp[1]),rp[2],rp[1],teamName,rp[0],g.id);
+      if(!p)return;
+      if(!p.games.includes(g.id))p.games.push(g.id);
+      p.minutesSec+=sec;
+      const t=teams[teamName]; if(t)t.playerMinutesSec+=sec;
+    };
+    if(g.minutesByCourt&&typeof g.minutesByCourt==="object"&&
+       sides.some(([side])=>Object.keys(g.minutesByCourt[side]||{}).length)){
+      for(const [side,teamName] of sides)
+        for(const [key,sec] of Object.entries(g.minutesByCourt[side]||{}))addMinutes(side,teamName,key,sec);
+    }else{
+      for(const [key,sec] of Object.entries(g.minutesByCipa||{})){
+        const side=(g.rosters&&g.rosters["Adversário"]||[]).some(pl=>String(pl[2]||pl[1])===String(key))
+          ?"Adversário":"MinhaEquipa";
+        addMinutes(side,side==="MinhaEquipa"?g.teamName:g.oppName,key,sec);
       }
     }
   }
-  // Etapa 2: rating normalizado. pts passa a ser pontos POR JOGO
-  // (100 + delta/jogos); volume fica em ptsDelta, nunca disfarcado.
-  for (const p of Object.values(players)) {
-    p.gamesCount = p.games.length;
-    p.ptsPerGame = 100 + (p.gamesCount ? p.ptsDelta / p.gamesCount : 0);
-    p.pts = p.ptsPerGame;
-    p.rating = ratingOfPoints(p.ptsPerGame);
-    p.minutes = p.minutesSec / 60;
-    p.ratingPer10 = p.minutes >= 5 ? ratingOfPoints(100 + p.ptsDelta * 10 / p.minutes) : null;
-    p.xgPerShot = p.shots ? p.xg / p.shots : null;
+  for(const p of Object.values(players)){
+    p.gamesCount=p.games.length;
+    p.minutes=p.minutesSec/60;
+    const rb=ratingBreakdown({delta:p.ptsDelta,minutes:p.minutes,events:p.events,games:p.gamesCount});
+    Object.assign(p,rb);
+    p.pts=p.pointsPerGame; p.ptsPerGame=p.pointsPerGame; // compatibilidade
+    p.ptsAbsolute=rb.absolutePoints;
+    p.ratingPer10=p.minutes>=5?p.rating:null;
+    p.xgPerShot=p.shots?p.xg/p.shots:null;
+    p.efficacy=p.shots?p.goals/p.shots:null;
+    const per60=v=>p.minutes?v*60/p.minutes:null;
+    p.goalsPer60=per60(p.goals); p.shotsPer60=per60(p.shots); p.xgPer60=per60(p.xg);
+    p.perdasPer60=per60(p.perdas); p.eventsPer60=per60(p.events);
+    p.blocosFeitosPer60=per60(p.blocosFeitos); p.roubosFeitosPer60=per60(p.roubosFeitos);
   }
-  for (const t of Object.values(teams)) t.xgPerShot = t.shots ? t.xg / t.shots : null;
+  for(const gr of Object.values(goalkeepers)){
+    const match=Object.values(players).find(p=>p.team===gr.team&&
+      (gr.name===p.name||gr.name===p.numero+" "+p.name));
+    if(match){gr.minutesSec=match.minutesSec;gr.cipa=match.cipa;gr.numero=match.numero;}
+    gr.gamesCount=gr.games.length; gr.minutes=gr.minutesSec/60;
+    const rb=goalkeeperRatingBreakdown({xgFaced:gr.xgFaced,conceded:gr.conceded,
+      faced:gr.faced,minutes:gr.minutes,games:gr.gamesCount});
+    Object.assign(gr,rb);
+    gr.efficacy=gr.faced?gr.saves/gr.faced:null;
+    gr.savesPer60=gr.minutes?gr.saves*60/gr.minutes:null;
+    gr.facedPer60=gr.minutes?gr.faced*60/gr.minutes:null;
+  }
+  for(const t of Object.values(teams)){
+    t.perdasSemRemate=t.perdas+t.roubos;
+    t.xgPerShot=t.shots?t.xg/t.shots:null;
+    t.xgAgainstPerShot=t.shotsAgainst?t.xgAgainst/t.shotsAgainst:null;
+    t.efficacy=t.shots?t.goals/t.shots:null;
+    t.efficacyAgainst=t.shotsAgainst?t.conceded/t.shotsAgainst:null;
+    t.gkEfficacy=(t.saves+t.conceded)?t.saves/(t.saves+t.conceded):null;
+    const po=t.possessions;
+    po.golosPorPosse=po.posses?po.golos/po.posses:null;
+    po.xgPorPosse=po.posses?po.xg/po.posses:null;
+    po.rematesPorPosse=po.posses?po.remates/po.posses:null;
+    po.perdasPorPosse=po.posses?po.perdas/po.posses:null;
+    po.duracaoMedia=po.possesComTempo?po.duracao/po.possesComTempo:null;
+    t.perGame={}; ["goals","conceded","shots","shotsAgainst","xg","xgAgainst","perdasSemRemate",
+      "blocosFeitos","blocosSofridos","roubosFeitos","roubosSofridos","faltas","faltasCometidas",
+      "seteWon","seteConceded","excl","paceSimples","paceCompleto"].forEach(k=>{
+        t.perGame[k]=t.games?t[k]/t.games:null;});
+    t.perGame.posses=t.games?po.posses/t.games:null;
+  }
   return { teams, players, goalkeepers };
 }
 
 // Cache derivada: memoria + storage local opcional. Nunca entra no store
 // nem sincroniza para a Drive; apagar a cache nao perde dados nenhuns.
 export function createAggregateCache(storage, maxEntries) {
-  const KEY = "muse_andebol_agg_cache_v3"; // v2: rating normalizado etapa 2
+  const KEY = "muse_andebol_agg_cache_v4"; // v4: rating por minutos/confiança + colectivo completo
   let mem = {};
   try { if (storage) mem = JSON.parse(storage.getItem(KEY) || "{}") || {}; } catch (e) { mem = {}; }
   const persist = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* cache cheia: segue em memoria */ } };

@@ -1,7 +1,7 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.36.0";
-import { semAcentos, xgOf, PAIR_RESULTS , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.36.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.0";
+import { semAcentos, xgOf, PAIR_RESULTS , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);

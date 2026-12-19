@@ -1293,7 +1293,7 @@
   #liveViewNav button{font-size:14px}
 }
 
-/* v8.36.0 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.37.0 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1556,7 +1556,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.36.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.37.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}

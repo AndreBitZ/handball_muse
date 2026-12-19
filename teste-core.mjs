@@ -1,18 +1,18 @@
 // Testes directos dos ES modules (fase 2 completa), sem JSDOM.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.36.0";
-import { APP_VERSION, pairInfo, pairPoints, pairLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs?v=v8.36.0";
-import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.36.0";
-import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.36.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.36.0";
-import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.36.0";
-import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.36.0";
-import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.36.0";
-import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.36.0";
-import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.36.0";
+import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.37.0";
+import { APP_VERSION, pairInfo, pairPoints, pairLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT } from "./app/js/01-utils-xg.mjs?v=v8.37.0";
+import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.37.0";
+import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.37.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.37.0";
+import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.37.0";
+import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.37.0";
+import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.37.0";
+import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.37.0";
+import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.37.0";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.36.0",APP_VERSION==="v8.36.0");
+check("APP_VERSION v8.37.0",APP_VERSION==="v8.37.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -46,11 +46,11 @@ let threw=false; try{callModule("naoExiste");}catch(e){threw=true;}
 check("callModule falha claro sem modulo",threw);
 // Lazy real: relatorios/treino nao estao importados estaticamente em main.mjs,
 // carregam por ensureLazy e registam-se em ctx.
-const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.36.0",import.meta.url),"utf8");
+const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.37.0",import.meta.url),"utf8");
 check("main sem import estatico lazy",
   !mainSrc.includes('05-relatorios-fap.mjs?v=')&&
   !mainSrc.includes('11-etapa3-treino.mjs?v=')&&
-  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.36.0"'));
+  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.37.0"'));
 check("lazy declarados",LAZY_MODULES.join(",")==="relatorios,leitura,treino");
 check("lazy por carregar antes de abrir",!ctx.lazyLoaded.relatorios&&typeof ctx.fapData!=="function");
 await ensureLazy(["relatorios","treino"]);
@@ -188,7 +188,7 @@ const c1=cache.get([g4]),c2=cache.get([jogoF4()]);
 check("fase4 cache miss depois hit",!c1.cached&&c2.cached&&c1.agg.teams["Equipa A"].goals===1);
 const g4b=jogoF4(); g4b.events[0].resultado="Defesa";
 check("fase4 cache invalida por hash",!cache.get([g4b]).cached);
-check("fase4 cache persistida fora do store",Object.keys(memStore.d).join()==="muse_andebol_agg_cache_v3");
+check("fase4 cache persistida fora do store",Object.keys(memStore.d).join()==="muse_andebol_agg_cache_v4");
 check("fase4 agregado serializavel",Array.isArray(c1.agg.players["Equipa A|11|Jogadora Um"].games));
 for(const dim of F4.TEMPORAL_DIMENSIONS){
   const maps=F4.temporalMaps(g4,dim);
@@ -223,7 +223,7 @@ const pls=F4.playlists(g4);
 check("fase4 playlists temas",pls.some(p=>p.id==="golos-pivot-sofridos"&&p.events.length===1)&&pls.some(p=>p.id==="perdas-superioridade"));
 const reading=F4.computeGameReading(g4);
 check("fase4 pacote worker",reading.hash===F4.hashGame(g4)&&reading.replay.length===4&&!!reading.temporal.bloco);
-check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.36.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
+check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.37.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
 
 // ---- Fase 5: contrato tracking, leitura, anexo leve, porta POC ----
 const F5=HandballFase5;
@@ -293,13 +293,13 @@ check("fase5 POC aprova anonimo e nomeado com criterios",
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8}).pass&&
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.97,identitySwapsPer10Min:0}).pass&&
   !F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.8,identitySwapsPer10Min:0}).pass);
-const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.37.0",import.meta.url),"utf8");
 check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
   src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&
   src07.includes("sanitizeVideoUrl")&&!src07.includes("uploadDriveFile")&&
   src07.includes("nunca fica na Drive"));
-const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.36.0",import.meta.url),"utf8")+
-  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.37.0",import.meta.url),"utf8")+
+  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.37.0",import.meta.url),"utf8");
 check("fase5 sem dados embebidos nem tracking automatico",
   !src15.match(/Lusitano|Estarreja|Garrett/)&&src15.includes("nunca vídeo"));
 
@@ -344,10 +344,26 @@ const mkRatedGame=(id,mins)=>({id,teamName:"Equipa A",oppName:"Equipa B",season:
  resultado:"Golo",tipo:"CA 3ª",situacao:"Igualdade"}]});
 const rated1=F4.aggregateGames([mkRatedGame("r1",1800)]).players["123"];
 const rated6=F4.aggregateGames([1,2,3,4,5,6].map(i=>mkRatedGame("r"+i,1800))).players["123"];
-check("etapa2 rating acumulado normalizado por jogo nao volume",
-  Math.abs(rated1.rating-rated6.rating)<1e-9 && Math.abs(rated1.ptsPerGame-rated6.ptsPerGame)<1e-9 &&
-  rated6.ptsDelta>rated1.ptsDelta && rated6.gamesCount===6);
-check("etapa2 rating por 10 min com minutos",rated6.minutes===180 && rated6.ratingPer10!==null && rated6.ratingPer10<rated6.rating);
+check("rating v2 pontos absolutos ritmo e confianca separados",
+  Math.abs(rated1.ptsAbsolute-(100+rated1.ptsDelta))<1e-9 && rated6.ptsAbsolute>rated1.ptsAbsolute &&
+  Math.abs(rated1.deltaPer60-rated6.deltaPer60)<1e-9 &&
+  Math.abs(rated1.ptsPerGame-rated6.ptsPerGame)<1e-9 &&
+  rated6.confidence>rated1.confidence && rated6.rating>rated1.rating &&
+  rated6.rating<rated6.rawRatingPer60 && rated6.gamesCount===6);
+check("rating v2 minutos influenciam sem premiar so volume",
+  ratingBreakdown({delta:18,minutes:60,events:20}).rating>
+  ratingBreakdown({delta:18,minutes:120,events:20}).rating &&
+  ratingBreakdown({delta:9,minutes:5,events:2}).rating<8 &&
+  ratingBreakdown({delta:-9,minutes:5,events:2}).rating>5 &&
+  ratingBreakdown({delta:9,minutes:30,events:10}).confidencePct===50);
+check("rating v2 sem minutos exposicao estimada assinalada",
+  ratingBreakdown({delta:6,minutes:0,events:4}).exposureEstimated===true &&
+  ratingBreakdown({delta:6,minutes:0,events:4}).deltaPer60===null &&
+  RATING_FORMULA_PT.includes("minutos + 30"));
+check("rating GR proprio pontos ritmo confianca",
+  goalkeeperRatingBreakdown({xgFaced:12,conceded:8,faced:20,minutes:60}).pontosGR===140 &&
+  goalkeeperRatingBreakdown({xgFaced:12,conceded:8,faced:20,minutes:60}).rating>
+  goalkeeperRatingBreakdown({xgFaced:3,conceded:1,faced:5,minutes:10}).rating);
 const courtAgg=F4.aggregateGames([{id:"court1",teamName:"Estarreja AC",oppName:"Lusitano FC",finished:true,
   rosters:{MinhaEquipa:[[1,"Guarda Casa","901"]],"Adversário":[[1,"Guarda Fora","902"],[10,"Jogadora Fora","903"]]},
   onCourtByTeam:{MinhaEquipa:["901"],"Adversário":["902","903"]},
@@ -381,9 +397,13 @@ check("etapa2 mapa temporal tipo agrupa CA",F4.temporalMaps({events:[
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -392,9 +412,9 @@ check("etapa3 FAP so senior/sub18 feminino, outro escalao null",
   fapEscalaoKey("Sénior Feminino")==="senior"&&fapEscalaoKey("Sub18 Feminino")==="sub18"&&
   fapEscalaoKey("Sub16 Feminino")===null&&fapEscalaoKey("Sénior Masculino")===null&&
   fapEscalaoKey("")===null&&ESCALOES.length===6);
-const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.36.0",import.meta.url),"utf8");
-const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.36.0",import.meta.url),"utf8");
-const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.37.0",import.meta.url),"utf8");
+const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.37.0",import.meta.url),"utf8");
+const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.37.0",import.meta.url),"utf8");
 check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
   !src05.includes('?"sub18":"senior"')&&src08.includes("fapKeyForEscalao(escalao)")&&
   src08.includes("normalizeEscalao(esc.label||esc.escalao,key)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
@@ -426,9 +446,13 @@ check("etapa3 profundidade so plantel da equipa/escalao",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -469,9 +493,13 @@ check("etapa4 atleta merge inscricoes unidas lacunas preenchidas",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -512,9 +540,13 @@ check("etapa6 fotos jovens desligadas por defeito e tombstone atleta",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -544,7 +576,7 @@ check("etapa7 escrita incremental menor que integral",meas7.incrementalBytes<mea
 const ent7=HandballContracts.projectEntities(store7);
 check("etapa7 FAP fora da meta pequena",ent7.meta.fap===undefined&&!!ent7.fap.escaloes&&
  HandballContracts.reconstructStore(ent7,{}).fap.escaloes.senior.equipas.length===3);
-const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.37.0",import.meta.url),"utf8");
 check("etapa7 save nao serializa store inteira localStorage",
  !src02.includes('localStorage.setItem("muse_andebol_v2", JSON.stringify(ctx.store))')&&
  src02.includes("emergencySnapshot")&&src02.includes("queuePersist")&&src02.includes("idbBoot"));
@@ -565,9 +597,13 @@ check("etapa7 save nao serializa store inteira localStorage",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -592,8 +628,8 @@ check("etapa8 alvos progresso dentro/fora",HandballDecision.targets(g8).length==
 const rep8=HandballDecision.reportText(g8,{players:{}},["Equipa A FAP linha oficial"]);
 check("etapa8 relatorio completo conclusao posses situacao blocos GR FAP separado",
  ["CONCLUSÃO FRIA","Posses:","Cobertura","SITUAÇÃO NUMÉRICA","BLOCOS DE 5 MINUTOS","GUARDA-REDES INDIVIDUAL","ALVOS PRÉ-JOGO","DADOS FAP (OFICIAL) — SEPARADOS","Equipa A FAP linha oficial"].every(x=>rep8.includes(x)));
-const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.36.0",import.meta.url),"utf8");
-const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.37.0",import.meta.url),"utf8");
+const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.37.0",import.meta.url),"utf8");
 const srcIndex8=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
 check("etapa8 UI alvos posses ao vivo e editar terminado",
  srcIndex8.includes('id="targets"')&&src06b.includes("Posses e eficiência ao vivo")&&
@@ -615,15 +651,19 @@ check("etapa8 UI alvos posses ao vivo e editar terminado",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Pacote prioritario: reconciliacao, foco, tiles, defesa, video ----
-import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.36.0";
-import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.36.0";
+import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.37.0";
+import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.37.0";
 const HP=HandballPriority;
 check("pacote tiles normaliza defaults e ordem",HP.normalizeDashboardTiles(["forma","x","base","forma"]).join()==="forma,base"&&HP.normalizeDashboardTiles([]).length===4);
 const gRec={id:"gr",teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-12",jornada:"J07",fpaGameId:999,
@@ -666,8 +706,8 @@ check("pacote offset video por parte sem deriva intervalo",
  HP.videoSecond({videoOffsets:{1:600,2:4200}},{parte:2,t:1860},5)===4255&&
  HP.videoSecond({videoOffsetSeconds:600},{parte:2,t:1860},0)===660);
 check("pacote playlist avanca e termina",HP.playlistAdvance([1,2],0).index===1&&HP.playlistAdvance([1,2],1).done);
-const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.36.0",import.meta.url),"utf8");
-const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.37.0",import.meta.url),"utf8");
+const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.37.0",import.meta.url),"utf8");
 check("pacote UI foco tiles reconciliacao defesa playlist continua",
  src17.includes("Jogadora focada (scouting)")&&src17.includes("focusModeEnabled")&&src17.includes("Escolher e ordenar tiles")&&
  src17.includes("Reconciliacao oficial")&&src17.includes("Avaliacao defensiva")&&
@@ -689,9 +729,13 @@ check("pacote UI foco tiles reconciliacao defesa playlist continua",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 check("pacote correccao sem tempo fora bloco/clips/posses",
@@ -715,9 +759,13 @@ check("pacote correccao sem tempo fora bloco/clips/posses",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -742,9 +790,13 @@ check("zerozero nao mistura escalao",HandballZerozero.effectivePosition({cipa:"1
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -773,9 +825,13 @@ check("posses visual xG decimal virgula e n",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -821,9 +877,13 @@ check("reconciliacao ID FPA vence nome variante",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -857,9 +917,13 @@ check("chooseFap nunca perde calendario do bloco perdedor",
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 const fapWeek={escaloes:{senior:{competicao:"PO10",calendario:[{id:1,data:"2026-12-19",hora:"21:00",casa:"ESTARREJA AC",fora:"LUSITANO FC",jornada:"J08",recinto:"Pavilhao"}]},sub18:{competicao:"PO12",calendario:[{id:2,data:"2026-12-20",hora:"15:00",casa:"LUSITANO FC",fora:"CJ A. GARRETT",jornada:"J10",recinto:"Fontelo"}]}}};
@@ -896,9 +960,13 @@ check("hoje fim semana sabado domingo mantem e segunda rola",HP.weekendWindow(ne
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);
 
@@ -959,8 +1027,12 @@ console.log(`${n}/${n} testes core OK`);
   const agg=HandballFase4.aggregateGames([g]);
   const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
   check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
-  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].ptsAbsolute===102&&agg.players["110"].ptsAbsolute===88);
   const poss=HandballPossessions.stats(g);
   check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+  check("colectivo completo posses dimensoes cobertura denominadores",
+    A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
+    B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
+    agg.players["111"].situations["Situação desconhecida"].events===2);
 }
 console.log(`${n}/${n} testes core OK`);

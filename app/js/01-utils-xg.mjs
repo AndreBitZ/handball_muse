@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.36.0";
+export const APP_VERSION="v8.37.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 // Bloco/Roubo sao eventos a pares num so registo: a jogadora principal
@@ -56,6 +56,44 @@ export const zoneOfEvent = ev => {
 };
 export const xgCategoryOf = ev => zoneOfEvent(ev);
 export const ratingOfPoints = pts => Math.max(4,Math.min(10,6.5+((pts??100)-100)/18));
+// Rating v2 (19 Dec 2026): pontos absolutos medem volume no recorte;
+// contribuicao/60 mede ritmo; rating ajustado encolhe esse ritmo para
+// 6,5 com um prior de 30 minutos equivalentes. Assim jogar muito nao
+// inflaciona por si so, poucos minutos nao criam um 10 nem um 4 por
+// ruido, e a confianca cresce com a exposicao real. Sem minutos
+// registados usa-se exposicao estimada por eventos/enfrentados, sempre
+// assinalada como estimada e com confianca menor.
+export const RATING_MODEL = Object.freeze({ base:6.5, pointsPerRating:18,
+  priorMinutes:30, min:4, max:10 });
+export function ratingBreakdown({delta=0,minutes=0,events=0,games=0,faced=0,priorMinutes=RATING_MODEL.priorMinutes}={}){
+  const d=Number(delta)||0, m=Math.max(0,Number(minutes)||0);
+  const ev=Math.max(0,Number(events)||0), fc=Math.max(0,Number(faced)||0);
+  const minutesKnown=m>0;
+  const exposure=minutesKnown?m:Math.min(60,Math.max(ev*3,fc*2));
+  const confidence=exposure/(exposure+priorMinutes);
+  const deltaPer60=minutesKnown?d*60/m:null;
+  const adjustedDelta60=exposure?d*60/(exposure+priorMinutes):0;
+  return {
+    delta:d, minutes:m, minutesKnown, exposureMinutes:exposure,
+    exposureEstimated:!minutesKnown&&exposure>0,
+    confidence, confidencePct:Math.round(100*confidence),
+    confidenceLabel:!exposure?"sem amostra":confidence>=0.75?"alta":confidence>=0.5?"média":"baixa",
+    absolutePoints:100+d,
+    pointsPerGame:100+(games?d/games:0),
+    deltaPer60, pointsPer60:deltaPer60==null?null:100+deltaPer60,
+    adjustedDelta60, adjustedPoints60:100+adjustedDelta60,
+    rating:Math.max(RATING_MODEL.min,Math.min(RATING_MODEL.max,
+      RATING_MODEL.base+adjustedDelta60/RATING_MODEL.pointsPerRating)),
+    rawRatingPer60:deltaPer60==null?null:ratingOfPoints(100+deltaPer60)
+  };
+}
+export const goalkeeperRatingBreakdown = ({xgFaced=0,conceded=0,faced=0,minutes=0,games=0}={}) => {
+  const delta=10*((Number(xgFaced)||0)-(Number(conceded)||0));
+  return {...ratingBreakdown({delta,minutes,faced,games,priorMinutes:60}),
+    pontosGR:faced?100+delta:null, deltaGR:delta};
+};
+export const RATING_FORMULA_PT =
+  "Pontos absolutos = 100 + soma dos pontos dos eventos. Contribuição/60 = pontos dos eventos × 60 / minutos em campo. Rating ajustado = 6,5 + [pontos dos eventos × 60 / (minutos + 30)] / 18, limitado a 4–10. Os 30 minutos são um prior: com poucos minutos o rating fica perto de 6,5 e a confiança é baixa; com mais tempo, aproxima-se do ritmo real/60. Sem minutos registados, a exposição é estimada pelos eventos e assinalada. GR: delta = 10 × (xG enfrentado − golos sofridos) e prior de 60 minutos, porque poucos remates enquadrados são mais voláteis; Pontos GR = 100 + delta.";
 export const ZONES = [
   ["Ponta Esq","Ponta","Esq",10,10,100,80],["Penetração Esq","Penetração","Esq",120,10,115,80],
   ["Penetração Centro","Penetração","Centro",245,10,110,80],["Penetração Dir","Penetração","Dir",365,10,115,80],
