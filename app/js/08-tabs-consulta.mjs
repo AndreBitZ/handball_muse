@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.37.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.37.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.37.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.37.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.37.1";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.1";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.37.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.37.1";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.37.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -248,7 +248,7 @@ function renderSettingsTab(){
     <p class="hint"><label><input type="checkbox" id="focusModeEnabled" ${ctx.store.focusModeEnabled?"checked":""}>
     Modo uma jogadora (scouting focado) activo. Só se activa/desactiva aqui nas Definições; no Ao vivo escolhes apenas a atleta focada.</label></p>
     <p class="hint"><label><input type="checkbox" id="fastModeDefault" ${ctx.store.fastModeDefault?"checked":""}>
-    Modo registo rápido activo (sem minutos/substituições nem Bloco/Roubo Feito). Só se activa/desactiva aqui nas Definições e aplica-se ao jogo activo e aos jogos novos.</label></p>
+    Modo registo rápido activo (sem minutos/substituições nem Bloco Feito/Roubo Feito). Só se activa/desactiva aqui nas Definições e aplica-se ao jogo activo e aos jogos novos.</label></p>
     <p class="hint"><label><input type="checkbox" id="goalZoneEnabled" ${ctx.store.goalZoneEnabled?"checked":""}>
     Zona da baliza GR (opcional): toque extra só em remate enquadrado (golo/defesa), com botão Saltar. Desligado por defeito.</label></p>
     <p class="hint"><label><input type="checkbox" id="playEnabled" ${ctx.store.playEnabled?"checked":""}>

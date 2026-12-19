@@ -1,9 +1,9 @@
 // handball_muse modulo 12-etapa4-posses.mjs
 // Posses ligadas derivadas dos eventos ja registados, sem toques novos.
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
-// 7m ganho+exclusao+remate 7m e uma posse, Bloco/Roubo Feito sao
+// 7m ganho+exclusao+remate 7m e uma posse, Bloco Feito/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.37.0";
+import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.37.1";
   var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido","Bloco Sofrido":"Bloco sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
@@ -262,7 +262,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.37.0";
       "<span class=\"possChip\">administrativos fora <b>"+c.administrativosExcluidos+"</b></span>"+
       "<span class=\"possChip\">transições defensivas <b>"+c.transicoes+"</b></span></div></div>"+
       "<details class=\"possDetails\"><summary>Como ler posses, PACE simples e PACE completo</summary>"+
-      "<p>Posses ligadas são ataques derivados dos eventos. Exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse. Bloco/Roubo Feito fecham a posse adversária como transição e Bloco/Roubo Sofrido fecham a própria; Falta Sofrida continua o ataque. A recuperação real da bola não é registada.</p>"+
+      "<p>Posses ligadas são ataques derivados dos eventos. Exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse. Bloco Feito/Roubo Feito fecham a posse adversária como transição e Bloco/Roubo Sofrido fecham a própria; Falta Sofrida continua o ataque. A recuperação real da bola não é registada.</p>"+
       "<p>"+escHtml(st.reconciliacao)+"</p>"+
       "<p>"+escHtml(coverageText(c))+" Denominadores: "+escHtml(c.denominadores.golosPorPosse)+"; "+escHtml(c.denominadores.xgPorPosse)+".</p></details>"+
       "<details class=\"possDetails\"><summary>Ver posses ligadas uma a uma ("+st.possessions.length+")</summary>"+(list||"<p class=\"hint\">Sem posses deriváveis.</p>")+"</details></section>";

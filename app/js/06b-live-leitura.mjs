@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.37.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.37.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.37.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.37.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.37.1";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.1";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.37.1";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.37.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.37.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -39,7 +39,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.37.0: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.37.1: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -525,7 +525,7 @@ function nomeEquipaJogo(game,equipa){
     return (game.homeName&&game.homeName!=="MinhaEquipa")?game.homeName:(game.teamName||"A minha equipa");
   return game.oppName||"Adversário";
 }
-function eventSummary(e,game){const gr=grForShot(e);const pair=pairLabel(e);return `${e.t==null?"tempo desconhecido":fmtClock(e.t)} · ${escHtml(nomeEquipaJogo(game||ctx.game,e.equipa))} · ${e.numero??""} ${escHtml(e.jogadora??"")} · ${escHtml(e.resultado)}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:""}${pair?" · "+escHtml(pair):""}${e.situacao?" · "+escHtml(e.situacao):" · situação desconhecida"}`;}
+function eventSummary(e,game){const gr=grForShot(e);const pair=pairLabel(e);return `${e.t==null?"tempo desconhecido":fmtClock(e.t)} · ${escHtml(nomeEquipaJogo(game||ctx.game,e.equipa))} · ${e.numero??""} ${escHtml(e.jogadora??"")} · ${escHtml(resultLabel(e.resultado))}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:""}${pair?" · "+escHtml(pair):""}${e.situacao?" · "+escHtml(e.situacao):" · situação desconhecida"}`;}
 function openEventEditor(index,opts={}){
   const game=opts.game||ctx.game, ev=game.events[index]; if(!ev)return;
   ctx.editingEventIndex=index;
@@ -557,7 +557,7 @@ function openEventEditor(index,opts={}){
   };
   const shotVal=ev.tipo?(ev.zona?ev.tipo+" "+ev.zona:ev.tipo):"";
   const resultadoOpts=(RESULTS.includes(ev.resultado)?RESULTS:[ev.resultado,...RESULTS])
-    .map(r=>`<option ${r===ev.resultado?"selected":""}>${escEdit(r)}</option>`).join("");
+    .map(r=>`<option value="${escEdit(r)}" ${r===ev.resultado?"selected":""}>${escEdit(resultLabel(r))}</option>`).join("");
   (opts.container||$("events")).innerHTML=`<div class="card" id="eventEditor" style="border:2px solid var(--lus)">
     <h3>Editar evento</h3><p class="hint">Antes: ${escEdit(eventSummary(ev,game))}${ev.editadoEm?" · já editado "+escEdit(ev.editadoEm.slice(0,16).replace("T"," ")):""}</p>
     <label>Equipa <select id="editEquipa">
@@ -659,7 +659,7 @@ function renderEvents(){
         `<button class="chip" data-fix="${i}" data-opt="${opt}">${opt}</button>`).join("") + `</div>`).join("")
     : "";
   $("events").innerHTML = fixHtml + `<div class="liveEventList">` + [...ctx.game.events].map((e,i) => ({e,i})).reverse().map(({e,i}) =>
-    `<div class="ev liveEventCard ${e.equipa==="MinhaEquipa"?"home":"away"}"><span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span><span class="liveEventMain"><b>${escHtml(e.resultado)}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${(()=>{const gr=grForShot(e);return gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:"";})()}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""} · ${escHtml(e.situacao||"situação desconhecida")}</small></span>` +
+    `<div class="ev liveEventCard ${e.equipa==="MinhaEquipa"?"home":"away"}"><span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span><span class="liveEventMain"><b>${escHtml(resultLabel(e.resultado))}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${(()=>{const gr=grForShot(e);return gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:"";})()}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""} · ${escHtml(e.situacao||"situação desconhecida")}</small></span>` +
     (e.resultado==="Golo" ?
       ["CA 1ª","CA 2ª","CA 3ª","7m","BA"].filter(t=>t!==e.tipo).map(t =>
         `<button class="chip" data-edittipo="${i}" data-t="${t}">é ${t}</button>`).join("") : "") +
@@ -738,7 +738,7 @@ function renderTimeline(){
     html+=`<article class="liveTimelineEvent ${e.equipa==="MinhaEquipa"?"home":"away"}${e.resultado==="Golo"?" goal":""}">
       <span class="liveTimelineDot" aria-hidden="true"></span>
       <span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span>
-      <span class="liveTimelineMain"><b>${escHtml(e.resultado)}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!==null?" · xG "+xg.toFixed(2).replace(".",","):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome+" · zona "+escHtml(grZoneLabel(e)):""}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""}</small></span>
+      <span class="liveTimelineMain"><b>${escHtml(resultLabel(e.resultado))}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!==null?" · xG "+xg.toFixed(2).replace(".",","):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome+" · zona "+escHtml(grZoneLabel(e)):""}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""}</small></span>
       ${score}</article>`;
   }
   $("timeline").innerHTML = hero + (html?`<div class="liveTimelineRail">${html}</div>`:'<p class="hint">Sem eventos neste filtro.</p>');
@@ -851,7 +851,7 @@ function renderLiveReplay(){
     <button type="button" id="liveReplayPlay" class="primary" style="flex:1">${ctx._liveReplayTimer?"⏸ Pausa":"▶ Play"}</button>
     <button type="button" id="liveReplayNext" style="flex:1">Evento →</button></div>
     <input id="liveReplayRange" type="range" min="0" max="${evs.length-1}" value="${ctx.liveReplayIndex}" style="width:100%;margin:12px 0" aria-label="Evento do replay">
-    <article class="liveReplayEvent ${e.equipa==="MinhaEquipa"?"home":"away"}"><b>${escHtml(e.resultado)}</b>
+    <article class="liveReplayEvent ${e.equipa==="MinhaEquipa"?"home":"away"}"><b>${escHtml(resultLabel(e.resultado))}</b>
       <span>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!=null?" · xG "+fmt2(xg):""}</span>
       ${gr?`<small><b>GR adversária ${escHtml(gr.label)}:</b> ${gr.outcome} · zona ${escHtml(grZoneLabel(e))}</small>`:""}
       ${pairLabel(e)?`<small><b>Par:</b> ${escHtml(pairLabel(e))}</small>`:""}

@@ -1,7 +1,7 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.0";
-import { semAcentos, xgOf, PAIR_RESULTS , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.1";
+import { semAcentos, xgOf, PAIR_RESULTS, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
@@ -165,7 +165,7 @@ function addEvent(tipo, zona, extra){
   if(wizardCompletes) limparWizard("7m guiado completo: 3 linhas registadas.");
   autoSituacao(); save(); flash(); render();
   const le=$("lastEvent");
-  $("lastEventTxt").textContent = `${ev.equipa==="MinhaEquipa"?homeLabel():oppLabel()} nº${ev.numero??""} ${ev.jogadora??""} · ${ev.resultado}` +
+  $("lastEventTxt").textContent = `${ev.equipa==="MinhaEquipa"?homeLabel():oppLabel()} nº${ev.numero??""} ${ev.jogadora??""} · ${resultLabel(ev.resultado)}` +
     (ev.tipo ? " · "+ev.tipo+(ev.zona?" "+ev.zona:"") : "");
   le.style.display="flex"; clearTimeout(le._t); le._t=setTimeout(()=>le.style.display="none",3500);
   if(wasTimeout && ctx.game.clockStart) $("clockBtn").click();

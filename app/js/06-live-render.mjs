@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.37.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.1";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.1";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.37.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -218,7 +218,7 @@ function renderPlayers(){
         : (pair.kind==="bloco"?"Quem sofreu o bloco?":"Quem sofreu o roubo?");
       pairEl.innerHTML=`<section class="pairPickerCard" aria-label="Identificar contraparte">
         <div class="pairPickerHead"><div><h3>${pergunta}</h3>
-        <p>Evento já gravado: ${escHtml(ev.resultado)} · ${escHtml(courtLabel(ev.equipa))} nº${escHtml(ev.numero??"")} ${escHtml(nomeCurto(ev.jogadora||""))}. Toca na adversária de ${escHtml(courtLabel(team))} para contar fez e sofreu.</p></div>
+        <p>Evento já gravado: ${escHtml(resultLabel(ev.resultado))} · ${escHtml(courtLabel(ev.equipa))} nº${escHtml(ev.numero??"")} ${escHtml(nomeCurto(ev.jogadora||""))} ${pair.primaryRole==="sofreu"?"sofreu":"fez"}. Toca na adversária de ${escHtml(courtLabel(team))} que ${pair.counterpartRole} para contar fez e sofreu.</p></div>
         <button type="button" data-pair-cancel>Sem identificar / cancelar</button></div>
         <div class="pairPickerGrid">${roster.map(pl=>`
           <button type="button" class="pairPlayer" data-pair-player="${escHtml(pl[0])}" aria-label="Identificar ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))}">
@@ -303,7 +303,7 @@ function renderResults(){
     ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" :
     ["Exclusão 2'","Desqualificação","Time-out"].includes(r) ? "raro" : "";
   $("results").innerHTML = RESULTS.filter(r=>!(ctx.game.fastMode&&(r==="Bloco"||r==="Roubo Feito"))).map(r =>
-    `<button class="res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}">${r}</button>`).join("");
+    `<button class="res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" title="${r==="Bloco Sofrido"||r==="Roubo Sofrido"?"A jogadora seleccionada sofreu; a adversária seguinte fez":r==="Bloco"||r==="Roubo Feito"?"A jogadora seleccionada fez; a adversária seguinte sofreu":""}">${resultLabel(r)}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     ctx.pendingResult = b.dataset.r;
     if(SHOT_RESULTS.includes(ctx.pendingResult)){ renderResults();

@@ -1,7 +1,7 @@
 // handball_muse modulo 11b-etapa3-voz.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.0";
-import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.37.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.1";
+import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.37.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -57,12 +57,12 @@ function parseVoiceCommand(transcript){
   else if(has("exclusao","dois minutos","2 minutos"))resultado="Exclusão 2'";
   else if(has("time out","timeout","desconto de tempo"))resultado="Time-out";
   else if(has("roubo feito","roubou a bola","roubou"))resultado="Roubo Feito";
-  else if(has("roubo sofrido","roubaram"))resultado="Roubo Sofrido";
+  else if(has("roubo sofrido","roubo","roubaram"))resultado="Roubo Sofrido";
   else if(has("falha tecnica","passos","falta tecnica"))resultado="Falha Técnica";
   else if(has("perda de bola","perdeu a bola","perda bola","perdeu"))resultado="Perda Bola";
   else if(has("falta sofrida","sofreu falta"))resultado="Falta Sofrida";
-  else if(has("bloco sofrido","sofreu bloco","foi bloqueada"))resultado="Bloco Sofrido";
-  else if(has("bloco","bloqueou"))resultado="Bloco";
+  else if(has("bloco feito","bloqueou"))resultado="Bloco";
+  else if(has("bloco sofrido","bloco","sofreu bloco","foi bloqueada"))resultado="Bloco Sofrido";
   else if(has("fora","poste"))resultado="Fora / Poste";
   else if(has("defesa","defendeu","defendido"))resultado="Defesa";
   else if(has("golo","marcou"))resultado="Golo";

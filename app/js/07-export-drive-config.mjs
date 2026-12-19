@@ -1,8 +1,8 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.0";
-import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.37.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.1";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.1";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.37.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -241,7 +241,7 @@ function renderClipList(g){
   const clips=clipEvents(g,f);
   el.innerHTML=`<p class="hint">${clips.length} clip(s)${(g.videoUrl||hasLocalVideo(g))?"":" — guarda o link YouTube ou selecciona o MP4 local para abrir cada clip"}.</p>
     ${hasLocalVideo(g)&&clips.length?'<p class="row"><button id="clipPlaylistPlay" class="primary" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>':""}`+
-    clips.map(e=>`<div class="gameRow"><span>${escHtml(e.parte||1)}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${escHtml(e.numero??"")} ${escHtml(e.jogadora||"")} · <b>${escHtml(e.resultado)}</b>${e.tipo?" · "+escHtml(e.tipo+(e.zona?" "+e.zona:"")):""}</span><span>${hasLocalVideo(g)?`<button data-local-clip="${videoSecond(g,e,5)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`:videoLinkHtml(g,e,"clip "+fmtClock(videoSecond(g,e,5)))}</span></div>`).join("");
+    clips.map(e=>`<div class="gameRow"><span>${escHtml(e.parte||1)}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${escHtml(e.numero??"")} ${escHtml(e.jogadora||"")} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo?" · "+escHtml(e.tipo+(e.zona?" "+e.zona:"")):""}</span><span>${hasLocalVideo(g)?`<button data-local-clip="${videoSecond(g,e,5)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`:videoLinkHtml(g,e,"clip "+fmtClock(videoSecond(g,e,5)))}</span></div>`).join("");
   const playBtn=$("clipPlaylistPlay");
   if(playBtn)playBtn.onclick=()=>playLocalPlaylist(g,clips,{label:"clips filtrados"});
   el.querySelectorAll("[data-local-clip]").forEach(b=>b.onclick=()=>seekLocalVideo(g,Number(b.dataset.localClip)));
