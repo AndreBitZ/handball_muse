@@ -1293,7 +1293,7 @@
   #liveViewNav button{font-size:14px}
 }
 
-/* v8.38.1 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.39.0 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1565,7 +1565,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.38.1 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.39.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}
@@ -1584,3 +1584,12 @@
 .pairPlayer b{font-size:24px;line-height:1}.pairPlayer span{font-weight:800;overflow-wrap:anywhere}
 .pairPlayer small{color:var(--hm-muted,#64748b);overflow-wrap:anywhere}
 @media(max-width:700px){.pairPickerHead{flex-direction:column}.pairPickerHead button{width:100%}}
+
+
+/* Auto-scroll guiado da recolha: destinos abaixo do cabecalho fixo com
+   marcador/relogio. O JS mede a altura real; isto e apenas margem base. */
+#liveRostersCard,#liveResultCard,#results,#courtCard,#pairPicker,#goalZonePicker,#seteGuiado{
+  scroll-margin-top:170px}
+@media (prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto!important}
+}

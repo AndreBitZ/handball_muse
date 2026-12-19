@@ -1,51 +1,51 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
-// v8.38.1: precache EXACTO das URLs pedidas pela app (?v=v8.38.1 em
+// v8.39.0: precache EXACTO das URLs pedidas pela app (?v=v8.39.0 em
 // JS/CSS, incluindo lazy 05/11/14c/15b e worker 14b). Guardar sem query e
 // servir com ignoreSearch:false era um miss garantido offline. O bump de
-// versao faz-se por sed global de v8.38.1, por isso as strings ficam
+// versao faz-se por sed global de v8.39.0, por isso as strings ficam
 // literais. Se um ficheiro do precache falhar, a instalacao falha e a
 // cache antiga continua a servir: nunca activar uma versao incompleta.
-const VERSION = "v8.38.1";
+const VERSION = "v8.39.0";
 const CACHE = "muse-andebol-" + VERSION;
 const FILES = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=v8.38.1",
-  "./icon.svg?v=v8.38.1",
+  "./manifest.webmanifest?v=v8.39.0",
+  "./icon.svg?v=v8.39.0",
   "./icon.svg",
-  "./css/app.css?v=v8.38.1",
-  "./js/atualizar.js?v=v8.38.1",
-  "./js/main.mjs?v=v8.38.1",
-  "./js/contexto.mjs?v=v8.38.1",
-  "./js/00-contratos-dados.mjs?v=v8.38.1",
-  "./js/01-utils-xg.mjs?v=v8.38.1",
-  "./js/01b-campo-oficial.mjs?v=v8.38.1",
-  "./js/02-store-migracao.mjs?v=v8.38.1",
-  "./js/02b-armazenamento-local.mjs?v=v8.38.1",
-  "./js/03-live-core.mjs?v=v8.38.1",
-  "./js/04-jogos-equipas-perfis.mjs?v=v8.38.1",
-  "./js/05-relatorios-fap.mjs?v=v8.38.1",
-  "./js/06-live-render.mjs?v=v8.38.1",
-  "./js/06b-live-leitura.mjs?v=v8.38.1",
-  "./js/07-export-drive-config.mjs?v=v8.38.1",
-  "./js/08-tabs-consulta.mjs?v=v8.38.1",
-  "./js/08b-consulta-abas.mjs?v=v8.38.1",
-  "./js/09-drive.mjs?v=v8.38.1",
-  "./js/09b-drive-merge-sync.mjs?v=v8.38.1",
-  "./js/10-main-boot.mjs?v=v8.38.1",
-  "./js/11-etapa3-treino.mjs?v=v8.38.1",
-  "./js/11b-etapa3-voz.mjs?v=v8.38.1",
-  "./js/12-etapa4-posses.mjs?v=v8.38.1",
-  "./js/13-fragmentos-drive.mjs?v=v8.38.1",
-  "./js/14-fase4-core.mjs?v=v8.38.1",
-  "./js/14b-fase4-worker.mjs?v=v8.38.1",
-  "./js/14c-fase4-ui.mjs?v=v8.38.1",
-  "./js/15-fase5-core.mjs?v=v8.38.1",
-  "./js/15b-fase5-ui.mjs?v=v8.38.1",
-  "./js/16-etapa8-decisao.mjs?v=v8.38.1",
-  "./js/17-pacote-prioritario.mjs?v=v8.38.1",
-  "./js/17b-pacote-ui.mjs?v=v8.38.1",
-  "./js/18-posicoes-zerozero.mjs?v=v8.38.1"
+  "./css/app.css?v=v8.39.0",
+  "./js/atualizar.js?v=v8.39.0",
+  "./js/main.mjs?v=v8.39.0",
+  "./js/contexto.mjs?v=v8.39.0",
+  "./js/00-contratos-dados.mjs?v=v8.39.0",
+  "./js/01-utils-xg.mjs?v=v8.39.0",
+  "./js/01b-campo-oficial.mjs?v=v8.39.0",
+  "./js/02-store-migracao.mjs?v=v8.39.0",
+  "./js/02b-armazenamento-local.mjs?v=v8.39.0",
+  "./js/03-live-core.mjs?v=v8.39.0",
+  "./js/04-jogos-equipas-perfis.mjs?v=v8.39.0",
+  "./js/05-relatorios-fap.mjs?v=v8.39.0",
+  "./js/06-live-render.mjs?v=v8.39.0",
+  "./js/06b-live-leitura.mjs?v=v8.39.0",
+  "./js/07-export-drive-config.mjs?v=v8.39.0",
+  "./js/08-tabs-consulta.mjs?v=v8.39.0",
+  "./js/08b-consulta-abas.mjs?v=v8.39.0",
+  "./js/09-drive.mjs?v=v8.39.0",
+  "./js/09b-drive-merge-sync.mjs?v=v8.39.0",
+  "./js/10-main-boot.mjs?v=v8.39.0",
+  "./js/11-etapa3-treino.mjs?v=v8.39.0",
+  "./js/11b-etapa3-voz.mjs?v=v8.39.0",
+  "./js/12-etapa4-posses.mjs?v=v8.39.0",
+  "./js/13-fragmentos-drive.mjs?v=v8.39.0",
+  "./js/14-fase4-core.mjs?v=v8.39.0",
+  "./js/14b-fase4-worker.mjs?v=v8.39.0",
+  "./js/14c-fase4-ui.mjs?v=v8.39.0",
+  "./js/15-fase5-core.mjs?v=v8.39.0",
+  "./js/15b-fase5-ui.mjs?v=v8.39.0",
+  "./js/16-etapa8-decisao.mjs?v=v8.39.0",
+  "./js/17-pacote-prioritario.mjs?v=v8.39.0",
+  "./js/17b-pacote-ui.mjs?v=v8.39.0",
+  "./js/18-posicoes-zerozero.mjs?v=v8.39.0"
 ];
 
 self.addEventListener("install", e => {

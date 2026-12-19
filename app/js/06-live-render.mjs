@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.38.1";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.38.1";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.38.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.39.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -17,6 +17,49 @@ const renderFocusPanel = (...args) => callModule("renderFocusPanel", ...args);
 const wizardValido = (...args) => callModule("wizardValido", ...args);
 // handball_muse modulo 06-live-render.js - Jogadoras, resultados, mapa e sistemas do Ao vivo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
+
+// Auto-scroll guiado da recolha: leva ao passo seguinte sem saltos e sem
+// mexer se esse passo ja estiver visivel entre o cabecalho fixo (marcador/
+// relogio sempre visiveis) e a navegacao inferior. Reduced-motion usa
+// deslocacao imediata. So o ultimo pedido pendente corre, para toques
+// rapidos nao criarem scrolls concorrentes.
+let guidedScrollToken=0;
+function guidedLiveScroll(target,options){
+  if(typeof document==="undefined"||typeof window==="undefined")return false;
+  const recolha=document.getElementById("liveViewRecolha");
+  const panel=document.getElementById("panel-live");
+  if(!recolha||recolha.hidden||!panel||panel.hidden)return false;
+  const token=++guidedScrollToken;
+  const run=()=>{
+    if(token!==guidedScrollToken)return false;
+    const el=typeof target==="string"?document.querySelector(target):target;
+    if(!el||typeof el.getBoundingClientRect!=="function")return false;
+    const rect=el.getBoundingClientRect();
+    if(!rect||!Number.isFinite(rect.top)||!Number.isFinite(rect.bottom)||rect.height<=0)return false;
+    const header=document.querySelector("header");
+    const headerRect=header&&typeof header.getBoundingClientRect==="function"
+      ?header.getBoundingClientRect():null;
+    const topLimit=headerRect&&headerRect.bottom>0?Math.min(headerRect.bottom,window.innerHeight):0;
+    const nav=document.getElementById("tabNav");
+    const navRect=nav&&typeof nav.getBoundingClientRect==="function"
+      ?nav.getBoundingClientRect():null;
+    const bottomLimit=navRect&&navRect.top>topLimit&&navRect.top<window.innerHeight
+      ?navRect.top:window.innerHeight;
+    const desiredTop=topLimit+8+Math.max(0,Number(options&&options.offset)||0);
+    const fullyVisible=rect.top>=topLimit+8&&rect.bottom<=bottomLimit-8;
+    const alignedTop=Math.abs(rect.top-desiredTop)<=12&&rect.bottom>desiredTop;
+    if(fullyVisible||alignedTop)return false;
+    const destination=Math.max(0,Math.round((window.scrollY||0)+rect.top-desiredTop));
+    if(Math.abs(destination-(window.scrollY||0))<8)return false;
+    const reduced=typeof window.matchMedia==="function"&&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({top:destination,behavior:reduced?"auto":"smooth"});
+    return true;
+  };
+  if(typeof window.requestAnimationFrame==="function")window.requestAnimationFrame(run);
+  else run();
+  return true;
+}
 const COURT_TEAMS=["MinhaEquipa","Adversário"];
 const courtKey=pl=>String(pl&&pl[2]||pl&&pl[1]||"");
 function normalizeCourtState(g){
@@ -154,6 +197,10 @@ function renderPlayers(){
     ctx.game.team=team;
     ctx.game.player=(ctx.game.rosters[team]||[]).find(p=>String(p[0])===String(b.dataset.selectPlayer))||null;
     save(); renderPlayers();
+    const wiz=wizardValido();
+    if(wiz&&(wiz.step===1||wiz.step===2))guidedLiveScroll("#seteGuiado");
+    else if(SHOT_RESULTS.includes(ctx.pendingResult))guidedLiveScroll("#courtCard");
+    else guidedLiveScroll("#results",{offset:48});
   });
   document.querySelectorAll("[data-court]").forEach(b=>b.onclick=()=>{
     const team=b.dataset.courtPlayerTeam,key=b.dataset.court;
@@ -229,6 +276,7 @@ function renderPlayers(){
       pairEl.querySelector("[data-pair-cancel]").onclick=()=>{
         ctx.pairPrompt=null; pairEl.innerHTML="";
         mostrarMensagem("Evento mantido sem contraparte identificada. Podes identificar depois em Time Line → Eventos → Editar.");
+        guidedLiveScroll("#liveRostersCard");
       };
       pairEl.querySelectorAll("[data-pair-player]").forEach(b=>b.onclick=()=>{
         const pl=(ctx.game.rosters[team]||[]).find(x=>String(x[0])===String(b.dataset.pairPlayer));
@@ -245,6 +293,7 @@ function renderPlayers(){
         const done=pairInfo(ev);
         mostrarMensagem((done.kind==="bloco"?"Bloco":"Roubo")+": fez "+done.maker.numero+" "+nomeCurto(done.maker.jogadora||"")+
           " · sofreu "+done.victim.numero+" "+nomeCurto(done.victim.jogadora||"")+".");
+        guidedLiveScroll("#liveRostersCard");
       });
     }
   }
@@ -284,7 +333,7 @@ function finishShot(tipo,zona){
       ${HandballCourt.goalSvg({}, {interactive:true})}
       <p class="hint">Baliza oficial de andebol: 3 m de largura por 2 m de altura, postes e trave de 8 cm às riscas vermelhas e brancas.</p>
       <p><button id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
-    $("goalZonePicker").scrollIntoView({behavior:"smooth",block:"center"});
+    guidedLiveScroll("#goalZonePicker");
     $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>{
       const pick=()=>{const ps=ctx.pendingShot;if(!ps)return;
         // So fecha o selector se gravou: cancelar a confirmacao do relogio
@@ -311,7 +360,7 @@ function renderResults(){
     ctx.pendingResult = b.dataset.r;
     if(SHOT_RESULTS.includes(ctx.pendingResult)){ renderResults();
       $("flowHint").innerHTML = '<span class="warn">Agora toca no mapa onde foi o remate.</span>';
-      $("courtCard").scrollIntoView({behavior:"smooth",block:"center"});
+      guidedLiveScroll("#courtCard");
     } else addEvent(null,null);
   });
 }
@@ -369,5 +418,5 @@ function confrontoTable(rows, L, A){
       const d = (typeof L[k]==="number" && typeof A[k]==="number") ? +(L[k]-A[k]).toFixed(2) : "—";
       return `<tr><td>${label}</td><td>${L[k]}</td><td>${A[k]}</td><td>${d}</td></tr>`; }).join("") + "</table>";
 }
-export const api = registerModule("06-live-render.mjs", { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderCourt, teamStats, confrontoTable, normalizeCourtState, seleccionarGR, courtKey });
-export { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderCourt, teamStats, confrontoTable, normalizeCourtState, seleccionarGR, courtKey };
+export const api = registerModule("06-live-render.mjs", { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderCourt, teamStats, confrontoTable, normalizeCourtState, seleccionarGR, courtKey, guidedLiveScroll });
+export { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderCourt, teamStats, confrontoTable, normalizeCourtState, seleccionarGR, courtKey, guidedLiveScroll };

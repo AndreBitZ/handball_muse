@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.38.1 JS", d.body.textContent.includes("v8.38.1 (JS)"));
+  check("rodapé v8.39.0 JS", d.body.textContent.includes("v8.39.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -299,7 +299,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.38.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.39.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1165,7 +1165,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.38.1")&&idx.includes("app.css?v=v8.38.1")&&
+      idx.includes("main.mjs?v=v8.39.0")&&idx.includes("app.css?v=v8.39.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1182,17 +1182,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.38.1')&&vig.includes('TARGET = "v8.38.1"')&&
+      idx.includes('js/atualizar.js?v=v8.39.0')&&vig.includes('TARGET = "v8.39.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.38.1"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.38.1"'));
+      mainM.includes('from "./contexto.mjs?v=v8.39.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.39.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.38.1")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.39.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1545,6 +1545,87 @@ setTimeout(async()=>{
       d.querySelector('[data-roster-team="MinhaEquipa"]').textContent.includes("GR: 1 Ana Guarda")&&
       d.querySelector('[data-roster-team="Adversário"]').textContent.includes("GR: 12 Rita Guarda")&&
       !d.getElementById("repairTestBtn"));
+
+    // Auto-scroll guiado completo: atleta -> Resultado (sem scroll se
+    // visivel), remate -> mapa, zona baliza -> selector, conclusao ->
+    // planteis, bloco/roubo -> identificar contraparte, 7m guiado ->
+    // planteis/confirmar/mapa/planteis. Cabecalho fixo 140px, destino
+    // alinhado a 148px para marcador/relogio continuarem visiveis.
+    const guidedScrolls=[]; let guidedY=700, guidedReduced=false;
+    Object.defineProperty(w,"scrollY",{get:()=>guidedY,configurable:true});
+    Object.defineProperty(w,"innerHeight",{value:900,configurable:true});
+    w.scrollTo=opts=>{guidedScrolls.push({...opts});guidedY=opts.top;};
+    w.requestAnimationFrame=cb=>{cb();return 1;};
+    w.matchMedia=q=>({matches:guidedReduced,media:q,addEventListener(){},removeEventListener(){}});
+    const guidedRect=(top,height)=>({top,bottom:top+height,height,left:0,right:1000,
+      width:1000,x:0,y:top,toJSON(){return {};}});
+    d.querySelector("header").getBoundingClientRect=()=>guidedRect(0,140);
+    d.getElementById("tabNav").getBoundingClientRect=()=>guidedRect(820,80);
+    const guidedPos={liveRostersCard:[300,700],results:[1200,240],seteGuiado:[1450,60],
+      pairPicker:[1450,500],courtCard:[1600,650],goalZonePicker:[2100,500]};
+    Object.entries(guidedPos).forEach(([id,[pos,height]])=>{
+      d.getElementById(id).getBoundingClientRect=()=>guidedRect(pos-guidedY,height);
+    });
+    const guidedLast=()=>guidedScrolls[guidedScrolls.length-1]||{};
+    w.__ctx.store.goalZoneEnabled=true;
+    click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
+    check("auto-scroll atleta nao mexe se Resultado ja visivel",
+      guidedScrolls.length===0&&guidedY===700);
+    click(btn("Golo"));
+    check("auto-scroll resultado remate move suave ao mapa abaixo cabecalho fixo",
+      guidedLast().top===1452&&guidedLast().behavior==="smooth"&&
+      d.getElementById("clock").style.display!=="none"&&
+      d.querySelector(".score").style.display!=="none");
+    click([...d.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
+    check("auto-scroll zona remate move ao selector zona baliza",
+      guidedLast().top===1952&&guidedLast().behavior==="smooth"&&!!d.getElementById("goalZoneSkip"));
+    click(d.getElementById("goalZoneSkip"));
+    check("auto-scroll concluir evento volta planteis proximo",
+      guidedLast().top===152&&guidedLast().behavior==="smooth");
+    w.__ctx.store.goalZoneEnabled=false;
+    click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
+    check("auto-scroll seleccionar atleta move Resultado",
+      guidedLast().top===1004&&guidedLast().behavior==="smooth");
+    click(btn("Bloco Sofrido"));
+    check("auto-scroll bloco sofrido move identificar quem fez",
+      guidedLast().top===1302&&d.getElementById("pairPicker").textContent.includes("Quem fez o bloco?"));
+    click(d.querySelector('[data-pair-player="7"]'));
+    check("auto-scroll identificar bloco volta planteis",
+      guidedLast().top===152&&d.getElementById("pairPicker").textContent.trim()==="");
+    click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
+    click(btn("Roubo Sofrido"));
+    check("auto-scroll roubo sofrido move identificar quem fez",
+      guidedLast().top===1302&&d.getElementById("pairPicker").textContent.includes("Quem fez o roubo?"));
+    click(d.querySelector("[data-pair-cancel]"));
+    check("auto-scroll cancelar identificacao mantem evento e volta planteis",
+      guidedLast().top===152&&emptyTest.events.some(e=>e.resultado==="Roubo Sofrido"));
+    guidedY=700; guidedReduced=true;
+    click(d.getElementById("seteGuiado"));
+    check("auto-scroll 7m guiado move planteis e reduced motion sem suavidade",
+      guidedLast().top===152&&guidedLast().behavior==="auto");
+    guidedReduced=false;
+    click(d.querySelector('[data-select-team="Adversário"][data-select-player="7"]'));
+    check("auto-scroll 7m atleta identificada move confirmar",
+      guidedLast().top===1302&&guidedLast().behavior==="smooth");
+    click(d.getElementById("seteGuiado"));
+    check("auto-scroll 7m passo seguinte volta planteis identificar excluida",
+      guidedLast().top===152&&d.getElementById("wizardHint").textContent.includes("Passo 2 de 3"));
+    click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
+    check("auto-scroll 7m excluida identificada move confirmar",
+      guidedLast().top===1302);
+    click(d.getElementById("seteGuiado"));
+    check("auto-scroll 7m executante volta planteis",
+      guidedLast().top===152&&d.getElementById("wizardHint").textContent.includes("Passo 3 de 3"));
+    click(d.querySelector('[data-select-team="Adversário"][data-select-player="7"]'));
+    check("auto-scroll 7m executante move Resultado",
+      guidedLast().top===1004);
+    click(btn("Golo"));
+    check("auto-scroll 7m resultado move mapa",
+      guidedLast().top===1452);
+    click([...d.querySelectorAll("#specialShots button")].find(b=>b.dataset.tipo==="7m"));
+    check("auto-scroll concluir 7m guiado volta planteis sem saltos",
+      guidedLast().top===152&&guidedLast().behavior==="smooth"&&
+      emptyTest.events.slice(-3).map(e=>e.resultado).join("|")==="7m|Exclusão 2'|Golo");
   }catch(e){ fail.push("excepção sync guard: "+(e.stack||e.message)); }
 console.log("OK:", ok.length); ok.forEach(x => console.log("  ✓", x));
 console.log("FALHAS:", fail.length); fail.forEach(x => console.log("  ✗", x));

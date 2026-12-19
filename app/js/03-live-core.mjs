@@ -1,11 +1,12 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.38.1";
-import { semAcentos, xgOf, PAIR_RESULTS, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.38.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.0";
+import { semAcentos, xgOf, PAIR_RESULTS, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
+const guidedLiveScroll = (...args) => { try{return callModule("guidedLiveScroll",...args);}catch(e){return false;} };
 // handball_muse modulo 03-live-core.js - Relogio, xG por remate, pontos, situacao numerica e registo de eventos.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 // Tecto duro da parte: 30:00. O relogio nunca regista 30:01+ numa parte,
@@ -169,6 +170,10 @@ function addEvent(tipo, zona, extra){
     (ev.tipo ? " · "+ev.tipo+(ev.zona?" "+ev.zona:"") : "");
   le.style.display="flex"; clearTimeout(le._t); le._t=setTimeout(()=>le.style.display="none",3500);
   if(wasTimeout && ctx.game.clockStart) $("clockBtn").click();
+  // Passo seguinte: identificar contraparte bloco/roubo, ou voltar aos
+  // planteis para o proximo evento. No 7m guiado, os passos intermédios
+  // tambem voltam aos planteis para identificar a jogadora seguinte.
+  guidedLiveScroll(ctx.pairPrompt ? "#pairPicker" : "#liveRostersCard");
   return true;
 }
 export const api = registerModule("03-live-core.mjs", { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC });

@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.38.1";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.38.1";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.38.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.38.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.38.1";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.39.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.39.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.39.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.39.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -29,6 +29,7 @@ const save = (...args) => callModule("save", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const teamStats = (...args) => callModule("teamStats", ...args);
 const wizardValido = (...args) => callModule("wizardValido", ...args);
+const guidedLiveScroll = (...args) => { try{return callModule("guidedLiveScroll",...args);}catch(e){return false;} };
 const cancelarWizard = (...args) => callModule("cancelarWizard", ...args);
 const teamCatalog = (...args) => callModule("teamCatalog", ...args);
 const rosterForTeam = (...args) => callModule("rosterForTeam", ...args);
@@ -39,7 +40,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.38.1: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.39.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -839,7 +840,11 @@ function setLiveView(view,scroll){
     b.classList.toggle("sel",active);b.setAttribute("aria-pressed",active?"true":"false");
   });
   if(view!=="timeline"&&ctx._liveReplayTimer){clearInterval(ctx._liveReplayTimer);ctx._liveReplayTimer=null;}
-  if(scroll)window.scrollTo({top:0,behavior:"smooth"});
+  if(scroll&&(window.scrollY||0)>8){
+    const reduced=typeof window.matchMedia==="function"&&
+      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    window.scrollTo({top:0,behavior:reduced?"auto":"smooth"});
+  }
 }
 function renderLiveReplay(){
   const el=$("liveReplay");if(!el)return;
@@ -986,7 +991,7 @@ function renderTestRepair(){
 function wizardHint(texto){
   $("wizardHint").innerHTML='<span class="warn">'+texto+'</span> '+
     '<button id="wizardCancel" style="padding:10px;font-weight:800">Cancelar 7m guiado</button>';
-  $("wizardCancel").onclick=()=>{ cancelarWizard(); render(); };
+  $("wizardCancel").onclick=()=>{ cancelarWizard(); render(); guidedLiveScroll("#liveRostersCard"); };
 }
 function renderWizardButton(){
   const btn=$("seteGuiado"); if(!btn)return;
@@ -1023,12 +1028,13 @@ function wizardPlayerOk(equipaEsperada,quem){
 $("seteGuiado").onclick = () => {
   const w=wizardValido();
   if(w&&(w.step===1||w.step===2)){ wizardAdvance(); return; }
-  if(w&&w.step===3){ cancelarWizard(); render(); return; }
+  if(w&&w.step===3){ cancelarWizard(); render(); guidedLiveScroll("#liveRostersCard"); return; }
   if(ctx.game.finished){ mostrarMensagem("Jogo terminado: 7m guiado indisponível."); return; }
   if(ctx.game.focusPlayer){ mostrarMensagem("Modo uma jogadora activo: escolhe Sem jogadora focada ou desactiva o modo nas Definições antes do 7m guiado."); return; }
   ctx.wizard=novoWizard(1,ctx.game.team);
   scheduleWizardExpiry(); renderWizardButton();
   wizardHint("Passo 1 de 3: escolhe a jogadora que ganhou o 7m e toca outra vez no botão. Expira em 2 minutos sem confirmar.");
+  guidedLiveScroll("#liveRostersCard");
 };
 function wizardAdvance(){
   const w=wizardValido();
