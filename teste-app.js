@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.35.0 JS", d.body.textContent.includes("v8.35.0 (JS)"));
+  check("rodapé v8.36.0 JS", d.body.textContent.includes("v8.36.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -272,7 +272,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.35.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.36.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -456,7 +456,7 @@ try {
   check("sem controlo registo rapido no Ao vivo e acoes campo ocultas pelo modo das Definicoes",
     !d.getElementById("fastModeBtn") && d.getElementById("liveRosters").classList.contains("fastMode") &&
     d.querySelectorAll("[data-roster-team]").length===2 &&
-    w.__ctx.game.fastMode===true && !btn("Bloco"));
+    w.__ctx.game.fastMode===true && ![...d.querySelectorAll("#results .res")].some(b=>b.dataset.r==="Bloco"));
   check("selector jogadora focada so com modo activo nas Definicoes", !!d.getElementById("focusPlayerSel"));
   check("jogada opcional aparece no Ao vivo", d.getElementById("playPicker").textContent.includes("Jogada Um"));
   click([...d.querySelectorAll("[data-play]")].find(b=>b.dataset.play==="Jogada Um"));
@@ -783,7 +783,7 @@ try {
     "score|clock|partLabel|clockBtn|partBtn|endBtn|undoBtn|exportBtn|jsonBtn|liveViewNav|driveBtn|xgChip|savedAt");
   check("etapa4 ordem resultados especiais e mapa intacta",
     [...dEtapa4.querySelectorAll("#results .res")].map(b=>b.dataset.r).join("|")===
-      "Golo|Defesa|Fora / Poste|Perda Bola|Falha Técnica|Falta Sofrida|Roubo Sofrido|Bloco|Roubo Feito|7m|Exclusão 2'|Time-out|Desqualificação" &&
+      "Golo|Defesa|Fora / Poste|Perda Bola|Falha Técnica|Falta Sofrida|Roubo Sofrido|Bloco Sofrido|Bloco|Roubo Feito|7m|Exclusão 2'|Time-out|Desqualificação" &&
     [...dEtapa4.querySelectorAll("#specialShots .res")].map(b=>b.dataset.tipo).join("|")==="CA 1ª|CA 2ª|CA 3ª|7m|BA" &&
     [...dEtapa4.querySelectorAll("#court .zlabel")].map(x=>x.textContent).join("|")===
       "Ponta Esq|Penetração Esq|Penetração Centro|Penetração Dir|Ponta Dir|Pivot Esq|Pivot Centro|Pivot Dir|6mt Esq|6mt Centro|6mt Dir|9mt Esq|9mt Centro|9mt Dir");
@@ -819,6 +819,56 @@ try {
     testGame.events[1].equipa==="Adversário" &&
     testGame.events[1].resultado==="Perda Bola" &&
     dEtapa4.querySelector('[data-roster-team="MinhaEquipa"]').classList.contains("teamSel"));
+  // Par bloco/roubo: um so evento, contraparte identificada depois.
+  cEtapa4(dEtapa4.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
+  cEtapa4(bEtapa4("Bloco Sofrido"));
+  check("par bloco sofrido grava e pede quem fez com foto numero nome",
+    testGame.events.length===3 && testGame.events[2].resultado==="Bloco Sofrido" &&
+    dEtapa4.getElementById("pairPicker").textContent.includes("Quem fez o bloco?") &&
+    dEtapa4.getElementById("pairPicker").textContent.includes("10") &&
+    dEtapa4.getElementById("pairPicker").textContent.includes("Jogadora Tres"));
+  cEtapa4(dEtapa4.querySelector('[data-pair-player="10"]'));
+  check("par bloco um evento conta fez e sofreu",
+    testGame.events.length===3 && testGame.events[2].contraparteNumero===10 &&
+    testGame.events[2].contrapartePapel==="fez" &&
+    dEtapa4.getElementById("pairPicker").textContent.trim()==="");
+  cEtapa4(dEtapa4.querySelector('[data-live-view="geral"]'));
+  check("par bloco aparece Estatistica Geral",
+    dEtapa4.getElementById("panel-live").textContent.includes("Blocos feitos / sofridos"));
+  cEtapa4(dEtapa4.querySelector('[data-live-view="individual"]'));
+  check("par bloco aparece Estatistica Individual",
+    dEtapa4.getElementById("panel-live").textContent.includes("Bloco F/S"));
+  cEtapa4(dEtapa4.querySelector('[data-live-view="timeline"]'));
+  check("par bloco aparece Time Line com fez e sofreu",
+    dEtapa4.getElementById("panel-live").textContent.includes("bloco feito por") &&
+    dEtapa4.getElementById("panel-live").textContent.includes("sofrido por"));
+  cEtapa4(dEtapa4.querySelector('[data-live-view="recolha"]'));
+  cEtapa4(dEtapa4.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
+  cEtapa4(bEtapa4("Roubo Feito"));
+  check("par roubo feito pede quem sofreu",
+    testGame.events.length===4 &&
+    dEtapa4.getElementById("pairPicker").textContent.includes("Quem sofreu o roubo?"));
+  cEtapa4(dEtapa4.querySelector('[data-pair-cancel]'));
+  check("par cancelar sem identificar mantem evento",
+    testGame.events.length===4 && !testGame.events[3].contraparteJogadora &&
+    dEtapa4.getElementById("pairPicker").textContent.trim()==="");
+  cEtapa4(dEtapa4.querySelector('[data-live-view="timeline"]'));
+  cEtapa4(dEtapa4.querySelector('[data-edit-event="3"]'));
+  check("editor timeline mostra contraparte quem sofreu",
+    !!dEtapa4.getElementById("editContraparte") &&
+    dEtapa4.getElementById("editContraparteLabel").textContent.includes("quem sofreu o roubo"));
+  dEtapa4.getElementById("editContraparte").value="10";
+  cEtapa4(dEtapa4.getElementById("editSave"));
+  check("editor timeline identifica contraparte sem duplicar evento",
+    testGame.events.length===4 && testGame.events[3].contraparteNumero===10 &&
+    testGame.events[3].contrapartePapel==="sofreu");
+  cEtapa4(dEtapa4.querySelector('[data-edit-event="3"]'));
+  dEtapa4.getElementById("editResultado").value="Perda Bola";
+  dEtapa4.getElementById("editResultado").dispatchEvent(new wEtapa4.Event("change",{bubbles:true}));
+  cEtapa4(dEtapa4.getElementById("editSave"));
+  check("editor resultado nao-par limpa contraparte",
+    testGame.events[3].resultado==="Perda Bola" && !testGame.events[3].contraparteJogadora);
+  cEtapa4(dEtapa4.querySelector('[data-live-view="recolha"]'));
   cEtapa4(dEtapa4.getElementById("partBtn"));
   check("etapa4 TESTE fim 1a parte vira campo e prepara 2a",
     testGame.part===2 && testGame.courtFlip===true &&
@@ -1083,7 +1133,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.35.0")&&idx.includes("app.css?v=v8.35.0")&&
+      idx.includes("main.mjs?v=v8.36.0")&&idx.includes("app.css?v=v8.36.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1100,17 +1150,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.35.0')&&vig.includes('TARGET = "v8.35.0"')&&
+      idx.includes('js/atualizar.js?v=v8.36.0')&&vig.includes('TARGET = "v8.36.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.35.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.35.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.36.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.36.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.35.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.36.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");

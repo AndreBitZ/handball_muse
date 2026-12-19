@@ -3,8 +3,8 @@
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
 // 7m ganho+exclusao+remate 7m e uma posse, Bloco/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.35.0";
-  var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido"};
+import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.36.0";
+  var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido","Bloco Sofrido":"Bloco sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
   var ADMIN = ["Time-out","Exclusão 2'","Desqualificação"];
@@ -32,7 +32,11 @@ import { escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.35.0";
     var out={}; TEAMS.forEach(function(k){out[k]={paceSimples:0,paceCompleto:0};});
     (g.events||[]).forEach(function(e){
       var o=out[e.equipa]; if(!o||isAnnulled(e)) return;
-      if(SHOTS.indexOf(e.resultado)>=0 || LOSSES.indexOf(e.resultado)>=0) o.paceSimples++;
+      var pair=pairInfo(e);
+      // PACE simples canonico do par: conta uma vez na equipa que sofreu
+      // (remate bloqueado ou perda por roubo), registe quem registar.
+      if(pair) out[pair.victimTeam].paceSimples++;
+      else if(SHOTS.indexOf(e.resultado)>=0 || LOSSES.indexOf(e.resultado)>=0) o.paceSimples++;
       if(ADMIN.indexOf(e.resultado)<0) o.paceCompleto++;
     });
     return out;
@@ -185,7 +189,7 @@ import { escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.35.0";
       o.duracaoRegistadaMedia=o.possesComTempo?o.duracaoRegistada/o.possesComTempo:null;});
     out.possessions=built.possessions;
     out.coverage=coverageOf(g,built.events,built.possessions,built.meta);
-    out.reconciliacao="PACE simples = remates + perdas sem remate. PACE completo = todos os registos excepto Time-out, exclusões e desqualificação (inclui Falta Sofrida, 7m ganho, Bloco e Roubo Feito). Posses ligadas = ataques derivados; usa posses para eficiência e PACE simples/PACE completo para volume/ritmo. Não somar os três. Eventos anulados na reconciliação não contam em posses nem em PACE simples/PACE completo; eventos sem tempo contam no volume e ficam assinalados, sem tempo inventado.";
+    out.reconciliacao="PACE simples = remates + perdas sem remate. PACE completo = todos os registos excepto Time-out, exclusões e desqualificação (inclui Falta Sofrida, 7m ganho, Bloco/Bloco Sofrido e Roubo Feito/Sofrido). Posses ligadas = ataques derivados; usa posses para eficiência e PACE simples/PACE completo para volume/ritmo. Não somar os três. Eventos anulados na reconciliação não contam em posses nem em PACE simples/PACE completo; eventos sem tempo contam no volume e ficam assinalados, sem tempo inventado.";
     return out;
   }
   function coverageText(c){
@@ -258,7 +262,7 @@ import { escHtml, xgOf } from "./01-utils-xg.mjs?v=v8.35.0";
       "<span class=\"possChip\">administrativos fora <b>"+c.administrativosExcluidos+"</b></span>"+
       "<span class=\"possChip\">transições defensivas <b>"+c.transicoes+"</b></span></div></div>"+
       "<details class=\"possDetails\"><summary>Como ler posses, PACE simples e PACE completo</summary>"+
-      "<p>Posses ligadas são ataques derivados dos eventos. Exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse. Bloco e Roubo Feito fecham a posse adversária como transição; Falta Sofrida continua o ataque. A recuperação real da bola não é registada.</p>"+
+      "<p>Posses ligadas são ataques derivados dos eventos. Exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse. Bloco/Roubo Feito fecham a posse adversária como transição e Bloco/Roubo Sofrido fecham a própria; Falta Sofrida continua o ataque. A recuperação real da bola não é registada.</p>"+
       "<p>"+escHtml(st.reconciliacao)+"</p>"+
       "<p>"+escHtml(coverageText(c))+" Denominadores: "+escHtml(c.denominadores.golosPorPosse)+"; "+escHtml(c.denominadores.xgPorPosse)+".</p></details>"+
       "<details class=\"possDetails\"><summary>Ver posses ligadas uma a uma ("+st.possessions.length+")</summary>"+(list||"<p class=\"hint\">Sem posses deriváveis.</p>")+"</details></section>";

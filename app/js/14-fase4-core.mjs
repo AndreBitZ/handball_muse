@@ -1,7 +1,7 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints } from "./01-utils-xg.mjs?v=v8.35.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, pairInfo, pairPoints } from "./01-utils-xg.mjs?v=v8.36.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -16,6 +16,7 @@ export function pointsOf(ev, priorExclusions) {
     case "Defesa": case "Fora / Poste": return xg == null ? 0 : 1 - 10 * xg;
     case "Falha Técnica": case "Perda Bola": return -6;
     case "Roubo Sofrido": return -8;
+    case "Bloco Sofrido": return -4;
     case "Bloco": return 4;
     case "Roubo Feito": return 6;
     case "Falta Sofrida": return 1;
@@ -35,7 +36,7 @@ export function hashGame(g) {
   for (const e of (g && g.events) || []) {
     mix(e.id); mix(e.t); mix(e.parte); mix(e.equipa); mix(e.numero); mix(e.jogadora); mix(e.cipa);
     mix(e.resultado); mix(e.tipo); mix(e.zona); mix(e.situacao); mix(e.sistemaDefensivo);
-    mix(e.gr); mix(e.grAdv); mix(e.zonaBaliza); mix(e.jogada); mix(e.anulado?1:0); mix(e.reconciliacao);
+    mix(e.gr); mix(e.grAdv); mix(e.contraparteEquipa); mix(e.contraparteNumero); mix(e.contraparteJogadora); mix(e.contraparteCipa); mix(e.contrapartePapel); mix(e.zonaBaliza); mix(e.jogada); mix(e.anulado?1:0); mix(e.reconciliacao);
   }
   for (const [k,v] of Object.entries((g && g.minutesByCipa) || {})) { mix(k); mix(v); }
   for (const team of ["MinhaEquipa","Adversário"]) {
@@ -52,7 +53,8 @@ export function aggregateGames(games) {
   games = (games || []).filter(g => !g.teste);
   const teams = {}, players = {}, goalkeepers = {};
   const blankTeam = name => ({ name, games: 0, wins: 0, draws: 0, losses: 0, goals: 0, conceded: 0,
-    shots: 0, xg: 0, perdas: 0, roubos: 0, faltas: 0, seteWon: 0, seteShots: 0, seteGoals: 0,
+    shots: 0, xg: 0, perdas: 0, roubos: 0, blocosFeitos: 0, blocosSofridos: 0,
+    roubosFeitos: 0, roubosSofridos: 0, faltas: 0, seteWon: 0, seteShots: 0, seteGoals: 0,
     excl: 0, paceSimples: 0, paceCompleto: 0 });
   for (const g of games) {
     const sides = [["MinhaEquipa", g.teamName], ["Adversário", g.oppName]];
@@ -72,16 +74,23 @@ export function aggregateGames(games) {
       if (SHOT_RESULTS.includes(e.resultado)) { t.shots++; t.xg += xgOf(e) || 0;
         if (e.tipo === "7m") { t.seteShots++; if (e.resultado === "Golo") t.seteGoals++; } }
       if (["Perda Bola", "Falha Técnica"].includes(e.resultado)) t.perdas++;
-      if (e.resultado === "Roubo Sofrido") t.roubos++;
+      const pair = pairInfo(e);
+      if (pair) {
+        const makerTeam = teams[pair.makerTeam === "MinhaEquipa" ? g.teamName : g.oppName];
+        const victimTeam = teams[pair.victimTeam === "MinhaEquipa" ? g.teamName : g.oppName];
+        if (pair.kind === "bloco") { if(makerTeam)makerTeam.blocosFeitos++; if(victimTeam)victimTeam.blocosSofridos++; }
+        else { if(makerTeam)makerTeam.roubosFeitos++; if(victimTeam){victimTeam.roubosSofridos++; victimTeam.roubos++;} }
+        if (victimTeam) victimTeam.paceSimples++;
+      }
       if (e.resultado === "Falta Sofrida") t.faltas++;
       if (e.resultado === "7m") t.seteWon++;
       if (["Exclusão 2'", "Desqualificação"].includes(e.resultado)) t.excl++;
-      if (SHOT_RESULTS.includes(e.resultado) || PERDAS.includes(e.resultado)) t.paceSimples++;
+      if (!pair && (SHOT_RESULTS.includes(e.resultado) || PERDAS.includes(e.resultado))) t.paceSimples++;
       if (!["Time-out", "Exclusão 2'", "Desqualificação"].includes(e.resultado)) t.paceCompleto++;
       if (e.jogadora) {
         const key = e.cipa || (teamName + "|" + e.numero + "|" + e.jogadora);
         const p = players[key] = players[key] || { key, cipa: e.cipa || "", name: e.jogadora, team: teamName,
-          numero: e.numero, games: [], events: 0, goals: 0, shots: 0, xg: 0, perdas: 0, faltas: 0, sete: 0, excl: 0, pts: 100, ptsDelta: 0, minutesSec: 0 };
+          numero: e.numero, games: [], events: 0, goals: 0, shots: 0, xg: 0, perdas: 0, faltas: 0, sete: 0, excl: 0, blocosFeitos: 0, blocosSofridos: 0, roubosFeitos: 0, roubosSofridos: 0, pts: 100, ptsDelta: 0, minutesSec: 0 };
         if (!p.games.includes(g.id)) p.games.push(g.id);
         p.team = teamName; p.numero = e.numero; p.name = e.jogadora;
         const exclKey = g.id + "|" + key; exclByPlayer[exclKey] = exclByPlayer[exclKey] || 0;
@@ -93,6 +102,29 @@ export function aggregateGames(games) {
         if (PERDAS.includes(e.resultado)) p.perdas++;
         if (e.resultado === "Falta Sofrida") p.faltas++;
         if (e.resultado === "7m") p.sete++;
+        if (pair) {
+          if (pair.kind === "bloco") p[pair.primaryRole === "fez" ? "blocosFeitos" : "blocosSofridos"]++;
+          else p[pair.primaryRole === "fez" ? "roubosFeitos" : "roubosSofridos"]++;
+        }
+      }
+      // Contraparte identificada conta individual sem duplicar o evento:
+      // estatistica fez/sofreu, pontos espelhados e envolvimento no indice.
+      if (pair && pair.counterpart.identified) {
+        const c = pair.counterpart;
+        const cTeamName = c.equipa === "MinhaEquipa" ? g.teamName : g.oppName;
+        const cKey = c.cipa || (cTeamName + "|" + c.numero + "|" + c.jogadora);
+        const cp = players[cKey] = players[cKey] || { key: cKey, cipa: c.cipa || "", name: c.jogadora, team: cTeamName,
+          numero: c.numero, games: [], events: 0, goals: 0, shots: 0, xg: 0, perdas: 0, faltas: 0, sete: 0, excl: 0,
+          blocosFeitos: 0, blocosSofridos: 0, roubosFeitos: 0, roubosSofridos: 0, pts: 100, ptsDelta: 0, minutesSec: 0 };
+        if (!cp.games.includes(g.id)) cp.games.push(g.id);
+        cp.team = cTeamName; cp.numero = c.numero; cp.name = c.jogadora;
+        cp.events++;
+        cp.ptsDelta += pairPoints(pair.kind, pair.counterpartRole);
+        if (pair.kind === "bloco") cp[pair.counterpartRole === "fez" ? "blocosFeitos" : "blocosSofridos"]++;
+        else {
+          cp[pair.counterpartRole === "fez" ? "roubosFeitos" : "roubosSofridos"]++;
+          if (pair.counterpartRole === "sofreu") cp.perdas++;
+        }
       }
       if (["Golo", "Defesa"].includes(e.resultado)) {
         const grName = e.equipa === "MinhaEquipa" ? e.grAdv : e.gr;
@@ -141,7 +173,7 @@ export function aggregateGames(games) {
 // Cache derivada: memoria + storage local opcional. Nunca entra no store
 // nem sincroniza para a Drive; apagar a cache nao perde dados nenhuns.
 export function createAggregateCache(storage, maxEntries) {
-  const KEY = "muse_andebol_agg_cache_v2"; // v2: rating normalizado etapa 2
+  const KEY = "muse_andebol_agg_cache_v3"; // v2: rating normalizado etapa 2
   let mem = {};
   try { if (storage) mem = JSON.parse(storage.getItem(KEY) || "{}") || {}; } catch (e) { mem = {}; }
   const persist = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* cache cheia: segue em memoria */ } };

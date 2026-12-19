@@ -1,9 +1,39 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.35.0";
+export const APP_VERSION="v8.36.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
-export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
+export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
+// Bloco/Roubo sao eventos a pares num so registo: a jogadora principal
+// (equipa/numero/jogadora/cipa) e a contraparte adversaria identificada
+// depois (contraparte*). O resultado diz o papel da principal; a
+// contraparte tem sempre o papel oposto. Sem identificacao, as equipas
+// contam na mesma (fez/sofreu) e a individual fica por identificar.
+export const PAIR_RESULTS = ["Bloco Sofrido","Bloco","Roubo Sofrido","Roubo Feito"];
+export const pairInfo = ev => {
+  if(!ev || !PAIR_RESULTS.includes(ev.resultado)) return null;
+  const kind = ev.resultado.startsWith("Bloco") ? "bloco" : "roubo";
+  const primaryRole = ev.resultado.endsWith("Sofrido") ? "sofreu" : "fez";
+  const otherTeam = ev.equipa==="MinhaEquipa" ? "Adversário" : "MinhaEquipa";
+  const primary = {equipa:ev.equipa,numero:ev.numero??null,jogadora:ev.jogadora||null,
+    cipa:ev.cipa?String(ev.cipa):null,identified:!!(ev.jogadora||ev.numero!=null||ev.cipa)};
+  const counterpart = {equipa:otherTeam,numero:ev.contraparteNumero??null,
+    jogadora:ev.contraparteJogadora||null,cipa:ev.contraparteCipa?String(ev.contraparteCipa):null,
+    identified:!!(ev.contraparteJogadora||ev.contraparteNumero!=null||ev.contraparteCipa)};
+  const maker = primaryRole==="fez" ? primary : counterpart;
+  const victim = primaryRole==="sofreu" ? primary : counterpart;
+  return {kind,primaryRole,counterpartRole:primaryRole==="fez"?"sofreu":"fez",
+    primary,counterpart,maker,victim,makerTeam:maker.equipa,victimTeam:victim.equipa};
+};
+export const pairPoints = (kind,role) =>
+  kind==="bloco" ? (role==="fez"?4:-4) : (role==="fez"?6:-8);
+export const pairLabel = ev => {
+  const p=pairInfo(ev); if(!p)return "";
+  const who=x=>x.identified?((x.numero??"")+" "+(x.jogadora||"")).trim():"por identificar";
+  return p.kind==="bloco"
+    ? "bloco feito por "+who(p.maker)+" · sofrido por "+who(p.victim)
+    : "roubo feito por "+who(p.maker)+" · sofrido por "+who(p.victim);
+};
 export const SHOT_RESULTS = ["Golo","Defesa","Fora / Poste"];
 export const SITUACOES = ["Igualdade","Superioridade","Inferioridade","7x6"];
 export const XG = {"CA":0.838,"Pivot Centro":0.833,"7m":0.740,"BA":0.654,"Penetração Dir":0.635,"6m Dir":0.635,

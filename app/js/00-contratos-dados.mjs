@@ -5,7 +5,7 @@
 // schema futuro (> suportado) fica intacto para rollback/leitura antiga.
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino"];
-  var RESULTADOS=["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
+  var RESULTADOS=["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
   var SITUACOES=["Igualdade","Superioridade","Inferioridade","7x6"];
   var ORIGENS=["app","drive","fap","sheets","manual","teste","importado","desconhecida"];
   function isObj(x){return !!x&&typeof x==="object"&&!Array.isArray(x);}

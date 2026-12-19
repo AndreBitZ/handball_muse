@@ -1,18 +1,18 @@
 // Testes directos dos ES modules (fase 2 completa), sem JSDOM.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.35.0";
-import { APP_VERSION, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs?v=v8.35.0";
-import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.35.0";
-import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.35.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.35.0";
-import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.35.0";
-import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.35.0";
-import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.35.0";
-import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.35.0";
-import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.35.0";
+import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.36.0";
+import { APP_VERSION, pairInfo, pairPoints, pairLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent } from "./app/js/01-utils-xg.mjs?v=v8.36.0";
+import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.36.0";
+import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.36.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.36.0";
+import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.36.0";
+import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.36.0";
+import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.36.0";
+import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.36.0";
+import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.36.0";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.35.0",APP_VERSION==="v8.35.0");
+check("APP_VERSION v8.36.0",APP_VERSION==="v8.36.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -46,11 +46,11 @@ let threw=false; try{callModule("naoExiste");}catch(e){threw=true;}
 check("callModule falha claro sem modulo",threw);
 // Lazy real: relatorios/treino nao estao importados estaticamente em main.mjs,
 // carregam por ensureLazy e registam-se em ctx.
-const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.35.0",import.meta.url),"utf8");
+const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.36.0",import.meta.url),"utf8");
 check("main sem import estatico lazy",
   !mainSrc.includes('05-relatorios-fap.mjs?v=')&&
   !mainSrc.includes('11-etapa3-treino.mjs?v=')&&
-  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.35.0"'));
+  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.36.0"'));
 check("lazy declarados",LAZY_MODULES.join(",")==="relatorios,leitura,treino");
 check("lazy por carregar antes de abrir",!ctx.lazyLoaded.relatorios&&typeof ctx.fapData!=="function");
 await ensureLazy(["relatorios","treino"]);
@@ -188,7 +188,7 @@ const c1=cache.get([g4]),c2=cache.get([jogoF4()]);
 check("fase4 cache miss depois hit",!c1.cached&&c2.cached&&c1.agg.teams["Equipa A"].goals===1);
 const g4b=jogoF4(); g4b.events[0].resultado="Defesa";
 check("fase4 cache invalida por hash",!cache.get([g4b]).cached);
-check("fase4 cache persistida fora do store",Object.keys(memStore.d).join()==="muse_andebol_agg_cache_v2");
+check("fase4 cache persistida fora do store",Object.keys(memStore.d).join()==="muse_andebol_agg_cache_v3");
 check("fase4 agregado serializavel",Array.isArray(c1.agg.players["Equipa A|11|Jogadora Um"].games));
 for(const dim of F4.TEMPORAL_DIMENSIONS){
   const maps=F4.temporalMaps(g4,dim);
@@ -223,7 +223,7 @@ const pls=F4.playlists(g4);
 check("fase4 playlists temas",pls.some(p=>p.id==="golos-pivot-sofridos"&&p.events.length===1)&&pls.some(p=>p.id==="perdas-superioridade"));
 const reading=F4.computeGameReading(g4);
 check("fase4 pacote worker",reading.hash===F4.hashGame(g4)&&reading.replay.length===4&&!!reading.temporal.bloco);
-check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.35.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
+check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.36.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
 
 // ---- Fase 5: contrato tracking, leitura, anexo leve, porta POC ----
 const F5=HandballFase5;
@@ -293,13 +293,13 @@ check("fase5 POC aprova anonimo e nomeado com criterios",
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8}).pass&&
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.97,identitySwapsPer10Min:0}).pass&&
   !F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.8,identitySwapsPer10Min:0}).pass);
-const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.35.0",import.meta.url),"utf8");
+const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.36.0",import.meta.url),"utf8");
 check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
   src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&
   src07.includes("sanitizeVideoUrl")&&!src07.includes("uploadDriveFile")&&
   src07.includes("nunca fica na Drive"));
-const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.35.0",import.meta.url),"utf8")+
-  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.35.0",import.meta.url),"utf8");
+const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.36.0",import.meta.url),"utf8")+
+  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.36.0",import.meta.url),"utf8");
 check("fase5 sem dados embebidos nem tracking automatico",
   !src15.match(/Lusitano|Estarreja|Garrett/)&&src15.includes("nunca vídeo"));
 
@@ -364,6 +364,27 @@ check("preferencia scouting focado nas settings locais",
 check("etapa2 mapa temporal tipo agrupa CA",F4.temporalMaps({events:[
  {t:10,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"CA 1ª"},
  {t:20,parte:1,equipa:"Adversário",resultado:"Defesa",tipo:"CA 3ª"}]},"tipo").some(m=>m.key==="CA"&&m.n===2&&m.MinhaEquipa.zones.CA.shots===1));
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Etapa 3: escaloes sem fugas ----
@@ -371,9 +392,9 @@ check("etapa3 FAP so senior/sub18 feminino, outro escalao null",
   fapEscalaoKey("Sénior Feminino")==="senior"&&fapEscalaoKey("Sub18 Feminino")==="sub18"&&
   fapEscalaoKey("Sub16 Feminino")===null&&fapEscalaoKey("Sénior Masculino")===null&&
   fapEscalaoKey("")===null&&ESCALOES.length===6);
-const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.35.0",import.meta.url),"utf8");
-const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.35.0",import.meta.url),"utf8");
-const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.35.0",import.meta.url),"utf8");
+const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.36.0",import.meta.url),"utf8");
 check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
   !src05.includes('?"sub18":"senior"')&&src08.includes("fapKeyForEscalao(escalao)")&&
   src08.includes("normalizeEscalao(esc.label||esc.escalao,key)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
@@ -388,6 +409,27 @@ check("auditoria mapa tipo desconhecido visivel e anulado fora",
 check("etapa3 profundidade so plantel da equipa/escalao",
   src04.includes("roster.filter(i=>ctx.HandballZerozero.effectivePosition")&&
   !src04.includes("Object.values(ctx.store.atletas||{}).filter(a=>a.posicao===pos)"));
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Etapa 4: Drive leve ----
@@ -410,6 +452,27 @@ const mergedAth=F.mergeAthlete({cipa:"1",nomeCurto:"Um",fotoUrl:"f",updatedAt:"2
   {cipa:"1",nomeCurto:"Um Novo",updatedAt:"2026-02-01",inscricoes:[{epoca:"2026-27",escalao:"Sénior Feminino",equipa:"A",numero:2}]});
 check("etapa4 atleta merge inscricoes unidas lacunas preenchidas",
   mergedAth.nomeCurto==="Um Novo"&&mergedAth.fotoUrl==="f"&&mergedAth.inscricoes.length===2);
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Etapa 6: seguranca e privacidade ----
@@ -432,6 +495,27 @@ check("etapa6 credenciais mascaradas nunca repostas",
 check("etapa6 fotos jovens desligadas por defeito e tombstone atleta",
   srcAll.includes("photosYouth:false")&&srcAll.includes("deletedAtletas")&&
   srcAll.includes("deleteAthleteWithTombstone")&&srcAll.includes("Apagar atleta"));
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Etapa 7: gravacao local incremental / IndexedDB principal ----
@@ -460,10 +544,31 @@ check("etapa7 escrita incremental menor que integral",meas7.incrementalBytes<mea
 const ent7=HandballContracts.projectEntities(store7);
 check("etapa7 FAP fora da meta pequena",ent7.meta.fap===undefined&&!!ent7.fap.escaloes&&
  HandballContracts.reconstructStore(ent7,{}).fap.escaloes.senior.equipas.length===3);
-const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.35.0",import.meta.url),"utf8");
+const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.36.0",import.meta.url),"utf8");
 check("etapa7 save nao serializa store inteira localStorage",
  !src02.includes('localStorage.setItem("muse_andebol_v2", JSON.stringify(ctx.store))')&&
  src02.includes("emergencySnapshot")&&src02.includes("queuePersist")&&src02.includes("idbBoot"));
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Etapa 8: leitura de decisao ----
@@ -487,17 +592,38 @@ check("etapa8 alvos progresso dentro/fora",HandballDecision.targets(g8).length==
 const rep8=HandballDecision.reportText(g8,{players:{}},["Equipa A FAP linha oficial"]);
 check("etapa8 relatorio completo conclusao posses situacao blocos GR FAP separado",
  ["CONCLUSÃO FRIA","Posses:","Cobertura","SITUAÇÃO NUMÉRICA","BLOCOS DE 5 MINUTOS","GUARDA-REDES INDIVIDUAL","ALVOS PRÉ-JOGO","DADOS FAP (OFICIAL) — SEPARADOS","Equipa A FAP linha oficial"].every(x=>rep8.includes(x)));
-const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.35.0",import.meta.url),"utf8");
-const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.35.0",import.meta.url),"utf8");
+const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.36.0",import.meta.url),"utf8");
 const srcIndex8=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
 check("etapa8 UI alvos posses ao vivo e editar terminado",
  srcIndex8.includes('id="targets"')&&src06b.includes("Posses e eficiência ao vivo")&&
  src06b.includes("saveTargets")&&src04b.includes("data-finished-edit")&&src06b.includes("opts.game"));
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Pacote prioritario: reconciliacao, foco, tiles, defesa, video ----
-import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.35.0";
-import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.35.0";
+import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.36.0";
+import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.36.0";
 const HP=HandballPriority;
 check("pacote tiles normaliza defaults e ordem",HP.normalizeDashboardTiles(["forma","x","base","forma"]).join()==="forma,base"&&HP.normalizeDashboardTiles([]).length===4);
 const gRec={id:"gr",teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-12",jornada:"J07",fpaGameId:999,
@@ -540,23 +666,86 @@ check("pacote offset video por parte sem deriva intervalo",
  HP.videoSecond({videoOffsets:{1:600,2:4200}},{parte:2,t:1860},5)===4255&&
  HP.videoSecond({videoOffsetSeconds:600},{parte:2,t:1860},0)===660);
 check("pacote playlist avanca e termina",HP.playlistAdvance([1,2],0).index===1&&HP.playlistAdvance([1,2],1).done);
-const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.35.0",import.meta.url),"utf8");
-const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.35.0",import.meta.url),"utf8");
+const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.36.0",import.meta.url),"utf8");
+const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.36.0",import.meta.url),"utf8");
 check("pacote UI foco tiles reconciliacao defesa playlist continua",
  src17.includes("Jogadora focada (scouting)")&&src17.includes("focusModeEnabled")&&src17.includes("Escolher e ordenar tiles")&&
  src17.includes("Reconciliacao oficial")&&src17.includes("Avaliacao defensiva")&&
  src07v.includes("Ver playlist continua MP4")&&src07v.includes("Inicio 2.ª parte"));
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 check("pacote correccao sem tempo fora bloco/clips/posses",
  HandballFase4.temporalMaps({events:[{t:null,parte:null,equipa:"MinhaEquipa",resultado:"Golo"}]},"bloco").every(g=>g.key==="sem-tempo")&&
  HandballFase4.playlists({events:[{t:null,equipa:"MinhaEquipa",resultado:"Golo"}]}).length===0&&
  HP.videoSecond({videoOffsets:{1:10,2:20}},{t:null,parte:null})===null);
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 const zzBlock={actualizado:"2026-12-17T14:30:00Z",escaloes:{senior:{porCipa:{"111":{posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq",recolhidoEm:"2026-12-17"}}},sub18:{porCipa:{"111":{posicaoZerozero:"Central",posicaoApp:"Central"}}}}};
 check("zerozero mapa posicoes e sem lado nao preenche",HandballZerozero.mapZerozeroPosition("Guarda Redes")==="GR"&&HandballZerozero.mapZerozeroPosition("Ponta")===""&&HandballZerozero.mapZerozeroPosition("Lateral")==="");
 check("zerozero so preenche vazia e manual manda",HandballZerozero.effectivePosition({cipa:"111"},zzBlock,"111","Sénior Feminino").posicao==="Ponta Esq"&&HandballZerozero.effectivePosition({cipa:"111",posicao:"Pivot"},zzBlock,"111","Sénior Feminino").posicao==="Pivot");
 check("zerozero nao mistura escalao",HandballZerozero.effectivePosition({cipa:"111"},zzBlock,"111","Sub18 Feminino").posicao==="Central");
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 const possVisual=HandballPossessions.html({teamName:"Equipa A",oppName:"Equipa B",events:[
@@ -567,6 +756,27 @@ check("posses visual confronto barras KPI sem tabela larga",
  possVisual.includes("Cobertura")&&!possVisual.includes("<table")&&possVisual.includes("Como ler posses, PACE simples e PACE completo"));
 check("posses visual xG decimal virgula e n",
  possVisual.includes("0,58")&&possVisual.includes("xG total 0,58")&&possVisual.includes("n=1"));
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 // Identidade robusta: nome exacto FAP nao obrigatorio.
@@ -594,6 +804,27 @@ check("posicao manual vazia bloqueia sugestao e Sub16 nao herda",
 check("reconciliacao ID FPA vence nome variante",
   HP.findFapGame({teamName:"Lusitano",oppName:"Monte",escalao:"Sénior Feminino",fpaGameId:42},
     {escaloes:{senior:{jogos:[{id:42,casa:"LUSITANO FC",fora:"ACD MONTE"}]},sub18:{jogos:[]}}}).score>=140);
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 const orphanPlan=HandballFragments.orphanRetentionPlan([
@@ -609,6 +840,27 @@ const fapSemCal={actualizado:"2026-12-18",escaloes:{senior:{equipas:[{nome:"A",p
 const fapComCal={actualizado:"2026-12-17",escaloes:{senior:{equipas:[{nome:"A",plantel:[]}],jogos:[],calendario:[{id:9,data:"2026-12-19",casa:"ESTARREJA AC",fora:"LUSITANO FC",golosCasa:null}]}}};
 check("chooseFap nunca perde calendario do bloco perdedor",
   HandballFragments.chooseFap(fapSemCal,fapComCal).escaloes.senior.calendario.length===1);
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 const fapWeek={escaloes:{senior:{competicao:"PO10",calendario:[{id:1,data:"2026-12-19",hora:"21:00",casa:"ESTARREJA AC",fora:"LUSITANO FC",jornada:"J08",recinto:"Pavilhao"}]},sub18:{competicao:"PO12",calendario:[{id:2,data:"2026-12-20",hora:"15:00",casa:"LUSITANO FC",fora:"CJ A. GARRETT",jornada:"J10",recinto:"Fontelo"}]}}};
 check("hoje fim semana quinta sabado domingo senior sub18 separados",HP.weekendWindow(new Date("2026-12-17T12:00:00")).sabado==="2026-12-19"&&HP.weekendFixtures(fapWeek,"Lusitano",new Date("2026-12-17T12:00:00")).jogos.length===2);
@@ -627,6 +879,27 @@ check("emergencia nao ressuscita teste apagado nem fantasma Sem jogo",
 check("hoje fim semana data portuguesa e diagnostico",
   HP.weekendFixtures({escaloes:{senior:{calendario:[{id:3,data:"19/12/2026",casa:"ESTARREJA AC",fora:"LUSITANO FC",golosCasa:null}]}}},"Lusitano",new Date("2026-12-17T12:00:00")).diagnostico.calendarioNaJanela===1);
 check("hoje fim semana sabado domingo mantem e segunda rola",HP.weekendWindow(new Date("2026-12-19T12:00:00")).domingo==="2026-12-20"&&HP.weekendWindow(new Date("2026-12-20T12:00:00")).sabado==="2026-12-19"&&HP.weekendWindow(new Date("2026-12-21T12:00:00")).sabado==="2026-12-26");
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
+}
 console.log(`${n}/${n} testes core OK`);
 
 // v8.33.0 regressao screenshot Equipas: harness JSDOM inlina modulos e
@@ -668,5 +941,26 @@ console.log(`${n}/${n} testes core OK`);
   check("lazy retry automatico cache-bust e prefetch idle",
     contexto.includes("&retry=") && contexto.includes("loadLazyFile") &&
     contexto.includes("prefetchLazy"));
+}
+
+// Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
+{
+  const ev={equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Bloco Sofrido",
+    contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"fez"};
+  const pair=pairInfo(ev);
+  check("pairInfo bloco sofrido maker victim",pair.kind==="bloco"&&pair.maker.numero===10&&pair.victim.numero===11&&pair.counterpart.identified);
+  check("pairPoints espelho bloco roubo",pairPoints("bloco","fez")===4&&pairPoints("bloco","sofreu")===-4&&pairPoints("roubo","fez")===6&&pairPoints("roubo","sofreu")===-8);
+  check("pairLabel fez sofreu",pairLabel(ev).includes("bloco feito por")&&pairLabel(ev).includes("sofrido por"));
+  const g={id:"pair1",teamName:"Equipa A",oppName:"Equipa B",finished:true,season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"p1",t:10,parte:1,...ev},
+    {id:"p2",t:20,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"111",resultado:"Roubo Feito",
+      contraparteEquipa:"Adversário",contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"110",contrapartePapel:"sofreu"},
+    {id:"p3",t:30,parte:1,equipa:"Adversário",numero:10,jogadora:"Jogadora Tres",cipa:"110",resultado:"Roubo Sofrido"}]};
+  const agg=HandballFase4.aggregateGames([g]);
+  const A=Object.values(agg.teams).find(t=>t.name==="Equipa A"),B=Object.values(agg.teams).find(t=>t.name==="Equipa B");
+  check("aggregate pares canonicos equipas",A.blocosSofridos===1&&B.blocosFeitos===1&&A.roubosFeitos===2&&B.roubosSofridos===2&&A.paceSimples===1&&B.paceSimples===2);
+  check("aggregate pares individuais e pontos espelho",agg.players["111"].blocosSofridos===1&&agg.players["111"].roubosFeitos===1&&agg.players["110"].blocosFeitos===1&&agg.players["110"].roubosSofridos===2&&agg.players["111"].pts===102&&agg.players["110"].pts===88);
+  const poss=HandballPossessions.stats(g);
+  check("posses pares PACE simples vitima uma vez",poss.MinhaEquipa.paceSimples===1&&poss["Adversário"].paceSimples===2);
 }
 console.log(`${n}/${n} testes core OK`);

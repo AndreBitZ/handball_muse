@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.35.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.35.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.35.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.36.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.36.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.36.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -12,6 +12,7 @@ const homeLabel = (...args) => callModule("homeLabel", ...args);
 const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const oppLabel = (...args) => callModule("oppLabel", ...args);
 const save = (...args) => callModule("save", ...args);
+const render = (...args) => callModule("render", ...args);
 const renderFocusPanel = (...args) => callModule("renderFocusPanel", ...args);
 const wizardValido = (...args) => callModule("wizardValido", ...args);
 // handball_muse modulo 06-live-render.js - Jogadoras, resultados, mapa e sistemas do Ao vivo.
@@ -197,6 +198,56 @@ function renderPlayers(){
       ". Minutos por atleta no perfil e no jogo.";
   renderPlayPicker();
   renderFocusPanel();
+  // Contraparte bloco/roubo: passo rapido opcional depois de gravar.
+  // Cancelar/sem identificar mantem o evento e as estatisticas de equipa.
+  const pairEl=$("pairPicker");
+  if(pairEl){
+    const prompt=ctx.pairPrompt;
+    const ev=prompt&&prompt.gameId===ctx.game.id
+      ? ctx.game.events.find(e=>e.id===prompt.eventId) : null;
+    const pair=ev?pairInfo(ev):null;
+    if(!pair){ if(prompt)ctx.pairPrompt=null; pairEl.innerHTML=""; }
+    else{
+      const team=pair.counterpart.equipa;
+      const onCourt=new Set(ctx.game.onCourtByTeam[team]||[]);
+      const roster=[...(ctx.game.rosters[team]||[])].sort((a,b)=>
+        (onCourt.has(courtKey(b))-onCourt.has(courtKey(a))) ||
+        (Number(a[0])||0)-(Number(b[0])||0));
+      const pergunta=pair.counterpartRole==="fez"
+        ? (pair.kind==="bloco"?"Quem fez o bloco?":"Quem fez o roubo?")
+        : (pair.kind==="bloco"?"Quem sofreu o bloco?":"Quem sofreu o roubo?");
+      pairEl.innerHTML=`<section class="pairPickerCard" aria-label="Identificar contraparte">
+        <div class="pairPickerHead"><div><h3>${pergunta}</h3>
+        <p>Evento já gravado: ${escHtml(ev.resultado)} · ${escHtml(courtLabel(ev.equipa))} nº${escHtml(ev.numero??"")} ${escHtml(nomeCurto(ev.jogadora||""))}. Toca na adversária de ${escHtml(courtLabel(team))} para contar fez e sofreu.</p></div>
+        <button type="button" data-pair-cancel>Sem identificar / cancelar</button></div>
+        <div class="pairPickerGrid">${roster.map(pl=>`
+          <button type="button" class="pairPlayer" data-pair-player="${escHtml(pl[0])}" aria-label="Identificar ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))}">
+            ${livePhotoHtml(team,pl)}<b>${escHtml(pl[0])}</b><span>${escHtml(nomeCurto(pl[1]))}</span>
+            <small>${escHtml(positionOf(team,pl,false))}${onCourt.has(courtKey(pl))?" · em campo":""}</small>
+          </button>`).join("")||'<p class="hint">Plantel adversário vazio: evento fica guardado sem contraparte identificada.</p>'}</div>
+      </section>`;
+      pairEl.querySelector("[data-pair-cancel]").onclick=()=>{
+        ctx.pairPrompt=null; pairEl.innerHTML="";
+        mostrarMensagem("Evento mantido sem contraparte identificada. Podes identificar depois em Time Line → Eventos → Editar.");
+      };
+      pairEl.querySelectorAll("[data-pair-player]").forEach(b=>b.onclick=()=>{
+        const pl=(ctx.game.rosters[team]||[]).find(x=>String(x[0])===String(b.dataset.pairPlayer));
+        if(!pl)return;
+        ev.contraparteNumero=pl[0];
+        ev.contraparteJogadora=semAcentos(pl[1]);
+        ev.contraparteCipa=pl[2]?String(pl[2]):null;
+        ev.contraparteEquipa=team;
+        ev.contrapartePapel=pair.counterpartRole;
+        ev.editadoEm=new Date().toISOString();
+        ctx.game.updatedAt=ev.editadoEm;
+        ctx.pairPrompt=null;
+        save(); render();
+        const done=pairInfo(ev);
+        mostrarMensagem((done.kind==="bloco"?"Bloco":"Roubo")+": fez "+done.maker.numero+" "+nomeCurto(done.maker.jogadora||"")+
+          " · sofreu "+done.victim.numero+" "+nomeCurto(done.victim.jogadora||"")+".");
+      });
+    }
+  }
   $("selPlayer").textContent = ctx.game.player
     ? "· " + (ctx.game.team==="MinhaEquipa"?homeLabel():oppLabel()) + " nº" + ctx.game.player[0] + " " + nomeCurto(ctx.game.player[1])
     : "· escolhe a jogadora";
@@ -249,7 +300,7 @@ function finishShot(tipo,zona){
 }
 function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
-    ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(r) ? "perda" :
+    ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" :
     ["Exclusão 2'","Desqualificação","Time-out"].includes(r) ? "raro" : "";
   $("results").innerHTML = RESULTS.filter(r=>!(ctx.game.fastMode&&(r==="Bloco"||r==="Roubo Feito"))).map(r =>
     `<button class="res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}">${r}</button>`).join("");
@@ -282,16 +333,22 @@ function renderCourt(){
 }
 function teamStats(team){
   const evs = ctx.game.events.filter(e => e.equipa===team);
+  const pairs = ctx.game.events.map(pairInfo).filter(Boolean);
   const shots = evs.filter(e => SHOT_RESULTS.includes(e.resultado));
   const goals = evs.filter(e => e.resultado==="Golo").length;
   const xg = shots.reduce((a,e)=>a+(xgOf(e)||0),0);
   const perdas = evs.filter(e => ["Perda Bola","Falha Técnica"].includes(e.resultado)).length;
-  const roubos = evs.filter(e => e.resultado==="Roubo Sofrido").length;
+  const roubos = pairs.filter(p=>p.kind==="roubo"&&p.victimTeam===team).length;
+  const blocosFeitos = pairs.filter(p=>p.kind==="bloco"&&p.makerTeam===team).length;
+  const blocosSofridos = pairs.filter(p=>p.kind==="bloco"&&p.victimTeam===team).length;
+  const roubosFeitos = pairs.filter(p=>p.kind==="roubo"&&p.makerTeam===team).length;
+  const roubosSofridos = roubos;
   const faltas = evs.filter(e => e.resultado==="Falta Sofrida").length;
   const seteTent = shots.filter(e=>e.tipo==="7m").length;
   const seteGolos = shots.filter(e=>e.tipo==="7m"&&e.resultado==="Golo").length;
   const paceSimples = shots.length + evs.filter(e =>
-    ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado)).length;
+    ["Perda Bola","Falha Técnica"].includes(e.resultado)).length +
+    pairs.filter(p=>p.victimTeam===team).length;
   // PACE completo: todos os registos validos excepto Time-out/exclusoes/
   // desqualificacao. Evento anulado na reconciliacao nao conta em nenhum
   // PACE; evento sem tempo conta no volume (tempo desconhecido, nao zero).
@@ -299,7 +356,7 @@ function teamStats(team){
     !["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado) &&
     !String(e.resultado||"").includes("anulado")).length;
   return {goals, shots:shots.length, efic:shots.length?Math.round(100*goals/shots.length)+"%":"—",
-          xg:+xg.toFixed(2), perdas, roubos, faltas, sete:seteTent+" / "+seteGolos,
+          xg:+xg.toFixed(2), perdas, roubos, blocosFeitos, blocosSofridos, roubosFeitos, roubosSofridos, faltas, sete:seteTent+" / "+seteGolos,
           paceSimples, paceCompleto, paragens:paceCompleto-paceSimples};
 }
 function confrontoTable(rows, L, A){

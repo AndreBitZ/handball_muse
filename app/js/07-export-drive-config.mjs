@@ -1,8 +1,8 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.35.0";
-import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.35.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.35.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.36.0";
+import { escHtml, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.36.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.36.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -28,9 +28,9 @@ function csvField(value){
   return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
 }
 function csvContent(g){ g=g||ctx.game;
-  const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,zona_baliza,jogada,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,xg\n";
+  const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,zona_baliza,jogada,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,contraparte_equipa,contraparte_numero,contraparte_jogadora,contraparte_papel,xg\n";
   const body = (g.events||[]).map(e => [e.t,Number.isFinite(Number(e.t))?Math.floor(Number(e.t)/60):"",e.parte??"",e.equipa,e.numero??"",e.jogadora??"",
-    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",xgOf(e)??""]
+    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",e.contraparteEquipa??"",e.contraparteNumero??"",e.contraparteJogadora??"",e.contrapartePapel??"",xgOf(e)??""]
     .map(csvField).join(",")).join("\n");
   return head+body;
 }

@@ -1,9 +1,9 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.35.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.35.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.35.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.35.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.36.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.36.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.36.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.36.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -104,7 +104,11 @@ function mergeDriveDatabase(remote){
         // Edicao geral: mesmo id, copia editada mais recente vence a antiga.
         const sameIdx=e.id?grp.items.findIndex(x=>x.id===e.id):-1;
         if(sameIdx>=0){
-          if(String(e.editadoEm||"")>String(grp.items[sameIdx].editadoEm||""))grp.items[sameIdx]=e;
+          const cur=grp.items[sameIdx];
+          const enriched=x=>!!(x.contraparteJogadora||x.contraparteNumero||x.contraparteCipa);
+          if(String(e.editadoEm||"")>String(cur.editadoEm||"")||
+             (String(e.editadoEm||"")===String(cur.editadoEm||"")&&enriched(e)&&!enriched(cur)))
+            grp.items[sameIdx]=e;
           return;
         }
         // Cópia com CIPA e cópia antiga sem CIPA do mesmo evento contam uma vez.

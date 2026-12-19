@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.35.0">
-<link rel="icon" href="icon.svg?v=v8.35.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.36.0">
+<link rel="icon" href="icon.svg?v=v8.36.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.35.0">
+<link rel="stylesheet" href="css/app.css?v=v8.36.0">
 </head>
 <body>
 <div id="flash"></div>
@@ -99,6 +99,7 @@
     <p><button id="seteGuiado" class="primary" style="width:100%;padding:16px">7m + exclusão (guiado, 3 linhas)</button></p>
     <p class="hint" id="wizardHint"></p>
     <p class="hint" id="flowHint">Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa.</p>
+    <div id="pairPicker" aria-live="polite"></div>
     <div id="voicePanel" style="border:2px dashed var(--border);border-radius:14px;padding:12px;margin-top:12px">
       <p class="row"><button id="voiceBtn" style="flex:1;padding:16px;font-weight:900">🎙 Dizer evento (opcional)</button></p>
       <p class="hint" id="voiceStatus">Voz alternativa em pt-PT. Nunca substitui o toque e nunca grava sem confirmação visual. Ex.: “onze golo penetração centro”.</p>
@@ -250,9 +251,9 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.35.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.36.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.35.0"></script>
-<script type="module" src="js/main.mjs?v=v8.35.0"></script>
+<script src="js/atualizar.js?v=v8.36.0"></script>
+<script type="module" src="js/main.mjs?v=v8.36.0"></script>
 </body>
 </html>

@@ -1,11 +1,11 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.35.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.35.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.35.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.35.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.35.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.35.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.36.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.36.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.36.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.36.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.36.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.36.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function fapEscalaoData(escalao,season){
@@ -77,7 +77,7 @@ function playersForTeamGames(gs,team){
       const key=pl.cipa||HandballIdentity.normalizeIdentityText(pl.name)+"|"+pl.numero;
       if(!out.has(key))out.set(key,{...pl,team,games:new Set(pl.games),ptsDelta:pl.ptsDelta||0});
       else{const o=out.get(key);
-        for(const k of ["goals","shots","xg","perdas","roubos","excl","seteGoals","seteShots","blocos","roubosFeitos"])o[k]=(o[k]||0)+(pl[k]||0);
+        for(const k of ["goals","shots","xg","perdas","roubos","excl","seteGoals","seteShots","blocosFeitos","blocosSofridos","roubosFeitos","roubosSofridos","events","faltas","sete"])o[k]=(o[k]||0)+(pl[k]||0);
         o.ptsDelta=(o.ptsDelta||0)+(pl.ptsDelta||0);
         pl.games.forEach(x=>o.games.add(x));}
     }
@@ -209,7 +209,7 @@ function relatorioTexto(tipo){
     const gs=gamesForTeam(games,team,esc,season);
     const agg=aggregateEvents(gs);const t=mergedTeamAgg(agg,team);
     const lines=[`FICHA DE ADVERSARIO — ${team} (${esc}${season?" · "+season:""})`,"","Dados obtidos (app):"];
-    if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG total ${fmtRel(t.xg)} (n=${t.shots} remates), ${t.perdas+t.roubos} perdas/roubos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1).replace(".",","):"-"}`);
+    if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG total ${fmtRel(t.xg)} (n=${t.shots} remates), ${t.perdas+t.roubos} perdas/roubos sofridos, blocos ${t.blocosFeitos||0} feitos/${t.blocosSofridos||0} sofridos, roubos ${t.roubosFeitos||0} feitos/${t.roubosSofridos||0} sofridos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1).replace(".",","):"-"}`);
     else lines.push("Sem jogos registados desta equipa nos dados obtidos.");
     lines.push("","Principais jogadoras (dados obtidos; posição manual/FAP/zerozero):");
     playersForTeamGames(gs,team).sort((a,b)=>b.goals-a.goals)
@@ -373,7 +373,7 @@ function treinoVisual(escalaoArg,seasonArg){
       g.date+" · "+g.escalao+" · último jogo registado",g.teamName,g.oppName,g.escalao,scoreOf(g).join(" – "))}
     ${reportSectionHtml("Confronto","Leitura do último jogo",
       vsBarHtml("Golos",A.goals||0,B.goals||0)+vsBarHtml("xG total",A.xg||0,B.xg||0)+
-      vsBarHtml("Perdas/roubos",(A.perdas||0)+(A.roubos||0),(B.perdas||0)+(B.roubos||0)))}
+      vsBarHtml("Perdas/roubos sofridos",(A.perdas||0)+(A.roubos||0),(B.perdas||0)+(B.roubos||0)))}
     ${reportSectionHtml("Prioridades","Foco de treino",
       `<div class="relFocusGrid">${focus.map((f,i)=>`<article class="relFocusCard"><h4>${i+1}. ${escHtml(f[0])}</h4><p>${escHtml(f[1])}</p></article>`).join("")}</div>`)}
     ${reportSectionHtml("Jogadoras","Impacto no último jogo",
@@ -455,7 +455,9 @@ function teamReportCardHtml(t,alt){
     <div class="relMiniKpis">
       <div><b>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</b><span>eficácia</span></div>
       <div><b>${fmtRel(t.xg)}</b><span>xG total n=${t.shots}</span></div>
-      <div><b>${t.perdas+t.roubos}</b><span>perdas/roubos</span></div>
+      <div><b>${t.perdas+t.roubos}</b><span>perdas/roubos sofridos</span></div>
+      <div><b>${t.blocosFeitos||0}/${t.blocosSofridos||0}</b><span>blocos feitos/sofridos</span></div>
+      <div><b>${t.roubosFeitos||0}/${t.roubosSofridos||0}</b><span>roubos feitos/sofridos</span></div>
       <div><b>${t.seteGoals}/${t.seteShots}</b><span>7m</span></div>
       <div><b>${t.excl}</b><span>exclusões</span></div>
       <div><b>${t.paceSimples}/${t.paceCompleto}</b><span>PACE s./c.</span></div>
@@ -476,11 +478,12 @@ function relatorioVisual(tipo){
       reportPlayersHtml(Object.values(agg.players).filter(pl=>sameTeam(pl.team,team)).sort((a,b)=>b.pts-a.pts),
         ()=>team,g.escalao,g.season,
         pl=>[[pl.goals,"golos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.shots),"xG total"],
-              [pl.perdas+pl.roubos,"perdas/roubos"],[fmtRel(pl.pts,1),"pontos/jogo"]],true),
+              [pl.perdas,"perdas/roubos sofridos"],[(pl.blocosFeitos||0)+"/"+(pl.blocosSofridos||0),"blocos F/S"],[(pl.roubosFeitos||0)+"/"+(pl.roubosSofridos||0),"roubos F/S"],[fmtRel(pl.pts,1),"pontos/jogo"]],true),
       "Foto FPA quando existe e está autorizada; posição manual manda, zerozero só preenche vazio.")).join("");
     body=reportSectionHtml("Dados obtidos · app","Confronto",
       vsBarHtml("Golos",A.goals||0,B.goals||0)+vsBarHtml("Remates",A.shots||0,B.shots||0)+
-      vsBarHtml("xG total",A.xg||0,B.xg||0)+vsBarHtml("Perdas/roubos",(A.perdas||0)+(A.roubos||0),(B.perdas||0)+(B.roubos||0))+
+      vsBarHtml("xG total",A.xg||0,B.xg||0)+vsBarHtml("Perdas/roubos sofridos",(A.perdas||0)+(A.roubos||0),(B.perdas||0)+(B.roubos||0))+
+      vsBarHtml("Blocos feitos",A.blocosFeitos||0,B.blocosFeitos||0)+vsBarHtml("Roubos feitos",A.roubosFeitos||0,B.roubosFeitos||0)+
       `<div class="relTeamGrid">${teamReportCardHtml(A,false)}${teamReportCardHtml(B,true)}</div>`)+
       possessionHtml(g)+byTeam;
     fap=fapHistoricoHtml(g.teamName,g.escalao,g.season)+fapHistoricoHtml(g.oppName,g.escalao,g.season);

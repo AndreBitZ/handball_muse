@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.35.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.35.0";
+import { semAcentos, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.36.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.36.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -312,17 +312,23 @@ export function undoReconciliation(game, decisionId) {
 
 export function focusSummary(game, focus) {
   if (!game || !focus) return null;
-  const evs = (game.events || []).filter(e => e.equipa === focus.equipa &&
+  const isFocus=(equipa,cipa,numero)=>equipa===focus.equipa&&
+    ((focus.cipa&&String(cipa||"")===String(focus.cipa))||
+     (!focus.cipa&&Number(numero)===Number(focus.numero)));
+  const evs = (game.events || []).filter(e =>
     !String(e.resultado || "").includes("anulado") &&
-    ((focus.cipa && String(e.cipa || "") === String(focus.cipa)) ||
-     (!focus.cipa && Number(e.numero) === Number(focus.numero))));
+    (isFocus(e.equipa,e.cipa,e.numero)||isFocus(e.contraparteEquipa,e.contraparteCipa,e.contraparteNumero)));
   const shots = evs.filter(e => SHOTS.includes(e.resultado));
   return { events: evs.length, goals: evs.filter(e => e.resultado === "Golo").length,
     shots: shots.length, xg: +shots.reduce((n, e) => n + (xgOf(e) || 0), 0).toFixed(2),
-    losses: evs.filter(e => ["Perda Bola", "Falha Técnica", "Roubo Sofrido"].includes(e.resultado)).length,
+    losses: evs.filter(e => { const pair=pairInfo(e);
+      return (e.equipa===focus.equipa&&["Perda Bola","Falha Técnica"].includes(e.resultado))||
+        (pair&&pair.kind==="roubo"&&isFocus(pair.victim.equipa,pair.victim.cipa,pair.victim.numero)); }).length,
     exclusions: evs.filter(e => e.resultado === "Exclusão 2'").length,
-    blocks: evs.filter(e => e.resultado === "Bloco").length,
-    steals: evs.filter(e => e.resultado === "Roubo Feito").length,
+    blocks: evs.filter(e => { const pair=pairInfo(e); return pair&&pair.kind==="bloco"&&isFocus(pair.maker.equipa,pair.maker.cipa,pair.maker.numero); }).length,
+    blocksSuffered: evs.filter(e => { const pair=pairInfo(e); return pair&&pair.kind==="bloco"&&isFocus(pair.victim.equipa,pair.victim.cipa,pair.victim.numero); }).length,
+    steals: evs.filter(e => { const pair=pairInfo(e); return pair&&pair.kind==="roubo"&&isFocus(pair.maker.equipa,pair.maker.cipa,pair.maker.numero); }).length,
+    stealsSuffered: evs.filter(e => { const pair=pairInfo(e); return pair&&pair.kind==="roubo"&&isFocus(pair.victim.equipa,pair.victim.cipa,pair.victim.numero); }).length,
     last: evs.slice(-5) };
 }
 

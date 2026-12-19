@@ -1,7 +1,7 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.35.0";
-import { semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.35.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.36.0";
+import { semAcentos, xgOf, PAIR_RESULTS , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.36.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
@@ -26,6 +26,7 @@ function pointsOf(ev, priorExclusions){
     case "Defesa": case "Fora / Poste": return xg==null?0:1-10*xg;
     case "Falha Técnica": case "Perda Bola": return -6;
     case "Roubo Sofrido": return -8;
+    case "Bloco Sofrido": return -4;
     case "Bloco": return 4;
     case "Roubo Feito": return 6;
     case "Falta Sofrida": return 1;
@@ -151,11 +152,14 @@ function addEvent(tipo, zona, extra){
     campoVirado: !!ctx.game.courtFlip, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
   const wasTimeout = ctx.pendingResult==="Time-out";
   const ev = ctx.game.events[ctx.game.events.length-1];
+  // Par bloco/roubo: evento ja gravado; identificacao da contraparte e
+  // passo seguinte opcional e nunca bloqueia nem perde o registo.
+  ctx.pairPrompt = PAIR_RESULTS.includes(ev.resultado) ? {eventId:ev.id,gameId:ctx.game.id} : null;
   // A posse muda quase sempre nestes eventos: pré-seleccionar a outra equipa.
   // Durante o wizard esperado nao troca: wizardAdvance manda na equipa.
   if(ctx.game.focusPlayer){
     try{callModule("applyFocusSelection");}catch(e){}
-  }else if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado) && !wizardExpected){
+  }else if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito"].includes(ev.resultado) && !wizardExpected){
     ctx.game.team = ctx.game.team==="MinhaEquipa" ? "Adversário" : "MinhaEquipa"; ctx.game.player=null; }
   ctx.pendingResult=null;
   if(wizardCompletes) limparWizard("7m guiado completo: 3 linhas registadas.");

@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.35.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.35.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.35.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.35.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.35.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.36.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.36.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.36.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.36.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.36.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -39,7 +39,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.35.0: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.36.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -74,7 +74,8 @@ function renderSummary(){
   }
   const exact=confrontoTable(
     [["Golos","goals"],["Remates","shots"],["Eficácia","efic"],["xG total (n=remates na linha Remates)","xg"],
-     ["Perdas (PB+FT)","perdas"],["Roubos sofridos","roubos"],["Faltas sofridas","faltas"],
+     ["Perdas (PB+FT)","perdas"],["Roubos sofridos","roubosSofridos"],["Roubos feitos","roubosFeitos"],
+     ["Blocos sofridos","blocosSofridos"],["Blocos feitos","blocosFeitos"],["Faltas sofridas","faltas"],
      ["7m (tent. / golos)","sete"],["PACE simples","paceSimples"],["PACE completo","paceCompleto"],
      ["Faltas e paragens","paragens"]], L, A);
   const diff=L.goals-A.goals, xgDiff=+(L.xg-A.xg).toFixed(2);
@@ -94,6 +95,8 @@ function renderSummary(){
       ${liveCompare("Remates",L.shots,A.shots,L.shots,A.shots,"Eficácia "+L.efic+" contra "+A.efic)}
       ${liveCompare("xG total",L.xg,A.xg,fmt2(L.xg),fmt2(A.xg),"n="+L.shots+" contra n="+A.shots+" remates")}
       ${liveCompare("Perdas sem remate",L.perdas+L.roubos,A.perdas+A.roubos,L.perdas+L.roubos,A.perdas+A.roubos,"PB+FT+roubos sofridos")}
+      ${liveCompare("Blocos feitos / sofridos",L.blocosFeitos,A.blocosFeitos,L.blocosFeitos+"/"+L.blocosSofridos,A.blocosFeitos+"/"+A.blocosSofridos,"par feito-sofrido no mesmo evento")}
+      ${liveCompare("Roubos feitos / sofridos",L.roubosFeitos,A.roubosFeitos,L.roubosFeitos+"/"+L.roubosSofridos,A.roubosFeitos+"/"+A.roubosSofridos,"par feito-sofrido no mesmo evento")}
       ${liveCompare("Posses ligadas",poss.MinhaEquipa.posses,poss["Adversário"].posses,poss.MinhaEquipa.posses,poss["Adversário"].posses)}
       ${liveCompare("PACE simples",L.paceSimples,A.paceSimples,L.paceSimples,A.paceSimples,"PACE completo "+L.paceCompleto+"–"+A.paceCompleto)}
     </div>`;
@@ -149,7 +152,7 @@ function renderEfficacy(){
       (shots.length?visual(keyFn,labels,unknownLabel):"")+
       liveExact("Ver tabela exacta — "+titulo,head+rows+"</table>")+`</div>`;
   };
-  const perdas=ctx.game.events.filter(e=>["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado)).length;
+  const perdas=ctx.game.events.filter(e=>["Perda Bola","Falha Técnica"].includes(e.resultado)||pairInfo(e)?.kind==="roubo").length;
   $("efficacy").innerHTML =
     dim("Tipo de remate",e=>e.tipo,["Penetração","Ponta","Pivot","6m","9m","7m","CA 1ª","CA 2ª","CA 3ª","BA"],"Tipo não registado") +
     dim("Zona do remate",e=>e.zona,["Esq","Centro","Dir"],"Sem zona registada (CA/7m/BA ou não registado)") +
@@ -164,10 +167,12 @@ function renderBlocks(){
     if(e.t==null||!isFinite(Number(e.t))){ semTempo++; return; }
     const b = Math.floor(e.t/300)*5;
     blocks[b] = blocks[b] || {gL:0,gA:0,pL:0,pA:0};
+    const pair=pairInfo(e);
+    const paceTeam=pair?pair.victim.equipa:e.equipa;
     const paceSimples = SHOT_RESULTS.includes(e.resultado) ||
-      ["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado);
+      ["Perda Bola","Falha Técnica"].includes(e.resultado)||!!pair;
     if(e.resultado==="Golo") blocks[b][e.equipa==="MinhaEquipa"?"gL":"gA"]++;
-    if(paceSimples) blocks[b][e.equipa==="MinhaEquipa"?"pL":"pA"]++;
+    if(paceSimples) blocks[b][paceTeam==="MinhaEquipa"?"pL":"pA"]++;
   });
   const keys = Object.keys(blocks).map(Number).sort((a,b)=>a-b);
   const nota=(semTempo||anulados)?`<p class="hint">${semTempo?semTempo+" evento(s) sem tempo fora dos blocos (contam no marcador, posses assinaladas e PACE simples/PACE completo; tempo desconhecido, não 00:00). ":""}${anulados?anulados+" evento(s) anulado(s) fora dos blocos, das posses e de PACE simples/PACE completo.":""}</p>`:"";
@@ -342,6 +347,14 @@ function renderIndex(){
     if(ev.resultado==="Exclusão 2'") idx[key].excl++;
     if(ev.resultado!=="Time-out") idx[key].eventos++;
     if(["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado)) idx[key].perdas++;
+    const pair=pairInfo(ev);
+    if(pair&&pair.counterpart.identified){
+      const c=pair.counterpart,ck=c.equipa+"|"+c.numero+" "+c.jogadora;
+      idx[ck]=idx[ck]||{pts:100,excl:0,eventos:0,perdas:0};
+      idx[ck].pts+=pairPoints(pair.kind,pair.counterpartRole);
+      idx[ck].eventos++;
+      if(pair.kind==="roubo"&&pair.counterpartRole==="sofreu")idx[ck].perdas++;
+    }
   });
   const sorted = Object.entries(idx).sort((a,b)=>b[1].pts-a[1].pts);
   if(!sorted.length){$("indexTable").innerHTML='<div class="liveEmptyVisual"><b>Sem índice ainda</b><span>Sem eventos de jogadora registados.</span></div>';return;}
@@ -364,14 +377,14 @@ function playerStats(){
     (ctx.game.rosters[team]||[]).forEach(pl=>{
       const key=team+"|"+pl[0]+" "+semAcentos(pl[1]);
       m[key]={equipa:team,numero:pl[0],cipa:pl[2]?String(pl[2]):null,nome:pl[0]+" "+semAcentos(pl[1]),pts:100,excl:0,
-        eventos:0,golos:0,remates:0,xg:0,perdas:0,faltas:0,sete:0,exclN:0,tipos:{},zonas:{},sits:{}};
+        eventos:0,golos:0,remates:0,xg:0,perdas:0,faltas:0,sete:0,exclN:0,blocosFeitos:0,blocosSofridos:0,roubosFeitos:0,roubosSofridos:0,tipos:{},zonas:{},sits:{}};
     });
   });
   ctx.game.events.forEach(ev => {
     if(!ev.jogadora || String(ev.resultado||"").includes("anulado")) return;
     const key = ev.equipa+"|"+ev.numero+" "+ev.jogadora;
     const v = m[key] = m[key] || {equipa:ev.equipa, numero:ev.numero, cipa:ev.cipa||null, nome:ev.numero+" "+ev.jogadora, pts:100, excl:0,
-      eventos:0, golos:0, remates:0, xg:0, perdas:0, faltas:0, sete:0, exclN:0, tipos:{}, zonas:{}, sits:{}};
+      eventos:0, golos:0, remates:0, xg:0, perdas:0, faltas:0, sete:0, exclN:0, blocosFeitos:0, blocosSofridos:0, roubosFeitos:0, roubosSofridos:0, tipos:{}, zonas:{}, sits:{}};
     v.pts += pointsOf(ev, v.excl);
     if(ev.resultado==="Exclusão 2'"){ v.excl++; v.exclN++; }
     if(ev.resultado==="Desqualificação") v.exclN++;
@@ -389,6 +402,22 @@ function playerStats(){
     if(["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado)) v.perdas++;
     if(ev.resultado==="Falta Sofrida") v.faltas++;
     if(ev.resultado==="7m") v.sete++;
+    const pair=pairInfo(ev);
+    if(pair){
+      if(pair.kind==="bloco")v[pair.primaryRole==="fez"?"blocosFeitos":"blocosSofridos"]++;
+      else v[pair.primaryRole==="fez"?"roubosFeitos":"roubosSofridos"]++;
+      if(pair.counterpart.identified){
+        const c=pair.counterpart,ck=c.equipa+"|"+c.numero+" "+c.jogadora;
+        const cv=m[ck]=m[ck]||{equipa:c.equipa,numero:c.numero,cipa:c.cipa||null,nome:c.numero+" "+c.jogadora,pts:100,excl:0,
+          eventos:0,golos:0,remates:0,xg:0,perdas:0,faltas:0,sete:0,exclN:0,blocosFeitos:0,blocosSofridos:0,
+          roubosFeitos:0,roubosSofridos:0,tipos:{},zonas:{},sits:{}};
+        cv.pts+=pairPoints(pair.kind,pair.counterpartRole);
+        cv.eventos++;
+        if(pair.kind==="bloco")cv[pair.counterpartRole==="fez"?"blocosFeitos":"blocosSofridos"]++;
+        else{cv[pair.counterpartRole==="fez"?"roubosFeitos":"roubosSofridos"]++;
+          if(pair.counterpartRole==="sofreu")cv.perdas++;}
+      }
+    }
   });
   Object.values(m).forEach(v=>{
     const byCourt=(ctx.game.minutesByCourt&&ctx.game.minutesByCourt[v.equipa])||{};
@@ -408,11 +437,11 @@ function renderIndividual(){
   const rows = Object.entries(m).sort((a,b)=>b[1].pts-a[1].pts);
   if(!rows.length){ $("individual").innerHTML='<div class="liveEmptyVisual"><b>Sem jogadoras ainda</b><span>Sem eventos ainda.</span></div>';
     $("individualDetail").innerHTML=""; return; }
-  const exactTable="<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Min.</th><th>Rating</th><th>Pontos</th><th>/10 ev.</th></tr>" +
+  const exactTable="<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Min.</th><th>Rating</th><th>Pontos</th><th>/10 ev.</th></tr>" +
     rows.map(([k,v])=>`<tr data-ind="${escHtml(k)}" style="cursor:pointer${ctx.indSel===k?";font-weight:700":""}">`+
       `<td>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</td><td>${v.golos}</td><td>${v.remates}</td>`+
       `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2).replace(".",",")} (n=${v.remates})</td>`+
-      `<td>${v.perdas}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.exclN}</td><td>${Math.floor(v.minutos||0)}'</td><td>${fmt1(v.rating||6.5)}</td>`+
+      `<td>${v.perdas}</td><td>${v.blocosFeitos}/${v.blocosSofridos}</td><td>${v.roubosFeitos}/${v.roubosSofridos}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.exclN}</td><td>${Math.floor(v.minutos||0)}'</td><td>${fmt1(v.rating||6.5)}</td>`+
       `<td>${v.pts.toFixed(1).replace(".",",")}</td><td>${v.eventos?((v.pts-100)/v.eventos*10).toFixed(1).replace(".",","):"—"}</td></tr>`).join("") +
     "</table>";
   const cards=rows.map(([k,v],i)=>{
@@ -424,7 +453,7 @@ function renderIndividual(){
       <b>${escHtml(v.nome)}</b><small>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${Math.floor(v.minutos||0)}' em campo</small>
       <span class="livePlayerStatKpis"><span><strong>${v.golos}</strong><small>golos</small></span><span><strong>${v.remates}</strong><small>remates</small></span><span><strong>${v.remates?eff+"%":"—"}</strong><small>eficácia</small></span><span><strong>${fmt2(v.xg)}</strong><small>xG (n=${v.remates})</small></span></span>
       <span class="liveMiniTrack ${tone}"><i style="width:${eff}%"></i></span>
-      <span class="livePlayerStatMeta">${v.perdas} perdas · ${v.faltas} faltas sofridas · ${v.sete} 7m ganhos · ${v.exclN} exclusões · ${fmt1(v.pts)} pontos</span>
+      <span class="livePlayerStatMeta">${v.perdas} perdas · blocos ${v.blocosFeitos} feitos/${v.blocosSofridos} sofridos · roubos ${v.roubosFeitos} feitos/${v.roubosSofridos} sofridos · ${v.faltas} faltas sofridas · ${v.sete} 7m ganhos · ${v.exclN} exclusões · ${fmt1(v.pts)} pontos</span>
     </button>`;
   }).join("");
   $("individual").innerHTML=`<div class="livePlayerStatGrid">${cards}</div>`+liveExact("Ver estatística individual exacta",exactTable);
@@ -442,7 +471,7 @@ function renderIndividual(){
     };
     const exactDetail=`<p style="margin:12px 0 2px"><b>Ficha: ${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</b> — `+
       `${v.golos} golos em ${v.remates} remates, xG total ${v.xg.toFixed(2).replace(".",",")} (n=${v.remates} remates), ${v.perdas} perdas, `+
-      `${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${Math.floor(v.minutos||0)} minutos, rating ${fmt1(v.rating||6.5)}, ${v.pts.toFixed(1).replace(".",",")} pontos.</p>`+
+      `${v.blocosFeitos} blocos feitos, ${v.blocosSofridos} sofridos, ${v.roubosFeitos} roubos feitos, ${v.roubosSofridos} sofridos, ${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${Math.floor(v.minutos||0)} minutos, rating ${fmt1(v.rating||6.5)}, ${v.pts.toFixed(1).replace(".",",")} pontos.</p>`+
       tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
     $("individualDetail").innerHTML=
       `<article class="livePlayerDetail ${v.equipa==="MinhaEquipa"?"home":"away"}">
@@ -470,7 +499,7 @@ function nomeEquipaJogo(game,equipa){
     return (game.homeName&&game.homeName!=="MinhaEquipa")?game.homeName:(game.teamName||"A minha equipa");
   return game.oppName||"Adversário";
 }
-function eventSummary(e,game){const gr=grForShot(e);return `${e.t==null?"tempo desconhecido":fmtClock(e.t)} · ${escHtml(nomeEquipaJogo(game||ctx.game,e.equipa))} · ${e.numero??""} ${escHtml(e.jogadora??"")} · ${escHtml(e.resultado)}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:""}${e.situacao?" · "+escHtml(e.situacao):" · situação desconhecida"}`;}
+function eventSummary(e,game){const gr=grForShot(e);const pair=pairLabel(e);return `${e.t==null?"tempo desconhecido":fmtClock(e.t)} · ${escHtml(nomeEquipaJogo(game||ctx.game,e.equipa))} · ${e.numero??""} ${escHtml(e.jogadora??"")} · ${escHtml(e.resultado)}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:""}${pair?" · "+escHtml(pair):""}${e.situacao?" · "+escHtml(e.situacao):" · situação desconhecida"}`;}
 function openEventEditor(index,opts={}){
   const game=opts.game||ctx.game, ev=game.events[index]; if(!ev)return;
   ctx.editingEventIndex=index;
@@ -484,6 +513,22 @@ function openEventEditor(index,opts={}){
     const fora=team===ev.equipa&&ev.numero!=null&&!plantel.some(pl=>String(pl[0])===String(ev.numero));
     return (fora?`<option value="${escEdit(ev.numero)}" selected>${escEdit(ev.numero)} ${escEdit(ev.jogadora||"")} (fora do plantel actual)</option>`:"")+optsHtml;
   };
+  const pairOpts=(equipa,resultado,selectedNumero)=>{
+    const pair=pairInfo({equipa,resultado});
+    if(!pair)return '<option value="">Não se aplica</option>';
+    const team=pair.counterpart.equipa;
+    const plantel=game.rosters[team]||[];
+    const fora=selectedNumero!=null&&selectedNumero!==""&&!plantel.some(pl=>String(pl[0])===String(selectedNumero));
+    return '<option value="">Sem identificar</option>'+
+      (fora?`<option value="${escEdit(selectedNumero)}" selected>${escEdit(selectedNumero)} ${escEdit(ev.contraparteJogadora||"")} (fora do plantel actual)</option>`:"")+
+      plantel.map(pl=>`<option value="${escEdit(pl[0])}" ${String(pl[0])===String(selectedNumero)?"selected":""}>${escEdit(pl[0])} ${escEdit(pl[1])}</option>`).join("");
+  };
+  const pairFieldLabel=(equipa,resultado)=>{
+    const pair=pairInfo({equipa,resultado});
+    if(!pair)return "Contraparte adversária";
+    return "Contraparte adversária — quem "+pair.counterpartRole+" o "+pair.kind+
+      " ("+nomeEquipaJogo(game,pair.counterpart.equipa)+")";
+  };
   const shotVal=ev.tipo?(ev.zona?ev.tipo+" "+ev.zona:ev.tipo):"";
   const resultadoOpts=(RESULTS.includes(ev.resultado)?RESULTS:[ev.resultado,...RESULTS])
     .map(r=>`<option ${r===ev.resultado?"selected":""}>${escEdit(r)}</option>`).join("");
@@ -494,6 +539,8 @@ function openEventEditor(index,opts={}){
       <option value="Adversário" ${ev.equipa==="Adversário"?"selected":""}>${escEdit(nomeEquipaJogo(game,"Adversário"))}</option></select></label>
     <label>Jogadora <select id="editJogadora">${rosterOpts(ev.equipa)}</select></label>
     <label>Resultado <select id="editResultado">${resultadoOpts}</select></label>
+    <label><span id="editContraparteLabel">${escEdit(pairFieldLabel(ev.equipa,ev.resultado))}</span>
+      <select id="editContraparte" ${pairInfo(ev)?"":"disabled"}>${pairOpts(ev.equipa,ev.resultado,ev.contraparteNumero)}</select></label>
     <label>Tipo / zona <select id="editTipo"><option value="">Sem remate</option>
       ${EDIT_SHOTS.map(z=>`<option ${z===shotVal?"selected":""}>${z}</option>`).join("")}</select></label>
     <label>Situação <select id="editSituacao"><option value="" ${!ev.situacao?"selected":""}>Situação desconhecida</option>${SITUACOES.map(x=>`<option ${x===ev.situacao?"selected":""}>${x}</option>`).join("")}</select></label>
@@ -503,7 +550,15 @@ function openEventEditor(index,opts={}){
       : "A parte deriva do tempo total: antes de 30:00 é 1.ª parte, depois é 2.ª. Apagar o tempo marca-o como desconhecido."} Marcador e agregados recalculam ao gravar.</p>
     <p class="row"><button class="primary" id="editSave" style="flex:1;padding:14px">Gravar edição</button>
     <button id="editCancel" style="flex:1;padding:14px">Cancelar</button></p></div>`;
-  $("editEquipa").onchange=()=>{$("editJogadora").innerHTML=rosterOpts($("editEquipa").value);};
+  const refreshPairField=()=>{
+    const pair=pairInfo({equipa:$("editEquipa").value,resultado:$("editResultado").value});
+    $("editContraparteLabel").textContent=pairFieldLabel($("editEquipa").value,$("editResultado").value);
+    $("editContraparte").disabled=!pair;
+    $("editContraparte").innerHTML=pairOpts($("editEquipa").value,$("editResultado").value,
+      pair&&pair.counterpart.equipa===(ev.contraparteEquipa||pair.counterpart.equipa)?ev.contraparteNumero:"");
+  };
+  $("editEquipa").onchange=()=>{$("editJogadora").innerHTML=rosterOpts($("editEquipa").value);refreshPairField();};
+  $("editResultado").onchange=refreshPairField;
   $("editCancel").onclick=()=>{ctx.editingEventIndex=null;if(opts.onDone)opts.onDone();else renderEvents();};
   $("editSave").onclick=()=>{
     const equipa=$("editEquipa").value;
@@ -529,11 +584,24 @@ function openEventEditor(index,opts={}){
       const m=shot.match(/^(Ponta|Penetração|Pivot|6m|9m) (Esq|Centro|Dir)$/);
       if(m){tipo=m[1];zona=m[2];}else tipo=shot;
     }
+    const pairDepois=pairInfo({equipa,resultado});
+    const contraSel=pairDepois?$("editContraparte").value:"";
+    const contraPl=pairDepois&&contraSel
+      ? (game.rosters[pairDepois.counterpart.equipa]||[]).find(x=>String(x[0])===String(contraSel)) : null;
+    const contraFora=pairDepois&&contraSel&&!contraPl&&String(ev.contraparteNumero)===String(contraSel);
     const depois={equipa,
       numero:pl?pl[0]:ev.numero,jogadora:pl?semAcentos(pl[1]):ev.jogadora,
       cipa:pl?(pl[2]?String(pl[2]):null):(ev.cipa||null),
+      contraparteEquipa:pairDepois?pairDepois.counterpart.equipa:null,
+      contraparteNumero:contraPl?contraPl[0]:(contraFora?ev.contraparteNumero:null),
+      contraparteJogadora:contraPl?semAcentos(contraPl[1]):(contraFora?ev.contraparteJogadora:null),
+      contraparteCipa:contraPl?(contraPl[2]?String(contraPl[2]):null):(contraFora?(ev.contraparteCipa||null):null),
+      contrapartePapel:pairDepois?pairDepois.counterpartRole:null,
       resultado,tipo,zona,situacao,t,parte,tempoDesconhecido:t==null};
     const antes={equipa:ev.equipa,numero:ev.numero,jogadora:ev.jogadora,cipa:ev.cipa||null,
+      contraparteEquipa:ev.contraparteEquipa||null,contraparteNumero:ev.contraparteNumero??null,
+      contraparteJogadora:ev.contraparteJogadora||null,contraparteCipa:ev.contraparteCipa||null,
+      contrapartePapel:ev.contrapartePapel||null,
       resultado:ev.resultado,tipo:ev.tipo||null,zona:ev.zona||null,situacao:ev.situacao||null,
       t:ev.t??null,parte:ev.parte??null,tempoDesconhecido:!!ev.tempoDesconhecido||ev.t==null};
     if(!confirm("Gravar edição?\n\nAntes: "+eventSummary(ev,game)+"\nDepois: "+eventSummary(Object.assign({},ev,depois),game)))return;
@@ -565,7 +633,7 @@ function renderEvents(){
         `<button class="chip" data-fix="${i}" data-opt="${opt}">${opt}</button>`).join("") + `</div>`).join("")
     : "";
   $("events").innerHTML = fixHtml + `<div class="liveEventList">` + [...ctx.game.events].map((e,i) => ({e,i})).reverse().map(({e,i}) =>
-    `<div class="ev liveEventCard ${e.equipa==="MinhaEquipa"?"home":"away"}"><span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span><span class="liveEventMain"><b>${escHtml(e.resultado)}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${(()=>{const gr=grForShot(e);return gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:"";})()} · ${escHtml(e.situacao||"situação desconhecida")}</small></span>` +
+    `<div class="ev liveEventCard ${e.equipa==="MinhaEquipa"?"home":"away"}"><span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span><span class="liveEventMain"><b>${escHtml(e.resultado)}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${(()=>{const gr=grForShot(e);return gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:"";})()}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""} · ${escHtml(e.situacao||"situação desconhecida")}</small></span>` +
     (e.resultado==="Golo" ?
       ["CA 1ª","CA 2ª","CA 3ª","7m","BA"].filter(t=>t!==e.tipo).map(t =>
         `<button class="chip" data-edittipo="${i}" data-t="${t}">é ${t}</button>`).join("") : "") +
@@ -644,7 +712,7 @@ function renderTimeline(){
     html+=`<article class="liveTimelineEvent ${e.equipa==="MinhaEquipa"?"home":"away"}${e.resultado==="Golo"?" goal":""}">
       <span class="liveTimelineDot" aria-hidden="true"></span>
       <span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span>
-      <span class="liveTimelineMain"><b>${escHtml(e.resultado)}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!==null?" · xG "+xg.toFixed(2).replace(".",","):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome+" · zona "+escHtml(grZoneLabel(e)):""}</small></span>
+      <span class="liveTimelineMain"><b>${escHtml(e.resultado)}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!==null?" · xG "+xg.toFixed(2).replace(".",","):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome+" · zona "+escHtml(grZoneLabel(e)):""}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""}</small></span>
       ${score}</article>`;
   }
   $("timeline").innerHTML = hero + (html?`<div class="liveTimelineRail">${html}</div>`:'<p class="hint">Sem eventos neste filtro.</p>');
@@ -760,6 +828,7 @@ function renderLiveReplay(){
     <article class="liveReplayEvent ${e.equipa==="MinhaEquipa"?"home":"away"}"><b>${escHtml(e.resultado)}</b>
       <span>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!=null?" · xG "+fmt2(xg):""}</span>
       ${gr?`<small><b>GR adversária ${escHtml(gr.label)}:</b> ${gr.outcome} · zona ${escHtml(grZoneLabel(e))}</small>`:""}
+      ${pairLabel(e)?`<small><b>Par:</b> ${escHtml(pairLabel(e))}</small>`:""}
       <small>Marcador ${current.gl}–${current.ga} · xG total ${fmt2(current.xgl)}–${fmt2(current.xga)}</small></article>`;
   $("liveReplayPrev").onclick=()=>{ctx.liveReplayIndex=Math.max(0,ctx.liveReplayIndex-1);renderLiveReplay();};
   $("liveReplayNext").onclick=()=>{ctx.liveReplayIndex=Math.min(evs.length-1,ctx.liveReplayIndex+1);renderLiveReplay();};
@@ -1021,7 +1090,7 @@ $("endBtn").onclick = () => {
   setWakeLock(false); setLiveView("recolha"); setTab("jogos"); save(); render();
   mostrarMensagem(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`);
 };
-$("undoBtn").onclick = () => { const ev=ctx.game.events.pop();
+$("undoBtn").onclick = () => { const ev=ctx.game.events.pop(); if(ctx.pairPrompt&&ev&&ctx.pairPrompt.eventId===ev.id)ctx.pairPrompt=null;
   if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])]; save(); render(); };
 $("lastUndo").onclick = () => { const ev=ctx.game.events.pop();
   if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])]; $("lastEvent").style.display="none"; save(); render(); };

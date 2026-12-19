@@ -1293,7 +1293,7 @@
   #liveViewNav button{font-size:14px}
 }
 
-/* v8.35.0 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.36.0 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1556,7 +1556,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.35.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.36.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}
@@ -1564,3 +1564,14 @@
 .livePlayerPhoto .livePlayerInitials{position:absolute;inset:0;display:grid;place-items:center;font-size:17px;font-weight:950;color:var(--hm-muted)}
 .livePlayerPhoto img.foto{position:absolute;inset:0;width:52px;height:52px;margin:0;border-radius:50%;object-fit:cover;display:block}
 .liveRosters.fastMode .livePlayerMain{min-height:132px}
+
+/* Contraparte bloco/roubo: identificacao rapida opcional pos-registo. */
+.pairPickerCard{margin-top:12px;padding:14px;border:2px solid var(--hm-accent,#f59e0b);border-radius:16px;background:var(--hm-surface-2,#fff)}
+.pairPickerHead{display:flex;gap:12px;align-items:flex-start;justify-content:space-between}
+.pairPickerHead h3{margin:0 0 4px;font-size:20px}.pairPickerHead p{margin:0;color:var(--hm-muted,#64748b)}
+.pairPickerHead button{flex:0 0 auto;padding:12px 14px;font-weight:800}
+.pairPickerGrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(118px,100%),1fr));gap:8px;margin-top:12px}
+.pairPlayer{display:flex;flex-direction:column;align-items:center;gap:2px;min-height:132px;padding:10px 6px;text-align:center}
+.pairPlayer b{font-size:24px;line-height:1}.pairPlayer span{font-weight:800;overflow-wrap:anywhere}
+.pairPlayer small{color:var(--hm-muted,#64748b);overflow-wrap:anywhere}
+@media(max-width:700px){.pairPickerHead{flex-direction:column}.pairPickerHead button{width:100%}}
