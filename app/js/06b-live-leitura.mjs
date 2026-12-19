@@ -1,11 +1,13 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.40.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.40.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.40.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.40.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.40.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.40.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.41.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.41.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.41.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.41.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.41.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.41.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.41.0";
+const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -41,7 +43,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.40.0: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.41.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -832,7 +834,7 @@ function renderIntervalo(){
     (pontosGR===null?"":linha(pontosGR>=92, `Pontos GR <b>${pontosGR}</b> — ${pontosGR<92?"quase 1 golo sofrido acima do xG":"guarda-redes ao nível ou acima do esperado"}`)) + `</div>`;
 }
 
-// Mapas ao vivo (v8.40.0): mesma leitura dos relatorios de jogo, sobre o
+// Mapas ao vivo (v8.41.0): mesma leitura dos relatorios de jogo, sobre o
 // jogo em curso. Campo sempre normal (Esq esquerda, Dir direita), nas
 // duas partes; filtros por bloco/parte/sistema/situacao/tipo com uma
 // fatia de cada vez. Calculo sincrono leve sobre os eventos actuais.
@@ -1023,9 +1025,133 @@ function renderLiveMaps(){
     <div class="liveMapsGrid">${grCard("MinhaEquipa",homeLabel(),"home")}
     ${grCard("Adversário",oppLabel(),"away")}</div>`;
 }
+// Plus/Minus (v8.41.0): colectivo por sete exacto e individual, com
+// minutos/xG/posses/taxas por 60. Destaques colectivos exigem amostra
+// minima; sem ela sao provisórios e assinalados como ruido.
+ctx.plusMinusTab="coletivo";
+function pmSigned(v,d){return HandballPlusMinus.signed(v,d||0);}
+function pmRate(v,d){return v==null?"—":pmSigned(v,d==null?1:d);}
+function pmMinutes(sec){const s=Math.max(0,Math.round(sec||0));return Math.floor(s/60)+"'"+String(s%60).padStart(2,"0");}
+function pmPlayersChips(c){return `<div class="pmChips">${c.players.map(p=>
+  `<span><b>${escHtml(p.numero)}</b> ${escHtml(p.nome)}</span>`).join("")}</div>`;}
+function pmComboMetrics(c){
+  return `<div class="pmMetrics">
+    <span><b>${pmMinutes(c.seconds)}</b><small>minutos · ${c.stints} período(s)</small></span>
+    <span><b>${c.goalsFor}–${c.goalsAgainst}</b><small>golos marcados–sofridos</small></span>
+    <span><b>${pmSigned(c.plusMinus)}</b><small>Plus/Minus · ${pmRate(c.plusMinusPer60)}/60</small></span>
+    <span><b>${fmt2(c.xgFor)}–${fmt2(c.xgAgainst)}</b><small>xG a favor–contra · ${pmSigned(c.xgPlusMinus,2)}</small></span>
+    <span><b>${c.possessionsFor}–${c.possessionsAgainst}</b><small>posses a favor–contra</small></span>
+    <span><b>${pmRate(c.goalsForPer60)} / ${pmRate(c.goalsAgainstPer60)}</b><small>golos marcados/sofridos por 60</small></span>
+  </div>`;
+}
+function pmHighlight(label,c,metric,tone){
+  if(!c)return `<article class="pmHighlight empty"><small>${escHtml(label)}</small><b>Sem sete exacto</b><span>Selecciona 7 em campo para começar a medir.</span></article>`;
+  return `<article class="pmHighlight ${tone}"><small>${escHtml(label)}</small>
+    <strong>${escHtml(metric(c))}</strong>${pmPlayersChips(c)}${pmComboMetrics(c)}
+    <em class="${c.sampleOk?"ok":"warn"}">${c.sampleOk?"amostra mínima atingida":"amostra pequena — ruído, leitura provisória"}</em></article>`;
+}
+function renderPlusMinus(){
+  const box=$("livePlusMinus");if(!box||!ctx.game)return;
+  if(!["coletivo","individual"].includes(ctx.plusMinusTab))ctx.plusMinusTab="coletivo";
+  const poss=HandballPossessions.stats(ctx.game);
+  const now=(ctx.game.part-1)*1800+partSec();
+  const st=HandballPlusMinus.plusMinusStats(ctx.game,{nowSec:now,possessions:poss.possessions});
+  const ratingByKey={};
+  Object.values(playerStats()).forEach(v=>{
+    ratingByKey[v.equipa+"|"+v.numero+" "+v.nome.replace(/^\d+\s+/,"")]=v;
+    if(v.cipa)ratingByKey[v.equipa+"|"+v.cipa]=v;
+  });
+  TEAMS_PM.forEach(team=>st.individual[team].forEach(r=>{
+    const v=ratingByKey[team+"|"+r.key]||ratingByKey[team+"|"+r.numero+" "+r.nome];
+    if(v){r.rating=v.rating;r.confidencePct=v.confidencePct;
+      r.pointsAbsolute=v.ptsAbsolute;r.contributionPer60=v.deltaPer60;}
+  }));
+  const tabs=`<div class="pmTabs" role="tablist" aria-label="Plus Minus colectivo ou individual">
+    ${[["coletivo","Coletivo"],["individual","Individual"]].map(([k,label])=>
+      `<button type="button" role="tab" data-pm-tab="${k}" aria-selected="${ctx.plusMinusTab===k}" class="${ctx.plusMinusTab===k?"sel":""}">${label}</button>`).join("")}</div>`;
+  const hero=`<section class="card pmHero"><div><span class="pmEyebrow">Impacto em campo</span>
+    <h2>Plus / Minus</h2><p>${escHtml(st.coverage.note)}</p>
+    <p><b>Como ler:</b> golos e xG da equipa menos golos e xG sofridos enquanto o sete/atleta está em campo. Não prova causalidade: colegas, adversário, GR e situação numérica também contam.</p></div>
+    <div class="pmHeroStats"><span><b>${st.coverage.exactSevenStints}</b><small>períodos de sete exacto</small></span>
+    <span><b>${st.coverage.minRankMinutes}'</b><small>amostra mínima dos destaques</small></span>
+    <span><b>${st.coverage.partial?"Parcial":"Completa"}</b><small>cobertura do histórico</small></span></div></section>`;
+  let body="";
+  if(!st.coverage.available){
+    body=`<section class="card"><div class="liveEmptyVisual"><b>Sem histórico de sete em campo</b>
+      <span>Este jogo é anterior ao registo de combinações. A partir de agora, Entrar/Sair e GR alimentam o Plus/Minus automaticamente.</span></div></section>`;
+  }else if(ctx.plusMinusTab==="coletivo"){
+    body=TEAMS_PM.map(team=>{
+      const label=team==="MinhaEquipa"?homeLabel():oppLabel();
+      const tone=team==="MinhaEquipa"?"home":"away";
+      const data=st.collective[team],h=data.highlights;
+      const exact=data.combos.length?`<div class="tableWrap"><table>
+        <tr><th>Sete exacto</th><th>Min.</th><th>GF–GS</th><th>+/-</th><th>+/-/60</th><th>xG F–C</th><th>xG +/-</th><th>xG +/−/60</th><th>Posses F–C</th><th>GF/60</th><th>GS/60</th><th>Amostra</th></tr>
+        ${data.combos.map(c=>`<tr><td>${c.players.map(p=>escHtml(p.numero+" "+p.nome)).join(", ")}</td>
+          <td>${pmMinutes(c.seconds)}</td><td>${c.goalsFor}–${c.goalsAgainst}</td><td><b>${pmSigned(c.plusMinus)}</b></td>
+          <td>${pmRate(c.plusMinusPer60)}</td><td>${fmt2(c.xgFor)}–${fmt2(c.xgAgainst)}</td>
+          <td>${pmSigned(c.xgPlusMinus,2)}</td><td>${pmRate(c.xgPlusMinusPer60,2)}</td>
+          <td>${c.possessionsFor}–${c.possessionsAgainst}</td><td>${pmRate(c.goalsForPer60)}</td>
+          <td>${pmRate(c.goalsAgainstPer60)}</td><td>${escHtml(c.sampleLabel)}</td></tr>`).join("")}</table></div>`
+        :'<p class="hint">Sem sete exacto registado ainda.</p>';
+      return `<section class="card pmTeam ${tone}"><div class="pmTeamHead"><div><small>${team==="MinhaEquipa"?"A minha equipa":"Adversário"}</small>
+        <h2>${escHtml(label)}</h2></div><span>${data.combos.length} combinação(ões) exacta(s) · ${h.eligible} com amostra mínima</span></div>
+        ${h.provisional?'<p class="warn">Nenhum sete atingiu 3 minutos: os quatro destaques abaixo são provisórios e podem ser ruído.</p>':""}
+        <div class="pmHighlights">
+          ${pmHighlight("Sete que marcou mais golos",h.mostScored,c=>c.goalsFor+" golos marcados",tone)}
+          ${pmHighlight("Sete que marcou menos golos",h.leastScored,c=>c.goalsFor+" golos marcados",tone)}
+          ${pmHighlight("Sete que sofreu menos golos",h.leastConceded,c=>c.goalsAgainst+" golos sofridos",tone)}
+          ${pmHighlight("Sete que sofreu mais golos",h.mostConceded,c=>c.goalsAgainst+" golos sofridos",tone)}
+        </div>
+        <h3>Todos os setes exactos</h3>
+        <div class="pmComboList">${data.combos.map(c=>`<article class="pmCombo ${tone}">
+          <div class="pmComboTop"><strong>${pmSigned(c.plusMinus)} <small>Plus/Minus</small></strong>
+          <span>${pmRate(c.plusMinusPer60)}/60 · xG ${pmSigned(c.xgPlusMinus,2)}</span></div>
+          ${pmPlayersChips(c)}${pmComboMetrics(c)}
+          <em class="${c.sampleOk?"ok":"warn"}">${escHtml(c.sampleLabel)}</em></article>`).join("")||
+          '<p class="hint">Selecciona exactamente 7 em campo para criar a primeira combinação.</p>'}</div>
+        ${liveExact("Ver sete exacto — tabela completa",exact)}</section>`;
+    }).join("");
+  }else{
+    body=TEAMS_PM.map(team=>{
+      const label=team==="MinhaEquipa"?homeLabel():oppLabel();
+      const tone=team==="MinhaEquipa"?"home":"away";
+      const rows=st.individual[team].filter(r=>r.seconds>0||r.shotsFor||r.shotsAgainst);
+      const exact=rows.length?`<div class="tableWrap"><table>
+        <tr><th>Atleta</th><th>Min.</th><th>GF–GS</th><th>+/-</th><th>+/-/60</th><th>xG F–C</th><th>xG +/-</th><th>xG +/−/60</th><th>Posses F–C</th><th>Rating</th><th>Confiança</th></tr>
+        ${rows.map(r=>`<tr><td><b>${escHtml(r.numero+" "+r.nome)}</b></td><td>${pmMinutes(r.seconds)}</td>
+          <td>${r.goalsFor}–${r.goalsAgainst}</td><td><b>${pmSigned(r.plusMinus)}</b></td><td>${pmRate(r.plusMinusPer60)}</td>
+          <td>${fmt2(r.xgFor)}–${fmt2(r.xgAgainst)}</td><td>${pmSigned(r.xgPlusMinus,2)}</td>
+          <td>${pmRate(r.xgPlusMinusPer60,2)}</td><td>${r.possessionsFor}–${r.possessionsAgainst}</td>
+          <td>${r.rating==null?"—":fmt1(r.rating)}</td><td>${r.confidencePct==null?"—":r.confidencePct+"%"}</td></tr>`).join("")}</table></div>`
+        :'<p class="hint">Sem minutos em campo registados.</p>';
+      return `<section class="card pmTeam ${tone}"><div class="pmTeamHead"><div><small>Individual</small>
+        <h2>${escHtml(label)}</h2></div><span>ordenado por Plus/Minus por 60</span></div>
+        <div class="pmPlayerGrid">${rows.map((r,i)=>{
+          const sits=Object.values(r.situations||{}).sort((a,b)=>b.shotsFor+b.shotsAgainst-(a.shotsFor+a.shotsAgainst));
+          return `<article class="pmPlayer ${tone}"><div class="pmPlayerTop"><span class="liveRank">${i+1}</span>
+            <div><b>${escHtml(r.numero+" "+r.nome)}</b><small>${pmMinutes(r.seconds)} em campo · rating ${r.rating==null?"—":fmt1(r.rating)} · confiança ${r.confidencePct==null?"—":r.confidencePct+"%"}</small></div>
+            <strong>${pmSigned(r.plusMinus)}</strong></div>
+            <div class="pmMetrics">
+              <span><b>${r.goalsFor}–${r.goalsAgainst}</b><small>golos com ela em campo</small></span>
+              <span><b>${pmRate(r.plusMinusPer60)}</b><small>Plus/Minus por 60</small></span>
+              <span><b>${pmSigned(r.xgPlusMinus,2)}</b><small>xG Plus/Minus · ${pmRate(r.xgPlusMinusPer60,2)}/60</small></span>
+              <span><b>${fmt2(r.xgFor)}–${fmt2(r.xgAgainst)}</b><small>xG a favor–contra</small></span>
+              <span><b>${r.possessionsFor}–${r.possessionsAgainst}</b><small>posses a favor–contra</small></span>
+              <span><b>${r.pointsAbsolute==null?"—":fmt1(r.pointsAbsolute)}</b><small>pontos absolutos · contrib./60 ${r.contributionPer60==null?"—":pmRate(r.contributionPer60)}</small></span>
+            </div>
+            ${sits.length?`<div class="pmSituations">${sits.map(s=>`<span><b>${escHtml(s.situacao)}</b> ${s.goalsFor}–${s.goalsAgainst} golos · xG ${pmSigned(s.xgPlusMinus,2)}</span>`).join("")}</div>`:""}
+          </article>`;}).join("")||'<p class="hint">Sem minutos em campo registados.</p>'}</div>
+        ${liveExact("Ver Plus/Minus individual exacto",exact)}</section>`;
+    }).join("");
+  }
+  box.innerHTML=hero+tabs+body+
+    `<section class="card"><h2>Leitura fria</h2><p class="hint">Plus/Minus bruto favorece quem joga mais e quem apanha minutos fáceis. Lê sempre com minutos, taxa por 60, xG Plus/Minus, posses, situação numérica e rating. Um sete com menos de 3 minutos é ruído, não sentença.</p></section>`;
+  box.querySelectorAll("[data-pm-tab]").forEach(b=>b.onclick=()=>{
+    ctx.plusMinusTab=b.dataset.pmTab;renderPlusMinus();});
+}
 ctx.liveView="recolha";
 function setLiveView(view,scroll){
-  if(!["recolha","geral","individual","mapas","timeline"].includes(view))view="recolha";
+  if(!["recolha","geral","individual","mapas","plusminus","timeline"].includes(view))view="recolha";
   ctx.liveView=view;
   document.querySelectorAll("[data-live-panel]").forEach(el=>{el.hidden=el.dataset.livePanel!==view;});
   document.querySelectorAll("#liveViewNav [data-live-view]").forEach(b=>{
@@ -1090,7 +1216,7 @@ function render(){
   if(ctx._liveViewGameId!==ctx.game.id){ctx._liveViewGameId=ctx.game.id;ctx.liveView="recolha";ctx.liveReplayIndex=0;}
   setLiveView(ctx.liveView||"recolha");
   renderTabs(); renderGames(); renderTestRepair(); renderClockPartButtons(); renderWizardButton(); renderAlerts(); renderIntervalo(); renderDefSystems(); renderTimers(); renderPlayers(); renderSystems(); renderResults(); renderCourt();
-  renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderIndividual(); renderLiveMaps(); renderEvents(); renderTimeline(); renderLiveReplay();
+  renderSummary(); renderEfficacy(); renderBlocks(); renderScorers(); renderIndex(); renderIndividual(); renderLiveMaps(); renderPlusMinus(); renderEvents(); renderTimeline(); renderLiveReplay();
   $("flowHint").textContent = "Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa."; }
 
 function testePrecisaReparacao(g){
@@ -1269,6 +1395,7 @@ function renderClockPartButtons(){
   if(Number(g.clockElapsed)>1800)g.clockElapsed=1800;
   if(g.clockStart&&partSec()>=1800){
     g.clockElapsed=1800; g.clockStart=null; g.clockHeartbeatAt=null;
+    HandballPlusMinus.closeLineupStints(g,(g.part-1)*1800+1800);
     setWakeLock(false); save();
   }
   const cap=partSec()>=1800;
@@ -1290,6 +1417,7 @@ function scheduleClockCap(){
   ctx._clockCapTimer=setTimeout(()=>{
     if(ctx.game.clockStart&&partSec()>=1800){
       ctx.game.clockElapsed=1800; ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null;
+      HandballPlusMinus.closeLineupStints(ctx.game,(ctx.game.part-1)*1800+1800);
       setWakeLock(false); save(); render();
       mostrarMensagem("⏰ 30:00 — fim da "+ctx.game.part+".ª parte. Relógio parado no tecto; toca "+
         (ctx.game.part===1?"Fim da 1.ª parte.":"Fim do jogo."));
@@ -1316,6 +1444,7 @@ function registarTimeOut(equipa){
     t, equipa, numero:null, jogadora:null, cipa:null, resultado:"Time-out",
     tipo:null, zona:null, zonaBaliza:null, jogada:null, situacao:ctx.game.situacao,
     gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
+    lineups:HandballPlusMinus.lineupSnapshot(ctx.game),
     sistemaDefensivo: equipa==="MinhaEquipa" ? ctx.game.defAdv : ctx.game.defLus,
     campoVirado:false, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
   fecharTimeOutPicker(); save(); render();
@@ -1361,6 +1490,7 @@ $("partBtn").onclick = () => {
   ctx.pendingResult=null; ctx.pendingShot=null;
   if($("goalZonePicker"))$("goalZonePicker").innerHTML="";
   clearTimeout(ctx._clockCapTimer);
+  HandballPlusMinus.closeLineupStints(ctx.game,1800);
   ctx.game.part=2; ctx.game._clockStarted=false; ctx.game.clockElapsed=0; ctx.game.clockStart=null;
   ctx.game.clockHeartbeatAt=null; ctx.game.courtFlip=false; setWakeLock(false);
   save(); render();
@@ -1371,7 +1501,9 @@ $("endBtn").onclick = () => {
   limparWizard("");
   ctx.pendingResult=null; ctx.pendingShot=null;
   clearTimeout(ctx._clockCapTimer);
-  ctx.game.clockElapsed=partSec(); ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null; ctx.game.finished=true;
+  ctx.game.clockElapsed=partSec(); ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null;
+  HandballPlusMinus.closeLineupStints(ctx.game,(ctx.game.part-1)*1800+partSec());
+  ctx.game.finished=true;
   ctx.store.activeGameId=null; ctx.selectedGameId=ctx.game.id;
   setWakeLock(false); setLiveView("recolha"); setTab("jogos"); save(); render();
   mostrarMensagem(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`);
@@ -1485,5 +1617,5 @@ $("saveRosters").onclick = () => {
   if(lus.length) ctx.game.rosters.MinhaEquipa = lus;
   if(adv.length) ctx.game.rosters["Adversário"] = adv;
   ctx.game.player = null; save(); render(); mostrarMensagem("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
-export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton });
-export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton };
+export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderPlusMinus, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton });
+export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderPlusMinus, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton };

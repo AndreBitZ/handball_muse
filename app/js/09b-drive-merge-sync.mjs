@@ -1,9 +1,9 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.40.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.40.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.40.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.40.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.41.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.41.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.41.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.41.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -122,9 +122,18 @@ function mergeDriveDatabase(remote){
       });
     });
     const mergedEvents=[...groups.values()].flatMap(grp=>grp.items.slice(0,grp.max));
+    const stintByKey=new Map();
+    versions.forEach(g=>(g.lineupStints||[]).forEach(s=>{
+      if(!s||!s.equipa||!Array.isArray(s.jogadoras))return;
+      const k=s.id||[s.equipa,s.inicio,[...s.jogadoras].sort().join(",")].join("|");
+      const prev=stintByKey.get(k);
+      if(!prev||(prev.fim==null&&s.fim!=null)||Number(s.fim||0)>Number(prev.fim||0))
+        stintByKey.set(k,structuredClone(s));
+    }));
     const merged=Object.assign({},latest,{
       events:mergedEvents.sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t),
-      deletedEventIds:[...deletedIds]
+      deletedEventIds:[...deletedIds],
+      lineupStints:[...stintByKey.values()].sort((a,b)=>a.inicio-b.inicio||String(a.equipa).localeCompare(String(b.equipa)))
     });
     byId.set(id,merged);
   });

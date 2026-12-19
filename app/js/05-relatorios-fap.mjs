@@ -1,11 +1,12 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.40.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.40.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.40.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.40.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.40.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.40.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.41.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.41.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.41.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.41.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.41.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.41.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.41.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function fapEscalaoData(escalao,season){
@@ -209,7 +210,7 @@ function relatorioTexto(tipo){
     const posLines=["","Posições (manual/FAP/zerozero, origem visível):",
       ...Object.values(agg.players).sort((a,b)=>b.goals-a.goals)
         .map(pl=>`- ${pl.team} · ${pl.numero} ${pl.name}: ${positionForPlayer(pl,pl.team,g.escalao,g.season)}`)];
-    return HandballDecision.reportText(g,agg,fapLines)+posLines.join("\n");
+    return HandballDecision.reportText(g,agg,fapLines)+"\n\n"+HandballPlusMinus.plusMinusText(g,{nowSec:3600,possessions:HandballPossessions.stats(g).possessions})+posLines.join("\n");
   }
   if(tipo==="adversario"){
     const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(games);
@@ -496,7 +497,7 @@ function relatorioVisual(tipo){
       vsBarHtml("xG total",A.xg||0,B.xg||0)+vsBarHtml("Perdas/roubos sofridos",(A.perdas||0)+(A.roubos||0),(B.perdas||0)+(B.roubos||0))+
       vsBarHtml("Blocos feitos",A.blocosFeitos||0,B.blocosFeitos||0)+vsBarHtml("Roubos feitos",A.roubosFeitos||0,B.roubosFeitos||0)+
       `<div class="relTeamGrid">${teamReportCardHtml(A,false)}${teamReportCardHtml(B,true)}</div>`)+
-      possessionHtml(g)+byTeam;
+      possessionHtml(g)+reportSectionHtml("Dados obtidos · app","Plus / Minus",`<pre style="white-space:pre-wrap">${escHtml(HandballPlusMinus.plusMinusText(g,{nowSec:3600,possessions:HandballPossessions.stats(g).possessions}))}</pre>`)+byTeam;
     fap=fapHistoricoHtml(g.teamName,g.escalao,g.season)+fapHistoricoHtml(g.oppName,g.escalao,g.season);
   }else{
     const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(games);

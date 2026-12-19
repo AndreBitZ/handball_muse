@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.40.0">
-<link rel="icon" href="icon.svg?v=v8.40.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.41.0">
+<link rel="icon" href="icon.svg?v=v8.41.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.40.0">
+<link rel="stylesheet" href="css/app.css?v=v8.41.0">
 </head>
 <body>
 <div id="flash"></div>
@@ -30,6 +30,7 @@
     <button type="button" data-live-view="geral" aria-pressed="false">Estatística Geral</button>
     <button type="button" data-live-view="individual" aria-pressed="false">Estatística Individual</button>
     <button type="button" data-live-view="mapas" aria-pressed="false">Mapas</button>
+    <button type="button" data-live-view="plusminus" aria-pressed="false">Plus / Minus</button>
     <button type="button" data-live-view="timeline" aria-pressed="false">Time Line</button>
     <button type="button" id="timeOutBtn" aria-expanded="false">Time Out</button>
     <div id="timeOutPicker" hidden aria-live="polite"></div>
@@ -253,6 +254,10 @@
     <div id="liveMapsGr"></div>
   </section>
   </div>
+  <div id="liveViewPlusMinus" class="liveView liveStatsView livePlusMinusView" data-live-panel="plusminus" hidden>
+  <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Plus / Minus</h2></div>
+  <div id="livePlusMinus"></div>
+  </div>
   <div id="liveViewTimeline" class="liveView liveStatsView liveTimelineView" data-live-panel="timeline" hidden>
   <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Time Line</h2></div>
   <section class="card liveStatCard liveReplayCard"><h2>Replay por eventos</h2><div id="liveReplay"></div></section>
@@ -267,9 +272,9 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.40.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.41.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.40.0"></script>
-<script type="module" src="js/main.mjs?v=v8.40.0"></script>
+<script src="js/atualizar.js?v=v8.41.0"></script>
+<script type="module" src="js/main.mjs?v=v8.41.0"></script>
 </body>
 </html>

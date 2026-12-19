@@ -37,7 +37,7 @@ function gameFingerprint(g){
     g.clockStart||"",g.clockHeartbeatAt||"",g.team||"",g.situacao||"",g.situacaoManual?1:0,
     g.gr||"",g.grAdv||"",g.courtFlip?1:0,g.defLus||"",g.defAdv||"",
     JSON.stringify(g.rosters||{}).length,JSON.stringify(g.minutesByCipa||{}),
-    JSON.stringify(g.minutesByCourt||{}),JSON.stringify(g.onCourt||[]),JSON.stringify(g.onCourtByTeam||{}),g.fastMode?1:0,g.videoUrl||"",g.videoOffsetSeconds||0,
+    JSON.stringify(g.minutesByCourt||{}),JSON.stringify(g.onCourt||[]),JSON.stringify(g.onCourtByTeam||{}),JSON.stringify(g.lineupStints||[]),g.fastMode?1:0,g.videoUrl||"",g.videoOffsetSeconds||0,
     g.trackingRef?JSON.stringify(g.trackingRef):"",JSON.stringify(g.videoOffsets||{}),JSON.stringify(g.focusPlayer||null),JSON.stringify(g.reconciliacao||{}).length,JSON.stringify(g.targets||{})].join("|");
 }
 function fapFingerprint(fap){

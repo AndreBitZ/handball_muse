@@ -1,8 +1,8 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints } from "./01-utils-xg.mjs?v=v8.40.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.40.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints } from "./01-utils-xg.mjs?v=v8.41.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.41.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -43,6 +43,7 @@ export function hashGame(g) {
   for (const team of ["MinhaEquipa","Adversário"]) {
     mix(team);
     for (const k of ((g && g.onCourtByTeam && g.onCourtByTeam[team]) || [])) mix(k);
+    for (const st of ((g && g.lineupStints) || [])) if(st.equipa===team){mix(st.inicio);mix(st.fim);mix((st.jogadoras||[]).join(","));}
     for (const [k,v] of Object.entries((g && g.minutesByCourt && g.minutesByCourt[team]) || {})) { mix(k); mix(v); }
   }
   return (h >>> 0).toString(36) + "-" + (((g && g.events) || []).length);

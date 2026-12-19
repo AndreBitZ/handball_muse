@@ -1,7 +1,8 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.40.0";
-import { semAcentos, xgOf, PAIR_RESULTS, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.40.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.41.0";
+import { semAcentos, xgOf, PAIR_RESULTS, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.41.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.41.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
@@ -149,6 +150,7 @@ function addEvent(tipo, zona, extra){
     zonaBaliza:(extra&&extra.zonaBaliza)||null,
     jogada:(ctx.store.playEnabled&&ctx.game.currentPlay)?ctx.game.currentPlay:null,
     situacao:situacaoOverride||ctx.game.situacao, gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
+    lineups:HandballPlusMinus.lineupSnapshot(ctx.game),
     sistemaDefensivo: ctx.game.team==="MinhaEquipa" ? ctx.game.defAdv : ctx.game.defLus,
     campoVirado: false, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
   const wasTimeout = ctx.pendingResult==="Time-out";

@@ -1,8 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.40.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.40.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.40.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.41.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.41.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.41.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.41.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -15,6 +16,7 @@ const save = (...args) => callModule("save", ...args);
 const render = (...args) => callModule("render", ...args);
 const renderFocusPanel = (...args) => callModule("renderFocusPanel", ...args);
 const wizardValido = (...args) => callModule("wizardValido", ...args);
+const clockSec = (...args) => callModule("clockSec", ...args);
 // handball_muse modulo 06-live-render.js - Jogadoras, resultados, mapa e sistemas do Ao vivo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 
@@ -87,6 +89,9 @@ function normalizeCourtState(g){
       g.onCourtByTeam[team].push(courtKey(pl));
   });
   g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
+  // Historico Plus/Minus: qualquer mudanca Entrar/Sair/GR fecha o sete
+  // anterior e abre o novo no tempo actual do relogio do jogo.
+  if(g===ctx.game){try{HandballPlusMinus.syncLineupStints(g,clockSec());}catch(e){}}
   return g;
 }
 function grPlayerOf(team,g){

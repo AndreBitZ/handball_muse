@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.40.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.40.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.40.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.40.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.41.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.41.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.41.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.41.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -51,6 +51,12 @@ function classifyGame(g){
   g.teamId = slugId(g.teamName); g.oppTeamId = slugId(g.oppName);
   if(!Array.isArray(g.deletedEventIds)) g.deletedEventIds=[];
   if(!Array.isArray(g.onCourt)) g.onCourt=[];
+  if(!Array.isArray(g.lineupStints)) g.lineupStints=[];
+  g.lineupStints=g.lineupStints.filter(s=>s&&["MinhaEquipa","Adversário"].includes(s.equipa)&&Array.isArray(s.jogadoras))
+    .map(s=>({...s,jogadoras:[...new Set(s.jogadoras.map(String).filter(Boolean))].slice(0,7),
+      inicio:Math.max(0,Math.min(3600,Number(s.inicio)||0)),
+      fim:s.fim==null?null:Math.max(0,Math.min(3600,Number(s.fim)||0))}))
+    .filter(s=>s.jogadoras.length);
   if(!g.minutesByCipa||typeof g.minutesByCipa!=="object"||Array.isArray(g.minutesByCipa)) g.minutesByCipa={};
   // Em campo/minutos separados por equipa. onCourt/minutesByCipa ficam
   // como espelho legado da equipa da casa (e CIPA), sem perder jogos antigos.
@@ -164,7 +170,7 @@ function newGame(name){
   return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:name||"Jogo sem nome", date:now.slice(0,10), createdAt:now, updatedAt:now,
     homeName:mine, oppName:"Adversário", season:seasonOf(now.slice(0,10)),
     escalao:"Sénior Feminino", teamName:mine||"A minha equipa", competition:"Campeonato",
-    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, onCourt:[], onCourtByTeam:{MinhaEquipa:[],"Adversário":[]}, minutesByCipa:{}, minutesByCourt:{MinhaEquipa:{},"Adversário":{}}, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
+    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, onCourt:[], onCourtByTeam:{MinhaEquipa:[],"Adversário":[]}, lineupStints:[], minutesByCipa:{}, minutesByCourt:{MinhaEquipa:{},"Adversário":{}}, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
     schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
@@ -730,6 +736,11 @@ function scrubAthleteIdentity(store,cipa){
     if(g.minutesByCourt)Object.values(g.minutesByCourt).forEach(m=>{
       if(m&&m[key]!==undefined){delete m[key];touched++;}
     });
+    (g.lineupStints||[]).forEach(s=>{const before=(s.jogadoras||[]).length;
+      s.jogadoras=(s.jogadoras||[]).filter(k=>String(k)!==key);
+      if(s.jogadoras.length!==before)touched++;});
+    (g.events||[]).forEach(e=>{if(e.lineups)Object.keys(e.lineups).forEach(team=>{
+      e.lineups[team]=(e.lineups[team]||[]).filter(k=>String(k)!==key);});});
     if(g.focusPlayer&&String(g.focusPlayer.cipa||"")===key){g.focusPlayer=null;touched++;}
   });
   (store.treinos||[]).forEach(t=>(t.presencas||[]).forEach(pr=>{
