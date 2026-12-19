@@ -1,7 +1,7 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.0";
-import { semAcentos, xgOf, PAIR_RESULTS, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.1";
+import { semAcentos, xgOf, PAIR_RESULTS, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
@@ -150,7 +150,7 @@ function addEvent(tipo, zona, extra){
     jogada:(ctx.store.playEnabled&&ctx.game.currentPlay)?ctx.game.currentPlay:null,
     situacao:situacaoOverride||ctx.game.situacao, gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
     sistemaDefensivo: ctx.game.team==="MinhaEquipa" ? ctx.game.defAdv : ctx.game.defLus,
-    campoVirado: !!ctx.game.courtFlip, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
+    campoVirado: false, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
   const wasTimeout = ctx.pendingResult==="Time-out";
   const ev = ctx.game.events[ctx.game.events.length-1];
   // Par bloco/roubo: evento ja gravado; identificacao da contraparte e

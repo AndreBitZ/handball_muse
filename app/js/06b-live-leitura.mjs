@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.39.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.39.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.39.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.39.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.39.1";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.1";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.39.1";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.39.1";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.39.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -40,7 +40,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.39.0: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.39.1: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -1083,6 +1083,8 @@ function renderClockPartButtons(){
   $("partBtn").textContent=g.part===1?"Fim da 1.ª parte":"Fim do jogo";
   $("partBtn").disabled=!!g.finished;
   $("clockBtn").disabled=!!g.finished||cap;
+  if($("timeOutBtn"))$("timeOutBtn").disabled=!!g.finished;
+  if(g.finished)fecharTimeOutPicker();
   $("clockBtn").textContent=g.finished?"Relógio parado"
     :cap?"30:00 — fim da parte"
     :g.clockStart?"Pausar"
@@ -1101,6 +1103,49 @@ function scheduleClockCap(){
     }
   },restaMs+50);
 }
+// Time Out: botao proprio abaixo da Time Line. Tocar pergunta de qual
+// equipa; escolher regista o evento dessa equipa e pausa o relogio.
+function fecharTimeOutPicker(){
+  const picker=$("timeOutPicker"); if(picker){picker.hidden=true;picker.innerHTML="";}
+  const btn=$("timeOutBtn"); if(btn)btn.setAttribute("aria-expanded","false");
+}
+function registarTimeOut(equipa){
+  if(!ctx.game||ctx.game.finished||!["MinhaEquipa","Adversário"].includes(equipa))return false;
+  limparWizard("");
+  ctx.pendingResult=null; ctx.pendingShot=null;
+  if($("goalZonePicker"))$("goalZonePicker").innerHTML="";
+  const t=Math.round((ctx.game.part-1)*1800+partSec());
+  if(ctx.game.clockStart){
+    ctx.game.clockElapsed=partSec(); ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null;
+    clearTimeout(ctx._clockCapTimer); setWakeLock(false);
+  }
+  ctx.game.events.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
+    t, equipa, numero:null, jogadora:null, cipa:null, resultado:"Time-out",
+    tipo:null, zona:null, zonaBaliza:null, jogada:null, situacao:ctx.game.situacao,
+    gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
+    sistemaDefensivo: equipa==="MinhaEquipa" ? ctx.game.defAdv : ctx.game.defLus,
+    campoVirado:false, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
+  fecharTimeOutPicker(); save(); render();
+  const le=$("lastEvent");
+  $("lastEventTxt").textContent="Time-out · "+(equipa==="MinhaEquipa"?homeLabel():oppLabel())+" · relógio pausado";
+  le.style.display="flex"; clearTimeout(le._t); le._t=setTimeout(()=>le.style.display="none",3500);
+  mostrarMensagem("Time-out de "+(equipa==="MinhaEquipa"?homeLabel():oppLabel())+" registado. Relógio pausado em "+fmtClock(partSec())+".");
+  return true;
+}
+$("timeOutBtn").onclick=()=>{
+  if(!ctx.game||ctx.game.finished)return;
+  const picker=$("timeOutPicker");
+  if(!picker.hidden){fecharTimeOutPicker();return;}
+  picker.innerHTML=`<p><b>Time Out de qual equipa?</b></p><div class="row">
+    <button type="button" class="primary" data-timeout-team="MinhaEquipa">${escHtml(homeLabel())}</button>
+    <button type="button" data-timeout-team="Adversário">${escHtml(oppLabel())}</button>
+    <button type="button" data-timeout-cancel>Cancelar</button></div>`;
+  picker.hidden=false;
+  $("timeOutBtn").setAttribute("aria-expanded","true");
+  picker.querySelectorAll("[data-timeout-team]").forEach(b=>b.onclick=()=>registarTimeOut(b.dataset.timeoutTeam));
+  picker.querySelector("[data-timeout-cancel]").onclick=fecharTimeOutPicker;
+  guidedLiveScroll("#timeOutPicker");
+};
 $("clockBtn").onclick = () => {
   if(ctx.game.finished)return;
   if(ctx.game.clockStart){
@@ -1124,7 +1169,7 @@ $("partBtn").onclick = () => {
   if($("goalZonePicker"))$("goalZonePicker").innerHTML="";
   clearTimeout(ctx._clockCapTimer);
   ctx.game.part=2; ctx.game._clockStarted=false; ctx.game.clockElapsed=0; ctx.game.clockStart=null;
-  ctx.game.clockHeartbeatAt=null; ctx.game.courtFlip=true; setWakeLock(false);
+  ctx.game.clockHeartbeatAt=null; ctx.game.courtFlip=false; setWakeLock(false);
   save(); render();
 };
 $("endBtn").onclick = () => {

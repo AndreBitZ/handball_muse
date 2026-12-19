@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.39.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.1";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.1";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.39.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -64,6 +64,7 @@ const COURT_TEAMS=["MinhaEquipa","Adversário"];
 const courtKey=pl=>String(pl&&pl[2]||pl&&pl[1]||"");
 function normalizeCourtState(g){
   g=g||ctx.game; if(!g)return g;
+  g.courtFlip=false; // campo sempre normal, sem espelho em nenhuma parte
   if(!g.rosters)g.rosters={MinhaEquipa:[],"Adversário":[]};
   if(!Array.isArray(g.onCourt))g.onCourt=[];
   if(!g.onCourtByTeam||typeof g.onCourtByTeam!=="object"||Array.isArray(g.onCourtByTeam))
@@ -350,11 +351,11 @@ function finishShot(tipo,zona){
 function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
     ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" :
-    ["Exclusão 2'","Desqualificação","Time-out"].includes(r) ? "raro" : "";
-  // Recolha: so Bloco Sofrido/Roubo Sofrido. A atleta tocada e a vitima e
-  // o selector seguinte identifica a adversaria autora. Bloco/Roubo Feito
-  // continuam em RESULTS para editor, eventos antigos e estatisticas.
-  $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito").map(r =>
+    ["Exclusão 2'","Desqualificação"].includes(r) ? "raro" : "";
+  // Recolha: so Bloco Sofrido/Roubo Sofrido e sem Time-out no Resultado
+  // (botao Time Out proprio abaixo da Time Line). Bloco/Roubo Feito e
+  // Time-out continuam em RESULTS para editor, eventos antigos e stats.
+  $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito"&&r!=="Time-out").map(r =>
     `<button class="res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" title="${r==="Bloco Sofrido"||r==="Roubo Sofrido"?"A jogadora seleccionada sofreu; a adversária seguinte fez":""}">${resultLabel(r)}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     ctx.pendingResult = b.dataset.r;
@@ -365,13 +366,14 @@ function renderResults(){
   });
 }
 function renderCourt(){
-  const flipZona = z => !ctx.game.courtFlip ? z : z==="Esq" ? "Dir" : z==="Dir" ? "Esq" : z;
-  // Orientacao automatica por parte; sem controlo manual no ecra.
+  // Campo NUNCA espelhado (Andre, 19 dez 2026): Esq sempre a esquerda e
+  // Dir sempre a direita, na 1a e na 2a parte. Sem inversao automatica
+  // visual ao intervalo; o rotulo tocado e a zona guardada sao os mesmos.
   // Fundo: meio campo oficial proporcional (20x20m a 30px/m), baliza em
-  // cima; as 4 linhas exactas do Andre ficam por cima, sem mudar toques/flip.
+  // cima; as 4 linhas exactas do Andre ficam por cima.
   $("court").innerHTML = `<rect class="courtSurface" x="0" y="0" width="600" height="600"></rect>` + ZONES.map(z => {
-    const zona = flipZona(z[2]);
-    const label = z[0].replace(/ (Esq|Centro|Dir)$/, " " + zona);
+    const zona = z[2];
+    const label = z[0];
     return `<rect class="zone" x="${z[3]}" y="${z[4]}" width="${z[5]}" height="${z[6]}" rx="10" data-tipo="${z[1]}" data-zona="${zona}"></rect>
      <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}">${label}</text>`; }).join("")
     + `<g transform="scale(30)">${HandballCourt.halfCourtLinesSvg()}</g>`;

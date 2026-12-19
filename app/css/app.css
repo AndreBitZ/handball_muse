@@ -1274,6 +1274,11 @@
 #liveViewNav[hidden]{display:none!important}
 #liveViewNav button{min-height:52px;padding:10px 6px;font-weight:900;line-height:1.15}
 #liveViewNav button.sel{background:var(--lus);color:#fff;border-color:var(--lus)}
+#timeOutBtn{grid-column:4;background:#b45309;color:#fff;border-color:#b45309}
+#timeOutPicker{grid-column:1/-1;border:2px solid #b45309;border-radius:14px;padding:12px}
+#timeOutPicker[hidden]{display:none!important}
+#timeOutPicker p{margin:0 0 10px;font-size:18px}
+#timeOutPicker .row button{flex:1;min-height:56px;padding:12px 8px;font-weight:950}
 .liveView{display:grid;gap:12px;min-width:0}
 .liveView[hidden]{display:none!important}
 .liveViewHead{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
@@ -1291,9 +1296,10 @@
 @media (max-width:699px){
   #liveViewNav{grid-template-columns:repeat(2,minmax(0,1fr))}
   #liveViewNav button{font-size:14px}
+  #timeOutBtn{grid-column:2}
 }
 
-/* v8.39.0 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.39.1 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1565,7 +1571,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.39.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.39.1 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}

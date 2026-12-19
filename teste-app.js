@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.39.0 JS", d.body.textContent.includes("v8.39.0 (JS)"));
+  check("rodapé v8.39.1 JS", d.body.textContent.includes("v8.39.1 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -113,7 +113,7 @@ try {
       const headerButtons=[...d.querySelector("header").querySelectorAll("button")].map(x=>x.textContent.trim());
       const recolha=d.getElementById("liveViewRecolha");
       return [...live.children].map(x=>x.id).join("|")==="liveViewRecolha|liveViewGeral|liveViewIndividual|liveViewTimeline"&&
-        [...nav.querySelectorAll("button")].map(x=>x.textContent.trim()).join("|")==="Recolha|Estatística Geral|Estatística Individual|Time Line"&&
+        [...nav.querySelectorAll("button")].map(x=>x.textContent.trim()).join("|")==="Recolha|Estatística Geral|Estatística Individual|Time Line|Time Out"&&
         headerButtons.indexOf("JSON")<headerButtons.indexOf("Recolha")&&
         !recolha.hidden&&d.getElementById("liveViewGeral").hidden&&
         recolha.querySelector("#liveRosters")&&recolha.querySelector("#results")&&recolha.querySelector("#court")&&
@@ -299,7 +299,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.39.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.39.1" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -810,7 +810,7 @@ try {
     "score|clock|partLabel|clockBtn|partBtn|endBtn|undoBtn|exportBtn|jsonBtn|liveViewNav|driveBtn|xgChip|savedAt");
   check("etapa4 ordem resultados especiais e mapa intacta",
     [...dEtapa4.querySelectorAll("#results .res")].map(b=>b.dataset.r).join("|")===
-      "Golo|Defesa|Fora / Poste|Perda Bola|Falha Técnica|Falta Sofrida|Roubo Sofrido|Bloco Sofrido|7m|Exclusão 2'|Time-out|Desqualificação" &&
+      "Golo|Defesa|Fora / Poste|Perda Bola|Falha Técnica|Falta Sofrida|Roubo Sofrido|Bloco Sofrido|7m|Exclusão 2'|Desqualificação" &&
     [...dEtapa4.querySelectorAll("#specialShots .res")].map(b=>b.dataset.tipo).join("|")==="CA 1ª|CA 2ª|CA 3ª|7m|BA" &&
     [...dEtapa4.querySelectorAll("#court .zlabel")].map(x=>x.textContent).join("|")===
       "Ponta Esq|Penetração Esq|Penetração Centro|Penetração Dir|Ponta Dir|Pivot Esq|Pivot Centro|Pivot Dir|6mt Esq|6mt Centro|6mt Dir|9mt Esq|9mt Centro|9mt Dir");
@@ -902,10 +902,48 @@ try {
     testGame.events[3].resultado==="Perda Bola" && !testGame.events[3].contraparteJogadora);
   cEtapa4(dEtapa4.querySelector('[data-live-view="recolha"]'));
   cEtapa4(dEtapa4.getElementById("partBtn"));
-  check("etapa4 TESTE fim 1a parte vira campo e prepara 2a",
-    testGame.part===2 && testGame.courtFlip===true &&
+  check("etapa4 TESTE fim 1a parte prepara 2a sem espelhar campo",
+    testGame.part===2 && testGame.courtFlip===false &&
     dEtapa4.getElementById("partLabel").textContent==="2.ª parte" &&
-    dEtapa4.getElementById("clockBtn").textContent==="Iniciar 2.ª parte");
+    dEtapa4.getElementById("clockBtn").textContent==="Iniciar 2.ª parte" &&
+    [...dEtapa4.querySelectorAll("#court .zlabel")].map(x=>x.textContent).join("|")===
+      "Ponta Esq|Penetração Esq|Penetração Centro|Penetração Dir|Ponta Dir|Pivot Esq|Pivot Centro|Pivot Dir|6mt Esq|6mt Centro|6mt Dir|9mt Esq|9mt Centro|9mt Dir");
+  // 2a parte: tocar a zona mais a esquerda guarda Esq, nunca Dir espelhado.
+  cEtapa4(dEtapa4.getElementById("clockBtn"));
+  cEtapa4(dEtapa4.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
+  cEtapa4(bEtapa4("Golo"));
+  const zonas2a=[...dEtapa4.querySelectorAll("#court rect.zone")];
+  const maisEsquerda=zonas2a.reduce((a,r)=>Number(r.getAttribute("x"))<Number(a.getAttribute("x"))?r:a,zonas2a[0]);
+  const maisDireita=zonas2a.reduce((a,r)=>Number(r.getAttribute("x"))>Number(a.getAttribute("x"))?r:a,zonas2a[0]);
+  cEtapa4(maisEsquerda);
+  check("2a parte campo normal Esq esquerda Dir direita zona guardada certa",
+    maisEsquerda.dataset.zona==="Esq" && maisDireita.dataset.zona==="Dir" &&
+    testGame.events[testGame.events.length-1].zona==="Esq" &&
+    testGame.events[testGame.events.length-1].campoVirado===false);
+  // Time Out: fora do Resultado, botao abaixo da Time Line pergunta equipa.
+  check("time-out fora do Resultado e botao Time Out existe",
+    ![...dEtapa4.querySelectorAll("#results .res")].some(b=>b.dataset.r==="Time-out") &&
+    !!dEtapa4.getElementById("timeOutBtn") &&
+    dEtapa4.getElementById("timeOutBtn").previousElementSibling.dataset.liveView==="timeline");
+  const eventosAntesTimeout=testGame.events.length;
+  cEtapa4(dEtapa4.getElementById("timeOutBtn"));
+  check("Time Out pergunta de qual equipa",
+    !dEtapa4.getElementById("timeOutPicker").hidden &&
+    dEtapa4.getElementById("timeOutPicker").textContent.includes("Time Out de qual equipa?") &&
+    !!dEtapa4.querySelector('[data-timeout-team="MinhaEquipa"]') &&
+    !!dEtapa4.querySelector('[data-timeout-team="Adversário"]'));
+  cEtapa4(dEtapa4.querySelector("[data-timeout-cancel]"));
+  check("Time Out cancelar nao regista nem pausa",
+    testGame.events.length===eventosAntesTimeout && !!testGame.clockStart &&
+    dEtapa4.getElementById("timeOutPicker").hidden);
+  cEtapa4(dEtapa4.getElementById("timeOutBtn"));
+  cEtapa4(dEtapa4.querySelector('[data-timeout-team="Adversário"]'));
+  const evTimeout=testGame.events[testGame.events.length-1];
+  check("Time Out regista equipa escolhida sem jogadora e pausa relogio",
+    testGame.events.length===eventosAntesTimeout+1 && evTimeout.resultado==="Time-out" &&
+    evTimeout.equipa==="Adversário" && evTimeout.numero===null && evTimeout.parte===2 &&
+    !testGame.clockStart && dEtapa4.getElementById("clockBtn").textContent==="Retomar" &&
+    dEtapa4.getElementById("timeOutPicker").hidden);
   cEtapa4(dEtapa4.getElementById("endBtn"));
   check("etapa4 TESTE fim jogo desbloqueia sem contar estatisticas",
     testGame.finished===true && !wEtapa4.__ctx.store.activeGameId &&
@@ -1165,7 +1203,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.39.0")&&idx.includes("app.css?v=v8.39.0")&&
+      idx.includes("main.mjs?v=v8.39.1")&&idx.includes("app.css?v=v8.39.1")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1182,17 +1220,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.39.0')&&vig.includes('TARGET = "v8.39.0"')&&
+      idx.includes('js/atualizar.js?v=v8.39.1')&&vig.includes('TARGET = "v8.39.1"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.39.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.39.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.39.1"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.39.1"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.39.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.39.1")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");

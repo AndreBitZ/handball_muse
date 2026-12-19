@@ -1,9 +1,9 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.39.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.39.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.39.1";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.39.1";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.39.1";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.39.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -224,7 +224,7 @@ ctx.pendingResult= null; ctx.wakeLock= null; ctx.wizard= null; ctx.pendingShot= 
 // Migração de jogos guardados por versões anteriores
 if(ctx.game.defLus===undefined) ctx.game.defLus = "6-0";
 if(ctx.game.defAdv===undefined) ctx.game.defAdv = "6-0";
-if(ctx.game.courtFlip===undefined) ctx.game.courtFlip = ctx.game.part===2;
+ctx.game.courtFlip=false; // campo nunca espelhado, tambem em jogos antigos por terminar
 const $ = id => document.getElementById(id);
 // Etapa 7: IndexedDB por entidades e a fonte principal de arranque.
 // localStorage guarda apenas definicoes/emergencia do jogo activo; a copia
