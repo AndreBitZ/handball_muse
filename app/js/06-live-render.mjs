@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.38.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.38.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.38.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.38.1";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.38.1";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.38.1";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -302,8 +302,11 @@ function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
     ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" :
     ["Exclusão 2'","Desqualificação","Time-out"].includes(r) ? "raro" : "";
-  $("results").innerHTML = RESULTS.filter(r=>!(ctx.game.fastMode&&(r==="Bloco"||r==="Roubo Feito"))).map(r =>
-    `<button class="res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" title="${r==="Bloco Sofrido"||r==="Roubo Sofrido"?"A jogadora seleccionada sofreu; a adversária seguinte fez":r==="Bloco"||r==="Roubo Feito"?"A jogadora seleccionada fez; a adversária seguinte sofreu":""}">${resultLabel(r)}</button>`).join("");
+  // Recolha: so Bloco Sofrido/Roubo Sofrido. A atleta tocada e a vitima e
+  // o selector seguinte identifica a adversaria autora. Bloco/Roubo Feito
+  // continuam em RESULTS para editor, eventos antigos e estatisticas.
+  $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito").map(r =>
+    `<button class="res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" title="${r==="Bloco Sofrido"||r==="Roubo Sofrido"?"A jogadora seleccionada sofreu; a adversária seguinte fez":""}">${resultLabel(r)}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     ctx.pendingResult = b.dataset.r;
     if(SHOT_RESULTS.includes(ctx.pendingResult)){ renderResults();

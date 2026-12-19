@@ -1,21 +1,21 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.38.0";
+export const APP_VERSION="v8.38.1";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 // Bloco/Roubo sao eventos a pares num so registo: a jogadora principal
 // (equipa/numero/jogadora/cipa) e a contraparte adversaria identificada
 // depois (contraparte*). Semantica fixada pelo Andre (19 Dez 2026): tocar
 // na atleta e escolher Bloco/Roubo significa que ESSA atleta sofreu; a
-// adversaria escolhida a seguir fez. A opcao inversa e explicita:
-// Bloco Feito/Roubo Feito, em que a seleccionada fez e a seguinte sofreu.
+// adversaria escolhida a seguir fez. Na Recolha nao ha botoes Bloco Feito/
+// Roubo Feito; esses valores ficam so para editor e eventos antigos.
 // Os valores guardados nao mudam (Bloco Sofrido/Bloco/Roubo Sofrido/
 // Roubo Feito), para eventos antigos nunca serem reinterpretados ao
 // contrario; resultLabel e so a leitura no ecra. Sem identificacao, as
 // equipas contam na mesma (fez/sofreu) e a individual fica por identificar.
-export const RESULT_LABELS = {"Bloco Sofrido":"Bloco (sofreu)","Bloco":"Bloco Feito",
-  "Roubo Sofrido":"Roubo (sofreu)","Roubo Feito":"Roubo Feito"};
+export const RESULT_LABELS = {"Bloco Sofrido":"Bloco Sofrido","Bloco":"Bloco Feito",
+  "Roubo Sofrido":"Roubo Sofrido","Roubo Feito":"Roubo Feito"};
 export const resultLabel = r => RESULT_LABELS[r] || r;
 export const PAIR_RESULTS = ["Bloco Sofrido","Bloco","Roubo Sofrido","Roubo Feito"];
 export const pairInfo = ev => {
