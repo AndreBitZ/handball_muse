@@ -1,8 +1,8 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.37.1";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.1";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.37.1";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.38.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.38.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.38.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -326,7 +326,8 @@ function renderCourt(){
   document.querySelectorAll(".zone").forEach(r => r.onclick = () => {
     if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
     finishShot(r.dataset.tipo, r.dataset.zona); });
-  $("specialShots").innerHTML = SPECIAL.map(s => `<button class="res" data-tipo="${s}">${s}</button>`).join("");
+  const specialLabel={"CA 1ª":"CA1","CA 2ª":"CA2","CA 3ª":"CA3","7m":"7m","BA":"BA"};
+  $("specialShots").innerHTML = SPECIAL.map(s => `<button class="res" data-tipo="${s}" title="${s}" aria-label="${s}">${specialLabel[s]||s}</button>`).join("");
   document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {
     if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
     finishShot(b.dataset.tipo, null); });

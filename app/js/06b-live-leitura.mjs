@@ -1,10 +1,10 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.37.1";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.37.1";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.37.1";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.37.1";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.37.1";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.38.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.38.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.38.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.38.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.38.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -39,7 +39,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.37.1: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.38.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -379,7 +379,7 @@ function renderIndex(){
     Object.assign(v,ratingBreakdown({delta:v.pts-100,minutes:v.minutos,events:v.eventos,games:1}));
     v.ptsAbsolute=v.absolutePoints;
   });
-  const sorted = Object.entries(idx).sort((a,b)=>b[1].rating-a[1].rating||b[1].confidence-a[1].confidence||b[1].ptsAbsolute-a[1].ptsAbsolute);
+  const sorted = Object.entries(idx).sort((a,b)=>b[1].rating-a[1].rating||b[1].confidence-a[1].confidence||b[1].ptsAbsolute-a[1].ptsAbsolute).slice(0,5);
   if(!sorted.length){$("indexTable").innerHTML='<div class="liveEmptyVisual"><b>Sem índice ainda</b><span>Sem eventos de jogadora registados.</span></div>';return;}
   const maxDelta=Math.max(1,...sorted.map(([,v])=>Math.abs(v.pts-100)));
   const exact="<table><tr><th>Jogadora</th><th>Rating ajustado</th><th>Min.</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Confiança</th><th>Perdas</th></tr>" +
@@ -391,9 +391,10 @@ function renderIndex(){
       const name=k.replace("Adversário",oppLabel()).replace("MinhaEquipa",homeLabel()).replace("|"," · ");
       const delta=v.pts-100;
       return `<div class="liveIndexRow ${team}"><span class="liveRank">${i+1}</span><div><b>${escHtml(name)}</b><small>${Math.floor(v.minutos||0)} min · ${v.eventos} eventos · ${v.perdas} perdas · contrib./60 ${v.deltaPer60==null?"—":fmt1(v.deltaPer60)} · confiança ${v.confidencePct}%</small><div class="liveMiniTrack ${team}"><i style="width:${liveBarPct(Math.abs(delta),maxDelta)}%"></i></div></div><strong>${fmt1(v.rating)}</strong></div>`;
-    }).join("")}</div>`+liveExact("Ver índice exacto",exact);
+    }).join("")}</div>`+liveExact("Ver índice exacto — 5 melhores",exact);
 }
 ctx.indSel= null;
+ctx.indTeamTab="geral";
 function playerStats(){
   const m = {};
   ["MinhaEquipa","Adversário"].forEach(team=>{
@@ -456,11 +457,25 @@ function playerStats(){
   });
   return m;
 }
+function bindIndividualTabs(){
+  document.querySelectorAll("[data-ind-team-tab]").forEach(b=>b.onclick=()=>{
+    ctx.indTeamTab=b.dataset.indTeamTab;
+    if(ctx.indSel&&ctx.indTeamTab!=="geral"&&!ctx.indSel.startsWith(ctx.indTeamTab+"|"))ctx.indSel=null;
+    renderIndividual();
+  });
+}
 function renderIndividual(){
   const m = playerStats();
-  const rows = Object.entries(m).sort((a,b)=>b[1].rating-a[1].rating||b[1].confidence-a[1].confidence||b[1].ptsAbsolute-a[1].ptsAbsolute);
-  if(!rows.length){ $("individual").innerHTML='<div class="liveEmptyVisual"><b>Sem jogadoras ainda</b><span>Sem eventos ainda.</span></div>';
-    $("individualDetail").innerHTML=""; return; }
+  const allRows = Object.entries(m).sort((a,b)=>b[1].rating-a[1].rating||b[1].confidence-a[1].confidence||b[1].ptsAbsolute-a[1].ptsAbsolute);
+  if(!["geral","MinhaEquipa","Adversário"].includes(ctx.indTeamTab))ctx.indTeamTab="geral";
+  const rows = ctx.indTeamTab==="geral" ? allRows : allRows.filter(([,v])=>v.equipa===ctx.indTeamTab);
+  const indTabs=`<div class="liveIndividualTabs" role="tablist" aria-label="Estatística individual por equipa">`+
+    [["geral","Geral"],["MinhaEquipa",homeLabel()],["Adversário",oppLabel()]].map(([key,label])=>
+      `<button type="button" role="tab" data-ind-team-tab="${escHtml(key)}" aria-selected="${ctx.indTeamTab===key?"true":"false"}" class="${ctx.indTeamTab===key?"sel":""}">${escHtml(label)}</button>`).join("")+`</div>`;
+  if(!allRows.length){ $("individual").innerHTML=indTabs+'<div class="liveEmptyVisual"><b>Sem jogadoras ainda</b><span>Sem eventos ainda.</span></div>';
+    $("individualDetail").innerHTML=""; bindIndividualTabs(); return; }
+  if(!rows.length){ $("individual").innerHTML=indTabs+'<div class="liveEmptyVisual"><b>Sem jogadoras nesta equipa</b><span>Sem plantel nem eventos registados.</span></div>';
+    $("individualDetail").innerHTML=""; bindIndividualTabs(); return; }
   const exactTable="<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Min.</th><th>Rating ajustado</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Confiança</th></tr>" +
     rows.map(([k,v])=>`<tr data-ind="${escHtml(k)}" style="cursor:pointer${ctx.indSel===k?";font-weight:700":""}">`+
       `<td>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</td><td>${v.golos}</td><td>${v.remates}</td>`+
@@ -480,9 +495,10 @@ function renderIndividual(){
       <span class="livePlayerStatMeta">${v.perdas} perdas · blocos ${v.blocosFeitos} feitos/${v.blocosSofridos} sofridos · roubos ${v.roubosFeitos} feitos/${v.roubosSofridos} sofridos · ${v.faltas} faltas sofridas · ${v.sete} 7m ganhos · ${v.exclN} exclusões · ${fmt1(v.ptsAbsolute)} pontos absolutos · contrib./60 ${v.deltaPer60==null?"—":fmt1(v.deltaPer60)} · confiança ${v.confidencePct}%</span>
     </button>`;
   }).join("");
-  $("individual").innerHTML=`<div class="livePlayerStatGrid">${cards}</div>`+
+  $("individual").innerHTML=indTabs+`<div class="livePlayerStatGrid">${cards}</div>`+
     liveExact("Como é calculado o rating",`<p class="hint">${escHtml(RATING_FORMULA_PT)}</p>`)+
     liveExact("Ver estatística individual exacta",exactTable);
+  bindIndividualTabs();
   document.querySelectorAll("[data-ind]").forEach(r => r.onclick = () => {
     ctx.indSel = ctx.indSel===r.dataset.ind ? null : r.dataset.ind; renderIndividual(); });
   if(ctx.indSel && m[ctx.indSel]){

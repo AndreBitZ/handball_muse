@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.37.1 JS", d.body.textContent.includes("v8.37.1 (JS)"));
+  check("rodapé v8.38.0 JS", d.body.textContent.includes("v8.38.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -147,7 +147,7 @@ try {
   click([...d.querySelectorAll("[data-ind]")].find(r => r.textContent.includes("Jogadora Um")));
   check("ficha individual por tipo", d.getElementById("individualDetail").textContent.includes("Penetração"));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); click(btn("Golo"));
-  click([...d.querySelectorAll("#specialShots button")].find(b => b.textContent.trim() === "CA 1ª"));
+  click([...d.querySelectorAll("#specialShots button")].find(b => b.dataset.tipo === "CA 1ª" && b.textContent.trim() === "CA1"));
   check("golo CA conta no marcador", d.getElementById("scoreLus").textContent === "2");
   check("golo CA na timeline", d.getElementById("timeline").textContent.includes("CA 1ª"));
   check("timeline atribui golo sofrido e zona a GR adversaria",
@@ -196,7 +196,31 @@ try {
   check("recolha sem virar campo e mapa contido legivel",
     !d.getElementById("flipBtn")&&!d.getElementById("flipHint")&&
     !d.body.textContent.includes("Virar o campo")&&
-    fs.readFileSync("app/css/app.css","utf8").includes("#liveViewRecolha #court{width:min(520px,100%)"));
+    fs.readFileSync("app/css/app.css","utf8").includes("grid-template-columns:minmax(0,520px) 112px")&&
+    [...d.querySelectorAll("#specialShots button")].map(b=>b.textContent.trim()).join("|")==="CA1|CA2|CA3|7m|BA"&&
+    d.querySelector("#courtCard .shotMapLayout #court")&&d.querySelector("#courtCard .shotMapLayout #specialShots"));
+  // Indice so 5 melhores e individual Geral/equipas com nomes reais.
+  for(let i=0;i<8;i++)w.__ctx.game.events.push({id:"top5-"+i,t:120+i,parte:1,
+    equipa:i%2?"Adversário":"MinhaEquipa",numero:40+i,jogadora:"Extra "+i,
+    resultado:i<4?"Golo":"Perda Bola",tipo:i<4?"Penetração":null,zona:i<4?"Centro":null,situacao:"Igualdade"});
+  w.__ctx.render();
+  check("indice pontos mostra apenas 5 melhores",
+    d.querySelectorAll("#indexTable .liveIndexRow").length===5&&
+    d.getElementById("indexTable").textContent.includes("5 melhores"));
+  check("individual tem 3 abas Geral e equipas reais",
+    [...d.querySelectorAll("[data-ind-team-tab]")].map(b=>b.textContent.trim()).join("|")==="Geral|Equipa A|Equipa B");
+  click(d.querySelector('[data-ind-team-tab="Adversário"]'));
+  check("individual aba equipa adversaria filtra cartoes",
+    [...d.querySelectorAll("#individual .livePlayerStatCard")].length>0&&
+    [...d.querySelectorAll("#individual .livePlayerStatCard")].every(c=>c.textContent.includes("Equipa B"))&&
+    ![...d.querySelectorAll("#individual .livePlayerStatCard")].some(c=>c.textContent.includes("Equipa A")));
+  click(d.querySelector('[data-ind-team-tab="MinhaEquipa"]'));
+  check("individual aba minha equipa filtra cartoes",
+    [...d.querySelectorAll("#individual .livePlayerStatCard")].every(c=>c.textContent.includes("Equipa A")));
+  click(d.querySelector('[data-ind-team-tab="geral"]'));
+  check("individual aba geral volta as duas equipas",
+    [...d.querySelectorAll("#individual .livePlayerStatCard")].some(c=>c.textContent.includes("Equipa A"))&&
+    [...d.querySelectorAll("#individual .livePlayerStatCard")].some(c=>c.textContent.includes("Equipa B")));
   click(d.getElementById("endBtn"));
   check("fim do jogo desbloqueia e abre Jogos",
     !d.getElementById("panel-jogos").hidden && !d.querySelector('[data-tab="equipas"]').disabled &&
@@ -275,7 +299,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.37.1" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.38.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1138,7 +1162,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.37.1")&&idx.includes("app.css?v=v8.37.1")&&
+      idx.includes("main.mjs?v=v8.38.0")&&idx.includes("app.css?v=v8.38.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1155,17 +1179,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.37.1')&&vig.includes('TARGET = "v8.37.1"')&&
+      idx.includes('js/atualizar.js?v=v8.38.0')&&vig.includes('TARGET = "v8.38.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.37.1"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.37.1"'));
+      mainM.includes('from "./contexto.mjs?v=v8.38.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.38.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.37.1")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.38.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
