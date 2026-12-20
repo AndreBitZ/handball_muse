@@ -1,11 +1,11 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.44.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.44.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.44.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.44.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.44.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.44.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.45.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.45.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.45.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.45.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.45.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.45.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -267,80 +267,6 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
   const count=(evs,pred)=>evs.filter(pred).length;
   const pct=(a,b)=>b?Math.round(100*a/b)+"%":"—";
   const avg=(v,d=1)=>t&&t.games?fmtPt(v/t.games,d):"—";
-  const groupRows=(evs,keyFn,order)=>{
-    const map=new Map();
-    evs.forEach(e=>{
-      const key=keyFn(e)||"Não registado";
-      const r=map.get(key)||{key,events:0,shots:0,goals:0,xg:0,xgN:0,perdas:0,faltas:0,sete:0,excl:0};
-      r.events++;
-      if(SHOT_RESULTS.includes(e.resultado)){r.shots++;if(e.resultado==="Golo")r.goals++;
-        const x=xgOf(e);if(x!=null){r.xg+=x;r.xgN++;}}
-      if(["Perda Bola","Falha Técnica"].includes(e.resultado)||(pairInfo(e)?.kind==="roubo"&&pairInfo(e).victim.equipa===e.equipa)||e._pairVictim)r.perdas++;
-      if(e.resultado==="Falta Sofrida")r.faltas++;
-      if(e.resultado==="7m")r.sete++;
-      if(["Exclusão 2'","Desqualificação"].includes(e.resultado))r.excl++;
-      map.set(key,r);
-    });
-    const rows=[...map.values()];
-    if(order)rows.sort((a,b)=>{
-      const ia=order.indexOf(a.key),ib=order.indexOf(b.key);
-      return (ia<0?99:ia)-(ib<0?99:ib)||b.shots-a.shots||a.key.localeCompare(b.key,"pt");});
-    else rows.sort((a,b)=>b.shots-a.shots||b.events-a.events||a.key.localeCompare(b.key,"pt"));
-    return rows;
-  };
-  const dimTable=(title,rows,totalShots,note,tone="attack")=>{
-    const maxShots=Math.max(1,...rows.map(r=>r.shots));
-    const ranked=rows.map(r=>{
-      const share=totalShots?Math.round(100*r.shots/totalShots):0;
-      const width=r.shots?Math.max(4,Math.round(100*r.shots/maxShots)):0;
-      const eff=r.shots?Math.round(100*r.goals/r.shots):null;
-      const extras=[r.perdas?`${r.perdas} perdas`:"",r.faltas?`${r.faltas} faltas sofr.`:"",
-        r.sete?`${r.sete} 7m ganhos`:"",r.excl?`${r.excl} excl.`:""].filter(Boolean);
-      return `<article class="tcDimRow tcTone-${tone}">
-        <div class="tcDimTop"><b>${escHtml(r.key)}</b><span class="tcDimScore">${r.goals}<small>/${r.shots}</small></span></div>
-        <div class="tcDimTrack" role="img" aria-label="${escHtml(r.key)}: ${r.goals} golos em ${r.shots} remates, ${share}% dos remates">
-          <span style="width:${width}%"></span></div>
-        <div class="tcDimMeta"><span>${share}% remates</span><span>${eff==null?"—":eff+"%"} efic.</span>
-          <span>xG ${fmtPt(r.xg)} (n=${r.xgN})</span><span>${r.shots?fmtPt(r.xg/r.shots):"—"} xG/remate</span>
-          ${extras.map(x=>`<span>${escHtml(x)}</span>`).join("")}</div>
-      </article>`;}).join("");
-    const isZones=title.startsWith("Zonas de remate");
-    const court=isZones?HandballCourt.shotZoneMapSvg(Object.fromEntries(rows.map(r=>{
-      const eff=r.shots?r.goals/r.shots:0;
-      return [r.key,{value:r.goals+"/"+r.shots,
-        bg:r.shots?`hsl(${Math.round(eff*125)} 72% 72%)`:"var(--hm-surface-3)",
-        title:`${r.key}: ${r.goals} golos em ${r.shots} remates · ${pct(r.goals,r.shots)} · xG ${fmtPt(r.xg)} (n=${r.xgN})`}];}))):"";
-    const unknown=isZones?rows.find(r=>r.key==="Tipo/zona não registado"):null;
-    return `<section class="teamCollectiveSection tcVisualSection"><div class="tcSectionHead">
-      <div><span class="tcEyebrow">Dados obtidos</span><h3>${escHtml(title)}</h3></div>
-      <span class="tcSectionTotal"><b>${totalShots}</b><small>remates</small></span></div>
-    ${note?`<p class="hint tcNote">${escHtml(note)}</p>`:""}
-    ${rows.length?`${isZones?`<div class="tcZoneLayout"><div class="tcCourtCard">
-        <div class="tcCourtHead"><b>Campo oficial</b><span>golos/remates · cor = eficácia</span></div>
-        ${court}${unknown?`<p class="tcUnknown">Tipo/zona não registado: <b>${unknown.goals}/${unknown.shots}</b></p>`:""}
-      </div><div class="tcDimList">${ranked}</div></div>`
-      :`<div class="tcDimGrid">${ranked}</div>`}
-    <details class="detailBox tcDetails"><summary>Ver tabela exacta — ${escHtml(title)}</summary>
-    <div class="tableWrap"><table><tr><th>Grupo</th><th>Eventos</th><th>Remates</th><th>% remates</th><th>Golos</th><th>Efic.</th><th>xG total (n)</th><th>xG/remate</th><th>Perdas</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th></tr>
-    ${rows.map(r=>`<tr><td><b>${escHtml(r.key)}</b></td><td>${r.events}</td><td>${r.shots}</td><td>${pct(r.shots,totalShots)}</td><td>${r.goals}</td><td>${pct(r.goals,r.shots)}</td><td>${fmtPt(r.xg)} (n=${r.xgN})</td><td>${r.shots?fmtPt(r.xg/r.shots):"—"}</td><td>${r.perdas}</td><td>${r.faltas}</td><td>${r.sete}</td><td>${r.excl}</td></tr>`).join("")}</table></div></details>`
-    :'<p class="hint">Sem eventos registados nesta dimensão.</p>'}</section>`;};
-  const zoneKey=e=>!e.tipo?"Tipo/zona não registado":e.tipo.startsWith("CA")?"CA":(e.tipo==="7m"||e.tipo==="BA")?e.tipo:(e.tipo+" "+(e.zona||"")).trim();
-  const typeKey=e=>!e.tipo?"Tipo não registado":e.tipo.startsWith("CA")?"CA":e.tipo;
-  const zones=groupRows(own,zoneKey,["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA","Tipo/zona não registado"]);
-  const types=groupRows(own,typeKey,["Ponta","Penetração","Pivot","6m","9m","CA","7m","BA","Tipo não registado"]);
-  const situations=groupRows(own,e=>e.situacao||"Situação desconhecida",["Igualdade","Superioridade","Inferioridade","7x6","Situação desconhecida"]);
-  const systemsAgainst=groupRows(own,e=>e.sistemaDefensivo||"Sistema não registado");
-  const systemsUsed=groupRows(opp,e=>e.sistemaDefensivo||"Sistema não registado");
-  const parts=[1,2].map(part=>{
-    const o=own.filter(e=>(e.parte||(Number(e.t)>=1800?2:1))===part);
-    const a=opp.filter(e=>(e.parte||(Number(e.t)>=1800?2:1))===part);
-    const sum=(evs,pred)=>count(evs,pred);
-    const xg=evs=>evs.reduce((n,e)=>n+(xgOf(e)||0),0);
-    return {part,goals:sum(o,e=>e.resultado==="Golo"),conceded:sum(a,e=>e.resultado==="Golo"),
-      shots:sum(o,e=>SHOT_RESULTS.includes(e.resultado)),shotsAgainst:sum(a,e=>SHOT_RESULTS.includes(e.resultado)),
-      xg:xg(o),xgAgainst:xg(a),perdas:sum(o,e=>["Perda Bola","Falha Técnica"].includes(e.resultado)||(pairInfo(e)?.kind==="roubo"&&(pairInfo(e).victim.equipa===e.equipa||e._pairVictim))),
-      excl:sum(o,e=>["Exclusão 2'","Desqualificação"].includes(e.resultado))};
-  });
   const poss={posses:0,golos:0,xg:0,remates:0,rematesComXg:0,perdas:0,terminais:0,semTempo:0,
     paceSimples:0,paceCompleto:0,duracao:0,possesComTempo:0,desfechos:{}};
   games.forEach(g=>{
@@ -350,11 +276,6 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
     poss.possesComTempo+=st.possesComTempo||0;poss.duracao+=st.duracao||0;
     Object.entries(st.desfechos||{}).forEach(([k,v])=>poss.desfechos[k]=(poss.desfechos[k]||0)+v);
   });
-  const faced=opp.filter(e=>["Golo","Defesa"].includes(e.resultado));
-  const saves=count(faced,e=>e.resultado==="Defesa");
-  const gkConceded=count(faced,e=>e.resultado==="Golo");
-  const gkXg=faced.reduce((n,e)=>n+(xgOf(e)||0),0);
-  const gkPoints=faced.length?100+10*(gkXg-gkConceded):null;
   const ownShots=t?t.shots:0,oppShots=count(opp,e=>SHOT_RESULTS.includes(e.resultado));
   const oppXg=opp.reduce((n,e)=>n+(xgOf(e)||0),0);
   const totals=t?[
@@ -450,7 +371,265 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
     <b>${escHtml(value)}</b><span>${escHtml(label)}</span><small>${escHtml(detail)}</small></article>`;
   const outcomeRows=Object.entries(poss.desfechos).sort((a,b)=>b[1]-a[1]);
   const outcomeTotal=Math.max(1,outcomeRows.reduce((n,x)=>n+x[1],0));
-  const gkEff=faced.length?Math.round(100*saves/faced.length):0;
+
+  // Mapas da equipa (v8.45.0): uma so leitura filtrada substitui as
+  // tabelas separadas de zonas/tipos/situacao/sistemas/partes e o mapa
+  // GR solto. Ambito acumuladas ou jogo especifico; dimensoes bloco,
+  // parte, sistema, situacao e tipo; equipa seleccionada contra
+  // adversarias (ou adversaria desse jogo), ataque e GR por zonas.
+  const TEAM_MAP_DIMS=[["bloco","Bloco 5 min"],["parte","Parte"],
+    ["sistema","Sistema defensivo"],["situacao","Situação numérica"],["tipo","Tipo"]];
+  const TEAM_MAP_ZONES=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
+    "Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir",
+    "9m Esq","9m Centro","9m Dir","CA","7m","BA"];
+  const teamMapKey=[teamName,season||"",escalao,competition||""].join("|");
+  ctx.teamMapStateByTeam=ctx.teamMapStateByTeam||{};
+  const teamMapState=ctx.teamMapStateByTeam[teamMapKey]=
+    ctx.teamMapStateByTeam[teamMapKey]||{scope:"acumuladas",dim:"bloco",valueByDim:{}};
+  if(teamMapState.scope!=="acumuladas"&&!games.some(g=>String(g.id)===String(teamMapState.scope)))
+    teamMapState.scope="acumuladas";
+  if(!TEAM_MAP_DIMS.some(([d])=>d===teamMapState.dim))teamMapState.dim="bloco";
+  teamMapState.valueByDim=teamMapState.valueByDim||{};
+  const teamMapZoneKey=e=>{
+    if(!e.tipo)return null;
+    if(String(e.tipo).startsWith("CA"))return "CA";
+    if(e.tipo==="7m"||e.tipo==="BA")return e.tipo;
+    const z=(e.tipo+" "+(e.zona||"")).trim();
+    return TEAM_MAP_ZONES.includes(z)?z:null;
+  };
+  const teamMapDimValue=(e,dim)=>{
+    if(dim==="bloco"){
+      if(e.t==null||!isFinite(Number(e.t)))return ["sem-tempo","Sem tempo registado"];
+      const b=Math.min(11,Math.floor(Number(e.t)/300));
+      return [String(b),(b*5)+"-"+(b*5+5)+"'"];
+    }
+    if(dim==="parte"){
+      const part=e.parte||(e.t!=null&&Number(e.t)>=1800?2:e.t!=null?1:null);
+      return part?[String(part),part+".ª parte"]:["sem-parte","Parte desconhecida"];
+    }
+    if(dim==="sistema")return e.sistemaDefensivo?
+      [e.sistemaDefensivo,"Sistema "+e.sistemaDefensivo]:["sem-sistema","Sistema não registado"];
+    if(dim==="situacao")return e.situacao?[e.situacao,e.situacao]:["sem-situacao","Situação desconhecida"];
+    if(!e.tipo)return ["sem-tipo","Tipo não registado"];
+    return String(e.tipo).startsWith("CA")?["CA","CA (1ª/2ª/3ª)"]:[e.tipo,e.tipo];
+  };
+  const teamMapIsLoss=e=>["Perda Bola","Falha Técnica"].includes(e.resultado)||
+    !!e._pairVictim||(pairInfo(e)?.kind==="roubo"&&pairInfo(e).victim.equipa===e.equipa);
+  const teamMapSide=evs=>{
+    const shots=evs.filter(e=>SHOT_RESULTS.includes(e.resultado));
+    const zones={};
+    shots.forEach(e=>{
+      const z=teamMapZoneKey(e);if(!z)return;
+      const row=zones[z]=zones[z]||{shots:0,goals:0,xg:0};
+      row.shots++;if(e.resultado==="Golo")row.goals++;row.xg+=xgOf(e)||0;
+    });
+    return {events:evs.length,shots:shots.length,
+      goals:shots.filter(e=>e.resultado==="Golo").length,
+      xg:shots.reduce((n,e)=>n+(xgOf(e)||0),0),
+      perdas:evs.filter(teamMapIsLoss).length,
+      faltas:count(evs,e=>e.resultado==="Falta Sofrida"),
+      sete:count(evs,e=>e.resultado==="7m"),
+      excl:count(evs,e=>["Exclusão 2'","Desqualificação"].includes(e.resultado)),
+      unknown:shots.filter(e=>!teamMapZoneKey(e)).length,zones};
+  };
+  const teamMapCourt=(side,grMode)=>HandballCourt.shotZoneMapSvg(
+    Object.fromEntries(TEAM_MAP_ZONES.map(z=>{
+      const row=side.zones[z]||{shots:0,goals:0,saves:0,xg:0};
+      const made=grMode?(row.saves||0):row.goals;
+      const eff=row.shots?made/row.shots:0;
+      return [z,{value:made+"/"+row.shots,
+        bg:row.shots?`hsl(${Math.round(eff*125)} 72% 72%)`:"var(--hm-surface-3)",
+        title:grMode?z+": "+made+" defesas em "+row.shots+" remates enquadrados enfrentados · "+
+            pct(made,row.shots)+" · xG enfrentado "+fmtPt(row.xg)+" (n="+row.shots+")"
+          :z+": "+row.goals+" golos em "+row.shots+" remates · "+
+            pct(row.goals,row.shots)+" · xG "+fmtPt(row.xg)+" (n="+row.shots+")"}];
+    })));
+  const teamMapRanking=(side,tone,grMode)=>{
+    const rows=Object.entries(side.zones)
+      .sort((a,b)=>b[1].shots-a[1].shots||((grMode?b[1].saves:b[1].goals)-(grMode?a[1].saves:a[1].goals)))
+      .slice(0,5);
+    if(!rows.length)return '<p class="hint">Sem remates nesta fatia.</p>';
+    const max=Math.max(1,...rows.map(([,r])=>r.shots));
+    return `<div class="liveMapRanking">${rows.map(([z,r])=>{
+      const made=grMode?(r.saves||0):r.goals;
+      return `<div class="liveMapRankRow"><span><b>${escHtml(z)}</b>
+        <small>${made}/${r.shots} · ${pct(made,r.shots)} · xG ${fmtPt(r.xg)} (n=${r.shots})</small></span>
+        <div class="liveMiniTrack ${tone}"><i style="width:${Math.max(4,Math.round(100*r.shots/max))}%"></i></div></div>`;
+    }).join("")}</div>`;
+  };
+  const renderTeamMaps=()=>{
+    const box=document.getElementById("teamMapsBox");if(!box)return;
+    const scopeGame=teamMapState.scope==="acumuladas"?null:
+      games.find(g=>String(g.id)===String(teamMapState.scope))||null;
+    const scopedOwn=scopeGame?own.filter(e=>String(e._game.id)===String(scopeGame.id)):own;
+    const scopedOpp=scopeGame?opp.filter(e=>String(e._game.id)===String(scopeGame.id)):opp;
+    const oppName=scopeGame?(same(scopeGame.teamName,teamName)?scopeGame.oppName:scopeGame.teamName)
+      :"Adversárias (acumulado)";
+    const dim=teamMapState.dim;
+    const counts=new Map();
+    [...scopedOwn,...scopedOpp].forEach(e=>{
+      const [key,label]=teamMapDimValue(e,dim);
+      const o=counts.get(key)||{key,label,n:0};
+      if(SHOT_RESULTS.includes(e.resultado))o.n++;
+      counts.set(key,o);
+    });
+    let slices;
+    if(dim==="bloco"){
+      slices=Array.from({length:12},(_,b)=>counts.get(String(b))||
+        {key:String(b),label:(b*5)+"-"+(b*5+5)+"'",n:0});
+      if(counts.has("sem-tempo"))slices.push(counts.get("sem-tempo"));
+    }else if(dim==="parte"){
+      slices=[1,2].map(part=>counts.get(String(part))||{key:String(part),label:part+".ª parte",n:0});
+      if(counts.has("sem-parte"))slices.push(counts.get("sem-parte"));
+    }else if(dim==="situacao"){
+      const order=["Igualdade","Superioridade","Inferioridade","7x6","sem-situacao"];
+      slices=[...counts.values()].sort((a,b)=>
+        (order.indexOf(a.key)<0?99:order.indexOf(a.key))-(order.indexOf(b.key)<0?99:order.indexOf(b.key))||b.n-a.n);
+    }else slices=[...counts.values()].sort((a,b)=>b.n-a.n||a.label.localeCompare(b.label,"pt"));
+    const options=[{key:"__todos",label:"Todos",n:slices.reduce((n,o)=>n+o.n,0)},...slices];
+    const selected=options.find(o=>o.key===teamMapState.valueByDim[dim])||options[0];
+    teamMapState.valueByDim[dim]=selected.key;
+    const inSlice=e=>selected.key==="__todos"||teamMapDimValue(e,dim)[0]===selected.key;
+    const ownSlice=scopedOwn.filter(inSlice),oppSlice=scopedOpp.filter(inSlice);
+    const ownSide=teamMapSide(ownSlice),oppSide=teamMapSide(oppSlice);
+    const scopeLabel=scopeGame?
+      `${scopeGame.date} · ${scopeGame.jornada||"sem jornada"} · ${teamName} ${same(scopeGame.teamName,teamName)?scoreOf(scopeGame).join("–"):scoreOf(scopeGame).slice().reverse().join("–")} ${oppName}`
+      :`Acumuladas · ${games.length} jogo(s) terminado(s)`;
+    const gameOptions=games.map(g=>{
+      const opponent=same(g.teamName,teamName)?g.oppName:g.teamName;
+      const score=same(g.teamName,teamName)?scoreOf(g).join("–"):scoreOf(g).slice().reverse().join("–");
+      return `<option value="${escHtml(g.id)}" ${scopeGame&&String(g.id)===String(scopeGame.id)?"selected":""}>
+        ${escHtml(g.date)} · ${escHtml(g.jornada||"sem jornada")} · ${escHtml(teamName)} ${escHtml(score)} ${escHtml(opponent)}</option>`;
+    }).join("");
+    const attackCard=(side,label,small,tone)=>{
+      const eff=side.shots?Math.round(100*side.goals/side.shots):null;
+      return `<article class="liveMapTeam ${tone}">
+        <div class="liveMapTeamHead"><div><small>${escHtml(small)}</small><h3>${escHtml(label)}</h3></div>
+          <strong>${side.goals}<small>/${side.shots}</small></strong></div>
+        <div class="liveMapKpis">
+          <span><b>${eff==null?"—":eff+"%"}</b><small>eficácia · ${side.goals}/${side.shots}</small></span>
+          <span><b>${fmtPt(side.xg)}</b><small>xG total (n=${side.shots})</small></span>
+          <span><b>${side.shots?fmtPt(side.xg/side.shots):"—"}</b><small>xG/remate</small></span>
+        </div>
+        <div class="liveMapCourt">${teamMapCourt(side,false)}</div>
+        ${side.unknown?`<p class="hint">Tipo/zona não registado: <b>${side.unknown}</b> remate(s) fora do campo.</p>`:""}
+        <div class="tcChipRow teamMapChips"><span>${side.events} eventos</span><span>${side.perdas} perdas</span>
+          <span>${side.faltas} faltas sofridas</span><span>${side.sete} 7m ganhos</span>
+          <span>${side.excl} exclusões/desqualificações</span></div>
+        ${teamMapRanking(side,tone,false)}
+      </article>`;
+    };
+    const grSide=facedEvs=>{
+      const faced=facedEvs.filter(e=>["Golo","Defesa"].includes(e.resultado));
+      const zones={};
+      faced.forEach(e=>{
+        const z=teamMapZoneKey(e);if(!z)return;
+        const row=zones[z]=zones[z]||{shots:0,goals:0,saves:0,xg:0};
+        row.shots++;if(e.resultado==="Defesa")row.saves++;else row.goals++;
+        row.xg+=xgOf(e)||0;
+      });
+      const xg=faced.reduce((n,e)=>n+(xgOf(e)||0),0);
+      const conceded=faced.filter(e=>e.resultado==="Golo").length;
+      return {shots:faced.length,goals:conceded,
+        saves:faced.filter(e=>e.resultado==="Defesa").length,xg,
+        points:faced.length?100+10*(xg-conceded):null,
+        unknown:faced.filter(e=>!teamMapZoneKey(e)).length,zones};
+    };
+    const ownGr=grSide(oppSlice),oppGr=grSide(ownSlice);
+    const grCard=(side,label,small,tone)=>{
+      const eff=side.shots?Math.round(100*side.saves/side.shots):null;
+      return `<article class="liveMapTeam liveMapGrTeam ${tone}">
+        <div class="liveMapTeamHead"><div><small>${escHtml(small)}</small><h3>${escHtml(label)}</h3></div>
+          <strong>${eff==null?"—":eff+"%"}</strong></div>
+        <div class="liveMapKpis">
+          <span><b>${side.shots}</b><small>enfrentados</small></span>
+          <span><b>${side.saves}</b><small>defesas</small></span>
+          <span><b>${side.goals}</b><small>golos sofridos</small></span>
+          <span><b>${fmtPt(side.xg)}</b><small>xG enfrentado (n=${side.shots})</small></span>
+        </div>
+        <div class="liveMapCourt">${teamMapCourt(side,true)}</div>
+        ${side.unknown?`<p class="hint">Tipo/zona não registado: <b>${side.unknown}</b> enquadrado(s) fora do campo.</p>`:""}
+        <div class="tcChipRow teamMapChips"><span>eficácia ${pct(side.saves,side.shots)} · ${side.saves}/${side.shots}</span>
+          <span>Pontos GR colectivo ${side.points==null?"—":fmtPt(side.points,1)}</span></div>
+        ${teamMapRanking(side,tone,true)}
+      </article>`;
+    };
+    const exactRows=TEAM_MAP_ZONES.map(z=>{
+      const a=ownSide.zones[z]||{shots:0,goals:0,xg:0};
+      const b=oppSide.zones[z]||{shots:0,goals:0,xg:0};
+      const ga=ownGr.zones[z]||{shots:0,saves:0,xg:0};
+      const gb=oppGr.zones[z]||{shots:0,saves:0,xg:0};
+      if(!a.shots&&!b.shots&&!ga.shots&&!gb.shots)return "";
+      return `<tr><td><b>${escHtml(z)}</b></td>
+        <td>${a.goals}/${a.shots} · ${pct(a.goals,a.shots)}</td><td>${fmtPt(a.xg)} (n=${a.shots})</td>
+        <td>${b.goals}/${b.shots} · ${pct(b.goals,b.shots)}</td><td>${fmtPt(b.xg)} (n=${b.shots})</td>
+        <td>${ga.saves}/${ga.shots} · ${pct(ga.saves,ga.shots)}</td>
+        <td>${gb.saves}/${gb.shots} · ${pct(gb.saves,gb.shots)}</td></tr>`;
+    }).join("");
+    box.innerHTML=`
+      <div class="teamMapScope" role="group" aria-label="Âmbito dos mapas da equipa">
+        <button type="button" data-team-map-scope="acumuladas"
+          class="${scopeGame?"":"sel"}" aria-pressed="${!scopeGame}">Acumuladas</button>
+        <label><span>Por jogo</span><select id="teamMapGameSelect" aria-label="Escolher jogo dos mapas">
+          <option value="">Escolher jogo…</option>${gameOptions}</select></label>
+      </div>
+      <div class="liveMapsHero teamMapsHero">
+        <div><small>${escHtml(teamName)}</small><b>${ownSide.goals}/${ownSide.shots}</b>
+          <span>xG total ${fmtPt(ownSide.xg)} (n=${ownSide.shots})</span></div>
+        <div class="liveMapsHeroMid"><strong>${escHtml(selected.label)}</strong>
+          <span>${escHtml(scopeLabel)}</span><span>${selected.n} remate(s) na fatia</span>
+          <small>Campo normal: Esq à esquerda · Dir à direita</small></div>
+        <div><small>${escHtml(oppName)}</small><b>${oppSide.goals}/${oppSide.shots}</b>
+          <span>xG total ${fmtPt(oppSide.xg)} (n=${oppSide.shots})</span></div>
+      </div>
+      <div class="liveMapDims" role="group" aria-label="Dimensão dos mapas da equipa">
+        ${TEAM_MAP_DIMS.map(([d,label])=>`<button type="button" data-team-map-dim="${d}"
+          class="${d===dim?"sel":""}" aria-pressed="${d===dim}">${label}</button>`).join("")}
+      </div>
+      <div class="liveMapChips" role="group" aria-label="Filtrar valor dos mapas da equipa">
+        ${options.map(o=>`<button type="button" data-team-map-value="${escHtml(o.key)}"
+          class="${o.key===selected.key?"sel":""}${o.n?"":" empty"}" aria-pressed="${o.key===selected.key}">
+          ${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}
+      </div>
+      <p class="hint tcNote">${dim==="sistema"
+        ?"Sistema defensivo registado no evento: remates da equipa são contra esse sistema; remates adversários são sofridos com o sistema usado registado."
+        :"Uma fatia de cada vez. Denominadores são remates da fatia; xG total mostra n=remates. Sem remates não é zero de desempenho."}</p>
+      ${selected.n?"":'<p class="hint">Sem remates registados nesta fatia. Não ler como zero de desempenho.</p>'}
+      <div class="liveMapsGrid">
+        ${attackCard(ownSide,teamName,"Equipa seleccionada · ataque","home")}
+        ${attackCard(oppSide,oppName,scopeGame?"Adversária deste jogo · ataque":"Adversárias acumuladas · ataque","away")}
+      </div>
+      <div class="tcSectionHead teamMapGrHead"><div><span class="tcEyebrow">Última linha</span>
+        <h3>Guarda-redes — colectivo · zonas enfrentadas</h3></div>
+        <span class="tcSectionTotal"><b>${ownGr.shots}</b><small>enquadrados sofridos</small></span></div>
+      <p class="hint tcNote">Golo do atacante é golo sofrido da GR; remate defendido é defesa. Só Golo/Defesa entram no denominador GR; fora/poste não conta como enfrentado.</p>
+      <div class="liveMapsGrid">
+        ${grCard(ownGr,teamName,"GR da equipa seleccionada","home")}
+        ${grCard(oppGr,oppName,scopeGame?"GR adversária deste jogo":"GR adversárias acumuladas","away")}
+      </div>
+      <details class="detailBox tcDetails"><summary>Ver zonas exactas — ${escHtml(scopeLabel)} · ${escHtml(selected.label)}</summary>
+        <div class="tableWrap"><table><tr><th>Zona</th>
+          <th>${escHtml(teamName)} golos/remates</th><th>xG (n)</th>
+          <th>${escHtml(oppName)} golos/remates</th><th>xG (n)</th>
+          <th>GR ${escHtml(teamName)} defesas/enfrentados</th>
+          <th>GR ${escHtml(oppName)} defesas/enfrentados</th></tr>
+          ${exactRows||'<tr><td colspan="7">Sem remates nesta fatia.</td></tr>'}
+        </table></div></details>`;
+    box.querySelectorAll("[data-team-map-scope]").forEach(btn=>btn.onclick=()=>{
+      teamMapState.scope="acumuladas";renderTeamMaps();
+    });
+    const gameSelect=box.querySelector("#teamMapGameSelect");
+    if(gameSelect)gameSelect.onchange=()=>{
+      if(gameSelect.value)teamMapState.scope=gameSelect.value;
+      renderTeamMaps();
+    };
+    box.querySelectorAll("[data-team-map-dim]").forEach(btn=>btn.onclick=()=>{
+      teamMapState.dim=btn.dataset.teamMapDim;renderTeamMaps();
+    });
+    box.querySelectorAll("[data-team-map-value]").forEach(btn=>btn.onclick=()=>{
+      teamMapState.valueByDim[dim]=btn.dataset.teamMapValue;renderTeamMaps();
+    });
+  };
   $("perfilOverlay").innerHTML=`<div class="perfilCard teamCollective" data-team-collective="${escHtml(teamName)}">
     <div class="tcTopActions">
       <button type="button" data-action="voltar-equipas">← Voltar a Equipas</button>
@@ -502,27 +681,12 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
       </article>`).join("")}</div>
     </details>`
     :'<p class="hint">Sem jogos terminados registados para esta equipa neste filtro.</p>'}</section>
-    ${dimTable("Zonas de remate — colectivo",zones,ownShots,"Percentagem e xG usam remates da equipa como denominador; n é remates com xG reconhecido.")}
-    ${dimTable("Tipos de remate/acção — colectivo",types,ownShots,"CA agrupa 1ª, 2ª e 3ª vaga; tipo não registado fica visível, não é inventado.")}
-    ${dimTable("Situação numérica — colectivo",situations,ownShots,"Igualdade, Superioridade, Inferioridade e 7x6; desconhecida separada.")}
-    ${dimTable("Contra sistema defensivo adversário",systemsAgainst,ownShots,"Sistema registado no evento ofensivo da equipa.")}
-    ${dimTable("Defesa colectiva — remates sofridos por sistema usado",systemsUsed,oppShots,"Eventos adversários agrupados pelo sistema defensivo registado; golos são sofridos.","defence")}
-    <section class="teamCollectiveSection tcVisualSection">
-      <div class="tcSectionHead"><div><span class="tcEyebrow">Ritmo do jogo</span>
-      <h3>Partes — colectivo</h3></div></div>
-      <div class="tcPartsGrid">${parts.map(r=>`<article class="tcPartCard">
-        <div class="tcPartHead"><span>${r.part}.ª parte</span><b>${r.goals}-${r.conceded}</b>
-          <small>${r.goals-r.conceded>=0?"+":""}${r.goals-r.conceded} golos</small></div>
-        ${compareBar("Golos",r.goals,r.conceded,"Marcados","Sofridos")}
-        ${compareBar("Remates",r.shots,r.shotsAgainst,"Feitos","Sofridos",v=>v,`Eficácia ${pct(r.goals,r.shots)}`)}
-        ${compareBar("xG total",r.xg,r.xgAgainst,"Criado","Concedido",v=>fmtPt(v),`n=${r.shots} contra n=${r.shotsAgainst}`)}
-        <div class="tcChipRow"><span>${r.perdas} perdas</span><span>${r.excl} exclusões/desqualificações</span></div>
-      </article>`).join("")}</div>
-      <details class="detailBox tcDetails"><summary>Ver tabela exacta — Partes</summary>
-      <div class="tableWrap"><table>
-      <tr><th>Parte</th><th>Golos</th><th>Sofridos</th><th>Remates</th><th>Rem. sofridos</th><th>Efic.</th><th>xG total (n)</th><th>xG sofrido (n)</th><th>Perdas</th><th>Excl.</th></tr>
-      ${parts.map(r=>`<tr><td><b>${r.part}.ª parte</b></td><td>${r.goals}</td><td>${r.conceded}</td><td>${r.shots}</td><td>${r.shotsAgainst}</td><td>${pct(r.goals,r.shots)}</td><td>${fmtPt(r.xg)} (n=${r.shots})</td><td>${fmtPt(r.xgAgainst)} (n=${r.shotsAgainst})</td><td>${r.perdas}</td><td>${r.excl}</td></tr>`).join("")}
-      </table></div></details>
+    <section class="teamCollectiveSection tcVisualSection teamMapsSection">
+      <div class="tcSectionHead"><div><span class="tcEyebrow">Dados obtidos · filtros</span>
+      <h3>Mapas — acumuladas e por jogo</h3></div>
+      <span class="tcSectionTotal"><b>${games.length}</b><small>jogos</small></span></div>
+      <p class="hint tcNote">Todas as estatísticas acumuladas da equipa ou de um jogo específico, filtradas por bloco, parte, sistema, situação e tipo. Equipa seleccionada contra adversárias, ataque e GR por zonas, sem duplicar as tabelas antigas.</p>
+      <div id="teamMapsBox" aria-live="polite"></div>
     </section>
     <section class="teamCollectiveSection tcVisualSection">
       <div class="tcSectionHead"><div><span class="tcEyebrow">Ataques derivados</span>
@@ -555,27 +719,6 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
         :'<p class="hint">Sem posses deriváveis.</p>'}
         <p class="hint">Posses são derivadas; ${poss.semTempo} sem tempo e janela média ${poss.possesComTempo?Math.round(poss.duracao/poss.possesComTempo)+"s em "+poss.possesComTempo+" posses com tempo":"sem posses com tempo"}.</p>
       </div>
-    </section>
-    <section class="teamCollectiveSection tcVisualSection">
-      <div class="tcSectionHead"><div><span class="tcEyebrow">Última linha</span>
-      <h3>Guarda-redes — colectivo</h3></div>
-      <span class="tcSectionTotal"><b>${faced.length}</b><small>enquadrados</small></span></div>
-      <div class="tcGkLayout">
-        <div class="tcGkRing" style="--tc-gk:${gkEff}" role="img"
-          aria-label="Eficácia guarda-redes ${pct(saves,faced.length)}, ${saves} defesas em ${faced.length} remates enquadrados">
-          <div><b>${pct(saves,faced.length)}</b><span>Eficácia GR</span><small>${saves}/${faced.length}</small></div>
-        </div>
-        <div class="tcGkMain">
-          ${compareBar("Remates enquadrados",saves,gkConceded,"Defesas colectivas","Golos sofridos enquadrados")}
-          ${compareBar("xG sofrido enquadrado",gkXg,gkConceded,"xG enfrentado","Golos sofridos",v=>fmtPt(v),`n=${faced.length} remates enquadrados`)}
-          <div class="tcKpiGrid tcKpiGridCompact">
-            ${kpiCard(faced.length,"Enquadrados sofridos","Golo + Defesa adversários","blue")}
-            ${kpiCard(fmtPt(gkXg),"xG sofrido enquadrado",`n=${faced.length}`,"violet")}
-            ${kpiCard(gkPoints==null?"—":fmtPt(gkPoints,1),"Pontos GR colectivo","100 + 10 × (xG − golos)","green")}
-          </div>
-        </div>
-      </div>
-      <p class="hint tcNote">Só Golo/Defesa adversários entram no denominador GR; remates fora/poste não contam como enfrentados pela GR.</p>
     </section>
     <section class="teamCollectiveSection teamFap tcVisualSection tcFapSection">
       <div class="tcSectionHead"><div><span class="tcEyebrow">Fonte oficial</span>
@@ -630,7 +773,7 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
     </section>
   </div>`;
   const trb=$("teamReportBtn"); if(trb)trb.onclick=()=>abrirRelatorios("",teamName,escalao,season);
-  $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
+  $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;renderTeamMaps();
 }
 function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));} // legado: converter indice, nao e o rating ajustado
 function ratingHtml(rating){const r=Number.isFinite(Number(rating))?Number(rating):6.5;const col=r>=8?"#15803d":r>=7?"#65a30d":r>=6?"#f59e0b":"#b91c1c";

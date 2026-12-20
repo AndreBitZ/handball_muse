@@ -114,7 +114,7 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.44.0";
+export const ASSET_VERSION = "v8.45.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],

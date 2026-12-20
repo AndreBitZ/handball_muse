@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.44.0 JS", d.body.textContent.includes("v8.44.0 (JS)"));
+  check("rodapé v8.45.0 JS", d.body.textContent.includes("v8.45.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.44.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.45.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1363,7 +1363,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.44.0")&&idx.includes("app.css?v=v8.44.0")&&
+      idx.includes("main.mjs?v=v8.45.0")&&idx.includes("app.css?v=v8.45.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1380,17 +1380,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.44.0')&&vig.includes('TARGET = "v8.44.0"')&&
+      idx.includes('js/atualizar.js?v=v8.45.0')&&vig.includes('TARGET = "v8.45.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.44.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.44.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.45.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.45.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.44.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.45.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1631,12 +1631,14 @@ setTimeout(async()=>{
     const teamTxt=teamPage.textContent;
     check("pagina equipa Lusitano 7 jogos colectivas completas",
       teamTxt.includes("Acumuladas gerais colectivas")&&teamTxt.includes("7 jogo(s)")&&
-      teamTxt.includes("14-7")&&teamTxt.includes("13,03")&&teamTxt.includes("Zonas de remate")&&
-      teamTxt.includes("Tipos de remate/acção")&&teamTxt.includes("Situação numérica")&&
-      teamTxt.includes("Contra sistema defensivo")&&teamTxt.includes("Defesa colectiva")&&
-      teamTxt.includes("Partes — colectivo")&&teamTxt.includes("Posses e PACE")&&
+      teamTxt.includes("14-7")&&teamTxt.includes("13,03")&&
+      teamTxt.includes("Mapas — acumuladas e por jogo")&&teamTxt.includes("Acumuladas")&&
+      teamTxt.includes("Por jogo")&&teamTxt.includes("Bloco 5 min")&&teamTxt.includes("Parte")&&
+      teamTxt.includes("Sistema defensivo")&&teamTxt.includes("Situação numérica")&&
+      teamTxt.includes("Tipo")&&teamTxt.includes("Adversárias (acumulado)")&&
+      teamTxt.includes("Posses e PACE")&&
       teamTxt.includes("PACE simples")&&teamTxt.includes("PACE completo")&&
-      teamTxt.includes("Guarda-redes — colectivo")&&teamTxt.includes("Dados FAP — oficial, separados")&&
+      teamTxt.includes("Guarda-redes — colectivo · zonas enfrentadas")&&teamTxt.includes("Dados FAP — oficial, separados")&&
       teamTxt.includes("Plantel único")&&!teamTxt.includes(".replace"));
     check("pagina equipa numeros Lusitano denominadores posses GR",
       teamTxt.includes("7-0-0")&&teamTxt.includes("21")&&teamTxt.includes("28")&&
@@ -1647,27 +1649,69 @@ setTimeout(async()=>{
       !!teamPage.querySelector(".tcHero .tcHeroRecord")&&
       teamPage.querySelectorAll(".tcKpi").length>=12&&
       teamPage.querySelectorAll(".tcAttackDefence .tcCompare").length===5&&
-      !!teamPage.querySelector(".tcCourtCard .shotZoneMap svg.officialCourt")&&
-      teamPage.querySelectorAll(".tcDimRow").length>=10&&
-      teamTxt.includes("Campo oficial")&&teamTxt.includes("golos/remates"));
-    check("colectivas visual tipos situacao sistemas partes pace GR FAP plantel",
-      teamPage.querySelectorAll(".tcPartCard").length===2&&
+      teamPage.querySelectorAll("#teamMapsBox .liveMapCourt .shotZoneMap svg.officialCourt").length===4&&
+      teamPage.querySelectorAll("[data-team-map-dim]").length===5&&
+      teamPage.querySelectorAll("#teamMapGameSelect option").length===8&&
+      teamTxt.includes("Campo normal: Esq à esquerda")&&teamTxt.includes("14/21")&&
+      teamTxt.includes("7/14"));
+    check("colectivas visual mapas filtros pace GR FAP plantel sem duplicar tabelas antigas",
+      teamPage.querySelectorAll("#teamMapsBox .liveMapTeam").length===4&&
       teamPage.querySelectorAll(".tcPaceCard").length===2&&
-      !!teamPage.querySelector(".tcOutcomeBar")&&!!teamPage.querySelector(".tcGkRing")&&
+      !!teamPage.querySelector(".tcOutcomeBar")&&
+      !teamTxt.includes("Zonas de remate — colectivo")&&
+      !teamTxt.includes("Partes — colectivo")&&
       !!teamPage.querySelector(".tcFapSection .tcFapGame")&&
       teamPage.querySelectorAll(".tcDepthGrid span").length===9&&
       teamPage.querySelectorAll(".tcGameCard").length===7&&
-      teamPage.querySelectorAll("details.tcDetails").length>=6);
+      teamPage.querySelectorAll("details.tcDetails").length>=2);
     check("colectivas visual dimensoes iPad telefone sem overflow",
       tcCss.includes(".teamCollective .tcKpiGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr))")&&
-      tcCss.includes(".teamCollective .tcZoneLayout{display:grid;grid-template-columns:minmax(300px,.9fr) minmax(0,1.1fr)")&&
-      tcCss.includes("@media (max-width:900px)")&&
-      tcCss.includes(".teamCollective .tcZoneLayout{grid-template-columns:1fr}")&&
+      tcCss.includes(".teamMapScope{display:grid;grid-template-columns:minmax(150px,.55fr) minmax(0,1.45fr)")&&
+      tcCss.includes("@media (max-width:699px)")&&
+      tcCss.includes(".teamMapScope{grid-template-columns:minmax(0,1fr)}")&&
       tcCss.includes("@media (max-width:760px)")&&
       tcCss.includes(".teamCollective .tcDimGrid,.teamCollective .tcPartsGrid,.teamCollective .tcGamesGrid{grid-template-columns:1fr}")&&
       tcCss.includes("@media (max-width:430px)")&&
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
+
+    // v8.45.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
+    const teamMapClick=(sel,val)=>{
+      const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
+      if(b)b.dispatchEvent(new w.MouseEvent("click",{bubbles:true}));return !!b;};
+    const teamGameSelect=d.getElementById("teamMapGameSelect");
+    teamGameSelect.value="lus7-0";
+    teamGameSelect.dispatchEvent(new w.Event("change",{bubbles:true}));
+    check("mapas equipa por jogo especifico equipa adversaria GR denominadores",
+      teamMapText().includes("2026-12-01")&&teamMapText().includes("J01")&&
+      teamMapText().includes("2/3")&&teamMapText().includes("1/2")&&
+      teamMapText().includes("Adversária deste jogo")&&
+      teamMapText().includes("GR adversária deste jogo")&&
+      teamMapText().includes("xG total")&&teamMapText().includes("(n=3)"));
+    check("mapas equipa filtro parte jogo especifico",
+      teamMapClick("[data-team-map-dim]","parte")&&
+      teamMapClick("[data-team-map-value]","2")&&
+      teamMapText().includes("2.ª parte")&&teamMapText().includes("0/0")&&
+      teamMapText().includes("1/2"));
+    d.querySelector('[data-team-map-scope="acumuladas"]')
+      .dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
+    check("mapas equipa volta acumuladas mantem fatia parte",
+      teamMapText().includes("Acumuladas · 7 jogo(s)")&&
+      teamMapText().includes("Adversárias (acumulado)")&&
+      teamMapText().includes("0/0")&&teamMapText().includes("7/14"));
+    check("mapas equipa filtros tipo sistema situacao bloco acumuladas",
+      teamMapClick("[data-team-map-dim]","tipo")&&
+      teamMapClick("[data-team-map-value]","Ponta")&&teamMapText().includes("7/7")&&
+      teamMapClick("[data-team-map-dim]","sistema")&&
+      teamMapClick("[data-team-map-value]","6-0")&&teamMapText().includes("14/21")&&
+      teamMapText().includes("remates da equipa são contra esse sistema")&&
+      teamMapClick("[data-team-map-dim]","situacao")&&
+      teamMapClick("[data-team-map-value]","Superioridade")&&teamMapText().includes("7/7")&&
+      teamMapClick("[data-team-map-dim]","bloco")&&
+      teamMapClick("[data-team-map-value]","0")&&teamMapText().includes("0-5'")&&
+      teamMapText().includes("7/14"));
+    teamMapClick("[data-team-map-value]","__todos");
     const athleteBtn=[...teamPage.querySelectorAll('[data-action="perfil-jogadora"]')]
       .find(b=>b.dataset.cipa==="9002");
     athleteBtn.dispatchEvent(new w.MouseEvent("click",{bubbles:true}));

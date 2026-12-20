@@ -1299,7 +1299,7 @@
   #timeOutBtn{grid-column:2}
 }
 
-/* v8.44.0 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.45.0 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1571,7 +1571,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.44.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.45.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}
@@ -1601,7 +1601,7 @@
 }
 
 
-/* v8.44.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
+/* v8.45.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
    Esq esquerda/Dir direita; mapas legiveis sem ocupar o ecra todo. */
 .athleteZoneMap{width:min(520px,100%);margin:10px auto 4px}
 .athleteZoneMap .shotZoneMap{width:100%}
@@ -1671,7 +1671,7 @@
   .liveMapRankRow{grid-template-columns:minmax(0,1fr);gap:6px}
 }
 
-/* v8.44.0 Plus/Minus colectivo e individual premium. */
+/* v8.45.0 Plus/Minus colectivo e individual premium. */
 .livePlusMinusView{display:grid;gap:14px}
 .pmHero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,.8fr);gap:18px;align-items:center;
  background:linear-gradient(135deg,var(--hm-surface-2),var(--hm-surface));border-top:5px solid var(--hm-accent)}
@@ -1701,7 +1701,7 @@
 @media(max-width:979px){.pmHero,.pmHighlights,.pmComboList,.pmPlayerGrid{grid-template-columns:1fr}.pmMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.pmHeroStats{grid-template-columns:1fr}.pmMetrics{grid-template-columns:1fr 1fr}.pmTabs button{font-size:16px}}
 
-/* v8.44.0 Plus/Minus: sintese de decisao sem duplicar metricas. */
+/* v8.45.0 Plus/Minus: sintese de decisao sem duplicar metricas. */
 .pmDecisionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
 .pmDecisionCard{background:var(--hm-surface-2);border:1px solid var(--hm-border);border-left:7px solid var(--hm-accent);border-radius:18px;padding:15px;min-width:0}
 .pmDecisionCard.good{border-left-color:#16a34a}.pmDecisionCard.bad{border-left-color:#dc2626}.pmDecisionCard.warn{border-left-color:#d97706}
@@ -1719,7 +1719,7 @@
 .pmMethodGrid span{background:var(--hm-surface-3);border:1px solid var(--hm-border);border-radius:14px;padding:12px;line-height:1.4}
 @media(max-width:979px){.pmDecisionGrid,.pmMethodGrid{grid-template-columns:1fr}}
 
-/* v8.44.0 Pos-jogo: sete em campo no topo, substituicao guiada e
+/* v8.45.0 Pos-jogo: sete em campo no topo, substituicao guiada e
    densidade geral menor. Letra desce sem perder leitura; alvos de toque
    ficam >=44px e inputs a 16px para o Safari nao fazer zoom. */
 :root{--hm-text-xs:11.5px;--hm-text-sm:12.5px;--hm-text-md:14px;
@@ -1853,4 +1853,22 @@ table{font-size:14px}
   .finishedGrCard .finishedPlayerTop{grid-template-columns:minmax(0,1fr)}
   .finishedMinutesBand{grid-template-columns:1fr 1fr}.finishedMinutesBand span:first-child{grid-column:1/-1}
   .finishedPlayerKpis,.finishedRateGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+
+
+/* v8.45.0 Equipas: mapas acumuladas/por jogo com filtros. Reutiliza a
+   leitura visual dos Mapas ao vivo; campo normal e denominadores visiveis. */
+.teamMapsSection{overflow-x:clip}
+.teamMapScope{display:grid;grid-template-columns:minmax(150px,.55fr) minmax(0,1.45fr);gap:10px;margin:12px 0 14px}
+.teamMapScope>button{min-height:56px;font-weight:950;border-radius:16px}
+.teamMapScope>button.sel{background:var(--lus);color:#fff;border-color:var(--lus)}
+.teamMapScope label{display:grid;gap:5px;min-width:0;font-weight:900}
+.teamMapScope label span{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--hm-muted)}
+.teamMapScope select{width:100%;min-height:56px;font-size:16px;padding:10px 12px;border-radius:16px;min-width:0}
+.teamMapsHero{margin-top:4px}
+.teamMapChips{margin-top:12px}
+.teamMapGrHead{margin-top:22px}
+@media (max-width:699px){
+  .teamMapScope{grid-template-columns:minmax(0,1fr)}
+  .teamMapScope>button,.teamMapScope select{min-height:52px}
 }
