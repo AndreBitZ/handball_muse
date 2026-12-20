@@ -1,12 +1,12 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.43.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.43.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.43.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.43.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.43.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.43.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.43.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.44.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.44.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.44.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.44.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.44.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.44.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.44.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function fapEscalaoData(escalao,season){
@@ -103,6 +103,8 @@ function positionForPlayer(pl,team,escalao,season){
 }
 const fmtRel=(v,d=2)=>Number(v||0).toFixed(d).replace(".",",");
 const fmtXgRel=(v,n)=>fmtRel(v)+" (n="+Number(n||0)+" rem.)";
+const fmtMinutesRel=pl=>{const sec=Math.max(0,Math.round(Number(pl&&pl.minutes||0)*60));
+  return sec?Math.floor(sec/60)+"'"+String(sec%60).padStart(2,"0"):"sem registo";};
 function initialsRel(name){
   const p=String(name||"?").trim().split(/\s+/).filter(Boolean);
   return ((p[0]||"?")[0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase();
@@ -386,7 +388,7 @@ function treinoVisual(escalaoArg,seasonArg){
       `<div class="relFocusGrid">${focus.map((f,i)=>`<article class="relFocusCard"><h4>${i+1}. ${escHtml(f[0])}</h4><p>${escHtml(f[1])}</p></article>`).join("")}</div>`)}
     ${reportSectionHtml("Jogadoras","Impacto no último jogo",
       reportPlayersHtml(players,pl=>pl.team,g.escalao,g.season,
-        pl=>[[pl.goals,"golos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.shots),"xG total"],[fmtRel(pl.rating,1),"rating ajustado"],[Math.floor(pl.minutes||0)+"'","minutos"],[pl.confidencePct+"%","confiança"]],true),
+        pl=>[[pl.goals,"golos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.shots),"xG total"],[fmtRel(pl.rating,1),"rating ajustado"],[fmtMinutesRel(pl),"minutos jogados"],[pl.deltaPer60==null?"—":fmtRel(pl.deltaPer60,1),"contribuição/60"],[pl.confidencePct+"%","confiança"]],true),
       "Foto FPA quando existe e está autorizada nas definições; posição com origem visível.")}
     ${fapHistoricoHtml(g.teamName,g.escalao,g.season)}${fapHistoricoHtml(g.oppName,g.escalao,g.season)}
     ${reportActionsHtml()}</div>`;
@@ -490,7 +492,7 @@ function relatorioVisual(tipo){
       reportPlayersHtml(Object.values(agg.players).filter(pl=>sameTeam(pl.team,team)).sort((a,b)=>b.rating-a.rating||b.confidence-a.confidence||b.ptsAbsolute-a.ptsAbsolute),
         ()=>team,g.escalao,g.season,
         pl=>[[pl.goals,"golos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.shots),"xG total"],
-              [pl.perdas,"perdas/roubos sofridos"],[(pl.blocosFeitos||0)+"/"+(pl.blocosSofridos||0),"blocos F/S"],[(pl.roubosFeitos||0)+"/"+(pl.roubosSofridos||0),"roubos F/S"],[fmtRel(pl.rating,1),"rating ajustado"],[Math.floor(pl.minutes||0)+"'","minutos"],[pl.confidencePct+"%","confiança"]],true),
+              [pl.perdas,"perdas/roubos sofridos"],[(pl.blocosFeitos||0)+"/"+(pl.blocosSofridos||0),"blocos F/S"],[(pl.roubosFeitos||0)+"/"+(pl.roubosSofridos||0),"roubos F/S"],[fmtRel(pl.rating,1),"rating ajustado"],[fmtMinutesRel(pl),"minutos jogados"],[pl.deltaPer60==null?"—":fmtRel(pl.deltaPer60,1),"contribuição/60"],[pl.confidencePct+"%","confiança"]],true),
       "Foto FPA quando existe e está autorizada; posição manual manda, zerozero só preenche vazio.")).join("");
     body=reportSectionHtml("Dados obtidos · app","Confronto",
       vsBarHtml("Golos",A.goals||0,B.goals||0)+vsBarHtml("Remates",A.shots||0,B.shots||0)+

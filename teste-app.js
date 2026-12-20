@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.43.0 JS", d.body.textContent.includes("v8.43.0 (JS)"));
+  check("rodapé v8.44.0 JS", d.body.textContent.includes("v8.44.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -312,9 +312,16 @@ try {
   check("pesquisa sem resultado esvazia lista", d.getElementById("gamesList").textContent.includes("Sem jogos para esta pesquisa"));
   gs.value="J01"; gs.dispatchEvent(new w.Event("input",{bubbles:true}));
   check("pesquisa por jornada encontra jogo", d.getElementById("gamesList").textContent.includes("Equipa A"));
+  // Jogo terminado com sete exacto/minutos para Plus/Minus e Individual.
+  w.__ctx.game.rosters.MinhaEquipa.push([2,"Jogadora Quatro"],[3,"Jogadora Cinco"],[4,"Jogadora Seis"],[5,"Jogadora Sete"]);
+  w.__ctx.game.rosters["Adversário"].push([3,"Jogadora Oito"],[4,"Jogadora Nove"],[5,"Jogadora Dez"],[6,"Jogadora Onze"],[7,"Jogadora Doze"]);
+  w.__ctx.game.minutesByCourt={MinhaEquipa:{"Jogadora Um":1500,"Guarda Um":1800},"Adversário":{"Jogadora Tres":1200,"Guarda Dois":1800}};
+  w.__ctx.game.lineupStints=[
+    {id:"fim-a",equipa:"MinhaEquipa",jogadoras:w.__ctx.game.rosters.MinhaEquipa.map(x=>x[1]),inicio:0,fim:1800,parte:1},
+    {id:"fim-b",equipa:"Adversário",jogadoras:w.__ctx.game.rosters["Adversário"].map(x=>x[1]),inicio:0,fim:1800,parte:1}];
   click(d.querySelector(".gameCard"));
-  check("página jogo abas internas Resumo Jogadoras Mapas Eventos FAP",
-    [...d.querySelectorAll("[data-game-tab]")].map(b=>b.textContent).join("|")==="Resumo|Jogadoras|Mapas|Eventos|FAP" &&
+  check("página jogo abas internas Resumo Jogadoras Mapas Plus Minus Eventos FAP",
+    [...d.querySelectorAll("[data-game-tab]")].map(b=>b.textContent).join("|")==="Resumo|Jogadoras|Mapas|Plus / Minus|Eventos|FAP" &&
     !d.querySelector('[data-game-section="resumo"]').hidden &&
     d.querySelector('[data-game-section="mapas"]').hidden);
   click(d.querySelector('[data-game-tab="mapas"]'));
@@ -328,6 +335,54 @@ try {
     d.querySelectorAll('[data-game-section="mapas"] .officialCourt').length>=2 &&
     !!d.querySelector('[data-game-section="mapas"] [data-court-line="area-baliza-6m"]') &&
     !!d.querySelector('[data-game-section="mapas"] [data-court-line="tiro-livre-9m"]'));
+  click(d.querySelector('[data-game-tab="jogadoras"]'));
+  check("jogo terminado individual premium minutos rating taxas confianca GR",
+    !d.querySelector('[data-game-section="jogadoras"]').hidden&&
+    !!d.querySelector(".finishedIndividualHero")&&
+    d.querySelectorAll(".finishedPlayerCard").length>=12&&
+    d.querySelector('[data-game-section="jogadoras"]').textContent.includes("25'00")&&
+    d.querySelector('[data-game-section="jogadoras"]').textContent.includes("minutos jogados")&&
+    d.querySelector('[data-game-section="jogadoras"]').textContent.includes("golos / 60")&&
+    d.querySelector('[data-game-section="jogadoras"]').textContent.includes("contribuição / 60")&&
+    d.querySelector('[data-game-section="jogadoras"]').textContent.includes("confiança")&&
+    d.querySelector('[data-game-section="jogadoras"]').textContent.includes("rating GR")&&
+    !/undefined|NaN/.test(d.querySelector('[data-game-section="jogadoras"]').textContent));
+  click(d.querySelector('[data-player-tab="Equipa B"]'));
+  check("jogo terminado individual filtro equipa esconde cartoes outra equipa",
+    [...d.querySelectorAll(".finishedPlayerCard")].filter(c=>c.style.display!=="none")
+      .every(c=>c.dataset.team==="Equipa B")&&
+    [...d.querySelectorAll(".finishedPlayerCard")].some(c=>c.style.display==="none"));
+  click(d.querySelector('[data-player-tab="geral"]'));
+  click(d.querySelector('[data-game-tab="plusminus"]'));
+  check("jogo terminado Plus Minus coletivo como Ao vivo",
+    !d.querySelector('[data-game-section="plusminus"]').hidden&&
+    d.querySelector('[data-game-section="mapas"]').hidden&&
+    [...d.querySelectorAll('#finishedPlusMinus [data-pm-tab]')].map(b=>b.textContent.trim()).join("|")==="Coletivo|Individual"&&
+    d.querySelectorAll("#finishedPlusMinus .pmTeam").length===2&&
+    ["Sete que marcou mais golos","Sete que marcou menos golos","Sete que sofreu menos golos","Sete que sofreu mais golos"]
+      .every(x=>d.getElementById("finishedPlusMinus").textContent.includes(x))&&
+    d.getElementById("finishedPlusMinus").textContent.includes("Vantagem repetida")&&
+    !/undefined|NaN/.test(d.getElementById("finishedPlusMinus").textContent));
+  click(d.querySelector('#finishedPlusMinus [data-pm-tab="individual"]'));
+  check("jogo terminado Plus Minus individual minutos xg rating",
+    d.querySelectorAll("#finishedPlusMinus .pmPlayer").length>=12&&
+    d.getElementById("finishedPlusMinus").textContent.includes("30'00 em campo")&&
+    d.getElementById("finishedPlusMinus").textContent.includes("xG Plus/Minus")&&
+    d.getElementById("finishedPlusMinus").textContent.includes("Impacto confirma"));
+  const finishedCoverageBackup={stints:w.__ctx.game.lineupStints,minutes:w.__ctx.game.minutesByCourt,legacyMinutes:w.__ctx.game.minutesByCipa};
+  w.__ctx.game.lineupStints=[];w.__ctx.game.minutesByCourt={MinhaEquipa:{},"Adversário":{}};w.__ctx.game.minutesByCipa={};
+  w.__ctx.abrirJogo(w.__ctx.game.id);
+  click(d.querySelector('[data-game-tab="plusminus"]'));
+  check("jogo antigo sem sete Plus Minus sem cobertura nao inventado",
+    d.getElementById("finishedPlusMinus").textContent.includes("Sem histórico de sete em campo")&&
+    d.getElementById("finishedPlusMinus").textContent.includes("não é inventado"));
+  click(d.querySelector('[data-game-tab="jogadoras"]'));
+  check("jogo antigo sem minutos individual assinala sem registo",
+    d.querySelector('[data-game-section="jogadoras"]').textContent.includes("sem registo")&&
+    d.querySelector('[data-game-section="jogadoras"]').textContent.includes("nunca inventados"));
+  w.__ctx.game.lineupStints=finishedCoverageBackup.stints;
+  w.__ctx.game.minutesByCourt=finishedCoverageBackup.minutes;w.__ctx.game.minutesByCipa=finishedCoverageBackup.legacyMinutes;
+  w.__ctx.abrirJogo(w.__ctx.game.id);
   check("relatório acessível dentro do jogo", !!d.getElementById("gameReportBtn"));
   click(d.getElementById("gameReportBtn"));
   check("relatório do jogo abre Relatórios via Mais",
@@ -370,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.43.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.44.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1308,7 +1363,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.43.0")&&idx.includes("app.css?v=v8.43.0")&&
+      idx.includes("main.mjs?v=v8.44.0")&&idx.includes("app.css?v=v8.44.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1325,17 +1380,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.43.0')&&vig.includes('TARGET = "v8.43.0"')&&
+      idx.includes('js/atualizar.js?v=v8.44.0')&&vig.includes('TARGET = "v8.44.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.43.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.43.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.44.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.44.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.43.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.44.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");

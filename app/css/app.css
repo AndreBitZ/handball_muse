@@ -1299,7 +1299,7 @@
   #timeOutBtn{grid-column:2}
 }
 
-/* v8.43.0 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.44.0 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1571,7 +1571,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.43.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.44.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}
@@ -1601,7 +1601,7 @@
 }
 
 
-/* v8.43.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
+/* v8.44.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
    Esq esquerda/Dir direita; mapas legiveis sem ocupar o ecra todo. */
 .athleteZoneMap{width:min(520px,100%);margin:10px auto 4px}
 .athleteZoneMap .shotZoneMap{width:100%}
@@ -1671,7 +1671,7 @@
   .liveMapRankRow{grid-template-columns:minmax(0,1fr);gap:6px}
 }
 
-/* v8.43.0 Plus/Minus colectivo e individual premium. */
+/* v8.44.0 Plus/Minus colectivo e individual premium. */
 .livePlusMinusView{display:grid;gap:14px}
 .pmHero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,.8fr);gap:18px;align-items:center;
  background:linear-gradient(135deg,var(--hm-surface-2),var(--hm-surface));border-top:5px solid var(--hm-accent)}
@@ -1701,7 +1701,7 @@
 @media(max-width:979px){.pmHero,.pmHighlights,.pmComboList,.pmPlayerGrid{grid-template-columns:1fr}.pmMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.pmHeroStats{grid-template-columns:1fr}.pmMetrics{grid-template-columns:1fr 1fr}.pmTabs button{font-size:16px}}
 
-/* v8.43.0 Plus/Minus: sintese de decisao sem duplicar metricas. */
+/* v8.44.0 Plus/Minus: sintese de decisao sem duplicar metricas. */
 .pmDecisionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
 .pmDecisionCard{background:var(--hm-surface-2);border:1px solid var(--hm-border);border-left:7px solid var(--hm-accent);border-radius:18px;padding:15px;min-width:0}
 .pmDecisionCard.good{border-left-color:#16a34a}.pmDecisionCard.bad{border-left-color:#dc2626}.pmDecisionCard.warn{border-left-color:#d97706}
@@ -1719,7 +1719,7 @@
 .pmMethodGrid span{background:var(--hm-surface-3);border:1px solid var(--hm-border);border-radius:14px;padding:12px;line-height:1.4}
 @media(max-width:979px){.pmDecisionGrid,.pmMethodGrid{grid-template-columns:1fr}}
 
-/* v8.43.0 Pos-jogo: sete em campo no topo, substituicao guiada e
+/* v8.44.0 Pos-jogo: sete em campo no topo, substituicao guiada e
    densidade geral menor. Letra desce sem perder leitura; alvos de toque
    ficam >=44px e inputs a 16px para o Safari nao fazer zoom. */
 :root{--hm-text-xs:11.5px;--hm-text-sm:12.5px;--hm-text-md:14px;
@@ -1795,4 +1795,62 @@ table{font-size:14px}
   .liveSubBanner{grid-template-columns:1fr}
   .liveSubBanner button{width:100%}
   .score{font-size:26px}#clock{font-size:22px}
+}
+
+/* Jogo terminado: Individual premium + Plus/Minus como no Ao vivo.
+   Minutos jogados sao a primeira leitura de cada cartao. */
+.finishedIndividualHero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);
+  gap:16px;align-items:center;padding:18px;margin:12px 0;border-radius:22px;color:#fff;
+  background:linear-gradient(125deg,#1d4ed8,#172554 52%,#7f1d1d);box-shadow:var(--hm-shadow-md)}
+.finishedIndividualHero h3{margin:3px 0 7px;font-size:clamp(24px,3.4vw,38px);line-height:1.08}
+.finishedIndividualHero p{margin:0;color:rgba(255,255,255,.9);font-weight:750;line-height:1.45}
+.finishedIndividualHeroStats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.finishedIndividualHeroStats span{min-width:0;padding:12px;border:1px solid rgba(255,255,255,.28);
+  border-radius:16px;background:rgba(255,255,255,.13)}
+.finishedIndividualHeroStats b{display:block;font-size:clamp(19px,2.6vw,29px);line-height:1.08;overflow-wrap:anywhere}
+.finishedIndividualHeroStats small{display:block;margin-top:4px;color:#dbeafe;font-weight:850;overflow-wrap:anywhere}
+.finishedPlayerGrid{grid-template-columns:repeat(auto-fill,minmax(min(300px,100%),1fr))}
+.finishedPlayerCard,.finishedGrCard{display:grid;gap:9px;min-width:0;padding:15px;
+  border:1px solid var(--hm-border);border-top:7px solid var(--hm-primary);border-radius:21px;
+  background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));box-shadow:var(--hm-shadow-sm)}
+.finishedPlayerCard.away,.finishedGrCard.away{border-top-color:var(--hm-away)}
+.finishedPlayerTop{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:11px}
+.finishedGrCard .finishedPlayerTop{grid-template-columns:minmax(0,1fr) auto}
+.finishedPlayerPhoto{position:relative;display:grid;place-items:center;width:56px;height:56px;
+  border-radius:50%;overflow:hidden;background:var(--hm-surface-3);flex:0 0 56px}
+.finishedPlayerPhoto i{font-style:normal;font-weight:950;color:var(--hm-muted)}
+.finishedPlayerPhoto img.foto{position:absolute;inset:0;width:56px;height:56px;margin:0;
+  border-radius:50%;object-fit:cover;display:block}
+.finishedPlayerIdentity{min-width:0}
+.finishedPlayerIdentity .liveRank{width:27px;height:27px;margin-bottom:5px;font-size:13px}
+.finishedPlayerIdentity b{display:block;font-size:20px;line-height:1.12;overflow-wrap:anywhere}
+.finishedPlayerIdentity small{display:block;margin-top:3px;color:var(--hm-muted);font-weight:850;overflow-wrap:anywhere}
+.finishedMinutesBand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.finishedMinutesBand span{min-width:0;padding:11px 7px;border-radius:15px;text-align:center;
+  background:linear-gradient(145deg,var(--hm-primary-soft),var(--hm-surface-3))}
+.away .finishedMinutesBand span{background:linear-gradient(145deg,var(--hm-away-soft),var(--hm-surface-3))}
+.finishedMinutesBand b{display:block;font-size:clamp(19px,2.5vw,27px);line-height:1.05;
+  font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.finishedMinutesBand small{display:block;margin-top:4px;color:var(--hm-muted);font-size:11px;
+  font-weight:900;text-transform:uppercase;overflow-wrap:anywhere}
+.finishedConfidenceTrack{margin-top:-2px}
+.finishedPlayerKpis{grid-template-columns:repeat(4,minmax(0,1fr))}
+.finishedRateGrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.finishedRateGrid span{min-width:0;padding:9px 4px;border:1px dashed var(--hm-border-strong);
+  border-radius:13px;text-align:center}
+.finishedRateGrid b{display:block;font-size:18px;font-variant-numeric:tabular-nums}
+.finishedRateGrid small{display:block;margin-top:3px;color:var(--hm-muted);font-size:10.5px;
+  font-weight:900;text-transform:uppercase;overflow-wrap:anywhere}
+.finishedPmLine{margin:0;padding:10px 11px;border-radius:13px;background:var(--hm-surface-3);
+  color:var(--hm-muted);font-weight:800;line-height:1.35;overflow-wrap:anywhere}
+.finishedGrSection{margin-top:18px}
+.finishedGrGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(320px,100%),1fr));gap:12px}
+@media(max-width:979px){.finishedIndividualHero{grid-template-columns:1fr}}
+@media(max-width:560px){
+  .finishedIndividualHero{padding:14px}.finishedIndividualHeroStats{grid-template-columns:1fr 1fr}
+  .finishedPlayerTop{grid-template-columns:auto minmax(0,1fr)}
+  .finishedPlayerTop .liveRatingBadge{grid-column:1/-1;justify-self:stretch}
+  .finishedGrCard .finishedPlayerTop{grid-template-columns:minmax(0,1fr)}
+  .finishedMinutesBand{grid-template-columns:1fr 1fr}.finishedMinutesBand span:first-child{grid-column:1/-1}
+  .finishedPlayerKpis,.finishedRateGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
