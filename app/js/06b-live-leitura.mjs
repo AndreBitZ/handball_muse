@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.42.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.42.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.42.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.42.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.42.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.42.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.42.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.43.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.43.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.43.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.43.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.43.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.43.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.43.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -43,7 +43,7 @@ const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", .
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
-// v8.42.0: leitura visual premium das tres vistas de consulta ao vivo.
+// v8.43.0: leitura visual premium das tres vistas de consulta ao vivo.
 // Apresentacao apenas: reutiliza os mesmos agregados e tabelas exactas.
 const livePct=(a,b)=>{a=Math.abs(Number(a)||0);b=Math.abs(Number(b)||0);const t=a+b;return t?Math.round(100*a/t):50;};
 const liveBarPct=(v,max)=>max>0?Math.max(0,Math.min(100,Math.round(100*(Number(v)||0)/max))):0;
@@ -834,7 +834,7 @@ function renderIntervalo(){
     (pontosGR===null?"":linha(pontosGR>=92, `Pontos GR <b>${pontosGR}</b> — ${pontosGR<92?"quase 1 golo sofrido acima do xG":"guarda-redes ao nível ou acima do esperado"}`)) + `</div>`;
 }
 
-// Mapas ao vivo (v8.42.0): mesma leitura dos relatorios de jogo, sobre o
+// Mapas ao vivo (v8.43.0): mesma leitura dos relatorios de jogo, sobre o
 // jogo em curso. Campo sempre normal (Esq esquerda, Dir direita), nas
 // duas partes; filtros por bloco/parte/sistema/situacao/tipo com uma
 // fatia de cada vez. Calculo sincrono leve sobre os eventos actuais.
@@ -1025,7 +1025,7 @@ function renderLiveMaps(){
     <div class="liveMapsGrid">${grCard("MinhaEquipa",homeLabel(),"home")}
     ${grCard("Adversário",oppLabel(),"away")}</div>`;
 }
-// Plus/Minus (v8.42.0): colectivo por sete exacto e individual, com
+// Plus/Minus (v8.43.0): colectivo por sete exacto e individual, com
 // minutos/xG/posses/taxas por 60. Destaques colectivos exigem amostra
 // minima; sem ela sao provisórios e assinalados como ruido.
 ctx.plusMinusTab="coletivo";

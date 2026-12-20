@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.42.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.42.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.42.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.42.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.43.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.43.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.43.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.43.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -165,43 +165,125 @@ function renderPlayers(){
     return `<span class="livePlayerPhoto" aria-hidden="true"><span class="livePlayerInitials">${escHtml(initials)}</span>${fotoHtml(pl[2]||"",pl[1],false,ctx.game.escalao,fallback)}</span>`;
   };
   // Uma so dashboard: adversario a esquerda, a minha equipa a direita.
-  // O cartao selecciona para o evento; Entrar/Sair e GR sao botoes proprios.
+  // Em campo sempre no topo de cada plantel (zona das sete), banco abaixo:
+  // localizar para registar nao obriga a varrer o plantel inteiro. O cartao
+  // selecciona para o evento; Entrar/Sair e GR sao botoes proprios.
+  // Substituicao guiada: banco + Entrar com sete cheias arma a troca e sobe
+  // para a zona das sete; tocar em quem sai (cartao ou Substituir) completa
+  // atomicamente. Cancelar nao mexe em campo, minutos nem Plus/Minus.
+  const pendingSub=()=>{
+    const pend=ctx.pendingSubstitution;
+    if(!pend||pend.gameId!==ctx.game.id||ctx.game.fastMode){ctx.pendingSubstitution=null;return null;}
+    const roster=ctx.game.rosters[pend.team]||[];
+    const incoming=roster.find(pl=>courtKey(pl)===pend.key);
+    if(!incoming||ctx.game.onCourtByTeam[pend.team].includes(pend.key)||
+       ctx.game.onCourtByTeam[pend.team].length<7){ctx.pendingSubstitution=null;return null;}
+    return {...pend,player:incoming};
+  };
+  const completeSubstitution=(team,outgoing)=>{
+    const pend=pendingSub();
+    if(!pend||pend.team!==team||!outgoing)return false;
+    const selected=ctx.game.onCourtByTeam[team]||[];
+    const outKey=courtKey(outgoing);
+    if(!selected.includes(outKey)||selected.includes(pend.key))return false;
+    const grBefore=grPlayerOf(team,ctx.game);
+    const outgoingWasGr=!!grBefore&&courtKey(grBefore)===outKey;
+    // Troca atomica na mesma posicao: um so fecho/abertura de periodo
+    // Plus/Minus na sincronizacao seguinte, minutos sem dupla contagem.
+    ctx.game.onCourtByTeam[team]=selected.map(k=>k===outKey?pend.key:k);
+    if(pend.asGr){
+      if(team==="MinhaEquipa")ctx.game.gr=pend.player[0]+" "+pend.player[1];
+      else ctx.game.grAdv=pend.player[0]+" "+pend.player[1];
+    }else if(outgoingWasGr){
+      // Regra GR clara: quem entra sem marca GR nao herda a baliza em
+      // silencio; a GR fica por escolher ate tocar GR numa das sete.
+      if(team==="MinhaEquipa")ctx.game.gr=null; else ctx.game.grAdv=null;
+    }
+    ctx.pendingSubstitution=null;
+    ctx.game.onCourt=[...ctx.game.onCourtByTeam.MinhaEquipa];
+    ctx.game.updatedAt=new Date().toISOString();
+    save();renderPlayers();
+    mostrarMensagem("Substituição "+courtLabel(team)+": entra nº"+pend.player[0]+" "+
+      nomeCurto(pend.player[1])+(pend.asGr?" como GR":"")+", sai nº"+outgoing[0]+" "+
+      nomeCurto(outgoing[1])+"."+(outgoingWasGr&&!pend.asGr?
+      " GR por escolher: toca GR numa das sete em campo.":""));
+    guidedLiveScroll('[data-roster-team="'+team+'"] .liveCourtZone');
+    return true;
+  };
   const rosterHtml=team=>{
     const roster=ctx.game.rosters[team]||[];
     const grAtual=grPlayerOf(team,ctx.game);
     const grTxt=grAtual?grAtual[0]+" "+nomeCurto(grAtual[1]):"por escolher";
-    const cards=roster.map(pl=>{
-      const key=courtKey(pl),on=ctx.game.onCourtByTeam[team].includes(key);
+    const pend=pendingSub();
+    const pendHere=pend&&pend.team===team?pend:null;
+    const onKeys=ctx.game.onCourtByTeam[team]||[];
+    const onSet=new Set(onKeys);
+    const byNumber=(a,b)=>(Number(a[0])||0)-(Number(b[0])||0)||
+      String(a[1]).localeCompare(String(b[1]));
+    const onCourtPlayers=onKeys.map(k=>roster.find(pl=>courtKey(pl)===k)).filter(Boolean);
+    const benchPlayers=roster.filter(pl=>!onSet.has(courtKey(pl))).sort(byNumber);
+    const cardHtml=pl=>{
+      const key=courtKey(pl),on=onSet.has(key);
       const secs=(ctx.game.minutesByCourt[team]||{})[key] ??
         (team==="MinhaEquipa"?(ctx.game.minutesByCipa[key]||0):0);
       const mins=Math.floor((Number(secs)||0)/60);
       const isGr=!!grAtual&&courtKey(grAtual)===key;
+      const isPending=!!pendHere&&pendHere.key===key;
+      const isSubTarget=!!pendHere&&on;
       const selected=ctx.game.team===team&&ctx.game.player&&String(ctx.game.player[0])===String(pl[0])&&
         (!ctx.game.player[2]||!pl[2]||String(ctx.game.player[2])===String(pl[2]));
-      return `<article class="livePlayerCard ${on?"onCourt":"bench"} ${selected?"sel":""} ${isGr?"isGr":""}" data-live-team="${team}" data-n="${escHtml(pl[0])}">
-        <button class="livePlayerMain player ${selected?"sel":""}" data-select-player="${escHtml(pl[0])}" data-select-team="${team}" aria-pressed="${selected?"true":"false"}" aria-label="Seleccionar ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))} para o evento">
+      const courtLabelBtn=isPending?"Cancelar entrada":isSubTarget?"Substituir":on?"Sair":"Entrar";
+      const grMarked=isGr||(isPending&&pendHere.asGr);
+      return `<article class="livePlayerCard ${on?"onCourt":"bench"} ${selected?"sel":""} ${isGr?"isGr":""} ${isPending?"subPending":""} ${isSubTarget?"subTarget":""}" data-live-team="${team}" data-n="${escHtml(pl[0])}">
+        <button class="livePlayerMain player ${selected?"sel":""}" data-select-player="${escHtml(pl[0])}" data-select-team="${team}" aria-pressed="${selected?"true":"false"}" aria-label="${isSubTarget?"Substituir por "+escHtml(nomeCurto(pendHere.player[1]))+", sai":"Seleccionar"} ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))}${isSubTarget?"":" para o evento"}">
           ${livePhotoHtml(team,pl)}<b>${escHtml(pl[0])}</b><span>${escHtml(nomeCurto(pl[1]))}</span>
           <small>${escHtml(positionOf(team,pl,isGr))}</small>
-          <small class="liveCourtState">${on?"EM CAMPO":"banco"} · ${mins}'${isGr?" · GR":""}</small>
+          <small class="liveCourtState">${isPending?"PRONTA A ENTRAR":on?"EM CAMPO":"banco"} · ${mins}'${isGr?" · GR":isPending&&pendHere.asGr?" · entra como GR":""}</small>
         </button>
         <div class="livePlayerActions">
-          <button data-court="${escHtml(key)}" data-court-player-team="${team}" data-court-n="${escHtml(pl[0])}" aria-label="${on?"Tirar":"Pôr"} ${escHtml(nomeCurto(pl[1]))} ${on?"de":"em"} campo">${on?"Sair":"Entrar"}</button>
-          <button data-gr-select="${escHtml(pl[0])}" data-gr-team="${team}" class="${isGr?"sel":""}" aria-pressed="${isGr?"true":"false"}" aria-label="Escolher ${escHtml(nomeCurto(pl[1]))} como guarda-redes de ${escHtml(courtLabel(team))}">GR${isGr?" ✓":""}</button>
+          <button data-court="${escHtml(key)}" data-court-player-team="${team}" data-court-n="${escHtml(pl[0])}" aria-label="${escHtml(courtLabelBtn)} ${escHtml(nomeCurto(pl[1]))}">${courtLabelBtn}</button>
+          <button data-gr-select="${escHtml(pl[0])}" data-gr-team="${team}" class="${grMarked?"sel":""}" aria-pressed="${grMarked?"true":"false"}" aria-label="Escolher ${escHtml(nomeCurto(pl[1]))} como guarda-redes de ${escHtml(courtLabel(team))}">GR${grMarked?" ✓":""}</button>
         </div>
       </article>`;
-    }).join("");
+    };
+    const subBanner=pendHere?`<div class="liveSubBanner" role="status">
+        <div><strong>Substituição ${escHtml(courtLabel(team))}</strong>
+        <span>Entra nº${escHtml(pendHere.player[0])} ${escHtml(nomeCurto(pendHere.player[1]))}${pendHere.asGr?" como GR":""} — toca em quem sai das sete em campo.</span>
+        <small>GR: para entrar como GR, toca GR no cartão de quem entra antes de escolher quem sai. Se sair a GR sem isso, a GR fica por escolher.</small></div>
+        <button type="button" data-sub-cancel="${team}">Cancelar</button>
+      </div>`:"";
     return `<section class="liveRoster ${team==="MinhaEquipa"?"liveRosterHome":"liveRosterAway"} ${ctx.game.team===team?"teamSel":""}" data-roster-team="${team}">
-      <header><strong>${escHtml(courtLabel(team))}</strong><span>${ctx.game.onCourtByTeam[team].length}/7 em campo</span><small>GR: ${escHtml(grTxt)}</small></header>
-      <div class="liveRosterGrid">${cards||'<p class="hint">Plantel vazio — carrega as equipas reais ou edita os plantéis antes do jogo.</p>'}</div>
+      <header><strong>${escHtml(courtLabel(team))}</strong><span>${onKeys.length}/7 em campo</span><small>GR: ${escHtml(grTxt)}</small></header>
+      ${subBanner}
+      <div class="liveCourtZone" data-court-zone="${team}">
+        <h3>Em campo · ${onKeys.length}/7</h3>
+        <div class="liveRosterGrid">${onCourtPlayers.map(cardHtml).join("")||'<p class="hint">Ninguém em campo: toca Entrar no banco.</p>'}</div>
+      </div>
+      <div class="liveBenchZone">
+        <h3>Banco · ${benchPlayers.length}</h3>
+        <div class="liveRosterGrid">${benchPlayers.map(cardHtml).join("")||'<p class="hint">Banco vazio.</p>'}</div>
+      </div>
     </section>`;
   };
   $("liveRosters").className="liveRosters"+(ctx.game.fastMode?" fastMode":"");
   $("liveRosters").innerHTML=rosterHtml("Adversário")+rosterHtml("MinhaEquipa");
+  document.querySelectorAll("[data-sub-cancel]").forEach(b=>b.onclick=()=>{
+    ctx.pendingSubstitution=null;renderPlayers();
+    mostrarMensagem("Substituição cancelada. Nada foi alterado em campo.");
+  });
   document.querySelectorAll("[data-select-player]").forEach(b=>b.onclick=()=>{
-    if(ctx.game.focusPlayer){ mostrarMensagem("Modo uma jogadora activo. Escolhe Sem jogadora focada ou desactiva o modo nas Definições."); return; }
     const team=b.dataset.selectTeam;
+    const pl=(ctx.game.rosters[team]||[]).find(p=>String(p[0])===String(b.dataset.selectPlayer))||null;
+    const pend=pendingSub();
+    // Com substituicao armada, tocar numa das sete dessa equipa completa a
+    // troca em vez de seleccionar para evento. Tocar noutra equipa/banco
+    // mantem a substituicao armada e segue o registo normal.
+    if(pend&&pend.team===team&&pl&&ctx.game.onCourtByTeam[team].includes(courtKey(pl))){
+      completeSubstitution(team,pl);return;
+    }
+    if(ctx.game.focusPlayer){ mostrarMensagem("Modo uma jogadora activo. Escolhe Sem jogadora focada ou desactiva o modo nas Definições."); return; }
     ctx.game.team=team;
-    ctx.game.player=(ctx.game.rosters[team]||[]).find(p=>String(p[0])===String(b.dataset.selectPlayer))||null;
+    ctx.game.player=pl;
     save(); renderPlayers();
     const wiz=wizardValido();
     if(wiz&&(wiz.step===1||wiz.step===2))guidedLiveScroll("#seteGuiado");
@@ -210,17 +292,33 @@ function renderPlayers(){
   });
   document.querySelectorAll("[data-court]").forEach(b=>b.onclick=()=>{
     const team=b.dataset.courtPlayerTeam,key=b.dataset.court;
+    const pl=(ctx.game.rosters[team]||[]).find(p=>courtKey(p)===key);
     const selected=ctx.game.onCourtByTeam[team]||[];
+    const pend=pendingSub();
+    if(pend&&pend.team===team&&pend.key===key){
+      ctx.pendingSubstitution=null;renderPlayers();
+      mostrarMensagem("Substituição cancelada. Nada foi alterado em campo.");
+      return;
+    }
+    if(pend&&pend.team===team&&selected.includes(key)){
+      completeSubstitution(team,pl);return;
+    }
     if(selected.includes(key)){
       ctx.game.onCourtByTeam[team]=selected.filter(x=>x!==key);
       const gr=grPlayerOf(team,ctx.game);
       if(gr&&courtKey(gr)===key){ if(team==="MinhaEquipa")ctx.game.gr=null; else ctx.game.grAdv=null; }
     }else{
       if(selected.length>=7){
-        mostrarMensagem("Já estão 7 em campo em "+courtLabel(team)+
-          ". Tira uma jogadora antes de entrar outra. Nada foi alterado.");
+        // Sete cheias: Entrar no banco arma a substituicao e sobe para a
+        // zona das sete, em vez de recusar e obrigar a tirar primeiro.
+        ctx.pendingSubstitution={gameId:ctx.game.id,team,key,asGr:false};
+        renderPlayers();
+        mostrarMensagem("Entra nº"+(pl?pl[0]:"")+" "+(pl?nomeCurto(pl[1]):"")+
+          " em "+courtLabel(team)+": toca em quem sai das sete em campo.");
+        guidedLiveScroll('[data-roster-team="'+team+'"] .liveCourtZone');
         return;
       }
+      ctx.pendingSubstitution=null;
       ctx.game.onCourtByTeam[team]=[...selected,key];
     }
     ctx.game.onCourt=[...ctx.game.onCourtByTeam.MinhaEquipa];
@@ -230,6 +328,15 @@ function renderPlayers(){
     const team=b.dataset.grTeam;
     const pl=(ctx.game.rosters[team]||[]).find(p=>String(p[0])===String(b.dataset.grSelect));
     if(!pl)return;
+    const pend=pendingSub();
+    if(pend&&pend.team===team&&pend.key===courtKey(pl)){
+      ctx.pendingSubstitution={...pend,asGr:!pend.asGr};
+      renderPlayers();
+      mostrarMensagem(pend.asGr?"Quem entra já não entra como GR.":
+        "Quem entra fica marcada como GR da substituição.");
+      guidedLiveScroll('[data-roster-team="'+team+'"] .liveCourtZone');
+      return;
+    }
     const atual=grPlayerOf(team,ctx.game);
     if(atual&&courtKey(atual)===courtKey(pl)){
       if(team==="MinhaEquipa")ctx.game.gr=null; else ctx.game.grAdv=null;

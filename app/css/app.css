@@ -1299,7 +1299,7 @@
   #timeOutBtn{grid-column:2}
 }
 
-/* v8.42.0 Estatistica Geral/Individual/Time Line premium visual-first.
+/* v8.43.0 Estatistica Geral/Individual/Time Line premium visual-first.
    Mesmos numeros e logica; tabelas exactas recolhidas. Mapa de recolha
    contido e legivel, sem opcao manual de virar o campo. */
 #liveViewRecolha #courtCard{text-align:center}
@@ -1571,7 +1571,7 @@
   .liveTimelineScore{grid-column:2}
 }
 
-/* v8.42.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
+/* v8.43.0 Ao vivo: foto FPA fixa nos cartoes dos dois planteis para
    identificar a atleta depressa; iniciais no mesmo circulo se nao houver
    foto ou a rede falhar. Lazy/async: nunca atrasa o registo. */
 .livePlayerMain{min-height:142px}
@@ -1601,7 +1601,7 @@
 }
 
 
-/* v8.42.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
+/* v8.43.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
    Esq esquerda/Dir direita; mapas legiveis sem ocupar o ecra todo. */
 .athleteZoneMap{width:min(520px,100%);margin:10px auto 4px}
 .athleteZoneMap .shotZoneMap{width:100%}
@@ -1671,7 +1671,7 @@
   .liveMapRankRow{grid-template-columns:minmax(0,1fr);gap:6px}
 }
 
-/* v8.42.0 Plus/Minus colectivo e individual premium. */
+/* v8.43.0 Plus/Minus colectivo e individual premium. */
 .livePlusMinusView{display:grid;gap:14px}
 .pmHero{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(240px,.8fr);gap:18px;align-items:center;
  background:linear-gradient(135deg,var(--hm-surface-2),var(--hm-surface));border-top:5px solid var(--hm-accent)}
@@ -1701,7 +1701,7 @@
 @media(max-width:979px){.pmHero,.pmHighlights,.pmComboList,.pmPlayerGrid{grid-template-columns:1fr}.pmMetrics{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.pmHeroStats{grid-template-columns:1fr}.pmMetrics{grid-template-columns:1fr 1fr}.pmTabs button{font-size:16px}}
 
-/* v8.42.0 Plus/Minus: sintese de decisao sem duplicar metricas. */
+/* v8.43.0 Plus/Minus: sintese de decisao sem duplicar metricas. */
 .pmDecisionGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
 .pmDecisionCard{background:var(--hm-surface-2);border:1px solid var(--hm-border);border-left:7px solid var(--hm-accent);border-radius:18px;padding:15px;min-width:0}
 .pmDecisionCard.good{border-left-color:#16a34a}.pmDecisionCard.bad{border-left-color:#dc2626}.pmDecisionCard.warn{border-left-color:#d97706}
@@ -1718,3 +1718,81 @@
 .pmMethodGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 .pmMethodGrid span{background:var(--hm-surface-3);border:1px solid var(--hm-border);border-radius:14px;padding:12px;line-height:1.4}
 @media(max-width:979px){.pmDecisionGrid,.pmMethodGrid{grid-template-columns:1fr}}
+
+/* v8.43.0 Pos-jogo: sete em campo no topo, substituicao guiada e
+   densidade geral menor. Letra desce sem perder leitura; alvos de toque
+   ficam >=44px e inputs a 16px para o Safari nao fazer zoom. */
+:root{--hm-text-xs:11.5px;--hm-text-sm:12.5px;--hm-text-md:14px;
+  --hm-text-lg:16px;--hm-text-xl:18px;--hm-text-2xl:21px}
+body{font-size:14px;line-height:1.4}
+p{line-height:1.42}
+.card{padding:13px}
+.card h2{font-size:12.5px;margin-bottom:8px}
+table{font-size:14px}
+.tabBtn{font-size:14px;min-height:52px}
+.innerTabs button{font-size:13px;min-height:48px}
+#liveViewNav button{min-height:48px;font-size:13.5px}
+.score{font-size:clamp(27px,3.4vw,34px)}
+#clock{font-size:clamp(23px,2.9vw,29px)}
+.screenHero h2{font-size:clamp(22px,3.4vw,30px)}
+.heroStat b{font-size:clamp(25px,4vw,36px)}
+.sectionLead{font-size:18px}
+.dashCard{padding:13px}.dashCard b{font-size:clamp(23px,3.4vw,32px)}
+.gameCard{padding:14px}.gameCard .scoreBig{font-size:clamp(34px,5.6vw,46px)}
+.kpi b{font-size:clamp(24px,4vw,33px)}
+.perfilCard h2{font-size:clamp(22px,3.4vw,31px)}
+.gameScoreHero .scoreBig{font-size:clamp(42px,8vw,66px)}
+.coachScore>b{font-size:clamp(36px,6.5vw,56px)}
+.liveViewHead h2{font-size:20px}
+.pmHero h2{font-size:clamp(23px,3.4vw,36px)}
+.pmTeamHead h2{font-size:clamp(20px,2.6vw,29px)}
+.pmHighlight>strong{font-size:clamp(20px,2.6vw,29px)}
+.pmDecisionCard h3{font-size:19px}
+.liveMapsHero b{font-size:clamp(34px,5.6vw,54px)}
+.res{font-size:14.5px;padding:13px 6px}
+.res.golo{font-size:18px;padding:16px 6px}
+.teamBtn{font-size:16px;padding:13px}
+.maisBtn{min-height:72px;font-size:17px;padding:13px}
+
+/* Plantel ao vivo: zona das sete primeiro, banco depois. */
+.liveRoster{padding:8px}
+.liveRoster>header{margin-bottom:6px}
+.liveRoster>header strong{font-size:15.5px}
+.liveRoster>header span{font-size:13px}
+.liveRoster>header small{font-size:11.5px}
+.liveCourtZone,.liveBenchZone{scroll-margin-top:170px}
+.liveCourtZone{border:2px solid var(--hm-focus);border-radius:16px;
+  padding:8px;background:color-mix(in srgb,var(--hm-surface-2) 72%,transparent)}
+.liveBenchZone{margin-top:9px;padding:2px}
+.liveCourtZone>h3,.liveBenchZone>h3{margin:0 0 7px;font-size:12px;font-weight:950;
+  letter-spacing:.07em;text-transform:uppercase;color:var(--hm-muted)}
+.liveCourtZone>h3{color:var(--hm-text)}
+.liveRosterGrid{grid-template-columns:repeat(auto-fill,minmax(min(96px,100%),1fr));gap:6px}
+.livePlayerMain{min-height:122px;padding:7px 3px}
+.livePlayerPhoto{width:46px;height:46px;flex-basis:46px;margin-bottom:3px}
+.livePlayerPhoto img.foto{width:46px;height:46px}
+.livePlayerPhoto .livePlayerInitials{font-size:15px}
+.livePlayerMain b{font-size:21px}
+.livePlayerMain span{font-size:11.5px;line-height:1.12}
+.livePlayerMain small{font-size:10.5px}
+.livePlayerActions button{min-height:44px;padding:6px 5px;font-size:12px}
+.liveRosters.fastMode .livePlayerMain{min-height:116px}
+.liveSubBanner{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:9px;
+  align-items:center;margin:0 0 8px;padding:9px 10px;border:2px solid var(--hm-accent);
+  border-radius:14px;background:var(--hm-warn-bg);color:var(--hm-warn-text)}
+.liveSubBanner strong,.liveSubBanner span,.liveSubBanner small{display:block;overflow-wrap:anywhere}
+.liveSubBanner strong{font-size:14px}
+.liveSubBanner span{font-size:13px;font-weight:800;line-height:1.3}
+.liveSubBanner small{font-size:11.5px;line-height:1.3;margin-top:2px}
+.liveSubBanner button{min-height:44px;padding:8px 11px;font-weight:950}
+.livePlayerCard.subPending .livePlayerMain{outline:4px solid var(--hm-accent);outline-offset:1px}
+.livePlayerCard.subTarget .livePlayerMain{border-color:var(--hm-accent);
+  box-shadow:inset 0 0 0 2px var(--hm-accent)}
+.livePlayerCard.subTarget .livePlayerActions button:first-child{
+  background:var(--hm-accent);color:#fff;border-color:var(--hm-accent)}
+@media(max-width:699px){
+  .liveRosterGrid{grid-template-columns:repeat(auto-fill,minmax(min(88px,100%),1fr))}
+  .liveSubBanner{grid-template-columns:1fr}
+  .liveSubBanner button{width:100%}
+  .score{font-size:26px}#clock{font-size:22px}
+}

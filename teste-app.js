@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.42.0 JS", d.body.textContent.includes("v8.42.0 (JS)"));
+  check("rodapé v8.43.0 JS", d.body.textContent.includes("v8.43.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -370,7 +370,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.42.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.43.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -706,33 +706,67 @@ try {
     courtCard("MinhaEquipa",1).textContent.includes("EM CAMPO") &&
     courtCard("MinhaEquipa",1).textContent.includes("10'") &&
     courtCard("MinhaEquipa",1).textContent.includes("GR"));
-  for(let n=2;n<=8;n++)click(courtBtn("MinhaEquipa",n));
-  check("sete em campo casa com GR incluida e oitava recusada",
+  for(let n=2;n<=7;n++)click(courtBtn("MinhaEquipa",n));
+  check("sete em campo casa com GR incluida no topo do plantel",
+    focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    d.getElementById("minutesHint").textContent.includes("Equipa A: 7/7 em campo") &&
+    [...d.querySelectorAll('[data-roster-team="MinhaEquipa"] .liveCourtZone .livePlayerCard')]
+      .map(c=>c.dataset.n).join(",")==="1,2,3,4,5,6,7" &&
+    [...d.querySelectorAll('[data-roster-team="MinhaEquipa"] .liveBenchZone .livePlayerCard')]
+      .map(c=>c.dataset.n).join(",")==="8,9" &&
+    d.querySelector('[data-roster-team="MinhaEquipa"] .liveCourtZone h3').textContent.includes("Em campo"));
+  click(courtBtn("MinhaEquipa",8));
+  check("banco Entrar com sete cheias arma substituicao sem mexer no sete",
     focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
     !focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 8") &&
-    d.getElementById("minutesHint").textContent.includes("Equipa A: 7/7 em campo"));
+    courtCard("MinhaEquipa",8).classList.contains("subPending") &&
+    courtCard("MinhaEquipa",7).classList.contains("subTarget") &&
+    d.querySelector('[data-roster-team="MinhaEquipa"] .liveSubBanner').textContent.includes("toca em quem sai"));
+  click(d.querySelector('[data-roster-team="MinhaEquipa"] [data-sub-cancel]'));
+  check("cancelar substituicao nao altera campo nem minutos",
+    focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 7") &&
+    !d.querySelector(".liveSubBanner"));
+  click(courtBtn("MinhaEquipa",8));
+  click(courtCard("MinhaEquipa",7).querySelector("[data-select-player]"));
+  check("tocar em quem sai completa troca atomica e sobe quem entra",
+    focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 8") &&
+    !focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 7") &&
+    [...d.querySelectorAll('[data-roster-team="MinhaEquipa"] .liveCourtZone .livePlayerCard')]
+      .some(c=>c.dataset.n==="8") && !d.querySelector(".liveSubBanner"));
   check("plantel adversario sempre visivel ao lado com GR/minutos",
     courtCard("Adversário",1).classList.contains("onCourt") &&
     courtCard("Adversário",1).textContent.includes("15'") &&
     courtCard("Adversário",1).textContent.includes("GR") &&
     focusGame.onCourtByTeam.MinhaEquipa.length===7);
-  for(let n=2;n<=8;n++)click(courtBtn("Adversário",n));
+  for(let n=2;n<=7;n++)click(courtBtn("Adversário",n));
   check("sete em campo adversaria sem perder seleccoes da casa",
     focusGame.onCourtByTeam["Adversário"].length===7 &&
-    !focusGame.onCourtByTeam["Adversário"].includes("Fora Jogadora 8") &&
+    [...d.querySelectorAll('[data-roster-team="Adversário"] .liveCourtZone .livePlayerCard')]
+      .map(c=>c.dataset.n).join(",")==="1,2,3,4,5,6,7" &&
     focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
     d.getElementById("minutesHint").textContent.includes("Equipa B: 7/7 em campo"));
   check("dois planteis visiveis preservam sete seleccionadas de cada lado",
     d.querySelectorAll('[data-roster-team="MinhaEquipa"] .livePlayerCard.onCourt').length===7 &&
     d.querySelectorAll('[data-roster-team="Adversário"] .livePlayerCard.onCourt').length===7);
-  click(d.querySelector('[data-gr-team="MinhaEquipa"][data-gr-select="8"]'));
+  click(d.querySelector('[data-gr-team="MinhaEquipa"][data-gr-select="9"]'));
   check("trocar GR com sete substitui GR anterior sem passar de sete",
-    focusGame.gr==="8 Casa Jogadora 8" && focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
-    focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 8") &&
+    focusGame.gr==="9 Casa Jogadora 9" && focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 9") &&
     !focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 1"));
-  click(courtBtn("MinhaEquipa",8));
+  click(courtBtn("MinhaEquipa",9));
   check("tirar GR de campo limpa GR escolhida",
     focusGame.gr===null && focusGame.onCourtByTeam.MinhaEquipa.length===6);
+  click(courtBtn("MinhaEquipa",1));
+  click(d.querySelector('[data-gr-team="MinhaEquipa"][data-gr-select="1"]'));
+  click(courtBtn("MinhaEquipa",9));
+  click(d.querySelector('[data-gr-team="MinhaEquipa"][data-gr-select="9"]'));
+  click(courtCard("MinhaEquipa",1).querySelector("[data-select-player]"));
+  check("substituicao de GR marcada entra como GR sem herdar em silencio",
+    focusGame.gr==="9 Casa Jogadora 9" && focusGame.onCourtByTeam.MinhaEquipa.length===7 &&
+    focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 9") &&
+    !focusGame.onCourtByTeam.MinhaEquipa.includes("Casa Jogadora 1"));
   focusGame.rosters={MinhaEquipa:[[1,"Guarda Um"],[11,"Jogadora Um"],[31,"Jogadora Dois"]],"Adversário":[[18,"Guarda Dois"],[10,"Jogadora Tres"]]};
   focusGame.gr=null; focusGame.grAdv=null;
   focusGame.onCourtByTeam={MinhaEquipa:[],"Adversário":[]}; focusGame.onCourt=[];
@@ -1274,7 +1308,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.42.0")&&idx.includes("app.css?v=v8.42.0")&&
+      idx.includes("main.mjs?v=v8.43.0")&&idx.includes("app.css?v=v8.43.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1291,17 +1325,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.42.0')&&vig.includes('TARGET = "v8.42.0"')&&
+      idx.includes('js/atualizar.js?v=v8.43.0')&&vig.includes('TARGET = "v8.43.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.42.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.42.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.43.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.43.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.42.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.43.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1375,6 +1409,11 @@ setTimeout(async()=>{
       cssRel.includes("grid-template-columns:repeat(2,minmax(0,1fr));gap:8px")&&
       cssRel.includes(".relSectionHead,.perfilCard>h3{break-after:avoid")&&
       cssRel.includes("table{width:100%;font-size:8.5pt}"));
+  check("densidade geral menor sem perder toque nem inputs",
+    cssRel.includes("--hm-text-md:14px")&&cssRel.includes("body{font-size:14px")&&
+    cssRel.includes(".livePlayerActions button{min-height:44px")&&
+    cssRel.includes("input,select,textarea{font-size:16px}")&&
+    cssRel.includes(".liveCourtZone")&&cssRel.includes(".liveSubBanner"));
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
