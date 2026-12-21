@@ -5,7 +5,7 @@
 // so desregista o SW, apaga caches "muse-andebol-*" e navega com query
 // unica na mesma origem (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.46.0";
+  var TARGET = "v8.47.0";
   var GUARD = "hm-update-guard";
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
@@ -41,6 +41,26 @@
     var el = document.getElementById("appVersion");
     return !!(el && /\(JS\)/.test(el.textContent || ""));
   }
+  // Etapa 1.1: mostrar o bloqueio local antes dos modulos principais
+  // pintarem dados. A app continua a carregar atras do ecra; jogo activo
+  // nunca fica preso atras do PIN (reload a meio do registo).
+  (function earlyLocalLock() {
+    try {
+      var raw = localStorage.getItem("muse_andebol_lock_v1");
+      var lock = raw ? JSON.parse(raw) : null;
+      if (lock && lock.enabled === false) return;
+      if (activeGame()) return;
+      var session = null;
+      try { session = sessionStorage.getItem("hm-local-unlocked-v1"); } catch (e) {}
+      if (lock && lock.pinHash && session === "hm-unlocked-v1:" + String(lock.pinHash).slice(0, 24)) return;
+      var overlay = document.getElementById("localLockOverlay");
+      if (overlay) overlay.hidden = false;
+      if (document.body) document.body.classList.add("hm-locked");
+    } catch (e) {
+      var fallback = document.getElementById("localLockOverlay");
+      if (fallback && !activeGame()) fallback.hidden = false;
+    }
+  })();
   var navigating = false;
   function cleanNavigate(target) {
     // Offline nunca desregistar SW nem apagar cache: a copia guardada e a

@@ -203,7 +203,7 @@ export function shrinkingDeletions(localStore, remote) {
 
 // Barreira de credenciais: nenhum payload/fragmento/export pode conter
 // valores de credenciais deste aparelho nem chaves de credencial.
-const CREDENTIAL_KEYS = /^(clientId|apiKey|nvidiaApiKey|accessToken|refreshToken|clientSecret|password|secret|token)$/i;
+const CREDENTIAL_KEYS = /^(clientId|apiKey|nvidiaApiKey|accessToken|refreshToken|clientSecret|password|secret|token|pin|pinHash|pinSalt|recoveryCode|recoveryHash|recoverySalt|localLock)$/i;
 export function findCredentialLeaks(value, secretValues, path) {
   const leaks = [];
   const secrets = (secretValues || []).filter(s => typeof s === "string" && s.length >= 12);

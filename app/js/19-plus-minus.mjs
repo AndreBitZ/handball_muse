@@ -2,7 +2,7 @@
 // Plus/Minus colectivo (sete exacto) e individual. O historico de sete
 // em campo nasce em lineupStints; jogos antigos sem esse historico ficam
 // assinalados como sem cobertura, nunca reconstruidos por adivinhacao.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.46.0";
+import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.47.0";
 
 const TEAMS=["MinhaEquipa","Adversário"];
 const SHOTS=["Golo","Defesa","Fora / Poste"];

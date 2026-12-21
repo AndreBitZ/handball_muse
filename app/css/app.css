@@ -1872,3 +1872,31 @@ table{font-size:14px}
   .teamMapScope{grid-template-columns:minmax(0,1fr)}
   .teamMapScope>button,.teamMapScope select{min-height:52px}
 }
+
+/* Etapa 1.1: login local. Overlay acima de tudo; app carrega atras. */
+body.hm-locked{overflow:hidden}
+.localLockOverlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;
+  padding:18px;background:linear-gradient(145deg,#0f172a,#1d4ed8 58%,#7f1d1d)}
+.localLockOverlay[hidden]{display:none!important}
+.localLockCard{width:min(520px,100%);max-height:calc(100dvh - 36px);overflow:auto;
+  background:var(--card);color:var(--text);border:1px solid var(--border);
+  border-radius:24px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.38)}
+.localLockEyebrow{margin:0 0 6px;color:var(--lus);font-weight:950;text-transform:uppercase;
+  letter-spacing:.08em;font-size:12px}
+.localLockCard h1{margin:0 0 8px;font-size:clamp(28px,6vw,40px);line-height:1.05}
+.localLockIntro{margin:0 0 14px;color:var(--muted);font-weight:700;line-height:1.45}
+.localLockMessage{min-height:22px;margin:0 0 10px;font-weight:850;line-height:1.4}
+.localLockMessage.error{color:var(--adv)}
+.localLockCard label{display:grid;gap:6px;margin:12px 0;font-weight:900}
+.localLockCard input[type="password"],.localLockCard select{min-height:54px;font-size:18px;
+  padding:12px 14px;border-radius:14px}
+.localLockMainBtn{width:100%;min-height:58px;margin-top:14px;font-size:18px;font-weight:950}
+.localLockLinkBtn{width:100%;min-height:48px;margin-top:8px;border:0;background:transparent;
+  color:var(--lus);font-weight:900}
+.localLockCode{margin:16px 0;padding:16px;border:2px dashed var(--lus);border-radius:16px;
+  text-align:center;font-size:clamp(22px,6vw,32px);font-weight:950;letter-spacing:.08em;
+  overflow-wrap:anywhere;user-select:all}
+.localLockSaved{display:flex!important;grid-template-columns:auto 1fr;align-items:center}
+.localLockSaved input{width:24px;height:24px}
+@media(max-width:560px){.localLockOverlay{padding:10px}.localLockCard{padding:18px;border-radius:20px}}
+@media print{.localLockOverlay{display:none!important}}

@@ -28,6 +28,7 @@ function inlineModules() {
     "const HandballPlusMinus=(()=>{\n"+strip(read("19-plus-minus.mjs"))+"\nreturn HandballPlusMinus;})();",
     "const HandballDeviceSafety=(()=>{\n"+strip(read("20-seguranca-aparelhos.mjs"))+"\nreturn HandballDeviceSafety;})();",
     "const HandballLocalStorage=(()=>{\n"+strip(read("02b-armazenamento-local.mjs"))+"\nreturn HandballLocalStorage;})();",
+    "const HandballLocalLock=(()=>{\n"+strip(read("21-bloqueio-local.mjs"))+"\nreturn HandballLocalLock;})();",
     wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),
     wrap("04-jogos-equipas-perfis.mjs"), wrap("05-relatorios-fap.mjs"),
     wrap("06-live-render.mjs"), wrap("06b-live-leitura.mjs"),

@@ -1,30 +1,31 @@
 // handball_muse entrada ES (fase 2 completa): todos os modulos sao ES modules
 // com interfaces explicitas via contexto.mjs. Relatorios/FAP e treino sao
 // lazy: so carregam quando abertos (aba, perfil, pagina de jogo, relatorio).
-import { ctx, ensureLazy, normalizeEscalao } from "./contexto.mjs?v=v8.46.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.46.0";
-import { APP_VERSION } from "./01-utils-xg.mjs?v=v8.46.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.46.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.46.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.46.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.46.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.46.0";
-import { HandballZerozero } from "./18-posicoes-zerozero.mjs?v=v8.46.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.46.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.46.0";
-import "./02-store-migracao.mjs?v=v8.46.0";
-import "./03-live-core.mjs?v=v8.46.0";
-import "./04-jogos-equipas-perfis.mjs?v=v8.46.0";
-import "./06-live-render.mjs?v=v8.46.0";
-import "./06b-live-leitura.mjs?v=v8.46.0";
-import "./07-export-drive-config.mjs?v=v8.46.0";
-import "./08-tabs-consulta.mjs?v=v8.46.0";
-import "./08b-consulta-abas.mjs?v=v8.46.0";
-import "./09-drive.mjs?v=v8.46.0";
-import "./09b-drive-merge-sync.mjs?v=v8.46.0";
-import "./11b-etapa3-voz.mjs?v=v8.46.0";
-import "./17b-pacote-ui.mjs?v=v8.46.0";
-import "./10-main-boot.mjs?v=v8.46.0";
+import { ctx, ensureLazy, normalizeEscalao } from "./contexto.mjs?v=v8.47.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.47.0";
+import { APP_VERSION } from "./01-utils-xg.mjs?v=v8.47.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.47.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.47.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.47.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.47.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.47.0";
+import { HandballZerozero } from "./18-posicoes-zerozero.mjs?v=v8.47.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.47.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.47.0";
+import { HandballLocalLock } from "./21-bloqueio-local.mjs?v=v8.47.0";
+import "./02-store-migracao.mjs?v=v8.47.0";
+import "./03-live-core.mjs?v=v8.47.0";
+import "./04-jogos-equipas-perfis.mjs?v=v8.47.0";
+import "./06-live-render.mjs?v=v8.47.0";
+import "./06b-live-leitura.mjs?v=v8.47.0";
+import "./07-export-drive-config.mjs?v=v8.47.0";
+import "./08-tabs-consulta.mjs?v=v8.47.0";
+import "./08b-consulta-abas.mjs?v=v8.47.0";
+import "./09-drive.mjs?v=v8.47.0";
+import "./09b-drive-merge-sync.mjs?v=v8.47.0";
+import "./11b-etapa3-voz.mjs?v=v8.47.0";
+import "./17b-pacote-ui.mjs?v=v8.47.0";
+import "./10-main-boot.mjs?v=v8.47.0";
 
 export const EAGER_MODULES = Object.freeze([
   "contexto.mjs","00-contratos-dados.mjs","01-utils-xg.mjs","01b-campo-oficial.mjs","12-etapa4-posses.mjs",
@@ -32,7 +33,7 @@ export const EAGER_MODULES = Object.freeze([
   "06-live-render.mjs","06b-live-leitura.mjs","07-export-drive-config.mjs",
   "02b-armazenamento-local.mjs","08-tabs-consulta.mjs","08b-consulta-abas.mjs","09-drive.mjs",
   "09b-drive-merge-sync.mjs","11b-etapa3-voz.mjs","10-main-boot.mjs",
-  "13-fragmentos-drive.mjs","14-fase4-core.mjs","16-etapa8-decisao.mjs","17-pacote-prioritario.mjs","17b-pacote-ui.mjs","18-posicoes-zerozero.mjs","19-plus-minus.mjs","20-seguranca-aparelhos.mjs"
+  "13-fragmentos-drive.mjs","14-fase4-core.mjs","16-etapa8-decisao.mjs","17-pacote-prioritario.mjs","17b-pacote-ui.mjs","18-posicoes-zerozero.mjs","19-plus-minus.mjs","20-seguranca-aparelhos.mjs","21-bloqueio-local.mjs"
 ]);
 export const LAZY_MODULE_FILES = Object.freeze({
   relatorios: "05-relatorios-fap.mjs",
@@ -59,7 +60,9 @@ ctx.HandballZerozero = HandballZerozero;
 ctx.HandballIdentity = HandballZerozero;
 ctx.HandballPlusMinus = HandballPlusMinus;
 ctx.HandballDeviceSafety = HandballDeviceSafety;
+ctx.HandballLocalLock = HandballLocalLock;
 ctx.modules["20-seguranca-aparelhos.mjs"]=Object.freeze(["HandballDeviceSafety"]);
+ctx.modules["21-bloqueio-local.mjs"]=Object.freeze(["HandballLocalLock","initLocalLock","lockNow","renderLocalLockSettings","localLockState"]);
 ctx.plusMinusStats = HandballPlusMinus.plusMinusStats;
 ctx.plusMinusText = HandballPlusMinus.plusMinusText;
 ctx.modules["17-pacote-prioritario.mjs"]=Object.freeze(["HandballPriority"]);

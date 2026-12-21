@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.46.0 JS", d.body.textContent.includes("v8.46.0 (JS)"));
+  check("rodapé v8.47.0 JS", d.body.textContent.includes("v8.47.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.46.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.47.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1375,7 +1375,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.46.0")&&idx.includes("app.css?v=v8.46.0")&&
+      idx.includes("main.mjs?v=v8.47.0")&&idx.includes("app.css?v=v8.47.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1392,17 +1392,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.46.0')&&vig.includes('TARGET = "v8.46.0"')&&
+      idx.includes('js/atualizar.js?v=v8.47.0')&&vig.includes('TARGET = "v8.47.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.46.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.46.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.47.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.47.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.46.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.47.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1687,7 +1687,7 @@ setTimeout(async()=>{
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.46.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.47.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
@@ -1889,6 +1889,81 @@ setTimeout(async()=>{
     check("auto-scroll concluir 7m guiado volta planteis sem saltos",
       guidedLast().top===152&&guidedLast().behavior==="smooth"&&
       emptyTest.events.slice(-3).map(e=>e.resultado).join("|")==="7m|Exclusão 2'|Golo");
+
+    // Etapa 1.1 login local: setup obrigatorio, codigo recuperacao,
+    // bloquear, PIN errado/certo, sessao reload e jogo activo intocado.
+    const lockOverlay=d.getElementById("localLockOverlay");
+    check("login local setup aparece antes restante sem pedir Google",
+      !!lockOverlay && !lockOverlay.hidden &&
+      !d.getElementById("localLockView-setup").hidden &&
+      lockOverlay.textContent.includes("configuração Google") &&
+      lockOverlay.textContent.includes("não são pedidos em cada abertura"));
+    d.getElementById("localLockSetupPin").value="2468";
+    d.getElementById("localLockSetupPin2").value="2468";
+    d.getElementById("localLockSetupIdle").value="15";
+    d.getElementById("localLockSetupForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+    await new Promise(r=>setTimeout(r,80));
+    const lockCfg=JSON.parse(w.localStorage.getItem("muse_andebol_lock_v1")||"{}");
+    const recoveryShown=d.getElementById("localLockRecoveryCodeShown").textContent.trim();
+    check("login local cria hash salt codigo uma vez sem PIN claro",
+      !!lockCfg.pinHash && !!lockCfg.pinSalt && lockCfg.idleMinutes===15 &&
+      !JSON.stringify(lockCfg).includes('"2468"') &&
+      /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(recoveryShown) &&
+      !d.getElementById("localLockView-code").hidden);
+    d.getElementById("localLockCodeSaved").checked=true;
+    click(d.getElementById("localLockCodeContinueBtn"));
+    check("login local apos guardar codigo entra e sessao desbloqueada",
+      lockOverlay.hidden && w.__ctx.localLockState().unlocked===true &&
+      !!w.sessionStorage.getItem("hm-local-unlocked-v1"));
+    // Reload mesma sessao: re-init nao pede PIN; nova sessao pede.
+    w.__ctx.initLocalLock();
+    check("login local reload mesma sessao nao volta pedir PIN",lockOverlay.hidden);
+    const activeForLock=w.__ctx.store.activeGameId;
+    w.__ctx.store.activeGameId=null; // nova sessao sem jogo activo pede PIN
+    w.sessionStorage.removeItem("hm-local-unlocked-v1");
+    w.__ctx.initLocalLock();
+    check("login local nova sessao pede PIN",!lockOverlay.hidden &&
+      !d.getElementById("localLockView-unlock").hidden);
+    d.getElementById("localLockPin").value="1357";
+    d.getElementById("localLockUnlockForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+    await new Promise(r=>setTimeout(r,80));
+    check("login local PIN errado mantem bloqueado e limpa campo",
+      !lockOverlay.hidden && d.getElementById("localLockPin").value==="" &&
+      d.getElementById("localLockMessage").textContent.includes("PIN errado"));
+    d.getElementById("localLockPin").value="2468";
+    d.getElementById("localLockUnlockForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+    await new Promise(r=>setTimeout(r,80));
+    check("login local PIN certo desbloqueia rapido",lockOverlay.hidden &&
+      w.__ctx.localLockState().unlocked===true);
+    w.__ctx.store.activeGameId=activeForLock; // retoma jogo activo do teste
+    // Jogo activo: bloqueio manual/idle recusado, registo intocado.
+    const activeBefore=w.__ctx.store.activeGameId;
+    const lockAttempt=w.__ctx.lockNow("manual");
+    check("login local nunca bloqueia meio jogo activo",
+      lockAttempt===false && lockOverlay.hidden &&
+      w.__ctx.store.activeGameId===activeBefore);
+    // Settings: estado e campos PIN mascarados, sem repor valores.
+    check("login local settings estado idle e campos mascarados",
+      d.getElementById("localLockStatus").textContent.includes("Login local activo") &&
+      d.getElementById("localLockIdle").value==="15" &&
+      d.getElementById("localLockCurrentPin").type==="password" &&
+      d.getElementById("localLockNewPin").value==="");
+    // Recuperacao por codigo redefine PIN sem apagar jogos.
+    const gamesBeforeLock=w.__ctx.store.games.length;
+    w.__ctx.store.activeGameId=null; // simula fim do jogo para poder bloquear
+    check("login local bloqueia apos jogo terminado",w.__ctx.lockNow("manual")===true && !lockOverlay.hidden);
+    click(d.getElementById("localLockForgotBtn"));
+    d.getElementById("localLockRecoveryCode").value=recoveryShown;
+    d.getElementById("localLockRecoveryPin").value="8642";
+    d.getElementById("localLockRecoveryPin2").value="8642";
+    d.getElementById("localLockRecoveryForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+    await new Promise(r=>setTimeout(r,120));
+    check("login local recuperacao codigo redefine sem apagar jogos",
+      !d.getElementById("localLockView-code").hidden &&
+      w.__ctx.store.games.length===gamesBeforeLock);
+    d.getElementById("localLockCodeSaved").checked=true;
+    click(d.getElementById("localLockCodeContinueBtn"));
+    check("login local recuperacao entra com PIN novo",lockOverlay.hidden);
   }catch(e){ fail.push("excepção sync guard: "+(e.stack||e.message)); }
 console.log("OK:", ok.length); ok.forEach(x => console.log("  ✓", x));
 console.log("FALHAS:", fail.length); fail.forEach(x => console.log("  ✗", x));

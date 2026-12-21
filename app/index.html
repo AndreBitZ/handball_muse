@@ -7,12 +7,76 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.46.0">
-<link rel="icon" href="icon.svg?v=v8.46.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.47.0">
+<link rel="icon" href="icon.svg?v=v8.47.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.46.0">
+<link rel="stylesheet" href="css/app.css?v=v8.47.0">
 </head>
 <body>
+<div id="localLockOverlay" class="localLockOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
+  <section class="localLockCard">
+    <p class="localLockEyebrow">handball_muse · login local</p>
+    <h1 id="localLockTitle">Entrar</h1>
+    <p class="localLockIntro">Protecção deste aparelho. A configuração Google e o papel iPad/Mac ficam separados em Definições e não são pedidos em cada abertura. Os dados carregam atrás deste ecrã.</p>
+    <p id="localLockMessage" class="localLockMessage" role="alert" aria-live="polite"></p>
+    <form id="localLockSetupForm" class="localLockView">
+      <div id="localLockView-setup">
+        <label>PIN novo (4 a 8 dígitos)
+          <input id="localLockSetupPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
+        </label>
+        <label>Confirmar PIN
+          <input id="localLockSetupPin2" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
+        </label>
+        <label>Bloquear por inactividade
+          <select id="localLockSetupIdle">
+            <option value="0">Nunca</option><option value="5">5 minutos</option>
+            <option value="15">15 minutos</option><option value="30" selected>30 minutos</option>
+            <option value="60">60 minutos</option><option value="120">2 horas</option>
+          </select>
+        </label>
+        <p class="hint">Nunca bloqueia a meio de jogo activo. Depois de criares o PIN, configuras Google e papel em Mais → Definições → Google Drive.</p>
+        <button class="primary localLockMainBtn" type="submit">Criar PIN e entrar</button>
+      </div>
+    </form>
+    <form id="localLockUnlockForm" class="localLockView">
+      <div id="localLockView-unlock" hidden>
+        <label>PIN
+          <input id="localLockPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" maxlength="8" required>
+        </label>
+        <button class="primary localLockMainBtn" type="submit">Entrar</button>
+        <button id="localLockForgotBtn" class="localLockLinkBtn" type="button">Esqueci o PIN</button>
+      </div>
+    </form>
+    <form id="localLockRecoveryForm" class="localLockView">
+      <div id="localLockView-recovery" hidden>
+        <p class="hint">Recuperação sem apagar dados: usa o código de recuperação <b>ou</b> cola exactamente o Client ID e a API key Google já guardados neste aparelho. Só nesta recuperação; nunca na conversa nem em fotografia.</p>
+        <label>Código de recuperação
+          <input id="localLockRecoveryCode" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
+        </label>
+        <label>Client ID Google guardado (alternativa)
+          <input id="localLockRecoveryClientId" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+        </label>
+        <label>API key Google guardada (alternativa)
+          <input id="localLockRecoveryApiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
+        </label>
+        <label>PIN novo (4 a 8 dígitos)
+          <input id="localLockRecoveryPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
+        </label>
+        <label>Confirmar PIN novo
+          <input id="localLockRecoveryPin2" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
+        </label>
+        <button class="primary localLockMainBtn" type="submit">Redefinir PIN e entrar</button>
+        <button id="localLockBackBtn" class="localLockLinkBtn" type="button">Voltar ao PIN</button>
+      </div>
+    </form>
+    <div id="localLockView-code" hidden>
+      <p class="hint">Guarda este código fora da app. Serve para redefinir o PIN sem apagar jogos, base ou configuração Google.</p>
+      <p id="localLockRecoveryCodeShown" class="localLockCode"></p>
+      <label class="localLockSaved"><input id="localLockCodeSaved" type="checkbox"> Guardei o código de recuperação</label>
+      <button id="localLockCodeContinueBtn" class="primary localLockMainBtn" type="button">Continuar</button>
+    </div>
+  </section>
+</div>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" hidden></div>
 <header>
@@ -134,6 +198,29 @@
       <summary>Google Drive — base de dados handballmuse</summary>
       <p class="hint" id="driveStatus">A verificar ligação…</p>
       <div id="driveChecklist" class="hint"></div>
+      <h3 style="margin:14px 0 6px">Login local deste aparelho — PIN</h3>
+      <p class="hint" id="localLockStatus">A verificar login local…</p>
+      <p class="hint">O PIN protege a entrada neste aparelho e fica só aqui, com hash/salt: nunca sincroniza para a Drive e nunca é mostrado. A configuração Google abaixo é separada e não é pedida em cada abertura. Bloqueio por inactividade nunca interrompe jogo activo.</p>
+      <div class="row">
+        <input id="localLockCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" maxlength="8" placeholder="PIN actual" style="flex:1;font-size:16px;padding:10px">
+        <input id="localLockNewPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" placeholder="PIN novo (4 a 8 dígitos)" style="flex:1;font-size:16px;padding:10px">
+        <input id="localLockNewPin2" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" placeholder="Confirmar PIN novo" style="flex:1;font-size:16px;padding:10px">
+      </div>
+      <div class="row" style="margin-top:6px">
+        <select id="localLockIdle" aria-label="Bloquear por inactividade" style="flex:1;font-size:16px;padding:10px">
+          <option value="0">Inactividade: nunca</option><option value="5">Inactividade: 5 minutos</option>
+          <option value="15">Inactividade: 15 minutos</option><option value="30">Inactividade: 30 minutos</option>
+          <option value="60">Inactividade: 60 minutos</option><option value="120">Inactividade: 2 horas</option>
+        </select>
+        <button id="localLockSaveIdleBtn">Guardar inactividade</button>
+        <button id="localLockChangePinBtn" class="primary">Definir / alterar PIN</button>
+      </div>
+      <p class="row">
+        <button id="localLockNowBtn">Bloquear agora</button>
+        <button id="localLockRegenerateBtn">Novo código de recuperação</button>
+        <button id="localLockDisableBtn">Desactivar login local</button>
+      </p>
+      <p class="hint">Alterar PIN, gerar código novo ou desactivar pede o PIN actual. Esquecer o PIN não apaga dados: na entrada usa o código de recuperação ou a reconfiguração Google exacta.</p>
       <h3 style="margin:14px 0 6px">Segurança deste aparelho — iPad Ao vivo / Mac Pós-jogo</h3>
       <p class="hint">Papel deste aparelho (fica só aqui, nunca sincroniza): <b>iPad = Ao vivo</b> regista; <b>Mac = Pós-jogo</b> consulta, sincroniza e produz pós-jogo, sem criar nem retomar jogos ao vivo. Num aparelho novo, a primeira ligação é <b>só leitura</b>: inspecciona a base da Drive, confirma jogos/eventos/revisão e só depois sincroniza. Base vazia ou paralela fica bloqueada.</p>
       <div class="row">
@@ -294,9 +381,9 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.46.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.47.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.46.0"></script>
-<script type="module" src="js/main.mjs?v=v8.46.0"></script>
+<script src="js/atualizar.js?v=v8.47.0"></script>
+<script type="module" src="js/main.mjs?v=v8.47.0"></script>
 </body>
 </html>
