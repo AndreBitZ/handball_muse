@@ -8,8 +8,8 @@
 // desbloqueio vale para a sessao do separador e a inactividade nunca
 // bloqueia a meio de jogo activo. Recuperacao sem apagar dados: codigo de
 // recuperacao mostrado uma vez ou reconfiguracao Google exacta.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.63.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.63.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.64.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.64.0";
 
 export const LOCK_STORAGE_KEY = "muse_andebol_lock_v1";
 export const LOCK_SESSION_KEY = "hm-local-unlocked-v1";
@@ -149,12 +149,22 @@ function driveConfigLocal() {
 }
 function googleOnboarding() { return HandballDeviceSafety.googleOnboardingState(driveConfigLocal()); }
 function needsGoogleOnboarding() { return !googleOnboarding().complete; }
+export function isPreparedGame(g) {
+  // Jogo deliberadamente preparado: ambos planteis com pelo menos sete
+  // atletas identificadas. Casca vazia/incompleta nao dispensa login.
+  if (!g || g.finished || !g.rosters) return false;
+  const ready = roster => Array.isArray(roster) &&
+    roster.filter(p => Array.isArray(p)
+      ? String(p[1] || "").trim() && Number(p[0]) > 0
+      : p && String(p.nome || p.name || "").trim()).length >= 7;
+  return ready(g.rosters.MinhaEquipa) && ready(g.rosters["Adversário"]);
+}
 export function isRecordingGame(g) {
-  // Dispensa de PIN so para reload a meio de registo real. Casca vazia
-  // por terminar (0 eventos, relogio parado) nao abre a app sem login.
+  // Dispensa de PIN para reload a meio de registo real ou jogo preparado
+  // (plantéis prontos, 0 eventos, relogio a zero). Casca vazia nao abre.
   return !!(g && !g.finished &&
     ((Array.isArray(g.events) && g.events.length > 0) ||
-     g.clockStart || Number(g.clockElapsed) > 0));
+     g.clockStart || Number(g.clockElapsed) > 0 || isPreparedGame(g)));
 }
 function activeGameNow() {
   try {
@@ -570,7 +580,7 @@ export function localLockState() {
 
 export const HandballLocalLock = Object.freeze({
   LOCK_STORAGE_KEY, LOCK_SESSION_KEY, IDLE_OPTIONS,
-  normalizeIdleMinutes, validatePin, shouldLock, sessionFingerprint, isRecordingGame,
+  normalizeIdleMinutes, validatePin, shouldLock, sessionFingerprint, isPreparedGame, isRecordingGame,
   normalizeRecoveryCode, generateRecoveryCode, constantTimeEqual,
   hashSecret, verifySecret, createLockConfig,
   initLocalLock, lockNow, renderLocalLockSettings, localLockState,

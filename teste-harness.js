@@ -14,7 +14,7 @@ function inlineModules() {
   const wrap = f => "(()=>{\n" + strip(read(f)) + "\n})();";
   const parts = [
     strip(read("contexto.mjs")),
-    "ctx.lazyLoaded={relatorios:true,treino:true,leitura:true}; window.__ctx=ctx;",
+    "ctx.lazyLoaded={relatorios:true,treino:true,leitura:true,posjogo:true}; window.__ctx=ctx;",
     "const HandballContracts=(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\nreturn HandballContracts;})();",
     strip(read("01-utils-xg.mjs")),
     "const HandballCourt=(()=>{\n"+strip(read("01b-campo-oficial.mjs"))+"\nreturn HandballCourt;})();",
@@ -27,6 +27,7 @@ function inlineModules() {
     "const HandballLocalAnalysis=(()=>{\n"+strip(read("28-analise-local-mp4.mjs"))+"\nreturn HandballLocalAnalysis;})();",
     "const HandballNvidiaPoc=(()=>{\n"+strip(read("29-poc-nvidia.mjs"))+"\nreturn HandballNvidiaPoc;})();",
     "const HandballTrackingPoc=(()=>{\n"+strip(read("30-tracking-poc.mjs"))+"\nreturn HandballTrackingPoc;})();",
+    "Object.assign(ctx,{HandballAutomaticClips,HandballClipReview,HandballClipExport,HandballClipConsultation,HandballLocalAnalysis,HandballNvidiaPoc,HandballTrackingPoc});",
     "const HandballFragments=(()=>{\n"+strip(read("13-fragmentos-drive.mjs"))+"\nreturn HandballFragments;})();",
     "const HandballFase5=(()=>{\n"+strip(read("15-fase5-core.mjs"))+"\nreturn HandballFase5;})();",
     "const HandballFase4=(()=>{\n"+strip(read("14-fase4-core.mjs"))+"\nreturn HandballFase4;})(); const ZONE_LABELS=HandballFase4.ZONE_LABELS;",

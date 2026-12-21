@@ -129,3 +129,21 @@ sem gravar fragmentos.
   0 fragmentos sem manifesto/central), migração central-only,
   baseline de versão antiga, `updatedAt` envenenado, tombstone/meta e
   derivados bloqueados no Mac.
+
+## Prioridade 6 da auditoria (v8.64.0)
+
+- Apagar atleta limpa também o pós-jogo: nome, CIPA, número, identidade
+  manual de tracking, filtros de selecção, labels e nomes de ficheiros de
+  exportação saem dos cortes/metadados; o corte de equipa pode ficar sem
+  identidade. A limpeza corre depois da fusão Drive, para uma cópia remota
+  antiga não ressuscitar a atleta.
+- Apagar jogo remove a entrada pós-jogo inteira (link YouTube, offsets,
+  calibração, cortes, selecções, exportações e POCs) e mantém só o
+  tombstone. Escrita tardia da UI não recria jogo apagado.
+- Aparelho antigo não trunca schema futuro: versão declarada maior e
+  campos desconhecidos seguros sobrevivem a normalização/fusão, incluindo
+  categorias/estados futuros. Credenciais, tokens, caminhos locais, blob,
+  frames/áudio e base64 continuam recusados.
+- Módulos pós-jogo 24–30 são lazy: só carregam ao abrir a aba Vídeo e não
+  entram no prefetch de arranque do iPad. O service worker continua a
+  precachear as URLs versionadas para uso offline depois da actualização.

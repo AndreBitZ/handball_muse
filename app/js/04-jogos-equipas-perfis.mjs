@@ -1,11 +1,11 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.63.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.63.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.63.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.63.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.63.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.63.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.64.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.64.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.64.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.64.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.64.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.64.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -1036,7 +1036,9 @@ function abrirJogo(id,backCipa){
     <details class="detailBox"><summary>Como é calculado o rating</summary><p class="hint">${escHtml(RATING_FORMULA_PT)}</p></details>
     <details class="detailBox"><summary>Tabela completa das jogadoras</summary><div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Posição</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Minutos jogados</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Plus/Minus</th><th>xG Plus/Minus</th><th>Confiança</th></tr>${players}</table></div></details></section>
     <section data-game-section="eventos" hidden><h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}${sessionSectionHtml(g)}</section>
-    <section data-game-section="video" hidden>${videoSectionHtml(g)}${defensiveReviewHtml(g)}</section>
+    <section data-game-section="video" hidden>${ctx.lazyLoaded&&ctx.lazyLoaded.posjogo
+      ? videoSectionHtml(g)+defensiveReviewHtml(g)
+      : '<div class="detailBox"><h3>Vídeo pós-jogo</h3><p class="hint">Os módulos de cortes, revisão, exportação e análise só carregam ao abrir esta aba, para não pesar o arranque e o registo ao vivo no iPad.</p><p id="posjogoLazyStatus" class="hint">A carregar quando abrires Vídeo…</p></div>'}</section>
     <section data-game-section="fap" hidden>${reconciliationHtml(g)}${fapHistoricoHtml(g.teamName,g.escalao,g.season)}${fapHistoricoHtml(g.oppName,g.escalao,g.season)}</section>
   </div>`;
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
@@ -1046,8 +1048,11 @@ function abrirJogo(id,backCipa){
     const sec=document.querySelector('[data-game-section="eventos"]');
     callModule("openEventEditor",+btn.dataset.finishedEdit,{game:g,container:sec,
       onDone:()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();}});});
-  bindVideoSection(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="video"]');if(b)b.click();});
-  bindDefensiveReview(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="video"]');if(b)b.click();});
+  const rerenderVideo=()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="video"]');if(b)b.click();};
+  if(ctx.lazyLoaded&&ctx.lazyLoaded.posjogo){
+    bindVideoSection(g,rerenderVideo);
+    bindDefensiveReview(g,rerenderVideo);
+  }
   bindReconciliation(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="fap"]');if(b)b.click();});
   let finishedPmTab="coletivo";
   const renderFinishedPm=()=>{
@@ -1061,6 +1066,22 @@ function abrirJogo(id,backCipa){
   document.querySelectorAll("[data-game-tab]").forEach(btn=>btn.onclick=()=>{
     document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("primary",b===btn));
     document.querySelectorAll("[data-game-section]").forEach(sec=>sec.hidden=sec.dataset.gameSection!==btn.dataset.gameTab);
+    if(btn.dataset.gameTab!=="video"||(ctx.lazyLoaded&&ctx.lazyLoaded.posjogo))return;
+    const sec=document.querySelector('[data-game-section="video"]');
+    const status=document.getElementById("posjogoLazyStatus");
+    if(status)status.textContent="A carregar módulos pós-jogo…";
+    const pending=ensureLazy(["posjogo"]);
+    const done=()=>{
+      if(!sec||!document.body.contains(sec))return;
+      sec.innerHTML=videoSectionHtml(g)+defensiveReviewHtml(g);
+      bindVideoSection(g,rerenderVideo);
+      bindDefensiveReview(g,rerenderVideo);
+    };
+    if(pending)pending.then(done).catch(err=>{
+      if(status)status.innerHTML='Não foi possível carregar o pós-jogo (sem ligação ou cache incompleta). Nada foi apagado. <button type="button" id="posjogoLazyRetry">Tentar outra vez</button>';
+      const retry=document.getElementById("posjogoLazyRetry");
+      if(retry)retry.onclick=()=>btn.click();
+    }); else done();
   });
   document.querySelectorAll("[data-player-tab]").forEach(btn=>btn.onclick=()=>{
     document.querySelectorAll("[data-player-tab]").forEach(b=>b.classList.toggle("primary",b===btn));

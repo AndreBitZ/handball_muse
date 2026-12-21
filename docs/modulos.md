@@ -241,3 +241,10 @@ em retrato com grelha de duas colunas, KPI em quatro, cabeçalhos sem
 fora da impressão. Só apresentação: lógica, dados, sincronização e
 botões/ordem do Ao vivo intactos. Etapa 6 aguarda confirmação de André
 no aparelho.
+
+## Prioridade 6 da auditoria (v8.64.0)
+
+Bundle lazy `posjogo` reúne os módulos 24–30 e só é importado ao abrir a
+aba Vídeo de um jogo terminado. O módulo 22 permanece no núcleo porque
+store, sincronização e apagamentos precisam de normalizar/limpar os
+metadados pós-jogo sem carregar cortes, exportação, análise ou POCs.

@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.63.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.63.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.63.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.63.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.63.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.63.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.63.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.64.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.64.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.64.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.64.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.64.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.64.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.64.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -29,6 +29,7 @@ const renderSystems = (...args) => callModule("renderSystems", ...args);
 const renderTabs = (...args) => callModule("renderTabs", ...args);
 const renderTimers = (...args) => callModule("renderTimers", ...args);
 const save = (...args) => callModule("save", ...args);
+const deleteGameWithTombstone = (...args) => callModule("deleteGameWithTombstone", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const teamStats = (...args) => callModule("teamStats", ...args);
 const wizardValido = (...args) => callModule("wizardValido", ...args);
@@ -1620,10 +1621,9 @@ $("deleteGameBtn").onclick = () => {
   if(!ctx.store.games.some(g=>g.id===ctx.game.id))return mostrarMensagem("Sem jogo guardado para apagar. Cria um jogo ou sincroniza com a Drive.");
   if(!confirm(`Apagar definitivamente "${ctx.game.name}" e os ${ctx.game.events.length} eventos registados?`)) return;
   if(!confirm("Tens a certeza? Exporta o JSON antes se quiseres guardar uma cópia.")) return;
-  if(ctx.store.activeGameId===ctx.game.id)ctx.store.activeGameId=null;
-  ctx.store.deletedGames[ctx.game.id] = new Date().toISOString();
-  ctx.store.games = ctx.store.games.filter(g => g.id !== ctx.game.id);
-  ctx.game = ctx.store.games[0] || newGame("Sem jogo"); ctx.store.current = ctx.store.games[0]?ctx.game.id:null; ctx.pendingResult=null; save(); render(); };
+  // Prioridade 6: caminho unico apaga tambem link/cortes pos-jogo.
+  deleteGameWithTombstone(ctx.game.id);
+  render(); };
 $("saveRosters").onclick = () => {
   const shortName = full => { const w=semAcentos(full).split(/\s+/).filter(Boolean);
     return w.length>1 ? w[0]+" "+w[w.length-1] : (w[0]||""); };

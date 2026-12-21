@@ -1,10 +1,10 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.63.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.63.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.63.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.63.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.63.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.64.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.64.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.64.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.64.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -157,6 +157,11 @@ function freezeRecoveredClocks(store){
 function sanitizeDeletedGames(store){
   if(!store)return store;
   if(!store.deletedGames||typeof store.deletedGames!=="object")store.deletedGames={};
+  if(!store.deletedAtletas||typeof store.deletedAtletas!=="object")store.deletedAtletas={};
+  // Prioridade 6: tombstones antigos tambem limpam pos-jogo ao arrancar/
+  // restaurar; nomes inferem-se dos cortes antes de os remover.
+  store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
+    deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
   if(Array.isArray(store.games))store.games=store.games.filter(g=>{
     const deletedAt=store.deletedGames[g&&g.id];
     return g&&g.id&&(!deletedAt||String(g.updatedAt||"")>String(deletedAt));
@@ -209,7 +214,8 @@ if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
 if(!Array.isArray(ctx.store.dashboardTiles))ctx.store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
 if(ctx.store.posicoesZerozero===undefined)ctx.store.posicoesZerozero=null;
 // Etapa 2: metadados pos-jogo separados dos jogos/eventos.
-ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
+ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
+  deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});
 if(ctx.store.pendingDriveSync===undefined) ctx.store.pendingDriveSync = true;
 if(!ctx.store.deviceId) ctx.store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
 if(!ctx.store.atletas) ctx.store.atletas = {};
@@ -708,7 +714,8 @@ function deleteGameWithTombstone(id){
   ctx.store.deletedGames[id]=deletedAt; // tombstone: não volta no sync
   // O mesmo tombstone nos metadados pos-jogo: cortes/video do jogo apagado
   // nao ressuscitam de uma copia antiga do outro aparelho.
-  ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
+  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
+  deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});
   ctx.store.posjogo.deletedGames[id]=deletedAt;
   delete ctx.store.posjogo.games[id];
   ctx.store.games=ctx.store.games.filter(g=>g.id!==id);
@@ -731,8 +738,21 @@ async function deleteEmptyGame(id){
 // Etapa 6: apagamento de atleta com tombstone. Remove identidade/foto/
 // objectivos e limpa nome/CIPA de eventos, planteis e treinos, mas mantem
 // resultados e totais de equipa (historico agregado nao e apagado).
-function scrubAthleteIdentity(store,cipa){
+function scrubAthleteIdentity(store,cipa,knownNames,deletedAt){
   const key=String(cipa||""); if(!key)return 0; let touched=0;
+  // Capturar nomes ANTES de apagar: referencias so com nome no pos-jogo
+  // (label, filtro, ficheiro) tambem têm de sair.
+  const names=new Set(Array.isArray(knownNames)?knownNames:knownNames?[knownNames]:[]);
+  const atleta=store.atletas&&store.atletas[key];
+  if(atleta){if(atleta.nome)names.add(atleta.nome);if(atleta.nomeCompleto)names.add(atleta.nomeCompleto);
+    if(atleta.nomeCurto)names.add(atleta.nomeCurto);}
+  (store.games||[]).forEach(g=>{
+    (g.events||[]).forEach(e=>{if(String(e.cipa||"")===key&&e.jogadora)names.add(e.jogadora);});
+    Object.values(g.rosters||{}).forEach(roster=>(roster||[]).forEach(p=>{
+      if(String(p[2]||"")===key&&p[1])names.add(p[1]);}));
+  });
+  (store.treinos||[]).forEach(t=>(t.presencas||[]).forEach(pr=>{
+    if(String(pr.cipa||"")===key&&pr.nome)names.add(pr.nome);}));
   if(store.atletas&&store.atletas[key]){delete store.atletas[key];touched++;}
   (store.games||[]).forEach(g=>{
     (g.events||[]).forEach(e=>{if(String(e.cipa||"")===key){delete e.cipa;e.jogadora="";touched++;}});
@@ -757,14 +777,21 @@ function scrubAthleteIdentity(store,cipa){
   });
   (store.treinos||[]).forEach(t=>(t.presencas||[]).forEach(pr=>{
     if(String(pr.cipa||"")===key){delete pr.cipa;pr.nome="";touched++;}}));
+  if(store.posjogo){
+    const before=JSON.stringify(store.posjogo);
+    store.posjogo=HandballPostgameSync.scrubPostgameAthlete(
+      store.posjogo,key,[...names],deletedAt||(store.deletedAtletas||{})[key]);
+    if(JSON.stringify(store.posjogo)!==before)touched++;
+  }
   return touched;
 }
 function deleteAthleteWithTombstone(cipa){
   const key=String(cipa||""); if(!key)return false;
   if(!ctx.store.deletedAtletas)ctx.store.deletedAtletas={};
-  ctx.store.deletedAtletas[key]=new Date().toISOString();
+  const deletedAt=new Date().toISOString();
+  ctx.store.deletedAtletas[key]=deletedAt;
   const fotoApagar=ctx.store.atletas&&ctx.store.atletas[key]&&ctx.store.atletas[key].fotoUrl;
-  scrubAthleteIdentity(ctx.store,key);
+  scrubAthleteIdentity(ctx.store,key,null,deletedAt);
   if(fotoApagar)clearPhotoCacheUrls([fotoApagar]).catch(()=>{});
   ctx.store.pendingDriveSync=true; save(); return true;
 }

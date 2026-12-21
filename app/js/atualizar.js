@@ -5,7 +5,7 @@
 // so desregista o SW, apaga caches "muse-andebol-*" e navega com query
 // unica na mesma origem (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.63.0";
+  var TARGET = "v8.64.0";
   var GUARD = "hm-update-guard";
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
@@ -17,13 +17,23 @@
     for (var i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; }
     return false;
   }
+  function preparedGame(g) {
+    if (!g || g.finished || !g.rosters) return false;
+    var ready = function (roster) {
+      return Array.isArray(roster) && roster.filter(function (p) {
+        return Array.isArray(p)
+          ? String(p[1] || "").trim() && Number(p[0]) > 0
+          : p && String(p.nome || p.name || "").trim();
+      }).length >= 7;
+    };
+    return ready(g.rosters.MinhaEquipa) && ready(g.rosters["Adversário"]);
+  }
   function recordingGame(g) {
-    // So um registo realmente iniciado dispensa o PIN no reload. Uma
-    // casca vazia/por terminar (0 eventos, relogio parado) nao e prova
-    // de jogo activo e nunca pode abrir a app sem login.
+    // Registo iniciado ou jogo preparado (ambos planteis >=7, 0 eventos,
+    // relogio a zero) dispensa PIN/update. Casca vazia nunca abre sem login.
     return !!(g && !g.finished &&
       ((Array.isArray(g.events) && g.events.length > 0) ||
-       g.clockStart || Number(g.clockElapsed) > 0));
+       g.clockStart || Number(g.clockElapsed) > 0 || preparedGame(g)));
   }
   function activeGame() {
     try {

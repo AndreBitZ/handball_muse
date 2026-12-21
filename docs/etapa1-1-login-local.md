@@ -45,3 +45,11 @@ segurança real dos dados continua a ser a conta Google, a pasta Drive e o
 bloqueio do próprio iPad/Mac. Sem PIN e sem código de recuperação, a
 recuperação é a reconfiguração Google exacta; os dados não são apagados
 pelo bloqueio.
+
+## Prioridade 6 da auditoria (v8.64.0)
+
+Jogo deliberadamente preparado — ambos plantéis com pelo menos sete
+atletas identificadas, zero eventos e relógio a zero — conta como jogo
+activo para PIN, onboarding Google e vigilante de actualização. Casca
+vazia ou plantel incompleto continua a exigir login; jogo terminado
+também volta a exigir PIN.

@@ -7,7 +7,7 @@
 // e as zonas do campo fora do enquadramento declarado ficam NAO OBSERVADAS.
 // Identidade so entra depois, manualmente, por assignManualIdentity.
 // Sem DOM, sem rede e sem upload: frames nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.63.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
 
 export const TRACKING_POC_LIMITS = Object.freeze({
   maxDurationSeconds: 60,
@@ -46,6 +46,8 @@ export function allImageSectors() {
 // pede confirmacao por execucao e o MP4 fica local, sem upload.
 export function buildTrackingPlan(options = {}) {
   const settings = HandballPostgameSync.normalizeTrackingPocSettings(options);
+  settings.visibleCourtZones = settings.visibleCourtZones.filter(z =>
+    HandballPostgameSync.TRACKING_COURT_ZONES.some(zone => zone.key === z));
   const warnings = [];
   const durationLimit = num(options.videoDurationSeconds);
   let endSeconds = settings.startSeconds + settings.durationSeconds;
@@ -230,6 +232,8 @@ function normalizeDetection(raw) {
 // manual nao se afirma que houve troca real.
 export function trackDetections(rawFrames, options = {}) {
   const settings = HandballPostgameSync.normalizeTrackingPocSettings(options);
+  settings.visibleCourtZones = settings.visibleCourtZones.filter(z =>
+    HandballPostgameSync.TRACKING_COURT_ZONES.some(zone => zone.key === z));
   const interval = settings.sampleIntervalSeconds;
   const frames = (Array.isArray(rawFrames) ? rawFrames : [])
     .filter(isObj).map(frame => ({

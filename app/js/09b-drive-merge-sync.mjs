@@ -1,11 +1,11 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.63.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.63.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.63.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.63.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.63.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.63.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.64.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.64.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.64.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.64.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.64.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -289,12 +289,15 @@ function enforcePostgameScope(remote){
   if(remote.fap&&remote.fap.escaloes)ctx.store.fap=clone(remote.fap);
   else if(!(remote.fap&&remote.fap.ref&&ctx.store.fap&&ctx.store.fap.escaloes))
     ctx.store.fap=clone(remote.fap||null);
-  ctx.store.posjogo=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,ctx.store.games);
+  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(
+    HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,ctx.store.games),{
+      deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});
   ctx.store.games.forEach(g=>{
     const meta=ctx.store.posjogo.games[g.id];
     if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
       g.videoOffsetSeconds=meta.videoOffsets[1]||0;
       if(meta.localMp4)g.videoLocal={...meta.localMp4}; else delete g.videoLocal; }
+    else { g.videoUrl=""; g.videoOffsets={1:0,2:0}; g.videoOffsetSeconds=0; delete g.videoLocal; }
   });
   ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||ctx.game;
 }
@@ -475,6 +478,18 @@ function mergeDriveDatabase(remote){
   ctx.store.treinos=treinos;
   ctx.store.deletedTreinos=deletedTreinos;
   ctx.store.deletedAtletas=deletedAtletas;
+  const deletedAthleteNames={};
+  Object.keys(deletedAtletas).forEach(cipa=>{
+    const names=new Set();
+    [ctx.store.atletas,remote.atletas,atletas].forEach(src=>{
+      const a=src&&src[cipa]; if(a){[a.nome,a.nomeCompleto,a.nomeCurto].filter(Boolean).forEach(n=>names.add(n));}});
+    [...games,...(remote.games||[])].forEach(g=>{
+      (g.events||[]).forEach(e=>{if(String(e.cipa||"")===cipa&&e.jogadora)names.add(e.jogadora);});
+      Object.values(g.rosters||{}).forEach(r=>(r||[]).forEach(pl=>{
+        if(String(pl[2]||"")===cipa&&pl[1])names.add(pl[1]);}));
+    });
+    deletedAthleteNames[cipa]=[...names];
+  });
   // Tombstone limpa identidade tambem em jogos/treinos vindos de outro aparelho.
   Object.keys(deletedAtletas).forEach(k=>{try{ctx.scrubAthleteIdentity&&ctx.scrubAthleteIdentity(ctx.store,k);}catch(e){}});
   games.forEach(g=>Object.keys(deletedAtletas).forEach(k=>{
@@ -484,13 +499,18 @@ function mergeDriveDatabase(remote){
   // Etapa 2: metadados pos-jogo fundem por ID de corte com tombstones,
   // separados dos eventos. Legado videoUrl/offsets dentro do jogo semeia
   // os metadados uma vez; depois os metadados mandam na leitura do video.
-  ctx.store.posjogo=HandballPostgameSync.seedPostgameFromGames(
-    HandballPostgameSync.mergePostgameMetadata(ctx.store.posjogo,remote.posjogo),games);
+  // Prioridade 6: limpeza DEPOIS da fusao; copia remota antiga nao
+  // ressuscita nome/CIPA/link/cortes de atleta ou jogo apagado.
+  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(
+    HandballPostgameSync.seedPostgameFromGames(
+      HandballPostgameSync.mergePostgameMetadata(ctx.store.posjogo,remote.posjogo),games),
+    {deletedGames:deleted,deletedAtletas,athleteNames:deletedAthleteNames});
   games.forEach(g=>{
     const meta=ctx.store.posjogo.games[g.id];
     if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
       g.videoOffsetSeconds=meta.videoOffsets[1]||0;
       if(meta.localMp4)g.videoLocal={...meta.localMp4}; else delete g.videoLocal; }
+    else { g.videoUrl=""; g.videoOffsets={1:0,2:0}; g.videoOffsetSeconds=0; delete g.videoLocal; }
   });
   ctx.store.games = games;
   ctx.store.deletedGames = deleted;
@@ -609,7 +629,9 @@ async function driveDatabasePayload(revision){
   if(fapCompleto&&fapCompleto.escaloes&&!fapChecksum)
     throw new Error("Integridade: sem SHA-256 para verificar o FAP; espelho central nao gravado.");
   const equipas=teamCatalog();
-  const posjogo=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,view.games);
+  const posjogo=HandballPostgameSync.applyPostgameDeletions(
+    HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,view.games),{
+      deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
   const posjogoChecksum=await HandballFragments.contentChecksum(posjogo).catch(()=>null);
   const payloadGames=view.games.map(g=>{const c=Object.assign({},g);delete c.videoLocal;delete c.videoUrl;delete c.videoOffsets;delete c.videoOffsetSeconds;return c;});
   // Checksum da base no formato legacy (aparelhos com versao anterior
@@ -1140,8 +1162,12 @@ async function restrictPostgamePlan(plan,previousManifest,remote,repairKeys){
 function postgameUnchangedVsRemote(remote){
   if(!remote)return false;
   const canon=v=>HandballFragments.canonicalJson(v??null);
-  const localPos=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,ctx.store.games);
-  const remotePos=HandballPostgameSync.seedPostgameFromGames(remote.posjogo,remote.games);
+  const localPos=HandballPostgameSync.applyPostgameDeletions(
+    HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,ctx.store.games),{
+      deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
+  const remotePos=HandballPostgameSync.applyPostgameDeletions(
+    HandballPostgameSync.seedPostgameFromGames(remote.posjogo,remote.games),{
+      deletedGames:remote.deletedGames||{},deletedAtletas:remote.deletedAtletas||{}});
   if(canon(localPos)!==canon(remotePos))return false;
   const prefsOf=src=>({fastModeDefault:!!src.fastModeDefault,
     focusModeEnabled:!!src.focusModeEnabled,goalZoneEnabled:!!src.goalZoneEnabled,
@@ -1520,13 +1546,13 @@ async function syncDriveDatabase(manual,opts){
     // manifesto nem central. Revisao fica; segunda sync e leitura+fusao so.
     const checksumRecovery=!!(remote&&remote._checksumRecovery);
     const metaRev=f=>f&&f.appProperties?Number(f.appProperties.hmRevision):NaN;
+    // Espelho central diario pode ficar atras do manifesto: isso nao e
+    // metadado stale. Stale e o manifesto com appProperties atras do
+    // conteudo lido (escritor externo sem actualizar hmRevision).
     const staleRemoteMetadata=
-      (previousManifest&&Number(previousManifest.revision)===expectedRevision&&
-        Number.isFinite(metaRev(prefetched[HandballFragments.MANIFEST_NAME]))&&
-        metaRev(prefetched[HandballFragments.MANIFEST_NAME])<expectedRevision)||
-      (remote&&Number(remote.revision)===expectedRevision&&
-        Number.isFinite(metaRev(existing))&&metaRev(existing)<expectedRevision&&
-        previousManifest&&Number(previousManifest.revision)===expectedRevision);
+      previousManifest&&Number(previousManifest.revision)===expectedRevision&&
+      Number.isFinite(metaRev(prefetched[HandballFragments.MANIFEST_NAME]))&&
+      metaRev(prefetched[HandballFragments.MANIFEST_NAME])<expectedRevision;
     const repairWritableKeys=deviceRole()==="postgame"
       ? repairKeys.filter(k=>k==="posjogo"||k==="meta") : repairKeys;
     const noDelta=!!(!checksumRecovery&&!staleRemoteMetadata&&

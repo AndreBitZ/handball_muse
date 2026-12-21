@@ -37,3 +37,10 @@ activar extras opcionais.
 - xG: refit apenas Janeiro/Março, com aprovação antes de aplicar.
 - Refactor grande de módulos/CSS histórico: depois do fim de semana,
   cirúrgico e com testes de comportamento idêntico.
+
+## Prioridade 6 da auditoria (v8.64.0)
+
+Limpeza pós-jogo ao apagar atleta/jogo, preservação de schema futuro em
+aparelho antigo, módulos pós-jogo lazy fora do arranque/prefetch do iPad
+e login sem bloqueio para jogo preparado com ambos plantéis prontos.
+Prova em código/testes; confirmação no iPad/Mac continua pendente.

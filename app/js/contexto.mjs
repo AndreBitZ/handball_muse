@@ -116,12 +116,28 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.63.0";
+export const ASSET_VERSION = "v8.64.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],
-  treino: ["./11-etapa3-treino.mjs"]
+  treino: ["./11-etapa3-treino.mjs"],
+  // Prioridade 6: pos-jogo (24-30) fora do arranque/Ao vivo no iPad.
+  // So carrega ao abrir a aba Video de um jogo terminado; 22 fica no
+  // nucleo porque store/sync/apagamentos precisam dos metadados.
+  posjogo: ["./24-cortes-automaticos.mjs", "./25-revisao-cortes.mjs",
+    "./26-exportacao-cortes.mjs", "./27-consulta-cortes.mjs",
+    "./28-analise-local-mp4.mjs", "./29-poc-nvidia.mjs",
+    "./30-tracking-poc.mjs"]
 };
+const POSJOGO_APIS = [
+  ["24-cortes-automaticos.mjs", "HandballAutomaticClips"],
+  ["25-revisao-cortes.mjs", "HandballClipReview"],
+  ["26-exportacao-cortes.mjs", "HandballClipExport"],
+  ["27-consulta-cortes.mjs", "HandballClipConsultation"],
+  ["28-analise-local-mp4.mjs", "HandballLocalAnalysis"],
+  ["29-poc-nvidia.mjs", "HandballNvidiaPoc"],
+  ["30-tracking-poc.mjs", "HandballTrackingPoc"]
+];
 // Retry automatico: 1a tentativa URL canonica versionada (cache SW exacto);
 // se falhar online (cache incompleta/mista apos actualizacao), 2a tentativa
 // com &retry= unico fura o cache-first do SW e vai a rede (Pages). Offline
@@ -134,7 +150,20 @@ async function loadLazyFile(file) {
   }
 }
 const LAZY_LOADERS = Object.fromEntries(Object.entries(LAZY_FILES).map(([name, files]) =>
-  [name, async () => { for (const f of files) await loadLazyFile(f); }]));
+  [name, async () => {
+    if (name === "posjogo") {
+      const mods = [];
+      for (const f of files) mods.push(await loadLazyFile(f));
+      mods.forEach((mod, i) => {
+        const [file, api] = POSJOGO_APIS[i];
+        if (!mod || !mod[api]) throw new Error("Modulo pos-jogo sem API: " + file);
+        ctx[api] = mod[api];
+        ctx.modules[file] = Object.freeze([api]);
+      });
+      return;
+    }
+    for (const f of files) await loadLazyFile(f);
+  }]));
 export const LAZY_MODULES = Object.freeze(Object.keys(LAZY_LOADERS));
 // Devolve null se ja carregado (render sincrono preservado), senao Promise.
 // Falha (offline/cache incompleta) nunca marca carregado: a promessa em
@@ -173,7 +202,11 @@ export function ensureLazy(names) {
 export function prefetchLazy() {
   if (typeof navigator !== "undefined" && navigator.onLine === false) return;
   if (ctx.game && !ctx.game.finished) return;
-  const run = () => { const p = ensureLazy(LAZY_MODULES); if (p) p.catch(() => {}); };
+  // Pos-jogo nunca entra no prefetch: nao pesar arranque/registo no iPad.
+  const run = () => {
+    const p = ensureLazy(LAZY_MODULES.filter(n => n !== "posjogo"));
+    if (p) p.catch(() => {});
+  };
   if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 5000 });
   else setTimeout(run, 1500);
 }

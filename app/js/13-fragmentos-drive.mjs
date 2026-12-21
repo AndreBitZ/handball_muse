@@ -20,7 +20,7 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.63.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
 export const FRAGMENT_SCHEMA = "handball_muse_fragmento";
 export const MANIFEST_SCHEMA = "handball_muse_manifesto";
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -242,7 +242,15 @@ export async function buildFragments(store, revision, opts) {
     // Etapa 2: metadados pos-jogo em fragmento proprio. O Mac devolve so
     // isto (+meta de preferencias); eventos/jogos nao mudam quando ele grava.
     { kind: "posjogo", key: "posjogo", data: { posjogo:
-        HandballPostgameSync.seedPostgameFromGames(store.posjogo, store.games) } },
+        // Prioridade 6: payload nunca volta a gravar atleta/jogo apagado.
+        HandballPostgameSync.applyPostgameDeletions(
+          HandballPostgameSync.seedPostgameFromGames(store.posjogo, store.games), {
+            deletedGames: store.deletedGames || {},
+            deletedAtletas: store.deletedAtletas || {},
+            athleteNames: Object.fromEntries(Object.keys(store.deletedAtletas || {})
+              .map(cipa => [cipa, [(store.atletas || {})[cipa]?.nome,
+                (store.atletas || {})[cipa]?.nomeCompleto].filter(Boolean)]))
+          }) } },
     { kind: "meta", key: "meta", data: {
         // current e navegacao deste aparelho: fora do meta sincronizado,
         // para consultar no Mac nao mudar fragmento nem roubar o jogo
@@ -438,13 +446,25 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     }
   }
   const meta = byKind.meta || {}, prefs = meta.prefs || {};
-  const posjogo = HandballPostgameSync.normalizePostgameMetadata(
-    (byKind.posjogo || {}).posjogo || null);
   const atletas = clone((byKind.atletas || {}).atletas || {});
   const treinos = clone((byKind.treinos || {}).treinos || []);
   const deletedGames = clone(meta.deletedGames || {});
   const deletedTreinos = clone(meta.deletedTreinos || {});
   const deletedAtletas = clone(meta.deletedAtletas || {});
+  const athleteNames = Object.fromEntries(Object.keys(deletedAtletas).map(cipa => {
+    const names = new Set([atletas[cipa]?.nome, atletas[cipa]?.nomeCompleto,
+      atletas[cipa]?.nomeCurto].filter(Boolean));
+    games.forEach(g => {
+      (g.events || []).forEach(e => {
+        if (String(e.cipa || "") === cipa && e.jogadora) names.add(e.jogadora); });
+      Object.values(g.rosters || {}).forEach(r => (r || []).forEach(pl => {
+        if (String(pl[2] || "") === cipa && pl[1]) names.add(pl[1]); }));
+    });
+    return [cipa, [...names]];
+  }));
+  const posjogo = HandballPostgameSync.applyPostgameDeletions(
+    (byKind.posjogo || {}).posjogo || null,
+    { deletedGames, deletedAtletas, athleteNames });
   Object.keys(deletedAtletas).forEach(k=>delete atletas[k]);
   // Checksum no mesmo formato da base central, para verifyDatabaseChecksum
   // validar o objecto montado exactamente como valida a central.

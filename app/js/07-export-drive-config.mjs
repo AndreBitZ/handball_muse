@@ -1,17 +1,27 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.63.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.63.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.63.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.63.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.63.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.63.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.63.0";
-import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.63.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.63.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.63.0";
-import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.63.0";
-import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.63.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.64.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.64.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.64.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.64.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
+// Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
+// de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
+const lazyPostgameApi = name => new Proxy({}, {
+  get(_target, prop) {
+    const api = ctx[name];
+    if (!api) throw new Error("Modulo pos-jogo nao carregado: " + name);
+    const value = api[prop];
+    return typeof value === "function" ? value.bind(api) : value;
+  }
+});
+const HandballAutomaticClips = lazyPostgameApi("HandballAutomaticClips");
+const HandballClipReview = lazyPostgameApi("HandballClipReview");
+const HandballClipExport = lazyPostgameApi("HandballClipExport");
+const HandballClipConsultation = lazyPostgameApi("HandballClipConsultation");
+const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
+const HandballNvidiaPoc = lazyPostgameApi("HandballNvidiaPoc");
+const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -148,7 +158,8 @@ function saveDriveConfig(){
 const localVideoFiles = new Map(); // gameId -> {url, name, file} (so em memoria)
 function hasLocalVideo(g){ return !!(g && localVideoFiles.has(g.id)); }
 function postgameMeta(g){
-  ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
+  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
+    deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
   const meta=ctx.store.posjogo.games[g&&g.id];
   if(meta)return meta;
   const seeded=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,[g]);
@@ -2797,7 +2808,11 @@ function generateAutomaticClipsForGame(g){
 // Mac nao toca em jogos/eventos; e a unica escrita devolvida a Drive.
 function writePostgameVideo(g,patch){
   const now=new Date().toISOString();
-  ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
+  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
+    deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
+  // Jogo apagado nao ressuscita por escrita tardia da UI.
+  if(g&&ctx.store.deletedGames&&ctx.store.deletedGames[g.id]&&
+     !(ctx.store.games||[]).some(x=>x.id===g.id))return postgameMeta(g);
   const prev=postgameMeta(g);
   // Prioridade 3: carimba versoes so nos campos de configuracao que
   // mudaram (link/offsets/margens/MP4/calibracao com tombstones), para a
@@ -2807,11 +2822,15 @@ function writePostgameVideo(g,patch){
      selections:prev.selections||[],deletedSelections:prev.deletedSelections||{},
      ...patch},now);
   ctx.store.posjogo.games[g.id]=next;
-  delete ctx.store.posjogo.deletedGames[g.id];
-  g.videoUrl=next.videoUrl; g.videoOffsetSeconds=next.videoOffsets[1]||0;
-  g.videoOffsets={...next.videoOffsets};
-  if(next.localMp4)g.videoLocal={...next.localMp4}; else delete g.videoLocal;
-  return next;
+  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
+    deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
+  const cleanNext=ctx.store.posjogo.games[g.id]||next;
+  if((ctx.store.games||[]).some(x=>x.id===g.id))
+    delete ctx.store.posjogo.deletedGames[g.id];
+  g.videoUrl=cleanNext.videoUrl; g.videoOffsetSeconds=cleanNext.videoOffsets[1]||0;
+  g.videoOffsets={...cleanNext.videoOffsets};
+  if(cleanNext.localMp4)g.videoLocal={...cleanNext.localMp4}; else delete g.videoLocal;
+  return cleanNext;
 }
 function readVideoMarginsFromForm(){
   const margins={};
