@@ -5,7 +5,7 @@
 // so desregista o SW, apaga caches "muse-andebol-*" e navega com query
 // unica na mesma origem (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.48.0";
+  var TARGET = "v8.49.0";
   var GUARD = "hm-update-guard";
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
@@ -17,19 +17,24 @@
     for (var i = 0; i < 3; i++) { if (x[i] !== y[i]) return x[i] > y[i]; }
     return false;
   }
+  function recordingGame(g) {
+    // So um registo realmente iniciado dispensa o PIN no reload. Uma
+    // casca vazia/por terminar (0 eventos, relogio parado) nao e prova
+    // de jogo activo e nunca pode abrir a app sem login.
+    return !!(g && !g.finished &&
+      ((Array.isArray(g.events) && g.events.length > 0) ||
+       g.clockStart || Number(g.clockElapsed) > 0));
+  }
   function activeGame() {
     try {
       var raw = localStorage.getItem("muse_andebol_v2");
       if (!raw) return false;
       var em = JSON.parse(raw);
-      if (em && em.activeGame) return !em.activeGame.finished;
+      if (em && em.activeGame) return recordingGame(em.activeGame);
       var activeId = em && ((em.settings && em.settings.activeGameId) || em.activeGameId);
-      if (!activeId) return false;
-      if (em && Array.isArray(em.games)) {
-        var g = em.games.find(function (x) { return x && x.id === activeId; });
-        return !!(g && !g.finished);
-      }
-      return true; // sem prova do estado, nao recarregar a meio de jogo
+      if (!activeId || !em || !Array.isArray(em.games)) return false;
+      var g = em.games.find(function (x) { return x && x.id === activeId; });
+      return recordingGame(g);
     } catch (e) { return false; }
   }
   function footerVersion() {
@@ -48,13 +53,30 @@
     try {
       var raw = localStorage.getItem("muse_andebol_lock_v1");
       var lock = raw ? JSON.parse(raw) : null;
-      if (lock && lock.enabled === false) return;
-      if (activeGame()) return;
+      var overlay0 = document.getElementById("localLockOverlay");
+      var open = function () {
+        if (overlay0) overlay0.hidden = true;
+        if (document.body) document.body.classList.remove("hm-locked");
+      };
+      if (lock && lock.enabled === false) { open(); return; }
+      if (activeGame()) { open(); return; }
       var session = null;
       try { session = sessionStorage.getItem("hm-local-unlocked-v1"); } catch (e) {}
-      if (lock && lock.pinHash && session === "hm-unlocked-v1:" + String(lock.pinHash).slice(0, 24)) return;
+      if (lock && lock.pinHash && session === "hm-unlocked-v1:" + String(lock.pinHash).slice(0, 24)) { open(); return; }
       var overlay = document.getElementById("localLockOverlay");
       if (overlay) overlay.hidden = false;
+      var setup = document.getElementById("localLockView-setup");
+      var unlock = document.getElementById("localLockView-unlock");
+      var title = document.getElementById("localLockTitle");
+      if (lock && lock.pinHash) {
+        if (setup) setup.hidden = true;
+        if (unlock) unlock.hidden = false;
+        if (title) title.textContent = "Entrar";
+      } else {
+        if (setup) setup.hidden = false;
+        if (unlock) unlock.hidden = true;
+        if (title) title.textContent = "Criar PIN deste aparelho";
+      }
       if (document.body) document.body.classList.add("hm-locked");
     } catch (e) {
       var fallback = document.getElementById("localLockOverlay");
@@ -72,8 +94,13 @@
       return;
     }
     try {
-      if (sessionStorage.getItem(GUARD) === target) return; // sem loops
-      sessionStorage.setItem(GUARD, target);
+      var guard = sessionStorage.getItem(GUARD) || "";
+      var guardAt = Number(guard.split(":")[1] || 0);
+      // Anti-loop com prazo: se a primeira navegacao ainda apanhar HTML
+      // antigo da cache, uma nova tentativa 15 s depois continua possivel
+      // na mesma sessao (era isto que prendia o telemovel na versao velha).
+      if (guard.split(":")[0] === target && Date.now() - guardAt < 15000) return;
+      sessionStorage.setItem(GUARD, target + ":" + Date.now());
     } catch (e) {}
     var go = function () {
       if (navigating) return;
@@ -136,6 +163,7 @@
   }
   setTimeout(checkMismatch, 2500);
   setTimeout(checkMismatch, 7000);
+  setTimeout(checkMismatch, 16000);
   setTimeout(probe, 4000);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") { checkMismatch(); probe(); }

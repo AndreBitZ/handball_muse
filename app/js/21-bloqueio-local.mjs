@@ -7,7 +7,7 @@
 // desbloqueio vale para a sessao do separador e a inactividade nunca
 // bloqueia a meio de jogo activo. Recuperacao sem apagar dados: codigo de
 // recuperacao mostrado uma vez ou reconfiguracao Google exacta.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.48.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.49.0";
 
 export const LOCK_STORAGE_KEY = "muse_andebol_lock_v1";
 export const LOCK_SESSION_KEY = "hm-local-unlocked-v1";
@@ -140,23 +140,26 @@ function saveConfig() {
 }
 function lockEnabled() { return !!(config && config.enabled !== false && config.pinHash); }
 function needsSetup() { return !config || configCorrupt || (config.enabled !== false && !config.pinHash); }
+export function isRecordingGame(g) {
+  // Dispensa de PIN so para reload a meio de registo real. Casca vazia
+  // por terminar (0 eventos, relogio parado) nao abre a app sem login.
+  return !!(g && !g.finished &&
+    ((Array.isArray(g.events) && g.events.length > 0) ||
+     g.clockStart || Number(g.clockElapsed) > 0));
+}
 function activeGameNow() {
   try {
     const games = (ctx.store && ctx.store.games) || [];
     if (ctx.store && ctx.store.activeGameId)
-      return games.some(g => g && g.id === ctx.store.activeGameId && !g.finished);
+      return games.some(g => g && g.id === ctx.store.activeGameId && isRecordingGame(g));
     // Antes do nucleo adoptado: emergencia local (mesma fonte do vigilante).
     const raw = localStorage.getItem("muse_andebol_v2");
     if (!raw) return false;
     const em = JSON.parse(raw);
-    if (em && em.activeGame) return !em.activeGame.finished;
+    if (em && em.activeGame) return isRecordingGame(em.activeGame);
     const id = em && ((em.settings && em.settings.activeGameId) || em.activeGameId);
-    if (!id) return false;
-    if (Array.isArray(em.games)) {
-      const g = em.games.find(x => x && x.id === id);
-      return !!(g && !g.finished);
-    }
-    return true;
+    if (!id || !Array.isArray(em.games)) return false;
+    return isRecordingGame(em.games.find(x => x && x.id === id));
   } catch (e) { return false; }
 }
 function sessionUnlocked() {
@@ -525,7 +528,7 @@ export function localLockState() {
 
 export const HandballLocalLock = Object.freeze({
   LOCK_STORAGE_KEY, LOCK_SESSION_KEY, IDLE_OPTIONS,
-  normalizeIdleMinutes, validatePin, shouldLock, sessionFingerprint,
+  normalizeIdleMinutes, validatePin, shouldLock, sessionFingerprint, isRecordingGame,
   normalizeRecoveryCode, generateRecoveryCode, constantTimeEqual,
   hashSecret, verifySecret, createLockConfig,
   initLocalLock, lockNow, renderLocalLockSettings, localLockState

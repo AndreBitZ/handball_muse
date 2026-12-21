@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.48.0 JS", d.body.textContent.includes("v8.48.0 (JS)"));
+  check("rodapé v8.49.0 JS", d.body.textContent.includes("v8.49.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.48.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.49.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1375,7 +1375,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.48.0")&&idx.includes("app.css?v=v8.48.0")&&
+      idx.includes("main.mjs?v=v8.49.0")&&idx.includes("app.css?v=v8.49.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1392,17 +1392,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.48.0')&&vig.includes('TARGET = "v8.48.0"')&&
+      idx.includes('js/atualizar.js?v=v8.49.0')&&vig.includes('TARGET = "v8.49.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.48.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.48.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.49.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.49.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.48.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.49.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1687,7 +1687,7 @@ setTimeout(async()=>{
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.48.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.49.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
@@ -1890,6 +1890,24 @@ setTimeout(async()=>{
       guidedLast().top===152&&guidedLast().behavior==="smooth"&&
       emptyTest.events.slice(-3).map(e=>e.resultado).join("|")==="7m|Exclusão 2'|Golo");
 
+    // Aparelho novo/telemovel com casca vazia activa e sem PIN: setup
+    // tem de aparecer antes do Hoje, nunca entrar directo.
+    const domLockFresh=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+      runScripts:"dangerously",pretendToBeVisual:true,
+      beforeParse(window){
+        window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+        window.URL.createObjectURL=()=>"blob:x";
+        window.HTMLElement.prototype.scrollIntoView=()=>{};
+        window.addEventListener("error",e=>errors.push(e.message));
+        window.localStorage.setItem("muse_andebol_v2",JSON.stringify({
+          games:[{id:"casca-activa-telemovel",name:"Equipa A x Equipa B",date:"2026-12-12",teamName:"Equipa A",oppName:"Equipa B",homeName:"Equipa A",season:"2026-27",escalao:"Sénior Feminino",competition:"Campeonato",jornada:"",rosters:{MinhaEquipa:[],"Adversário":[]},events:[],team:"MinhaEquipa",player:null,situacao:"Igualdade",gr:null,grAdv:null,clockStart:null,clockElapsed:0,part:1,finished:false}],current:"casca-activa-telemovel",
+          activeGameId:"casca-activa-telemovel",atletas:{},equipas:[],fap:null,
+          minhaEquipa:"",deletedGames:{}}));
+      }});
+    check("login aparelho novo casca activa sem PIN mostra setup antes Hoje",
+      !domLockFresh.window.document.getElementById("localLockOverlay").hidden &&
+      !domLockFresh.window.document.getElementById("localLockView-setup").hidden &&
+      domLockFresh.window.document.body.classList.contains("hm-locked"));
     // Etapa 1.1 login local: setup obrigatorio, codigo recuperacao,
     // bloquear, PIN errado/certo, sessao reload e jogo activo intocado.
     const lockOverlay=d.getElementById("localLockOverlay");

@@ -7,13 +7,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.48.0">
-<link rel="icon" href="icon.svg?v=v8.48.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.49.0">
+<link rel="icon" href="icon.svg?v=v8.49.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.48.0">
+<link rel="stylesheet" href="css/app.css?v=v8.49.0">
 </head>
-<body>
-<div id="localLockOverlay" class="localLockOverlay" hidden role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
+<body class="hm-locked">
+<div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
   <section class="localLockCard">
     <p class="localLockEyebrow">handball_muse · login local</p>
     <h1 id="localLockTitle">Entrar</h1>
@@ -77,6 +77,7 @@
     </div>
   </section>
 </div>
+<script src="js/atualizar.js?v=v8.49.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" hidden></div>
 <header>
@@ -381,9 +382,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.48.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.49.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.48.0"></script>
-<script type="module" src="js/main.mjs?v=v8.48.0"></script>
+<script type="module" src="js/main.mjs?v=v8.49.0"></script>
 </body>
 </html>
