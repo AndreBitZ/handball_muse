@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.68.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.68.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.68.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.68.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.69.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.69.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.69.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.69.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.69.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -28,6 +28,7 @@ const driveGamePath = (...args) => callModule("driveGamePath", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
+const renderDrive = (...args) => callModule("renderDrive", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function download(name, content, type){
@@ -53,7 +54,18 @@ function csvContent(g){ g=g||ctx.game;
     .map(csvField).join(",")).join("\n");
   return head+body;
 }
-const jsonContent = g => { g=g||ctx.game; return JSON.stringify(Object.assign({},g,{
+function sanitizeDerivedValue(value){
+  if(Array.isArray(value))return value.map(sanitizeDerivedValue);
+  if(!value||typeof value!=="object")return value;
+  const out={};
+  Object.entries(value).forEach(([key,v])=>{
+    const norm=key.toLowerCase().replace(/[^a-z0-9]/g,"");
+    if(["cipa","videolocal","derivedkey","derivedrevision","drivesavedat"].includes(norm))return;
+    out[key]=sanitizeDerivedValue(v);
+  });
+  return out;
+}
+const jsonContent = g => { g=g||ctx.game; return JSON.stringify(Object.assign({},sanitizeDerivedValue(g),{
   _meta:{fonteCanonica:"handballmuse/00 - Base de Dados/handball_muse_base_dados.json",
     derivadoEm:new Date().toISOString(), revisaoBase:ctx.driveConfig.lastRevision||null,
     caminhoDrive:"handballmuse/"+driveGamePath(g).join("/")}
@@ -109,12 +121,41 @@ function deviceDisplayName(){
     (deviceRole()==="postgame" ? "Mac Pós-jogo" : deviceRole()==="live" ? "iPad Ao vivo" : "Este aparelho");
 }
 function firstConnectionConfirmed(){
+  const fc=ctx.driveConfig.firstConnection||{};
   return !!(ctx.driveConfig.lastSync ||
-    (ctx.driveConfig.firstConnection && ctx.driveConfig.firstConnection.status==="confirmed"));
+    (fc.status==="confirmed"&&(!fc.folderId||fc.folderId===ctx.driveConfig.folderId)&&
+      (!fc.configGeneration||Number(fc.configGeneration)===Number(ctx.driveConfig.configGeneration||0))));
+}
+function invalidateDriveTrust(reason){
+  ctx.driveToken=null; ctx.driveTokenExpiry=0; ctx.driveTokenClientId=null;
+  ctx._driveTokenPromise=null;
+  ctx.driveConfig.configGeneration=Number(ctx.driveConfig.configGeneration||0)+1;
+  ctx.driveConfig.pendingInspection=null;
+  ctx.driveConfig.firstConnection={status:"read-only-pending",
+    invalidatedAt:new Date().toISOString(),reason:reason||"configuracao-mudou",
+    configGeneration:ctx.driveConfig.configGeneration};
+  ctx.driveConfig.knownBaseSummary=null;
+  ctx.driveConfig.lastKnownWriter=null;
+  ctx.driveConfig.lastRevision=null;
+  ctx.driveConfig.lastFragmentRevision=null;
+  ctx.driveConfig.lastSync=null;
+  ctx.driveConfig.folderIds={}; ctx.driveConfig.fileIds={};
+  ctx.driveConfig.databaseFileId=null;
+  ctx.driveConfig.pendingFragments=[];
+  ctx.driveConfig.fragmentBaseline=null;
+  ctx.driveConfig.derivedPaths={};
+  ctx.driveConfig.pendingDerivedCleanups=[];
+  saveDriveConfig(); renderDrive();
+  return ctx.driveConfig.configGeneration;
 }
 function credentialValues(){
-  return [ctx.driveConfig.clientId,ctx.driveConfig.apiKey,ctx.driveConfig.nvidiaApiKey]
-    .filter(v=>typeof v==="string"&&v.length>=12);
+  const values=[ctx.driveConfig.clientId,ctx.driveConfig.apiKey,
+    ctx.driveConfig.nvidiaApiKey,ctx.driveToken];
+  try{
+    const lock=JSON.parse(localStorage.getItem("muse_andebol_lock_v1")||"null");
+    if(lock)values.push(lock.pinHash,lock.pinSalt,lock.recoveryHash,lock.recoverySalt);
+  }catch(e){}
+  return values.filter(v=>typeof v==="string"&&v.length>=4);
 }
 function assertNoLocalCredentials(value,label){
   return HandballDeviceSafety.assertNoCredentials(value,credentialValues(),label);
@@ -156,7 +197,28 @@ function saveDriveConfig(){
 // margens, referencia MP4, cortes, revisao, seleccoes e sugestoes de
 // analise). Object URL, frames e audio vivem so em memoria neste Mac.
 const localVideoFiles = new Map(); // gameId -> {url, name, file} (so em memoria)
+const localVideoGenerations = new Map();
 function hasLocalVideo(g){ return !!(g && localVideoFiles.has(g.id)); }
+function postgameOperationRunning(g){
+  return !!((typeof clipExportState!=="undefined"&&clipExportState&&clipExportState.running)||
+    (typeof localAnalysisState!=="undefined"&&localAnalysisState&&localAnalysisState.running)||
+    (typeof nvidiaPocState!=="undefined"&&nvidiaPocState&&nvidiaPocState.running)||
+    (typeof trackingPocState!=="undefined"&&trackingPocState&&trackingPocState.running));
+}
+function assertLocalMp4Identity(g,videoDuration){
+  const entry=g&&localVideoFiles.get(g.id);
+  const ref=postgameMeta(g).localMp4;
+  if(!entry||!ref)return true;
+  const sizeDiff=ref.size&&entry.file&&entry.file.size
+    ?Math.abs(entry.file.size-ref.size)/ref.size:0;
+  const durationDiff=ref.durationSeconds&&Number.isFinite(videoDuration)
+    ?Math.abs(videoDuration-ref.durationSeconds):0;
+  if(sizeDiff>0.01||durationDiff>2)
+    throw new Error("O MP4 seleccionado não bate com a referência guardada ("+
+      (ref.name||"referência")+" vs "+entry.name+
+      "). Selecciona o MP4 deste jogo ou confirma a substituição da referência no passo 4.");
+  return true;
+}
 function postgameMeta(g){
   ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
     deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
@@ -687,19 +749,19 @@ async function seekExportVideo(video,seconds,signal){
 // Verificacao do ficheiro gravado: reler o blob, metadados, duracao
 // (MediaRecorder pode dar Infinity ate um seek ao fim), resolucao, seek
 // interno e frame desenhado. Sem isto, blob>0 nao prova nada.
-async function verifyExportedBlob(blob,expected){
+async function verifyExportedBlob(blob,expected,signal){
   const url=URL.createObjectURL(blob);
   const video=document.createElement("video");
   video.playsInline=true; video.preload="auto"; video.muted=true;
   let frameDrawn=false,frameUniform=null,seekOk=false;
   try{
     video.src=url;
-    await exportWaitEvent(video,"loadedmetadata",20000);
+    await exportWaitEvent(video,"loadedmetadata",20000,signal);
     let duration=video.duration;
     if(!Number.isFinite(duration)){
       video.currentTime=Number.MAX_SAFE_INTEGER;
       await Promise.race([
-        exportWaitEvent(video,"durationchange",8000),
+        exportWaitEvent(video,"durationchange",8000,signal),
         new Promise(r=>setTimeout(r,8000))]);
       duration=video.duration;
     }
@@ -707,11 +769,11 @@ async function verifyExportedBlob(blob,expected){
       ?Math.min(0.5,duration/2):0;
     try{
       video.currentTime=seekTarget;
-      await exportWaitEvent(video,"seeked",10000);
+      await exportWaitEvent(video,"seeked",10000,signal);
       seekOk=Math.abs(video.currentTime-seekTarget)<=1.5;
     }catch(e){seekOk=false;}
     if(video.readyState<2){
-      try{await exportWaitEvent(video,"loadeddata",8000);}catch(e){}
+      try{await exportWaitEvent(video,"loadeddata",8000,signal);}catch(e){if(e&&e.name==="AbortError")throw e;}
     }
     try{
       const canvas=document.createElement("canvas");
@@ -729,8 +791,7 @@ async function verifyExportedBlob(blob,expected){
       frameDrawn=count>0;
       frameUniform=variance<1;
     }catch(e){frameDrawn=false;}
-    const audioTrack=!!(video.audioTracks&&video.audioTracks.length)||
-      expected.audioTrack===true;
+    const audioTrack=!!(video.audioTracks&&video.audioTracks.length);
     return HandballClipExport.assessExportedClip({
       blobSize:blob.size,mimeType:blob.type,
       durationSeconds:Number.isFinite(duration)?duration:null,
@@ -855,6 +916,12 @@ async function recordClipSegments(g,segments,options){
       const capture=video.captureStream||video.mozCaptureStream;
       stream=capture.call(video);
       audioTrack=stream.getAudioTracks().length>0;
+      const frameTimer=setInterval(()=>{
+        if(Math.abs(video.currentTime-lastFrameTime)>0.01){
+          distinctFrameTimes++; lastFrameTime=video.currentTime; framesDrawn++;
+        }
+      },100);
+      audioNodes.push({disconnect:()=>clearInterval(frameTimer)});
       if(!stream.getVideoTracks().length)
         throw HandballClipExport.exportError("sem-faixa-video",
           "A captura do vídeo não deu faixa de imagem para gravar.");
@@ -915,7 +982,7 @@ async function recordClipSegments(g,segments,options){
         :HandballClipExport.exportError("recorder-erro",
           "MediaRecorder não fechou o ficheiro a tempo.")),aborted?1500:15000))]);
     if(aborted)throw new DOMException("Exportação cancelada.","AbortError");
-    if(route==="canvas-webaudio"&&distinctFrameTimes<2)
+    if(distinctFrameTimes<2)
       throw HandballClipExport.exportError("fonte-sem-imagem",
         "Os frames não avançaram durante a gravação (aba escondida ou MP4 parado). Mantém esta aba visível e tenta outra vez.");
     const blob=new Blob(chunks,{type:mime.split(";")[0]});
@@ -923,7 +990,7 @@ async function recordClipSegments(g,segments,options){
       "A gravação MP4 ficou vazia. Confirma que o MP4 local toca neste Safari e tenta outra vez.");
     const verification=await verifyExportedBlob(blob,{
       durationSeconds:totalSeconds,width:profile.width,route,
-      audioTrack,audioPeak});
+      audioTrack,audioPeak},options.signal);
     verification.framesDrawn=framesDrawn;
     verification.distinctFrameTimes=distinctFrameTimes;
     if(!verification.ok)
@@ -967,10 +1034,11 @@ async function exportClipsAction(g,mode,rerender){
   if(assessment.warnings.length&&
       !(await confirmarNaApp(assessment.warnings.join(" ")+" Continuar?")))return;
   const controller=new AbortController();
-  const previousResults=clipExportState&&clipExportState.gameId===g.id
-    ?clipExportState.results:[];
-  clipExportState={gameId:g.id,running:true,controller,results:previousResults};
+  if(clipExportState&&clipExportState.results)
+    clipExportState.results.forEach(r=>{try{URL.revokeObjectURL(r.url);}catch(e){}});
+  clipExportState={gameId:g.id,running:true,controller,results:[]};
   rerender();
+  try{
   const items=mode==="treino"
     ?[{durationSeconds:plan.totalDurationSeconds,fileName:plan.trainingFileName,
        clip:{id:"lista-treino"},segments:plan.items}]
@@ -1001,7 +1069,6 @@ async function exportClipsAction(g,mode,rerender){
   const prev=postgameMeta(g);
   writePostgameVideo(g,{exports:[...(prev.exports||[]),record]});
   save({touchGame:false});
-  clipExportState.running=false; clipExportState.controller=null;
   rerender();
   mostrarMensagem("Exportação "+record.status+": "+queue.summary.done+"/"+
     queue.summary.total+" ficheiro(s) pronto(s)"+
@@ -1011,6 +1078,12 @@ async function exportClipsAction(g,mode,rerender){
       queue.summary.stoppedReason+"), "+queue.summary.remaining+
       " corte(s) por tentar":"")+
     ". Descarrega os ficheiros acima e sincroniza para o iPad receber o registo e os timestamps.");
+  }catch(error){
+    mostrarMensagem("Exportação falhou: "+String(error&&error.message||error));
+  }finally{
+    if(clipExportState){clipExportState.running=false;clipExportState.controller=null;}
+    rerender();
+  }
 }
 function cancelClipExport(){
   if(clipExportState&&clipExportState.controller)clipExportState.controller.abort();
@@ -1229,6 +1302,7 @@ async function sampleLocalMp4Frames(g,plan,settings,hooks){
   try{
     if(video.readyState<1)await waitVideoEvent(video,"loadedmetadata",30000,hooks.signal);
     const duration=Number.isFinite(video.duration)?video.duration:null;
+    assertLocalMp4Identity(g,duration);
     const times=plan.sampleTimes.filter(t=>duration===null||t<=duration);
     for(let index=0;index<times.length;index++){
       if(hooks.signal&&hooks.signal.aborted)
@@ -1237,6 +1311,8 @@ async function sampleLocalMp4Frames(g,plan,settings,hooks){
       try{
         video.currentTime=Math.max(0,second);
         await waitVideoEvent(video,"seeked",8000,hooks.signal);
+        if(Math.abs(video.currentTime-second)>1.5||video.readyState<2)
+          throw new Error("seek nao verificado");
         context.drawImage(video,0,0,canvas.width,canvas.height);
         const image=context.getImageData(0,0,canvas.width,canvas.height).data;
         const gray=new Float32Array(canvas.width*canvas.height);
@@ -1248,7 +1324,8 @@ async function sampleLocalMp4Frames(g,plan,settings,hooks){
         brightness/=gray.length;
         let motion=null,cameraMotion=null,scoreboard=null;
         const contiguous=previous&&previousSecond!==null&&
-          second-previousSecond<=Math.max(2.5,settings.sampleIntervalSeconds*2.5);
+          second-previousSecond<=Math.max(2.5,
+            (plan.effectiveSampleIntervalSeconds||settings.sampleIntervalSeconds)*2.5);
         if(contiguous){
           let total=0;
           const zones=new Array(9).fill(0),zoneCounts=new Array(9).fill(0);
@@ -1334,6 +1411,7 @@ async function sampleLocalMp4Audio(g,plan,settings,hooks){
     gain=context.createGain(); gain.gain.value=0;
     source.connect(processor); processor.connect(gain); gain.connect(context.destination);
     if(video.readyState<1)await waitVideoEvent(video,"loadedmetadata",30000,hooks.signal);
+    assertLocalMp4Identity(g,Number.isFinite(video.duration)?video.duration:null);
     const samples=[];
     for(let index=0;index<windows.length;index++){
       const windowRange=windows[index];
@@ -1358,10 +1436,14 @@ async function sampleLocalMp4Audio(g,plan,settings,hooks){
       await waitVideoEvent(video,"seeked",8000,hooks.signal);
       await video.play();
       await new Promise((resolve,reject)=>{
+        const startedAt=Date.now();
+        const limitMs=(windowRange.endSecond-windowRange.startSecond+30)*1000;
         const timer=setInterval(()=>{
           if(hooks.signal&&hooks.signal.aborted){cleanup();reject(abortError());}
           else if(video.ended||video.currentTime>=windowRange.endSecond){
             cleanup();resolve();}
+          else if(Date.now()-startedAt>limitMs){
+            cleanup();reject(new Error("Áudio da janela parou de avançar (stall)."));}
         },100);
         const cleanup=()=>{clearInterval(timer);
           if(hooks.signal)hooks.signal.removeEventListener("abort",onAbort);};
@@ -1415,6 +1497,10 @@ async function analyzeLocalMp4ForGame(g,rerender){
     durationSeconds:metaBefore.localMp4&&metaBefore.localMp4.durationSeconds});
   if(!plan.clips.length){
     mostrarMensagem(plan.warnings.join(" ")||"Sem cortes neste âmbito para analisar.");return null;}
+  if(settings.useAudio&&plan.audioWindowSeconds>900&&
+      !(await confirmarNaApp("Áudio dos cortes soma "+Math.round(plan.audioWindowSeconds/60)+
+        " min em tempo real. Continuar?")))
+    return null;
   const previousAnalysis=HandballPostgameSync.normalizeLocalAnalysis(metaBefore.localAnalysis);
   writePostgameVideo(g,{localAnalysis:{...previousAnalysis,settings,
     updatedAt:new Date().toISOString()}});
@@ -1744,6 +1830,7 @@ async function extractNvidiaFrames(g,plan,hooks){
   try{
     if(video.readyState<1)await waitVideoEvent(video,"loadedmetadata",30000,hooks.signal);
     const duration=Number.isFinite(video.duration)?video.duration:null;
+    assertLocalMp4Identity(g,duration);
     const width=Math.min(HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth,
       video.videoWidth||HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth);
     const height=Math.max(2,Math.round(width*
@@ -1760,12 +1847,15 @@ async function extractNvidiaFrames(g,plan,hooks){
         try{
           video.currentTime=Math.max(0,second);
           await waitVideoEvent(video,"seeked",8000,hooks.signal);
+          if(Math.abs(video.currentTime-second)>1.5||video.readyState<2)
+            throw new Error("seek nao verificado");
           context.drawImage(video,0,0,canvas.width,canvas.height);
           const dataUrl=canvas.toDataURL("image/jpeg",
             HandballNvidiaPoc.NVIDIA_LIMITS.frameQuality);
           const bytes=Math.round((dataUrl.length-dataUrl.indexOf(",")-1)*3/4);
           if(bytes<=HandballNvidiaPoc.NVIDIA_LIMITS.maxFrameBytes)
             frames.push({second,dataUrl,bytes});
+          else frames.dropped=(frames.dropped||0)+1;
         }catch(error){
           if(error&&error.name==="AbortError")throw error;
         }
@@ -1773,7 +1863,7 @@ async function extractNvidiaFrames(g,plan,hooks){
         if(typeof hooks.onProgress==="function")
           hooks.onProgress(done/total,done,total);
       }
-      items.push({item,frames});
+      items.push({item,frames,droppedFrames:frames.dropped||0});
     }
     return items;
   }finally{
@@ -1818,16 +1908,20 @@ async function runNvidiaPocForGame(g,rerender){
       (Date.now()-extractionStartedMs)/100)/10;
     const framesTotal=items.reduce((n,i)=>n+i.frames.length,0);
     const bytesTotal=items.reduce((n,i)=>n+
-      i.frames.reduce((k,f)=>k+f.bytes,0),0);
+      i.frames.reduce((k,f)=>k+f.dataUrl.length,0),0);
+    const droppedFrames=items.reduce((n,i)=>n+(i.droppedFrames||0),0);
+    const thinClips=items.filter(i=>i.frames.length<2).length;
     if(!framesTotal)throw new Error("Não consegui extrair frames deste MP4; nada foi enviado.");
     const confirmed=await confirmarNaApp("Enviar agora "+framesTotal+
-      " frame(s) JPEG ("+Math.round(bytesTotal/1024)+" KB) de "+
+      " frame(s) JPEG (payload ~"+Math.round(bytesTotal/1024)+" KB) de "+
       items.length+" corte(s) para a Nvidia, modelo "+settings.model+
       "? Saem do Mac para um serviço externo, sem nomes nem vídeo inteiro, "+
       "mas com atletas visíveis e podem incluir menores. Só confirma se "+
       "tiveres autorização. Retenção e uso regem-se pela tua conta e pelos "+
       "termos/privacidade da Nvidia; a app não garante apagamento nem "+
-      "prazo de retenção. Pode ter custo/limites na tua conta.");
+      "prazo de retenção. Pode ter custo/limites na tua conta."+
+      (droppedFrames?" "+droppedFrames+" frame(s) grandes foram descartados.":"")+
+      (thinClips?" "+thinClips+" corte(s) ficam com menos de 2 frames.":""));
     if(!confirmed){
       nvidiaPocState={gameId:g.id,running:false,controller:null,
         status:"Envio cancelado antes de sair do Mac."};
@@ -2206,6 +2300,8 @@ async function sampleTrackingFrames(g,plan,hooks){
       try{
         video.currentTime=Math.max(0,second);
         await waitVideoEvent(video,"seeked",8000,hooks.signal);
+        if(Math.abs(video.currentTime-second)>1.5||video.readyState<2)
+          throw new Error("seek nao verificado");
         context.drawImage(video,0,0,canvas.width,canvas.height);
         const image=context.getImageData(0,0,canvas.width,canvas.height).data;
         const gray=new Float32Array(canvas.width*canvas.height);
@@ -2274,7 +2370,8 @@ async function runTrackingPocForGame(g,rerender){
       " frame(s) falharam no MP4 local e ficaram fora, sem tempo inventado.");
     const run=HandballPostgameSync.normalizeTrackingPocRun({
       id:runId,status:sampled.failed?"parcial":"concluido",
-      ...settings,frames:tracked.metrics.frames,
+      ...settings,durationSeconds:tracked.metrics.durationSeconds ?? settings.durationSeconds,
+      frames:tracked.metrics.frames,
       failedFrames:sampled.failed,detections:tracked.metrics.detections,
       tracks:tracked.tracks,metrics:tracked.metrics,
       visibleCourtZones:tracked.visibleCourtZones,
@@ -3265,13 +3362,27 @@ function bindVideoSection(g,rerender){
   };
 
   const localFile=$("videoLocalFile");
-  if(localFile)localFile.onchange=()=>{
+  if(localFile)localFile.onchange=async()=>{
     const f=localFile.files&&localFile.files[0]; if(!f)return;
+    if(postgameOperationRunning(g)){
+      mostrarMensagem("Há uma operação pós-jogo a correr com o MP4 actual. Cancela ou espera antes de trocar/remover o ficheiro.");
+      localFile.value=""; return;
+    }
     if(!/\.mp4$/i.test(f.name)&&(f.type&&f.type!=="video/mp4")){
       mostrarMensagem("Selecciona um ficheiro MP4."); return; }
+    const previousRef=postgameMeta(g).localMp4;
+    if(previousRef&&(previousRef.name!==f.name||
+        (previousRef.size&&Math.abs(f.size-previousRef.size)/previousRef.size>0.01))){
+      const ok=await confirmarNaApp("Este MP4 não bate com a referência guardada ("+
+        (previousRef.name||"referência")+" vs "+f.name+
+        "). Substituir a referência deste jogo? Cortes/offsets passam a apontar para este ficheiro.");
+      if(!ok){localFile.value="";return;}
+    }
+    const generation=(localVideoGenerations.get(g.id)||0)+1;
+    localVideoGenerations.set(g.id,generation);
     const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
     const objectUrl=URL.createObjectURL(f);
-    localVideoFiles.set(g.id,{url:objectUrl,name:f.name,file:f});
+    localVideoFiles.set(g.id,{url:objectUrl,name:f.name,file:f,generation});
     const reference={name:f.name,size:f.size,lastModified:f.lastModified||null,
       durationSeconds:null,selectedAt:new Date().toISOString(),deviceRole:"postgame"};
     writePostgameVideo(g,{localMp4:reference});
@@ -3279,6 +3390,7 @@ function bindVideoSection(g,rerender){
     const probe=document.createElement("video");
     probe.preload="metadata"; probe.src=objectUrl;
     probe.onloadedmetadata=()=>{
+      if(localVideoGenerations.get(g.id)!==generation)return;
       const duration=Number.isFinite(probe.duration)?Math.round(probe.duration):null;
       if(duration!=null){
         writePostgameVideo(g,{localMp4:{...reference,durationSeconds:duration}});
@@ -3286,10 +3398,19 @@ function bindVideoSection(g,rerender){
       }
       if(document.getElementById("videoLocalStatus"))rerender();
     };
-    probe.onerror=()=>{ if(document.getElementById("videoLocalStatus"))rerender(); };
+    probe.onerror=()=>{
+      if(localVideoGenerations.get(g.id)!==generation)return;
+      if(document.getElementById("videoLocalStatus"))rerender();
+    };
+    rerender();
   };
   const localRm=$("videoLocalRemoveBtn");
   if(localRm)localRm.onclick=()=>{
+    if(postgameOperationRunning(g)){
+      mostrarMensagem("Há uma operação pós-jogo a correr com o MP4 actual. Cancela ou espera antes de remover o ficheiro.");
+      return;
+    }
+    localVideoGenerations.set(g.id,(localVideoGenerations.get(g.id)||0)+1);
     const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
     localVideoFiles.delete(g.id);
     writePostgameVideo(g,{localMp4:null});
@@ -3345,5 +3466,5 @@ function mergeSessionGame(incoming){
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, runTrackingPocForGame, assignTrackingIdentityForGame, trackingPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, runTrackingPocForGame, assignTrackingIdentityForGame, trackingPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, invalidateDriveTrust, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
 export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, runTrackingPocForGame, assignTrackingIdentityForGame, trackingPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

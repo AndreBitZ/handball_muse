@@ -33,7 +33,7 @@ export function roleLabel(role) {
 // Papel Pos-jogo nao regista ao vivo: criar/retomar jogo fica bloqueado
 // nesse aparelho (consulta, sincronizacao e pos-jogo continuam abertos).
 export function canRegisterLive(role) {
-  return normalizeDeviceRole(role) !== "postgame";
+  return normalizeDeviceRole(role) === "live";
 }
 
 // Onboarding exacto pedido pelo Andre (21 dez 2026): aparelho novo pede
@@ -52,7 +52,10 @@ export function googleOnboardingState(config) {
   const inspectionBlocked = inspected && Array.isArray(c.pendingInspection.blockers) &&
     c.pendingInspection.blockers.length > 0;
   const confirmed = !!(c.lastSync ||
-    (c.firstConnection && c.firstConnection.status === "confirmed"));
+    (c.firstConnection && c.firstConnection.status === "confirmed" &&
+      (!c.firstConnection.folderId || c.firstConnection.folderId === c.folderId) &&
+      (!c.firstConnection.configGeneration ||
+        Number(c.firstConnection.configGeneration) === Number(c.configGeneration || 0))));
   const synced = !!c.lastSync;
   const complete = credentials && role && folder && synced;
   let step = "complete";
@@ -120,6 +123,8 @@ export function databaseSummary(db) {
     ...postgameCounts(db && db.posjogo),
     checksum: db && typeof db.checksum === "string" ? db.checksum : null,
     manifestChecksum: db && typeof db.manifestChecksum === "string" ? db.manifestChecksum : null,
+    fapChecksum: db && typeof db.fapChecksum === "string" ? db.fapChecksum : null,
+    posjogoChecksum: db && typeof db.posjogoChecksum === "string" ? db.posjogoChecksum : null,
     updatedAt: db && db.updatedAt ? String(db.updatedAt) : null,
     lastWriter: sanitizeWriter(db && db.lastWriter)
   };
@@ -178,14 +183,16 @@ export function inspectionContext(context) {
   return {
     role: normalizeDeviceRole(c.role) || "",
     deviceId: String(c.deviceId || ""),
-    credentialFingerprint: String(c.credentialFingerprint || "sem-contexto")
+    credentialFingerprint: String(c.credentialFingerprint || "sem-contexto"),
+    configGeneration: Number(c.configGeneration) || 0,
+    source: String(c.source || "")
   };
 }
 export function inspectionFingerprint(folderId, summary, context) {
   if (!folderId || !summary) return null;
   const s = summary, c = inspectionContext(context), w = s.lastWriter || {};
-  return ["hm-inspect-v2", String(folderId), s.revision || 0,
-    s.checksum || "", s.manifestChecksum || "", s.games || 0, s.realGames || 0,
+  return "hm-inspect-v3:" + JSON.stringify([String(folderId), s.revision || 0,
+    s.checksum || null, s.manifestChecksum || null, s.games || 0, s.realGames || 0,
     s.testGames || 0, s.events || 0, s.realEvents || 0, s.atletas || 0,
     s.treinos || 0, s.equipas || 0, s.deletedGames || 0,
     s.deletedAtletas || 0, s.deletedTreinos || 0, s.fapEscaloes || 0,
@@ -193,7 +200,8 @@ export function inspectionFingerprint(folderId, summary, context) {
     s.fapBoletins || 0, s.posjogoJogos || 0, s.posjogoCortes || 0,
     s.posjogoSelecoes || 0, s.posjogoCortesApagados || 0,
     s.posjogoSelecoesApagadas || 0, w.deviceId || "", w.role || "",
-    w.revision || 0, c.role, c.deviceId, c.credentialFingerprint].join("|");
+    w.revision || 0, c.role, c.deviceId, c.credentialFingerprint,
+    c.configGeneration, c.source]);
 }
 export function confirmationMatches(confirmation, folderId, summary, context) {
   if (!confirmation || confirmation.status !== "confirmed" || !confirmation.fingerprint)
@@ -295,12 +303,16 @@ export function assessSyncSafety(input) {
 // atletas, treinos e posjogo marcados apagados aqui mas vivos na Drive.
 export function shrinkingDeletions(localStore, remote) {
   const out = { games: 0, events: 0, deletedEvents: 0, atletas: 0, treinos: 0,
-    posjogoCortes: 0, posjogoSelecoes: 0, total: 0 };
+    posjogoCortes: 0, posjogoSelecoes: 0, posjogoCortesJogoApagado: 0,
+    posjogoSelecoesJogoApagado: 0, total: 0 };
   if (!localStore || !remote) return out;
   const deletedGames = localStore.deletedGames || {};
   (Array.isArray(remote.games) ? remote.games : []).forEach(g => {
     if (g && !g.teste && deletedGames[g.id] &&
-        String(deletedGames[g.id]) > String(g.updatedAt || "")) out.games++;
+        String(deletedGames[g.id]) > String(g.updatedAt || "")) {
+      out.games++;
+      out.events += Array.isArray(g.events) ? g.events.length : 0;
+    }
   });
   const remoteByGame = new Map((Array.isArray(remote.games) ? remote.games : [])
     .filter(g => g && g.id).map(g => [g.id, g]));
@@ -323,10 +335,16 @@ export function shrinkingDeletions(localStore, remote) {
   });
   const localPos = localStore.posjogo && localStore.posjogo.games ? localStore.posjogo.games : {};
   const remotePos = remote.posjogo && remote.posjogo.games ? remote.posjogo.games : {};
+  Object.entries(remotePos).forEach(([gameId, r]) => {
+    if (!r || !deletedGames[gameId]) return;
+    out.posjogoCortesJogoApagado += Array.isArray(r.clips) ? r.clips.length : countObj(r.clips);
+    out.posjogoSelecoesJogoApagado += (r.currentSelection ? 1 : 0) +
+      (Array.isArray(r.savedSelections) ? r.savedSelections.length : 0);
+  });
   Object.entries(localPos).forEach(([gameId, meta]) => {
     const r = remotePos[gameId];
     if (!r || !meta) return;
-    const remoteClipIds = new Set((Array.isArray(r.clips) ? r.clips : []).map(c => c && c.id));
+    const remoteClipIds = new Set(Array.isArray(r.clips) ? r.clips.map(c => c && c.id) : Object.keys(r.clips || {}));
     Object.keys(meta.deletedClips || {}).forEach(id => {
       if (remoteClipIds.has(id)) out.posjogoCortes++;
     });
@@ -340,6 +358,30 @@ export function shrinkingDeletions(localStore, remote) {
   });
   out.total = out.games + out.deletedEvents + out.atletas + out.treinos + out.posjogoCortes + out.posjogoSelecoes;
   return out;
+}
+
+// Comparacao pos-fusao: o resultado final nao pode encolher face ao remoto
+// alem dos apagamentos ja confirmados antes da fusao. FAP/equipas so entram
+// quando quem chama prova que os dois lados estao resolvidos/comparaveis.
+export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, options) {
+  const remote = remoteSummary || {}, final = finalSummary || {}, s = shrink || {}, o = options || {};
+  const expected = {
+    realGames: s.games || 0,
+    realEvents: s.events || 0,
+    atletas: s.atletas || 0,
+    treinos: s.treinos || 0,
+    posjogoCortes: (s.posjogoCortes || 0) + (s.posjogoCortesJogoApagado || 0),
+    posjogoSelecoes: (s.posjogoSelecoes || 0) + (s.posjogoSelecoesJogoApagado || 0)
+  };
+  if (o.includeEquipas) expected.equipas = 0;
+  if (o.includeFap) ["fapEscaloes", "fapEquipas", "fapAtletas", "fapCalendario", "fapBoletins"]
+    .forEach(k => { expected[k] = 0; });
+  const items = Object.entries(expected).map(([key, allowed]) => {
+    const before = Number(remote[key] || 0), after = Number(final[key] || 0);
+    const unexpected = Math.max(0, before - allowed - after);
+    return { key, remote: before, final: after, expected: allowed, unexpected };
+  }).filter(x => x.unexpected > 0);
+  return { items, totalUnexpected: items.reduce((n, x) => n + x.unexpected, 0) };
 }
 
 // Barreira de credenciais: nenhum payload para a Drive pode conter
@@ -360,6 +402,11 @@ function secretVariants(secret) {
   const out = new Set([secret]);
   try { out.add(encodeURIComponent(secret)); } catch (e) {}
   try { out.add(JSON.stringify(secret).slice(1, -1)); } catch (e) {}
+  try {
+    const bytes = new TextEncoder().encode(secret);
+    let binary = ""; bytes.forEach(b => { binary += String.fromCharCode(b); });
+    out.add(btoa(binary));
+  } catch (e) {}
   return [...out].filter(v => v && v.length >= 4);
 }
 export function findCredentialLeaks(payload, secrets) {
@@ -423,6 +470,6 @@ export const HandballDeviceSafety = Object.freeze({
   googleOnboardingState, googleOnboardingComplete,
   databaseSummary, summaryText, writerText, sanitizeWriter, makeWriter,
   inspectionFingerprint, confirmationMatches, credentialFingerprint, inspectionContext, assessSyncSafety,
-  shrinkingDeletions, findCredentialLeaks, findCredentialLeaksInText, assertNoCredentials,
+  shrinkingDeletions, unexpectedSummaryShrink, findCredentialLeaks, findCredentialLeaksInText, assertNoCredentials,
   assertNoCredentialsInText
 });

@@ -13,9 +13,9 @@
 //   exportacao (nomes de ficheiros, nunca blob/caminho local). O iPad
 //   recebe os timestamps e abre o YouTube nao listado em cada corte.
 // - Nomes de ficheiro e de atletas sem acentos nem letras especiais.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.68.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.68.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.69.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.69.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.69.0";
 
 export const EXPORT_SCOPES = Object.freeze([
   { key: "confirmados", label: "Só confirmados" },
@@ -274,7 +274,8 @@ export async function runExportQueue(items, exporter, options = {}) {
       (item ? (item.durationSeconds || 0) * Math.min(1, Math.max(0, itemFraction || 0)) : 0);
     options.onProgress({
       phase, item: item || null,
-      index: done.length + failed.length,
+      index: Math.min(list.length, done.length + failed.length +
+        (phase === "item" ? 1 : 0)),
       total: list.length,
       fraction: totalSeconds ? Math.min(1, elapsed / totalSeconds) : 1,
       doneSeconds: Math.round(elapsed), totalSeconds
@@ -318,12 +319,11 @@ export async function runExportQueue(items, exporter, options = {}) {
   const summary = {
     total: list.length, done: done.length, failed: failed.length,
     cancelled, stoppedReason,
-    remaining: Math.max(0, list.length - done.length - failed.length -
-      (cancelled ? 1 : 0)),
+    remaining: Math.max(0, list.length - done.length - failed.length),
     status: cancelled ? "cancelado" : failed.length
       ? (done.length ? "parcial" : "falhou") : "concluido"
   };
-  emit("fim", null, 1);
+  emit("fim", null, cancelled || failed.length ? 0 : 1);
   return { done, failed, summary };
 }
 
@@ -465,13 +465,11 @@ export function assessExportedClip(input = {}) {
   if (input.seekOk !== true) errors.push("seek dentro do ficheiro gravado falhou");
   if (input.frameDrawn !== true) errors.push("não foi possível desenhar um frame do ficheiro gravado");
   else if (input.frameUniform === true)
-    warnings.push("frame de verificação uniforme (possível imagem preta/parada)");
-  if (input.route === "canvas-webaudio" && input.audioTrack !== true)
-    errors.push("faixa de áudio em falta na gravação canvas+WebAudio");
+    errors.push("frame de verificação uniforme (imagem preta/parada)");
+  if (input.audioTrack !== true)
+    errors.push("faixa de áudio não confirmada no ficheiro gravado");
   else if (input.audioTrack === true && !(Number(input.audioPeak) > 0.0005))
     warnings.push("áudio sem sinal detectado neste corte (confirma se o MP4 tem som)");
-  else if (input.audioTrack !== true)
-    warnings.push("faixa de áudio não confirmada neste browser");
   return {
     ok: errors.length === 0, errors, warnings,
     route: input.route || "",

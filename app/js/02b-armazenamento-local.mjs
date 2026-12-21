@@ -49,18 +49,35 @@ function fapFingerprint(fap){
     Object.values(fap.escaloes||{}).map(e=>[(e.equipas||[]).length,(e.calendario||[]).length,(e.jogos||[]).length].join("/")).join(",")].join("|");
   return fingerprint(fap);
 }
+const posjogoSigCache=new WeakMap();
+function posjogoFingerprint(posjogo){
+  if(!posjogo||typeof posjogo!=="object")return "null";
+  const games=posjogo.games&&typeof posjogo.games==="object"?posjogo.games:{};
+  const stamp=Object.entries(games).map(([id,g])=>[id,g&&g.updatedAt||"",
+    g&&g.clips?Object.keys(g.clips).length:0,
+    g&&g.deletedClips?Object.keys(g.deletedClips).length:0,
+    g&&g.exports?g.exports.length:0].join(":")).join(",");
+  const cached=posjogoSigCache.get(posjogo);
+  if(cached&&cached.stamp===stamp)return cached.sig;
+  const sig=fingerprint(posjogo);
+  posjogoSigCache.set(posjogo,{stamp,sig});
+  return sig;
+}
 function signatures(store){
   const games={}; (store&&store.games||[]).forEach(g=>{games[g.id]=gameFingerprint(g);});
-  return {games,settings:fingerprint(settingsFromStore(store||{})),
+  const settings=settingsFromStore(store||{}); delete settings.posjogo;
+  return {games,settings:fingerprint(settings),
     atletas:fingerprint(store&&store.atletas||{}),treinos:fingerprint(store&&store.treinos||[]),
-    fap:fapFingerprint(store&&store.fap||null)};
+    fap:fapFingerprint(store&&store.fap||null),
+    posjogo:posjogoFingerprint(store&&store.posjogo||null)};
 }
 function diffSignatures(prev,next,currentGameId){
   const p=prev||{games:{}},n=next||{games:{}};
   const changedGames=Object.keys(n.games).filter(id=>p.games[id]!==n.games[id]||id===currentGameId);
   const deletedGames=Object.keys(p.games).filter(id=>!(id in n.games));
   return {changedGames,deletedGames,settings:p.settings!==n.settings,
-    atletas:p.atletas!==n.atletas,treinos:p.treinos!==n.treinos,fap:p.fap!==n.fap};
+    atletas:p.atletas!==n.atletas,treinos:p.treinos!==n.treinos,fap:p.fap!==n.fap,
+    posjogo:p.posjogo!==n.posjogo,settingsChanged:p.settings!==n.settings||p.posjogo!==n.posjogo};
 }
 function quotaState(usage,quota){
   const u=Number(usage)||0,q=Number(quota)||0;
@@ -88,4 +105,4 @@ function measureWrite(store,gameId){
 }
 export const HandballLocalStorage=Object.freeze({SETTINGS_KEYS:Object.freeze(SETTINGS_KEYS.slice()),
   settingsFromStore,emergencySnapshot,isEmergency,storeFromEmergency,gameFingerprint,
-  signatures,fapFingerprint,diffSignatures,quotaState,chooseBootSource,measureWrite,fingerprint});
+  signatures,fapFingerprint,posjogoFingerprint,diffSignatures,quotaState,chooseBootSource,measureWrite,fingerprint});

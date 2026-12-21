@@ -1875,7 +1875,7 @@ table{font-size:14px}
 
 /* Etapa 1.1: login local. Overlay acima de tudo; app carrega atras. */
 body.hm-locked{overflow:hidden}
-.localLockOverlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;
+.localLockOverlay{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;
   padding:18px;background:linear-gradient(145deg,#0f172a,#1d4ed8 58%,#7f1d1d)}
 .localLockOverlay[hidden]{display:none!important}
 .localLockCard{width:min(520px,100%);max-height:calc(100dvh - 36px);overflow:auto;
@@ -2039,3 +2039,5 @@ body.hm-locked{overflow:hidden}
   body.hm-locked::after{content:"handball_muse bloqueada. Introduz o PIN no aparelho para imprimir.";
     display:block;padding:24mm;font:700 14pt system-ui,sans-serif;color:#14213d}
 }
+
+body.hm-locked .appFeedback,body.hm-locked .appConfirmOverlay{display:none!important}

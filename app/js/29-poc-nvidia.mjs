@@ -8,8 +8,8 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.68.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.69.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.69.0";
 
 export const NVIDIA_ENDPOINT =
   "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -299,8 +299,9 @@ export async function runNvidiaPoc(options = {}) {
         message: "Sem frames extraídos deste corte; nada enviado." });
       continue;
     }
-    const frameBytes = frames.reduce((n, f) =>
-      n + Math.max(0, Math.round(num(f.bytes) || 0)), 0);
+    const requestBody = JSON.stringify(buildNvidiaRequest(entry.item, frames,
+      { model: options.model }));
+    const frameBytes = new TextEncoder().encode(requestBody).length;
     if (framesSent + frames.length > NVIDIA_LIMITS.maxFrames ||
         bytesSent + frameBytes > NVIDIA_LIMITS.maxTotalBytes) {
       failures.push({ clipId: entry.item.clipId, kind: "limite-local",
@@ -326,8 +327,7 @@ export async function runNvidiaPoc(options = {}) {
           "Content-Type": "application/json",
           "Accept": "application/json"
         },
-        body: JSON.stringify(buildNvidiaRequest(entry.item, frames,
-          { model: options.model })),
+        body: requestBody,
         signal: controller ? controller.signal : options.signal
       });
       let payload = null;
@@ -400,6 +400,12 @@ export function compareNvidiaVsLocal(clips, nvidia, local, options = {}) {
   const eligible = evaluation => {
     const clip = (clips || {})[evaluation.clipId];
     if (!clip || clip.status !== "confirmado") return false;
+    if (num(evaluation.currentStartSeconds) !== null &&
+        Math.abs(num(evaluation.currentStartSeconds) - Number(clip.startSeconds)) > 0.01)
+      return false;
+    if (num(evaluation.currentEndSeconds) !== null &&
+        Math.abs(num(evaluation.currentEndSeconds) - Number(clip.endSeconds)) > 0.01)
+      return false;
     const provenance = clip.correctionProvenance || {};
     return provenance.inicio !== "analise-local" &&
       provenance.inicio !== "nvidia" &&

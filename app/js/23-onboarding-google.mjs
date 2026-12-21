@@ -4,8 +4,8 @@
 // sincronizar e SO DEPOIS criar PIN. Aparelho configurado nao repete
 // Google; retoma apenas no passo em falta. Credenciais mascaradas e
 // locais; campo vazio mantem valor guardado, nunca reposto.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.68.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.68.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.69.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.69.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);
@@ -112,13 +112,20 @@ function saveCredentialsAndRole() {
     throw new Error("Há um jogo ao vivo por terminar neste aparelho. Termina-o primeiro; Pós-jogo (Mac) não regista ao vivo.");
   const clientId = el("onboardingClientId").value.trim();
   const apiKey = el("onboardingApiKey").value.trim();
-  if (clientId) ctx.driveConfig.clientId = clientId;
-  if (apiKey) ctx.driveConfig.apiKey = apiKey;
+  const candidateClientId = clientId || ctx.driveConfig.clientId || "";
+  const candidateApiKey = apiKey || ctx.driveConfig.apiKey || "";
   clearCredentialInputs();
-  if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(ctx.driveConfig.clientId || ""))
+  if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(candidateClientId))
     throw new Error("Client ID inválido. Tem de terminar em .apps.googleusercontent.com.");
-  if (String(ctx.driveConfig.apiKey || "").length < 20)
+  if (String(candidateApiKey).length < 20)
     throw new Error("API key inválida ou incompleta.");
+  const trustChanged = candidateClientId !== ctx.driveConfig.clientId ||
+    candidateApiKey !== ctx.driveConfig.apiKey ||
+    role !== ctx.driveConfig.deviceRole;
+  if (trustChanged && typeof ctx.invalidateDriveTrust === "function")
+    ctx.invalidateDriveTrust("onboarding-configuracao-mudou");
+  ctx.driveConfig.clientId = candidateClientId;
+  ctx.driveConfig.apiKey = candidateApiKey;
   ctx.driveConfig.deviceRole = role;
   ctx.driveConfig.deviceName = String(el("onboardingDeviceName").value || "").trim().slice(0, 60);
   ["onboardingRole", "onboardingDeviceName"].forEach(id => {

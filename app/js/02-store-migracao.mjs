@@ -1,10 +1,10 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.68.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.68.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.68.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.68.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.69.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.69.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.69.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.69.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.69.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -439,7 +439,7 @@ function buildPersistPlan(full){
   const diff=HandballLocalStorage.diffSignatures(ctx._persistedSignatures,sig,ctx.game&&ctx.game.id);
   const plan={full:false,deletedGames:diff.deletedGames,signatures:sig,
     games:diff.changedGames.map(id=>ctx.store.games.find(g=>g.id===id)).filter(Boolean).map(projectOneGame)};
-  if(diff.settings||diff.deletedGames.length||plan.games.length)
+  if(diff.settings||diff.posjogo||diff.deletedGames.length||plan.games.length)
     plan.meta=HandballContracts.projectEntities({games:[],atletas:{},treinos:[],
       ...HandballLocalStorage.settingsFromStore(ctx.store)}).meta;
   if(diff.atletas)plan.athletes=HandballContracts.projectEntities(

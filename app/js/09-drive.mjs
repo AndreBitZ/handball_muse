@@ -1,9 +1,9 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.68.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.68.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.68.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.69.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.69.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.69.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.69.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -16,6 +16,22 @@ const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
 const saveDriveConfig = (...args) => callModule("saveDriveConfig", ...args);
 const validateGame = (...args) => callModule("validateGame", ...args);
+function driveCredentialValues(){
+  if(typeof ctx.credentialValues==="function"){
+    try{return ctx.credentialValues();}catch(e){}
+  }
+  const values=[ctx.driveConfig&&ctx.driveConfig.clientId,
+    ctx.driveConfig&&ctx.driveConfig.apiKey,
+    ctx.driveConfig&&ctx.driveConfig.nvidiaApiKey,ctx.driveToken];
+  try{
+    const lock=JSON.parse(localStorage.getItem("muse_andebol_lock_v1")||"null");
+    if(lock)values.push(lock.pinHash,lock.pinSalt,lock.recoveryHash,lock.recoverySalt);
+  }catch(e){}
+  return values.filter(v=>typeof v==="string"&&v.length>=4);
+}
+function assertDriveWriteNoCredentials(value,label){
+  return HandballDeviceSafety.assertNoCredentials(value,driveCredentialValues(),label);
+}
 // handball_muse modulo 09-drive.js - Ligacao, configuracao, leitura/escrita de ficheiros Drive.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function localDatabaseSummary(){
@@ -245,22 +261,26 @@ function translateDriveError(e){
   return msg;
 }
 function readDriveConfigFromInputs(){
-  // Campo vazio = manter o valor guardado (nunca mostrado). Valor colado
-  // substitui. Apagar e botao proprio com confirmacao.
   const idEl=$("driveClientId"), keyEl=$("driveApiKey");
   const newClientId=idEl?idEl.value.trim():"";
   const newApiKey=keyEl?keyEl.value.trim():"";
-  if(newClientId)ctx.driveConfig.clientId=newClientId;
-  if(newApiKey)ctx.driveConfig.apiKey=newApiKey;
+  const candidateClientId=newClientId||ctx.driveConfig.clientId||"";
+  const candidateApiKey=newApiKey||ctx.driveConfig.apiKey||"";
   if(idEl)idEl.value=""; if(keyEl)keyEl.value="";
+  if(!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(candidateClientId))
+    throw new Error("Client ID inválido. Tem de terminar em .apps.googleusercontent.com.");
+  if(String(candidateApiKey).length < 20)
+    throw new Error("API key inválida ou incompleta.");
+  const credentialsChanged=candidateClientId!==ctx.driveConfig.clientId||
+    candidateApiKey!==ctx.driveConfig.apiKey;
+  if(credentialsChanged&&typeof ctx.invalidateDriveTrust==="function")
+    ctx.invalidateDriveTrust("credenciais-mudaram");
+  ctx.driveConfig.clientId=candidateClientId;
+  ctx.driveConfig.apiKey=candidateApiKey;
   const dbBox=$("driveDatabase");
   if(dbBox)ctx.driveConfig.database = dbBox.checked;
   const fragBox=$("driveFragmented");
   if(fragBox) ctx.driveConfig.fragmented = fragBox.checked === true;
-  if(!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(ctx.driveConfig.clientId||""))
-    throw new Error("Client ID inválido. Tem de terminar em .apps.googleusercontent.com.");
-  if(String(ctx.driveConfig.apiKey||"").length < 20)
-    throw new Error("API key inválida ou incompleta.");
   saveDriveConfig(); renderDrive();
 }
 const loadScriptOnce = src => new Promise((resolve,reject) => {
@@ -282,7 +302,8 @@ const loadScriptOnce = src => new Promise((resolve,reject) => {
 async function driveAccessToken(forceConsent,opts){
   readDriveConfigFromInputs();
   const refresh=!!(opts&&opts.refresh);
-  if(!refresh&&ctx.driveToken && Date.now() < ctx.driveTokenExpiry - 60000 && !forceConsent)
+  if(!refresh&&ctx.driveToken && ctx.driveTokenClientId===ctx.driveConfig.clientId &&
+      Date.now() < ctx.driveTokenExpiry - 60000 && !forceConsent)
     return ctx.driveToken;
   if(ctx._driveTokenPromise) return ctx._driveTokenPromise;
   ctx._driveTokenPromise=(async()=>{
@@ -298,6 +319,7 @@ async function driveAccessToken(forceConsent,opts){
         callback: resp => {
           if(resp.error) return done(reject,new Error("Google recusou a autorização: "+resp.error));
           ctx.driveToken = resp.access_token;
+          ctx.driveTokenClientId = ctx.driveConfig.clientId;
           ctx.driveTokenExpiry = Date.now() + ((resp.expires_in || 3600) * 1000);
           done(resolve,ctx.driveToken);
         },
@@ -347,6 +369,12 @@ async function chooseDriveFolder(){
         ctx.driveConfig.lastRevision=null;
         ctx.driveConfig.lastFragmentRevision=null;
         ctx.driveConfig.lastSync=null;
+        ctx.driveConfig.pendingDerivedKeys=[];
+        ctx.driveConfig.derivedPaths={};
+        ctx.driveConfig.pendingDerivedCleanups=[];
+        ctx.driveConfig.pendingFragments=[];
+        ctx.driveConfig.fragmentBaseline=null;
+        ctx.driveConfig.configGeneration=Number(ctx.driveConfig.configGeneration||0)+1;
       }
       ctx.driveConfig.folderId = doc.id;
       ctx.driveConfig.folderName = doc.name||"";
@@ -379,6 +407,13 @@ const driveSleep = ms => new Promise(r=>setTimeout(r,ms));
 async function driveFetch(url, options){
   options=options||{};
   const method=String(options.method||"GET").toUpperCase();
+  // Choke point: nenhuma escrita Drive sai com credencial no URL/corpo.
+  // O header Authorization e acrescentado depois e nunca entra nesta prova.
+  if(method!=="GET"){
+    assertDriveWriteNoCredentials(String(url),"URL de escrita Drive");
+    if(options.body!==undefined&&options.body!==null)
+      assertDriveWriteNoCredentials(String(options.body),"corpo de escrita Drive");
+  }
   const timeoutMs=options.timeoutMs||30000;
   const maxAttempts=options.maxAttempts||3;
   const fetchOptions=Object.assign({},options);
@@ -416,7 +451,13 @@ async function driveFetch(url, options){
     if(stats) stats.bytesDown+=new TextEncoder().encode(text).length;
     let data={};
     try{ data=text?JSON.parse(text):{}; }catch(e){}
-    if(res.ok) return options.rawText?text:data;
+    if(res.ok){
+      // Choke point de leitura de conteudo: base/fragmento/derivado
+      // envenenado com credencial local nao entra na app.
+      if(String(url).includes("alt=media"))
+        assertDriveWriteNoCredentials(text,"conteudo lido da Drive");
+      return options.rawText?text:data;
+    }
     const detail=data.error&&data.error.message?data.error.message:("HTTP "+res.status);
     const err=new Error("Drive: "+detail);
     err.status=res.status;
@@ -532,6 +573,9 @@ async function driveFileMetadata(fileId){
   }
 }
 async function uploadDriveFile(name, content, mimeType, existingFile, folderId, metadataExtra,retried){
+  assertDriveWriteNoCredentials(String(name||""),"nome de ficheiro Drive");
+  assertDriveWriteNoCredentials(String(content||""),"conteudo "+String(name||"Drive"));
+  if(metadataExtra)assertDriveWriteNoCredentials(metadataExtra,"metadados "+String(name||"Drive"));
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
   const existing = existingFile === undefined ? await findDriveFile(name,folderId) : existingFile;
   const boundary = "muse_andebol_"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);

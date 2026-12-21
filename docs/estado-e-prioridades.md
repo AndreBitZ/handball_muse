@@ -1,6 +1,6 @@
-# Estado e prioridades — v8.24.0
+# Estado e prioridades — v8.69.0
 
-Actualizado após avaliação profunda de 17 dez 2026. Pacote seguro antes do
+Actualizado após correcção residual da auditoria das etapas 1–10, em 21 dez 2026. O histórico v8.24.0 abaixo fica como registo. Pacote seguro antes do
 jogo de sábado: sem mudar botões, ordem ou lógica de registo ao vivo, sem
 remover espelho central, sem rodar API key sem decisão do André e sem
 activar extras opcionais.
@@ -57,3 +57,34 @@ com padrões deduplicados e mínimo de amostras; consulta/exportação por lance
 único; listas fundidas por corte; revisão paginada e secções colapsadas por
 papel. Prova em código/testes simulados; iPad/Mac/Safari/Drive/YouTube/MP4/
 Nvidia/tracking reais continuam por provar.
+
+
+## Resíduos finais da auditoria etapas 1–10 (v8.69.0)
+
+A v8.68.0 não fechava todos os resíduos. A v8.69.0 corrige identidade do
+MP4 local antes de substituir referência e durante exportação/análise/
+Nvidia/tracking; verificação de exportação sem áudio/frames tautológicos;
+cancelamento/progresso; intervalo efectivo e seek verificado na análise;
+bytes reais do payload Nvidia e avaliações obsoletas fora da comparação;
+trocas de tracking contadas antes do corte top-40 e duração efectiva no
+veredicto. Segurança: papel/credenciais/folder invalidam confiança, token
+ligado ao Client ID, aparelho sem papel não cria jogo novo, barreira de
+credenciais nos choke points de escrita/leitura Drive, fragmentos lidos de
+volta antes do manifesto, leitura de volta central/backup completa,
+encolhimento pós-fusão inesperado bloqueia automático e exige dupla
+confirmação manual, derivados com registo de caminho, limpeza de caminho
+antigo para lixo recuperável e tombstone, índice antigo reescrito sem criar
+pastas na leitura. Login esconde toasts/confirmações e limpa código/
+resultado ao fechar. Pós-jogo persiste também em meta IndexedDB; assinatura
+pós-jogo separada/cacheada. Testes ganham watchdog/filtro de leitura.
+
+Limites que continuam: prova real em iPad/Mac/Safari/OAuth/Drive/YouTube/
+MP4/MediaRecorder/Nvidia/tracking; login é bloqueio de entrada, não
+encriptação; credenciais continuam locais em texto no browser; jogo activo/
+preparado pode dispensar PIN até terminar; retenção de backups/cache pode
+guardar identidade apagada mais tempo; limpeza de derivados não conhece
+caminhos antigos nunca registados neste aparelho; memória de pico da
+exportação/análise, extrapolação Nvidia sem frame, classificação fina de
+timeout, continuidade mínima de tracking e testes directos dos motores DOM
+continuam parciais. Módulo 07 continua eager; separação lazy completa é
+refactor maior e não foi fingida.

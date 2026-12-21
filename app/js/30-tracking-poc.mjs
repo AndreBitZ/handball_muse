@@ -7,7 +7,7 @@
 // e as zonas do campo fora do enquadramento declarado ficam NAO OBSERVADAS.
 // Identidade so entra depois, manualmente, por assignManualIdentity.
 // Sem DOM, sem rede e sem upload: frames nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.69.0";
 
 export const TRACKING_POC_LIMITS = Object.freeze({
   maxDurationSeconds: 60,
@@ -376,7 +376,7 @@ export function trackDetections(rawFrames, options = {}) {
   const framesWithDetections = frames.filter(f => f.detections.length).length;
   const sectorsWithMotion = [...new Set(frames.flatMap(f =>
     f.detections.map(d => d.sector)))].sort();
-  const suspectedIdentitySwaps = finished.reduce((n, t) => n + t.suspectedSwaps, 0);
+  const suspectedIdentitySwaps = tracks.reduce((n, t) => n + t.suspectedSwaps, 0);
   const usableTracks = finished.filter(t =>
     t.pointCount >= TRACKING_POC_LIMITS.minTrackPoints &&
     (t.endSecond - t.startSecond) >= TRACKING_POC_LIMITS.minTrackSeconds &&
@@ -384,6 +384,10 @@ export function trackDetections(rawFrames, options = {}) {
   const observedCourtZones = [...new Set([
     ...settings.visibleCourtZones, ...settings.visibleCourtZonesEnd])].sort();
   const metrics = {
+    durationSeconds: round2(duration),
+    declaredDurationSeconds: settings.durationSeconds,
+    totalTracksBeforeCap: tracks.length,
+    tracksTruncated: Math.max(0, tracks.length - finished.length),
     frames: frames.length,
     framesWithDetections,
     detections,
@@ -443,7 +447,10 @@ export function trackDetections(rawFrames, options = {}) {
       "(mínimo " + TRACKING_POC_LIMITS.minUsableTracks + " com " +
       TRACKING_POC_LIMITS.minTrackPoints + "+ pontos e " +
       TRACKING_POC_LIMITS.minTrackSeconds + "s+): sem veredicto.");
-  const verdict = trackingVerdict(metrics, settings);
+  if (metrics.tracksTruncated)
+    warnings.push(metrics.tracksTruncated + " trilho(s) fora do top-" +
+      TRACKING_POC_LIMITS.maxTracks + "; trocas suspeitas contam todos os trilhos.");
+  const verdict = trackingVerdict(metrics, { ...settings, durationSeconds: duration });
   return {
     tracks: finished, metrics, groundTruth: null,
     visibleCourtZones: settings.visibleCourtZones,

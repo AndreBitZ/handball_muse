@@ -3,10 +3,10 @@
 // completo vive em ficheiro separado por jogo na Drive e so e descarregado
 // ao abrir esse jogo; na base normal sincroniza apenas a referencia pequena
 // (g.trackingRef). Sem tracking: estado vazio honesto, nada inventado.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.68.0";
-import { escHtml, isYouthEscalao , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.68.0";
-import { HandballFase5 } from "./15-fase5-core.mjs?v=v8.68.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.68.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.69.0";
+import { escHtml, isYouthEscalao , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.69.0";
+import { HandballFase5 } from "./15-fase5-core.mjs?v=v8.69.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.69.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -158,8 +158,12 @@ function bindReplay(g, tracking) {
 
 async function uploadAttachment(g, tracking) {
   const msg = t => { const el = $("fase5Msg"); if (el) el.textContent = t; };
-  if (!ctx.driveConfig || !ctx.driveConfig.folderChosen) {
-    msg("Drive não configurada neste aparelho: tracking fica local, sem upload."); return;
+  const role = typeof ctx.deviceRole === "function" ? ctx.deviceRole() : null;
+  const confirmed = typeof ctx.firstConnectionConfirmed === "function" &&
+    ctx.firstConnectionConfirmed();
+  if (!ctx.driveConfig || !ctx.driveConfig.folderChosen || !role || !confirmed ||
+      !ctx.driveConfig.clientId || !ctx.driveConfig.apiKey) {
+    msg("Drive/papel/primeira ligação por confirmar neste aparelho: tracking fica local, sem upload e sem criar pastas."); return;
   }
   try {
     msg("A enviar anexo leve (só tracking) para a Drive…");
@@ -168,11 +172,18 @@ async function uploadAttachment(g, tracking) {
     const att = F5.buildAttachment(g, tracking, checksum);
     const folderId = await callModule("ensureDrivePath",
       [...callModule("driveGamePath", g), "Anexos"]);
+    if (typeof ctx.assertNoLocalCredentialsInText === "function")
+      ctx.assertNoLocalCredentialsInText(att.content, "anexo tracking");
     const existing = await callModule("findDriveFile", att.fileName, folderId).catch(() => null);
-    await callModule("uploadDriveFile", att.fileName, att.content, "application/json",
+    const saved = await callModule("uploadDriveFile", att.fileName, att.content, "application/json",
       existing || null, folderId, { appProperties: { hmKind: "tracking", hmGameId: String(g.id) } });
+    const back = await callModule("driveFetch",
+      "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(saved.id) + "?alt=media",
+      { rawText: true });
+    if (String(back) !== att.content)
+      throw new Error("Leitura de volta do anexo tracking não bate; referência não guardada.");
     g.trackingRef = F5.attachmentRef(g, tracking, checksum, att.sizeBytes);
-    g.updatedAt = new Date().toISOString(); save();
+    save({ touchGame: false });
     msg("Anexo leve na Drive: " + att.fileName + " (" + Math.round(att.sizeBytes / 1024) +
       " KB, só tracking). Na base sincroniza apenas a referência.");
   } catch (e) { msg("Falha no anexo Drive: " + e.message + " Tracking continua local."); }
@@ -183,9 +194,8 @@ async function downloadAttachment(g) {
   if (!g.trackingRef || !g.trackingRef.fileName) return null;
   if (!ctx.driveConfig || !ctx.driveConfig.folderChosen) return null;
   try {
-    const folderId = await callModule("ensureDrivePath",
-      [...callModule("driveGamePath", g), "Anexos"]);
-    const file = await callModule("findDriveFile", g.trackingRef.fileName, folderId);
+    const file = await callModule("findDrivePathFile",
+      [...callModule("driveGamePath", g), "Anexos", g.trackingRef.fileName]);
     if (!file) { msg("Anexo referenciado não encontrado na Drive."); return null; }
     const data = await callModule("driveFetch",
       "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media");
@@ -231,7 +241,7 @@ export async function bindFase5(g) {
         const persisted = storeLocal(g, v.tracking);
         if (!persisted) memoryTracking = { gameId: g.id, tracking: v.tracking };
         g.trackingRef = F5.attachmentRef(g, v.tracking, null, f.size);
-        g.updatedAt = new Date().toISOString(); save();
+        save({ touchGame: false });
         box.innerHTML = trackingHtml(g, v.tracking, [...v.warnings,
           ...(persisted ? [] : ["Tracking grande demais para guardar local: fica só nesta sessão até enviares o anexo para a Drive."])]);
         bindReplay(g, v.tracking); bindTrackingButtons(g, v.tracking);
