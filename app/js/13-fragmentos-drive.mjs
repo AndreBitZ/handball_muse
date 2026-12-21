@@ -240,7 +240,9 @@ export async function buildFragments(store, revision, opts) {
     { kind: "treinos", key: "treinos", data: { treinos: clone(store.treinos || []) } },
     { kind: "meta", key: "meta", data: {
         current: store.current || null,
-        deviceId: store.deviceId || null,
+        // Sem deviceId do aparelho actual: trocar de aparelho nao pode, so
+        // por si, mudar o fragmento meta nem forcar revisao nova. Quem
+        // escreveu fica no manifesto (lastWriter) e no espelho central.
         minhaEquipa: store.minhaEquipa || "",
         equipas: clone(store.equipas || []),
         // Tombstones vivem no meta: jogo/treino apagado nao regressa mesmo
@@ -307,7 +309,7 @@ export async function buildFragments(store, revision, opts) {
 // Manifesto pequeno: so o indice. Entrada reutilizada (checksum igual ao do
 // manifesto anterior) mantem a revisao em que foi escrita; entrada nova ou
 // alterada fica com a revisao actual.
-export async function buildManifest(fragments, revision, previousManifest, updatedAt) {
+export async function buildManifest(fragments, revision, previousManifest, updatedAt, lastWriter) {
   const prev = new Map(((previousManifest && previousManifest.fragments) || [])
     .map(e => [e.key, e]));
   const entries = fragments.map(f => {
@@ -315,9 +317,24 @@ export async function buildManifest(fragments, revision, previousManifest, updat
     return { key: f.key, kind: f.kind, path: [...f.path], checksum: f.checksum,
       bytes: f.bytes, revision: (old && old.checksum === f.checksum) ? old.revision : revision };
   });
-  const checksum = await sha256Hex(canonicalJson({ revision, fragments: entries }));
-  return { schema: MANIFEST_SCHEMA, version: FRAGMENT_VERSION, revision,
+  // Ultimo escritor coberto pelo checksum do manifesto (conflito visivel
+  // entre aparelhos). Manifestos antigos sem lastWriter validam pela
+  // formula antiga; o manifesto so e reescrito quando ha delta real, por
+  // isso uma sincronizacao sem alteracoes nao muda o escritor registado.
+  const writer = lastWriter && lastWriter.deviceId ? {
+    deviceId: String(lastWriter.deviceId).slice(0, 80),
+    deviceName: String(lastWriter.deviceName || "").slice(0, 60),
+    role: lastWriter.role || null,
+    at: lastWriter.at || updatedAt || new Date().toISOString(),
+    revision, appVersion: lastWriter.appVersion || null
+  } : null;
+  const checksum = await sha256Hex(canonicalJson(writer
+    ? { revision, fragments: entries, lastWriter: writer }
+    : { revision, fragments: entries }));
+  const manifest = { schema: MANIFEST_SCHEMA, version: FRAGMENT_VERSION, revision,
     updatedAt: updatedAt || new Date().toISOString(), fragments: entries, checksum };
+  if (writer) manifest.lastWriter = writer;
+  return manifest;
 }
 
 const HEX64 = /^[0-9a-f]{64}$/;
@@ -345,8 +362,9 @@ export async function validateManifest(manifest) {
     if (kinds[k] !== 1) fail("fragmento obrigatorio " + k + " em falta ou duplicado.");
   });
   if (!HEX64.test(manifest.checksum || "")) fail("sem checksum.");
-  const calc = await sha256Hex(canonicalJson(
-    { revision: manifest.revision, fragments: manifest.fragments }));
+  const calc = await sha256Hex(canonicalJson(manifest.lastWriter
+    ? { revision: manifest.revision, fragments: manifest.fragments, lastWriter: manifest.lastWriter }
+    : { revision: manifest.revision, fragments: manifest.fragments }));
   if (calc !== manifest.checksum) fail("checksum nao bate.");
   return true;
 }
@@ -417,8 +435,11 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
   const checksum = await sha256Hex(JSON.stringify(core));
   return {
     schema: "handball_muse_database", version: 2, fonteFragmentos: true,
-    revision: manifest.revision, checksum, updatedAt: manifest.updatedAt || null,
-    deviceId: meta.deviceId || null, current: meta.current || null,
+    revision: manifest.revision, checksum, manifestChecksum: manifest.checksum,
+    updatedAt: manifest.updatedAt || null,
+    lastWriter: manifest.lastWriter || null,
+    deviceId: (manifest.lastWriter && manifest.lastWriter.deviceId) || meta.deviceId || null,
+    current: meta.current || null,
     minhaEquipa: meta.minhaEquipa || "", equipas: clone(meta.equipas || []),
     atletas, fap: clone((byKind.fap || {}).fap || null),
     fastModeDefault: !!prefs.fastModeDefault,

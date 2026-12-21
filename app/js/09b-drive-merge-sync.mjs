@@ -1,9 +1,10 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.45.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.45.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.45.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.45.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.46.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.46.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.46.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.46.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.46.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -44,7 +45,209 @@ const testDriveConnection = (...args) => callModule("testDriveConnection", ...ar
 const translateDriveError = (...args) => callModule("translateDriveError", ...args);
 const uploadDriveFile = (...args) => callModule("uploadDriveFile", ...args);
 const validateGame = (...args) => callModule("validateGame", ...args);
+const deviceRole = (...args) => callModule("deviceRole", ...args);
+const deviceDisplayName = (...args) => callModule("deviceDisplayName", ...args);
+const firstConnectionConfirmed = (...args) => callModule("firstConnectionConfirmed", ...args);
+const assertNoLocalCredentials = (...args) => callModule("assertNoLocalCredentials", ...args);
+const assertNoLocalCredentialsInText = (...args) => callModule("assertNoLocalCredentialsInText", ...args);
+const renderDeviceSecurity = (...args) => callModule("renderDeviceSecurity", ...args);
+const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...args);
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
+
+// ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
+function currentWriter(revision){
+  return HandballDeviceSafety.makeWriter({
+    deviceId:ctx.driveConfig.localDeviceId, deviceName:deviceDisplayName(),
+    role:deviceRole(), revision, appVersion:ctx.APP_VERSION||null});
+}
+function knownBaseSummary(){
+  return ctx.driveConfig.knownBaseSummary||null;
+}
+function recordKnownBase(summary,writer){
+  if(summary)ctx.driveConfig.knownBaseSummary=summary;
+  const w=HandballDeviceSafety.sanitizeWriter(writer);
+  if(w)ctx.driveConfig.lastKnownWriter=w;
+  saveDriveConfig();
+  if(document.getElementById("deviceSecurityStatus"))renderDeviceSecurity();
+}
+// Inspeccao SO LEITURA da base da Drive: nao cria pastas, nao funde, nao
+// grava nada na Drive. Mostra pasta/base/jogos/eventos/revisao/escritor e
+// guarda a impressao (pasta+revisao+checksum+contagens) para confirmacao.
+async function inspectDriveBaseReadOnly(){
+  // Trava so-leitura: nem derivados pendentes nem sync automatica podem
+  // gravar na Drive enquanto se inspecciona.
+  ctx._readOnlyInspection=true;
+  try{ return await inspectDriveBaseReadOnlyInner(); }
+  finally{ ctx._readOnlyInspection=false; }
+}
+async function inspectDriveBaseReadOnlyInner(){
+  readDriveConfigFromInputs();
+  if(!ctx.driveConfig.folderChosen||!ctx.driveConfig.folderId)
+    throw new Error("Escolhe primeiro a pasta raiz handballmuse existente. Nada foi gravado.");
+  await driveAccessToken(false);
+  const root=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
+    encodeURIComponent(ctx.driveConfig.folderId)+"?fields=id,name,mimeType");
+  const databaseFolder=await findDriveChild("00 - Base de Dados",ctx.driveConfig.folderId,
+    "application/vnd.google-apps.folder");
+  let remote=null,source="sem base",manifest=null;
+  if(databaseFolder){
+    const prefetched=await findDriveFiles(
+      [DRIVE_DATABASE_NAME,HandballFragments.MANIFEST_NAME,DRIVE_FAP_NAME],databaseFolder.id);
+    const existing=prefetched[DRIVE_DATABASE_NAME]||null;
+    try{
+      const fragRead=await readFragmentedRemote(databaseFolder.id,existing,prefetched);
+      manifest=fragRead.manifest; remote=fragRead.remote;
+      if(remote)source=fragRead.source==="fragmentos"?"fragmentos/manifesto":"base central";
+    }catch(e){
+      manifest=e.manifest||null;
+      if(!existing)throw new Error("Inspecção só leitura: manifesto/fragmentos inválidos ("+(e.message||e)+
+        ") e sem base central. Nada foi gravado; não confirmes esta base.");
+      source="base central (manifesto inválido: "+(e.message||e)+")";
+    }
+    if(!remote&&existing){
+      remote=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
+        encodeURIComponent(existing.id)+"?alt=media");
+      await verifyDatabaseChecksum(remote,"base inspeccionada da Drive");
+      source="base central";
+    }
+    if(remote&&manifest&&remote.revision===manifest.revision)
+      remote.manifestChecksum=manifest.checksum;
+  }
+  const summary=remote?HandballDeviceSafety.databaseSummary(remote)
+    :{revision:0,games:0,realGames:0,testGames:0,events:0,realEvents:0,atletas:0,treinos:0,
+      checksum:null,updatedAt:null,lastWriter:null};
+  const local=localDatabaseSummary();
+  const assessment=HandballDeviceSafety.assessSyncSafety({
+    role:deviceRole(),local,remote:remote?summary:null,known:knownBaseSummary(),
+    knownRevision:Number(ctx.driveConfig.lastRevision)||0,
+    everSynced:!!ctx.driveConfig.lastSync,confirmationMatches:true,
+    localPending:!!ctx.store.pendingDriveSync,deviceId:ctx.driveConfig.localDeviceId});
+  const shrink=remote?HandballDeviceSafety.shrinkingDeletions(ctx.store,remote):{games:0,events:0};
+  if(shrink.games||shrink.events)
+    assessment.strongConfirmations.push("Apagamentos locais encolheriam a base da Drive: "+
+      shrink.games+" jogo(s) e "+shrink.events+" evento(s) marcados apagados neste aparelho. Só com confirmação forte e backup antes de gravar.");
+  ctx.driveConfig.pendingInspection={
+    at:new Date().toLocaleString("pt-PT"),folderId:ctx.driveConfig.folderId,
+    folderName:root.name||ctx.driveConfig.folderName||"",source,summary,
+    fingerprint:HandballDeviceSafety.inspectionFingerprint(ctx.driveConfig.folderId,summary),
+    blockers:assessment.blockers,strongConfirmations:assessment.strongConfirmations,
+    warnings:assessment.warnings};
+  saveDriveConfig(); renderDrive();
+  const el=$("driveInspectResult");
+  const html="<b>Inspecção só leitura — nada foi gravado na Drive.</b>"+
+    "<div>Pasta: "+escHtmlSafe(root.name||"")+" · fonte: "+escHtmlSafe(source)+"</div>"+
+    "<div>Drive: "+escHtmlSafe(remote?HandballDeviceSafety.summaryText(summary):"base não encontrada nesta pasta")+"</div>"+
+    "<div>"+escHtmlSafe(HandballDeviceSafety.writerText(summary.lastWriter))+"</div>"+
+    "<div>Este aparelho ("+escHtmlSafe(HandballDeviceSafety.roleLabel(deviceRole()))+"): "+
+      escHtmlSafe(HandballDeviceSafety.summaryText(local))+"</div>"+
+    assessment.blockers.map(x=>"<div><b>⛔ "+escHtmlSafe(x)+"</b></div>").join("")+
+    assessment.strongConfirmations.map(x=>"<div><b>⚠ Confirmação forte necessária:</b> "+escHtmlSafe(x)+"</div>").join("")+
+    assessment.warnings.map(x=>"<div>⚠ "+escHtmlSafe(x)+"</div>").join("")+
+    (assessment.blockers.length
+      ?"<div><b>Não confirmes esta base.</b> Corrige pasta/conta/papel e inspecciona outra vez.</div>"
+      :"<div>Se jogos/eventos/revisão batem com o iPad, carrega <b>Confirmar base inspeccionada</b>. Depois, Sincronizar agora volta a verificar a mesma revisão/checksum antes de gravar.</div>");
+  if(el)el.innerHTML=html;
+  driveStatus("Inspecção só leitura concluída: "+(remote?HandballDeviceSafety.summaryText(summary):"base não encontrada")+
+    ". Nada foi gravado na Drive.");
+  return {root,remote,summary,assessment,source};
+}
+function escHtmlSafe(v){
+  return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+}
+async function confirmInspectedBase(){
+  const pending=ctx.driveConfig.pendingInspection;
+  if(!pending||!pending.fingerprint)
+    throw new Error("Inspecciona primeiro a base da Drive (só leitura). Nada foi gravado.");
+  if(pending.folderId!==ctx.driveConfig.folderId)
+    throw new Error("A pasta mudou depois da inspecção. Inspecciona outra vez em só leitura. Nada foi gravado.");
+  if((pending.blockers||[]).length)
+    throw new Error("Base inspeccionada com bloqueios de segurança; não pode ser confirmada:\n\n"+
+      pending.blockers.join("\n\n"));
+  if(!deviceRole())
+    throw new Error("Escolhe primeiro o papel deste aparelho: Ao vivo (iPad) ou Pós-jogo (Mac).");
+  const summary=pending.summary;
+  const msg="Confirmar esta base da Drive para a primeira sincronização deste aparelho?\n\n"+
+    "Papel: "+HandballDeviceSafety.roleLabel(deviceRole())+"\n"+
+    "Pasta: "+(pending.folderName||"handballmuse")+"\n"+
+    "Drive: "+HandballDeviceSafety.summaryText(summary)+"\n"+
+    HandballDeviceSafety.writerText(summary.lastWriter)+"\n\n"+
+    "Confirmar não grava nada. A sincronização seguinte volta a ler a Drive e só grava se revisão/checksum/contagens forem exactamente estas, com backup antes de gravar.";
+  if(!confirm(msg))return false;
+  if((pending.strongConfirmations||[]).length&&
+     !confirm("Confirmação forte outra vez:\n\n"+pending.strongConfirmations.join("\n\n")+
+       "\n\nTens a certeza que esta é a base certa?"))return false;
+  ctx.driveConfig.firstConnection={status:"confirmed",confirmedAt:new Date().toLocaleString("pt-PT"),
+    folderId:pending.folderId,fingerprint:pending.fingerprint,revision:summary.revision,
+    summary};
+  recordKnownBase(summary,summary.lastWriter);
+  saveDriveConfig(); renderDrive();
+  mostrarMensagem("Base inspeccionada confirmada ("+HandballDeviceSafety.summaryText(summary)+
+    "). Ainda nada foi gravado. Agora carrega Sincronizar agora; a app volta a verificar revisão/checksum e faz backup antes de gravar.");
+  return true;
+}
+// Avaliacao antes de fundir/gravar. Bloqueios param sempre; confirmacoes
+// fortes so manuais e duplas; automatica nunca confirma sozinha.
+function assertSyncSafety(remote,manual){
+  const summary=remote?HandballDeviceSafety.databaseSummary(remote):null;
+  const fc=ctx.driveConfig.firstConnection||{};
+  const confirmationMatches=!!ctx.driveConfig.lastSync||
+    HandballDeviceSafety.confirmationMatches(fc,ctx.driveConfig.folderId,summary||
+      {revision:0,realGames:0,realEvents:0,atletas:0,checksum:null});
+  const assessment=HandballDeviceSafety.assessSyncSafety({
+    role:deviceRole(),local:localDatabaseSummary(),remote:summary,
+    known:knownBaseSummary(),knownRevision:Number(ctx.driveConfig.lastRevision)||0,
+    everSynced:!!ctx.driveConfig.lastSync,confirmationMatches,
+    localPending:!!ctx.store.pendingDriveSync,deviceId:ctx.driveConfig.localDeviceId});
+  if(remote){
+    const shrink=HandballDeviceSafety.shrinkingDeletions(ctx.store,remote);
+    if(shrink.games||shrink.events)
+      assessment.strongConfirmations.push("Apagamentos locais encolheriam a base da Drive: "+
+        shrink.games+" jogo(s) e "+shrink.events+" evento(s) marcados apagados neste aparelho. Substituir maior por menor só com confirmação forte e backup antes de gravar.");
+    assessment.shrink=shrink;
+  }
+  if(assessment.conflict)
+    ctx.driveConfig.lastConflict=HandballDeviceSafety.writerText(assessment.conflict.writer)+
+      "; revisão Drive "+assessment.conflict.remoteRevision+" > conhecida "+
+      assessment.conflict.knownRevision+(assessment.conflict.localPending?
+        "; alterações locais por enviar":"; sem alterações locais");
+  if(assessment.blockers.length){
+    saveDriveConfig();
+    throw new Error(assessment.blockers.join("\n\n"));
+  }
+  if(assessment.strongConfirmations.length){
+    saveDriveConfig();
+    if(!manual)
+      throw new Error("Sincronização automática parada por segurança: "+
+        assessment.strongConfirmations.join(" ")+
+        " Abre Definições e sincroniza manualmente para confirmar. Nada foi gravado.");
+    const msg="Segurança da base — confirmação forte necessária:\n\n"+
+      assessment.strongConfirmations.join("\n\n")+
+      "\n\nDrive: "+(summary?HandballDeviceSafety.summaryText(summary):"base não encontrada")+
+      "\nEste aparelho: "+HandballDeviceSafety.summaryText(localDatabaseSummary())+
+      "\n\nContinuar com backup antes de gravar?";
+    const conflictOnly=!!assessment.conflict&&assessment.conflict.localPending&&
+      assessment.strongConfirmations.length===1&&!(assessment.shrink&&(assessment.shrink.games||assessment.shrink.events));
+    if(!confirm(msg)||(!conflictOnly&&!confirm("Tens mesmo a certeza? Confirma outra vez para continuar. Nada foi gravado ainda.")))
+      throw new Error("Sincronização cancelada na confirmação forte de segurança. Nada foi gravado nem apagado.");
+    assessment.strongConfirmed=true;
+  }
+  assessment.summary=summary;
+  return assessment;
+}
+async function verifyCentralReadBack(saved,revision,payloadText){
+  if(!saved||!saved.id)throw new Error("Leitura de volta: espelho central sem id devolvido pela Drive. Sincronização não declarada concluída.");
+  const back=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
+    encodeURIComponent(saved.id)+"?alt=media");
+  await verifyDatabaseChecksum(back,"espelho central relido da Drive");
+  const expected=JSON.parse(payloadText);
+  const backSummary=HandballDeviceSafety.databaseSummary(back);
+  const expectedSummary=HandballDeviceSafety.databaseSummary(expected);
+  if(Number(back.revision)!==Number(revision)||back.checksum!==expected.checksum||
+     backSummary.realGames!==expectedSummary.realGames||
+     backSummary.realEvents!==expectedSummary.realEvents)
+    throw new Error("Leitura de volta do espelho central não bate (revisão/checksum/contagens). Não declarar sincronizado; inspecciona a base em só leitura.");
+  return backSummary;
+}
 function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
   if(!atletas.length) return;
@@ -334,7 +537,7 @@ async function driveDatabasePayload(revision){
   const checksum=await sha256Hex(JSON.stringify(core));
   if(!checksum)
     throw new Error("Integridade: sem SHA-256 para verificar a base; espelho central nao gravado.");
-  return JSON.stringify({
+  const payloadObject={
     schema: "handball_muse_database",
     version: 2,
     fonteCanonica: true,
@@ -343,7 +546,8 @@ async function driveDatabasePayload(revision){
     equipas,
     revision, checksum, fapChecksum,
     updatedAt: new Date().toISOString(),
-    deviceId: ctx.store.deviceId,
+    deviceId: ctx.driveConfig.localDeviceId,
+    lastWriter: currentWriter(revision),
     current: view.current,
     atletas,
     fap: fapCompleto,
@@ -358,7 +562,9 @@ async function driveDatabasePayload(revision){
     posicoesZerozero: ctx.store.posicoesZerozero||null,
     games: view.games,
     deletedGames: ctx.store.deletedGames || {}
-  });
+  };
+  assertNoLocalCredentials(payloadObject,"espelho central");
+  return JSON.stringify(payloadObject);
 }
 // Assinatura incremental por conteudo (nao so updatedAt/contagens):
 // editar zona/jogadora/resultado/plantel/nome/video muda a assinatura e
@@ -388,7 +594,8 @@ function queueDerivedGames(revision){
   return changed.length;
 }
 function derivedCanRun(){
-  return !!(ctx.driveConfig&&ctx.driveConfig.folderChosen&&ctx.driveConfig.folderId&&
+  return !!(!ctx._readOnlyInspection&&ctx.driveConfig&&ctx.driveConfig.folderChosen&&ctx.driveConfig.folderId&&
+    deviceRole()&&firstConnectionConfirmed()&&
     ctx.driveToken&&Date.now()<ctx.driveTokenExpiry-60000);
 }
 function scheduleDerivedGames(){
@@ -425,8 +632,11 @@ async function flushDerivedGames(){
         classifyGame(g);
         const keyAtStart=derivedKeyOf(g);
         const folderId=await ensureDrivePath(driveGamePath(g));
-        await uploadDriveFile("eventos.csv",csvContent(g),"text/csv",undefined,folderId);
-        await uploadDriveFile("jogo.json",jsonContent(g),"application/json",undefined,folderId);
+        const csv=csvContent(g),json=jsonContent(g);
+        assertNoLocalCredentialsInText(csv,"eventos.csv derivado");
+        assertNoLocalCredentialsInText(json,"jogo.json derivado");
+        await uploadDriveFile("eventos.csv",csv,"text/csv",undefined,folderId);
+        await uploadDriveFile("jogo.json",json,"application/json",undefined,folderId);
         if(derivedKeyOf(g)===keyAtStart){
           g.derivedKey=keyAtStart; g.derivedRevision=revision; done.add(g.id);
         } // mudou durante a gravacao: fica pendente para regravar
@@ -441,7 +651,8 @@ async function flushDerivedGames(){
           jogos:syncGames().filter(x=>x.oppName===g.oppName&&x.escalao===g.escalao&&x.season===g.season)
             .map(x=>({id:x.id,data:x.date,jornada:x.jornada,
               caminhoCanonico:"handballmuse/"+driveGamePath(x).join("/")}))};
-        await uploadDriveFile("indice_jogos.json",JSON.stringify(pointer),"application/json",undefined,oppFolderId);
+        assertNoLocalCredentials(pointer,"indice_jogos.json derivado");
+      await uploadDriveFile("indice_jogos.json",JSON.stringify(pointer),"application/json",undefined,oppFolderId);
       }catch(e){
         errors.push(e);
         doneGames.filter(x=>x.season===g.season&&x.escalao===g.escalao&&x.oppName===g.oppName)
@@ -714,6 +925,7 @@ async function writeFragmentedDrive(revision,previousManifest,manifestFile,datab
     await HandballFragments.mapLimit([...new Set(toWrite.map(f=>f.path.slice(0,-1).join("/")))],3,async k=>{
       folders[k]=await ensureDrivePath(k.split("/"));
     });
+    toWrite.forEach(f=>{assertNoLocalCredentials(f.data,"fragmento "+f.key);assertNoLocalCredentialsInText(f.content,"fragmento "+f.key);});
     await HandballFragments.mapLimit(toWrite,3,async f=>{
       const already=await findDrivePathFile(f.path,{validate:true});
       if(!already){
@@ -726,12 +938,32 @@ async function writeFragmentedDrive(revision,previousManifest,manifestFile,datab
       remaining.delete(f);
     });
     saveDriveConfig();
-    const manifest=await HandballFragments.buildManifest(built.fragments,revision,previousManifest);
-    await uploadDriveFile(HandballFragments.MANIFEST_NAME,JSON.stringify(manifest),
+    const manifest=await HandballFragments.buildManifest(built.fragments,revision,previousManifest,
+      new Date().toISOString(),currentWriter(revision));
+    assertNoLocalCredentials(manifest,"manifesto");
+    const savedManifest=await uploadDriveFile(HandballFragments.MANIFEST_NAME,JSON.stringify(manifest),
       "application/json",manifestFile||null,databaseFolderId,
       {appProperties:{hmRevision:String(revision)}});
+    // Leitura de volta: manifesto relido e validado (checksum inclui
+    // escritor), fragmentos alterados relidos e checksum conferido.
+    const manifestBack=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
+      encodeURIComponent(savedManifest.id)+"?alt=media");
+    await HandballFragments.validateManifest(manifestBack);
+    if(Number(manifestBack.revision)!==Number(revision)||
+       manifestBack.checksum!==manifest.checksum||
+       !manifestBack.lastWriter||manifestBack.lastWriter.deviceId!==ctx.driveConfig.localDeviceId)
+      throw new Error("Leitura de volta do manifesto não bate (revisão/checksum/escritor). Não declarar sincronizado; inspecciona a base em só leitura.");
+    await HandballFragments.mapLimit(toWrite,3,async f=>{
+      const file=await findDrivePathFile(f.path,{validate:true});
+      if(!file)throw new Error("Leitura de volta: fragmento "+f.key+" não encontrado na Drive.");
+      const back=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
+        encodeURIComponent(file.id)+"?alt=media");
+      const calc=await HandballFragments.fragmentChecksum(back.kind,back.key,back.data);
+      if(calc!==f.checksum||back.checksum!==f.checksum)
+        throw new Error("Leitura de volta: checksum não bate no fragmento "+f.key+".");
+    });
     return {changed:toWrite.length,unchanged:built.fragments.length-toWrite.length,
-      removed:diff.removed.length,manifest};
+      removed:diff.removed.length,manifest:manifestBack,readBack:true};
   }catch(e){
     const pending=remaining.size ? [...remaining]
       : [{key:"manifesto",path:["00 - Base de Dados",HandballFragments.MANIFEST_NAME],checksum:null}];
@@ -898,13 +1130,16 @@ async function syncDriveDatabase(manual,opts){
     return null;
   }
   readDriveConfigFromInputs();
-  if(manual && !ctx.driveConfig.lastSync){
-    const inv=renderPreflight();
-    if(!confirm("Primeira sincronização com a Drive\n\n"+
-      inv.rows.length+" jogo(s) neste aparelho, "+inv.totalEvents+" eventos, "+
-      inv.duplicates.length+" possível(is) duplicado(s).\n\n"+
-      "A app vai ler a base da Drive, fundir sem apagar jogos e gravar a nova revisão. Continuar?"))
-      return null;
+  // Etapa 1: papel + primeira ligacao so-leitura antes de qualquer escrita
+  // (nem criar pastas). Aparelho ja sincronizado antes desta versao esta
+  // confirmado; aparelho novo inspecciona e confirma primeiro.
+  if(!deviceRole()||!firstConnectionConfirmed()){
+    const msg=!deviceRole()
+      ? "Papel deste aparelho por escolher. Em Definições → Google Drive escolhe Ao vivo (iPad) ou Pós-jogo (Mac), inspecciona a base em só leitura e confirma antes de sincronizar. Nada foi gravado."
+      : "Primeira ligação deste aparelho em só leitura. Em Definições → Google Drive carrega Inspeccionar base Drive — só leitura, confirma jogos/eventos/revisão e depois Confirmar base inspeccionada. Nada foi gravado.";
+    if(manual){ setTab("definicoes"); $("driveDetails").open=true; renderDrive(); mostrarMensagem(msg); }
+    driveStatus(msg);
+    return null;
   }
   if(ctx.driveConfig.database === false) throw new Error("A sincronização automática está desligada. Activa Drive como base de dados.");
   if(!ctx.driveConfig.folderChosen){
@@ -928,17 +1163,23 @@ async function syncDriveDatabase(manual,opts){
     };
     const today=new Date().toISOString().slice(0,10);
     progress(5,"a preparar");
-    const databaseFolderId = await ensureDrivePath(["00 - Base de Dados"]);
+    // Leitura primeiro, sem criar pastas: base vazia/paralela tem de ser
+    // detectada antes de qualquer escrita na Drive.
+    const databaseFolderFound=await findDriveChild("00 - Base de Dados",
+      ctx.driveConfig.folderId,"application/vnd.google-apps.folder");
+    let databaseFolderId=databaseFolderFound?databaseFolderFound.id:null;
     // Medida 4: metadados central+manifesto+FAP num so pedido em lote.
-    const prefetched=await findDriveFiles(
-      [DRIVE_DATABASE_NAME,HandballFragments.MANIFEST_NAME,DRIVE_FAP_NAME],databaseFolderId);
+    const prefetched=databaseFolderId?await findDriveFiles(
+      [DRIVE_DATABASE_NAME,HandballFragments.MANIFEST_NAME,DRIVE_FAP_NAME],databaseFolderId):{};
     let existing=prefetched[DRIVE_DATABASE_NAME]||null;
     const existingFapFile=prefetched[DRIVE_FAP_NAME]||null;
     let revision=1, previousManifest=null, manifestFile=null, fragmentNote="", remote=null;
     let reusedFapEntry=null, reusedFapSeparate=null;
     try{
       progress(25,"a ler manifesto/fragmentos");
-      const fragRead=await readFragmentedRemote(databaseFolderId,existing,prefetched);
+      const fragRead=databaseFolderId
+        ? await readFragmentedRemote(databaseFolderId,existing,prefetched)
+        : {remote:null,manifest:null,manifestFile:null,source:null};
       previousManifest=fragRead.manifest; manifestFile=fragRead.manifestFile;
       remote=fragRead.remote;
       if(remote&&remote._reusedFragmentEntries&&remote._reusedFragmentEntries.fap){
@@ -984,6 +1225,21 @@ async function syncDriveDatabase(manual,opts){
       if(remote._fapSeparateFile)reusedFapSeparate=remote._fapSeparateFile;
     }
     syncRemoteSeen=remote;
+    if(remote&&previousManifest&&Number(remote.revision)===Number(previousManifest.revision))
+      remote.manifestChecksum=previousManifest.checksum;
+    // Seguranca antes de fundir/gravar/criar pastas: papel, primeira
+    // ligacao ligada a inspeccao, base vazia/paralela, revisao a regredir,
+    // base mais pequena, apagamentos que encolhem e conflito visivel.
+    const safety=assertSyncSafety(remote,manual);
+    safety.warnings.forEach(w=>{ fragmentNote+=" ⚠ "+w; });
+    if(safety.conflict&&!safety.conflict.localPending)
+      fragmentNote+=" Conflito visível resolvido por adopção: "+HandballDeviceSafety.writerText(safety.conflict.writer)+".";
+    if(!databaseFolderId){
+      // So depois da avaliacao (confirmacao forte incluida) se cria a
+      // estrutura de uma base nova legitima.
+      databaseFolderId=await ensureDrivePath(["00 - Base de Dados"]);
+      fragmentNote+=" Estrutura da base criada após confirmação forte.";
+    }
     if((reusedFapEntry||reusedFapSeparate)&&localFapNeedsRemote(remote&&remote.revision)){
       progress(35,"a descarregar calendário FAP");
       const adopted=await fetchDeferredFap(reusedFapEntry,reusedFapSeparate);
@@ -997,20 +1253,41 @@ async function syncDriveDatabase(manual,opts){
     if(remote){
       try{ const db=await ctx.idbOpen(); if(db)db.transaction("kv","readwrite").objectStore("kv")
         .put(JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store}),"backup_local"); }catch(e){}
-      // Medida 6: backup completo diario/manual/recuperacao, nao cada sync.
-      if(HandballFragments.backupDue(ctx.driveConfig,today,opts.forceBackup)){
+      // Backup completo antes de gravar: diario/manual/recuperacao e
+      // SEMPRE forcado na primeira escrita deste aparelho, em conflito,
+      // revisao a regredir/base mais pequena ou apagamentos que encolhem.
+      // Backup forcado que falhe para a sincronizacao antes da fusao.
+      const forceBackup=!!(opts.forceBackup||safety.firstConnection||safety.conflict||
+        safety.strongConfirmed||(safety.shrink&&(safety.shrink.games||safety.shrink.events)));
+      if(HandballFragments.backupDue(ctx.driveConfig,today,forceBackup)){
         try{
           // Backup so completo: FAP resolvido e checksums verificados.
           const complete=await completeRemoteForBackup(remote,databaseFolderId);
+          assertNoLocalCredentials(complete,"backup completo");
           const backupFolderId=await ensureDrivePath(["00 - Base de Dados","Backups"]);
           const stamp=new Date().toISOString().slice(0,16).replace("T","_").replace(":","");
-          await uploadDriveFile("handball_muse_base_dados_"+stamp+"_rev"+(Number(remote.revision)||0)+".json",
+          const savedBackup=await uploadDriveFile("handball_muse_base_dados_"+stamp+"_rev"+(Number(remote.revision)||0)+".json",
             JSON.stringify(complete),"application/json",null,backupFolderId);
-          ctx.driveConfig.lastBackupDate=today; saveDriveConfig();
+          // Leitura de volta do backup: revisao/checksum/contagens.
+          const backupBack=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
+            encodeURIComponent(savedBackup.id)+"?alt=media");
+          await verifyDatabaseChecksum(backupBack,"backup relido da Drive");
+          const bb=HandballDeviceSafety.databaseSummary(backupBack);
+          const rb=HandballDeviceSafety.databaseSummary(complete);
+          if(bb.revision!==rb.revision||bb.realGames!==rb.realGames||bb.realEvents!==rb.realEvents)
+            throw new Error("leitura de volta do backup não bate em revisão/contagens");
+          ctx.driveConfig.lastBackupDate=today;
+          ctx.driveConfig.lastBackupRevision=Number(remote.revision)||0;
+          saveDriveConfig();
+          fragmentNote+=" Backup completo da revisão "+(Number(remote.revision)||0)+
+            " gravado e relido ("+bb.realGames+" jogo(s), "+bb.realEvents+" eventos).";
           try{ const rot=await rotateBackups(backupFolderId);
             if(rot.trash.length) fragmentNote+=" Backups: "+rot.trash.length+" antigo(s) para o lixo recuperável (retenção 14 recentes + 1/mês).";
           }catch(e){ fragmentNote+=" ⚠ Rotação de backups falhou ("+(e.message||e)+"); nenhum backup foi apagado."; }
         }catch(e){
+          if(forceBackup)
+            throw new Error("Backup completo obrigatório antes de gravar falhou ("+(e.message||e)+
+              "). Sincronização parada antes da fusão; nada foi sobrescrito.");
           fragmentNote+=" ⚠ Backup completo adiado ("+(e.message||e)+"); nenhum backup incompleto foi gravado e a data nao foi marcada.";
         }
       }
@@ -1071,8 +1348,9 @@ async function syncDriveDatabase(manual,opts){
           saved=await uploadDriveFile(DRIVE_DATABASE_NAME,payload,"application/json",existing||null,databaseFolderId,
             {appProperties:{hmRevision:String(revision)}});
           ctx.driveConfig.databaseFileId=saved.id;
+          await verifyCentralReadBack(saved,revision,payload);
           ctx.driveConfig.lastCentralMirrorDate=today;
-          fragmentNote+=" Espelho central diário completo gravado na mesma revisão.";
+          fragmentNote+=" Espelho central diário completo gravado e relido na mesma revisão.";
         }else{
           fragmentNote+=" ⚠ Espelho central adiado: FAP por resolver; nenhum espelho incompleto foi gravado.";
         }
@@ -1096,9 +1374,10 @@ async function syncDriveDatabase(manual,opts){
         }else if(existingFapFile&&existingChecksum===fapChecksum){
           fragmentNote+=" FAP separado inalterado (checksum igual), não reescrito.";
         }else{
-          await uploadDriveFile(DRIVE_FAP_NAME,JSON.stringify({
-            schema:"handball_muse_fap",version:1,revision,checksum:fapChecksum,
-            updatedAt:new Date().toISOString(),fap:ctx.store.fap}),
+          const fapDoc={schema:"handball_muse_fap",version:1,revision,checksum:fapChecksum,
+            updatedAt:new Date().toISOString(),fap:ctx.store.fap};
+          assertNoLocalCredentials(fapDoc,"ficheiro FAP separado");
+          await uploadDriveFile(DRIVE_FAP_NAME,JSON.stringify(fapDoc),
             "application/json",existingFapFile||null,databaseFolderId,
             {appProperties:{hmFapChecksum:fapChecksum,hmRevision:String(revision)}});
         }
@@ -1116,7 +1395,7 @@ async function syncDriveDatabase(manual,opts){
           ctx.driveConfig.pendingFragments=[]; ctx.driveConfig.fragmentRepairKeys=[];
           ctx.driveConfig.lastFragmentRevision=revision;
           saveDriveConfig();
-          fragmentNote+=" Fragmentada: "+fw.changed+" fragmento(s) gravado(s), "+
+          fragmentNote+=" Fragmentada: "+fw.changed+" fragmento(s) gravado(s) e relido(s) com checksum, "+
             fw.unchanged+" reutilizado(s), manifesto na revisão "+revision+".";
           saved=manifestFile||saved;
         }catch(e){
@@ -1146,8 +1425,9 @@ async function syncDriveDatabase(manual,opts){
           saved=await uploadDriveFile(DRIVE_DATABASE_NAME,payload,"application/json",existing||null,databaseFolderId,
             {appProperties:{hmRevision:String(revision)}});
           ctx.driveConfig.databaseFileId=saved.id;
+          await verifyCentralReadBack(saved,revision,payload);
           ctx.driveConfig.lastCentralMirrorDate=today;
-          fragmentNote+=" Espelho central completo gravado (revisão "+revision+").";
+          fragmentNote+=" Espelho central completo gravado e relido (revisão "+revision+").";
         }
       }else{
         fragmentNote+=" Espelho central adiado (diário/manual; última cópia "+
@@ -1156,6 +1436,18 @@ async function syncDriveDatabase(manual,opts){
       mark("espelho");
     }
     ctx.driveConfig.lastRevision=revision;
+    {
+      const finalSummary=HandballDeviceSafety.databaseSummary({
+        games:syncGames(),atletas:ctx.store.atletas||{},treinos:ctx.store.treinos||[],
+        revision,checksum:(previousManifest&&revision===expectedRevision)?previousManifest.checksum:null});
+      const finalWriter=noDelta&&safety.summary&&safety.summary.lastWriter
+        ? safety.summary.lastWriter : currentWriter(revision);
+      recordKnownBase(finalSummary,finalWriter);
+      ctx.driveConfig.lastConflict=null;
+      if(ctx.driveConfig.firstConnection&&ctx.driveConfig.firstConnection.status==="confirmed")
+        ctx.driveConfig.firstConnection.syncedRevision=revision;
+      fragmentNote+=" "+HandballDeviceSafety.writerText(finalWriter)+".";
+    }
     // Medida 5: derivados em segundo plano, fora do tempo critico.
     const derivedQueued=queueDerivedGames(revision);
     if(derivedQueued)fragmentNote+=" "+derivedQueued+" derivado(s) em segundo plano.";
@@ -1188,6 +1480,7 @@ async function syncDriveDatabase(manual,opts){
 }
 function scheduleDriveSync(){
   if(!ctx.driveConfig || ctx.driveConfig.database === false || !ctx.driveConfig.folderChosen) return;
+  if(ctx._readOnlyInspection||!deviceRole()||!firstConnectionConfirmed()) return; // so-leitura: nunca automatica
   if(isLiveLocked() && ctx.game && ctx.game.clockStart) return;
   if(!ctx.driveConfig.lastSync){
     if(document.getElementById("driveStatus"))
@@ -1254,6 +1547,48 @@ const clearCred=(field,label)=>{ if(!ctx.driveConfig[field]){mostrarMensagem(lab
   ctx.driveConfig[field]=""; saveDriveConfig(); renderDrive(); mostrarMensagem(label+" apagado deste aparelho."); };
 const clearClientBtn=$("driveClearClientIdBtn"); if(clearClientBtn)clearClientBtn.onclick=()=>clearCred("clientId","o Client ID");
 const clearKeyBtn=$("driveClearApiKeyBtn"); if(clearKeyBtn)clearKeyBtn.onclick=()=>clearCred("apiKey","a API key");
+
+// Etapa 1: papel do aparelho, inspeccao so-leitura, confirmacao e Nvidia local.
+const roleSaveBtn=$("deviceRoleSaveBtn");
+if(roleSaveBtn)roleSaveBtn.onclick=()=>{
+  const role=HandballDeviceSafety.normalizeDeviceRole($("deviceRoleSelect").value);
+  if(!role){mostrarMensagem("Escolhe o papel deste aparelho: Ao vivo (iPad) ou Pós-jogo (Mac).");return;}
+  if(role==="postgame"&&ctx.store.activeGameId&&ctx.game&&!ctx.game.finished){
+    mostrarMensagem("Há um jogo ao vivo por terminar neste aparelho. Termina-o primeiro; o modo Pós-jogo (Mac) não regista ao vivo.");return;}
+  ctx.driveConfig.deviceRole=role;
+  ctx.driveConfig.deviceName=String($("deviceNameInput").value||"").trim().slice(0,60);
+  saveDriveConfig(); renderDrive();
+  mostrarMensagem("Papel guardado só neste aparelho: "+HandballDeviceSafety.roleLabel(role)+
+    (ctx.driveConfig.deviceName?" · "+ctx.driveConfig.deviceName:"")+
+    (firstConnectionConfirmed()?".":". Primeira ligação continua em só leitura: inspecciona e confirma a base da Drive antes de sincronizar."));
+};
+const inspectBtn=$("driveInspectBtn");
+if(inspectBtn)inspectBtn.onclick=driveAction(async()=>{
+  const r=await inspectDriveBaseReadOnly();
+  mostrarMensagem("Inspecção só leitura concluída. Nada foi gravado na Drive.\n\n"+
+    (r.remote?HandballDeviceSafety.summaryText(r.summary):"Base não encontrada nesta pasta.")+"\n"+
+    HandballDeviceSafety.writerText(r.summary.lastWriter)+
+    (r.assessment.blockers.length?"\n\n⛔ "+r.assessment.blockers.join("\n\n"):"")+
+    (r.assessment.strongConfirmations.length?"\n\n⚠ "+r.assessment.strongConfirmations.join("\n\n"):""));
+});
+const confirmBaseBtn=$("driveConfirmBaseBtn");
+if(confirmBaseBtn)confirmBaseBtn.onclick=driveAction(confirmInspectedBase);
+const nvidiaSaveBtn=$("nvidiaSaveBtn");
+if(nvidiaSaveBtn)nvidiaSaveBtn.onclick=()=>{
+  const input=$("nvidiaApiKey"); const value=input?input.value.trim():"";
+  if(value.length<12){mostrarMensagem("Chave Nvidia incompleta. Cola a chave só neste campo, nunca na conversa.");return;}
+  ctx.driveConfig.nvidiaApiKey=value; if(input)input.value="";
+  saveDriveConfig(); renderDrive();
+  mostrarMensagem("Chave Nvidia guardada só neste aparelho, valor oculto. Não sincroniza para a Drive nem entra em backups/exports.");
+};
+const nvidiaClearBtn=$("nvidiaClearBtn");
+if(nvidiaClearBtn)nvidiaClearBtn.onclick=()=>{
+  if(!ctx.driveConfig.nvidiaApiKey){mostrarMensagem("A chave Nvidia já não está configurada neste aparelho.");return;}
+  if(!confirm("Apagar a chave Nvidia guardada neste aparelho?"))return;
+  if(!confirm("Confirmar outra vez: apagar a chave Nvidia deste aparelho?"))return;
+  ctx.driveConfig.nvidiaApiKey=""; saveDriveConfig(); renderDrive();
+  mostrarMensagem("Chave Nvidia apagada deste aparelho.");
+};
 $("driveSaveConfigBtn").onclick = driveAction(async () => {
   readDriveConfigFromInputs();
   mostrarMensagem("Configuração Google guardada neste aparelho.");
@@ -1365,5 +1700,5 @@ $("importFile").onchange = e => {
   }).catch(()=>mostrarMensagem("Ficheiro JSON/sessão não reconhecido. Nada foi alterado."));
   e.target.value="";
 };
-export const api = registerModule("09b-drive-merge-sync.mjs", { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, driveDatabasePayload, derivedKeyOf, writeDerivedGames, queueDerivedGames, flushDerivedGames, scheduleDerivedGames, resumeDerivedGames, fetchDeferredFap, shellSyncBlock, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, planFragmentedDrive, writeFragmentedDrive, assertRemoteUnchanged, rotateBackups, syncGames, syncStoreView, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction });
+export const api = registerModule("09b-drive-merge-sync.mjs", { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, driveDatabasePayload, derivedKeyOf, writeDerivedGames, queueDerivedGames, flushDerivedGames, scheduleDerivedGames, resumeDerivedGames, fetchDeferredFap, shellSyncBlock, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, planFragmentedDrive, writeFragmentedDrive, assertRemoteUnchanged, rotateBackups, syncGames, syncStoreView, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction, inspectDriveBaseReadOnly, confirmInspectedBase, assertSyncSafety, currentWriter });
 export { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, driveDatabasePayload, derivedKeyOf, writeDerivedGames, queueDerivedGames, flushDerivedGames, scheduleDerivedGames, resumeDerivedGames, fetchDeferredFap, shellSyncBlock, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, planFragmentedDrive, writeFragmentedDrive, assertRemoteUnchanged, rotateBackups, syncGames, syncStoreView, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction };

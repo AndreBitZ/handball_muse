@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.45.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.45.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.45.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.45.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.46.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.46.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.46.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.46.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -161,6 +161,8 @@ function renderGamesTab(){
     }).join("")}</div>`:q?'<p class="emptyState">Sem jogos para esta pesquisa em todas as épocas/escalões.</p>':'<p class="emptyState">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{ctx.selectedGameId=btn.dataset.openGame;drawDetail();});
     document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
+      if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame"){
+        mostrarMensagem("Este aparelho está em modo Pós-jogo (Mac): não retoma registo ao vivo. Retoma no iPad (Ao vivo); aqui consultas e produzes o pós-jogo.");return;}
       ctx.game=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame); ctx.store.current=ctx.game.id;
       ctx.store.activeGameId=ctx.game.id; save(); setTab("live"); render();
     });
@@ -430,6 +432,14 @@ function activeUnfinishedGame(){
   return (ctx.store.games||[]).find(g=>g.id===ctx.store.activeGameId&&!g.finished)||null;
 }
 function normalizeLiveState(){
+  // Mac Pos-jogo nunca fica preso no Ao vivo, mesmo que um jogo por
+  // terminar tenha vindo por sincronizacao/restauro: fica guardado e
+  // retoma-se no iPad.
+  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame"){
+    ctx.store.activeGameId=null;
+    if(ctx.currentTab==="live"||ctx.store.uiTab==="live"){ctx.currentTab="inicio";ctx.store.uiTab="inicio";}
+    return null;
+  }
   const active=activeUnfinishedGame();
   if(active){ctx.game=active;ctx.store.current=active.id;ctx.currentTab="live";ctx.store.uiTab="live";return active;}
   // Jogo terminado/ausente nunca e activo, mesmo que activeGameId/uiTab

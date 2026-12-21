@@ -113,7 +113,8 @@ function makeDevice(drive, store, configExtra) {
     clientId: "123456789-abc123.apps.googleusercontent.com",
     apiKey: "AIza" + "x".repeat(30),
     folderId: drive.root.id, folderName: "handballmuse", folderChosen: true,
-    database: true, folderIds: {}, lastSync: "2026-12-16 10:00"
+    database: true, folderIds: {}, lastSync: "2026-12-16 10:00",
+    deviceRole: "live", deviceName: "iPad Ao vivo", localDeviceId: "ipad-teste"
   }, configExtra || {});
   const dom = new JSDOM(appHtml(), {
     url: "https://andrebitz.github.io/handball_muse/app/index.html",
@@ -277,17 +278,32 @@ const setFragmented = (dev, on) => {
       drive.contentOf("handball_muse_base_dados.json").revision &&
     (savedConfig(dev).pendingFragments || []).length === 0);
 
-  // G: aparelho novo descarrega tudo via manifesto, sem descarregar central
+  // G: primeiro Mac (Pos-jogo) inspecciona so-leitura, confirma e so depois
+  // descarrega tudo via manifesto, sem descarregar central na sync.
+  await dev.ctx.flushDerivedGames().catch(()=>{});
+  const devNovo = makeDevice(drive, emptyStore(), { lastSync: undefined,
+    deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-teste" });
   mark = drive.calls.length;
-  const devNovo = makeDevice(drive, emptyStore(), { lastSync: undefined });
+  const blockedFirst = await devNovo.ctx.syncDriveDatabase(true);
+  check("primeiro Mac sem inspeccao nao sincroniza nem grava",
+    blockedFirst === null && drive.uploadsSince(mark).length === 0);
+  const inspection = await devNovo.ctx.inspectDriveBaseReadOnly();
+  const inspectionDownloads = drive.downloadsSince(mark);
+  check("inspeccao primeiro Mac so leitura mostra base revisao escritor sem gravar",
+    inspection.summary.realGames === 2 && inspection.summary.revision > 0 &&
+    !!inspection.summary.lastWriter && drive.uploadsSince(mark).length === 0 &&
+    devNovo.d.getElementById("driveInspectResult").textContent.includes("nada foi gravado"));
+  await devNovo.ctx.confirmInspectedBase();
+  mark = drive.calls.length;
   await devNovo.ctx.syncDriveDatabase(true);
   await new Promise(r=>setTimeout(r,30));
   if(devNovo.ctx._deferredFapPromise) await devNovo.ctx._deferredFapPromise;
   const downloadsG = drive.downloadsSince(mark);
-  check("aparelho novo: le manifesto+fragmentos, nao descarrega a central",
+  check("primeiro Mac: inspeccao le manifesto+fragmentos; sync relê backup/espelho",
+    inspectionDownloads.includes("handball_muse_manifesto.json") &&
+    inspectionDownloads.some(n => n.startsWith("fragmento_jogo_")) &&
     downloadsG.includes("handball_muse_manifesto.json") &&
-    downloadsG.some(n => n.startsWith("fragmento_jogo_")) &&
-    !downloadsG.includes("handball_muse_base_dados.json"));
+    downloadsG.some(n => /^handball_muse_base_dados_.*_rev\d+\.json$/.test(n)));
   check("aparelho novo: jogos/eventos/atletas/FAP/tombstones/minhaEquipa montados",
     devNovo.ctx.store.games.length === 2 &&
     devNovo.ctx.store.games.find(g => g.id === "g1").events.length === 2 &&
@@ -309,7 +325,10 @@ const setFragmented = (dev, on) => {
   dev.ctx.deleteGameWithTombstone("g2");
   clearTimeout(dev.ctx.driveSyncTimer);
   await dev.ctx.syncDriveDatabase(true);
-  const devNovo2 = makeDevice(drive, emptyStore(), { lastSync: undefined, deviceId: "dev-novo-2" });
+  const devNovo2 = makeDevice(drive, emptyStore(), { lastSync: undefined, deviceId: "dev-novo-2",
+    deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-teste-2" });
+  await devNovo2.ctx.inspectDriveBaseReadOnly();
+  await devNovo2.ctx.confirmInspectedBase();
   await devNovo2.ctx.syncDriveDatabase(true);
   check("tombstone preservado via fragmentos: jogo apagado nao regressa",
     !devNovo2.ctx.store.games.some(g => g.id === "g2") &&
@@ -321,7 +340,8 @@ const setFragmented = (dev, on) => {
   shellStore.games = [Object.assign(game("casca", "Sénior Feminino", "J08", "Equipa B"),
     { events: [], finished: false })];
   shellStore.current = "casca";
-  const devCasca = makeDevice(drive, shellStore, { lastSync: undefined, deviceId: "dev-casca" });
+  const devCasca = makeDevice(drive, shellStore, { lastSync: undefined, deviceId: "dev-casca",
+    deviceRole: "postgame", localDeviceId: "mac-casca" });
   mark = drive.calls.length;
   const shellResult = await devCasca.ctx.syncDriveDatabase(true);
   check("cascas vazias bloqueiam primeira sync sem escrever",
@@ -450,7 +470,8 @@ const setFragmented = (dev, on) => {
   const calP=Object.values(dev.ctx.store.fap.escaloes).reduce((n,e)=>n+(e.calendario||[]).length,0);
   check("externo stale: sync adopta calendario Estarreja/Garrett com pendentes locais",
     calP===2 && dev.ctx.store.pendingDriveSync===false &&
-    dev.d.body.textContent.includes("ESTARREJA AC") && dev.d.body.textContent.includes("CJ A. GARRETT"));
+    JSON.stringify(dev.ctx.store.fap).includes("ESTARREJA AC") &&
+    JSON.stringify(dev.ctx.store.fap).includes("CJ A. GARRETT"));
   check("externo stale: revisao avanca e metadados reparados, diagnostico verdade",
     drive.contentOf("handball_muse_manifesto.json").revision>extRev &&
     drive.byName("handball_muse_base_dados.json")[0].appProperties.hmRevision===

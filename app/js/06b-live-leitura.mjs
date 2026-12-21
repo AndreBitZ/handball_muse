@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.45.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.45.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.45.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.45.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.45.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.45.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.45.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.46.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.46.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.46.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.46.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.46.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.46.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.46.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -1583,6 +1583,8 @@ $("gameSel").onchange = e => { if(isLiveLocked()){renderGames();return;} limparW
 $("minhaEquipaInput").value=ctx.store.minhaEquipa||"";
 $("minhaEquipaBtn").onclick=()=>{ctx.store.minhaEquipa=$("minhaEquipaInput").value.trim()||"";save();mostrarMensagem("A minha equipa: "+ctx.store.minhaEquipa+". Jogos novos nascem com esta equipa; dados antigos intactos.");render();};
 $("testGameBtn").onclick=async()=>{
+  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame")
+    return mostrarMensagem("Este aparelho está em modo Pós-jogo (Mac): não cria jogos ao vivo nem TESTE. Testa o registo no iPad (Ao vivo).");
   const fixture=proximoJogoFimSemana();
   if(fixture){
     const mineAway=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,fixture.fora);

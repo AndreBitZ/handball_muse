@@ -1,8 +1,9 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.45.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.45.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.45.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.46.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.46.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.46.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.46.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -66,6 +67,43 @@ if(!Array.isArray(ctx.driveConfig.pendingFragments)) ctx.driveConfig.pendingFrag
 if(!ctx.driveConfig.folderIds) ctx.driveConfig.folderIds = {};
 if(!ctx.driveConfig.fileIds) ctx.driveConfig.fileIds = {};
 if(!Array.isArray(ctx.driveConfig.pendingDerivedKeys)) ctx.driveConfig.pendingDerivedKeys = [];
+// Etapa 1 pos-jogo (seguranca iPad/Mac): papel, identidade e confirmacao da
+// primeira ligacao vivem SO neste aparelho (driveConfig local). Nunca entram
+// na base sincronizada, fragmentos, backups ou exports. Aparelho que ja
+// sincronizou antes desta versao fica confirmado (grandfather) e o papel
+// por defeito e Ao vivo, editavel em Definicoes; aparelho novo nasce sem
+// papel e em so-leitura ate inspeccionar e confirmar a base da Drive.
+if(!ctx.driveConfig.localDeviceId)
+  ctx.driveConfig.localDeviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,10);
+ctx.driveConfig.deviceRole = HandballDeviceSafety.normalizeDeviceRole(ctx.driveConfig.deviceRole);
+if(!ctx.driveConfig.deviceRole && ctx.driveConfig.lastSync) ctx.driveConfig.deviceRole = "live";
+if(typeof ctx.driveConfig.deviceName !== "string") ctx.driveConfig.deviceName = "";
+if(!ctx.driveConfig.firstConnection || typeof ctx.driveConfig.firstConnection !== "object")
+  ctx.driveConfig.firstConnection = ctx.driveConfig.lastSync
+    ? {status:"confirmed",legacy:true,confirmedAt:null,revision:Number(ctx.driveConfig.lastRevision)||null}
+    : {status:"read-only-pending"};
+if(ctx.driveConfig.lastSync && ctx.driveConfig.firstConnection.status!=="confirmed")
+  ctx.driveConfig.firstConnection = {status:"confirmed",legacy:true,confirmedAt:null,
+    revision:Number(ctx.driveConfig.lastRevision)||null};
+function deviceRole(){ return HandballDeviceSafety.normalizeDeviceRole(ctx.driveConfig.deviceRole); }
+function deviceDisplayName(){
+  return String(ctx.driveConfig.deviceName||"").trim() ||
+    (deviceRole()==="postgame" ? "Mac Pós-jogo" : deviceRole()==="live" ? "iPad Ao vivo" : "Este aparelho");
+}
+function firstConnectionConfirmed(){
+  return !!(ctx.driveConfig.lastSync ||
+    (ctx.driveConfig.firstConnection && ctx.driveConfig.firstConnection.status==="confirmed"));
+}
+function credentialValues(){
+  return [ctx.driveConfig.clientId,ctx.driveConfig.apiKey,ctx.driveConfig.nvidiaApiKey]
+    .filter(v=>typeof v==="string"&&v.length>=12);
+}
+function assertNoLocalCredentials(value,label){
+  return HandballDeviceSafety.assertNoCredentials(value,credentialValues(),label);
+}
+function assertNoLocalCredentialsInText(text,label){
+  return HandballDeviceSafety.assertNoCredentialsInText(text,credentialValues(),label);
+}
 const driveStatus = msg => { $("driveStatus").textContent = msg; };
 let driveConfigQuotaWarned=false;
 function pruneDriveIdCaches(){
@@ -339,5 +377,5 @@ function mergeSessionGame(incoming){
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame });
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
 export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

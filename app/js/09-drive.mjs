@@ -1,7 +1,8 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.45.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.45.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.46.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.46.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.46.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -16,6 +17,49 @@ const saveDriveConfig = (...args) => callModule("saveDriveConfig", ...args);
 const validateGame = (...args) => callModule("validateGame", ...args);
 // handball_muse modulo 09-drive.js - Ligacao, configuracao, leitura/escrita de ficheiros Drive.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
+function localDatabaseSummary(){
+  const games=(ctx.store&&ctx.store.games)||[];
+  return HandballDeviceSafety.databaseSummary({games,atletas:(ctx.store&&ctx.store.atletas)||{},
+    treinos:(ctx.store&&ctx.store.treinos)||[],revision:Number(ctx.driveConfig.lastRevision)||0});
+}
+function renderDeviceSecurity(){
+  const el=$("deviceSecurityStatus"); if(!el) return;
+  const role=HandballDeviceSafety.normalizeDeviceRole(ctx.driveConfig.deviceRole);
+  const roleSel=$("deviceRoleSelect"); if(roleSel)roleSel.value=role||"";
+  const nameInput=$("deviceNameInput");
+  if(nameInput&&document.activeElement!==nameInput)nameInput.value=ctx.driveConfig.deviceName||"";
+  const fc=ctx.driveConfig.firstConnection||{};
+  const confirmed=!!(ctx.driveConfig.lastSync||fc.status==="confirmed");
+  const known=ctx.driveConfig.knownBaseSummary||null;
+  const writer=ctx.driveConfig.lastKnownWriter||null;
+  const local=localDatabaseSummary();
+  const lines=[
+    "Papel: <b>"+escHtml(HandballDeviceSafety.roleLabel(role))+"</b>"+
+      (ctx.driveConfig.deviceName?" · "+escHtml(ctx.driveConfig.deviceName):"")+
+      " · aparelho …"+escHtml(String(ctx.driveConfig.localDeviceId||"").slice(-6)),
+    confirmed
+      ? "Primeira ligação: <b>confirmada</b>"+(fc.legacy?" (aparelho já sincronizava antes desta versão)":
+          fc.confirmedAt?" em "+escHtml(fc.confirmedAt):"")+"."
+      : "Primeira ligação: <b>só leitura</b> — sincronização bloqueada até inspeccionar e confirmar a base da Drive.",
+    "Neste aparelho: "+escHtml(HandballDeviceSafety.summaryText(local))+
+      (ctx.store&&ctx.store.pendingDriveSync?" · alterações por enviar":"")+".",
+    known?("Base conhecida: "+escHtml(HandballDeviceSafety.summaryText(known))+".")
+      :"Base conhecida: ainda nenhuma neste aparelho.",
+    escHtml(HandballDeviceSafety.writerText(writer))+".",
+    ctx.driveConfig.lastConflict?("<b>⚠ Conflito registado:</b> "+escHtml(ctx.driveConfig.lastConflict)+"."):""
+  ].filter(Boolean);
+  el.innerHTML=lines.map(x=>"<div>"+x+"</div>").join("");
+  const confirmBtn=$("driveConfirmBaseBtn");
+  if(confirmBtn){
+    const pending=ctx.driveConfig.pendingInspection;
+    confirmBtn.disabled=!(pending&&pending.fingerprint&&!confirmed);
+    confirmBtn.textContent=confirmed?"Base já confirmada":"Confirmar base inspeccionada";
+  }
+  const nvidiaState=$("nvidiaApiKeyState");
+  if(nvidiaState)nvidiaState.textContent="Chave Nvidia (opcional, pós-jogo futuro): "+
+    (ctx.driveConfig.nvidiaApiKey?"configurada neste aparelho (valor oculto)":"por configurar");
+  const nvidiaInput=$("nvidiaApiKey"); if(nvidiaInput)nvidiaInput.value="";
+}
 function renderDrive(){
   // Etapa 6: credenciais nunca repostas visiveis. Campos nascem vazios;
   // so o estado configurado/por configurar e mostrado.
@@ -48,6 +92,7 @@ function renderDrive(){
     check(!!ctx.driveToken && Date.now()<ctx.driveTokenExpiry-60000,"Conta Google ligada nesta sessão")+
     check(!!ctx.driveConfig.folderChosen && !!ctx.driveConfig.folderId,"Pasta raiz escolhida na Drive")+
     check(!!ctx.driveConfig.lastSync,"Primeira sincronização confirmada"+(ctx.driveConfig.lastSync?": "+escHtml(ctx.driveConfig.lastSync):""));
+  renderDeviceSecurity();
   if(!ctx.driveConfig.clientId || !ctx.driveConfig.apiKey)
     driveStatus("Base de dados Drive por ligar: falta a configuração única do Google, Client ID e API key. Os jogos estão guardados neste aparelho.");
   else if(!ctx.driveConfig.folderChosen)
@@ -94,6 +139,8 @@ function localBackupContent(){
   const fapCompleto=!fap||!!fap.escaloes||
     (!fap.ref&&(Object.keys(fap.equipas||{}).length>0||
       Object.keys(fap.atletas||{}).length>0));
+  HandballDeviceSafety.assertNoCredentials(ctx.store,
+    [ctx.driveConfig.clientId,ctx.driveConfig.apiKey,ctx.driveConfig.nvidiaApiKey],"backup local");
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
     exportedAt:new Date().toISOString(),appVersion:APP_VERSION,
     _meta:{fapCompleto,
@@ -167,7 +214,10 @@ async function dryRunDriveSync(){
         `${onlyRemote} só na Drive, ${both} nos dois lados; nova revisão ${(Number(remote.revision)||0)+1}.`;
     } else remoteInfo="Drive lida sem gravar: base central ainda não existe; a primeira sincronização vai criá-la.";
   }
-  const html=`<b>Simulação sem gravar:</b> ${inv.rows.length} jogo(s) locais, ${inv.totalEvents} eventos, `+
+  const roleNow=HandballDeviceSafety.normalizeDeviceRole(ctx.driveConfig.deviceRole);
+  const html=`<b>Simulação sem gravar:</b> papel ${escHtml(HandballDeviceSafety.roleLabel(roleNow))}; `+
+    `${ctx.driveConfig.lastSync?"primeira ligação já confirmada":"primeira ligação em só leitura até inspeccionar e confirmar"}; `+
+    `${inv.rows.length} jogo(s) locais, ${inv.totalEvents} eventos, `+
     `${inv.duplicates.length} possível(is) duplicado(s).<div>${escHtml(remoteInfo)}</div>`+
     `<div>Pastas de jogo previstas:</div>`+paths.map(p=>`<div>• ${escHtml(p)}</div>`).join("");
   $("dryRunResult").innerHTML=html;
@@ -277,16 +327,25 @@ async function chooseDriveFolder(){
       if(!doc) return;
       if(ctx.driveConfig.folderId!==doc.id){
         // IDs em cache pertencem a raiz antiga: revalidar do zero.
+        // Pasta nova = base nova por provar: volta a so-leitura ate
+        // inspeccionar e confirmar, mesmo num aparelho ja sincronizado.
         ctx.driveConfig.folderIds={}; ctx.driveConfig.fileIds={};
         ctx.driveConfig.databaseFileId=null;
+        ctx.driveConfig.pendingInspection=null;
+        ctx.driveConfig.firstConnection={status:"read-only-pending",folderChangedAt:new Date().toISOString()};
+        ctx.driveConfig.knownBaseSummary=null;
+        ctx.driveConfig.lastKnownWriter=null;
+        ctx.driveConfig.lastRevision=null;
+        ctx.driveConfig.lastFragmentRevision=null;
+        ctx.driveConfig.lastSync=null;
       }
       ctx.driveConfig.folderId = doc.id;
       ctx.driveConfig.folderName = doc.name||"";
       ctx.driveConfig.folderChosen = true;
       ctx.driveConfig.database = true;
       saveDriveConfig(); renderDrive();
-      driveStatus("Pasta handballmuse escolhida. Nada foi sincronizado: carrega Testar ligação e Simular sincronização.");
-      mostrarMensagem("Pasta handballmuse escolhida. Nada foi sincronizado ainda.\n\nCarrega Testar ligação e depois Simular sincronização.");
+      driveStatus("Pasta handballmuse escolhida. Nada foi sincronizado nem gravado: carrega Inspeccionar base Drive — só leitura e confirma jogos/eventos/revisão antes de sincronizar.");
+      mostrarMensagem("Pasta handballmuse escolhida. Nada foi sincronizado nem gravado ainda.\n\nCarrega Inspeccionar base Drive — só leitura, confirma jogos/eventos/revisão e depois Confirmar base inspeccionada.");
     })
     .build();
   picker.setVisible(true);
@@ -498,5 +557,5 @@ async function uploadDriveFile(name, content, mimeType, existingFile, folderId, 
     throw e;
   }
 }
-export const api = registerModule("09-drive.mjs", { renderDrive, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile });
-export { renderDrive, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile };
+export const api = registerModule("09-drive.mjs", { renderDrive, renderDeviceSecurity, localDatabaseSummary, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile });
+export { renderDrive, renderDeviceSecurity, localDatabaseSummary, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile };

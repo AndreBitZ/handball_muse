@@ -60,7 +60,8 @@ const dom = new JSDOM(html, {
       clientId: "123456789-abc123.apps.googleusercontent.com",
       apiKey: "AIzaTeste12345678901234567890",
       folderId: "pasta-raiz-teste",
-      folderName: "handballmuse", folderChosen: true, database: true
+      folderName: "handballmuse", folderChosen: true, database: true,
+      deviceRole: "live", deviceName: "iPad Ao vivo", localDeviceId: "ipad-drive-teste"
     }));
   }
 });
@@ -71,23 +72,36 @@ d.head.appendChild(fake);
 w.google = { accounts: { oauth2: { initTokenClient: cfg => ({
   requestAccessToken: () => cfg.callback({ access_token: "token-teste", expires_in: 3600 })
 }) } } };
+const uploadedById = new Map();
 w.fetch = async (url, options = {}) => {
   const u = String(url), body = String(options.body || "");
   calls.push({ url: u, method: options.method || "GET", body });
   let data;
   if (u.includes("/drive/v3/files?q=")) {
     const q = decodeURIComponent(u);
-    data = q.includes("handball_muse_base_dados.json")
-      ? { files: [{ id: "db1", name: "handball_muse_base_dados.json" }] }
-      : { files: [] };
+    if (q.includes("name = '00 - Base de Dados'"))
+      data = { files: [{ id: "folder-db", name: "00 - Base de Dados", mimeType: "application/vnd.google-apps.folder" }] };
+    else if (q.includes("handball_muse_base_dados.json") && q.includes("folder-db"))
+      data = { files: [{ id: "db1", name: "handball_muse_base_dados.json" }] };
+    else data = { files: [] };
   } else if (u.includes("/drive/v3/files?fields=")) {
     const meta = JSON.parse(body); data = { id: "folder-" + meta.name, name: meta.name, mimeType: meta.mimeType };
   } else if (u.includes("/drive/v3/files/db1?alt=media")) {
-    data = remoteDb;
+    data = uploadedById.get("db1") || remoteDb;
+  } else if (/\/drive\/v3\/files\/([^?]+)\?alt=media/.test(u)) {
+    const id = decodeURIComponent(u.match(/\/drive\/v3\/files\/([^?]+)\?alt=media/)[1]);
+    data = uploadedById.get(id) || {};
+  } else if (u.includes("/upload/drive/v3/files")) {
+    const metaPart = body.split("\r\n\r\n")[1] || "{}";
+    let meta = {}; try { meta = JSON.parse(metaPart.split("\r\n--")[0]); } catch(e) {}
+    const name = meta.name || (body.includes(".csv") ? "jogo.csv" : "jogo.json");
+    const existingId = (u.match(/\/upload\/drive\/v3\/files\/([^?]+)/) || [])[1];
+    const id = existingId ? decodeURIComponent(existingId) : "id-" + name;
+    const contentPart = body.split("\r\n\r\n").slice(2).join("\r\n\r\n").replace(/\r\n--[^]*$/, "");
+    try { uploadedById.set(id, JSON.parse(contentPart)); } catch(e) { uploadedById.set(id, contentPart); }
+    data = { id, name, webViewLink: "https://drive.google.com/file/d/" + id };
   } else {
-    const name = body.includes("handball_muse_base_dados.json") ? "handball_muse_base_dados.json"
-      : body.includes(".csv") ? "jogo.csv" : "jogo.json";
-    data = { id: "id-" + name, name, webViewLink: "https://drive.google.com/file/d/id-" + name };
+    data = {};
   }
   return { ok: true, status: 200, text: async () => JSON.stringify(data) };
 };
@@ -95,13 +109,21 @@ w.fetch = async (url, options = {}) => {
   d.getElementById("driveDryRunBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   await new Promise(r => setTimeout(r, 150));
   const dryUploads = calls.filter(c => c.url.includes("/upload/")).length;
+  // Etapa 1: primeira ligacao so-leitura -> inspeccionar -> confirmar -> sync.
+  const blockedFirst = await w.__ctx.syncDriveDatabase(true);
+  const inspection = await w.__ctx.inspectDriveBaseReadOnly();
+  const inspectUploads = calls.filter(c => c.url.includes("/upload/")).length;
+  await w.__ctx.confirmInspectedBase();
   d.getElementById("driveSyncBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
-  await new Promise(r => setTimeout(r, 150));
+  await new Promise(r => setTimeout(r, 700));
   const saved = w.__ctx.store;
   const dbUpload = [...calls].reverse().find(c => c.url.includes("/upload/drive/v3/files/db1"));
   const checks = [
     ["inventário pré-configuração visível", d.getElementById("preflightInventory").textContent.includes("Inventário deste aparelho")],
     ["simulação não grava na Drive", dryUploads === 0 && d.getElementById("dryRunResult").textContent.includes("Simulação sem gravar")],
+    ["primeira ligacao bloqueia sync e inspeccao so leitura nao grava",
+      blockedFirst === null && inspectUploads === 0 && inspection.summary.revision === 7 &&
+      inspection.summary.realGames === 3],
     ["checklist de configuração visível", d.getElementById("driveChecklist").textContent.includes("Client ID configurado (valor oculto)")],
     ["fusão mantém jogo local e jogo remoto", saved.games.some(g => g.id === "local1") && saved.games.some(g => g.id === "remote1")],
     ["conflito fica com versão mais recente", saved.games.find(g => g.id === "local1").name.includes("mais recente")],
@@ -127,7 +149,7 @@ w.fetch = async (url, options = {}) => {
     ["interface explicita de modulos", !!(w.__ctx.modules&&w.__ctx.modules["09b-drive-merge-sync.mjs"].includes("syncDriveDatabase"))]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
-  await new Promise(r => setTimeout(r, 200));
+  await new Promise(r => setTimeout(r, 700));
   const uploads = calls.filter(c => c.url.includes("/upload/drive/v3/files"));
   checks.push(
     ["eventos.csv guardado na pasta do jogo", uploads.some(c => c.body.includes("eventos.csv"))],

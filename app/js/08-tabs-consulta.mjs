@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.45.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.45.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.45.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.45.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.45.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.46.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.46.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.46.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.46.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.46.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -166,6 +166,10 @@ function aplicarEquipasAoJogo(g,opts){
   return {rosterHome,rosterAway,grHome,grAway};
 }
 function criarJogoComEquipas(opts,teste){
+  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame"){
+    mostrarMensagem("Este aparelho está em modo Pós-jogo (Mac): não cria nem regista jogos ao vivo. Regista no iPad (Ao vivo) e sincroniza; aqui consultas e produzes o pós-jogo.");
+    return null;
+  }
   const jornada=String(opts.jornada||"").match(/\d+/);
   const fixtureName=opts.fixtureHome&&opts.fixtureAway?opts.fixtureHome+" x "+opts.fixtureAway:opts.home+" x "+opts.away;
   const g=newGame((teste?"TESTE ":"")+fixtureName+(jornada?" — J"+String(+jornada[0]).padStart(2,"0"):""));

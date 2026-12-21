@@ -26,6 +26,7 @@ function inlineModules() {
     "const HandballPriority=(()=>{\n"+strip(read("17-pacote-prioritario.mjs"))+"\nreturn HandballPriority;})();",
     "const HandballZerozero=(()=>{\n"+strip(read("18-posicoes-zerozero.mjs"))+"\nreturn HandballZerozero;})(); const HandballIdentity=HandballZerozero;",
     "const HandballPlusMinus=(()=>{\n"+strip(read("19-plus-minus.mjs"))+"\nreturn HandballPlusMinus;})();",
+    "const HandballDeviceSafety=(()=>{\n"+strip(read("20-seguranca-aparelhos.mjs"))+"\nreturn HandballDeviceSafety;})();",
     "const HandballLocalStorage=(()=>{\n"+strip(read("02b-armazenamento-local.mjs"))+"\nreturn HandballLocalStorage;})();",
     wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),
     wrap("04-jogos-equipas-perfis.mjs"), wrap("05-relatorios-fap.mjs"),

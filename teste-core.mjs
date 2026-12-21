@@ -1,19 +1,20 @@
 // Testes directos dos ES modules (fase 2 completa), sem JSDOM.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.45.0";
-import { APP_VERSION, pairInfo, pairPoints, pairLabel, resultLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT } from "./app/js/01-utils-xg.mjs?v=v8.45.0";
-import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.45.0";
-import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.45.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.45.0";
-import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.45.0";
-import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.45.0";
-import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.45.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.45.0";
-import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.45.0";
-import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.45.0";
+import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.46.0";
+import { APP_VERSION, pairInfo, pairPoints, pairLabel, resultLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT } from "./app/js/01-utils-xg.mjs?v=v8.46.0";
+import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.46.0";
+import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.46.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.46.0";
+import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.46.0";
+import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.46.0";
+import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.46.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.46.0";
+import { HandballDeviceSafety } from "./app/js/20-seguranca-aparelhos.mjs?v=v8.46.0";
+import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.46.0";
+import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.46.0";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.45.0",APP_VERSION==="v8.45.0");
+check("APP_VERSION v8.46.0",APP_VERSION==="v8.46.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -47,11 +48,11 @@ let threw=false; try{callModule("naoExiste");}catch(e){threw=true;}
 check("callModule falha claro sem modulo",threw);
 // Lazy real: relatorios/treino nao estao importados estaticamente em main.mjs,
 // carregam por ensureLazy e registam-se em ctx.
-const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.45.0",import.meta.url),"utf8");
+const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.46.0",import.meta.url),"utf8");
 check("main sem import estatico lazy",
   !mainSrc.includes('05-relatorios-fap.mjs?v=')&&
   !mainSrc.includes('11-etapa3-treino.mjs?v=')&&
-  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.45.0"'));
+  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.46.0"'));
 check("lazy declarados",LAZY_MODULES.join(",")==="relatorios,leitura,treino");
 check("lazy por carregar antes de abrir",!ctx.lazyLoaded.relatorios&&typeof ctx.fapData!=="function");
 await ensureLazy(["relatorios","treino"]);
@@ -224,7 +225,7 @@ const pls=F4.playlists(g4);
 check("fase4 playlists temas",pls.some(p=>p.id==="golos-pivot-sofridos"&&p.events.length===1)&&pls.some(p=>p.id==="perdas-superioridade"));
 const reading=F4.computeGameReading(g4);
 check("fase4 pacote worker",reading.hash===F4.hashGame(g4)&&reading.replay.length===4&&!!reading.temporal.bloco);
-check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.45.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
+check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.46.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
 
 // ---- Fase 5: contrato tracking, leitura, anexo leve, porta POC ----
 const F5=HandballFase5;
@@ -294,13 +295,13 @@ check("fase5 POC aprova anonimo e nomeado com criterios",
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8}).pass&&
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.97,identitySwapsPer10Min:0}).pass&&
   !F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.8,identitySwapsPer10Min:0}).pass);
-const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.45.0",import.meta.url),"utf8");
+const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.46.0",import.meta.url),"utf8");
 check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
   src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&
   src07.includes("sanitizeVideoUrl")&&!src07.includes("uploadDriveFile")&&
   src07.includes("nunca fica na Drive"));
-const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.45.0",import.meta.url),"utf8")+
-  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.45.0",import.meta.url),"utf8");
+const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.46.0",import.meta.url),"utf8")+
+  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.46.0",import.meta.url),"utf8");
 check("fase5 sem dados embebidos nem tracking automatico",
   !src15.match(/Lusitano|Estarreja|Garrett/)&&src15.includes("nunca vídeo"));
 
@@ -494,9 +495,9 @@ check("etapa3 FAP so senior/sub18 feminino, outro escalao null",
   fapEscalaoKey("Sénior Feminino")==="senior"&&fapEscalaoKey("Sub18 Feminino")==="sub18"&&
   fapEscalaoKey("Sub16 Feminino")===null&&fapEscalaoKey("Sénior Masculino")===null&&
   fapEscalaoKey("")===null&&ESCALOES.length===6);
-const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.45.0",import.meta.url),"utf8");
-const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.45.0",import.meta.url),"utf8");
-const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.45.0",import.meta.url),"utf8");
+const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.46.0",import.meta.url),"utf8");
+const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.46.0",import.meta.url),"utf8");
+const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.46.0",import.meta.url),"utf8");
 check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
   !src05.includes('?"sub18":"senior"')&&src08.includes("fapKeyForEscalao(escalao)")&&
   src08.includes("normalizeEscalao(esc.label||esc.escalao,key)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
@@ -658,7 +659,7 @@ check("etapa7 escrita incremental menor que integral",meas7.incrementalBytes<mea
 const ent7=HandballContracts.projectEntities(store7);
 check("etapa7 FAP fora da meta pequena",ent7.meta.fap===undefined&&!!ent7.fap.escaloes&&
  HandballContracts.reconstructStore(ent7,{}).fap.escaloes.senior.equipas.length===3);
-const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.45.0",import.meta.url),"utf8");
+const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.46.0",import.meta.url),"utf8");
 check("etapa7 save nao serializa store inteira localStorage",
  !src02.includes('localStorage.setItem("muse_andebol_v2", JSON.stringify(ctx.store))')&&
  src02.includes("emergencySnapshot")&&src02.includes("queuePersist")&&src02.includes("idbBoot"));
@@ -710,8 +711,8 @@ check("etapa8 alvos progresso dentro/fora",HandballDecision.targets(g8).length==
 const rep8=HandballDecision.reportText(g8,{players:{}},["Equipa A FAP linha oficial"]);
 check("etapa8 relatorio completo conclusao posses situacao blocos GR FAP separado",
  ["CONCLUSÃO FRIA","Posses:","Cobertura","SITUAÇÃO NUMÉRICA","BLOCOS DE 5 MINUTOS","GUARDA-REDES INDIVIDUAL","ALVOS PRÉ-JOGO","DADOS FAP (OFICIAL) — SEPARADOS","Equipa A FAP linha oficial"].every(x=>rep8.includes(x)));
-const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.45.0",import.meta.url),"utf8");
-const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.45.0",import.meta.url),"utf8");
+const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.46.0",import.meta.url),"utf8");
+const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.46.0",import.meta.url),"utf8");
 const srcIndex8=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
 check("etapa8 UI alvos posses ao vivo e editar terminado",
  srcIndex8.includes('id="targets"')&&src06b.includes("Posses e eficiência ao vivo")&&
@@ -744,8 +745,8 @@ check("etapa8 UI alvos posses ao vivo e editar terminado",
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Pacote prioritario: reconciliacao, foco, tiles, defesa, video ----
-import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.45.0";
-import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.45.0";
+import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.46.0";
+import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.46.0";
 const HP=HandballPriority;
 check("pacote tiles normaliza defaults e ordem",HP.normalizeDashboardTiles(["forma","x","base","forma"]).join()==="forma,base"&&HP.normalizeDashboardTiles([]).length===4);
 const gRec={id:"gr",teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-12",jornada:"J07",fpaGameId:999,
@@ -788,8 +789,8 @@ check("pacote offset video por parte sem deriva intervalo",
  HP.videoSecond({videoOffsets:{1:600,2:4200}},{parte:2,t:1860},5)===4255&&
  HP.videoSecond({videoOffsetSeconds:600},{parte:2,t:1860},0)===660);
 check("pacote playlist avanca e termina",HP.playlistAdvance([1,2],0).index===1&&HP.playlistAdvance([1,2],1).done);
-const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.45.0",import.meta.url),"utf8");
-const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.45.0",import.meta.url),"utf8");
+const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.46.0",import.meta.url),"utf8");
+const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.46.0",import.meta.url),"utf8");
 check("pacote UI foco tiles reconciliacao defesa playlist continua",
  src17.includes("Jogadora focada (scouting)")&&src17.includes("focusModeEnabled")&&src17.includes("Escolher e ordenar tiles")&&
  src17.includes("Reconciliacao oficial")&&src17.includes("Avaliacao defensiva")&&
@@ -1116,5 +1117,106 @@ console.log(`${n}/${n} testes core OK`);
     A.possessions.posses>=0&&A.coverage.events===2&&A.attack.situations["Situação desconhecida"].events===2&&
     B.defence.situations["Situação desconhecida"].events===2&&A.perGame.paceSimples===1&&
     agg.players["111"].situations["Situação desconhecida"].events===2);
+}
+console.log(`${n}/${n} testes core OK`);
+
+// Etapa 1 pos-jogo: seguranca iPad/Mac (simulacao primeiro Mac, base
+// vazia/paralela, conflito, base mais pequena, credenciais, escritor).
+{
+  const S=HandballDeviceSafety;
+  const game=(id,n,teste)=>({id,teste:!!teste,finished:true,events:Array.from({length:n},(_,i)=>({id:id+"e"+i,resultado:"Golo"}))});
+  const remoteDb={revision:41,games:[game("g1",100),game("g2",82)],atletas:{a:{},b:{}},treinos:[{id:"t1"}],
+    checksum:"abc",lastWriter:{deviceId:"ipad1",deviceName:"iPad Ao vivo",role:"live",at:"2026-12-20T21:00:00Z",revision:41}};
+  const remote=S.databaseSummary(remoteDb);
+  const emptyLocal=S.databaseSummary({games:[],atletas:{},treinos:[]});
+  check("seguranca resumo base contagens escritor",
+    remote.revision===41&&remote.realGames===2&&remote.realEvents===182&&remote.atletas===2&&
+    S.writerText(remote.lastWriter).includes("iPad Ao vivo"));
+  check("seguranca papel pos-jogo nao regista ao vivo",
+    S.normalizeDeviceRole("postgame")==="postgame"&&S.canRegisterLive("postgame")===false&&
+    S.canRegisterLive("live")===true&&S.roleLabel("live").includes("iPad"));
+  const firstMac=S.assessSyncSafety({role:"postgame",local:emptyLocal,remote,everSynced:false,
+    confirmationMatches:false,deviceId:"mac1"});
+  check("primeiro Mac sem inspeccao confirmada bloqueia escrita",
+    firstMac.blockers.some(x=>x.includes("só-leitura"))&&firstMac.firstConnection===true);
+  const confirmedMac=S.assessSyncSafety({role:"postgame",local:emptyLocal,remote,everSynced:false,
+    confirmationMatches:true,deviceId:"mac1"});
+  check("primeiro Mac apos inspeccao confirmada pode adoptar base",
+    confirmedMac.blockers.length===0&&confirmedMac.strongConfirmations.length===0);
+  const fp=S.inspectionFingerprint("folder1",remote);
+  check("confirmacao ligada pasta revisao checksum contagens",
+    S.confirmationMatches({status:"confirmed",fingerprint:fp},"folder1",remote)&&
+    !S.confirmationMatches({status:"confirmed",fingerprint:fp},"folder2",remote)&&
+    !S.confirmationMatches({status:"confirmed",fingerprint:fp},"folder1",{...remote,revision:42}));
+  const noBaseMac=S.assessSyncSafety({role:"postgame",local:emptyLocal,remote:null,everSynced:false,
+    confirmationMatches:true,deviceId:"mac1"});
+  check("Mac sem base nunca cria paralela",noBaseMac.blockers.some(x=>x.includes("nunca cria uma base nova")));
+  const emptyRemote=S.databaseSummary({revision:1,games:[],atletas:{},treinos:[]});
+  const emptyBase=S.assessSyncSafety({role:"postgame",local:emptyLocal,remote:emptyRemote,
+    everSynced:false,confirmationMatches:true,deviceId:"mac1"});
+  check("base vazia no Mac bloqueia",emptyBase.blockers.some(x=>x.includes("vazia")));
+  const parallel=S.assessSyncSafety({role:"live",local:remote,remote:null,known:remote,
+    knownRevision:41,everSynced:true,confirmationMatches:true,deviceId:"ipad1"});
+  check("pasta paralela sem base conhecida bloqueia",parallel.blockers.some(x=>x.includes("paralela")));
+  const smaller=S.assessSyncSafety({role:"live",local:remote,known:remote,knownRevision:41,
+    remote:{...remote,revision:42,realGames:1,realEvents:50},everSynced:true,
+    confirmationMatches:true,deviceId:"ipad1"});
+  check("base mais pequena exige confirmacao forte",smaller.strongConfirmations.some(x=>x.includes("mais pequena")));
+  const regressed=S.assessSyncSafety({role:"live",local:remote,known:remote,knownRevision:41,
+    remote:{...remote,revision:40},everSynced:true,confirmationMatches:true,deviceId:"ipad1"});
+  check("revisao a regredir exige confirmacao forte",regressed.strongConfirmations.some(x=>x.includes("regrediu")));
+  const conflict=S.assessSyncSafety({role:"postgame",local:remote,known:{...remote,revision:40},
+    knownRevision:40,remote,everSynced:true,confirmationMatches:true,localPending:true,deviceId:"mac1"});
+  check("conflito outro escritor com pendentes visivel e forte",
+    !!conflict.conflict&&conflict.strongConfirmations.some(x=>x.includes("Conflito visível")));
+  const adopt=S.assessSyncSafety({role:"postgame",local:remote,known:{...remote,revision:40},
+    knownRevision:40,remote,everSynced:true,confirmationMatches:true,localPending:false,deviceId:"mac1"});
+  check("outro escritor sem pendentes adopta com aviso",
+    !!adopt.conflict&&adopt.strongConfirmations.length===0&&adopt.warnings.length===1);
+  const shrink=S.shrinkingDeletions(
+    {games:[{id:"g1",events:[],deletedEventIds:["g1e0","g1e1"]}],deletedGames:{g2:"2027-01-01"}},
+    {games:[{id:"g1",updatedAt:"2026-01-01",events:[{id:"g1e0"},{id:"g1e1"}]},
+            {id:"g2",updatedAt:"2026-01-01",events:[{id:"x"}]}]});
+  check("apagamentos que encolhem detectados",shrink.games===1&&shrink.events===2);
+  let leak=false; try{S.assertNoCredentials({a:{apiKey:"segredo-longo-123456"}},["segredo-longo-123456"],"teste");}
+  catch(e){leak=/credencial detectada/.test(e.message);}
+  check("barreira credenciais payload e texto",leak&&
+    S.findCredentialLeaks({lastWriter:{deviceId:"mac1"}},["segredo-longo-123456"]).length===0);
+  // Manifesto com escritor coberto por checksum; antigo sem escritor valida.
+  const fragStore={games:[{id:"g1",season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
+    competition:"Campeonato",date:"2026-12-20",jornada:"J01",name:"Equipa A x Equipa B",finished:true,
+    events:[{id:"e1",resultado:"Golo"}],rosters:{MinhaEquipa:[],Adversário:[]}}],
+    atletas:{},treinos:[],deletedGames:{},deletedTreinos:{},deletedAtletas:{},equipas:[],fap:null,deviceId:"mac1"};
+  const built=await HandballFragments.buildFragments(fragStore,42);
+  const meta=built.fragments.find(f=>f.kind==="meta");
+  check("fragmento meta sem deviceId do aparelho actual",!("deviceId" in meta.data));
+  const writer=S.makeWriter({deviceId:"mac1",deviceName:"Mac M3 Pro",role:"postgame",revision:42,appVersion:APP_VERSION});
+  const manifest=await HandballFragments.buildManifest(built.fragments,42,null,"2026-12-21T10:00:00Z",writer);
+  check("manifesto regista ultimo escritor",manifest.lastWriter.deviceId==="mac1"&&manifest.lastWriter.role==="postgame");
+  check("manifesto com escritor valida checksum",await HandballFragments.validateManifest(manifest)===true);
+  const tampered=JSON.parse(JSON.stringify(manifest)); tampered.lastWriter.deviceId="outro";
+  let tamperFails=false; try{await HandballFragments.validateManifest(tampered);}catch(e){tamperFails=true;}
+  check("escritor adulterado quebra checksum manifesto",tamperFails);
+  const oldManifest=await HandballFragments.buildManifest(built.fragments,42,null,"2026-12-21T10:00:00Z");
+  check("manifesto antigo sem escritor continua valido",await HandballFragments.validateManifest(oldManifest)===true);
+  const byKey={}; built.fragments.forEach(f=>{byKey[f.key]=JSON.parse(f.content);});
+  const assembled=await HandballFragments.assembleFragments(manifest,byKey);
+  check("base montada expoe escritor e checksum manifesto",
+    assembled.lastWriter.deviceId==="mac1"&&assembled.manifestChecksum===manifest.checksum);
+  const src09b=fs.readFileSync(new URL("./app/js/09b-drive-merge-sync.mjs?v=v8.46.0",import.meta.url),"utf8");
+  const src09=fs.readFileSync(new URL("./app/js/09-drive.mjs?v=v8.46.0",import.meta.url),"utf8");
+  const srcIndex=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
+  check("sync inspeccao so leitura backup forcado leitura volta ligados",
+    src09b.includes("inspectDriveBaseReadOnly")&&src09b.includes("assertSyncSafety(remote,manual)")&&
+    src09b.includes("Backup completo obrigatório antes de gravar")&&
+    src09b.includes("verifyCentralReadBack")&&src09b.includes("Leitura de volta do manifesto")&&
+    src09b.includes("nunca automatica"));
+  check("UI papel inspeccao confirmacao Nvidia mascarada",
+    srcIndex.includes('id="deviceRoleSelect"')&&srcIndex.includes("Inspeccionar base Drive — só leitura")&&
+    srcIndex.includes('id="nvidiaApiKey" type="password"')&&src09.includes("renderDeviceSecurity"));
+  check("credenciais fora payload fragmentos derivados backup",
+    src09b.includes('assertNoLocalCredentials(payloadObject,"espelho central")')&&
+    src09b.includes('assertNoLocalCredentials(complete,"backup completo")')&&
+    src09b.includes("fragmento \"+f.key")&&src09b.includes("eventos.csv derivado"));
 }
 console.log(`${n}/${n} testes core OK`);

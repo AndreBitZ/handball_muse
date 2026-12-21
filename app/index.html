@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.45.0">
-<link rel="icon" href="icon.svg?v=v8.45.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.46.0">
+<link rel="icon" href="icon.svg?v=v8.46.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.45.0">
+<link rel="stylesheet" href="css/app.css?v=v8.46.0">
 </head>
 <body>
 <div id="flash"></div>
@@ -134,6 +134,24 @@
       <summary>Google Drive — base de dados handballmuse</summary>
       <p class="hint" id="driveStatus">A verificar ligação…</p>
       <div id="driveChecklist" class="hint"></div>
+      <h3 style="margin:14px 0 6px">Segurança deste aparelho — iPad Ao vivo / Mac Pós-jogo</h3>
+      <p class="hint">Papel deste aparelho (fica só aqui, nunca sincroniza): <b>iPad = Ao vivo</b> regista; <b>Mac = Pós-jogo</b> consulta, sincroniza e produz pós-jogo, sem criar nem retomar jogos ao vivo. Num aparelho novo, a primeira ligação é <b>só leitura</b>: inspecciona a base da Drive, confirma jogos/eventos/revisão e só depois sincroniza. Base vazia ou paralela fica bloqueada.</p>
+      <div class="row">
+        <select id="deviceRoleSelect" style="flex:1;font-size:16px;padding:10px" aria-label="Papel deste aparelho">
+          <option value="">Papel por escolher</option>
+          <option value="live">Ao vivo (iPad)</option>
+          <option value="postgame">Pós-jogo (Mac)</option>
+        </select>
+        <input id="deviceNameInput" placeholder="Nome deste aparelho (ex.: Mac M3 Pro)" style="flex:1;font-size:16px;padding:10px">
+        <button id="deviceRoleSaveBtn" class="primary">Guardar papel</button>
+      </div>
+      <div id="deviceSecurityStatus" class="hint" style="margin-top:8px">A verificar segurança do aparelho…</div>
+      <p class="row">
+        <button id="driveInspectBtn">Inspeccionar base Drive — só leitura</button>
+        <button id="driveConfirmBaseBtn" class="primary" disabled>Confirmar base inspeccionada</button>
+      </p>
+      <div id="driveInspectResult" class="hint"></div>
+      <p class="hint"><b>Mac novo, passo a passo:</b> 1) escolhe Pós-jogo (Mac) e guarda; 2) cola Client ID e API key só nesta secção (nunca na conversa nem em fotografia); 3) Guardar configuração → Ligar conta Google; 4) Escolher pasta handballmuse — a <b>existente</b>, nunca criar outra; 5) Inspeccionar base Drive — só leitura e confirmar jogos/eventos/revisão com o iPad; 6) Confirmar base inspeccionada; 7) Sincronizar agora. Se a inspecção disser base vazia/não encontrada, pára: é pasta ou conta errada.</p>
       <h3 style="margin:14px 0 6px">A minha equipa</h3>
       <p class="hint">Define a tua equipa actual; os dados antigos ficam guardados e úteis a longo prazo, separados por equipa, época e escalão.</p>
       <p class="row"><input id="minhaEquipaInput" placeholder="Nome da tua equipa" style="flex:2;font-size:16px;padding:10px">
@@ -160,6 +178,10 @@
       <p class="hint" id="driveApiKeyState">Google API key: por verificar</p>
       <input id="driveApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key nova (só para substituir)">
       <p class="row"><button id="driveClearClientIdBtn">Apagar Client ID guardado</button><button id="driveClearApiKeyBtn">Apagar API key guardada</button></p>
+      <p class="hint" id="nvidiaApiKeyState">Chave Nvidia (opcional, pós-jogo futuro): por configurar</p>
+      <input id="nvidiaApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar chave Nvidia (só neste aparelho, valor nunca mostrado)">
+      <p class="row"><button id="nvidiaSaveBtn">Guardar chave Nvidia neste aparelho</button><button id="nvidiaClearBtn">Apagar chave Nvidia guardada</button></p>
+      <p class="hint">Credenciais Google e Nvidia ficam só neste aparelho, mascaradas, e nunca entram na Drive, em backups, exports ou fotografias. Não coles chaves na conversa.</p>
       <p class="row">
         <button id="driveSaveConfigBtn">Guardar configuração</button>
         <button id="driveConnectBtn">Ligar conta Google</button>
@@ -272,9 +294,9 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.45.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.46.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script src="js/atualizar.js?v=v8.45.0"></script>
-<script type="module" src="js/main.mjs?v=v8.45.0"></script>
+<script src="js/atualizar.js?v=v8.46.0"></script>
+<script type="module" src="js/main.mjs?v=v8.46.0"></script>
 </body>
 </html>
