@@ -19,7 +19,7 @@ Em Definições → Google Drive → Segurança deste aparelho:
 
 ## Primeira ligação de um aparelho novo
 
-A app abre directamente no assistente Google, antes do PIN:
+A app abre directamente no assistente Google (sem PIN/login local):
 
 1. Colar Client ID e API key só nos campos mascarados, escolher papel
    Ao vivo (iPad) ou Pós-jogo (Mac), escrever o nome do aparelho e guardar.
@@ -36,8 +36,8 @@ A app abre directamente no assistente Google, antes do PIN:
 6. **Sincronizar agora**. A app volta a ler a Drive e só grava se for
    exactamente a base confirmada; faz backup completo relido antes de
    gravar, grava fragmentos/manifesto ou espelho e relê o que gravou.
-7. Só depois da sincronização, criar o PIN local. Nas aberturas seguintes
-   a app pede só o PIN e não volta a pedir os dados Google.
+7. Depois da sincronização, a app abre directamente no Hoje. Nas
+   aberturas seguintes não volta a pedir os dados Google nem PIN.
 
 ## Bloqueios e conflitos
 

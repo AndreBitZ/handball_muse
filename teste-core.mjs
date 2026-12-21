@@ -1,28 +1,28 @@
 // Testes directos dos ES modules (fase 2 completa), sem JSDOM.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.69.0";
-import { APP_VERSION, pairInfo, pairPoints, pairLabel, resultLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT } from "./app/js/01-utils-xg.mjs?v=v8.69.0";
-import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.69.0";
-import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.69.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.69.0";
-import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.69.0";
-import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.69.0";
-import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.69.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.69.0";
-import { HandballDeviceSafety } from "./app/js/20-seguranca-aparelhos.mjs?v=v8.69.0";
-import { HandballPostgameSync } from "./app/js/22-posjogo-sync.mjs?v=v8.69.0";
-import { HandballAutomaticClips } from "./app/js/24-cortes-automaticos.mjs?v=v8.69.0";
-import { HandballClipReview } from "./app/js/25-revisao-cortes.mjs?v=v8.69.0";
-import { HandballClipExport } from "./app/js/26-exportacao-cortes.mjs?v=v8.69.0";
-import { HandballClipConsultation } from "./app/js/27-consulta-cortes.mjs?v=v8.69.0";
-import { HandballLocalAnalysis } from "./app/js/28-analise-local-mp4.mjs?v=v8.69.0";
-import { HandballNvidiaPoc } from "./app/js/29-poc-nvidia.mjs?v=v8.69.0";
-import { HandballTrackingPoc } from "./app/js/30-tracking-poc.mjs?v=v8.69.0";
-import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.69.0";
-import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.69.0";
+import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.70.0";
+import { APP_VERSION, pairInfo, pairPoints, pairLabel, resultLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT } from "./app/js/01-utils-xg.mjs?v=v8.70.0";
+import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.70.0";
+import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.70.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.70.0";
+import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.70.0";
+import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.70.0";
+import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.70.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.70.0";
+import { HandballDeviceSafety } from "./app/js/20-seguranca-aparelhos.mjs?v=v8.70.0";
+import { HandballPostgameSync } from "./app/js/22-posjogo-sync.mjs?v=v8.70.0";
+import { HandballAutomaticClips } from "./app/js/24-cortes-automaticos.mjs?v=v8.70.0";
+import { HandballClipReview } from "./app/js/25-revisao-cortes.mjs?v=v8.70.0";
+import { HandballClipExport } from "./app/js/26-exportacao-cortes.mjs?v=v8.70.0";
+import { HandballClipConsultation } from "./app/js/27-consulta-cortes.mjs?v=v8.70.0";
+import { HandballLocalAnalysis } from "./app/js/28-analise-local-mp4.mjs?v=v8.70.0";
+import { HandballNvidiaPoc } from "./app/js/29-poc-nvidia.mjs?v=v8.70.0";
+import { HandballTrackingPoc } from "./app/js/30-tracking-poc.mjs?v=v8.70.0";
+import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.70.0";
+import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.70.0";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.69.0",APP_VERSION==="v8.69.0");
+check("APP_VERSION v8.70.0",APP_VERSION==="v8.70.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -56,11 +56,11 @@ let threw=false; try{callModule("naoExiste");}catch(e){threw=true;}
 check("callModule falha claro sem modulo",threw);
 // Lazy real: relatorios/treino nao estao importados estaticamente em main.mjs,
 // carregam por ensureLazy e registam-se em ctx.
-const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.69.0",import.meta.url),"utf8");
+const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.70.0",import.meta.url),"utf8");
 check("main sem import estatico lazy",
   !mainSrc.includes('05-relatorios-fap.mjs?v=')&&
   !mainSrc.includes('11-etapa3-treino.mjs?v=')&&
-  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.69.0"'));
+  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.70.0"'));
 check("lazy declarados",LAZY_MODULES.join(",")==="relatorios,leitura,treino,posjogo");
 check("lazy por carregar antes de abrir",!ctx.lazyLoaded.relatorios&&typeof ctx.fapData!=="function");
 await ensureLazy(["relatorios","treino"]);
@@ -233,7 +233,7 @@ const pls=F4.playlists(g4);
 check("fase4 playlists temas",pls.some(p=>p.id==="golos-pivot-sofridos"&&p.events.length===1)&&pls.some(p=>p.id==="perdas-superioridade"));
 const reading=F4.computeGameReading(g4);
 check("fase4 pacote worker",reading.hash===F4.hashGame(g4)&&reading.replay.length===4&&!!reading.temporal.bloco);
-check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.69.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
+check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.70.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
 
 // ---- Fase 5: contrato tracking, leitura, anexo leve, porta POC ----
 const F5=HandballFase5;
@@ -303,13 +303,13 @@ check("fase5 POC aprova anonimo e nomeado com criterios",
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8}).pass&&
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.97,identitySwapsPer10Min:0}).pass&&
   !F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.8,identitySwapsPer10Min:0}).pass);
-const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.69.0",import.meta.url),"utf8");
+const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.70.0",import.meta.url),"utf8");
 check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
   src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&
   src07.includes("sanitizeVideoUrl")&&!src07.includes("uploadDriveFile")&&
   src07.includes("nunca fica na Drive"));
-const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.69.0",import.meta.url),"utf8")+
-  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.69.0",import.meta.url),"utf8");
+const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.70.0",import.meta.url),"utf8")+
+  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.70.0",import.meta.url),"utf8");
 check("fase5 sem dados embebidos nem tracking automatico",
   !src15.match(/Lusitano|Estarreja|Garrett/)&&src15.includes("nunca vídeo"));
 
@@ -503,9 +503,9 @@ check("etapa3 FAP so senior/sub18 feminino, outro escalao null",
   fapEscalaoKey("Sénior Feminino")==="senior"&&fapEscalaoKey("Sub18 Feminino")==="sub18"&&
   fapEscalaoKey("Sub16 Feminino")===null&&fapEscalaoKey("Sénior Masculino")===null&&
   fapEscalaoKey("")===null&&ESCALOES.length===6);
-const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.69.0",import.meta.url),"utf8");
-const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.69.0",import.meta.url),"utf8");
-const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.69.0",import.meta.url),"utf8");
+const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.70.0",import.meta.url),"utf8");
+const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.70.0",import.meta.url),"utf8");
+const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.70.0",import.meta.url),"utf8");
 check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
   !src05.includes('?"sub18":"senior"')&&src08.includes("fapKeyForEscalao(escalao)")&&
   src08.includes("normalizeEscalao(esc.label||esc.escalao,key)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
@@ -667,7 +667,7 @@ check("etapa7 escrita incremental menor que integral",meas7.incrementalBytes<mea
 const ent7=HandballContracts.projectEntities(store7);
 check("etapa7 FAP fora da meta pequena",ent7.meta.fap===undefined&&!!ent7.fap.escaloes&&
  HandballContracts.reconstructStore(ent7,{}).fap.escaloes.senior.equipas.length===3);
-const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.69.0",import.meta.url),"utf8");
+const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.70.0",import.meta.url),"utf8");
 check("etapa7 save nao serializa store inteira localStorage",
  !src02.includes('localStorage.setItem("muse_andebol_v2", JSON.stringify(ctx.store))')&&
  src02.includes("emergencySnapshot")&&src02.includes("queuePersist")&&src02.includes("idbBoot"));
@@ -719,8 +719,8 @@ check("etapa8 alvos progresso dentro/fora",HandballDecision.targets(g8).length==
 const rep8=HandballDecision.reportText(g8,{players:{}},["Equipa A FAP linha oficial"]);
 check("etapa8 relatorio completo conclusao posses situacao blocos GR FAP separado",
  ["CONCLUSÃO FRIA","Posses:","Cobertura","SITUAÇÃO NUMÉRICA","BLOCOS DE 5 MINUTOS","GUARDA-REDES INDIVIDUAL","ALVOS PRÉ-JOGO","DADOS FAP (OFICIAL) — SEPARADOS","Equipa A FAP linha oficial"].every(x=>rep8.includes(x)));
-const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.69.0",import.meta.url),"utf8");
-const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.69.0",import.meta.url),"utf8");
+const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.70.0",import.meta.url),"utf8");
+const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.70.0",import.meta.url),"utf8");
 const srcIndex8=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
 check("etapa8 UI alvos posses ao vivo e editar terminado",
  srcIndex8.includes('id="targets"')&&src06b.includes("Posses e eficiência ao vivo")&&
@@ -753,8 +753,8 @@ check("etapa8 UI alvos posses ao vivo e editar terminado",
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Pacote prioritario: reconciliacao, foco, tiles, defesa, video ----
-import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.69.0";
-import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.69.0";
+import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.70.0";
+import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.70.0";
 const HP=HandballPriority;
 check("pacote tiles normaliza defaults e ordem",HP.normalizeDashboardTiles(["forma","x","base","forma"]).join()==="forma,base"&&HP.normalizeDashboardTiles([]).length===4);
 const gRec={id:"gr",teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-12",jornada:"J07",fpaGameId:999,
@@ -797,8 +797,8 @@ check("pacote offset video por parte sem deriva intervalo",
  HP.videoSecond({videoOffsets:{1:600,2:4200}},{parte:2,t:1860},5)===4255&&
  HP.videoSecond({videoOffsetSeconds:600},{parte:2,t:1860},0)===660);
 check("pacote playlist avanca e termina",HP.playlistAdvance([1,2],0).index===1&&HP.playlistAdvance([1,2],1).done);
-const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.69.0",import.meta.url),"utf8");
-const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.69.0",import.meta.url),"utf8");
+const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.70.0",import.meta.url),"utf8");
+const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.70.0",import.meta.url),"utf8");
 check("pacote UI foco tiles reconciliacao defesa playlist continua",
  src17.includes("Jogadora focada (scouting)")&&src17.includes("focusModeEnabled")&&src17.includes("Escolher e ordenar tiles")&&
  src17.includes("Reconciliacao oficial")&&src17.includes("Avaliacao defensiva")&&
@@ -1200,7 +1200,7 @@ console.log(`${n}/${n} testes core OK`);
   check("onboarding base vazia inspeccionada bloqueia confirmacao",
     S.googleOnboardingState({...onboardingBase,pendingInspection:{folderId:"pasta1",fingerprint:"f0",blockers:["base vazia"]}}).step==="inspect"&&
     S.googleOnboardingState({...onboardingBase,pendingInspection:{folderId:"pasta1",fingerprint:"f0",blockers:["base vazia"]}}).inspectionBlocked===true);
-  check("onboarding configurado sincronizado completo so PIN depois",
+  check("onboarding configurado sincronizado completo abre Hoje sem PIN",
     S.googleOnboardingComplete({...onboardingBase,lastSync:"21/12/2026"})===true&&
     S.googleOnboardingState({...onboardingBase,lastSync:"21/12/2026"}).step==="complete"&&
     S.googleOnboardingComplete({...onboardingBase,deviceRole:null,lastSync:"21/12/2026"})===true);
@@ -1227,8 +1227,8 @@ console.log(`${n}/${n} testes core OK`);
   const assembled=await HandballFragments.assembleFragments(manifest,byKey);
   check("base montada expoe escritor e checksum manifesto",
     assembled.lastWriter.deviceId==="mac1"&&assembled.manifestChecksum===manifest.checksum);
-  const src09b=fs.readFileSync(new URL("./app/js/09b-drive-merge-sync.mjs?v=v8.69.0",import.meta.url),"utf8");
-  const src09=fs.readFileSync(new URL("./app/js/09-drive.mjs?v=v8.69.0",import.meta.url),"utf8");
+  const src09b=fs.readFileSync(new URL("./app/js/09b-drive-merge-sync.mjs?v=v8.70.0",import.meta.url),"utf8");
+  const src09=fs.readFileSync(new URL("./app/js/09-drive.mjs?v=v8.70.0",import.meta.url),"utf8");
   const srcIndex=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
   check("sync inspeccao so leitura backup forcado leitura volta ligados",
     src09b.includes("inspectDriveBaseReadOnly")&&src09b.includes("assertSyncSafety(remote,manual)")&&
@@ -1245,73 +1245,39 @@ console.log(`${n}/${n} testes core OK`);
 }
 console.log(`${n}/${n} testes core OK`);
 
-// Etapa 1.1: login local PIN (hash/salt, sessao, inactividade, recuperacao).
+// Sem PIN/login local: gate so onboarding Google + limpeza legado.
 {
-  const L = (await import("./app/js/21-bloqueio-local.mjs?v=v8.69.0")).HandballLocalLock;
-  check("login PIN validacao 4-8 digitos e fracos recusados",
-    L.validatePin("2468")===null && L.validatePin("123")!==null &&
-    L.validatePin("1111")!==null && L.validatePin("1234")!==null &&
-    L.validatePin("abcd")!==null && L.validatePin("24681357")===null);
-  const created = await L.createLockConfig("2468", 15, null);
-  const cfg = created.config;
-  check("login config hash salt sem PIN em claro",
-    cfg.enabled===true && cfg.idleMinutes===15 && !!cfg.pinSalt && !!cfg.pinHash &&
-    !!cfg.recoverySalt && !!cfg.recoveryHash &&
-    !JSON.stringify(cfg).includes('"2468"') &&
-    !JSON.stringify(cfg).includes(L.normalizeRecoveryCode(created.recoveryCode)));
-  check("login PIN certo verifica e errado falha",
-    await L.verifySecret("2468",{salt:cfg.pinSalt,hash:cfg.pinHash,iterations:cfg.pinIterations,algorithm:cfg.pinAlgorithm})===true &&
-    await L.verifySecret("1357",{salt:cfg.pinSalt,hash:cfg.pinHash,iterations:cfg.pinIterations,algorithm:cfg.pinAlgorithm})===false);
-  const created2 = await L.createLockConfig("2468", 15, null);
-  check("login salt diferente mesmo PIN hash diferente",
-    created2.config.pinSalt!==cfg.pinSalt && created2.config.pinHash!==cfg.pinHash);
-  check("login codigo recuperacao formato e verificacao",
-    /^[A-Z2-9]{4}-[A-Z2-9]{4}-[A-Z2-9]{4}$/.test(created.recoveryCode) &&
-    await L.verifySecret(L.normalizeRecoveryCode(created.recoveryCode.toLowerCase()),
-      {salt:cfg.recoverySalt,hash:cfg.recoveryHash,iterations:cfg.recoveryIterations,algorithm:cfg.recoveryAlgorithm})===true);
-  const t0=1000000;
-  check("login inactividade bloqueia so apos limite",
-    L.shouldLock({enabled:true,unlocked:true,idleMinutes:15,lastActivityAt:t0,now:t0+14*60000,activeGame:false})===false &&
-    L.shouldLock({enabled:true,unlocked:true,idleMinutes:15,lastActivityAt:t0,now:t0+15*60000,activeGame:false})===true &&
-    L.shouldLock({enabled:true,unlocked:true,idleMinutes:0,lastActivityAt:t0,now:t0+999*60000,activeGame:false})===false);
-  check("login nunca bloqueia meio jogo activo",
-    L.shouldLock({enabled:true,unlocked:true,idleMinutes:5,lastActivityAt:t0,now:t0+999*60000,activeGame:true})===false);
-  check("login sessao fingerprint muda com PIN",
-    L.sessionFingerprint(cfg)!==L.sessionFingerprint(created2.config) &&
-    L.sessionFingerprint(cfg).startsWith("hm-unlocked-v1:"));
-  check("login idle opcoes normalizadas",
-    L.normalizeIdleMinutes(5)===5 && L.normalizeIdleMinutes(999)===30 && L.normalizeIdleMinutes(0)===0);
-  const srcLock=fs.readFileSync(new URL("./app/js/21-bloqueio-local.mjs?v=v8.69.0",import.meta.url),"utf8");
+  const L = (await import("./app/js/21-bloqueio-local.mjs?v=v8.70.0")).HandballAccessGate;
+  const srcLock=fs.readFileSync(new URL("./app/js/21-bloqueio-local.mjs",import.meta.url),"utf8");
   const srcIndexLock=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
   const srcVigLock=fs.readFileSync(new URL("./app/js/atualizar.js",import.meta.url),"utf8");
-  check("login UI Google primeiro setup unlock recuperacao settings",
+  const srcOnboarding=fs.readFileSync(new URL("./app/js/23-onboarding-google.mjs",import.meta.url),"utf8");
+  check("sem PIN UI so Google sem setup unlock recuperacao settings",
     srcIndexLock.includes('id="localLockOverlay"') &&
-    srcIndexLock.includes('id="localLockSetupPin" type="password"') &&
-    srcIndexLock.includes('id="localLockPin" type="password"') &&
-    srcIndexLock.includes("Esqueci o PIN") &&
     srcIndexLock.includes('id="localLockView-google"') &&
     srcIndexLock.includes('id="onboardingClientId" type="password"') &&
     srcIndexLock.includes('id="onboardingApiKey" type="password"') &&
-    srcIndexLock.indexOf('id="localLockView-google"') < srcIndexLock.indexOf('id="localLockView-setup"') &&
     srcIndexLock.includes("Inspeccionar base Drive — só leitura") &&
-    srcIndexLock.includes('id="localLockIdle"') &&
-    srcIndexLock.includes("Login local deste aparelho") &&
-    srcIndexLock.includes("Segurança deste aparelho"));
+    srcIndexLock.includes("abre directamente no Hoje") &&
+    !srcIndexLock.includes('id="localLockSetupPin"') &&
+    !srcIndexLock.includes('id="localLockPin"') &&
+    !srcIndexLock.includes("Esqueci o PIN") &&
+    !srcIndexLock.includes('id="localLockIdle"') &&
+    !srcIndexLock.includes("Login local deste aparelho") &&
+    srcIndexLock.includes("Segurança deste aparelho") &&
+    !srcOnboarding.includes("Criar PIN"));
   const roster7=Array.from({length:7},(_,i)=>[i+1,"Jogadora "+(i+1),""]);
-  check("login casca vazia nao dispensa preparado e registo dispensam",
+  check("gate casca vazia nao dispensa Google preparado e registo dispensam",
     L.isRecordingGame({finished:false,events:[],clockStart:null,clockElapsed:0})===false &&
     L.isRecordingGame({finished:false,events:[],clockStart:null,clockElapsed:0,
       rosters:{MinhaEquipa:roster7,"Adversário":roster7.slice(0,6)}})===false &&
     L.isPreparedGame({finished:false,events:[],clockElapsed:0,
       rosters:{MinhaEquipa:roster7,"Adversário":roster7}})===true &&
-    L.isRecordingGame({finished:false,events:[],clockStart:null,clockElapsed:0,
-      rosters:{MinhaEquipa:roster7,"Adversário":roster7}})===true &&
     L.isRecordingGame({finished:false,events:[{id:"e1"}],clockStart:null,clockElapsed:0})===true &&
-    L.isRecordingGame({finished:false,events:[],clockStart:123,clockElapsed:0})===true &&
     L.isRecordingGame({finished:true,events:[{id:"e1"}],clockElapsed:60,
       rosters:{MinhaEquipa:roster7,"Adversário":roster7}})===false &&
     srcVigLock.includes("preparedGame"));
-  check("login HTML nasce fechado antes Hoje e vigilante logo apos overlay",
+  check("gate HTML nasce fechado antes Hoje e vigilante logo apos overlay",
     srcIndexLock.includes('<body class="hm-locked">') &&
     srcIndexLock.includes('<div id="localLockOverlay" class="localLockOverlay" role="dialog"') &&
     !srcIndexLock.includes('id="localLockOverlay" class="localLockOverlay" hidden') &&
@@ -1321,19 +1287,23 @@ console.log(`${n}/${n} testes core OK`);
     srcVigLock.includes('target + ":" + Date.now()') &&
     srcVigLock.includes('Date.now() - guardAt < 15000') &&
     srcVigLock.includes('setTimeout(checkMismatch, 16000)'));
-  check("login arranque atras ecra sessao reload jogo activo",
-    srcVigLock.includes("earlyLocalLock") && srcVigLock.includes("muse_andebol_lock_v1") &&
+  check("sem PIN arranque limpa legado e configurado abre directo",
+    srcVigLock.includes("earlyGoogleGate") &&
+    srcVigLock.includes('localStorage.removeItem("muse_andebol_lock_v1")') &&
+    srcVigLock.includes('sessionStorage.removeItem("hm-local-unlocked-v1")') &&
     srcVigLock.includes("googleComplete") && srcVigLock.includes("Configurar Google") &&
-    srcLock.includes("sessionStorage") && srcLock.includes("activeGameNow") &&
-    (srcLock.includes("nunca bloqueia a meio de jogo activo") ||
-     srcLock.includes("Jogo activo manda")));
-  check("login config local nunca sincroniza nem apaga dados",
-    srcLock.includes('LOCK_STORAGE_KEY = "muse_andebol_lock_v1"') &&
-    !srcLock.includes("driveSync") && !srcLock.includes("localStorage.clear") &&
-    !srcLock.includes("indexedDB.deleteDatabase"));
-  check("barreira credenciais cobre PIN e recuperacao",
-    HandballDeviceSafety.findCredentialLeaks({pinHash:cfg.pinHash},[]).length===1 &&
-    HandballDeviceSafety.findCredentialLeaks({recoveryHash:cfg.recoveryHash},[]).length===1);
+    !srcVigLock.includes("Criar PIN") && !srcVigLock.includes("hm-unlocked-v1:") &&
+    srcLock.includes("clearLegacyPinState") && srcLock.includes("continueAfterGoogleOnboarding") &&
+    !srcLock.includes("createLockConfig") && !srcLock.includes("shouldLock"));
+  check("limpeza PIN legado nao apaga jogos Google papel Drive",
+    srcLock.includes('LEGACY_LOCK_STORAGE_KEY = "muse_andebol_lock_v1"') &&
+    !srcLock.includes("localStorage.clear") &&
+    !srcLock.includes("indexedDB.deleteDatabase") &&
+    !srcLock.includes('removeItem("muse_andebol_v2")') &&
+    !srcLock.includes('removeItem("muse_andebol_drive_v1")'));
+  check("barreira credenciais ainda cobre chaves PIN legadas",
+    HandballDeviceSafety.findCredentialLeaks({pinHash:"hash-legado"},[]).length===1 &&
+    HandballDeviceSafety.findCredentialLeaks({recoveryHash:"hash-legado"},[]).length===1);
 }
 // Etapa 2 pos-jogo: metadados separados, fusao por ID/tombstone, ambito.
 {
@@ -2827,7 +2797,7 @@ console.log(`${n}/${n} testes core OK`);
     legacyCipa.runs[0].metrics.suspectedSwapsPer10Minutes===null &&
     legacyCipa.runs[0].tracks[0].manualIdentity.nome==="Jogadora Legado");
 }
-// Prioridade 6: schema futuro, limpeza pos-jogo, lazy e login preparado.
+// Prioridade 6: schema futuro, limpeza pos-jogo, lazy e gate preparado.
 {
   const P=HandballPostgameSync;
   const future={version:2,deletedGames:{},futureTop:{modo:"novo"},
@@ -3071,9 +3041,9 @@ console.log(`${n}/${n} testes core OK`);
   const srcCss=fs.readFileSync("app/css/app.css","utf8");
   const src09b=fs.readFileSync("app/js/09b-drive-merge-sync.mjs","utf8");
   const src07=fs.readFileSync("app/js/07-export-drive-config.mjs","utf8");
-  check("p10 login focus trap inert print bloqueado",
-    src21.includes("trapLockFocus")&&src21.includes("setBackgroundInert")&&
-    srcCss.includes("body.hm-locked>*")&&srcCss.includes("handball_muse bloqueada"));
+  check("p10 gate Google focus trap inert sem PIN print",
+    src21.includes("trapGateFocus")&&src21.includes("setBackgroundInert")&&
+    !srcCss.includes("Introduz o PIN")&&!src21.includes("createLockConfig"));
   check("p10 leitura volta derivados FAP e listas colapsadas paginadas",
     src09b.includes('verifyUploadedText(savedCsv,csv,"eventos.csv derivado")')&&
     src09b.includes('verifyUploadedText(savedFap,fapText,"ficheiro FAP separado")')&&

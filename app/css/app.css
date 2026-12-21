@@ -1873,7 +1873,7 @@ table{font-size:14px}
   .teamMapScope>button,.teamMapScope select{min-height:52px}
 }
 
-/* Etapa 1.1: login local. Overlay acima de tudo; app carrega atras. */
+/* Onboarding Google inicial. Overlay acima de tudo; app carrega atras. */
 body.hm-locked{overflow:hidden}
 .localLockOverlay{position:fixed;inset:0;z-index:1200;display:grid;place-items:center;
   padding:18px;background:linear-gradient(145deg,#0f172a,#1d4ed8 58%,#7f1d1d)}
@@ -1898,13 +1898,6 @@ body.hm-locked{overflow:hidden}
 .localLockStepBtn{width:100%;min-height:54px;margin-top:10px;font-size:17px;font-weight:900}
 .localLockStepBtn:disabled{opacity:.45}
 .localLockMainBtn{width:100%;min-height:58px;margin-top:14px;font-size:18px;font-weight:950}
-.localLockLinkBtn{width:100%;min-height:48px;margin-top:8px;border:0;background:transparent;
-  color:var(--lus);font-weight:900}
-.localLockCode{margin:16px 0;padding:16px;border:2px dashed var(--lus);border-radius:16px;
-  text-align:center;font-size:clamp(22px,6vw,32px);font-weight:950;letter-spacing:.08em;
-  overflow-wrap:anywhere;user-select:all}
-.localLockSaved{display:flex!important;grid-template-columns:auto 1fr;align-items:center}
-.localLockSaved input{width:24px;height:24px}
 @media(max-width:560px){.localLockOverlay{padding:10px}.localLockCard{padding:18px;border-radius:20px}}
 @media print{.localLockOverlay{display:none!important}}
 
@@ -2033,11 +2026,3 @@ body.hm-locked{overflow:hidden}
 @media(max-width:900px){.localAnalysisControls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.localAnalysisControls{grid-template-columns:1fr}.localAnalysisRoi label{flex:1}.localAnalysisRoi input{width:100%}.localAnalysisActions button{flex:1}}
 
-/* Login bloqueado: impressao nunca expoe conteudo ja renderizado. */
-@media print{
-  body.hm-locked>*{display:none!important}
-  body.hm-locked::after{content:"handball_muse bloqueada. Introduz o PIN no aparelho para imprimir.";
-    display:block;padding:24mm;font:700 14pt system-ui,sans-serif;color:#14213d}
-}
-
-body.hm-locked .appFeedback,body.hm-locked .appConfirmOverlay{display:none!important}

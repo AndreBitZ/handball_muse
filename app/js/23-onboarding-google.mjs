@@ -1,11 +1,11 @@
 // handball_muse modulo 23-onboarding-google.mjs.
 // Ordem exacta do Andre: aparelho novo pede dados Google, papel, ligar
 // conta, escolher pasta existente, inspeccionar so leitura, confirmar,
-// sincronizar e SO DEPOIS criar PIN. Aparelho configurado nao repete
-// Google; retoma apenas no passo em falta. Credenciais mascaradas e
+// sincronizar e depois abrir directamente no Hoje (sem PIN/login
+// local). Aparelho configurado nao repete Google; retoma no passo em falta. Credenciais mascaradas e
 // locais; campo vazio mantem valor guardado, nunca reposto.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.69.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.69.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.70.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.70.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);
@@ -32,8 +32,7 @@ function stepRows(s) {
     ["Escolher pasta handballmuse existente", s.folder, s.step === "folder" && connected],
     ["Inspeccionar base Drive — só leitura", s.inspected && !s.inspectionBlocked || s.confirmed || s.synced, s.step === "inspect"],
     ["Confirmar base inspeccionada", s.confirmed, s.step === "confirm"],
-    ["Sincronizar agora", s.synced, s.step === "sync"],
-    ["Criar PIN (só depois do Google)", false, s.complete]
+    ["Sincronizar agora", s.synced, s.step === "sync"]
   ];
 }
 export function renderGoogleOnboarding() {
@@ -87,7 +86,7 @@ export function renderGoogleOnboarding() {
     shellBtn.textContent = "Apagar " + shells.length + " jogo(s) vazio(s) deste aparelho";
   }
   if (!busy) {
-    if (s.complete) setStatus("Google configurado e sincronizado. Agora cria o PIN.");
+    if (s.complete) setStatus("Google configurado e sincronizado. A abrir no Hoje.");
     else if (s.step === "credentials") setStatus("Cola Client ID e API key, escolhe o papel e guarda. Valores já guardados não precisam de ser colados outra vez.");
     else if (s.step === "folder") setStatus(connected
       ? "Conta ligada. Escolhe a pasta handballmuse existente, nunca uma nova."
@@ -96,7 +95,7 @@ export function renderGoogleOnboarding() {
       ? "Inspecção com bloqueios: base vazia/paralela ou pasta/conta errada. Corrige e inspecciona outra vez; nada foi gravado."
       : "Pasta escolhida. Inspecciona a base em só leitura; nada é gravado.");
     else if (s.step === "confirm") setStatus("Confirma jogos, eventos e revisão inspeccionados antes de sincronizar.");
-    else if (s.step === "sync") setStatus("Base confirmada. Sincroniza agora; só depois a app pede o PIN.");
+    else if (s.step === "sync") setStatus("Base confirmada. Sincroniza agora para abrir no Hoje.");
   }
   return s;
 }
@@ -159,7 +158,7 @@ function afterSync() {
     return;
   }
   if (s.complete && typeof ctx.continueAfterGoogleOnboarding === "function") {
-    setMessage("Google sincronizado. Agora cria o PIN; nas próximas aberturas só o PIN é pedido.");
+    setMessage("Google sincronizado. A abrir directamente no Hoje.");
     ctx.continueAfterGoogleOnboarding();
   }
 }

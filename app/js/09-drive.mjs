@@ -1,9 +1,9 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.69.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.69.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.69.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.69.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.70.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.70.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.70.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.70.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -23,10 +23,6 @@ function driveCredentialValues(){
   const values=[ctx.driveConfig&&ctx.driveConfig.clientId,
     ctx.driveConfig&&ctx.driveConfig.apiKey,
     ctx.driveConfig&&ctx.driveConfig.nvidiaApiKey,ctx.driveToken];
-  try{
-    const lock=JSON.parse(localStorage.getItem("muse_andebol_lock_v1")||"null");
-    if(lock)values.push(lock.pinHash,lock.pinSalt,lock.recoveryHash,lock.recoverySalt);
-  }catch(e){}
   return values.filter(v=>typeof v==="string"&&v.length>=4);
 }
 function assertDriveWriteNoCredentials(value,label){
@@ -83,7 +79,6 @@ function renderDeviceSecurity(){
   if(nvidiaState)nvidiaState.textContent="Chave Nvidia (opcional, pós-jogo futuro): "+
     (ctx.driveConfig.nvidiaApiKey?"configurada neste aparelho (valor oculto)":"por configurar");
   const nvidiaInput=$("nvidiaApiKey"); if(nvidiaInput)nvidiaInput.value="";
-  if(typeof ctx.renderLocalLockSettings==="function")ctx.renderLocalLockSettings();
 }
 function renderDrive(){
   // Etapa 6: credenciais nunca repostas visiveis. Campos nascem vazios;

@@ -5,7 +5,7 @@
 // so desregista o SW, apaga caches "muse-andebol-*" e navega com query
 // unica na mesma origem (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.69.0";
+  var TARGET = "v8.70.0";
   var GUARD = "hm-update-guard";
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
@@ -30,7 +30,7 @@
   }
   function recordingGame(g) {
     // Registo iniciado ou jogo preparado (ambos planteis >=7, 0 eventos,
-    // relogio a zero) dispensa PIN/update. Casca vazia nunca abre sem login.
+    // relogio a zero) dispensa onboarding/update. Casca vazia nao dispensa Google.
     return !!(g && !g.finished &&
       ((Array.isArray(g.events) && g.events.length > 0) ||
        g.clockStart || Number(g.clockElapsed) > 0 || preparedGame(g)));
@@ -56,9 +56,9 @@
     var el = document.getElementById("appVersion");
     return !!(el && /\(JS\)/.test(el.textContent || ""));
   }
-  // Onboarding exacto: aparelho novo pede Google, sincroniza e so depois
-  // cria PIN; configurado pede apenas PIN. Mostrar a vista certa antes
-  // dos modulos principais pintarem dados. Jogo activo nunca fica preso.
+  // Onboarding exacto sem PIN/login local: aparelho novo pede Google e
+  // sincroniza; configurado abre directamente. Limpar estado PIN antigo
+  // sem tocar jogos, configuracao Google, papel ou Drive.
   function googleComplete() {
     try {
       var c = JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}");
@@ -68,41 +68,23 @@
         !!(c.folderChosen && c.folderId && c.lastSync);
     } catch (e) { return false; }
   }
-  (function earlyLocalLock() {
+  (function earlyGoogleGate() {
+    try { localStorage.removeItem("muse_andebol_lock_v1"); } catch (e) {}
+    try { sessionStorage.removeItem("hm-local-unlocked-v1"); } catch (e) {}
     try {
-      var raw = localStorage.getItem("muse_andebol_lock_v1");
-      var lock = raw ? JSON.parse(raw) : null;
-      var overlay0 = document.getElementById("localLockOverlay");
+      var overlay = document.getElementById("localLockOverlay");
       var open = function () {
-        if (overlay0) overlay0.hidden = true;
+        if (overlay) overlay.hidden = true;
         if (document.body) document.body.classList.remove("hm-locked");
       };
-      if (activeGame()) { open(); return; }
-      var session = null;
-      try { session = sessionStorage.getItem("hm-local-unlocked-v1"); } catch (e) {}
-      var sessionOpen = !!(lock && lock.pinHash &&
-        session === "hm-unlocked-v1:" + String(lock.pinHash).slice(0, 24));
-      if (googleComplete() && ((lock && lock.enabled === false) || sessionOpen)) { open(); return; }
-      var overlay = document.getElementById("localLockOverlay");
+      if (activeGame() || googleComplete()) { open(); return; }
       if (overlay) overlay.hidden = false;
       var google = document.getElementById("localLockView-google");
-      var setup = document.getElementById("localLockView-setup");
-      var unlock = document.getElementById("localLockView-unlock");
       var title = document.getElementById("localLockTitle");
       var intro = document.getElementById("localLockIntro");
-      var view = "google";
-      if (googleComplete()) view = lock && lock.pinHash ? "unlock" : "setup";
-      else if (lock && lock.pinHash && !sessionOpen && lock.enabled !== false) view = "unlock";
-      if (google) google.hidden = view !== "google";
-      if (setup) setup.hidden = view !== "setup";
-      if (unlock) unlock.hidden = view !== "unlock";
-      if (title) title.textContent = view === "google" ? "Configurar Google" :
-        view === "setup" ? "Criar PIN deste aparelho" : "Entrar";
-      if (intro) intro.textContent = view === "google"
-        ? "Primeiro os dados Google para sincronização. Depois crias o PIN e, nas aberturas seguintes, só o PIN é pedido. Os dados carregam atrás deste ecrã."
-        : view === "setup"
-          ? "Google já configurado e sincronizado neste aparelho. Cria agora o PIN para não voltar a pedir os dados Google."
-          : "Introduz o PIN deste aparelho. Os dados Google já estão guardados aqui e não são pedidos outra vez.";
+      if (google) google.hidden = false;
+      if (title) title.textContent = "Configurar Google";
+      if (intro) intro.textContent = "Primeiro os dados Google para sincronização. Depois de sincronizar, a app abre directamente no Hoje. Os dados carregam atrás deste ecrã.";
       if (document.body) document.body.classList.add("hm-locked");
     } catch (e) {
       var fallback = document.getElementById("localLockOverlay");

@@ -7,17 +7,17 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.69.0">
-<link rel="icon" href="icon.svg?v=v8.69.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.70.0">
+<link rel="icon" href="icon.svg?v=v8.70.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.69.0">
+<link rel="stylesheet" href="css/app.css?v=v8.70.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
   <section class="localLockCard">
     <p class="localLockEyebrow">handball_muse · primeiro acesso</p>
     <h1 id="localLockTitle">Configurar Google</h1>
-    <p id="localLockIntro" class="localLockIntro">Primeiro os dados Google para sincronização. Depois crias o PIN e, nas aberturas seguintes, só o PIN é pedido. Os dados carregam atrás deste ecrã.</p>
+    <p id="localLockIntro" class="localLockIntro">Primeiro os dados Google para sincronização. Depois de sincronizar, a app abre directamente no Hoje. Os dados carregam atrás deste ecrã.</p>
     <p id="localLockMessage" class="localLockMessage" role="alert" aria-live="polite"></p>
     <div id="localLockView-google">
       <ol id="onboardingChecklist" class="onboardingChecklist" aria-label="Passos da configuração Google"></ol>
@@ -50,67 +50,11 @@
       <button id="onboardingSyncBtn" class="localLockStepBtn" type="button">6 · Sincronizar agora</button>
       <div id="onboardingShellWarning" class="hint" hidden></div>
       <button id="onboardingDeleteShellsBtn" class="localLockStepBtn" type="button" hidden>Apagar jogos vazios deste aparelho</button>
-      <p class="hint">A inspecção não grava nada. Base vazia ou paralela fica bloqueada. Só depois da sincronização a app pede para criar o PIN.</p>
-    </div>
-    <form id="localLockSetupForm" class="localLockView">
-      <div id="localLockView-setup" hidden>
-        <label>PIN novo (4 a 8 dígitos)
-          <input id="localLockSetupPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
-        </label>
-        <label>Confirmar PIN
-          <input id="localLockSetupPin2" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
-        </label>
-        <label>Bloquear por inactividade
-          <select id="localLockSetupIdle">
-            <option value="0">Nunca</option><option value="5">5 minutos</option>
-            <option value="15">15 minutos</option><option value="30" selected>30 minutos</option>
-            <option value="60">60 minutos</option><option value="120">2 horas</option>
-          </select>
-        </label>
-        <p class="hint">Google já configurado e sincronizado neste aparelho. Cria agora o PIN: nas aberturas seguintes a app pede só o PIN, não volta a pedir os dados Google. Nunca bloqueia a meio de jogo activo.</p>
-        <button class="primary localLockMainBtn" type="submit">Criar PIN e entrar</button>
-      </div>
-    </form>
-    <form id="localLockUnlockForm" class="localLockView">
-      <div id="localLockView-unlock" hidden>
-        <label>PIN
-          <input id="localLockPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" maxlength="8" required>
-        </label>
-        <button class="primary localLockMainBtn" type="submit">Entrar</button>
-        <button id="localLockForgotBtn" class="localLockLinkBtn" type="button">Esqueci o PIN</button>
-      </div>
-    </form>
-    <form id="localLockRecoveryForm" class="localLockView">
-      <div id="localLockView-recovery" hidden>
-        <p class="hint">Recuperação sem apagar dados: usa o código de recuperação <b>ou</b> cola exactamente o Client ID e a API key Google já guardados neste aparelho. Só nesta recuperação; nunca na conversa nem em fotografia.</p>
-        <label>Código de recuperação
-          <input id="localLockRecoveryCode" type="password" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="XXXX-XXXX-XXXX">
-        </label>
-        <label>Client ID Google guardado (alternativa)
-          <input id="localLockRecoveryClientId" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
-        </label>
-        <label>API key Google guardada (alternativa)
-          <input id="localLockRecoveryApiKey" type="password" autocomplete="off" autocapitalize="none" spellcheck="false">
-        </label>
-        <label>PIN novo (4 a 8 dígitos)
-          <input id="localLockRecoveryPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
-        </label>
-        <label>Confirmar PIN novo
-          <input id="localLockRecoveryPin2" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
-        </label>
-        <button class="primary localLockMainBtn" type="submit">Redefinir PIN e entrar</button>
-        <button id="localLockBackBtn" class="localLockLinkBtn" type="button">Voltar ao PIN</button>
-      </div>
-    </form>
-    <div id="localLockView-code" hidden>
-      <p class="hint">Guarda este código fora da app. Serve para redefinir o PIN sem apagar jogos, base ou configuração Google.</p>
-      <p id="localLockRecoveryCodeShown" class="localLockCode"></p>
-      <label class="localLockSaved"><input id="localLockCodeSaved" type="checkbox"> Guardei o código de recuperação</label>
-      <button id="localLockCodeContinueBtn" class="primary localLockMainBtn" type="button">Continuar</button>
+      <p class="hint">A inspecção não grava nada. Base vazia ou paralela fica bloqueada. Depois da sincronização, a app abre directamente no Hoje.</p>
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.69.0"></script>
+<script src="js/atualizar.js?v=v8.70.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" hidden></div>
 <header>
@@ -232,29 +176,6 @@
       <summary>Google Drive — base de dados handballmuse</summary>
       <p class="hint" id="driveStatus">A verificar ligação…</p>
       <div id="driveChecklist" class="hint"></div>
-      <h3 style="margin:14px 0 6px">Login local deste aparelho — PIN</h3>
-      <p class="hint" id="localLockStatus">A verificar login local…</p>
-      <p class="hint">Num aparelho novo, a app pede primeiro os dados Google, sincroniza e só depois pede para criar o PIN. Nas aberturas seguintes pede só o PIN. O PIN fica só aqui, com hash/salt, nunca sincroniza para a Drive e nunca é mostrado. Bloqueio por inactividade nunca interrompe jogo activo.</p>
-      <div class="row">
-        <input id="localLockCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" maxlength="8" placeholder="PIN actual" style="flex:1;font-size:16px;padding:10px">
-        <input id="localLockNewPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" placeholder="PIN novo (4 a 8 dígitos)" style="flex:1;font-size:16px;padding:10px">
-        <input id="localLockNewPin2" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" placeholder="Confirmar PIN novo" style="flex:1;font-size:16px;padding:10px">
-      </div>
-      <div class="row" style="margin-top:6px">
-        <select id="localLockIdle" aria-label="Bloquear por inactividade" style="flex:1;font-size:16px;padding:10px">
-          <option value="0">Inactividade: nunca</option><option value="5">Inactividade: 5 minutos</option>
-          <option value="15">Inactividade: 15 minutos</option><option value="30">Inactividade: 30 minutos</option>
-          <option value="60">Inactividade: 60 minutos</option><option value="120">Inactividade: 2 horas</option>
-        </select>
-        <button id="localLockSaveIdleBtn">Guardar inactividade</button>
-        <button id="localLockChangePinBtn" class="primary">Definir / alterar PIN</button>
-      </div>
-      <p class="row">
-        <button id="localLockNowBtn">Bloquear agora</button>
-        <button id="localLockRegenerateBtn">Novo código de recuperação</button>
-        <button id="localLockDisableBtn">Desactivar login local</button>
-      </p>
-      <p class="hint">Alterar PIN, gerar código novo ou desactivar pede o PIN actual. Esquecer o PIN não apaga dados: na entrada usa o código de recuperação ou a reconfiguração Google exacta.</p>
       <h3 style="margin:14px 0 6px">Segurança deste aparelho — iPad Ao vivo / Mac Pós-jogo</h3>
       <p class="hint">Papel deste aparelho (fica só aqui, nunca sincroniza): <b>iPad = Ao vivo</b> regista; <b>Mac = Pós-jogo</b> consulta, sincroniza e produz pós-jogo, sem criar nem retomar jogos ao vivo. Num aparelho novo, a primeira ligação é <b>só leitura</b>: inspecciona a base da Drive, confirma jogos/eventos/revisão e só depois sincroniza. Base vazia ou paralela fica bloqueada.</p>
       <div class="row">
@@ -272,7 +193,7 @@
         <button id="driveConfirmBaseBtn" class="primary" disabled>Confirmar base inspeccionada</button>
       </p>
       <div id="driveInspectResult" class="hint"></div>
-      <p class="hint"><b>Aparelho novo:</b> o assistente inicial faz esta ordem antes do PIN — dados Google e papel → ligar conta → escolher pasta handballmuse existente → inspeccionar só leitura → confirmar base → sincronizar → criar PIN. Esta secção serve para rever ou substituir a configuração; valores guardados nunca são mostrados. Se a inspecção disser base vazia/não encontrada, pára: é pasta ou conta errada.</p>
+      <p class="hint"><b>Aparelho novo:</b> o assistente inicial faz esta ordem — dados Google e papel → ligar conta → escolher pasta handballmuse existente → inspeccionar só leitura → confirmar base → sincronizar → abrir no Hoje. Esta secção serve para rever ou substituir a configuração; valores guardados nunca são mostrados. Se a inspecção disser base vazia/não encontrada, pára: é pasta ou conta errada.</p>
       <h3 style="margin:14px 0 6px">A minha equipa</h3>
       <p class="hint">Define a tua equipa actual; os dados antigos ficam guardados e úteis a longo prazo, separados por equipa, época e escalão.</p>
       <p class="row"><input id="minhaEquipaInput" placeholder="Nome da tua equipa" style="flex:2;font-size:16px;padding:10px">
@@ -415,8 +336,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.69.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.70.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.69.0"></script>
+<script type="module" src="js/main.mjs?v=v8.70.0"></script>
 </body>
 </html>

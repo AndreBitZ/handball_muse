@@ -59,7 +59,7 @@ export function captureFormState(root) {
   if (!root || typeof root.querySelectorAll !== "function") return null;
   const fields = {};
   root.querySelectorAll("input[id],select[id],textarea[id]").forEach(el => {
-    // Credenciais/PIN nunca sao capturados nem repostos num redesenho.
+    // Credenciais nunca sao capturadas nem repostas num redesenho.
     if (el.type === "password") return;
     let defaultValue = el.defaultValue;
     if (el.tagName === "SELECT") {
@@ -116,7 +116,7 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.69.0";
+export const ASSET_VERSION = "v8.70.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],

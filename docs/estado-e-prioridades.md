@@ -1,4 +1,4 @@
-# Estado e prioridades — v8.69.0
+# Estado e prioridades — v8.70.0
 
 Actualizado após correcção residual da auditoria das etapas 1–10, em 21 dez 2026. O histórico v8.24.0 abaixo fica como registo. Pacote seguro antes do
 jogo de sábado: sem mudar botões, ordem ou lógica de registo ao vivo, sem
@@ -59,9 +59,9 @@ papel. Prova em código/testes simulados; iPad/Mac/Safari/Drive/YouTube/MP4/
 Nvidia/tracking reais continuam por provar.
 
 
-## Resíduos finais da auditoria etapas 1–10 (v8.69.0)
+## Resíduos finais da auditoria etapas 1–10 (v8.70.0)
 
-A v8.68.0 não fechava todos os resíduos. A v8.69.0 corrige identidade do
+A v8.68.0 não fechava todos os resíduos. A v8.70.0 corrige identidade do
 MP4 local antes de substituir referência e durante exportação/análise/
 Nvidia/tracking; verificação de exportação sem áudio/frames tautológicos;
 cancelamento/progresso; intervalo efectivo e seek verificado na análise;
@@ -81,7 +81,7 @@ pós-jogo separada/cacheada. Testes ganham watchdog/filtro de leitura.
 Limites que continuam: prova real em iPad/Mac/Safari/OAuth/Drive/YouTube/
 MP4/MediaRecorder/Nvidia/tracking; login é bloqueio de entrada, não
 encriptação; credenciais continuam locais em texto no browser; jogo activo/
-preparado pode dispensar PIN até terminar; retenção de backups/cache pode
+preparado dispensa onboarding até terminar; sem PIN/login local desde v8.70.0; retenção de backups/cache pode
 guardar identidade apagada mais tempo; limpeza de derivados não conhece
 caminhos antigos nunca registados neste aparelho; memória de pico da
 exportação/análise, extrapolação Nvidia sem frame, classificação fina de

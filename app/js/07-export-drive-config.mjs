@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.69.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.69.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.69.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.69.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.69.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.70.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.70.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.70.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.70.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.70.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -151,10 +151,6 @@ function invalidateDriveTrust(reason){
 function credentialValues(){
   const values=[ctx.driveConfig.clientId,ctx.driveConfig.apiKey,
     ctx.driveConfig.nvidiaApiKey,ctx.driveToken];
-  try{
-    const lock=JSON.parse(localStorage.getItem("muse_andebol_lock_v1")||"null");
-    if(lock)values.push(lock.pinHash,lock.pinSalt,lock.recoveryHash,lock.recoverySalt);
-  }catch(e){}
   return values.filter(v=>typeof v==="string"&&v.length>=4);
 }
 function assertNoLocalCredentials(value,label){

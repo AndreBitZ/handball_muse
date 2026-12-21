@@ -37,8 +37,8 @@ export function canRegisterLive(role) {
 }
 
 // Onboarding exacto pedido pelo Andre (21 dez 2026): aparelho novo pede
-// primeiro os dados Google de sincronizacao e so depois criar PIN. Nas
-// aberturas seguintes, com Google completo, pede apenas PIN. Um aparelho
+// primeiro os dados Google de sincronizacao; depois abre no Hoje, sem
+// PIN/login local. Um aparelho
 // parcialmente configurado retoma no passo em falta sem repetir valores
 // ja guardados (campos mascarados nascem vazios = manter).
 export function googleOnboardingState(config) {
@@ -385,7 +385,7 @@ export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, opt
 }
 
 // Barreira de credenciais: nenhum payload para a Drive pode conter
-// credenciais Google/Nvidia/PIN, nem por chave nem por valor exacto.
+// credenciais Google/Nvidia (e chaves PIN legadas), nem por chave nem por valor.
 // Varredura iterativa, sem limite de profundidade, segura contra ciclos;
 // se exceder o tecto de nos falha fechado em vez de deixar passar.
 const CREDENTIAL_KEY_PATTERNS = [
