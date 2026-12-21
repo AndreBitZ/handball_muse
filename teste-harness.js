@@ -23,6 +23,7 @@ function inlineModules() {
     "const HandballAutomaticClips=(()=>{\n"+strip(read("24-cortes-automaticos.mjs"))+"\nreturn HandballAutomaticClips;})();",
     "const HandballClipReview=(()=>{\n"+strip(read("25-revisao-cortes.mjs"))+"\nreturn HandballClipReview;})();",
     "const HandballClipExport=(()=>{\n"+strip(read("26-exportacao-cortes.mjs"))+"\nreturn HandballClipExport;})();",
+    "const HandballClipConsultation=(()=>{\n"+strip(read("27-consulta-cortes.mjs"))+"\nreturn HandballClipConsultation;})();",
     "const HandballFragments=(()=>{\n"+strip(read("13-fragmentos-drive.mjs"))+"\nreturn HandballFragments;})();",
     "const HandballFase5=(()=>{\n"+strip(read("15-fase5-core.mjs"))+"\nreturn HandballFase5;})();",
     "const HandballFase4=(()=>{\n"+strip(read("14-fase4-core.mjs"))+"\nreturn HandballFase4;})(); const ZONE_LABELS=HandballFase4.ZONE_LABELS;",

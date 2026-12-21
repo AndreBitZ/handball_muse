@@ -1,13 +1,14 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.54.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.54.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.54.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.54.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.54.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.54.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.54.0";
-import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.54.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.55.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.55.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.55.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.55.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.55.0";
+import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.55.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.55.0";
+import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.55.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.55.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -150,7 +151,7 @@ function postgameMeta(g){
   return seeded.games[g&&g.id]||HandballPostgameSync.normalizePostgameMetadata(null).games[g&&g.id]||
     {videoUrl:(g&&g.videoUrl)||"",videoOffsets:HandballPriority.videoOffsets(g||{}),
      calibrationPoints:[],margins:HandballPostgameSync.normalizeVideoMargins(null),
-     localMp4:HandballPostgameSync.normalizeLocalMp4Reference(g&&g.videoLocal),clips:{},deletedClips:{}};
+     localMp4:HandballPostgameSync.normalizeLocalMp4Reference(g&&g.videoLocal),clips:{},deletedClips:{},exports:[],selections:[],deletedSelections:{}};
 }
 function localVideoMeta(g){ return postgameMeta(g).localMp4 || (g && g.videoLocal) || null; }
 function eventWindow(g,e){ return HandballPostgameSync.eventVideoWindow(postgameMeta(g),e); }
@@ -360,9 +361,9 @@ function videoSectionHtml(g){
   const categoryChips=HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(cat=>
     `<span class="automaticClipCount"><b>${clipSummary.byCategory[cat.key]||0}</b> ${escHtml(cat.label)}</span>`).join("");
   return `<section class="videoPostgame" aria-label="Vídeo pós-jogo">
-  <div class="videoHero"><div><span class="screenEyebrow">Etapa 6 · pós-jogo</span><h3>Vídeo do jogo</h3>
-  <p>YouTube não listado para entregar e consultar; MP4 local no Mac para exportar cortes e análise futura. A app gera os cortes automáticos primeiro; tu confirmas e corriges depois no Mac. <b>O vídeo nunca fica na Drive.</b></p></div>
-  <span class="videoRoleBadge">${canEdit?"Mac · rever":"iPad · consultar"}</span></div>
+  <div class="videoHero"><div><span class="screenEyebrow">Etapa 7 · pós-jogo</span><h3>Vídeo do jogo</h3>
+  <p>YouTube não listado para entregar e consultar no iPad por timestamps e sequências; MP4 local só no Mac para exportar cortes e análise futura. A app gera os cortes automáticos primeiro; tu confirmas e corriges depois no Mac. <b>O vídeo nunca fica na Drive.</b></p></div>
+  <span class="videoRoleBadge">${canEdit?"Mac · rever/exportar":"iPad · consultar/seleccionar"}</span></div>
   <div class="videoKpis">
     <span><b>${meta.videoUrl?"Ligado":"Por ligar"}</b><small>YouTube${meta.playlistId?" + playlist":""}</small></span>
     <span><b>${fmtClock(meta.videoOffsets[1])} / ${fmtClock(meta.videoOffsets[2])}</b><small>início 1.ª / 2.ª parte</small></span>
@@ -370,7 +371,7 @@ function videoSectionHtml(g){
     <span><b>${reviewSummary.proposed} / ${reviewSummary.confirmed} / ${reviewSummary.rejected}</b><small>por rever / confirmados / rejeitados</small></span>
   </div>
   ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: confirma privacidade reforçada antes de guardar o link. Não listado não é segredo: quem recebe o link pode reencaminhá-lo. MP4 local não sai do Mac.</p>':""}
-  ${canEdit?"":'<p class="hint"><b>Consulta neste aparelho:</b> abre os timestamps YouTube abaixo e vê o estado de cada corte. Link, offsets, calibração, margens, MP4, cortes e revisão fazem-se no Mac em Pós-jogo e chegam por sincronização de metadados.</p>'}
+  ${canEdit?"":'<p class="hint"><b>Consulta neste aparelho:</b> abre os timestamps YouTube abaixo e vê o estado de cada corte. Link, offsets, calibração, margens, MP4, cortes e revisão fazem-se no Mac em Pós-jogo e chegam por sincronização de metadados. A Minha selecção e as listas guardadas da etapa 7 sincronizam nos dois sentidos como metadados, sem MP4 neste aparelho.</p>'}
   <div class="videoCard"><h4>1 · YouTube não listado</h4>
   <p class="hint">Cola o vídeo ou vídeo dentro da playlist não listada. A app guarda ID do vídeo/playlist e timestamps; não consegue verificar a privacidade no YouTube.</p>
   <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
@@ -459,6 +460,7 @@ function videoSectionHtml(g){
   </div>
   <div id="clipList" style="margin-top:8px"></div></div>
   ${exportSectionHtml(g,meta,canEdit,clipSummary)}
+  ${consultationSectionHtml(g,meta,canEdit)}
   </section>`;
 }
 
@@ -711,6 +713,438 @@ function bindExportSection(g,rerender){
     cancelClipExport();
     setExportProgress(0,"A cancelar… os ficheiros já prontos ficam para descarregar.");};
 }
+// Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
+// filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
+// nos metadados posjogo e sincronizam iPad <-> Mac; o MP4 nunca entra
+// nesta consulta e nao e preciso no iPad.
+let clipConsultFilters = { gameId:null, status:"ativos", category:"", team:"",
+  athlete:"", zone:"", situation:"", system:"", seven:"", search:"",
+  onlySelection:false };
+let clipConsultVisibleIds = [];
+let clipConsultSequence = null; // {gameId,queue,index,label,playing,lastAdvanceId}
+let clipConsultMessageBound = false;
+function myClipSelection(meta){
+  return (meta.selections||[]).find(s=>s.id===HandballPostgameSync.MY_CLIP_SELECTION_ID) ||
+    {id:HandballPostgameSync.MY_CLIP_SELECTION_ID,name:"Minha selecção",clipIds:[],filters:{}};
+}
+function consultationFiltersFor(g){
+  if(clipConsultFilters.gameId!==g.id)
+    clipConsultFilters={gameId:g.id,status:"ativos",category:"",team:"",
+      athlete:"",zone:"",situation:"",system:"",seven:"",search:"",
+      onlySelection:false};
+  return clipConsultFilters;
+}
+function consultationClipsForGame(g,filters){
+  const meta=postgameMeta(g);
+  return HandballClipConsultation.filterConsultationClips(
+    meta.clips||{},filters||consultationFiltersFor(g),myClipSelection(meta).clipIds);
+}
+function consultationOption(value,label,current){
+  return `<option value="${escHtml(value)}"${String(value)===String(current||"")?" selected":""}>${escHtml(label)}</option>`;
+}
+function consultationSectionHtml(g,meta,canEdit){
+  const filters=consultationFiltersFor(g);
+  const clips=Object.values(meta.clips||{});
+  const options=HandballClipConsultation.consultationFilterOptions(
+    clips,HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES);
+  const mine=myClipSelection(meta);
+  const mineResolved=HandballClipConsultation.selectionConsultationClips(clips,mine);
+  const saved=(meta.selections||[]).filter(s=>s.id!==HandballPostgameSync.MY_CLIP_SELECTION_ID);
+  const summary=HandballClipConsultation.consultationSummary(
+    consultationClipsForGame(g,filters));
+  const select=(id,label,allLabel,items,current)=>`<label class="clipConsultFilter"><span>${label}</span>
+    <select id="${id}">${consultationOption("",allLabel,current)}${items.map(item=>
+      consultationOption(item.key,item.label+" ("+item.count+")",current)).join("")}</select></label>`;
+  const savedRows=saved.map(selection=>{
+    const resolved=HandballClipConsultation.selectionConsultationClips(clips,selection);
+    const dur=HandballClipConsultation.consultationSummary(resolved.clips).durationSeconds;
+    return `<div class="clipSavedSelection"><span><b>${escHtml(selection.name)}</b>
+      <small>${resolved.clips.length} corte(s) · ${fmtClock(dur)}${resolved.missingIds.length?" · "+resolved.missingIds.length+" apagado(s) fora":""}${resolved.rejectedIds.length?" · "+resolved.rejectedIds.length+" rejeitado(s) fora":""} · sincroniza como metadados</small></span>
+      <span class="clipSavedActions">
+      <button type="button" data-consult-saved-play="${escHtml(selection.id)}" ${resolved.clips.length&&meta.videoId?"":"disabled"}>▶ Sequência</button>
+      <button type="button" data-consult-saved-load="${escHtml(selection.id)}">Carregar na Minha selecção</button>
+      <button type="button" data-consult-saved-delete="${escHtml(selection.id)}">Apagar</button></span></div>`;
+  }).join("");
+  return `<div class="videoCard clipConsultCard"><div class="clipConsultHead">
+  <div><h4>8 · Consulta iPad — timestamps e sequências</h4>
+  <p class="hint">${canEdit?
+    "A mesma consulta do iPad, para conferir listas e selecções sincronizadas. O MP4 continua só para exportação/análise neste Mac."
+    :"Abre cada corte no timestamp YouTube ou reproduz a lista filtrada em sequência, sem MP4 neste aparelho. Junta cortes à Minha selecção e guarda listas; sincronizam para o Mac como metadados."}
+  ${meta.videoId?"":"Liga primeiro o YouTube não listado no Mac e sincroniza; os filtros e selecções ficam guardados na mesma."}</p></div>
+  <span class="clipConsultBadge">${canEdit?"Mac · sincronizado":"iPad · YouTube"}</span></div>
+  <div class="clipConsultKpis">
+    <span><b id="clipConsultFilteredCount">${summary.total}/${options.total}</b><small>cortes filtrados</small></span>
+    <span><b id="clipConsultDuration">${fmtClock(summary.durationSeconds)}</b><small>duração da sequência</small></span>
+    <span><b id="clipConsultXg">${summary.xg?summary.xg.toFixed(2).replace(".",",")+" (n="+summary.xgShots+")":"—"}</b><small>xG total filtrado</small></span>
+    <span><b id="clipConsultMyCount">${mineResolved.clips.length}</b><small>na Minha selecção</small></span>
+  </div>
+  <div class="clipConsultPlayerWrap">
+    <iframe id="clipConsultPlayer" title="Cortes YouTube do jogo" loading="lazy"
+      referrerpolicy="strict-origin-when-cross-origin"
+      allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
+    <div id="clipConsultPlayerEmpty" class="clipConsultPlayerEmpty">
+      <b>Sequência YouTube</b><span>Escolhe uma lista e toca Reproduzir. Cada corte abre no início da janela e avança sozinho no fim.</span>
+    </div>
+  </div>
+  <p class="hint" id="clipConsultStatus" role="status" aria-live="polite">Sequência parada.</p>
+  <div class="clipConsultControls">
+    <button type="button" id="clipConsultPlayFiltered" class="primary" ${meta.videoId?"":"disabled"}>▶ Reproduzir filtrados</button>
+    <button type="button" id="clipConsultPlayMine" class="primary" ${meta.videoId&&mineResolved.clips.length?"":"disabled"}>▶ Minha selecção</button>
+    <button type="button" id="clipConsultPrev">Anterior</button>
+    <button type="button" id="clipConsultNext">Seguinte</button>
+    <button type="button" id="clipConsultStop">Parar</button>
+  </div>
+  <div class="clipConsultFilters" aria-label="Filtros de consulta dos cortes">
+    ${select("clipConsultCategory","Lista","Todas as listas",options.categories,filters.category)}
+    ${select("clipConsultAthlete","Atleta","Todas as atletas",options.athletes,filters.athlete)}
+    ${select("clipConsultZone","Zona","Todas as zonas",options.zones,filters.zone)}
+    ${select("clipConsultSituation","Situação","Todas as situações",options.situations,filters.situation)}
+    ${select("clipConsultSystem","Sistema","Todos os sistemas",options.systems,filters.system)}
+    ${select("clipConsultSeven","Sete","Todos os setes",options.sevens,filters.seven)}
+    <label class="clipConsultFilter"><span>Equipa</span><select id="clipConsultTeam">
+      ${consultationOption("","As duas equipas",filters.team)}
+      ${consultationOption("MinhaEquipa",g.teamName,filters.team)}
+      ${consultationOption("Adversário",g.oppName,filters.team)}</select></label>
+    <label class="clipConsultFilter"><span>Estado</span><select id="clipConsultStatusFilter">
+      ${consultationOption("ativos","Activos",filters.status)}
+      ${consultationOption("confirmado","Confirmados",filters.status)}
+      ${consultationOption("proposto","Por rever",filters.status)}
+      ${consultationOption("rejeitado","Rejeitados",filters.status)}
+      ${consultationOption("todos","Todos",filters.status)}</select></label>
+    <label class="clipConsultFilter clipConsultSearch"><span>Pesquisa</span>
+      <input id="clipConsultSearch" type="search" placeholder="atleta, lance, zona…" value="${escHtml(filters.search||"")}"></label>
+    <label class="clipConsultOnly"><input id="clipConsultOnlySelection" type="checkbox" ${filters.onlySelection?"checked":""}> Só Minha selecção</label>
+    <button type="button" id="clipConsultClearFilters">Limpar filtros</button>
+  </div>
+  <div id="clipConsultList" class="clipConsultList"></div>
+  <div class="clipSelectionSave">
+    <h5>Listas guardadas</h5>
+    <p class="hint">Guarda a Minha selecção ou os cortes filtrados com um nome. A lista guarda IDs, ordem e filtros nos metadados <b>posjogo</b>; aparece no outro aparelho depois de sincronizar. O vídeo continua no YouTube e o MP4 no Mac.</p>
+    <div class="row"><input id="clipSelectionName" type="text" maxlength="80"
+      placeholder="Nome da lista, ex.: Ataques 6-0" style="flex:2;font-size:16px;padding:12px">
+    <button type="button" id="clipSelectionSaveMine" style="flex:1;padding:12px">Guardar Minha selecção</button>
+    <button type="button" id="clipSelectionSaveFiltered" style="flex:1;padding:12px">Guardar filtrados</button></div>
+    <div id="clipSavedSelections">${savedRows||'<p class="hint">Ainda sem listas guardadas neste jogo.</p>'}</div>
+  </div></div>`;
+}
+function consultationCardRows(g,clips,myIds){
+  const meta=postgameMeta(g);
+  const selected=new Set(myIds||[]);
+  const currentId=clipConsultSequence&&clipConsultSequence.gameId===g.id&&
+    clipConsultSequence.queue[clipConsultSequence.index]
+    ?clipConsultSequence.queue[clipConsultSequence.index].id:null;
+  return clips.map((clip,index)=>{
+    const windowLabel=fmtClock(clip.startSeconds)+"–"+fmtClock(clip.endSeconds);
+    const youtube=meta.videoUrl?HandballPostgameSync.youtubeTimestampUrl(meta.videoUrl,clip.startSeconds):"";
+    const xg=clip.xg==null?"":("xG total "+Number(clip.xg).toFixed(2).replace(".",",")+" (n="+clip.xgShots+")");
+    const seven=clip.sevenCoverage==="exacto"?"sete exacto":
+      clip.sevenCoverage==="parcial"?("sete parcial "+clip.seven.length+"+"+clip.sevenDefesa.length):"sete sem cobertura";
+    const context=[clip.teamName+(clip.defendingTeamName?" vs "+clip.defendingTeamName:""),
+      clipPersonText(clip.athlete)+(clip.counterpart?" · contra "+clipPersonText(clip.counterpart):""),
+      clip.outcome,clip.type].filter(Boolean).join(" · ");
+    const chips=[...(clip.categories||[]).map(clipCategoryLabel),clip.zone,clip.situation,
+      clip.system,seven,xg].filter(Boolean);
+    const inMine=selected.has(clip.id);
+    return `<article class="clipConsultItem${clip.id===currentId?" current":""}" data-consult-card="${escHtml(clip.id)}">
+      <div class="clipConsultItemHead"><span class="clipConsultOrder">${index+1}</span>
+      <span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}
+      <small>${escHtml(context)}</small></span></div>
+      <div class="automaticClipTags">${chips.map(chip=>`<i>${escHtml(chip)}</i>`).join("")}</div>
+      <small class="clipConsultWindow">YouTube ${windowLabel} · ${Math.max(0,clip.endSeconds-clip.startSeconds)}s · confiança ${escHtml(clip.confidence||"—")}</small>
+      <div class="clipConsultItemActions">
+        <button type="button" data-consult-play="${escHtml(clip.id)}" ${meta.videoId?"":"disabled"}>▶ Ver corte</button>
+        ${youtube?`<a href="${escHtml(youtube)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube ${fmtClock(clip.startSeconds)}</a>`:""}
+        <button type="button" data-consult-toggle="${escHtml(clip.id)}" aria-pressed="${inMine}">${inMine?"★ Na Minha selecção":"☆ Minha selecção"}</button>
+      </div></article>`;
+  }).join("");
+}
+function renderConsultationList(g){
+  const el=$("clipConsultList"); if(!el)return;
+  const meta=postgameMeta(g);
+  const filters=consultationFiltersFor(g);
+  const clips=consultationClipsForGame(g,filters);
+  clipConsultVisibleIds=clips.map(c=>c.id);
+  const summary=HandballClipConsultation.consultationSummary(clips);
+  const mine=HandballClipConsultation.selectionConsultationClips(
+    meta.clips||{},myClipSelection(meta));
+  const setText=(id,value)=>{const n=$(id);if(n)n.textContent=value;};
+  setText("clipConsultFilteredCount",summary.total+"/"+Object.keys(meta.clips||{}).length);
+  setText("clipConsultDuration",fmtClock(summary.durationSeconds));
+  setText("clipConsultXg",summary.xg?summary.xg.toFixed(2).replace(".",",")+" (n="+summary.xgShots+")":"—");
+  setText("clipConsultMyCount",String(mine.clips.length));
+  const playMine=$("clipConsultPlayMine");
+  if(playMine)playMine.disabled=!meta.videoId||!mine.clips.length;
+  el.innerHTML=`<p class="hint">${clips.length} corte(s) na lista · ${summary.confirmed} confirmado(s), ${summary.proposed} por rever${summary.rejected?", "+summary.rejected+" rejeitado(s)":""} · sequência ${fmtClock(summary.durationSeconds)}${meta.videoId?"":" · YouTube por ligar no Mac"}.</p>`+
+    (clips.length?`<div class="clipConsultGrid">${consultationCardRows(g,clips,myClipSelection(meta).clipIds)}</div>`
+      :'<p class="hint">Nenhum corte com estes filtros. Limpa um filtro ou junta cortes à Minha selecção.</p>');
+  el.querySelectorAll("[data-consult-toggle]").forEach(btn=>btn.onclick=()=>{
+    const result=toggleMySelectionForGame(g,btn.dataset.consultToggle);
+    if(!result){mostrarMensagem("Escolhe primeiro o papel deste aparelho em Definições.");return;}
+    save(); renderConsultationList(g);
+    mostrarMensagem(result.inSelection?"Corte junto à Minha selecção.":"Corte retirado da Minha selecção.");
+  });
+  el.querySelectorAll("[data-consult-play]").forEach(btn=>btn.onclick=()=>{
+    const visible=consultationClipsForGame(g);
+    const index=visible.findIndex(c=>c.id===btn.dataset.consultPlay);
+    playConsultationSequence(g,visible,"Lista filtrada",Math.max(0,index));
+  });
+}
+function writeClipSelections(g,selections,deletedSelections){
+  return writePostgameVideo(g,{selections,
+    deletedSelections:deletedSelections||postgameMeta(g).deletedSelections||{}});
+}
+function upsertClipSelection(g,selection){
+  const meta=postgameMeta(g);
+  const now=new Date().toISOString();
+  const next={...selection,updatedAt:now,updatedByRole:deviceRole(),
+    createdAt:selection.createdAt||now};
+  const selections=[...(meta.selections||[]).filter(s=>s.id!==next.id),next];
+  const deleted={...(meta.deletedSelections||{})};
+  delete deleted[next.id];
+  writeClipSelections(g,selections,deleted);
+  return HandballPostgameSync.normalizeClipSelection(next);
+}
+function toggleMySelectionForGame(g,clipId){
+  if(!deviceRole())return null;
+  const meta=postgameMeta(g);
+  const mine=myClipSelection(meta);
+  const clipIds=HandballClipConsultation.toggleConsultationSelection(mine.clipIds,clipId);
+  const selection=upsertClipSelection(g,{...mine,clipIds});
+  return {selection,inSelection:clipIds.includes(String(clipId))};
+}
+function saveNamedSelectionForGame(g,name,clipIds,filters){
+  if(!deviceRole())return null;
+  const cleanName=String(name||"").trim().slice(0,80);
+  const ids=[...new Set((clipIds||[]).map(String).filter(Boolean))];
+  if(!cleanName||!ids.length)return null;
+  const id="lista-"+Date.now().toString(36)+Math.random().toString(36).slice(2,8);
+  return upsertClipSelection(g,{id,name:cleanName,clipIds:ids,filters:filters||{}});
+}
+function deleteNamedSelectionForGame(g,selectionId){
+  if(!deviceRole()||selectionId===HandballPostgameSync.MY_CLIP_SELECTION_ID)return false;
+  const meta=postgameMeta(g);
+  if(!(meta.selections||[]).some(s=>s.id===selectionId))return false;
+  writeClipSelections(g,(meta.selections||[]).filter(s=>s.id!==selectionId),
+    {...(meta.deletedSelections||{}),[selectionId]:new Date().toISOString()});
+  return true;
+}
+function loadSavedSelectionIntoMine(g,selectionId){
+  const meta=postgameMeta(g);
+  const saved=(meta.selections||[]).find(s=>s.id===selectionId);
+  if(!saved)return null;
+  return upsertClipSelection(g,{...myClipSelection(meta),clipIds:[...saved.clipIds],
+    filters:{...(saved.filters||{})}});
+}
+function youtubePlayerCommand(func,args){
+  const player=$("clipConsultPlayer");
+  if(!player||!player.contentWindow)return false;
+  player.contentWindow.postMessage(JSON.stringify({
+    event:"command",func,args:args||[]}),"https://www.youtube-nocookie.com");
+  return true;
+}
+function consultationStatusText(){
+  if(!clipConsultSequence)return "Sequência parada.";
+  const clip=clipConsultSequence.queue[clipConsultSequence.index];
+  if(!clip)return "Sequência terminada.";
+  return (clipConsultSequence.playing?"A reproduzir":"Sequência em pausa")+" · "+
+    clipConsultSequence.label+" · corte "+(clipConsultSequence.index+1)+"/"+
+    clipConsultSequence.queue.length+" · "+clip.label+" · YouTube "+
+    fmtClock(clip.startSeconds)+"–"+fmtClock(clip.endSeconds);
+}
+function updateConsultationStatus(){
+  const el=$("clipConsultStatus");
+  if(el)el.textContent=consultationStatusText();
+  document.querySelectorAll("[data-consult-card]").forEach(card=>{
+    const current=clipConsultSequence&&
+      clipConsultSequence.queue[clipConsultSequence.index]&&
+      card.dataset.consultCard===clipConsultSequence.queue[clipConsultSequence.index].id;
+    card.classList.toggle("current",!!current);
+  });
+}
+function showConsultationClip(g,index,autoplay){
+  const meta=postgameMeta(g);
+  if(!clipConsultSequence||!meta.videoId)return false;
+  clipConsultSequence.index=Math.max(0,Math.min(
+    clipConsultSequence.queue.length-1,index));
+  const clip=clipConsultSequence.queue[clipConsultSequence.index];
+  const player=$("clipConsultPlayer"),empty=$("clipConsultPlayerEmpty");
+  if(!clip||!player)return false;
+  clipConsultSequence.playing=!!autoplay;
+  clipConsultSequence.lastAdvanceId=null;
+  if(player.hidden||!player.src){
+    player.src=HandballClipConsultation.youtubeEmbedUrl(
+      meta.videoId,clip.startSeconds,{autoplay:!!autoplay,
+        origin:window.location.origin});
+    player.hidden=false;
+    if(empty)empty.hidden=true;
+    player.onload=()=>{
+      if(player.contentWindow)player.contentWindow.postMessage(JSON.stringify({
+        event:"listening",id:"clipConsultPlayer"}),"https://www.youtube-nocookie.com");
+      if(clipConsultSequence&&clipConsultSequence.playing){
+        youtubePlayerCommand("seekTo",[clip.startSeconds,true]);
+        youtubePlayerCommand("playVideo",[]);
+      }
+    };
+  }else{
+    youtubePlayerCommand("seekTo",[clip.startSeconds,true]);
+    youtubePlayerCommand(autoplay?"playVideo":"pauseVideo",[]);
+  }
+  updateConsultationStatus();
+  player.scrollIntoView({behavior:"smooth",block:"center"});
+  return true;
+}
+function playConsultationSequence(g,clips,label,startIndex){
+  const meta=postgameMeta(g);
+  const queue=(clips||[]).filter(c=>c&&c.status!=="rejeitado"&&
+    Number.isFinite(Number(c.startSeconds))&&Number.isFinite(Number(c.endSeconds)));
+  if(!meta.videoId){
+    mostrarMensagem("Liga primeiro o YouTube não listado no Mac e sincroniza para o iPad.");return false;}
+  if(!queue.length){
+    mostrarMensagem("Sem cortes activos nesta lista para reproduzir.");return false;}
+  clipConsultSequence={gameId:g.id,queue,index:Math.max(0,startIndex||0),
+    label:label||"Sequência",playing:true,lastAdvanceId:null};
+  return showConsultationClip(g,clipConsultSequence.index,true);
+}
+function stepConsultationSequence(g,delta){
+  if(!clipConsultSequence||clipConsultSequence.gameId!==g.id){
+    mostrarMensagem("Reproduz primeiro uma lista de cortes.");return false;}
+  return showConsultationClip(g,clipConsultSequence.index+delta,true);
+}
+function stopConsultationSequence(){
+  if(clipConsultSequence)clipConsultSequence.playing=false;
+  youtubePlayerCommand("pauseVideo",[]);
+  updateConsultationStatus();
+}
+function bindConsultationMessage(g){
+  if(clipConsultMessageBound)return;
+  clipConsultMessageBound=true;
+  window.addEventListener("message",event=>{
+    if(!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(event.origin))return;
+    if(!clipConsultSequence||!clipConsultSequence.playing)return;
+    let data=event.data;
+    if(typeof data==="string"){try{data=JSON.parse(data);}catch(e){return;}}
+    const info=data&&data.info;
+    if(!info||!Number.isFinite(Number(info.currentTime)))return;
+    const current=clipConsultSequence.queue[clipConsultSequence.index];
+    if(!current||clipConsultSequence.lastAdvanceId===current.id)return;
+    const advance=HandballClipConsultation.consultationSequenceAdvance(
+      clipConsultSequence.queue,clipConsultSequence.index,Number(info.currentTime));
+    if(advance.action==="next"){
+      clipConsultSequence.lastAdvanceId=current.id;
+      const game=ctx.store.games.find(x=>x.id===clipConsultSequence.gameId)||g;
+      showConsultationClip(game,advance.index,true);
+    }else if(advance.action==="done"&&Number(info.currentTime)>=current.endSeconds-0.25){
+      clipConsultSequence.lastAdvanceId=current.id;
+      clipConsultSequence.playing=false;
+      youtubePlayerCommand("pauseVideo",[]);
+      const el=$("clipConsultStatus");
+      if(el)el.textContent="Sequência terminada · "+clipConsultSequence.queue.length+" corte(s).";
+    }
+  });
+}
+function readConsultationFilters(g){
+  const filters=consultationFiltersFor(g);
+  const value=id=>{const el=$(id);return el?el.value:"";};
+  filters.category=value("clipConsultCategory");
+  filters.athlete=value("clipConsultAthlete");
+  filters.zone=value("clipConsultZone");
+  filters.situation=value("clipConsultSituation");
+  filters.system=value("clipConsultSystem");
+  filters.seven=value("clipConsultSeven");
+  filters.team=value("clipConsultTeam");
+  filters.status=value("clipConsultStatusFilter")||"ativos";
+  filters.search=value("clipConsultSearch");
+  const only=$("clipConsultOnlySelection");
+  filters.onlySelection=!!(only&&only.checked);
+  return filters;
+}
+function bindConsultationSection(g,rerender){
+  if(!$("clipConsultList"))return;
+  bindConsultationMessage(g);
+  renderConsultationList(g);
+  ["clipConsultCategory","clipConsultAthlete","clipConsultZone",
+   "clipConsultSituation","clipConsultSystem","clipConsultSeven",
+   "clipConsultTeam","clipConsultStatusFilter","clipConsultOnlySelection"]
+    .forEach(id=>{const el=$(id);if(el)el.onchange=()=>{
+      readConsultationFilters(g);renderConsultationList(g);};});
+  const search=$("clipConsultSearch");
+  if(search)search.oninput=()=>{readConsultationFilters(g);renderConsultationList(g);};
+  const clear=$("clipConsultClearFilters");
+  if(clear)clear.onclick=()=>{
+    clipConsultFilters={gameId:g.id,status:"ativos",category:"",team:"",
+      athlete:"",zone:"",situation:"",system:"",seven:"",search:"",
+      onlySelection:false};
+    rerender();
+  };
+  const playFiltered=$("clipConsultPlayFiltered");
+  if(playFiltered)playFiltered.onclick=()=>
+    playConsultationSequence(g,consultationClipsForGame(g,readConsultationFilters(g)),
+      "Lista filtrada",0);
+  const playMine=$("clipConsultPlayMine");
+  if(playMine)playMine.onclick=()=>{
+    const meta=postgameMeta(g);
+    const resolved=HandballClipConsultation.selectionConsultationClips(
+      meta.clips||{},myClipSelection(meta));
+    playConsultationSequence(g,resolved.clips,"Minha selecção",0);
+  };
+  const prev=$("clipConsultPrev"),next=$("clipConsultNext"),stop=$("clipConsultStop");
+  if(prev)prev.onclick=()=>stepConsultationSequence(g,-1);
+  if(next)next.onclick=()=>stepConsultationSequence(g,1);
+  if(stop)stop.onclick=stopConsultationSequence;
+  const saveSelection=(ids,filters)=>{
+    const nameEl=$("clipSelectionName");
+    const selection=saveNamedSelectionForGame(g,nameEl?nameEl.value:"",ids,filters);
+    if(!selection){
+      mostrarMensagem("Dá um nome à lista e junta pelo menos um corte activo.");return;}
+    save(); rerender();
+    mostrarMensagem("Lista guardada: "+selection.name+" ("+selection.clipIds.length+
+      " corte(s)). Sincroniza para aparecer no outro aparelho.");
+  };
+  const saveMine=$("clipSelectionSaveMine");
+  if(saveMine)saveMine.onclick=()=>
+    saveSelection(myClipSelection(postgameMeta(g)).clipIds,{});
+  const saveFiltered=$("clipSelectionSaveFiltered");
+  if(saveFiltered)saveFiltered.onclick=()=>{
+    const filters=readConsultationFilters(g);
+    saveSelection(consultationClipsForGame(g,filters).map(c=>c.id),{...filters});
+  };
+  document.querySelectorAll("[data-consult-saved-play]").forEach(btn=>btn.onclick=()=>{
+    const meta=postgameMeta(g);
+    const selection=(meta.selections||[]).find(s=>s.id===btn.dataset.consultSavedPlay);
+    if(!selection)return;
+    const resolved=HandballClipConsultation.selectionConsultationClips(
+      meta.clips||{},selection);
+    playConsultationSequence(g,resolved.clips,selection.name,0);
+  });
+  document.querySelectorAll("[data-consult-saved-load]").forEach(btn=>btn.onclick=()=>{
+    const selection=loadSavedSelectionIntoMine(g,btn.dataset.consultSavedLoad);
+    if(!selection)return;
+    save(); rerender();
+    mostrarMensagem("Lista carregada na Minha selecção. Sincroniza para o outro aparelho ver.");
+  });
+  document.querySelectorAll("[data-consult-saved-delete]").forEach(btn=>btn.onclick=async()=>{
+    if(!(await confirmarNaApp("Apagar esta lista guardada? Os cortes e o vídeo ficam intactos.")))return;
+    if(deleteNamedSelectionForGame(g,btn.dataset.consultSavedDelete)){
+      save(); rerender();
+      mostrarMensagem("Lista apagada. A sincronização propaga o apagamento sem ressuscitar cópia antiga.");
+    }
+  });
+  if(clipConsultSequence&&clipConsultSequence.gameId===g.id&&
+     clipConsultSequence.queue.length){
+    const player=$("clipConsultPlayer"),empty=$("clipConsultPlayerEmpty");
+    const clip=clipConsultSequence.queue[clipConsultSequence.index];
+    const meta=postgameMeta(g);
+    if(player&&clip&&meta.videoId){
+      player.src=HandballClipConsultation.youtubeEmbedUrl(
+        meta.videoId,clip.startSeconds,{autoplay:false,origin:window.location.origin});
+      player.hidden=false;
+      if(empty)empty.hidden=true;
+      clipConsultSequence.playing=false;
+      updateConsultationStatus();
+    }
+  }
+}
+
 function sessionSectionHtml(g){
   return `<h3>Segundo registador</h3>
   <p class="hint">Sem servidor próprio não há tempo real seguro: cada aparelho tem a sua autorização Drive e sincronizar a base inteira durante o jogo arrisca conflitos. O caminho seguro é por ficheiro de sessão: 1) exporta a sessão deste jogo e envia o ficheiro ao segundo registador antes do apito; 2) ele importa em Mais/plantéis → Importar JSON/sessão e regista no mesmo jogo; 3) no fim exporta a sessão dele; 4) importas aqui e os eventos fundem por identidade, sem duplicar. Código da sessão: <b>${escHtml(sessionCode(g))}</b></p>
@@ -889,7 +1323,7 @@ function writePostgameVideo(g,patch){
   ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
   const prev=postgameMeta(g);
   const next=HandballPostgameSync.normalizePostgameMetadata({version:1,deletedGames:{},
-    games:{[g.id]:{...prev,...patch,clips:patch.clips||prev.clips||{},deletedClips:patch.deletedClips||prev.deletedClips||{},updatedAt:now}}}).games[g.id];
+    games:{[g.id]:{...prev,...patch,clips:patch.clips||prev.clips||{},deletedClips:patch.deletedClips||prev.deletedClips||{},selections:patch.selections||prev.selections||[],deletedSelections:patch.deletedSelections||prev.deletedSelections||{},updatedAt:now}}}).games[g.id];
   ctx.store.posjogo.games[g.id]=next;
   delete ctx.store.posjogo.deletedGames[g.id];
   g.videoUrl=next.videoUrl; g.videoOffsetSeconds=next.videoOffsets[1]||0;
@@ -922,6 +1356,7 @@ function bindVideoSection(g,rerender){
   if(plStop)plStop.onclick=()=>stopLocalPlaylist(true);
   updatePlaylistStatus();
   bindExportSection(g,rerender);
+  bindConsultationSection(g,rerender);
   if(deviceRole()!=="postgame")return;
   const selectVisibleBtn=$("clipSelectVisibleBtn");
   if(selectVisibleBtn)selectVisibleBtn.onclick=()=>{
@@ -1108,5 +1543,5 @@ function mergeSessionGame(incoming){
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
-export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
+export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

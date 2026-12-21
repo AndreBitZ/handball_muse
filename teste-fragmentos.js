@@ -617,6 +617,29 @@ const setFragmented = (dev, on) => {
     await ipad.ctx.syncDriveDatabase(true);
     check("etapa2 segunda sync iPad 0 fragmentos",
       drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
+
+    // Etapa 7: seleccao criada no iPad sincroniza para o Mac so em posjogo.
+    const ipadSelection = ipad.ctx.toggleMySelectionForGame(
+      ipad.ctx.store.games.find(g => g.id === "g1"), "c1");
+    const ipadNamed = ipad.ctx.saveNamedSelectionForGame(
+      ipad.ctx.store.games.find(g => g.id === "g1"), "Lista iPad", ["c1"],
+      { category: "golos", zone: "Ponta Dir", situation: "Igualdade", system: "6-0" });
+    ipad.ctx.store.pendingDriveSync = true;
+    await ipad.ctx.syncDriveDatabase(true);
+    mark = drive2.calls.length;
+    await mac.ctx.syncDriveDatabase(true);
+    const macSelectionFragUps = drive2.uploadsSince(mark)
+      .filter(n => n.startsWith("fragmento_"));
+    check("etapa7 Mac recebe Minha seleccao e lista iPad sem MP4 nem duplicar",
+      !!ipadSelection && !!ipadNamed &&
+      mac.ctx.store.posjogo.games.g1.selections
+        .find(x => x.id === "minha-seleccao").clipIds.join(",") === "c1" &&
+      mac.ctx.store.posjogo.games.g1.selections
+        .some(x => x.name === "Lista iPad" && x.updatedByRole === "live" &&
+          x.filters.system === "6-0") &&
+      mac.ctx.store.posjogo.games.g1.clips.c1.startSeconds === 303 &&
+      !JSON.stringify(mac.ctx.store.posjogo.games.g1.selections).includes("blob:") &&
+      macSelectionFragUps.length === 0);
     // Mac tenta editar evento: ambito bloqueia antes de gravar.
     const mg1b = mac.ctx.store.games.find(g => g.id === "g1");
     mg1b.events.push({ id: "mac-nao-pode", t: 400, parte: 1, equipa: "MinhaEquipa",

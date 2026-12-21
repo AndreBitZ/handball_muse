@@ -1,7 +1,7 @@
-// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-5 pos-jogo.
+// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-7 pos-jogo.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
 // offsets/calibracao/margens, referencia MP4 local, cortes automaticos,
-// revisao manual, padroes de margem e registos de exportacao), fusao por
+// revisao manual, padroes de margem, registos de exportacao e seleccoes de consulta), fusao por
 // ID com tombstones e
 // ambito de escrita por papel.
 // Sem DOM, sem rede e sem dados de equipas embutidos.
@@ -380,6 +380,54 @@ export function normalizeExportRecords(raw) {
       a.id.localeCompare(b.id))
     .slice(-20);
 }
+
+// Etapa 7: seleccoes de consulta ("Minha seleccao" e listas guardadas).
+// Vivem nos metadados posjogo para o iPad criar/consultar e o Mac receber
+// por sincronizacao, sem MP4 no iPad e sem tocar jogos/eventos. Guardam
+// IDs e ordem dos cortes + filtros usados; nunca video, caminho ou blob.
+export const MY_CLIP_SELECTION_ID = "minha-seleccao";
+const SELECTION_FILTER_KEYS = ["category", "athlete", "zone", "situation",
+  "system", "seven", "team", "status", "search"];
+function normalizeSelectionFilters(raw) {
+  const src = isObj(raw) ? raw : {}, out = {};
+  SELECTION_FILTER_KEYS.forEach(key => {
+    const value = cleanText(src[key], key === "seven" ? 500 : 160).trim();
+    if (value) out[key] = value;
+  });
+  if (src.onlySelection === true) out.onlySelection = true;
+  return out;
+}
+export function normalizeClipSelection(raw) {
+  if (!isObj(raw) || !raw.id) return null;
+  const id = cleanText(raw.id, 100);
+  const clipIds = [...new Set((Array.isArray(raw.clipIds) ? raw.clipIds : [])
+    .map(v => cleanText(v, 100)).filter(Boolean))].slice(0, 500);
+  return {
+    id,
+    name: cleanText(raw.name || (id === MY_CLIP_SELECTION_ID ? "Minha selecção" : "Selecção"), 80),
+    clipIds,
+    filters: normalizeSelectionFilters(raw.filters),
+    createdAt: iso(raw.createdAt),
+    updatedAt: iso(raw.updatedAt) || iso(raw.createdAt),
+    updatedByRole: raw.updatedByRole === "postgame" ? "postgame"
+      : raw.updatedByRole === "live" ? "live" : null
+  };
+}
+export function normalizeClipSelections(raw) {
+  const byId = {};
+  (Array.isArray(raw) ? raw : Object.values(isObj(raw) ? raw : {})).forEach(item => {
+    const selection = normalizeClipSelection(item);
+    if (!selection) return;
+    const prev = byId[selection.id];
+    if (!prev || String(selection.updatedAt || "") >= String(prev.updatedAt || ""))
+      byId[selection.id] = selection;
+  });
+  return Object.values(byId).sort((a, b) =>
+    (a.id === MY_CLIP_SELECTION_ID ? -1 : b.id === MY_CLIP_SELECTION_ID ? 1 :
+      String(a.createdAt || "").localeCompare(String(b.createdAt || "")) ||
+      a.name.localeCompare(b.name) || a.id.localeCompare(b.id))).slice(0, 100);
+}
+
 function normalizeGameMeta(raw) {
   const g = isObj(raw) ? raw : {};
   const clips = {};
@@ -412,6 +460,24 @@ function normalizeGameMeta(raw) {
     localMp4: normalizeLocalMp4Reference(g.localMp4),
     clips, deletedClips,
     exports: normalizeExportRecords(g.exports),
+    selections: (() => {
+      const deletedSelections = {};
+      Object.entries(isObj(g.deletedSelections) ? g.deletedSelections : {})
+        .forEach(([id, when]) => {
+          if (id && iso(when)) deletedSelections[String(id).slice(0, 100)] = when;
+        });
+      return normalizeClipSelections(g.selections).filter(selection =>
+        !deletedSelections[selection.id] ||
+        String(selection.updatedAt || "") > deletedSelections[selection.id]);
+    })(),
+    deletedSelections: (() => {
+      const out = {};
+      Object.entries(isObj(g.deletedSelections) ? g.deletedSelections : {})
+        .forEach(([id, when]) => {
+          if (id && iso(when)) out[String(id).slice(0, 100)] = when;
+        });
+      return out;
+    })(),
     updatedAt: iso(g.updatedAt)
   };
 }
@@ -532,6 +598,25 @@ function mergeGameMeta(local, remote) {
     // Registos de exportacao fundem por ID: o iPad recebe o historico do
     // Mac sem duplicar e sem o video sair do Mac.
     exports: normalizeExportRecords([...a.exports, ...b.exports]),
+    // Seleccoes fundem por ID: a mais recente vence uma vez; tombstone
+    // apaga e nao ressuscita a partir de copia antiga do outro aparelho.
+    selections: (() => {
+      const deletedSelections = { ...a.deletedSelections };
+      Object.entries(b.deletedSelections).forEach(([id, when]) => {
+        if (!deletedSelections[id] || when > deletedSelections[id])
+          deletedSelections[id] = when;
+      });
+      return normalizeClipSelections([...a.selections, ...b.selections])
+        .filter(selection => !deletedSelections[selection.id] ||
+          String(selection.updatedAt || "") > deletedSelections[selection.id]);
+    })(),
+    deletedSelections: (() => {
+      const out = { ...a.deletedSelections };
+      Object.entries(b.deletedSelections).forEach(([id, when]) => {
+        if (!out[id] || when > out[id]) out[id] = when;
+      });
+      return out;
+    })(),
     updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null
   };
 }
@@ -573,7 +658,10 @@ export function postgameSummary(metadata) {
     withLocalMp4: gameIds.filter(id => m.games[id].localMp4).length,
     exports: gameIds.reduce((n, id) => n + m.games[id].exports.length, 0),
     exportedClips: gameIds.reduce((n, id) => n +
-      m.games[id].exports.reduce((k, e) => k + (e.exportedClips || 0), 0), 0)
+      m.games[id].exports.reduce((k, e) => k + (e.exportedClips || 0), 0), 0),
+    selections: gameIds.reduce((n, id) => n + m.games[id].selections.length, 0),
+    selectedClips: gameIds.reduce((n, id) => n +
+      m.games[id].selections.reduce((k, s) => k + s.clipIds.length, 0), 0)
   };
 }
 export function postgameSummaryText(metadata) {
@@ -589,7 +677,7 @@ export function postgameSummaryText(metadata) {
 export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão e registos de exportação dos cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão, registos de exportação e selecções de consulta dos cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";
@@ -696,6 +784,7 @@ export const HandballPostgameSync = Object.freeze({
   normalizeCalibrationPoints, calibrationSummary, normalizeLocalMp4Reference,
   AUTOMATIC_CLIP_CATEGORIES, normalizeAutomaticClip, normalizeMarginPatterns,
   normalizeExportRecord, normalizeExportRecords,
+  MY_CLIP_SELECTION_ID, normalizeClipSelection, normalizeClipSelections,
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,
