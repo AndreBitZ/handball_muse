@@ -1,7 +1,7 @@
 // handball_muse 14b-fase4-worker.mjs - Worker da fase 4: calculos pesados
 // fora da thread principal e longe do ecra de registo. So le o jogo que
 // recebe por mensagem; nao guarda nada, nao fala com a Drive.
-import { computeGameReading, aggregateGames } from "./14-fase4-core.mjs?v=v8.52.0";
+import { computeGameReading, aggregateGames } from "./14-fase4-core.mjs?v=v8.53.0";
 self.onmessage = e => {
   const { id, kind, game, games } = e.data || {};
   try {

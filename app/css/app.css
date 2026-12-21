@@ -1908,7 +1908,7 @@ body.hm-locked{overflow:hidden}
 @media(max-width:560px){.localLockOverlay{padding:10px}.localLockCard{padding:18px;border-radius:20px}}
 @media print{.localLockOverlay{display:none!important}}
 
-/* Etapas 3-4 pos-jogo: video premium, Mac configura/gera e iPad consulta. */
+/* Etapas 3-5 pos-jogo: video premium, Mac configura/gera/reve e iPad consulta. */
 .innerTabs{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
 .videoPostgame{display:grid;gap:14px}
 .videoHero{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:18px;border-radius:var(--hm-radius-xl);color:#fff;background:linear-gradient(135deg,#071a3a,#0756c9 58%,#0ea5e9);box-shadow:var(--hm-shadow-md)}
@@ -1942,3 +1942,21 @@ body.hm-locked{overflow:hidden}
 .automaticClipTags i{font-style:normal;padding:3px 8px;border-radius:999px;background:var(--hm-surface-muted);font-size:12px;font-weight:900}
 .automaticClipRow{align-items:flex-start}
 @media(max-width:700px){.automaticClipRow{flex-direction:column}.automaticClipRow>span:last-child{width:100%}}
+
+/* Etapa 5: revisao de cortes no Mac, estados no iPad. */
+.clipStatusBadge{display:inline-block;padding:3px 9px;border-radius:999px;font-size:12px;font-weight:950;vertical-align:middle}
+.clipStatus-proposto{background:#fef3c7;color:#92400e}
+.clipStatus-confirmado{background:#dcfce7;color:#166534}
+.clipStatus-rejeitado{background:#fee2e2;color:#991b1b}
+.clipReviewActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:9px}
+.clipReviewActions button{min-height:44px;padding:9px 13px;font-weight:900}
+.clipSelectLabel{display:inline-flex;gap:7px;align-items:center;min-height:44px;padding:8px 11px;border:1px solid var(--hm-border);border-radius:999px;background:var(--hm-surface-muted);font-weight:900;cursor:pointer}
+.clipSelectLabel input{width:22px;height:22px}
+.clipBatchBar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:12px 0;padding:12px;border:1px solid var(--hm-border);border-radius:14px;background:var(--hm-surface-muted)}
+.clipBatchBar button{min-height:44px;padding:10px 14px;font-weight:900}
+.clipEditor{margin:12px 0;padding:14px;border:2px solid var(--lus);border-radius:16px;background:var(--hm-surface)}
+.clipEditor h5{margin:0 0 10px;font-size:17px}
+.clipEditCategories{display:flex;flex-wrap:wrap;gap:8px 14px;margin:12px 0;padding:12px;border:1px solid var(--hm-border);border-radius:12px}
+.clipEditCategories legend{font-weight:900;padding:0 6px}
+.clipEditCategories label{display:inline-flex;gap:7px;align-items:center;min-height:36px;font-weight:800;cursor:pointer}
+.clipEditCategories input{width:20px;height:20px}

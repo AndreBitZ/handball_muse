@@ -546,10 +546,20 @@ const setFragmented = (dev, on) => {
         situation: "Igualdade", system: "6-0", xg: 0.427, xgShots: 1,
         seven: [{ numero: 11, nome: "Jogadora Um", cipa: "111" }],
         sevenDefesa: [], sevenCoverage: "parcial", confidence: "media",
-        source: "automatico-eventos", status: "proposto",
+        marginCategory: "remate",
+        source: "automatico-eventos", status: "confirmado",
+        manualCorrection: true, correctedFields: ["inicio", "fim"],
+        originalStartSeconds: 306, originalEndSeconds: 314,
+        originalMarginBefore: 6, originalMarginAfter: 2,
+        originalAthlete: { numero: 11, nome: "Jogadora Um", cipa: "111" },
+        originalType: "Ponta", originalCategories: ["golos"],
+        reviewedAt: "2026-12-21T12:06:00.000Z", reviewedByRole: "postgame",
         generatedAt: "2026-12-21T12:05:00.000Z",
-        updatedAt: "2026-12-21T12:05:00.000Z", updatedByRole: "postgame" } },
-      deletedClips: {}, updatedAt: "2026-12-21T12:05:00.000Z" } } };
+        updatedAt: "2026-12-21T12:06:00.000Z", updatedByRole: "postgame" } },
+      deletedClips: {}, updatedAt: "2026-12-21T12:06:00.000Z" } },
+      marginPatterns: { byCategory: { remate: { samples: 1, before: 9, after: 4,
+        beforeDelta: 3, afterDelta: 2, updatedAt: "2026-12-21T12:06:00.000Z" } },
+        updatedAt: "2026-12-21T12:06:00.000Z" } };
     mg1.videoUrl = "https://www.youtube.com/watch?v=abc123&list=PL123456789";
     mg1.videoOffsets = { 1: 12, 2: 2100 }; mg1.videoOffsetSeconds = 12;
     mac.ctx.store.pendingDriveSync = true;
@@ -575,7 +585,7 @@ const setFragmented = (dev, on) => {
       drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
       mac.d.body.textContent.includes("0 fragmento(s) gravado(s)"));
     await ipad.ctx.syncDriveDatabase(true);
-    check("etapa4 iPad adopta YouTube calibracao margens MP4 e corte rico sem duplicar evento",
+    check("etapa5 iPad adopta YouTube calibracao margens MP4 corte revisto e padroes sem duplicar evento",
       ipad.ctx.store.games.find(g => g.id === "g1").videoUrl.includes("youtube") &&
       ipad.ctx.store.posjogo.games.g1.calibrationPoints.length === 1 &&
       ipad.ctx.store.posjogo.games.g1.margins.remate.before === 9 &&
@@ -584,6 +594,9 @@ const setFragmented = (dev, on) => {
       ipad.ctx.store.posjogo.games.g1.clips.c1.athlete.nome === "Jogadora Um" &&
       ipad.ctx.store.posjogo.games.g1.clips.c1.xg === 0.427 &&
       ipad.ctx.store.posjogo.games.g1.clips.c1.sevenCoverage === "parcial" &&
+      ipad.ctx.store.posjogo.games.g1.clips.c1.status === "confirmado" &&
+      ipad.ctx.store.posjogo.games.g1.clips.c1.manualCorrection === true &&
+      ipad.ctx.store.posjogo.marginPatterns.byCategory.remate.samples === 1 &&
       ipad.ctx.store.games.find(g => g.id === "g1").events.filter(e => e.id === "g1-offline").length === 1);
     mark = drive2.calls.length;
     await ipad.ctx.syncDriveDatabase(true);

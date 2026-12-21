@@ -1,10 +1,11 @@
-// handball_muse modulo 24-cortes-automaticos.mjs - etapa 4 pos-jogo.
+// handball_muse modulo 24-cortes-automaticos.mjs - etapas 4-5 pos-jogo.
 // Gera cortes PROPOSTOS a partir dos eventos registados e da configuracao
 // de video da etapa 3 (YouTube/MP4 local, offsets/calibracao e margens).
-// Nao revê, confirma, rejeita nem exporta: isso e etapa seguinte. O Mac
-// gera e sincroniza apenas metadados; o iPad consulta os timestamps.
-import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.52.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.52.0";
+// A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
+// nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
+// apenas metadados; o iPad consulta timestamps e estados.
+import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.53.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.53.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -214,6 +215,7 @@ function baseClip(game, metadata, rosters, spec) {
     endSeconds: Math.max(firstWindow.startSeconds, lastWindow.endSeconds),
     marginBefore: firstWindow.before,
     marginAfter: lastWindow.after,
+    marginCategory: mainWindow.category,
     label: spec.label,
     team: attackingTeam,
     teamName: teamName(game, attackingTeam),
@@ -401,7 +403,8 @@ const comparableClip = clip => {
   return JSON.stringify(copy);
 };
 
-// Regenerar nao ressuscita apagados nem pisa confirmado/rejeitado. Cortes
+// Regenerar nao ressuscita apagados nem pisa confirmado/rejeitado/corrigido
+// a mao (mesmo que tenha voltado a proposto). Cortes
 // automaticos propostos que deixaram de nascer dos eventos sao removidos;
 // cortes manuais/futuros fora do gerador ficam intactos.
 export function mergeGeneratedClips(existingClips, deletedClips, generatedClips) {
@@ -410,9 +413,11 @@ export function mergeGeneratedClips(existingClips, deletedClips, generatedClips)
   const generated = new Map((generatedClips || []).map(c => [c.id, c]));
   const out = {};
   let added = 0, updated = 0, unchanged = 0, preservedReviewed = 0, skippedDeleted = 0;
+  const isProtected = clip => clip.status !== "proposto" ||
+    clip.manualCorrection === true || !!clip.reviewedAt;
   Object.values(existing).forEach(clip => {
     if (!clip?.id || deleted[clip.id]) return;
-    if (clip.status !== "proposto") {
+    if (isProtected(clip)) {
       out[clip.id] = clip;
       if (generated.has(clip.id)) preservedReviewed++;
       return;
@@ -421,7 +426,7 @@ export function mergeGeneratedClips(existingClips, deletedClips, generatedClips)
   });
   generated.forEach((clip, id) => {
     if (deleted[id]) { skippedDeleted++; return; }
-    if (out[id]?.status && out[id].status !== "proposto") return;
+    if (out[id] && isProtected(out[id])) return;
     const prev = existing[id];
     if (!prev) { out[id] = clip; added++; return; }
     if (comparableClip(prev) === comparableClip(clip)) {
@@ -445,6 +450,9 @@ export function automaticClipSummary(clips) {
   return {
     total: list.length,
     proposed: list.filter(c => c.status === "proposto").length,
+    confirmed: list.filter(c => c.status === "confirmado").length,
+    rejected: list.filter(c => c.status === "rejeitado").length,
+    corrected: list.filter(c => c.manualCorrection).length,
     byCategory
   };
 }

@@ -1,7 +1,8 @@
-// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-4 pos-jogo.
+// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-5 pos-jogo.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
-// offsets/calibracao/margens, referencia MP4 local e cortes automaticos
-// propostos), fusao por ID com tombstones e ambito de escrita por papel.
+// offsets/calibracao/margens, referencia MP4 local, cortes automaticos,
+// revisao manual e padroes de margem), fusao por ID com tombstones e
+// ambito de escrita por papel.
 // Sem DOM, sem rede e sem dados de equipas embutidos.
 //
 // Regras (decisoes 20-21 dez 2026):
@@ -298,8 +299,25 @@ function normalizeClip(raw, gameId) {
     sevenCoverage: ["exacto", "parcial", "sem-cobertura"].includes(raw.sevenCoverage)
       ? raw.sevenCoverage : "sem-cobertura",
     confidence: ["alta", "media", "baixa"].includes(raw.confidence) ? raw.confidence : null,
+    marginCategory: VIDEO_MARGIN_CATEGORIES.some(c => c.key === raw.marginCategory)
+      ? raw.marginCategory : "",
     source: raw.source === "automatico-eventos" ? raw.source : cleanText(raw.source, 60),
     status: ["proposto", "confirmado", "rejeitado"].includes(raw.status) ? raw.status : "proposto",
+    // Etapa 5: revisao manual depois do automatico. O snapshot automatico
+    // fica guardado para aprender padroes e para regenerar nao pisar.
+    manualCorrection: raw.manualCorrection === true,
+    correctedFields: [...new Set((Array.isArray(raw.correctedFields) ? raw.correctedFields : [])
+      .map(String).filter(f => ["inicio", "fim", "atleta", "tipo", "categorias"].includes(f)))],
+    originalStartSeconds: cleanSecond(raw.originalStartSeconds),
+    originalEndSeconds: cleanSecond(raw.originalEndSeconds),
+    originalMarginBefore: cleanSecond(raw.originalMarginBefore),
+    originalMarginAfter: cleanSecond(raw.originalMarginAfter),
+    originalAthlete: normalizeClipPerson(raw.originalAthlete),
+    originalType: cleanText(raw.originalType, 60),
+    originalCategories: [...new Set((Array.isArray(raw.originalCategories) ? raw.originalCategories : [])
+      .map(String).filter(key => CLIP_CATEGORY_KEYS.has(key)))],
+    reviewedAt: iso(raw.reviewedAt),
+    reviewedByRole: raw.reviewedByRole === "postgame" ? "postgame" : null,
     generatedAt: iso(raw.generatedAt),
     updatedAt: iso(raw.updatedAt),
     updatedByRole: raw.updatedByRole === "postgame" ? "postgame"
@@ -344,6 +362,42 @@ function normalizeGameMeta(raw) {
   };
 }
 
+// Etapa 5: padroes de margem aprendidos das correccoes manuais confirmadas.
+// Guardam a mediana absoluta sugerida por categoria de margem; aplicar e
+// explicito no Mac e idempotente (nao soma outra vez a cada aplicacao).
+export function normalizeMarginPatterns(raw) {
+  const src = isObj(raw) ? raw : {};
+  const byCategory = {};
+  VIDEO_MARGIN_CATEGORIES.forEach(({ key }) => {
+    const item = isObj(src.byCategory && src.byCategory[key]) ? src.byCategory[key] : null;
+    if (!item) return;
+    const samples = cleanSecond(item.samples);
+    if (!samples) return;
+    byCategory[key] = {
+      samples,
+      before: clampMargin(item.before),
+      after: clampMargin(item.after),
+      beforeDelta: Math.max(-60, Math.min(60, Math.round(Number(item.beforeDelta) || 0))),
+      afterDelta: Math.max(-60, Math.min(60, Math.round(Number(item.afterDelta) || 0))),
+      updatedAt: iso(item.updatedAt)
+    };
+  });
+  return { byCategory, updatedAt: iso(src.updatedAt) };
+}
+function mergeMarginPatterns(local, remote) {
+  const a = normalizeMarginPatterns(local), b = normalizeMarginPatterns(remote);
+  const byCategory = {};
+  VIDEO_MARGIN_CATEGORIES.forEach(({ key }) => {
+    const x = a.byCategory[key], y = b.byCategory[key];
+    if (!x && !y) return;
+    if (!x) { byCategory[key] = y; return; }
+    if (!y) { byCategory[key] = x; return; }
+    byCategory[key] = String(y.updatedAt || "") > String(x.updatedAt || "") ? y : x;
+  });
+  return { byCategory,
+    updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null };
+}
+
 export function normalizePostgameMetadata(input) {
   const games = {};
   Object.entries(isObj(input && input.games) ? input.games : {}).forEach(([gameId, raw]) => {
@@ -357,11 +411,13 @@ export function normalizePostgameMetadata(input) {
   Object.entries(deletedGames).forEach(([id, when]) => {
     if (games[id] && String(games[id].updatedAt || "") <= when) delete games[id];
   });
-  return { version: 1, games, deletedGames };
+  return { version: 1, games, deletedGames,
+    marginPatterns: normalizeMarginPatterns(input && input.marginPatterns) };
 }
 
 export function emptyPostgameMetadata() {
-  return { version: 1, games: {}, deletedGames: {} };
+  return { version: 1, games: {}, deletedGames: {},
+    marginPatterns: normalizeMarginPatterns(null) };
 }
 
 // Semeia metadados a partir do legado dentro do jogo (videoUrl/offsets),
@@ -437,7 +493,8 @@ export function mergePostgameMetadata(local, remote) {
   Object.entries(deletedGames).forEach(([id, when]) => {
     if (games[id] && String(games[id].updatedAt || "") <= when) delete games[id];
   });
-  return { version: 1, games, deletedGames };
+  return { version: 1, games, deletedGames,
+    marginPatterns: mergeMarginPatterns(a.marginPatterns, b.marginPatterns) };
 }
 
 export function postgameSummary(metadata) {
@@ -449,6 +506,11 @@ export function postgameSummary(metadata) {
     clips: gameIds.reduce((n, id) => n + Object.keys(m.games[id].clips).length, 0),
     proposedClips: gameIds.reduce((n, id) => n +
       Object.values(m.games[id].clips).filter(c => c.status === "proposto").length, 0),
+    confirmedClips: gameIds.reduce((n, id) => n +
+      Object.values(m.games[id].clips).filter(c => c.status === "confirmado").length, 0),
+    rejectedClips: gameIds.reduce((n, id) => n +
+      Object.values(m.games[id].clips).filter(c => c.status === "rejeitado").length, 0),
+    marginPatternCategories: Object.keys(m.marginPatterns.byCategory).length,
     deletedClips: gameIds.reduce((n, id) => n + Object.keys(m.games[id].deletedClips).length, 0),
     calibrated: gameIds.filter(id => m.games[id].calibrationPoints.length).length,
     withLocalMp4: gameIds.filter(id => m.games[id].localMp4).length
@@ -467,7 +529,7 @@ export function postgameSummaryText(metadata) {
 export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, referência MP4 local e timestamps de cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps e estados de revisão dos cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";
@@ -572,7 +634,7 @@ export const HandballPostgameSync = Object.freeze({
   VIDEO_MARGIN_CATEGORIES, DEFAULT_VIDEO_MARGINS, normalizeVideoMargins,
   videoMarginCategory, videoMarginForEvent, eventPartAndSecond, eventVideoWindow,
   normalizeCalibrationPoints, calibrationSummary, normalizeLocalMp4Reference,
-  AUTOMATIC_CLIP_CATEGORIES, normalizeAutomaticClip,
+  AUTOMATIC_CLIP_CATEGORIES, normalizeAutomaticClip, normalizeMarginPatterns,
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,
