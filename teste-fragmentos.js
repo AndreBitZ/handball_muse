@@ -564,7 +564,40 @@ const setFragmented = (dev, on) => {
         totalClips: 1, exportedClips: 1, failedClips: [],
         totalDurationSeconds: 13, exportedAt: "2026-12-21T12:07:00.000Z",
         updatedAt: "2026-12-21T12:07:00.000Z", deviceRole: "postgame" }],
-      updatedAt: "2026-12-21T12:07:00.000Z" } },
+      localAnalysis: { settings: { scope: "ativos", sampleIntervalSeconds: 1,
+          searchRadiusSeconds: 12, useMotion: true, useAudio: true,
+          useScoreboard: true,
+          scoreboardRoi: { x: 0.78, y: 0.04, width: 0.2, height: 0.12 },
+          updatedAt: "2026-12-21T12:07:30.000Z" },
+        runs: [{ id: "analise-mac-1", status: "concluido", scope: "ativos",
+          clipsAnalyzed: 1, samples: 60, motionSamples: 50, audioSamples: 50,
+          scoreboardSamples: 50, stoppages: 1, motionBoundaries: 2,
+          buzzerCandidates: 1, scoreboardChanges: 1, suggestions: 1,
+          processingSeconds: 2.5,
+          measurement: { confirmed: 1, evaluated: 1, withSuggestion: 1,
+            toleranceSeconds: 1, baselineWithinTolerance: 0,
+            suggestedWithinTolerance: 1, correctionsAvoided: 1,
+            regressions: 0, improved: 1, worsened: 0,
+            baselineMeanAbsStart: 3, baselineMeanAbsEnd: 2,
+            baselineMeanAbsTotal: 5, suggestedMeanAbsStart: 0,
+            suggestedMeanAbsEnd: 0, suggestedMeanAbsTotal: 0,
+            meanImprovementSeconds: 5 },
+          warnings: [], startedAt: "2026-12-21T12:07:30.000Z",
+          finishedAt: "2026-12-21T12:07:33.000Z",
+          updatedAt: "2026-12-21T12:07:33.000Z", deviceRole: "postgame" }],
+        suggestions: { c1: { clipId: "c1", runId: "analise-mac-1",
+          status: "medicao", currentStartSeconds: 303, currentEndSeconds: 316,
+          suggestedStartSeconds: 303, suggestedEndSeconds: 316,
+          deltaStartSeconds: 0, deltaEndSeconds: 0, confidence: "alta",
+          score: 0.9, evidence: [{ kind: "paragem", side: "inicio",
+            second: 305, strength: 0.9, label: "Paragem termina" }],
+          reason: "Medição local sintética.",
+          createdAt: "2026-12-21T12:07:33.000Z",
+          updatedAt: "2026-12-21T12:07:33.000Z", appliedAt: null,
+          frame: "data:image/png;base64,nao-sincroniza",
+          audio: "blob:nao-sincroniza", path: "/Users/andre/jogo.mp4" } },
+        updatedAt: "2026-12-21T12:07:33.000Z" },
+      updatedAt: "2026-12-21T12:07:33.000Z" } },
       marginPatterns: { byCategory: { remate: { samples: 1, before: 9, after: 4,
         beforeDelta: 3, afterDelta: 2, updatedAt: "2026-12-21T12:06:00.000Z" } },
         updatedAt: "2026-12-21T12:06:00.000Z" } };
@@ -612,6 +645,15 @@ const setFragmented = (dev, on) => {
       ipad.ctx.store.posjogo.games.g1.exports[0].timestampsFile.endsWith(".json") &&
       ipad.ctx.store.posjogo.games.g1.clips.c1.startSeconds === 303 &&
       !JSON.stringify(ipad.ctx.store.posjogo).includes("blob:") &&
+      macFragUps.length === 1);
+    check("etapa8 iPad recebe analise local medicao sem frame audio caminho blob",
+      ipad.ctx.store.posjogo.games.g1.localAnalysis.runs.length === 1 &&
+      ipad.ctx.store.posjogo.games.g1.localAnalysis.runs[0].measurement.correctionsAvoided === 1 &&
+      ipad.ctx.store.posjogo.games.g1.localAnalysis.suggestions.c1.status === "medicao" &&
+      ipad.ctx.store.posjogo.games.g1.localAnalysis.settings.scoreboardRoi.width === 0.2 &&
+      !JSON.stringify(ipad.ctx.store.posjogo).includes("base64") &&
+      !JSON.stringify(ipad.ctx.store.posjogo).includes("blob:") &&
+      !JSON.stringify(ipad.ctx.store.posjogo).includes("/Users/") &&
       macFragUps.length === 1);
     mark = drive2.calls.length;
     await ipad.ctx.syncDriveDatabase(true);

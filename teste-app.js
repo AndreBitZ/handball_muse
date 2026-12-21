@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.55.0 JS", d.body.textContent.includes("v8.55.0 (JS)"));
+  check("rodapé v8.56.0 JS", d.body.textContent.includes("v8.56.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.55.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.56.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -880,6 +880,82 @@ try {
   click(d.getElementById("clipExportIndividualBtn"));
   check("etapa6 exportar sem MP4 seleccionado erro claro sem gravar registo",
     (w.__ctx.store.posjogo.games[sessGame.id].exports||[]).length===0);
+  check("etapa8 Mac tem analise local movimento audio marcador sem upload API",
+    d.querySelector('[data-game-section="video"]').textContent.includes("Análise local MP4") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("sem upload e sem API") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("nunca aplica sozinha") &&
+    !!d.getElementById("localAnalysisScope") &&
+    !!d.getElementById("localAnalysisMotion") &&
+    !!d.getElementById("localAnalysisAudio") &&
+    !!d.getElementById("localAnalysisScoreboard") &&
+    !!d.getElementById("localAnalysisRoiX") &&
+    !!d.getElementById("localAnalysisRunBtn") &&
+    !!d.getElementById("localAnalysisCancelBtn") &&
+    d.getElementById("localAnalysisCancelBtn").disabled &&
+    d.getElementById("localAnalysisMeasurement").textContent.includes("Medição"));
+  click(d.getElementById("localAnalysisRunBtn"));
+  check("etapa8 analisar sem MP4 seleccionado erro claro sem gravar execucao",
+    ((w.__ctx.store.posjogo.games[sessGame.id].localAnalysis||{}).runs||[]).length===0);
+  const analysisTarget=Object.values(w.__ctx.store.posjogo.games[sessGame.id].clips)
+    .find(c=>c.status==="proposto");
+  const analysisBefore={...analysisTarget};
+  w.__ctx.store.posjogo.games[sessGame.id].localAnalysis={
+    settings:{scope:"ativos",sampleIntervalSeconds:1,searchRadiusSeconds:12,
+      useMotion:true,useAudio:true,useScoreboard:true,
+      scoreboardRoi:{x:0.78,y:0.04,width:0.2,height:0.12},
+      updatedAt:"2026-12-21T17:00:00.000Z"},
+    runs:[{id:"analise-app",status:"concluido",scope:"ativos",clipsAnalyzed:3,
+      samples:100,motionSamples:80,audioSamples:80,scoreboardSamples:80,
+      stoppages:2,motionBoundaries:4,buzzerCandidates:1,scoreboardChanges:1,
+      suggestions:1,processingSeconds:2.5,
+      measurement:{confirmed:2,evaluated:2,withSuggestion:1,toleranceSeconds:1,
+        baselineWithinTolerance:0,suggestedWithinTolerance:1,
+        correctionsAvoided:1,regressions:0,improved:1,worsened:0,
+        baselineMeanAbsStart:3,baselineMeanAbsEnd:2,baselineMeanAbsTotal:5,
+        suggestedMeanAbsStart:0.5,suggestedMeanAbsEnd:0.5,
+        suggestedMeanAbsTotal:1,meanImprovementSeconds:4},
+      warnings:[],startedAt:"2026-12-21T17:00:00.000Z",
+      finishedAt:"2026-12-21T17:00:03.000Z",
+      updatedAt:"2026-12-21T17:00:03.000Z",deviceRole:"postgame"}],
+    suggestions:{[analysisTarget.id]:{clipId:analysisTarget.id,
+      runId:"analise-app",status:"proposta",
+      currentStartSeconds:analysisBefore.startSeconds,
+      currentEndSeconds:analysisBefore.endSeconds,
+      suggestedStartSeconds:Math.max(0,analysisBefore.startSeconds-2),
+      suggestedEndSeconds:analysisBefore.endSeconds+2,
+      deltaStartSeconds:-2,deltaEndSeconds:2,confidence:"alta",score:0.9,
+      evidence:[{kind:"paragem",side:"inicio",second:analysisBefore.startSeconds,
+        strength:0.9,label:"Paragem termina; jogo retoma"}],
+      reason:"Sugestão local de teste. Só aplica se confirmares.",
+      createdAt:"2026-12-21T17:00:03.000Z",
+      updatedAt:"2026-12-21T17:00:03.000Z",appliedAt:null}},
+    updatedAt:"2026-12-21T17:00:03.000Z"};
+  w.__ctx.abrirJogo(sessGame.id);
+  click(d.querySelector('[data-game-tab="video"]'));
+  check("etapa8 sugestao nao altera corte antes de aplicar e medicao visivel",
+    w.__ctx.store.posjogo.games[sessGame.id].clips[analysisTarget.id].startSeconds===analysisBefore.startSeconds &&
+    d.getElementById("localAnalysisMeasurement").textContent.includes("correcções evitadas 1") &&
+    d.getElementById("localAnalysisSuggestions").textContent.includes("Sugestão por aplicar") &&
+    !!d.querySelector('[data-analysis-apply="'+analysisTarget.id+'"]'));
+  click(d.querySelector('[data-analysis-apply="'+analysisTarget.id+'"]'));
+  check("etapa8 aplicar explicito confirma corte e marca sugestao aplicada",
+    w.__ctx.store.posjogo.games[sessGame.id].clips[analysisTarget.id].status==="confirmado" &&
+    w.__ctx.store.posjogo.games[sessGame.id].clips[analysisTarget.id].startSeconds===Math.max(0,analysisBefore.startSeconds-2) &&
+    w.__ctx.store.posjogo.games[sessGame.id].localAnalysis.suggestions[analysisTarget.id].status==="aplicada" &&
+    d.getElementById("localAnalysisSuggestions").textContent.includes("Aplicada por ti"));
+  w.__ctx.driveConfig.deviceRole="live";
+  w.__ctx.abrirJogo(sessGame.id);
+  click(d.querySelector('[data-game-tab="video"]'));
+  check("etapa8 iPad ve medicao sugestoes sem analisar nem aplicar MP4",
+    d.querySelector('[data-game-section="video"]').textContent.includes("Análise local MP4") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("frames, áudio e MP4 não vêm") &&
+    d.getElementById("localAnalysisMeasurement").textContent.includes("correcções evitadas 1") &&
+    !d.getElementById("localAnalysisRunBtn") &&
+    !d.querySelector("[data-analysis-apply]") &&
+    !d.querySelector("[data-analysis-ignore]"));
+  w.__ctx.driveConfig.deviceRole="postgame";
+  w.__ctx.abrirJogo(sessGame.id);
+  click(d.querySelector('[data-game-tab="video"]'));
   // Pacote: avaliacao defensiva pos-jogo ligada ao evento.
   d.getElementById("defAjuda").value="2"; d.getElementById("defRecuo").value="1";
   d.getElementById("defDuelo").value="0"; d.getElementById("defBloco").value="2";
@@ -1555,7 +1631,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.55.0")&&idx.includes("app.css?v=v8.55.0")&&
+      idx.includes("main.mjs?v=v8.56.0")&&idx.includes("app.css?v=v8.56.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1572,17 +1648,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.55.0')&&vig.includes('TARGET = "v8.55.0"')&&
+      idx.includes('js/atualizar.js?v=v8.56.0')&&vig.includes('TARGET = "v8.56.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.55.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.55.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.56.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.56.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.55.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.56.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1867,7 +1943,7 @@ setTimeout(async()=>{
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.55.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.56.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));

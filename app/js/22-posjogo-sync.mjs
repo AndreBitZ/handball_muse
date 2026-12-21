@@ -1,7 +1,8 @@
-// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-7 pos-jogo.
+// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-8 pos-jogo.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
 // offsets/calibracao/margens, referencia MP4 local, cortes automaticos,
-// revisao manual, padroes de margem, registos de exportacao e seleccoes de consulta), fusao por
+// revisao manual, padroes de margem, registos de exportacao, seleccoes de consulta
+// e sugestoes/medicao da analise local MP4), fusao por
 // ID com tombstones e
 // ambito de escrita por papel.
 // Sem DOM, sem rede e sem dados de equipas embutidos.
@@ -428,6 +429,176 @@ export function normalizeClipSelections(raw) {
       a.name.localeCompare(b.name) || a.id.localeCompare(b.id))).slice(0, 100);
 }
 
+
+// Etapa 8: analise local do MP4 no Mac. Sincronizam-se apenas definicoes,
+// registos de execucao, sugestoes de janela e medicao contra confirmados.
+// Frames, amostras de audio, caminho local, blob e video nunca entram aqui.
+const cleanRatio = v => {
+  const n = numOrNull(v);
+  return n === null ? null : Math.max(0, Math.min(1, Math.round(n * 1000) / 1000));
+};
+const cleanSigned = (v, max=3600) => {
+  const n = numOrNull(v);
+  return n === null ? null : Math.max(-max, Math.min(max, Math.round(n * 10) / 10));
+};
+function normalizeScoreboardRoi(raw) {
+  if (!isObj(raw)) return null;
+  const x = cleanRatio(raw.x), y = cleanRatio(raw.y);
+  const width = cleanRatio(raw.width), height = cleanRatio(raw.height);
+  if (x === null || y === null || !width || !height) return null;
+  if (x + width > 1 || y + height > 1 || width < 0.03 || height < 0.03) return null;
+  return { x, y, width, height };
+}
+export function normalizeLocalAnalysisSettings(raw) {
+  const src = isObj(raw) ? raw : {};
+  const interval = numOrNull(src.sampleIntervalSeconds);
+  const radius = numOrNull(src.searchRadiusSeconds);
+  return {
+    scope: ["propostos", "confirmados", "ativos", "todos"].includes(src.scope)
+      ? src.scope : "ativos",
+    sampleIntervalSeconds: [0.5, 1, 2].includes(interval) ? interval : 1,
+    searchRadiusSeconds: radius === null ? 12
+      : Math.max(4, Math.min(30, Math.round(radius))),
+    useMotion: src.useMotion !== false,
+    useAudio: src.useAudio !== false,
+    useScoreboard: src.useScoreboard === true,
+    scoreboardRoi: normalizeScoreboardRoi(src.scoreboardRoi),
+    updatedAt: iso(src.updatedAt)
+  };
+}
+function normalizeAnalysisMeasurement(raw) {
+  if (!isObj(raw)) return null;
+  const fields = ["confirmed", "evaluated", "withSuggestion", "baselineWithinTolerance",
+    "suggestedWithinTolerance", "correctionsAvoided", "regressions", "improved", "worsened"];
+  const out = {};
+  fields.forEach(field => { out[field] = cleanSecond(raw[field]) || 0; });
+  ["baselineMeanAbsStart", "baselineMeanAbsEnd", "baselineMeanAbsTotal",
+    "suggestedMeanAbsStart", "suggestedMeanAbsEnd", "suggestedMeanAbsTotal",
+    "meanImprovementSeconds"].forEach(field => {
+      out[field] = field === "meanImprovementSeconds"
+        ? cleanSigned(raw[field], 120) : cleanSigned(raw[field], 120) === null
+          ? null : Math.abs(cleanSigned(raw[field], 120));
+    });
+  out.toleranceSeconds = Math.max(0, Math.min(10,
+    Math.round(numOrNull(raw.toleranceSeconds) ?? 1)));
+  return out;
+}
+export function normalizeLocalAnalysisRun(raw) {
+  if (!isObj(raw) || !raw.id) return null;
+  return {
+    id: cleanText(raw.id, 80),
+    status: ["concluido", "parcial", "cancelado", "falhou"].includes(raw.status)
+      ? raw.status : "concluido",
+    scope: ["propostos", "confirmados", "ativos", "todos"].includes(raw.scope)
+      ? raw.scope : "ativos",
+    clipsAnalyzed: cleanSecond(raw.clipsAnalyzed) || 0,
+    samples: cleanSecond(raw.samples) || 0,
+    motionSamples: cleanSecond(raw.motionSamples) || 0,
+    audioSamples: cleanSecond(raw.audioSamples) || 0,
+    scoreboardSamples: cleanSecond(raw.scoreboardSamples) || 0,
+    failedSamples: cleanSecond(raw.failedSamples) || 0,
+    stoppages: cleanSecond(raw.stoppages) || 0,
+    motionBoundaries: cleanSecond(raw.motionBoundaries) || 0,
+    buzzerCandidates: cleanSecond(raw.buzzerCandidates) || 0,
+    scoreboardChanges: cleanSecond(raw.scoreboardChanges) || 0,
+    suggestions: cleanSecond(raw.suggestions) || 0,
+    processingSeconds: cleanSigned(raw.processingSeconds, 86400) === null
+      ? null : Math.abs(cleanSigned(raw.processingSeconds, 86400)),
+    measurement: normalizeAnalysisMeasurement(raw.measurement),
+    warnings: [...new Set((Array.isArray(raw.warnings) ? raw.warnings : [])
+      .map(w => cleanText(w, 220)).filter(Boolean))].slice(0, 20),
+    error: cleanText(raw.error, 220),
+    startedAt: iso(raw.startedAt),
+    finishedAt: iso(raw.finishedAt),
+    updatedAt: iso(raw.updatedAt) || iso(raw.finishedAt) || iso(raw.startedAt),
+    deviceRole: raw.deviceRole === "postgame" ? "postgame" : null
+  };
+}
+export function normalizeLocalAnalysisRuns(raw) {
+  const byId = {};
+  (Array.isArray(raw) ? raw : []).forEach(item => {
+    const run = normalizeLocalAnalysisRun(item);
+    if (!run) return;
+    const prev = byId[run.id];
+    if (!prev || String(run.updatedAt || "") >= String(prev.updatedAt || ""))
+      byId[run.id] = run;
+  });
+  return Object.values(byId)
+    .sort((a, b) => String(a.finishedAt || a.startedAt || "")
+      .localeCompare(String(b.finishedAt || b.startedAt || "")) || a.id.localeCompare(b.id))
+    .slice(-10);
+}
+const ANALYSIS_EVIDENCE_KINDS = ["movimento", "paragem", "buzina", "marcador", "audio"];
+export function normalizeLocalAnalysisSuggestion(raw) {
+  if (!isObj(raw) || !raw.clipId) return null;
+  const suggestedStart = cleanSecond(raw.suggestedStartSeconds);
+  const suggestedEnd = cleanSecond(raw.suggestedEndSeconds);
+  if (suggestedStart === null || suggestedEnd === null || suggestedEnd <= suggestedStart)
+    return null;
+  const evidence = (Array.isArray(raw.evidence) ? raw.evidence : [])
+    .filter(isObj).slice(0, 12).map(item => ({
+      kind: ANALYSIS_EVIDENCE_KINDS.includes(item.kind) ? item.kind : "movimento",
+      side: item.side === "fim" ? "fim" : "inicio",
+      second: cleanSecond(item.second),
+      strength: cleanRatio(item.strength),
+      label: cleanText(item.label, 140)
+    })).filter(item => item.second !== null);
+  return {
+    clipId: cleanText(raw.clipId, 100),
+    runId: cleanText(raw.runId, 80),
+    status: ["proposta", "aplicada", "ignorada", "medicao"].includes(raw.status)
+      ? raw.status : "proposta",
+    currentStartSeconds: cleanSecond(raw.currentStartSeconds),
+    currentEndSeconds: cleanSecond(raw.currentEndSeconds),
+    suggestedStartSeconds: suggestedStart,
+    suggestedEndSeconds: suggestedEnd,
+    deltaStartSeconds: cleanSigned(raw.deltaStartSeconds, 120),
+    deltaEndSeconds: cleanSigned(raw.deltaEndSeconds, 120),
+    confidence: ["alta", "media", "baixa"].includes(raw.confidence)
+      ? raw.confidence : "baixa",
+    score: cleanRatio(raw.score),
+    evidence,
+    reason: cleanText(raw.reason, 260),
+    createdAt: iso(raw.createdAt),
+    updatedAt: iso(raw.updatedAt) || iso(raw.createdAt),
+    appliedAt: iso(raw.appliedAt)
+  };
+}
+export function normalizeLocalAnalysisSuggestions(raw) {
+  const out = {};
+  (Array.isArray(raw) ? raw : Object.values(isObj(raw) ? raw : {})).forEach(item => {
+    const suggestion = normalizeLocalAnalysisSuggestion(item);
+    if (!suggestion) return;
+    const prev = out[suggestion.clipId];
+    if (!prev || String(suggestion.updatedAt || "") >= String(prev.updatedAt || ""))
+      out[suggestion.clipId] = suggestion;
+  });
+  return Object.fromEntries(Object.entries(out)
+    .sort((a, b) => String(b[1].updatedAt || "").localeCompare(String(a[1].updatedAt || "")))
+    .slice(0, 500));
+}
+export function normalizeLocalAnalysis(raw) {
+  const src = isObj(raw) ? raw : {};
+  return {
+    settings: normalizeLocalAnalysisSettings(src.settings),
+    runs: normalizeLocalAnalysisRuns(src.runs),
+    suggestions: normalizeLocalAnalysisSuggestions(src.suggestions),
+    updatedAt: iso(src.updatedAt)
+  };
+}
+function mergeLocalAnalysis(local, remote) {
+  const a = normalizeLocalAnalysis(local), b = normalizeLocalAnalysis(remote);
+  const newerSettings = String(b.settings.updatedAt || "") >
+    String(a.settings.updatedAt || "") ? b.settings : a.settings;
+  return {
+    settings: newerSettings,
+    runs: normalizeLocalAnalysisRuns([...a.runs, ...b.runs]),
+    suggestions: normalizeLocalAnalysisSuggestions([
+      ...Object.values(a.suggestions), ...Object.values(b.suggestions)]),
+    updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null
+  };
+}
+
 function normalizeGameMeta(raw) {
   const g = isObj(raw) ? raw : {};
   const clips = {};
@@ -460,6 +631,7 @@ function normalizeGameMeta(raw) {
     localMp4: normalizeLocalMp4Reference(g.localMp4),
     clips, deletedClips,
     exports: normalizeExportRecords(g.exports),
+    localAnalysis: normalizeLocalAnalysis(g.localAnalysis),
     selections: (() => {
       const deletedSelections = {};
       Object.entries(isObj(g.deletedSelections) ? g.deletedSelections : {})
@@ -598,6 +770,9 @@ function mergeGameMeta(local, remote) {
     // Registos de exportacao fundem por ID: o iPad recebe o historico do
     // Mac sem duplicar e sem o video sair do Mac.
     exports: normalizeExportRecords([...a.exports, ...b.exports]),
+    // Analise local: definicoes/execucoes/sugestoes fundem por ID; o MP4,
+    // frames e audio ficam no Mac e nunca entram no fragmento.
+    localAnalysis: mergeLocalAnalysis(a.localAnalysis, b.localAnalysis),
     // Seleccoes fundem por ID: a mais recente vence uma vez; tombstone
     // apaga e nao ressuscita a partir de copia antiga do outro aparelho.
     selections: (() => {
@@ -659,6 +834,10 @@ export function postgameSummary(metadata) {
     exports: gameIds.reduce((n, id) => n + m.games[id].exports.length, 0),
     exportedClips: gameIds.reduce((n, id) => n +
       m.games[id].exports.reduce((k, e) => k + (e.exportedClips || 0), 0), 0),
+    localAnalysisRuns: gameIds.reduce((n, id) => n + m.games[id].localAnalysis.runs.length, 0),
+    localAnalysisSuggestions: gameIds.reduce((n, id) => n +
+      Object.values(m.games[id].localAnalysis.suggestions)
+        .filter(x => x.status === "proposta").length, 0),
     selections: gameIds.reduce((n, id) => n + m.games[id].selections.length, 0),
     selectedClips: gameIds.reduce((n, id) => n +
       m.games[id].selections.reduce((k, s) => k + s.clipIds.length, 0), 0)
@@ -677,7 +856,7 @@ export function postgameSummaryText(metadata) {
 export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão, registos de exportação e selecções de consulta dos cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão, registos de exportação, selecções de consulta e sugestões/medição da análise local dos cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";
@@ -785,6 +964,9 @@ export const HandballPostgameSync = Object.freeze({
   AUTOMATIC_CLIP_CATEGORIES, normalizeAutomaticClip, normalizeMarginPatterns,
   normalizeExportRecord, normalizeExportRecords,
   MY_CLIP_SELECTION_ID, normalizeClipSelection, normalizeClipSelections,
+  normalizeLocalAnalysisSettings, normalizeLocalAnalysisRun,
+  normalizeLocalAnalysisRuns, normalizeLocalAnalysisSuggestion,
+  normalizeLocalAnalysisSuggestions, normalizeLocalAnalysis,
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,

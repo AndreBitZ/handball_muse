@@ -2008,3 +2008,25 @@ body.hm-locked{overflow:hidden}
 .clipSavedActions{display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end}
 @media(max-width:900px){.clipConsultFilters{grid-template-columns:repeat(2,minmax(0,1fr))}.clipConsultGrid{grid-template-columns:1fr}}
 @media(max-width:620px){.clipConsultHead,.clipSavedSelection{flex-direction:column;align-items:stretch}.clipConsultKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.clipConsultFilters{grid-template-columns:1fr}.clipConsultSearch{grid-column:auto}.clipConsultControls button{flex:1}.clipSavedActions{justify-content:stretch}.clipSavedActions button{flex:1}}
+
+/* Etapa 8: analise local MP4 no Mac, sugestoes explicitas e medicao. */
+.localAnalysisCard{background:linear-gradient(180deg,var(--hm-surface),var(--hm-surface-muted))}
+.localAnalysisControls{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:14px 0}
+.localAnalysisControls label{display:grid;gap:6px;font-weight:900}
+.localAnalysisControls select,.localAnalysisControls input[type="number"]{width:100%;min-height:48px;padding:10px;font-size:16px}
+.localAnalysisToggle{display:flex!important;align-items:center;gap:9px;min-height:48px;padding:10px 12px;border:1px solid var(--hm-border);border-radius:12px;background:var(--hm-surface);cursor:pointer}
+.localAnalysisToggle input{width:23px;height:23px;flex:0 0 auto}
+.localAnalysisRoi{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:12px 0;padding:13px;border:1px solid var(--hm-border);border-radius:16px;background:var(--hm-surface)}
+.localAnalysisRoi>span{flex:1 1 240px;font-weight:900}
+.localAnalysisRoi label{display:grid;gap:5px;font-weight:850}
+.localAnalysisRoi input{width:86px;min-height:46px;padding:9px;font-size:16px}
+.localAnalysisRow{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:13px 0;border-top:1px solid var(--hm-border)}
+.localAnalysisRow small{display:block;margin-top:4px;color:var(--hm-muted);line-height:1.4}
+.localAnalysisActions{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:10px}
+.localAnalysisActions button{min-height:46px;padding:10px 14px;font-weight:950}
+.localAnalysisStatus-proposta{background:#dbeafe;color:#1e40af}
+.localAnalysisStatus-medicao{background:#e0e7ff;color:#3730a3}
+.localAnalysisStatus-aplicada{background:#dcfce7;color:#166534}
+.localAnalysisStatus-ignorada{background:#e5e7eb;color:#374151}
+@media(max-width:900px){.localAnalysisControls{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:620px){.localAnalysisControls{grid-template-columns:1fr}.localAnalysisRoi label{flex:1}.localAnalysisRoi input{width:100%}.localAnalysisActions button{flex:1}}

@@ -1,10 +1,10 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.55.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.55.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.55.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.55.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.55.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.56.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.56.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.56.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.56.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.56.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
