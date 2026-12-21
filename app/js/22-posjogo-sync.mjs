@@ -361,6 +361,13 @@ export function normalizeExportRecord(raw) {
         clipId: cleanText(f.clipId, 100), error: cleanText(f.error, 160)
       })),
     totalDurationSeconds: cleanSecond(raw.totalDurationSeconds),
+    route: ["canvas-webaudio", "capture-stream"].includes(raw.route)
+      ? raw.route : "",
+    verifiedClips: cleanSecond(raw.verifiedClips),
+    verificationWarnings: [...new Set((Array.isArray(raw.verificationWarnings)
+      ? raw.verificationWarnings : [])
+      .map(w => cleanText(w, 200)).filter(Boolean))].slice(0, 10),
+    stoppedReason: cleanText(raw.stoppedReason, 240),
     exportedAt: iso(raw.exportedAt),
     updatedAt: iso(raw.updatedAt) || iso(raw.exportedAt),
     deviceRole: raw.deviceRole === "postgame" ? "postgame" : null
@@ -1169,11 +1176,88 @@ function newTombstones(local, remote) {
       if (!r || String(when) > String(r)) out.push(field + ":" + id);
     });
   });
+  // Apagar um JOGO tambem nao e metadado pos-jogo: tombstone novo em
+  // posjogo.deletedGames bloqueia igual. Apagar cortes/seleccoes e
+  // pos-jogo legitimo e nao entra aqui.
+  const localDeleted = (local && local.posjogo && local.posjogo.deletedGames) || {};
+  const remoteDeleted = (remote && remote.posjogo && remote.posjogo.deletedGames) || {};
+  Object.entries(localDeleted).forEach(([id, when]) => {
+    const r = remoteDeleted[id];
+    if (!r || String(when) > String(r)) out.push("posjogo.deletedGames:" + id);
+  });
   return out;
 }
 
+// Igualdade canonica para comparar fragmento local com a copia da Drive
+// sem depender da ordem das chaves.
+function stableText(value) {
+  if (value === null || typeof value !== "object")
+    return JSON.stringify(value) ?? "null";
+  if (Array.isArray(value)) return "[" + value.map(stableText).join(",") + "]";
+  return "{" + Object.keys(value).filter(k => value[k] !== undefined).sort()
+    .map(k => JSON.stringify(k) + ":" + stableText(value[k])).join(",") + "}";
+}
+const sameContent = (a, b) => stableText(a ?? null) === stableText(b ?? null);
+
+// Jogo local igual ao da Drive excepto carimbo/espelho de video/derivados:
+// nao e edicao do Mac. E o caso envenenado por versoes antigas, em que
+// guardar video/cortes chamava save e mexia so no updatedAt do jogo.
+function gameEquivalent(localGame, remoteGame) {
+  if (!localGame || !remoteGame) return false;
+  const strip = g => {
+    const c = { ...(g || {}) };
+    delete c.updatedAt; delete c.videoUrl; delete c.videoOffsets;
+    delete c.videoOffsetSeconds; delete c.videoLocal;
+    delete c.derivedKey; delete c.derivedRevision;
+    return c;
+  };
+  return sameContent(strip(localGame), strip(remoteGame));
+}
+
+// Um fragmento proibido alterado desde a baseline so bloqueia se o
+// conteudo local tambem difere da Drive. Se ja e igual ao remoto (ex.:
+// so updatedAt mexido por guardar pos-jogo numa versao antiga, ou o
+// iPad ja gravou o mesmo), nao ha nada proibido para devolver.
+function fragmentEquivalentToRemote(fragment, remoteStore) {
+  if (!fragment || !remoteStore) return false;
+  const data = fragment.data || {};
+  if (fragment.kind === "jogo") {
+    const remoteGame = (remoteStore.games || [])
+      .find(g => g && g.id === fragment.key.slice(5));
+    return gameEquivalent(data.game, remoteGame);
+  }
+  if (fragment.kind === "atletas")
+    return sameContent(data.atletas || {}, remoteStore.atletas || {});
+  if (fragment.kind === "treinos")
+    return sameContent(data.treinos || [], remoteStore.treinos || []);
+  if (fragment.kind === "fap")
+    return sameContent(data.fap || null, remoteStore.fap || null);
+  return false;
+}
+
+// Campos do fragmento meta que NAO sao preferencias: o Mac nunca os
+// devolve. O plano de escrita reconstroi o meta com estes campos da
+// Drive + preferencias locais; aqui detecta-se a tentativa para avisar
+// em vez de descartar em silencio.
+export const META_FORBIDDEN_FIELDS = Object.freeze([
+  "minhaEquipa", "equipas", "deletedGames", "deletedTreinos",
+  "deletedAtletas", "posicoesZerozero"]);
+export function metaForbiddenDiffs(localStore, remoteStore) {
+  if (!localStore || !remoteStore) return [];
+  const diffs = [];
+  META_FORBIDDEN_FIELDS.forEach(field => {
+    const local = field === "minhaEquipa"
+      ? String(localStore[field] || "") : (localStore[field] ?? null);
+    const remote = field === "minhaEquipa"
+      ? String(remoteStore[field] || "") : (remoteStore[field] ?? null);
+    if (!sameContent(local, remote)) diffs.push(field);
+  });
+  return diffs;
+}
+
 // Avalia se este aparelho pode gravar o que mudou localmente.
-// Entradas: role, baseline, localFragments, localStore, remoteStore.
+// Entradas: role, baseline, localFragments, localStore, remoteStore,
+// pendingLocal (ha alteracoes locais por enviar neste aparelho).
 export function assessRoleWrite(input) {
   const o = input || {};
   const role = o.role === "postgame" ? "postgame" : o.role === "live" ? "live" : null;
@@ -1185,28 +1269,38 @@ export function assessRoleWrite(input) {
   if (role === "live") return { ok: true, blockers, warnings, changed: [] };
   const changed = changedFragmentKeys(o.baseline, o.localFragments);
   if (changed) {
-    const forbidden = changed.filter(f => !POSTGAME_WRITABLE_KINDS.includes(f.kind));
+    const forbidden = changed.filter(f =>
+      !POSTGAME_WRITABLE_KINDS.includes(f.kind) &&
+      !fragmentEquivalentToRemote(f, o.remoteStore));
     if (forbidden.length) {
       const kinds = [...new Set(forbidden.map(f => KIND_LABELS[f.kind] || f.kind))].join(", ");
       blockers.push("Âmbito de escrita do Mac: alteraste " + kinds +
         " neste aparelho (" + forbidden.map(f => f.key).join(", ") +
         "). No Pós-jogo só se devolvem metadados de vídeo/cortes; jogos, eventos, atletas e treinos escrevem-se no iPad (Ao vivo). Nada foi gravado. Sincroniza no iPad ou desfaz a alteração aqui.");
     }
+  } else if (o.pendingLocal) {
+    // Sem baseline valida (primeira sync, upgrade ou migracao por fazer)
+    // e com alteracoes locais pendentes: heuristica completa. Copia
+    // local antiga nao conta; edicao nova/mais recente que a Drive conta.
+    const edits = localEditsBeyondRemote(o.localStore, o.remoteStore);
+    if (edits.length)
+      blockers.push("Âmbito de escrita do Mac: edições de jogos/atletas/treinos/FAP neste aparelho que a Drive não tem (" +
+        edits.join(", ") + "). No Pós-jogo só se devolvem metadados de vídeo/cortes; escreve jogos e eventos no iPad (Ao vivo). Nada foi gravado.");
   }
   const tombs = newTombstones(o.localStore, o.remoteStore);
   if (tombs.length)
     blockers.push("Âmbito de escrita do Mac: apagamentos marcados neste aparelho (" +
       tombs.join(", ") + ") não são devolvidos pelo Pós-jogo. Apaga no iPad (Ao vivo). Nada foi gravado.");
-  const localTeam = String((o.localStore && o.localStore.minhaEquipa) || "");
-  const remoteTeam = String((o.remoteStore && o.remoteStore.minhaEquipa) || "");
-  if (o.remoteStore && localTeam && remoteTeam && localTeam !== remoteTeam)
-    blockers.push("Âmbito de escrita do Mac: a minha equipa foi mudada neste aparelho (" +
-      localTeam + " ≠ " + remoteTeam + " na Drive). Muda no iPad. Nada foi gravado.");
+  const metaDiffs = metaForbiddenDiffs(o.localStore, o.remoteStore)
+    .filter(field => !field.startsWith("deleted"));
+  if (metaDiffs.length && o.pendingLocal)
+    warnings.push("Âmbito de escrita do Mac: " + metaDiffs.join(", ") +
+      " neste aparelho difere da Drive e não é devolvido pelo Pós-jogo; fica o valor da Drive. Muda no iPad (Ao vivo) se for intencional.");
   return { ok: blockers.length === 0, blockers, warnings, changed: changed || [] };
 }
 
-// Heuristica sem baseline: edicoes locais que o remoto nao tem (jogo/evento
-// novo ou mais recente que a copia da Drive). Copia local antiga (Drive
+// Heuristica sem baseline: edicoes locais que o remoto nao tem (entidade
+// nova ou mais recente que a copia da Drive). Copia local antiga (Drive
 // mais nova) nao conta: e adopcao, nao edicao do Mac.
 export function localEditsBeyondRemote(localStore, remoteStore) {
   const edits = [];
@@ -1215,12 +1309,12 @@ export function localEditsBeyondRemote(localStore, remoteStore) {
     if (!g || !g.id || g.teste) return;
     const r = remoteGames.get(g.id);
     if (!r) { if ((g.events || []).length || g.finished) edits.push("jogo:" + g.id); return; }
+    if (gameEquivalent(g, r)) return;
     const remoteEventIds = new Set((r.events || []).map(e => e && e.id).filter(Boolean));
     const newEvents = (g.events || []).filter(e => e && e.id && !remoteEventIds.has(e.id));
     if (newEvents.length && String(g.updatedAt || "") >= String(r.updatedAt || ""))
       edits.push("jogo:" + g.id + " (" + newEvents.length + " evento(s) novo(s))");
-    else if (String(g.updatedAt || "") > String(r.updatedAt || "") &&
-      (g.events || []).length !== (r.events || []).length)
+    else if (String(g.updatedAt || "") > String(r.updatedAt || ""))
       edits.push("jogo:" + g.id);
     const deletedIds = new Set(g.deletedEventIds || []);
     const remoteDeleted = new Set(r.deletedEventIds || []);
@@ -1232,6 +1326,25 @@ export function localEditsBeyondRemote(localStore, remoteStore) {
     const r = remoteTreinos.get(t.id);
     if (!r || String(t.updatedAt || "") > String(r.updatedAt || "")) edits.push("treinos:" + t.id);
   });
+  const remoteAtletas = (remoteStore && remoteStore.atletas) || {};
+  Object.entries((localStore && localStore.atletas) || {}).forEach(([cipa, a]) => {
+    if (!a || (localStore.deletedAtletas || {})[cipa]) return;
+    const r = remoteAtletas[cipa];
+    if (!r) { edits.push("atletas:" + cipa); return; }
+    const strip = x => { const c = { ...(x || {}) };
+      if (c.dataNascimento) { c.anoNascimento = c.anoNascimento || String(c.dataNascimento).slice(0, 4); delete c.dataNascimento; }
+      return c; };
+    if (!sameContent(strip(a), strip(r)) &&
+        String(a.updatedAt || a.posicaoEditadaEm || "") >
+          String(r.updatedAt || r.posicaoEditadaEm || ""))
+      edits.push("atletas:" + cipa);
+  });
+  const fapStamp = f => String((f && (f.actualizado || f.updatedAt || f.dataRecolha)) || "");
+  if (localStore && localStore.fap && localStore.fap.escaloes &&
+      remoteStore && remoteStore.fap && remoteStore.fap.escaloes &&
+      !sameContent(localStore.fap, remoteStore.fap) &&
+      fapStamp(localStore.fap) > fapStamp(remoteStore.fap))
+    edits.push("fap");
   return [...new Set(edits)];
 }
 
@@ -1253,5 +1366,5 @@ export const HandballPostgameSync = Object.freeze({
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,
-  changedFragmentKeys, assessRoleWrite, localEditsBeyondRemote
+  META_FORBIDDEN_FIELDS, metaForbiddenDiffs, changedFragmentKeys, assessRoleWrite, localEditsBeyondRemote
 });

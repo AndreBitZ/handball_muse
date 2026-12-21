@@ -36,16 +36,35 @@ A app gera os cortes automáticos (etapa 4), o André confirma/corrige
 - Gravação no browser do Mac (MediaRecorder sobre o MP4 local), **em
   tempo real**: exportar 20 min de cortes demora cerca de 20 min.
   Progresso com percentagem e tempo restante; **Cancelar** pára a fila
-  e os ficheiros já prontos ficam para descarregar. Erro num corte não
-  mata os seguintes; o resumo diz concluído/parcial/cancelado/falhou.
-- Só MP4 a sério: se o Safari não oferecer gravação MP4, a app dá erro
+  e os ficheiros já prontos ficam para descarregar. Erro isolado num
+  corte não mata os seguintes; **falha sistemática** (capacidade, codec,
+  captura, verificação, memória) ou três falhas idênticas seguidas
+  **param a fila** em vez de repetir corte a corte. O resumo diz
+  concluído/parcial/cancelado/falhou e quantos ficaram por tentar.
+- **Rota Safari sem `captureStream`:** o Safari não implementa
+  `HTMLMediaElement.captureStream`. A rota principal desenha os frames
+  num canvas capturado a 30 fps (máx. 1920×1080, dimensões pares) e
+  captura o áudio por WebAudio (`MediaElementSource` →
+  `MediaStreamDestination`, volume cheio sem som nas colunas, contexto
+  libertado no clique de exportar). `captureStream` nativo fica como
+  alternativa. A secção mostra o motor detectado neste browser; manter
+  a aba visível durante a gravação.
+- Só MP4 a sério: se o browser não oferecer gravação MP4, a app dá erro
   claro e **não** entrega WebM disfarçado de `.mp4`. Nesse caso os
   timestamps e o YouTube continuam a servir os cortes.
+- **Verificação do blob antes de pronto:** reler o ficheiro gravado e
+  confirmar tamanho, tipo MP4, duração (com seek ao fim se vier
+  `Infinity`), resolução, seek interno e frame desenhado; faixa de
+  áudio obrigatória na rota canvas+WebAudio e pico de sinal medido
+  (sem sinal avisa, o corte pode ser silencioso). Ficheiro que falha
+  não é dado como pronto. Rota e verificados ficam no registo.
 - Memória Safari/Mac: cada ficheiro nasce de chunks em memória.
+  Estimativa pelo perfil real de gravação (+15%), não só pela fonte.
   Bloqueia corte individual com mais de 15 min, lista com mais de 2 h
-  e estimativa acima de 1,5 GB; avisa acima de 500 MB ou 30 min de
-  gravação. Descarregar cada ficheiro logo que fica pronto; os links
-  vivem só na sessão do browser.
+  e estimativa acima de 1,5 GB (e pára a gravação se os chunks
+  passarem esse tecto); avisa acima de 500 MB ou 30 min de gravação.
+  Descarregar cada ficheiro logo que fica pronto; os links vivem só na
+  sessão do browser.
 - Corte com janela inválida ou a começar depois do fim do MP4 fica
   fora com aviso (offsets/calibração por confirmar); fim além do vídeo
   é cortado para o fim do MP4 com aviso. Nada de tempo inventado.

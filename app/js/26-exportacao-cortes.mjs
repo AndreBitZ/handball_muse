@@ -13,8 +13,8 @@
 //   exportacao (nomes de ficheiros, nunca blob/caminho local). O iPad
 //   recebe os timestamps e abre o YouTube nao listado em cada corte.
 // - Nomes de ficheiro e de atletas sem acentos nem letras especiais.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.59.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.59.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.60.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.60.0";
 
 export const EXPORT_SCOPES = Object.freeze([
   { key: "confirmados", label: "Só confirmados" },
@@ -117,15 +117,22 @@ export function buildExportPlan(game, metadata, options = {}) {
   const totalDurationSeconds = items.reduce((n, i) => n + i.durationSeconds, 0);
   const sourceSize = metadata?.localMp4?.size == null
     ? null : Number(metadata.localMp4.size);
-  const bytesPerSecond = sourceSize && duration ? sourceSize / duration : null;
+  const sourceBytesPerSecond = sourceSize && duration ? sourceSize / duration : null;
+  const encoding = exportEncodingProfile({
+    width: metadata?.localMp4?.width, height: metadata?.localMp4?.height,
+    sourceBitsPerSecond: sourceBytesPerSecond ? sourceBytesPerSecond * 8 : null});
+  // Estimativa pelo perfil real de gravacao (+15% de contentor/chunks),
+  // nao so pela taxa da fonte: regravar pode sair maior que a fonte.
+  const bytesPerSecond = Math.max(sourceBytesPerSecond || 0,
+    encoding.totalBitsPerSecond / 8 * 1.15);
   return {
     scope, category, items, warnings,
     totalDurationSeconds,
     // Gravacao no browser e em tempo real: exportar N segundos de cortes
     // demora cerca de N segundos, mais os saltos entre cortes.
     estimatedSeconds: totalDurationSeconds,
-    estimatedBytes: bytesPerSecond
-      ? Math.round(bytesPerSecond * totalDurationSeconds) : null,
+    estimatedBytes: Math.round(bytesPerSecond * totalDurationSeconds),
+    encoding,
     trainingFileName: trainingExportFileName(game, scope, category),
     timestampsJsonName: timestampsFileName(game, "json"),
     timestampsCsvName: timestampsFileName(game, "csv")
@@ -250,7 +257,8 @@ export async function runExportQueue(items, exporter, options = {}) {
   const list = items || [];
   const totalSeconds = list.reduce((n, i) => n + (i.durationSeconds || 0), 0);
   const done = [], failed = [];
-  let doneSeconds = 0, cancelled = false;
+  let doneSeconds = 0, cancelled = false, stoppedReason = "";
+  let lastErrorText = "", repeatedErrors = 0;
   const emit = (phase, item, itemFraction) => {
     if (typeof options.onProgress !== "function") return;
     const elapsed = doneSeconds +
@@ -278,7 +286,21 @@ export async function runExportQueue(items, exporter, options = {}) {
         cancelled = true;
         break;
       }
-      failed.push({ item, error: String(error?.message || error) });
+      const errorText = String(error?.message || error);
+      failed.push({ item, error: errorText });
+      // Falha sistematica (capacidade/codec/captura/verificacao) nao se
+      // cura no corte seguinte: parar ja em vez de repetir corte a corte.
+      // Tres falhas identicas seguidas tambem param a fila.
+      repeatedErrors = errorText === lastErrorText ? repeatedErrors + 1 : 1;
+      lastErrorText = errorText;
+      if (isSystematicExportError(error)) {
+        stoppedReason = "falha sistemática: " + errorText;
+        break;
+      }
+      if (repeatedErrors >= 3) {
+        stoppedReason = "três falhas idênticas seguidas: " + errorText;
+        break;
+      }
       if (options.stopOnError) break;
     }
     doneSeconds += item.durationSeconds || 0;
@@ -286,7 +308,9 @@ export async function runExportQueue(items, exporter, options = {}) {
   }
   const summary = {
     total: list.length, done: done.length, failed: failed.length,
-    cancelled,
+    cancelled, stoppedReason,
+    remaining: Math.max(0, list.length - done.length - failed.length -
+      (cancelled ? 1 : 0)),
     status: cancelled ? "cancelado" : failed.length
       ? (done.length ? "parcial" : "falhou") : "concluido"
   };
@@ -317,7 +341,129 @@ export function buildExportRecord(plan, mode, queueResult, options = {}) {
       clipId: f.item.clip?.id || f.item.id || "", error: String(f.error).slice(0, 160)
     })),
     totalDurationSeconds: plan.totalDurationSeconds,
+    route: options.route || queueResult.done.find(d => d.result?.route)?.result.route || "",
+    verifiedClips: queueResult.done
+      .filter(d => d.result?.verification?.ok).length,
+    verificationWarnings: [...new Set(queueResult.done
+      .flatMap(d => d.result?.verification?.warnings || []))].slice(0, 10),
+    stoppedReason: queueResult.summary.stoppedReason || "",
     exportedAt: now, updatedAt: now, deviceRole: "postgame"
+  };
+}
+
+
+// --- Motor de gravacao: capacidades, perfil e verificacao (puros) ---
+// Safari nao implementa HTMLMediaElement.captureStream: a rota principal
+// passa a ser canvas (frames desenhados) + WebAudio (audio do MP4 via
+// MediaElementSource -> MediaStreamDestination), gravada com MediaRecorder
+// em MP4 quando o browser o oferece. captureStream nativo fica como
+// alternativa quando canvas/WebAudio faltam.
+export const SYSTEMATIC_EXPORT_CODES = Object.freeze([
+  "sem-media-recorder", "sem-mp4", "sem-captura", "sem-canvas",
+  "sem-webaudio", "audio-suspenso", "sem-faixa-audio", "sem-faixa-video",
+  "recorder-erro", "verificacao-falhou", "memoria-excedida",
+  "fonte-sem-imagem"
+]);
+export function exportError(code, message) {
+  const error = new Error(message);
+  error.code = code;
+  error.systematic = SYSTEMATIC_EXPORT_CODES.includes(code);
+  return error;
+}
+export function isSystematicExportError(error) {
+  return !!(error && (error.systematic === true ||
+    SYSTEMATIC_EXPORT_CODES.includes(error.code)));
+}
+export function assessExportCapabilities(input = {}) {
+  const caps = {
+    mediaRecorder: !!input.mediaRecorder,
+    mp4Mime: input.mp4Mime || "",
+    videoCaptureStream: !!input.videoCaptureStream,
+    canvasCaptureStream: !!input.canvasCaptureStream,
+    canvas2d: !!input.canvas2d,
+    webAudio: !!input.webAudio,
+    mediaElementSource: !!input.mediaElementSource,
+    mediaStreamDestination: !!input.mediaStreamDestination
+  };
+  const canvasRoute = caps.canvasCaptureStream && caps.canvas2d &&
+    caps.webAudio && caps.mediaElementSource && caps.mediaStreamDestination;
+  const blockers = [];
+  if (!caps.mediaRecorder) blockers.push("sem MediaRecorder neste browser");
+  if (!caps.mp4Mime) blockers.push("sem gravação MP4 neste browser");
+  if (!canvasRoute && !caps.videoCaptureStream)
+    blockers.push("sem canvas+WebAudio nem captureStream para capturar o MP4 local");
+  const route = blockers.length ? ""
+    : canvasRoute ? "canvas-webaudio" : "capture-stream";
+  return {
+    ok: blockers.length === 0, route, caps, blockers,
+    label: route === "canvas-webaudio"
+      ? "canvas + WebAudio (rota Safari, sem captureStream do vídeo)"
+      : route === "capture-stream" ? "captureStream nativo do vídeo"
+      : "indisponível: " + blockers.join("; ")
+  };
+}
+const evenDimension = value => Math.max(2, Math.round(value / 2) * 2);
+export function exportEncodingProfile(input = {}) {
+  const srcW = Number(input.width) > 0 ? Number(input.width) : 1920;
+  const srcH = Number(input.height) > 0 ? Number(input.height) : 1080;
+  const scale = Math.min(1, 1920 / srcW, 1080 / srcH);
+  const width = evenDimension(srcW * scale);
+  const height = evenDimension(srcH * scale);
+  const pixels = width * height;
+  const target = pixels >= 1920 * 1080 * 0.9 ? 12000000
+    : pixels >= 1280 * 720 * 0.9 ? 8000000
+    : pixels >= 854 * 480 * 0.9 ? 4500000 : 2500000;
+  const sourceBps = Number(input.sourceBitsPerSecond) > 0
+    ? Number(input.sourceBitsPerSecond) : null;
+  // Nao gravar muito acima da fonte: memoria sem qualidade extra.
+  const videoBitsPerSecond = Math.round(sourceBps
+    ? Math.min(target, Math.max(2500000, sourceBps * 0.95)) : target);
+  const audioBitsPerSecond = 128000;
+  return {
+    width, height, fps: 30, videoBitsPerSecond, audioBitsPerSecond,
+    totalBitsPerSecond: videoBitsPerSecond + audioBitsPerSecond
+  };
+}
+// Verificacao do blob gravado antes de o dar como pronto: tamanho, tipo,
+// duracao, resolucao, seek e frame desenhado sao obrigatorios; audio sem
+// sinal detectado avisa (o corte pode ser silencioso) mas faixa de audio
+// em falta na rota canvas+WebAudio e falha sistematica.
+export function assessExportedClip(input = {}) {
+  const errors = [], warnings = [];
+  const expected = Number(input.expectedDurationSeconds) || 0;
+  const duration = Number(input.durationSeconds);
+  if (!(Number(input.blobSize) > 0)) errors.push("ficheiro vazio");
+  if (!/^video\/mp4\b/.test(String(input.mimeType || "")))
+    errors.push("tipo não é MP4 (" + (input.mimeType || "desconhecido") + ")");
+  if (!(Number(input.width) > 0) || !(Number(input.height) > 0))
+    errors.push("sem imagem/resolução no ficheiro gravado");
+  if (input.expectedWidth && Number(input.width) > 0 &&
+      Math.abs(Number(input.width) - input.expectedWidth) > 2)
+    warnings.push("largura gravada " + input.width + " ≠ esperada " +
+      input.expectedWidth);
+  if (!Number.isFinite(duration) || duration <= 0)
+    errors.push("duração ilegível no ficheiro gravado");
+  else if (expected > 0 &&
+      Math.abs(duration - expected) > Math.max(2.5, expected * 0.2))
+    errors.push("duração gravada " + duration.toFixed(1) + "s ≠ esperada " +
+      expected.toFixed(1) + "s");
+  if (input.seekOk !== true) errors.push("seek dentro do ficheiro gravado falhou");
+  if (input.frameDrawn !== true) errors.push("não foi possível desenhar um frame do ficheiro gravado");
+  else if (input.frameUniform === true)
+    warnings.push("frame de verificação uniforme (possível imagem preta/parada)");
+  if (input.route === "canvas-webaudio" && input.audioTrack !== true)
+    errors.push("faixa de áudio em falta na gravação canvas+WebAudio");
+  else if (input.audioTrack === true && !(Number(input.audioPeak) > 0.0005))
+    warnings.push("áudio sem sinal detectado neste corte (confirma se o MP4 tem som)");
+  else if (input.audioTrack !== true)
+    warnings.push("faixa de áudio não confirmada neste browser");
+  return {
+    ok: errors.length === 0, errors, warnings,
+    route: input.route || "",
+    durationSeconds: Number.isFinite(duration) ? duration : null,
+    width: Number(input.width) || null, height: Number(input.height) || null,
+    audioTrack: input.audioTrack === true,
+    audioPeak: Number(input.audioPeak) || 0
   };
 }
 
@@ -325,5 +471,7 @@ export const HandballClipExport = Object.freeze({
   EXPORT_SCOPES, EXPORT_LIMITS, exportSlug, exportClock,
   clipExportFileName, trainingExportFileName, timestampsFileName,
   buildExportPlan, assessExportPlan, timestampsManifest, timestampsCsv,
-  runExportQueue, buildExportRecord
+  runExportQueue, buildExportRecord, SYSTEMATIC_EXPORT_CODES, exportError,
+  isSystematicExportError, assessExportCapabilities, exportEncodingProfile,
+  assessExportedClip
 });

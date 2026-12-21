@@ -1,17 +1,17 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.59.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.59.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.59.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.59.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.59.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.59.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.59.0";
-import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.59.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.59.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.59.0";
-import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.59.0";
-import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.59.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.60.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.60.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.60.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.60.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.60.0";
+import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.60.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.60.0";
+import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.60.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.60.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.60.0";
+import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.60.0";
+import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.60.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -473,10 +473,11 @@ function videoSectionHtml(g){
 
 // Etapa 6: exportacao de cortes no Mac a partir do MP4 local. Gravacao
 // no browser (MediaRecorder) em tempo real, fila sequencial um ficheiro
-// de cada vez para nao rebentar a memoria do Safari. So MP4 a serio:
-// se o Safari nao oferecer gravacao MP4, erro claro, nunca WebM
-// disfarcado de .mp4. Registo da exportacao e timestamps sincronizam
-// como metadados posjogo; o video nunca vai para a Drive.
+// de cada vez para nao rebentar a memoria do Safari. Safari nao tem
+// HTMLMediaElement.captureStream: rota principal canvas+WebAudio,
+// captureStream nativo como alternativa. So MP4 a serio, blob verificado
+// (imagem/audio/duracao/resolucao/seek) e falha sistematica para a fila.
+// Registo e timestamps sincronizam como metadados; video nunca na Drive.
 let clipExportState=null; // {gameId,running,controller,results:[{name,url,size}],status}
 function currentExportPlan(g){
   const scopeEl=$("clipExportScope"),catEl=$("clipExportCategory");
@@ -500,7 +501,14 @@ function exportResultsHtml(g){
   return `<div class="clipExportResults"><b>Ficheiros prontos — descarrega cada um:</b>`+
     clipExportState.results.map(r=>
       `<a href="${escHtml(r.url)}" download="${escHtml(r.name)}">${escHtml(r.name)}`+
-      (r.size?` (${(r.size/1048576).toFixed(1).replace(".",",")} MB)`:"")+`</a>`).join("")+
+      (r.size?` (${(r.size/1048576).toFixed(1).replace(".",",")} MB)`:"")+`</a>`+
+      (r.verification?`<small>Verificado: ${escHtml(r.route||"")} · `+
+        `${r.verification.width||"?"}×${r.verification.height||"?"} · `+
+        `${r.verification.durationSeconds==null?"?":r.verification.durationSeconds.toFixed(1).replace(".",",")}s · `+
+        `áudio ${r.verification.audioTrack?"com faixa":"não confirmado"}`+
+        (r.verification.warnings&&r.verification.warnings.length
+          ?" · "+escHtml(r.verification.warnings.join(" ")):"")+`</small>`:"")
+      ).join("")+
     `<small>Os links vivem só nesta sessão do browser. Depois de descarregar, sincroniza para o iPad receber o registo e os timestamps.</small></div>`;
 }
 function exportSectionHtml(g,meta,canEdit,clipSummary){
@@ -524,7 +532,8 @@ function exportSectionHtml(g,meta,canEdit,clipSummary){
       `<option value="${cat.key}">${escHtml(cat.label)} (${clipSummary.byCategory[cat.key]||0})</option>`).join("")}</select>
   </div>
   <p class="hint" id="clipExportPlan">${escHtml(exportPlanSummaryText(plan))}</p>
-  ${canEdit?`<p class="hint" id="clipExportSource">${hasLocalVideo(g)?
+  ${canEdit?`<p class="hint" id="clipExportRoute">Motor neste browser: ${escHtml(exportCapabilities().label)}. Mantém esta aba visível durante a gravação.</p>
+  <p class="hint" id="clipExportSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para exportar."
     :"Selecciona o MP4 local no passo 4 nesta sessão para exportar. A referência sincronizada não chega: o browser não guarda o ficheiro entre sessões."}</p>
   <p class="row"><button id="clipExportIndividualBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar cortes MP4 individuais</button>
@@ -559,51 +568,240 @@ function supportedMp4Mime(){
   if(typeof MediaRecorder==="undefined"||typeof MediaRecorder.isTypeSupported!=="function")return "";
   return MP4_MIME_CANDIDATES.find(m=>{try{return MediaRecorder.isTypeSupported(m);}catch(e){return false;}})||"";
 }
+// Deteccao de capacidades sem efeitos secundarios (nao cria AudioContext
+// no render): Safari nao tem HTMLMediaElement.captureStream, por isso a
+// rota principal e canvas+WebAudio; captureStream nativo e alternativa.
+function exportCapabilities(){
+  const AudioCtor=typeof window!=="undefined"
+    ?(window.AudioContext||window.webkitAudioContext):null;
+  let canvas2d=false;
+  try{canvas2d=!!document.createElement("canvas").getContext("2d");}catch(e){}
+  return HandballClipExport.assessExportCapabilities({
+    mediaRecorder:typeof MediaRecorder!=="undefined",
+    mp4Mime:supportedMp4Mime(),
+    videoCaptureStream:typeof HTMLMediaElement!=="undefined"&&
+      !!(HTMLMediaElement.prototype.captureStream||
+         HTMLMediaElement.prototype.mozCaptureStream),
+    canvasCaptureStream:typeof HTMLCanvasElement!=="undefined"&&
+      !!HTMLCanvasElement.prototype.captureStream,
+    canvas2d,
+    webAudio:!!AudioCtor,
+    mediaElementSource:!!(AudioCtor&&AudioCtor.prototype.createMediaElementSource),
+    mediaStreamDestination:!!(AudioCtor&&AudioCtor.prototype.createMediaStreamDestination)
+  });
+}
+// AudioContext partilhado, criado/retomado no clique de exportar (gesto do
+// utilizador); criado tarde, o Safari pode mante-lo suspenso e gravar mudo.
+let exportAudioContext=null;
+function primeExportAudio(){
+  const AudioCtor=window.AudioContext||window.webkitAudioContext;
+  if(!AudioCtor)return null;
+  if(!exportAudioContext)exportAudioContext=new AudioCtor();
+  if(exportAudioContext.state==="suspended")
+    exportAudioContext.resume().catch(()=>{});
+  return exportAudioContext;
+}
+const exportWaitEvent=(target,name,timeoutMs)=>new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>reject(new Error(
+    "O MP4 local não respondeu ("+name+").")),timeoutMs||20000);
+  target.addEventListener(name,()=>{clearTimeout(timer);resolve();},{once:true});
+});
+// Seek verificado: depois de seeked, currentTime tem de estar no destino
+// (tolerancia 1,5s); uma repeticao antes de desistir.
+async function seekExportVideo(video,seconds,signal){
+  for(let attempt=0;attempt<2;attempt++){
+    if(signal&&signal.aborted)
+      throw new DOMException("Exportação cancelada.","AbortError");
+    video.currentTime=Math.max(0,seconds);
+    await exportWaitEvent(video,"seeked",20000);
+    if(Math.abs(video.currentTime-seconds)<=1.5)return;
+  }
+  throw HandballClipExport.exportError("fonte-sem-imagem",
+    "O MP4 local não salta para "+Math.round(seconds)+
+    "s (ficou em "+video.currentTime.toFixed(1)+"s). Confirma offsets/calibração.");
+}
+// Verificacao do ficheiro gravado: reler o blob, metadados, duracao
+// (MediaRecorder pode dar Infinity ate um seek ao fim), resolucao, seek
+// interno e frame desenhado. Sem isto, blob>0 nao prova nada.
+async function verifyExportedBlob(blob,expected){
+  const url=URL.createObjectURL(blob);
+  const video=document.createElement("video");
+  video.playsInline=true; video.preload="auto"; video.muted=true;
+  let frameDrawn=false,frameUniform=null,seekOk=false;
+  try{
+    video.src=url;
+    await exportWaitEvent(video,"loadedmetadata",20000);
+    let duration=video.duration;
+    if(!Number.isFinite(duration)){
+      video.currentTime=Number.MAX_SAFE_INTEGER;
+      await Promise.race([
+        exportWaitEvent(video,"durationchange",8000),
+        new Promise(r=>setTimeout(r,8000))]);
+      duration=video.duration;
+    }
+    const seekTarget=Number.isFinite(duration)&&duration>1
+      ?Math.min(0.5,duration/2):0;
+    try{
+      video.currentTime=seekTarget;
+      await exportWaitEvent(video,"seeked",10000);
+      seekOk=Math.abs(video.currentTime-seekTarget)<=1.5;
+    }catch(e){seekOk=false;}
+    if(video.readyState<2){
+      try{await exportWaitEvent(video,"loadeddata",8000);}catch(e){}
+    }
+    try{
+      const canvas=document.createElement("canvas");
+      canvas.width=64; canvas.height=36;
+      const ctx2d=canvas.getContext("2d",{willReadFrequently:true});
+      ctx2d.drawImage(video,0,0,64,36);
+      const data=ctx2d.getImageData(0,0,64,36).data;
+      let sum=0,sumSq=0,count=0;
+      for(let i=0;i<data.length;i+=16){
+        const lum=(data[i]+data[i+1]+data[i+2])/3;
+        sum+=lum; sumSq+=lum*lum; count++;
+      }
+      const mean=count?sum/count:0;
+      const variance=count?Math.max(0,sumSq/count-mean*mean):0;
+      frameDrawn=count>0;
+      frameUniform=variance<1;
+    }catch(e){frameDrawn=false;}
+    const audioTrack=!!(video.audioTracks&&video.audioTracks.length)||
+      expected.audioTrack===true;
+    return HandballClipExport.assessExportedClip({
+      blobSize:blob.size,mimeType:blob.type,
+      durationSeconds:Number.isFinite(duration)?duration:null,
+      expectedDurationSeconds:expected.durationSeconds,
+      width:video.videoWidth,height:video.videoHeight,
+      expectedWidth:expected.width,seekOk,frameDrawn,frameUniform,
+      route:expected.route,audioTrack,audioPeak:expected.audioPeak});
+  }finally{
+    try{video.pause();}catch(e){}
+    video.removeAttribute("src");
+    try{video.load();}catch(e){}
+    URL.revokeObjectURL(url);
+  }
+}
 // Grava segmentos do MP4 local num so ficheiro MP4. Um segmento = corte
 // individual; varios = lista completa de treino (pausa a gravacao nos
-// saltos). Tempo real; cancelavel por AbortSignal.
+// saltos). Rota canvas+WebAudio (Safari, sem captureStream do video):
+// frames desenhados num canvas capturado a 30fps + audio do elemento via
+// MediaElementSource para MediaStreamDestination (volume cheio, sem som
+// nas colunas). Tempo real; cancelavel; blob verificado antes de pronto.
 async function recordClipSegments(g,segments,options){
   options=options||{};
   const entry=g&&localVideoFiles.get(g.id);
   if(!entry)throw new Error("MP4 local não seleccionado nesta sessão do Mac.");
-  const mime=supportedMp4Mime();
-  if(!mime)throw new Error("Este Safari não oferece gravação MP4 no browser. Não exportei WebM disfarçado de MP4; os timestamps continuam disponíveis e o YouTube abre cada corte.");
+  const caps=exportCapabilities();
+  if(!caps.ok)throw HandballClipExport.exportError(
+    !caps.caps.mediaRecorder?"sem-media-recorder":
+    !caps.caps.mp4Mime?"sem-mp4":"sem-captura",
+    "Exportação MP4 indisponível neste browser ("+caps.blockers.join("; ")+
+    "). Não exportei WebM disfarçado de MP4; os timestamps continuam disponíveis e o YouTube abre cada corte.");
+  const mime=caps.caps.mp4Mime, route=caps.route;
   const video=document.createElement("video");
-  video.src=entry.url; video.playsInline=true; video.preload="auto"; video.volume=0.05;
+  video.src=entry.url; video.playsInline=true; video.preload="auto";
+  video.volume=1; video.muted=false;
   const totalSeconds=segments.reduce((n,s)=>n+Math.max(0,s.endSeconds-s.startSeconds),0);
-  let elapsedBefore=0, recorder=null, stream=null, aborted=false;
+  let elapsedBefore=0,recorder=null,stream=null,aborted=false;
+  let canvas=null,drawTimer=null,rafId=null,audioNodes=[];
+  let framesDrawn=0,lastFrameTime=-1,distinctFrameTimes=0,audioPeak=0;
+  let chunkBytes=0;
   const onAbort=()=>{aborted=true; try{video.pause();}catch(e){}
     if(recorder&&recorder.state!=="inactive")try{recorder.stop();}catch(e){}};
   if(options.signal){
     if(options.signal.aborted)throw new DOMException("Exportação cancelada.","AbortError");
     options.signal.addEventListener("abort",onAbort,{once:true});
   }
-  const waitEvent=(target,name,timeoutMs)=>new Promise((resolve,reject)=>{
-    const timer=setTimeout(()=>reject(new Error("O MP4 local não respondeu ("+name+").")),timeoutMs||20000);
-    target.addEventListener(name,()=>{clearTimeout(timer);resolve();},{once:true});
-  });
   try{
-    if(video.readyState<1)await waitEvent(video,"loadedmetadata",30000);
+    if(video.readyState<1)await exportWaitEvent(video,"loadedmetadata",30000);
     if(aborted)throw new DOMException("Exportação cancelada.","AbortError");
-    const capture=video.captureStream||video.mozCaptureStream;
-    if(!capture)throw new Error("Este Safari não permite capturar o MP4 local para exportar. Os timestamps continuam disponíveis.");
-    stream=capture.call(video);
+    if(!(video.videoWidth>0)||!(video.videoHeight>0))
+      throw HandballClipExport.exportError("fonte-sem-imagem",
+        "O MP4 local não tem imagem legível neste Safari (sem resolução).");
     const meta=postgameMeta(g);
     const srcBps=meta.localMp4&&meta.localMp4.size&&meta.localMp4.durationSeconds
       ?meta.localMp4.size*8/meta.localMp4.durationSeconds:0;
-    const videoBitsPerSecond=Math.round(Math.min(20000000,Math.max(4000000,srcBps||10000000)));
-    recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond,audioBitsPerSecond:128000});
+    const profile=HandballClipExport.exportEncodingProfile({
+      width:video.videoWidth,height:video.videoHeight,
+      sourceBitsPerSecond:srcBps||null});
+    let audioTrack=false;
+    if(route==="canvas-webaudio"){
+      canvas=document.createElement("canvas");
+      canvas.width=profile.width; canvas.height=profile.height;
+      const ctx2d=canvas.getContext("2d");
+      if(!ctx2d)throw HandballClipExport.exportError("sem-canvas",
+        "Este Safari não deu contexto 2D para desenhar os frames da exportação.");
+      const draw=()=>{
+        try{ctx2d.drawImage(video,0,0,canvas.width,canvas.height);}catch(e){return;}
+        framesDrawn++;
+        if(Math.abs(video.currentTime-lastFrameTime)>0.01){
+          distinctFrameTimes++; lastFrameTime=video.currentTime;
+        }
+      };
+      draw();
+      const loop=()=>{draw(); rafId=requestAnimationFrame(loop);};
+      rafId=requestAnimationFrame(loop);
+      // rAF abranda com a aba escondida; intervalo mantem frames a 30fps.
+      drawTimer=setInterval(draw,33);
+      const audioCtx=primeExportAudio();
+      if(!audioCtx)throw HandballClipExport.exportError("sem-webaudio",
+        "WebAudio indisponível neste Safari para capturar o áudio do MP4.");
+      if(audioCtx.state==="suspended"){
+        await audioCtx.resume().catch(()=>{});
+        if(audioCtx.state==="suspended")
+          throw HandballClipExport.exportError("audio-suspenso",
+            "O áudio ficou suspenso pelo Safari. Carrega outra vez em Exportar (o clique liberta o áudio) e mantém esta aba visível.");
+      }
+      const source=audioCtx.createMediaElementSource(video);
+      const analyser=audioCtx.createAnalyser();
+      analyser.fftSize=512;
+      const destination=audioCtx.createMediaStreamDestination();
+      source.connect(analyser); analyser.connect(destination);
+      audioNodes=[source,analyser,destination];
+      const samples=new Float32Array(analyser.fftSize);
+      const sampleAudio=()=>{
+        analyser.getFloatTimeDomainData(samples);
+        for(let i=0;i<samples.length;i++)
+          audioPeak=Math.max(audioPeak,Math.abs(samples[i]));
+      };
+      const audioTimer=setInterval(sampleAudio,100);
+      audioNodes.push({disconnect:()=>clearInterval(audioTimer)});
+      const canvasStream=canvas.captureStream(profile.fps);
+      const videoTracks=canvasStream.getVideoTracks();
+      const audioTracks=destination.stream.getAudioTracks();
+      if(!videoTracks.length)throw HandballClipExport.exportError("sem-faixa-video",
+        "O canvas não deu faixa de vídeo para gravar.");
+      if(!audioTracks.length)throw HandballClipExport.exportError("sem-faixa-audio",
+        "O WebAudio não deu faixa de áudio para gravar.");
+      audioTrack=true;
+      stream=new MediaStream([...videoTracks,...audioTracks]);
+    }else{
+      const capture=video.captureStream||video.mozCaptureStream;
+      stream=capture.call(video);
+      audioTrack=stream.getAudioTracks().length>0;
+      if(!stream.getVideoTracks().length)
+        throw HandballClipExport.exportError("sem-faixa-video",
+          "A captura do vídeo não deu faixa de imagem para gravar.");
+    }
+    recorder=new MediaRecorder(stream,{mimeType:mime,
+      videoBitsPerSecond:profile.videoBitsPerSecond,
+      audioBitsPerSecond:profile.audioBitsPerSecond});
     if(segments.length>1&&typeof recorder.pause!=="function")
-      throw new Error("Este Safari não pausa a gravação entre cortes; exporta os cortes individuais.");
+      throw HandballClipExport.exportError("recorder-erro",
+        "Este Safari não pausa a gravação entre cortes; exporta os cortes individuais.");
     const chunks=[];
-    recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    let recorderError=null;
+    recorder.ondataavailable=e=>{
+      if(e.data&&e.data.size){chunks.push(e.data); chunkBytes+=e.data.size;}
+    };
+    recorder.onerror=e=>{recorderError=(e&&e.error)||
+      new Error("MediaRecorder falhou durante a gravação.");};
     const stopped=new Promise(resolve=>{recorder.onstop=resolve;});
     for(const segment of segments){
       if(aborted)break;
       video.pause();
       if(recorder.state==="recording")recorder.pause();
-      video.currentTime=Math.max(0,segment.startSeconds);
-      await waitEvent(video,"seeked",20000);
+      await seekExportVideo(video,segment.startSeconds,options.signal);
       if(aborted)break;
       if(recorder.state==="inactive")recorder.start(1000); else recorder.resume();
       await video.play();
@@ -615,7 +813,15 @@ async function recordClipSegments(g,segments,options){
             Math.max(0,video.currentTime-segment.startSeconds));
           if(typeof options.onProgress==="function"&&totalSeconds)
             options.onProgress((elapsedBefore+doneInSegment)/totalSeconds);
-          if(aborted||video.ended||video.currentTime>=segment.endSeconds){
+          if(recorderError){
+            clearInterval(tick);
+            reject(HandballClipExport.exportError("recorder-erro",
+              "MediaRecorder falhou: "+(recorderError.message||recorderError)));
+          }else if(chunkBytes>HandballClipExport.EXPORT_LIMITS.blockBytes){
+            clearInterval(tick);
+            reject(HandballClipExport.exportError("memoria-excedida",
+              "A gravação passou de 1,5 GB em memória e foi parada. Exporta menos cortes de cada vez."));
+          }else if(aborted||video.ended||video.currentTime>=segment.endSeconds){
             clearInterval(tick);resolve();
           }else if(Date.now()-startedAt>limitMs){
             clearInterval(tick);
@@ -627,13 +833,31 @@ async function recordClipSegments(g,segments,options){
       video.pause();
     }
     if(recorder.state!=="inactive")recorder.stop();
-    await stopped;
+    await Promise.race([stopped,new Promise((resolve,reject)=>
+      setTimeout(()=>reject(HandballClipExport.exportError("recorder-erro",
+        "MediaRecorder não fechou o ficheiro a tempo.")),15000))]);
     if(aborted)throw new DOMException("Exportação cancelada.","AbortError");
+    if(route==="canvas-webaudio"&&distinctFrameTimes<2)
+      throw HandballClipExport.exportError("fonte-sem-imagem",
+        "Os frames não avançaram durante a gravação (aba escondida ou MP4 parado). Mantém esta aba visível e tenta outra vez.");
     const blob=new Blob(chunks,{type:mime.split(";")[0]});
-    if(!blob.size)throw new Error("A gravação MP4 ficou vazia. Confirma que o MP4 local toca neste Safari e tenta outra vez.");
-    return blob;
+    if(!blob.size)throw HandballClipExport.exportError("verificacao-falhou",
+      "A gravação MP4 ficou vazia. Confirma que o MP4 local toca neste Safari e tenta outra vez.");
+    const verification=await verifyExportedBlob(blob,{
+      durationSeconds:totalSeconds,width:profile.width,route,
+      audioTrack,audioPeak});
+    verification.framesDrawn=framesDrawn;
+    verification.distinctFrameTimes=distinctFrameTimes;
+    if(!verification.ok)
+      throw HandballClipExport.exportError("verificacao-falhou",
+        "Ficheiro gravado não passou na verificação: "+
+        verification.errors.join("; ")+". Não o dei como pronto.");
+    return {blob,verification,route,profile};
   }finally{
     if(options.signal)options.signal.removeEventListener("abort",onAbort);
+    if(drawTimer)clearInterval(drawTimer);
+    if(rafId)cancelAnimationFrame(rafId);
+    audioNodes.forEach(n=>{try{n.disconnect();}catch(e){}});
     try{video.pause();}catch(e){}
     if(stream)stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});
     video.removeAttribute("src");
@@ -653,6 +877,12 @@ async function exportClipsAction(g,mode,rerender){
     mostrarMensagem("Já há uma exportação a correr. Cancela ou espera que termine.");return;}
   if(!hasLocalVideo(g)){
     mostrarMensagem("Selecciona primeiro o MP4 local no passo 4, nesta sessão do Mac. O ficheiro nunca vai para a Drive.");return;}
+  primeExportAudio();
+  const caps=exportCapabilities();
+  if(!caps.ok){
+    mostrarMensagem("Exportação MP4 indisponível neste browser ("+
+      caps.blockers.join("; ")+"). Não exporto WebM disfarçado de MP4; "+
+      "os timestamps e o YouTube continuam a servir os cortes.");return;}
   const plan=currentExportPlan(g);
   const assessment=HandballClipExport.assessExportPlan(plan,mode);
   if(!assessment.ok){mostrarMensagem(assessment.blockers.join(" "));return;}
@@ -669,15 +899,17 @@ async function exportClipsAction(g,mode,rerender){
     :plan.items;
   const queue=await HandballClipExport.runExportQueue(items,async(item,hooks)=>{
     const segments=mode==="treino"?item.segments:[item];
-    const blob=await recordClipSegments(g,segments,{
+    const recorded=await recordClipSegments(g,segments,{
       signal:hooks.signal,
       onProgress:f=>hooks.onItemProgress(f)});
-    const url=URL.createObjectURL(blob);
+    const url=URL.createObjectURL(recorded.blob);
     clipExportState.results=[...clipExportState.results,
-      {name:item.fileName,url,size:blob.size}];
+      {name:item.fileName,url,size:recorded.blob.size,
+       route:recorded.route,verification:recorded.verification}];
     const resultsEl=$("clipExportResults");
     if(resultsEl)resultsEl.innerHTML=exportResultsHtml(g);
-    return {fileName:item.fileName,size:blob.size};
+    return {fileName:item.fileName,size:recorded.blob.size,
+      route:recorded.route,verification:recorded.verification};
   },{signal:controller.signal,onProgress:p=>{
     const pct=Math.round(p.fraction*100);
     const eta=Math.max(0,p.totalSeconds-p.doneSeconds);
@@ -686,7 +918,8 @@ async function exportClipsAction(g,mode,rerender){
       " · "+p.index+"/"+p.total+" ficheiro(s) · "+pct+"% · faltam cerca de "+
       fmtClock(eta)+" de gravação em tempo real");
   }});
-  const record=HandballClipExport.buildExportRecord(plan,mode,queue);
+  const record=HandballClipExport.buildExportRecord(plan,mode,queue,
+    {route:caps.route});
   const prev=postgameMeta(g);
   writePostgameVideo(g,{exports:[...(prev.exports||[]),record]});
   save({touchGame:false});
@@ -696,6 +929,9 @@ async function exportClipsAction(g,mode,rerender){
     queue.summary.total+" ficheiro(s) pronto(s)"+
     (queue.failed.length?" · "+queue.failed.length+" falha(s): "+
       queue.failed.map(f=>f.error).join(" | "):"")+
+    (queue.summary.stoppedReason?" · fila parada ("+
+      queue.summary.stoppedReason+"), "+queue.summary.remaining+
+      " corte(s) por tentar":"")+
     ". Descarrega os ficheiros acima e sincroniza para o iPad receber o registo e os timestamps.");
 }
 function cancelClipExport(){

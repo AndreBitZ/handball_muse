@@ -1,4 +1,4 @@
-# Etapa 2 pós-jogo — sincronização limpa iPad/Mac (v8.48.0, correcção v8.59.0)
+# Etapa 2 pós-jogo — sincronização limpa iPad/Mac (v8.48.0, correcção v8.60.0)
 
 Sem cortes ainda. Esta etapa separa quem escreve o quê entre os dois
 aparelhos, para a etapa seguinte (cortes automáticos) não misturar eventos
@@ -94,7 +94,7 @@ sem gravar fragmentos.
   seguintes; aqui só o contrato e a sincronização limpa.
 
 
-## Correcção v8.59.0 — prioridade 1 da auditoria (self-block)
+## Correcção v8.60.0 — prioridade 1 da auditoria (self-block)
 
 - Guardar vídeo, cortes, revisão, exportação, análise, selecções e
   preferências usa `save({touchGame:false})`: o `updatedAt` do jogo só
