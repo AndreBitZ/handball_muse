@@ -8,12 +8,13 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.65.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.65.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.66.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.66.0";
 
 export const NVIDIA_ENDPOINT =
   "https://integrate.api.nvidia.com/v1/chat/completions";
 export const NVIDIA_DEFAULT_MODEL = "meta/llama-3.2-11b-vision-instruct";
+export const NVIDIA_MIN_COMPARABLE_CONFIRMED = 5;
 export const NVIDIA_LIMITS = Object.freeze({
   maxClips: 12,            // cortes por execucao POC
   defaultClips: 6,
@@ -42,11 +43,43 @@ export function buildNvidiaPlan(clips, options = {}) {
   const settings = HandballPostgameSync.normalizeNvidiaPocSettings(options);
   const warnings = [];
   const active = HandballLocalAnalysis.analysisClips(clips, "ativos");
-  const selected = active.slice(0, settings.maxClips);
+  // Prioridade 8: o plano reserva lugares para confirmados cuja janela
+  // NAO veio de sugestao automatica aplicada (referencia independente),
+  // senao a comparacao com o local nasce sem amostra. Confirmados de
+  // proveniencia automatica nao contam para o minimo.
+  const independentConfirmed = active.filter(clip => {
+    if (clip.status !== "confirmado") return false;
+    const provenance = clip.correctionProvenance || {};
+    return provenance.inicio !== "analise-local" &&
+      provenance.inicio !== "nvidia" &&
+      provenance.fim !== "analise-local" && provenance.fim !== "nvidia";
+  });
+  const proposed = active.filter(clip => clip.status === "proposto");
+  const measurementSlots = Math.min(settings.maxClips,
+    Math.max(NVIDIA_MIN_COMPARABLE_CONFIRMED,
+      Math.ceil(settings.maxClips / 2)));
+  const chosen = [];
+  const choose = list => list.forEach(clip => {
+    if (chosen.length < settings.maxClips &&
+        !chosen.some(item => item.id === clip.id)) chosen.push(clip);
+  });
+  choose(independentConfirmed.slice(0, measurementSlots));
+  choose(proposed);
+  choose(independentConfirmed);
+  choose(active);
+  const selected = chosen.sort((a, b) =>
+    a.startSeconds - b.startSeconds || a.id.localeCompare(b.id));
+  const selectedConfirmed = selected.filter(clip =>
+    independentConfirmed.some(item => item.id === clip.id)).length;
   if (active.length > selected.length)
     warnings.push("POC limitado a " + selected.length + " de " +
       active.length + " cortes activos: aumenta o limite ou confirma " +
       "mais cortes para medir melhor.");
+  if (selectedConfirmed < NVIDIA_MIN_COMPARABLE_CONFIRMED)
+    warnings.push("Só " + selectedConfirmed + " confirmado(s) " +
+      "independente(s) neste plano; a comparação Nvidia/local exige " +
+      "pelo menos " + NVIDIA_MIN_COMPARABLE_CONFIRMED +
+      " no mesmo conjunto e não dará veredicto de ganho/perda abaixo disso.");
   if (!selected.length)
     warnings.push("Sem cortes activos para o POC. Gera cortes primeiro " +
       "(etapa 4); o núcleo local não precisa da Nvidia.");
@@ -71,6 +104,9 @@ export function buildNvidiaPlan(clips, options = {}) {
   });
   return {
     settings, items, warnings,
+    confirmedIndependent: selectedConfirmed,
+    proposed: selected.filter(clip => clip.status === "proposto").length,
+    minimumConfirmed: NVIDIA_MIN_COMPARABLE_CONFIRMED,
     estimatedFrames: items.reduce((n, i) => n + i.frameTimes.length, 0),
     estimatedRequests: items.length
   };
@@ -122,7 +158,7 @@ function extractJsonObject(text) {
   catch (e) { return null; }
 }
 
-// Valida e limita a resposta: fora do raio ou sem JSON = sem sugestao,
+// Valida a resposta: fora do raio ou sem JSON = sem sugestao,
 // nunca janela inventada.
 export function parseNvidiaResponse(payload, item, options = {}) {
   const now = options.now || new Date().toISOString();
@@ -149,14 +185,24 @@ export function parseNvidiaResponse(payload, item, options = {}) {
   if (start === null || end === null)
     return { ok: false, error: "Resposta Nvidia sem janela; " +
       "corte fica como está.", tokens };
-  const suggestedStart = Math.round(Math.max(item.minStartSeconds,
-    Math.min(item.eventSeconds, start)));
-  const suggestedEnd = Math.round(Math.max(item.eventSeconds,
-    Math.min(item.maxEndSeconds, end)));
+  // Prioridade 8: fora do raio REJEITA, nunca trunca para a janela
+  // extrema. Truncar fabricava uma sugestao que o modelo nao fez.
+  if (start < item.minStartSeconds || start > item.eventSeconds ||
+      end < item.eventSeconds || end > item.maxEndSeconds)
+    return { ok: false, error: "Resposta Nvidia fora do raio de " +
+      "procura (" + item.minStartSeconds + "–" + item.eventSeconds +
+      " / " + item.eventSeconds + "–" + item.maxEndSeconds +
+      "s); rejeitada sem truncar e o corte fica como está.", tokens };
+  const suggestedStart = Math.round(start);
+  const suggestedEnd = Math.round(end);
   if (suggestedEnd <= suggestedStart)
     return { ok: false, error: "Janela Nvidia inválida; " +
       "corte fica como está.", tokens };
-  const score = clamp01(num(parsed.confidence) ?? 0.4);
+  const rawConfidence = num(parsed.confidence);
+  if (rawConfidence !== null && (rawConfidence < 0 || rawConfidence > 1))
+    return { ok: false, error: "Resposta Nvidia com confiança fora " +
+      "de 0–1; rejeitada e o corte fica como está.", tokens };
+  const score = clamp01(rawConfidence ?? 0.4);
   const changed = suggestedStart !== item.startSeconds ||
     suggestedEnd !== item.endSeconds;
   const evaluation = {
@@ -322,52 +368,126 @@ export async function runNvidiaPoc(options = {}) {
         options.onProgress(requests, items.length);
     }
   }
+  const apiSeconds = round1((Date.now() - startedMs) / 1000);
+  const extractionSeconds = num(options.extractionSeconds) === null
+    ? null : round1(Math.max(0, num(options.extractionSeconds)));
+  const totalProcessingSeconds = extractionSeconds === null
+    ? null : round1(extractionSeconds + apiSeconds);
   return {
     ok: evaluations.length > 0,
     suggestions, evaluations, failures,
     requests, framesSent, bytesSent, tokens,
-    processingSeconds: round1((Date.now() - startedMs) / 1000)
+    // processingSeconds = total quando a extraccao e conhecida (o que a
+    // UI passa); sem ela e so API e totalProcessingSeconds fica null,
+    // nunca apresentado como tempo total.
+    processingSeconds: totalProcessingSeconds ?? apiSeconds,
+    apiSeconds, extractionSeconds, totalProcessingSeconds
   };
 }
 
-// Comparacao fria Nvidia vs metodo local sobre os mesmos confirmados.
+// Comparacao fria Nvidia vs metodo local. Prioridade 8: SO sobre a
+// interseccao exacta de confirmados independentes avaliados pelos dois
+// metodos, com minimo de amostra para veredicto. Medicao local antiga
+// sem avaliacoes nem clipIds nao prova o mesmo conjunto: nao compara.
 // Custo EUR so existe se o utilizador definir preco por milhao de
 // tokens; sem preco, custo = pedidos/tokens/frames, sem inventar EUR.
 export function compareNvidiaVsLocal(clips, nvidia, local, options = {}) {
-  const nvidiaMeasurement = HandballLocalAnalysis.measureSuggestions(
-    clips, (nvidia && nvidia.evaluations) || [], { toleranceSeconds: 1 });
-  const localMeasurement = local && local.measurement
-    ? local.measurement : null;
+  const minimumConfirmed = Math.max(1, Math.round(
+    num(options.minimumConfirmed) ?? NVIDIA_MIN_COMPARABLE_CONFIRMED));
+  const nvidiaEvaluations = (nvidia && nvidia.evaluations) || [];
+  const localEvaluations = local && Array.isArray(local.evaluations)
+    ? local.evaluations : null;
+  const eligible = evaluation => {
+    const clip = (clips || {})[evaluation.clipId];
+    if (!clip || clip.status !== "confirmado") return false;
+    const provenance = clip.correctionProvenance || {};
+    return provenance.inicio !== "analise-local" &&
+      provenance.inicio !== "nvidia" &&
+      provenance.fim !== "analise-local" && provenance.fim !== "nvidia";
+  };
+  const nvidiaEligible = nvidiaEvaluations.filter(eligible);
+  const nvidiaIds = [...new Set(nvidiaEligible.map(e => e.clipId))].sort();
+  let comparisonClipIds = [];
+  let nvidiaMeasurement = HandballLocalAnalysis.measureSuggestions(
+    clips, nvidiaEligible, { toleranceSeconds: 1 });
+  let localMeasurement = null;
+  let localComparable = false;
+  if (localEvaluations) {
+    const localEligible = localEvaluations.filter(eligible);
+    const localIds = new Set(localEligible.map(e => e.clipId));
+    comparisonClipIds = nvidiaIds.filter(id => localIds.has(id));
+    const inSet = e => comparisonClipIds.includes(e.clipId);
+    nvidiaMeasurement = HandballLocalAnalysis.measureSuggestions(
+      clips, nvidiaEligible.filter(inSet), { toleranceSeconds: 1 });
+    localMeasurement = HandballLocalAnalysis.measureSuggestions(
+      clips, localEligible.filter(inSet), { toleranceSeconds: 1 });
+    localComparable = comparisonClipIds.length > 0;
+  } else if (local && local.measurement &&
+      Array.isArray(local.measurement.clipIds) &&
+      local.measurement.clipIds.length &&
+      [...local.measurement.clipIds].sort().join(",") === nvidiaIds.join(",")) {
+    // Medicao local guardada com o conjunto exacto: mesmo conjunto provado
+    // pelos IDs, mesmo sem avaliacoes locais guardadas.
+    comparisonClipIds = nvidiaIds;
+    localMeasurement = local.measurement;
+    localComparable = true;
+  }
+  const comparableConfirmed = comparisonClipIds.length;
+  const sampleSufficient = localComparable &&
+    comparableConfirmed >= minimumConfirmed;
   const price = num(options.pricePerMillionTokensEur);
   const totalTokens = nvidia && nvidia.tokens ? nvidia.tokens.total : 0;
   const estimatedCostEur = price !== null && price > 0 && totalTokens > 0
     ? Math.round(totalTokens / 1000000 * price * 10000) / 10000 : null;
+  const apiSeconds = nvidia
+    ? num(nvidia.apiSeconds) ?? num(nvidia.processingSeconds) : null;
+  const extractionSeconds = num(options.extractionSeconds) ??
+    (nvidia ? num(nvidia.extractionSeconds) : null);
+  const totalProcessingSeconds = extractionSeconds === null ||
+      apiSeconds === null ? null
+    : round1(Math.max(0, extractionSeconds) + Math.max(0, apiSeconds));
+  const localSeconds = local ? num(local.processingSeconds) : null;
   const verdict = (() => {
-    if (!nvidiaMeasurement.confirmed)
-      return "Sem cortes confirmados medidos: precisão por provar. " +
-        "Confirma cortes na revisão e repete o POC antes de decidir.";
-    if (!localMeasurement || !localMeasurement.confirmed)
-      return "Sem medição local comparável: corre a análise local " +
-        "(etapa 8) sobre os mesmos confirmados antes de decidir.";
+    if (!nvidiaIds.length)
+      return "Sem cortes confirmados independentes avaliados pela " +
+        "Nvidia: precisão por provar. Confirma cortes manualmente na " +
+        "revisão (sugestão automática aplicada não conta) e repete o POC.";
+    if (!localComparable)
+      return "Sem medição local no mesmo conjunto: corre a análise " +
+        "local (etapa 8) sobre estes confirmados e repete a comparação. " +
+        "Medições de conjuntos diferentes não se comparam.";
+    if (!sampleSufficient)
+      return "Amostra insuficiente para veredicto: " + comparableConfirmed +
+        " confirmado(s) comparável(is) no mesmo conjunto, mínimo " +
+        minimumConfirmed + ". Os números são só leitura; não concluo " +
+        "ganho nem perda da Nvidia com esta amostra.";
     const gain = (localMeasurement.suggestedMeanAbsTotal ?? 0) -
       (nvidiaMeasurement.suggestedMeanAbsTotal ?? 0);
     if (gain >= 1 && nvidiaMeasurement.regressions <=
         localMeasurement.regressions)
       return "Nvidia melhorou o erro médio em " + round1(gain) +
-        "s face ao local nesta amostra. Ainda é POC: confirma com " +
-        "mais cortes antes de usar por rotina.";
+        "s face ao local nos mesmos " + comparableConfirmed +
+        " confirmados. Ainda é POC: confirma com mais cortes antes " +
+        "de usar por rotina.";
     if (gain <= -1)
-      return "Nvidia pior que o método local nesta amostra (" +
-        round1(-gain) + "s de erro médio a mais). Não compensa " +
-        "enviar frames; fica o núcleo local.";
-    return "Diferença pequena face ao método local nesta amostra: " +
-      "não justifica, por si, enviar frames nem custo. Repete com " +
-      "mais confirmados se quiseres decidir.";
+      return "Nvidia pior que o método local nos mesmos " +
+        comparableConfirmed + " confirmados (" + round1(-gain) +
+        "s de erro médio a mais). Não compensa enviar frames; " +
+        "fica o núcleo local.";
+    return "Diferença pequena face ao método local nos mesmos " +
+      comparableConfirmed + " confirmados: não justifica, por si, " +
+      "enviar frames nem custo. Repete com mais confirmados se " +
+      "quiseres decidir.";
   })();
   return {
     nvidiaMeasurement, localMeasurement,
-    nvidiaSeconds: nvidia ? nvidia.processingSeconds : null,
-    localSeconds: local ? num(local.processingSeconds) : null,
+    comparisonClipIds, comparableConfirmed, minimumConfirmed,
+    sampleSufficient, localComparable,
+    nvidiaSeconds: totalProcessingSeconds,
+    nvidiaApiSeconds: apiSeconds,
+    nvidiaExtractionSeconds: extractionSeconds,
+    totalProcessingSeconds,
+    localSeconds,
     requests: nvidia ? nvidia.requests : 0,
     framesSent: nvidia ? nvidia.framesSent : 0,
     bytesSent: nvidia ? nvidia.bytesSent : 0,
@@ -377,7 +497,10 @@ export function compareNvidiaVsLocal(clips, nvidia, local, options = {}) {
       (nvidia ? nvidia.framesSent : 0) + " frame(s) JPEG (" +
       Math.round((nvidia ? nvidia.bytesSent : 0) / 1024) +
       " KB) saíram do Mac para a Nvidia nesta execução, sem nomes " +
-      "nem vídeo inteiro.",
+      "nem vídeo inteiro, mas com atletas visíveis — podem incluir " +
+      "menores. Retenção e uso pela Nvidia regem-se pela tua conta e " +
+      "pelos termos/privacidade do serviço; a app não garante " +
+      "apagamento nem prazo de retenção.",
     verdict
   };
 }
@@ -409,6 +532,7 @@ export const ignoreNvidiaSuggestions =
 
 export const HandballNvidiaPoc = Object.freeze({
   NVIDIA_ENDPOINT, NVIDIA_DEFAULT_MODEL, NVIDIA_LIMITS,
+  NVIDIA_MIN_COMPARABLE_CONFIRMED,
   buildNvidiaPlan, buildNvidiaRequest, parseNvidiaResponse,
   classifyNvidiaError, runNvidiaPoc, compareNvidiaVsLocal,
   nvidiaPocSummary, applyNvidiaSuggestions, ignoreNvidiaSuggestions

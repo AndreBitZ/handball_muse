@@ -4,8 +4,8 @@
 // sincronizar e SO DEPOIS criar PIN. Aparelho configurado nao repete
 // Google; retoma apenas no passo em falta. Credenciais mascaradas e
 // locais; campo vazio mantem valor guardado, nunca reposto.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.65.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.65.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.66.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.66.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);

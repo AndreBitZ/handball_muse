@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.65.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.65.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.65.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.65.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.65.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.66.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.66.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.66.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.66.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.66.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -1441,7 +1441,8 @@ async function analyzeLocalMp4ForGame(g,rerender){
       scoreboardChanges:events.scoreboardChanges.length,
       suggestions:Object.keys(suggested.suggestions).length,
       processingSeconds:Math.round((Date.now()-startedMs)/100)/10,
-      measurement,warnings,startedAt,finishedAt,updatedAt:finishedAt,
+      measurement,evaluations:suggested.evaluations,
+      warnings,startedAt,finishedAt,updatedAt:finishedAt,
       deviceRole:"postgame"
     });
     const previous=HandballPostgameSync.normalizeLocalAnalysis(
@@ -1577,18 +1578,25 @@ function nvidiaSuggestionRows(g,meta,canEdit){
     ignorada:"Ignorada por ti"};
   return suggestions.slice(0,60).map(suggestion=>{
     const clip=clips[suggestion.clipId];
+    const obsolete=suggestion.status==="proposta"&&
+      (Math.round(clip.startSeconds)!==suggestion.currentStartSeconds||
+       Math.round(clip.endSeconds)!==suggestion.currentEndSeconds);
     const actions=canEdit?`<span class="localAnalysisActions">
       ${hasLocalVideo(g)?`<button type="button" data-nvidia-preview="${suggestion.currentStartSeconds}">▶ Actual ${fmtClock(suggestion.currentStartSeconds)}</button>
       <button type="button" data-nvidia-preview="${suggestion.suggestedStartSeconds}">▶ Sugestão ${fmtClock(suggestion.suggestedStartSeconds)}</button>`:""}
-      ${suggestion.status==="proposta"&&clip.status==="proposto"?
-        `<button type="button" class="primary" data-nvidia-apply="${escHtml(suggestion.clipId)}">Aplicar sugestão Nvidia</button>
-         <button type="button" data-nvidia-ignore="${escHtml(suggestion.clipId)}">Ignorar</button>`:""}
+      ${suggestion.status==="proposta"&&clip.status==="proposto"&&!obsolete?
+        `<button type="button" class="primary" data-nvidia-apply="${escHtml(suggestion.clipId)}">Aplicar sugestão Nvidia</button>`:""}
+      ${suggestion.status==="proposta"?
+         `<button type="button" data-nvidia-ignore="${escHtml(suggestion.clipId)}">Ignorar</button>`:""}
       </span>`:"";
     return `<div class="localAnalysisRow">
       <span><b>${escHtml(clip.label)}</b>
       <span class="clipStatusBadge localAnalysisStatus-${escHtml(suggestion.status)}">${escHtml(statusLabel[suggestion.status]||suggestion.status)}</span>
       <small>actual ${fmtClock(suggestion.currentStartSeconds)}–${fmtClock(suggestion.currentEndSeconds)} → sugerido ${fmtClock(suggestion.suggestedStartSeconds)}–${fmtClock(suggestion.suggestedEndSeconds)} · confiança ${escHtml(suggestion.confidence)} (${analysisPercent(suggestion.score)})</small>
-      <small>${escHtml(suggestion.reason)}</small>${actions}</span></div>`;
+      <small>${escHtml(suggestion.reason)}</small>
+      ${obsolete?'<small><b>Sugestão obsoleta recusada:</b> a janela do corte mudou depois do POC. Corre o POC outra vez; aplicar por cima apagaria a correcção mais recente.</small>':""}
+      ${suggestion.status==="aplicada"?'<small>Proveniência Nvidia: esta janela não alimenta padrões de margem nem conta como referência independente na medição.</small>':""}
+      ${actions}</span></div>`;
   }).join("");
 }
 function nvidiaPocSectionHtml(g,meta,canEdit){
@@ -1607,12 +1615,26 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
     " token(s)"+(last.estimatedCostEur!=null?
       " · custo estimado "+String(last.estimatedCostEur).replace(".",",")+" €":
       " · custo € por definir (sem preço por tokens)")+
-    (last.processingSeconds!=null?" · "+analysisDecimal(last.processingSeconds):"")+"."):"";
+    (last.totalProcessingSeconds!=null?
+      " · tempo total "+analysisDecimal(last.totalProcessingSeconds)+
+      " (extracção "+analysisDecimal(last.extractionSeconds)+
+      " + API "+analysisDecimal(last.apiSeconds)+")":
+      last.processingSeconds!=null?
+      " · "+analysisDecimal(last.processingSeconds)+
+      " (execução antiga sem tempo total com extracção)":"")+"."):"";
   const compareText=last?
-    "Comparação com o método local — precisão: "+
+    "Comparação com o método local no mesmo conjunto — "+
+    (last.comparableConfirmed||0)+" confirmado(s) comparável(is), mínimo "+
+    (last.minimumConfirmed||HandballNvidiaPoc.NVIDIA_MIN_COMPARABLE_CONFIRMED)+
+    (last.sampleSufficient?" (amostra suficiente)":" (amostra insuficiente, sem veredicto de ganho/perda)")+
+    " — Nvidia: "+
     escHtml(localAnalysisMeasurementText(last.measurement))+
     (last.localMeasurement&&last.localMeasurement.confirmed?
-      " Local: "+escHtml(localAnalysisMeasurementText(last.localMeasurement)):"")+
+      " Local: "+escHtml(localAnalysisMeasurementText(last.localMeasurement)):
+      " Local: sem medição no mesmo conjunto.")+
+    (last.totalProcessingSeconds!=null&&last.localProcessingSeconds!=null?
+      " Tempo total Nvidia "+analysisDecimal(last.totalProcessingSeconds)+
+      " vs local "+analysisDecimal(last.localProcessingSeconds)+".":"")+
     (last.verdict?" Veredicto: "+escHtml(last.verdict):""):"";
   return `<div class="videoCard localAnalysisCard"><h4>10 · POC Nvidia opcional — frames seleccionados</h4>
   <p class="hint">${canEdit?
@@ -1631,11 +1653,11 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
     <label>Cortes no POC (máx. ${HandballNvidiaPoc.NVIDIA_LIMITS.maxClips})<input id="nvidiaMaxClips" type="number" min="1" max="${HandballNvidiaPoc.NVIDIA_LIMITS.maxClips}" step="1" value="${settings.maxClips}"></label>
     <label>Preço € / milhão de tokens (opcional)<input id="nvidiaPrice" type="number" min="0" step="0.01" value="${settings.pricePerMillionTokensEur==null?"":settings.pricePerMillionTokensEur}" placeholder="sem preço = sem € inventado"></label>
   </div>
-  <p class="hint" id="nvidiaPlanStatus">Plano actual: ${plan.items.length} corte(s), até ${plan.estimatedFrames} frame(s) JPEG de ${HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth}px, ${plan.estimatedRequests} pedido(s). Limites duros: ${HandballNvidiaPoc.NVIDIA_LIMITS.maxFrames} frames e ${Math.round(HandballNvidiaPoc.NVIDIA_LIMITS.maxTotalBytes/1048576)} MB por execução. ${escHtml(plan.warnings.join(" "))}</p>
+  <p class="hint" id="nvidiaPlanStatus">Plano actual: ${plan.items.length} corte(s) (${plan.confirmedIndependent} confirmado(s) independente(s) para medição, mínimo ${plan.minimumConfirmed}; ${plan.proposed} proposto(s)), até ${plan.estimatedFrames} frame(s) JPEG de ${HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth}px, ${plan.estimatedRequests} pedido(s). Limites duros: ${HandballNvidiaPoc.NVIDIA_LIMITS.maxFrames} frames e ${Math.round(HandballNvidiaPoc.NVIDIA_LIMITS.maxTotalBytes/1048576)} MB por execução. ${escHtml(plan.warnings.join(" "))}</p>
   <p class="hint">${nvidiaKeyConfigured()?
     "Chave Nvidia configurada neste Mac (valor oculto)."
     :"Sem chave Nvidia neste Mac: guarda-a em Mais → Definições → Google Drive → chave Nvidia. Sem chave, este POC fica desligado e o núcleo local continua."}</p>
-  <label class="videoConfirm"><input id="nvidiaConsent" type="checkbox"> Consinto enviar os frames seleccionados deste MP4 para a Nvidia nesta execução. Sei que saem do Mac, sem nomes nem vídeo inteiro, e que pode ter custo/limites na minha conta.</label>
+  <label class="videoConfirm"><input id="nvidiaConsent" type="checkbox"> Consinto enviar os frames seleccionados deste MP4 para a Nvidia nesta execução. Sei que saem do Mac para um serviço externo, sem nomes nem vídeo inteiro, mas com atletas visíveis e <b>podem incluir menores</b>; só consinto se tiver autorização para isso. Retenção e uso pela Nvidia regem-se pela minha conta e pelos termos/privacidade do serviço — a app não garante apagamento nem prazo de retenção. Pode ter custo/limites na minha conta.</label>
   <p class="row"><button id="nvidiaRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC Nvidia com consentimento</button>
   <button id="nvidiaCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
   <div class="clipExportProgress" ${running?"":"hidden"} id="nvidiaProgressBox">
@@ -1643,7 +1665,7 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
     <span id="nvidiaStatus" class="hint">${escHtml(nvidiaPocState&&nvidiaPocState.gameId===g.id?nvidiaPocState.status||"A correr POC…":"A correr POC…")}</span>
   </div>`:""}
   <div id="nvidiaSuggestions">${nvidiaSuggestionRows(g,meta,canEdit)}</div>
-  <p class="hint">Privacidade e custo frios: método local envia 0 frames e custa 0 € de API; Nvidia recebe frames com atletas visíveis e pode cobrar/limitar pela tua conta. Só fica por rotina se ganhar claramente ao local em precisão, tempo e custo, medido nos teus cortes confirmados.</p>
+  <p class="hint">Privacidade e custo frios: método local envia 0 frames e custa 0 € de API; Nvidia recebe frames com atletas visíveis, que podem incluir menores, e pode cobrar/limitar pela tua conta. Retenção/uso/apagamento na Nvidia não são controlados pela app. Só fica por rotina se ganhar claramente ao local em precisão, tempo total e custo, medido em pelo menos ${HandballNvidiaPoc.NVIDIA_MIN_COMPARABLE_CONFIRMED} confirmados independentes no mesmo conjunto. Sugestão aplicada fica com proveniência Nvidia e não alimenta padrões nem medição independente.</p>
   </div>`;
 }
 function readNvidiaSettings(){
@@ -1740,10 +1762,13 @@ async function runNvidiaPocForGame(g,rerender){
   try{
     setNvidiaProgress(0.02,"A extrair até "+plan.estimatedFrames+
       " frame(s) no Mac, ainda sem enviar nada…");
+    const extractionStartedMs=Date.now();
     const items=await extractNvidiaFrames(g,plan,{
       signal:controller.signal,
       onProgress:(fraction,done,total)=>setNvidiaProgress(
         0.02+fraction*0.38,"Frames extraídos no Mac "+done+"/"+total+"…")});
+    const extractionSeconds=Math.round(
+      (Date.now()-extractionStartedMs)/100)/10;
     const framesTotal=items.reduce((n,i)=>n+i.frames.length,0);
     const bytesTotal=items.reduce((n,i)=>n+
       i.frames.reduce((k,f)=>k+f.bytes,0),0);
@@ -1751,7 +1776,11 @@ async function runNvidiaPocForGame(g,rerender){
     const confirmed=await confirmarNaApp("Enviar agora "+framesTotal+
       " frame(s) JPEG ("+Math.round(bytesTotal/1024)+" KB) de "+
       items.length+" corte(s) para a Nvidia, modelo "+settings.model+
-      "? Saem do Mac, sem nomes nem vídeo inteiro. Pode ter custo/limites na tua conta.");
+      "? Saem do Mac para um serviço externo, sem nomes nem vídeo inteiro, "+
+      "mas com atletas visíveis e podem incluir menores. Só confirma se "+
+      "tiveres autorização. Retenção e uso regem-se pela tua conta e pelos "+
+      "termos/privacidade da Nvidia; a app não garante apagamento nem "+
+      "prazo de retenção. Pode ter custo/limites na tua conta.");
     if(!confirmed){
       nvidiaPocState={gameId:g.id,running:false,controller:null,
         status:"Envio cancelado antes de sair do Mac."};
@@ -1763,7 +1792,7 @@ async function runNvidiaPocForGame(g,rerender){
     const result=await HandballNvidiaPoc.runNvidiaPoc({
       consent:true,
       apiKey:ctx.driveConfig.nvidiaApiKey,
-      model:settings.model,items,runId,
+      model:settings.model,items,runId,extractionSeconds,
       signal:controller.signal,
       onProgress:(done,total)=>setNvidiaProgress(
         0.45+(total?done/total:1)*0.5,
@@ -1775,8 +1804,10 @@ async function runNvidiaPocForGame(g,rerender){
     const comparison=HandballNvidiaPoc.compareNvidiaVsLocal(
       meta.clips||{},result,localLast?{
         measurement:localLast.measurement,
+        evaluations:localLast.evaluations,
         processingSeconds:localLast.processingSeconds}:null,
-      {pricePerMillionTokensEur:settings.pricePerMillionTokensEur});
+      {pricePerMillionTokensEur:settings.pricePerMillionTokensEur,
+        extractionSeconds});
     const finishedAt=new Date().toISOString();
     const cancelled=result.failures.some(f=>f.kind==="cancelado");
     const run=HandballPostgameSync.normalizeNvidiaPocRun({
@@ -1793,9 +1824,19 @@ async function runNvidiaPocForGame(g,rerender){
       estimatedCostEur:comparison.estimatedCostEur,
       suggestions:Object.keys(result.suggestions).length,
       failures:result.failures.length,
-      processingSeconds:result.processingSeconds,
+      processingSeconds:comparison.totalProcessingSeconds ??
+        result.processingSeconds,
+      extractionSeconds:comparison.nvidiaExtractionSeconds,
+      apiSeconds:comparison.nvidiaApiSeconds,
+      totalProcessingSeconds:comparison.totalProcessingSeconds,
+      localProcessingSeconds:comparison.localSeconds,
       measurement:comparison.nvidiaMeasurement,
       localMeasurement:comparison.localMeasurement,
+      evaluations:result.evaluations,
+      comparisonClipIds:comparison.comparisonClipIds,
+      comparableConfirmed:comparison.comparableConfirmed,
+      minimumConfirmed:comparison.minimumConfirmed,
+      sampleSufficient:comparison.sampleSufficient,
       verdict:comparison.verdict+" "+comparison.privacy,
       warnings:[...plan.warnings,
         ...result.failures.map(f=>f.message)],
@@ -1875,9 +1916,12 @@ function bindNvidiaSection(g,rerender){
     btn.onclick=()=>{
       const result=applyNvidiaForGame(g,[btn.dataset.nvidiaApply]);
       if(!result||!result.applied.length){
-        mostrarMensagem("Sugestão Nvidia já não está aplicável.");return;}
+        mostrarMensagem(result&&result.skippedReasons&&
+          result.skippedReasons[btn.dataset.nvidiaApply]==="obsoleta"?
+          "Sugestão Nvidia obsoleta recusada: a janela do corte mudou depois do POC. Corre o POC outra vez.":
+          "Sugestão Nvidia já não está aplicável.");return;}
       save({touchGame:false}); rerender();
-      mostrarMensagem("Sugestão Nvidia aplicada por ti e corte confirmado. Sincroniza para o iPad ver o timestamp.");};});
+      mostrarMensagem("Sugestão Nvidia aplicada por ti e corte confirmado, com proveniência Nvidia: não alimenta padrões de margem nem medição independente. Sincroniza para o iPad ver o timestamp.");};});
   document.querySelectorAll("[data-nvidia-ignore]").forEach(btn=>{
     btn.onclick=()=>{
       const result=ignoreNvidiaForGame(g,[btn.dataset.nvidiaIgnore]);

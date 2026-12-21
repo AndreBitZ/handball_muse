@@ -64,3 +64,28 @@ Chave, frames e MP4 nunca sincronizam.
   editável e 404 pára com mensagem clara.
 - Só fica por rotina se ganhar claramente ao local em precisão,
   tempo, custo e privacidade, medido em cortes confirmados.
+
+## Prioridade 8 da auditoria (v8.66.0)
+
+- Comparação só na intersecção exacta de confirmados independentes
+  avaliados pela Nvidia e pelo método local. As medições guardam
+  `clipIds`; a análise local guarda as avaliações por corte para
+  recomputar no mesmo conjunto. Medição local antiga sem avaliações nem
+  `clipIds` iguais não é comparável.
+- Mínimo de **5 confirmados comparáveis** para veredicto de ganho/perda.
+  Abaixo disso os números são leitura e o veredicto é amostra
+  insuficiente. O plano reserva lugares para confirmados independentes;
+  confirmado vindo de sugestão automática aplicada não conta.
+- Tempo Nvidia é total: extracção local de frames + API. A espera pela
+  confirmação do utilizador fica fora por não ser processamento. O
+  registo guarda extracção, API, total e tempo local.
+- Resposta fora do raio de procura é rejeitada sem truncar para a
+  janela extrema; confiança fora de 0–1 também é rejeitada.
+- Consentimento e confirmação final dizem explicitamente que os frames
+  podem incluir menores, que é preciso autorização e que retenção, uso
+  e apagamento na Nvidia dependem da conta/termos do serviço — a app
+  não garante apagamento nem prazo de retenção.
+- Sugestão cuja janela actual já mudou é obsoleta: aparece recusada,
+  sem botão de aplicar, e o núcleo também a recusa. Aplicar grava
+  proveniência `nvidia` por lado; essa janela não alimenta padrões de
+  margem nem conta como referência independente em medições futuras.

@@ -7,8 +7,8 @@
 // chamado por botao no Mac) e cortes confirmados servem so para medir
 // erro/correcções evitadas. Sem DOM, sem rede, sem upload, sem API: o
 // video, os frames e o audio nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.65.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.65.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.66.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.66.0";
 
 export const LOCAL_ANALYSIS_SCOPES = Object.freeze([
   { key: "ativos", label: "Activos (por rever + confirmados p/ medir)" },
@@ -587,6 +587,9 @@ export function measureSuggestions(clips, evaluations, options = {}) {
   const avg = values => values.length ? round1(mean(values)) : null;
   return {
     excludedProvenance,
+    // Conjunto exacto medido (confirmados independentes): a comparacao
+    // Nvidia/local so e valida sobre a interseccao destes IDs.
+    clipIds: confirmed.map(e => e.clipId).sort(),
     confirmed: confirmed.length,
     evaluated: confirmed.length,
     withSuggestion,
