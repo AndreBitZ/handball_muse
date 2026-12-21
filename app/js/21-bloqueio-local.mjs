@@ -1,13 +1,15 @@
 // handball_muse modulo 21-bloqueio-local.mjs - etapa 1.1 pos-jogo.
 // Login/bloqueio LOCAL deste aparelho: PIN com salt+hash PBKDF2 guardado
 // so em localStorage proprio (nunca sincroniza, nunca entra em payload,
-// fragmento, backup ou export). A configuracao Google/papel e separada e
-// continua em Definicoes; nao se pede Client ID/API key em cada abertura.
+// fragmento, backup ou export). Ordem de onboarding do Andre: aparelho
+// novo configura Google, inspecciona/confirma/sincroniza e so depois cria
+// PIN; aberturas seguintes com Google completo pedem apenas PIN.
 // A app carrega atras do ecra de bloqueio (boot nao espera pelo PIN), o
 // desbloqueio vale para a sessao do separador e a inactividade nunca
 // bloqueia a meio de jogo activo. Recuperacao sem apagar dados: codigo de
 // recuperacao mostrado uma vez ou reconfiguracao Google exacta.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.49.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.50.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.50.0";
 
 export const LOCK_STORAGE_KEY = "muse_andebol_lock_v1";
 export const LOCK_SESSION_KEY = "hm-local-unlocked-v1";
@@ -140,6 +142,13 @@ function saveConfig() {
 }
 function lockEnabled() { return !!(config && config.enabled !== false && config.pinHash); }
 function needsSetup() { return !config || configCorrupt || (config.enabled !== false && !config.pinHash); }
+function driveConfigLocal() {
+  if (ctx.driveConfig && Object.keys(ctx.driveConfig).length) return ctx.driveConfig;
+  try { return JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}"); }
+  catch (e) { return {}; }
+}
+function googleOnboarding() { return HandballDeviceSafety.googleOnboardingState(driveConfigLocal()); }
+function needsGoogleOnboarding() { return !googleOnboarding().complete; }
 export function isRecordingGame(g) {
   // Dispensa de PIN so para reload a meio de registo real. Casca vazia
   // por terminar (0 eventos, relogio parado) nao abre a app sem login.
@@ -185,11 +194,12 @@ function setLockMessage(text, isError) {
   m.className = "localLockMessage" + (isError ? " error" : "");
 }
 function showLockView(view) {
-  ["setup", "unlock", "recovery", "code"].forEach(name => {
+  ["google", "setup", "unlock", "recovery", "code"].forEach(name => {
     const node = el("localLockView-" + name);
     if (node) node.hidden = name !== view;
   });
   const titles = {
+    google: "Configurar Google",
     setup: "Criar PIN deste aparelho",
     unlock: "Entrar",
     recovery: "Recuperar acesso",
@@ -197,9 +207,18 @@ function showLockView(view) {
   };
   const title = el("localLockTitle");
   if (title) title.textContent = titles[view] || "Entrar";
+  const intro = el("localLockIntro");
+  if (intro) intro.textContent = view === "google"
+    ? "Primeiro os dados Google para sincronização. Depois crias o PIN e, nas aberturas seguintes, só o PIN é pedido. Os dados carregam atrás deste ecrã."
+    : view === "setup"
+      ? "Google já configurado e sincronizado neste aparelho. Cria agora o PIN para não voltar a pedir os dados Google."
+      : "Introduz o PIN deste aparelho. Os dados Google já estão guardados aqui e não são pedidos outra vez.";
+  const eyebrow = document.querySelector(".localLockEyebrow");
+  if (eyebrow) eyebrow.textContent = view === "google"
+    ? "handball_muse · primeiro acesso" : "handball_muse · login local";
 }
 function focusFirstLockField() {
-  const visible = ["localLockSetupPin", "localLockPin", "localLockRecoveryCode", "localLockCodeSaved"]
+  const visible = ["onboardingRole", "onboardingClientId", "localLockSetupPin", "localLockPin", "localLockRecoveryCode", "localLockCodeSaved"]
     .map(el).find(node => node && node.offsetParent !== null);
   if (visible) setTimeout(() => { try { visible.focus({ preventScroll: true }); } catch (e) {} }, 60);
 }
@@ -217,13 +236,16 @@ function hideOverlay() {
   if (overlay) overlay.hidden = true;
   document.body.classList.remove("hm-locked");
   setLockMessage("");
-  ["localLockPin", "localLockSetupPin", "localLockSetupPin2", "localLockRecoveryCode",
+  ["onboardingClientId", "onboardingApiKey", "localLockPin", "localLockSetupPin", "localLockSetupPin2", "localLockRecoveryCode",
    "localLockRecoveryClientId", "localLockRecoveryApiKey", "localLockRecoveryPin",
    "localLockRecoveryPin2"].forEach(id => { const n = el(id); if (n) n.value = ""; });
 }
 function lockNow(reason) {
   readConfig();
-  if (!lockEnabled()) { hideOverlay(); return false; }
+  if (!lockEnabled()) {
+    if (needsGoogleOnboarding() && !activeGameNow()) { showOverlay("google"); return true; }
+    hideOverlay(); return false;
+  }
   if (activeGameNow()) {
     if (reason === "manual") setLockMessage("Jogo activo: o bloqueio nunca interrompe o registo. Bloqueia no fim do jogo.", true);
     markSessionUnlocked();
@@ -237,8 +259,18 @@ function lockNow(reason) {
 }
 function unlockAndHide() {
   markSessionUnlocked();
-  hideOverlay();
+  if (needsGoogleOnboarding() && !activeGameNow()) showOverlay("google");
+  else hideOverlay();
   renderLocalLockSettings();
+}
+export function continueAfterGoogleOnboarding() {
+  readConfig();
+  if (activeGameNow()) { hideOverlay(); return "active-game"; }
+  if (needsGoogleOnboarding()) { showOverlay("google"); return "google"; }
+  if (config && config.enabled === false) { unlocked = true; hideOverlay(); return "open"; }
+  if (needsSetup()) { clearSessionUnlocked(); showOverlay("setup"); return "setup"; }
+  if (lockEnabled() && !unlocked && !sessionUnlocked()) { showOverlay("unlock"); return "unlock"; }
+  unlocked = true; hideOverlay(); return "open";
 }
 function lockoutRemainingMs() {
   return Math.max(0, Number(config && config.lockedUntil || 0) - Date.now());
@@ -359,6 +391,7 @@ function handleCodeSaved() {
   }
   pendingRecoveryCode = null;
   if (pendingUnlockAfterRecovery) unlockAndHide();
+  else if (needsGoogleOnboarding() && !activeGameNow()) showOverlay("google");
   else { hideOverlay(); renderLocalLockSettings(); }
   pendingUnlockAfterRecovery = false;
 }
@@ -432,7 +465,8 @@ async function settingsDisable() {
   };
   saveConfig();
   clearSessionUnlocked();
-  hideOverlay();
+  if (needsGoogleOnboarding() && !activeGameNow()) showOverlay("google");
+  else hideOverlay();
   renderLocalLockSettings();
   alertLockSettings("Login local desactivado neste aparelho. Dados e configuração Google intactos.");
 }
@@ -457,6 +491,13 @@ function checkIdleLock() {
     // so comeca a contar depois do fim do jogo.
     if (!unlocked) unlockAndHide();
     lastActivityAt = Date.now();
+    return;
+  }
+  if (needsGoogleOnboarding() && (!lockEnabled() || unlocked ||
+      (config && config.enabled === false))) {
+    if (!el("localLockOverlay") || el("localLockOverlay").hidden ||
+        (el("localLockView-google") && el("localLockView-google").hidden))
+      showOverlay("google");
     return;
   }
   if (needsSetup() && !(config && config.enabled === false)) {
@@ -501,15 +542,15 @@ export function initLocalLock() {
     hideOverlay();
   } else if (config && config.enabled === false) {
     unlocked = true;
-    hideOverlay();
+    if (needsGoogleOnboarding()) showOverlay("google"); else hideOverlay();
   } else if (needsSetup()) {
     clearSessionUnlocked();
-    showOverlay("setup");
+    showOverlay(needsGoogleOnboarding() ? "google" : "setup");
     if (configCorrupt)
       setLockMessage("Configuração de bloqueio ilegível neste aparelho. Os jogos não foram apagados; cria um PIN novo para continuar.", true);
   } else if (sessionUnlocked()) {
     unlocked = true; lastActivityAt = Date.now();
-    hideOverlay();
+    if (needsGoogleOnboarding()) showOverlay("google"); else hideOverlay();
   } else {
     clearSessionUnlocked();
     showOverlay("unlock");
@@ -521,6 +562,7 @@ export function localLockState() {
   readConfig();
   return {
     enabled: lockEnabled(), needsSetup: needsSetup() && !(config && config.enabled === false),
+    googleComplete: !needsGoogleOnboarding(), googleStep: googleOnboarding().step,
     unlocked, idleMinutes: normalizeIdleMinutes(config && config.idleMinutes),
     activeGame: hasDom ? activeGameNow() : false
   };
@@ -531,12 +573,14 @@ export const HandballLocalLock = Object.freeze({
   normalizeIdleMinutes, validatePin, shouldLock, sessionFingerprint, isRecordingGame,
   normalizeRecoveryCode, generateRecoveryCode, constantTimeEqual,
   hashSecret, verifySecret, createLockConfig,
-  initLocalLock, lockNow, renderLocalLockSettings, localLockState
+  initLocalLock, lockNow, renderLocalLockSettings, localLockState,
+  continueAfterGoogleOnboarding
 });
 if (hasDom) {
   ctx.HandballLocalLock = HandballLocalLock;
   registerModule("21-bloqueio-local.mjs", {
-    initLocalLock, lockNow, renderLocalLockSettings, localLockState
+    initLocalLock, lockNow, renderLocalLockSettings, localLockState,
+    continueAfterGoogleOnboarding
   });
   initLocalLock();
 }

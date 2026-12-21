@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.49.0 JS", d.body.textContent.includes("v8.49.0 (JS)"));
+  check("rodapé v8.50.0 JS", d.body.textContent.includes("v8.50.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.49.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.50.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -590,7 +590,7 @@ try {
     d.getElementById("driveConfirmBaseBtn").disabled&&
     d.getElementById("nvidiaApiKey").type==="password"&&
     d.getElementById("deviceSecurityStatus").textContent.includes("Papel:")&&
-    d.getElementById("driveCard").textContent.includes("Mac novo, passo a passo"));
+    d.getElementById("driveCard").textContent.includes("assistente inicial faz esta ordem antes do PIN"));
   w.__ctx.driveConfig.deviceRole="postgame"; w.__ctx.renderDrive();
   check("modo Pos-jogo Mac nao cria jogo ao vivo",
     w.__ctx.criarJogoComEquipas({home:"Equipa A",away:"Equipa B"},false)===null&&
@@ -1375,7 +1375,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.49.0")&&idx.includes("app.css?v=v8.49.0")&&
+      idx.includes("main.mjs?v=v8.50.0")&&idx.includes("app.css?v=v8.50.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1392,17 +1392,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.49.0')&&vig.includes('TARGET = "v8.49.0"')&&
+      idx.includes('js/atualizar.js?v=v8.50.0')&&vig.includes('TARGET = "v8.50.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.49.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.49.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.50.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.50.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.49.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.50.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1687,7 +1687,7 @@ setTimeout(async()=>{
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.49.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.50.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
@@ -1904,18 +1904,94 @@ setTimeout(async()=>{
           activeGameId:"casca-activa-telemovel",atletas:{},equipas:[],fap:null,
           minhaEquipa:"",deletedGames:{}}));
       }});
-    check("login aparelho novo casca activa sem PIN mostra setup antes Hoje",
+    check("onboarding aparelho novo casca activa sem Google mostra Google antes PIN Hoje",
       !domLockFresh.window.document.getElementById("localLockOverlay").hidden &&
-      !domLockFresh.window.document.getElementById("localLockView-setup").hidden &&
+      !domLockFresh.window.document.getElementById("localLockView-google").hidden &&
+      domLockFresh.window.document.getElementById("localLockView-setup").hidden &&
+      domLockFresh.window.document.getElementById("localLockTitle").textContent==="Configurar Google" &&
       domLockFresh.window.document.body.classList.contains("hm-locked"));
+    const seedOnboarding=(drive,lock)=>new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+      runScripts:"dangerously",pretendToBeVisual:true,
+      beforeParse(window){
+        window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+        window.URL.createObjectURL=()=> "blob:x";
+        window.HTMLElement.prototype.scrollIntoView=()=>{};
+        window.addEventListener("error",e=>errors.push(e.message));
+        if(drive)window.localStorage.setItem("muse_andebol_drive_v1",JSON.stringify(drive));
+        if(lock)window.localStorage.setItem("muse_andebol_lock_v1",JSON.stringify(lock));
+      }});
+    const googleCfg={clientId:"123-abc.apps.googleusercontent.com",apiKey:"chave-google-teste-123456",
+      deviceRole:"postgame",deviceName:"Mac teste",folderChosen:true,folderId:"pasta1",folderName:"handballmuse"};
+    const domOnboardingPartial=seedOnboarding({...googleCfg,
+      pendingInspection:{folderId:"pasta1",fingerprint:"f0",blockers:["base vazia"]}},null);
+    const dp=domOnboardingPartial.window.document;
+    check("onboarding parcial retoma inspeccao bloqueada sem repor credenciais",
+      !dp.getElementById("localLockView-google").hidden &&
+      dp.getElementById("onboardingClientId").value==="" &&
+      dp.getElementById("onboardingApiKey").value==="" &&
+      dp.getElementById("onboardingClientIdState").textContent.includes("configurado") &&
+      dp.getElementById("onboardingConfirmBtn").disabled &&
+      dp.getElementById("onboardingStatus").textContent.includes("bloqueios"));
+    const domOnboardingShell=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+      runScripts:"dangerously",pretendToBeVisual:true,
+      beforeParse(window){
+        window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+        window.URL.createObjectURL=()=> "blob:x";
+        window.HTMLElement.prototype.scrollIntoView=()=>{};
+        window.addEventListener("error",e=>errors.push(e.message));
+        window.localStorage.setItem("muse_andebol_drive_v1",JSON.stringify(googleCfg));
+        window.localStorage.setItem("muse_andebol_v2",JSON.stringify({
+          games:[{id:"casca1",name:"Equipa A x Equipa B",date:"2026-12-12",teamName:"Equipa A",oppName:"Equipa B",homeName:"Equipa A",season:"2026-27",escalao:"Sénior Feminino",competition:"Campeonato",jornada:"",rosters:{MinhaEquipa:[],"Adversário":[]},events:[],team:"MinhaEquipa",player:null,situacao:"Igualdade",gr:null,grAdv:null,clockStart:null,clockElapsed:0,part:1,finished:false}],
+          current:"casca1",activeGameId:null,atletas:{},equipas:[],fap:null,minhaEquipa:"",deletedGames:{}}));
+      }});
+    check("onboarding casca vazia bloqueante mostra apagar seguro sem entrar app",
+      !domOnboardingShell.window.document.getElementById("onboardingShellWarning").hidden &&
+      !domOnboardingShell.window.document.getElementById("onboardingDeleteShellsBtn").hidden &&
+      domOnboardingShell.window.document.getElementById("onboardingShellWarning").textContent.includes("0 eventos"));
+    const domGoogleDoneNoPin=seedOnboarding({...googleCfg,lastSync:"21/12/2026",
+      firstConnection:{status:"confirmed"}},null);
+    check("onboarding Google sincronizado sem PIN pede criar PIN nao Google",
+      domGoogleDoneNoPin.window.document.getElementById("localLockView-google").hidden &&
+      !domGoogleDoneNoPin.window.document.getElementById("localLockView-setup").hidden &&
+      domGoogleDoneNoPin.window.document.getElementById("localLockTitle").textContent.includes("Criar PIN"));
+    const domGoogleDoneOpen=seedOnboarding({...googleCfg,lastSync:"21/12/2026",
+      firstConnection:{status:"confirmed"}},{version:1,enabled:false,idleMinutes:30});
+    check("onboarding configurado reload nao repete Google nem PIN desactivado",
+      domGoogleDoneOpen.window.document.getElementById("localLockOverlay").hidden);
     // Etapa 1.1 login local: setup obrigatorio, codigo recuperacao,
     // bloquear, PIN errado/certo, sessao reload e jogo activo intocado.
     const lockOverlay=d.getElementById("localLockOverlay");
-    check("login local setup aparece antes restante sem pedir Google",
+    check("onboarding Google aparece antes PIN e restante",
       !!lockOverlay && !lockOverlay.hidden &&
+      !d.getElementById("localLockView-google").hidden &&
+      d.getElementById("localLockView-setup").hidden &&
+      lockOverlay.textContent.includes("Primeiro os dados Google") &&
+      lockOverlay.textContent.includes("Só depois da sincronização"));
+    Object.assign(w.__ctx.driveConfig,{folderChosen:false,folderId:null,lastSync:null,
+      firstConnection:{status:"read-only-pending"},pendingInspection:null});
+    d.getElementById("onboardingRole").value="live";
+    d.getElementById("onboardingDeviceName").value="Aparelho teste";
+    d.getElementById("onboardingClientId").value="123-abc.apps.googleusercontent.com";
+    d.getElementById("onboardingApiKey").value="chave-google-teste-123456";
+    click(d.getElementById("onboardingSaveBtn"));
+    await new Promise(r=>setTimeout(r,30));
+    check("onboarding guardar Google papel mascara limpa campos e avanca ligar pasta",
+      d.getElementById("onboardingClientId").value==="" &&
+      d.getElementById("onboardingApiKey").value==="" &&
+      w.__ctx.driveConfig.deviceRole==="live" &&
+      !d.getElementById("onboardingConnectBtn").disabled &&
+      !d.getElementById("onboardingFolderBtn").disabled &&
+      d.getElementById("onboardingInspectBtn").disabled);
+    const activeBeforeOnboarding=w.__ctx.store.activeGameId;
+    w.__ctx.store.activeGameId=null;
+    Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",folderName:"handballmuse",
+      firstConnection:{status:"confirmed"},lastSync:"21/12/2026"});
+    w.__ctx.renderGoogleOnboarding();
+    check("onboarding apos sincronizar transita criar PIN sem repetir Google",
+      w.__ctx.continueAfterGoogleOnboarding()==="setup" &&
+      d.getElementById("localLockView-google").hidden &&
       !d.getElementById("localLockView-setup").hidden &&
-      lockOverlay.textContent.includes("configuração Google") &&
-      lockOverlay.textContent.includes("não são pedidos em cada abertura"));
+      d.getElementById("localLockIntro").textContent.includes("não voltar a pedir os dados Google"));
     d.getElementById("localLockSetupPin").value="2468";
     d.getElementById("localLockSetupPin2").value="2468";
     d.getElementById("localLockSetupIdle").value="15";
@@ -1933,6 +2009,7 @@ setTimeout(async()=>{
     check("login local apos guardar codigo entra e sessao desbloqueada",
       lockOverlay.hidden && w.__ctx.localLockState().unlocked===true &&
       !!w.sessionStorage.getItem("hm-local-unlocked-v1"));
+    w.__ctx.store.activeGameId=activeBeforeOnboarding;
     // Reload mesma sessao: re-init nao pede PIN; nova sessao pede.
     w.__ctx.initLocalLock();
     check("login local reload mesma sessao nao volta pedir PIN",lockOverlay.hidden);
@@ -1940,8 +2017,10 @@ setTimeout(async()=>{
     w.__ctx.store.activeGameId=null; // nova sessao sem jogo activo pede PIN
     w.sessionStorage.removeItem("hm-local-unlocked-v1");
     w.__ctx.initLocalLock();
-    check("login local nova sessao pede PIN",!lockOverlay.hidden &&
-      !d.getElementById("localLockView-unlock").hidden);
+    check("login local nova sessao configurada pede so PIN nao Google",!lockOverlay.hidden &&
+      !d.getElementById("localLockView-unlock").hidden &&
+      d.getElementById("localLockView-google").hidden &&
+      d.getElementById("onboardingClientId").value==="");
     d.getElementById("localLockPin").value="1357";
     d.getElementById("localLockUnlockForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
     await new Promise(r=>setTimeout(r,80));

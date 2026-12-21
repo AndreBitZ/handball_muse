@@ -1,15 +1,21 @@
 # Etapa 1.1 — Login local (PIN) iPad/Mac
 
-Decisão de 21 dez 2026: página de entrada antes do restante, sem pedir
-link/API Google em cada abertura e sem tornar o Ao vivo mais lento.
+Decisão de 21 dez 2026, corrigida pelo André no mesmo dia: aparelho novo
+inicia a pedir os dados Google para sincronização, sincroniza e só depois
+pede para criar o PIN, para não pedir mais os dados Google. Nas aberturas
+seguintes pede só o PIN, sem tornar o Ao vivo mais lento.
 
 ## Desenho
 
-- Primeira abertura após a actualização: criar PIN local (4 a 8 dígitos),
-  escolher bloqueio por inactividade e guardar o código de recuperação
-  mostrado uma única vez. Só depois se entra; configuração Google e papel
-  Ao vivo (iPad) / Pós-jogo (Mac) continuam separados em
-  Mais → Definições → Google Drive.
+- Aparelho novo: assistente inicial pede Client ID, API key e papel
+  Ao vivo (iPad) / Pós-jogo (Mac), liga a conta, escolhe a pasta
+  handballmuse existente, inspecciona em só leitura, confirma a base e
+  sincroniza. Só depois pede criar PIN local (4 a 8 dígitos), escolher
+  bloqueio por inactividade e guardar o código de recuperação mostrado uma
+  única vez.
+- Aparelho já configurado e sincronizado não repete Google: pede só PIN
+  (ou entra na mesma sessão desbloqueada). Parcialmente configurado retoma
+  no passo em falta; campos mascarados vazios mantêm valores guardados.
 - PIN guardado só neste aparelho (`muse_andebol_lock_v1`), com salt e hash
   PBKDF2-SHA256. Nunca em claro, nunca sincroniza para a Drive, nunca entra
   em fragmentos, espelho, backups ou exports. A barreira de credenciais

@@ -36,6 +36,37 @@ export function canRegisterLive(role) {
   return normalizeDeviceRole(role) !== "postgame";
 }
 
+// Onboarding exacto pedido pelo Andre (21 dez 2026): aparelho novo pede
+// primeiro os dados Google de sincronizacao e so depois criar PIN. Nas
+// aberturas seguintes, com Google completo, pede apenas PIN. Um aparelho
+// parcialmente configurado retoma no passo em falta sem repetir valores
+// ja guardados (campos mascarados nascem vazios = manter).
+export function googleOnboardingState(config) {
+  const c = config || {};
+  const credentials = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(c.clientId || "") &&
+    String(c.apiKey || "").length >= 20;
+  const role = !!normalizeDeviceRole(c.deviceRole) || !!c.lastSync; // legado ja sincronizado = Ao vivo
+  const folder = !!(c.folderChosen && c.folderId);
+  const inspected = !!(c.pendingInspection && c.pendingInspection.fingerprint &&
+    c.pendingInspection.folderId === c.folderId);
+  const inspectionBlocked = inspected && Array.isArray(c.pendingInspection.blockers) &&
+    c.pendingInspection.blockers.length > 0;
+  const confirmed = !!(c.lastSync ||
+    (c.firstConnection && c.firstConnection.status === "confirmed"));
+  const synced = !!c.lastSync;
+  const complete = credentials && role && folder && synced;
+  let step = "complete";
+  if (!credentials || !role) step = "credentials";
+  else if (!folder) step = "folder";
+  else if (!confirmed && (!inspected || inspectionBlocked)) step = "inspect";
+  else if (!confirmed) step = "confirm";
+  else if (!synced) step = "sync";
+  return { credentials, role, folder, inspected, inspectionBlocked, confirmed, synced, complete, step };
+}
+export function googleOnboardingComplete(config) {
+  return googleOnboardingState(config).complete;
+}
+
 const gamesOf = db => (db && Array.isArray(db.games) ? db.games : []);
 export function databaseSummary(db) {
   const games = gamesOf(db);
@@ -243,6 +274,7 @@ export function assertNoCredentialsInText(text, secretValues, label) {
 
 export const HandballDeviceSafety = Object.freeze({
   DEVICE_ROLES, ROLE_LABELS, normalizeDeviceRole, roleLabel, canRegisterLive,
+  googleOnboardingState, googleOnboardingComplete,
   databaseSummary, summaryText, writerText, sanitizeWriter, makeWriter,
   inspectionFingerprint, confirmationMatches, assessSyncSafety,
   shrinkingDeletions, findCredentialLeaks, assertNoCredentials,

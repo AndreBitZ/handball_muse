@@ -17,26 +17,27 @@ Em Definições → Google Drive → Segurança deste aparelho:
   papel Ao vivo por defeito, editável. Aparelho novo nasce sem papel e em
   só-leitura.
 
-## Primeira ligação de um aparelho novo (Mac)
+## Primeira ligação de um aparelho novo
 
-1. Abrir a app, fechar e reabrir; confirmar **v8.46.0 (JS)** no rodapé.
-2. Definições → Google Drive → escolher **Pós-jogo (Mac)**, escrever o nome
-   do aparelho e **Guardar papel**.
-3. Colar Client ID e API key só nos campos mascarados da app. Nunca na
-   conversa, nunca em fotografia. **Guardar configuração**.
-4. **Ligar conta Google**.
-5. **Escolher pasta handballmuse**: a pasta existente. Nunca criar outra.
+A app abre directamente no assistente Google, antes do PIN:
+
+1. Colar Client ID e API key só nos campos mascarados, escolher papel
+   Ao vivo (iPad) ou Pós-jogo (Mac), escrever o nome do aparelho e guardar.
+   Nunca credenciais na conversa nem em fotografia.
+2. **Ligar conta Google**.
+3. **Escolher pasta handballmuse**: a pasta existente. Nunca criar outra.
    Mudar de pasta volta a pôr o aparelho em só-leitura.
-6. **Inspeccionar base Drive — só leitura**: não cria pastas, não funde,
+4. **Inspeccionar base Drive — só leitura**: não cria pastas, não funde,
    não grava nada; mostra pasta, fonte, revisão, jogos, eventos, atletas,
-   treinos e último escritor.
-7. Comparar jogos/eventos/revisão com o iPad. Se disser base vazia ou não
-   encontrada, parar: pasta ou conta errada.
-8. **Confirmar base inspeccionada**. Confirmar ainda não grava nada; a
+   treinos e último escritor. Comparar com o aparelho principal; base vazia
+   ou não encontrada significa parar: pasta ou conta errada.
+5. **Confirmar base inspeccionada**. Confirmar ainda não grava nada; a
    confirmação fica ligada a pasta + revisão + checksum + contagens.
-9. **Sincronizar agora**. A app volta a ler a Drive e só grava se for
+6. **Sincronizar agora**. A app volta a ler a Drive e só grava se for
    exactamente a base confirmada; faz backup completo relido antes de
    gravar, grava fragmentos/manifesto ou espelho e relê o que gravou.
+7. Só depois da sincronização, criar o PIN local. Nas aberturas seguintes
+   a app pede só o PIN e não volta a pedir os dados Google.
 
 ## Bloqueios e conflitos
 

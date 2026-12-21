@@ -7,20 +7,53 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.49.0">
-<link rel="icon" href="icon.svg?v=v8.49.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.50.0">
+<link rel="icon" href="icon.svg?v=v8.50.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.49.0">
+<link rel="stylesheet" href="css/app.css?v=v8.50.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
   <section class="localLockCard">
-    <p class="localLockEyebrow">handball_muse · login local</p>
-    <h1 id="localLockTitle">Entrar</h1>
-    <p class="localLockIntro">Protecção deste aparelho. A configuração Google e o papel iPad/Mac ficam separados em Definições e não são pedidos em cada abertura. Os dados carregam atrás deste ecrã.</p>
+    <p class="localLockEyebrow">handball_muse · primeiro acesso</p>
+    <h1 id="localLockTitle">Configurar Google</h1>
+    <p id="localLockIntro" class="localLockIntro">Primeiro os dados Google para sincronização. Depois crias o PIN e, nas aberturas seguintes, só o PIN é pedido. Os dados carregam atrás deste ecrã.</p>
     <p id="localLockMessage" class="localLockMessage" role="alert" aria-live="polite"></p>
+    <div id="localLockView-google">
+      <ol id="onboardingChecklist" class="onboardingChecklist" aria-label="Passos da configuração Google"></ol>
+      <p id="onboardingStatus" class="hint" role="status" aria-live="polite"></p>
+      <label>Papel deste aparelho
+        <select id="onboardingRole">
+          <option value="">Escolher papel</option>
+          <option value="live">Ao vivo (iPad)</option>
+          <option value="postgame">Pós-jogo (Mac)</option>
+        </select>
+      </label>
+      <label>Nome deste aparelho
+        <input id="onboardingDeviceName" type="text" autocomplete="off" maxlength="60" placeholder="Ex.: iPad, Mac M3 Pro, telemóvel">
+      </label>
+      <p class="hint" id="onboardingClientIdState">Client ID Google: por configurar</p>
+      <label>Client ID Google
+        <input id="onboardingClientId" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar Client ID (valor oculto)">
+      </label>
+      <p class="hint" id="onboardingApiKeyState">API key Google: por configurar</p>
+      <label>API key Google
+        <input id="onboardingApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key (valor oculto)">
+      </label>
+      <p class="hint">Client ID e API key ficam só neste aparelho, mascarados, e nunca são mostrados outra vez. Não os envies na conversa nem em fotografia. Campo vazio mantém o valor já guardado.</p>
+      <button id="onboardingSaveBtn" class="primary localLockMainBtn" type="button">1 · Guardar dados Google e papel</button>
+      <button id="onboardingConnectBtn" class="localLockStepBtn" type="button">2 · Ligar conta Google</button>
+      <button id="onboardingFolderBtn" class="localLockStepBtn" type="button">3 · Escolher pasta handballmuse existente</button>
+      <button id="onboardingInspectBtn" class="localLockStepBtn" type="button">4 · Inspeccionar base Drive — só leitura</button>
+      <div id="onboardingInspectResult" class="hint"></div>
+      <button id="onboardingConfirmBtn" class="localLockStepBtn" type="button">5 · Confirmar base inspeccionada</button>
+      <button id="onboardingSyncBtn" class="localLockStepBtn" type="button">6 · Sincronizar agora</button>
+      <div id="onboardingShellWarning" class="hint" hidden></div>
+      <button id="onboardingDeleteShellsBtn" class="localLockStepBtn" type="button" hidden>Apagar jogos vazios deste aparelho</button>
+      <p class="hint">A inspecção não grava nada. Base vazia ou paralela fica bloqueada. Só depois da sincronização a app pede para criar o PIN.</p>
+    </div>
     <form id="localLockSetupForm" class="localLockView">
-      <div id="localLockView-setup">
+      <div id="localLockView-setup" hidden>
         <label>PIN novo (4 a 8 dígitos)
           <input id="localLockSetupPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" required>
         </label>
@@ -34,7 +67,7 @@
             <option value="60">60 minutos</option><option value="120">2 horas</option>
           </select>
         </label>
-        <p class="hint">Nunca bloqueia a meio de jogo activo. Depois de criares o PIN, configuras Google e papel em Mais → Definições → Google Drive.</p>
+        <p class="hint">Google já configurado e sincronizado neste aparelho. Cria agora o PIN: nas aberturas seguintes a app pede só o PIN, não volta a pedir os dados Google. Nunca bloqueia a meio de jogo activo.</p>
         <button class="primary localLockMainBtn" type="submit">Criar PIN e entrar</button>
       </div>
     </form>
@@ -77,7 +110,7 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.49.0"></script>
+<script src="js/atualizar.js?v=v8.50.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" hidden></div>
 <header>
@@ -201,7 +234,7 @@
       <div id="driveChecklist" class="hint"></div>
       <h3 style="margin:14px 0 6px">Login local deste aparelho — PIN</h3>
       <p class="hint" id="localLockStatus">A verificar login local…</p>
-      <p class="hint">O PIN protege a entrada neste aparelho e fica só aqui, com hash/salt: nunca sincroniza para a Drive e nunca é mostrado. A configuração Google abaixo é separada e não é pedida em cada abertura. Bloqueio por inactividade nunca interrompe jogo activo.</p>
+      <p class="hint">Num aparelho novo, a app pede primeiro os dados Google, sincroniza e só depois pede para criar o PIN. Nas aberturas seguintes pede só o PIN. O PIN fica só aqui, com hash/salt, nunca sincroniza para a Drive e nunca é mostrado. Bloqueio por inactividade nunca interrompe jogo activo.</p>
       <div class="row">
         <input id="localLockCurrentPin" type="password" inputmode="numeric" autocomplete="current-password" pattern="[0-9]*" maxlength="8" placeholder="PIN actual" style="flex:1;font-size:16px;padding:10px">
         <input id="localLockNewPin" type="password" inputmode="numeric" autocomplete="new-password" pattern="[0-9]*" maxlength="8" placeholder="PIN novo (4 a 8 dígitos)" style="flex:1;font-size:16px;padding:10px">
@@ -239,7 +272,7 @@
         <button id="driveConfirmBaseBtn" class="primary" disabled>Confirmar base inspeccionada</button>
       </p>
       <div id="driveInspectResult" class="hint"></div>
-      <p class="hint"><b>Mac novo, passo a passo:</b> 1) escolhe Pós-jogo (Mac) e guarda; 2) cola Client ID e API key só nesta secção (nunca na conversa nem em fotografia); 3) Guardar configuração → Ligar conta Google; 4) Escolher pasta handballmuse — a <b>existente</b>, nunca criar outra; 5) Inspeccionar base Drive — só leitura e confirmar jogos/eventos/revisão com o iPad; 6) Confirmar base inspeccionada; 7) Sincronizar agora. Se a inspecção disser base vazia/não encontrada, pára: é pasta ou conta errada.</p>
+      <p class="hint"><b>Aparelho novo:</b> o assistente inicial faz esta ordem antes do PIN — dados Google e papel → ligar conta → escolher pasta handballmuse existente → inspeccionar só leitura → confirmar base → sincronizar → criar PIN. Esta secção serve para rever ou substituir a configuração; valores guardados nunca são mostrados. Se a inspecção disser base vazia/não encontrada, pára: é pasta ou conta errada.</p>
       <h3 style="margin:14px 0 6px">A minha equipa</h3>
       <p class="hint">Define a tua equipa actual; os dados antigos ficam guardados e úteis a longo prazo, separados por equipa, época e escalão.</p>
       <p class="row"><input id="minhaEquipaInput" placeholder="Nome da tua equipa" style="flex:2;font-size:16px;padding:10px">
@@ -382,8 +415,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.49.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.50.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.49.0"></script>
+<script type="module" src="js/main.mjs?v=v8.50.0"></script>
 </body>
 </html>

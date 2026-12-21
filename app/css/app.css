@@ -928,10 +928,10 @@
   }
 
 /* v8.24 feedback nao bloqueante */
-.appFeedback{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:80;width:min(680px,calc(100vw - 24px));pointer-events:none}
+.appFeedback{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1090;width:min(680px,calc(100vw - 24px));pointer-events:none}
 .appToast{pointer-events:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:16px;background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 18px 48px rgba(0,0,0,.28);white-space:pre-line;line-height:1.35}
 .appToast.erro{border-color:#dc2626}.appToast button{min-height:44px;flex:0 0 auto}
-.appConfirmOverlay{position:fixed;inset:0;z-index:90;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:18px}
+.appConfirmOverlay{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:18px}
 .appConfirmCard{width:min(560px,100%);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
 .appConfirmCard p{white-space:pre-line;line-height:1.45}.appConfirmCard button{min-height:48px;flex:1}
 @media print{.appFeedback,.appConfirmOverlay{display:none!important}}
@@ -1888,8 +1888,15 @@ body.hm-locked{overflow:hidden}
 .localLockMessage{min-height:22px;margin:0 0 10px;font-weight:850;line-height:1.4}
 .localLockMessage.error{color:var(--adv)}
 .localLockCard label{display:grid;gap:6px;margin:12px 0;font-weight:900}
-.localLockCard input[type="password"],.localLockCard select{min-height:54px;font-size:18px;
+.localLockCard input[type="password"],.localLockCard input[type="text"],.localLockCard select{min-height:54px;font-size:18px;
   padding:12px 14px;border-radius:14px}
+.onboardingChecklist{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:6px}
+.onboardingChecklist li{padding:9px 11px;border:1px solid var(--border);border-radius:12px;
+  color:var(--muted);font-weight:850;line-height:1.3}
+.onboardingChecklist li.done{color:var(--text);border-color:var(--lus)}
+.onboardingChecklist li.current{color:var(--text);border:2px solid var(--lus);background:var(--card2,var(--card))}
+.localLockStepBtn{width:100%;min-height:54px;margin-top:10px;font-size:17px;font-weight:900}
+.localLockStepBtn:disabled{opacity:.45}
 .localLockMainBtn{width:100%;min-height:58px;margin-top:14px;font-size:18px;font-weight:950}
 .localLockLinkBtn{width:100%;min-height:48px;margin-top:8px;border:0;background:transparent;
   color:var(--lus);font-weight:900}
