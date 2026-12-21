@@ -13,8 +13,8 @@
 //   exportacao (nomes de ficheiros, nunca blob/caminho local). O iPad
 //   recebe os timestamps e abre o YouTube nao listado em cada corte.
 // - Nomes de ficheiro e de atletas sem acentos nem letras especiais.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.58.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.58.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.59.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.59.0";
 
 export const EXPORT_SCOPES = Object.freeze([
   { key: "confirmados", label: "Só confirmados" },

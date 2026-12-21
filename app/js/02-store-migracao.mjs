@@ -1,10 +1,10 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.58.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.58.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.58.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.58.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.58.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.59.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.59.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.59.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.59.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.59.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -676,7 +676,10 @@ const save = (opts) => {
   }
   const full=!!(opts&&opts.full)||ctx.applyingRemote;
   if(!ctx.applyingRemote){
-    if(ctx.game)ctx.game.updatedAt=new Date().toISOString();
+    // Pos-jogo/preferencias gravam metadados sem tocar no jogo: updatedAt
+    // so muda quando o registo do jogo muda (senao o Mac bloqueava a
+    // propria sincronizacao de posjogo pelo ambito de escrita).
+    if(ctx.game&&!(opts&&opts.touchGame===false))ctx.game.updatedAt=new Date().toISOString();
     ctx.store.pendingDriveSync=true;
     ctx.localChangeCounter++;
   }
@@ -701,7 +704,13 @@ function emptyUnfinishedGames(){
 function realGames(){ return ctx.store.games.filter(g=>!g.teste && !isEmptyGame(g)); }
 function deleteGameWithTombstone(id){
   if(!ctx.store.deletedGames) ctx.store.deletedGames={};
-  ctx.store.deletedGames[id]=new Date().toISOString(); // tombstone: não volta no sync
+  const deletedAt=new Date().toISOString();
+  ctx.store.deletedGames[id]=deletedAt; // tombstone: não volta no sync
+  // O mesmo tombstone nos metadados pos-jogo: cortes/video do jogo apagado
+  // nao ressuscitam de uma copia antiga do outro aparelho.
+  ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
+  ctx.store.posjogo.deletedGames[id]=deletedAt;
+  delete ctx.store.posjogo.games[id];
   ctx.store.games=ctx.store.games.filter(g=>g.id!==id);
   if(ctx.store.activeGameId===id) ctx.store.activeGameId=null;
   if(ctx.store.current===id) ctx.store.current=ctx.store.games[0]?ctx.store.games[0].id:null;

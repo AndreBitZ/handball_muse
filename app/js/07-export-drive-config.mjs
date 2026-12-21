@@ -1,17 +1,17 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.58.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.58.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.58.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.58.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.58.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.58.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.58.0";
-import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.58.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.58.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.58.0";
-import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.58.0";
-import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.58.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.59.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.59.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.59.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.59.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.59.0";
+import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.59.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.59.0";
+import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.59.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.59.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.59.0";
+import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.59.0";
+import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.59.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -689,7 +689,7 @@ async function exportClipsAction(g,mode,rerender){
   const record=HandballClipExport.buildExportRecord(plan,mode,queue);
   const prev=postgameMeta(g);
   writePostgameVideo(g,{exports:[...(prev.exports||[]),record]});
-  save();
+  save({touchGame:false});
   clipExportState.running=false; clipExportState.controller=null;
   rerender();
   mostrarMensagem("Exportação "+record.status+": "+queue.summary.done+"/"+
@@ -1045,7 +1045,7 @@ async function analyzeLocalMp4ForGame(g,rerender){
   const previousAnalysis=HandballPostgameSync.normalizeLocalAnalysis(metaBefore.localAnalysis);
   writePostgameVideo(g,{localAnalysis:{...previousAnalysis,settings,
     updatedAt:new Date().toISOString()}});
-  save();
+  save({touchGame:false});
   const controller=new AbortController();
   const startedAt=new Date().toISOString();
   const startedMs=Date.now();
@@ -1117,7 +1117,7 @@ async function analyzeLocalMp4ForGame(g,rerender){
       suggestions:mergedSuggestions,
       updatedAt:finishedAt
     }});
-    save();
+    save({touchGame:false});
     localAnalysisState={gameId:g.id,running:false,controller:null,
       status:"Análise local concluída."};
     rerender();
@@ -1185,7 +1185,7 @@ function bindLocalAnalysisSection(g,rerender){
     const result=applyLocalAnalysisForGame(g,ids);
     if(!result||!result.applied.length){
       mostrarMensagem("Nenhuma sugestão aplicada.");return;}
-    save(); rerender();
+    save({touchGame:false}); rerender();
     mostrarMensagem(result.applied.length+
       " sugestão(ões) aplicada(s) e corte(s) confirmado(s). Sincroniza para o iPad ver os timestamps.");};
   document.querySelectorAll("[data-analysis-preview]").forEach(btn=>{
@@ -1195,13 +1195,13 @@ function bindLocalAnalysisSection(g,rerender){
       const result=applyLocalAnalysisForGame(g,[btn.dataset.analysisApply]);
       if(!result||!result.applied.length){
         mostrarMensagem("Sugestão já não está aplicável. Analisa outra vez ou corrige na revisão.");return;}
-      save(); rerender();
+      save({touchGame:false}); rerender();
       mostrarMensagem("Sugestão aplicada e corte confirmado. Sincroniza para o iPad ver o timestamp.");};});
   document.querySelectorAll("[data-analysis-ignore]").forEach(btn=>{
     btn.onclick=()=>{
       const result=ignoreLocalAnalysisForGame(g,[btn.dataset.analysisIgnore]);
       if(!result||!result.ignored)return;
-      save(); rerender();
+      save({touchGame:false}); rerender();
       mostrarMensagem("Sugestão ignorada. O corte não mudou.");};});
 }
 
@@ -1466,7 +1466,7 @@ async function runNvidiaPocForGame(g,rerender){
     writePostgameVideo(g,{nvidiaPoc:{settings,
       runs:[...previous.runs,run],suggestions:mergedSuggestions,
       updatedAt:finishedAt}});
-    save();
+    save({touchGame:false});
     nvidiaPocState={gameId:g.id,running:false,controller:null,
       status:"POC Nvidia terminado."};
     rerender();
@@ -1528,13 +1528,13 @@ function bindNvidiaSection(g,rerender){
       const result=applyNvidiaForGame(g,[btn.dataset.nvidiaApply]);
       if(!result||!result.applied.length){
         mostrarMensagem("Sugestão Nvidia já não está aplicável.");return;}
-      save(); rerender();
+      save({touchGame:false}); rerender();
       mostrarMensagem("Sugestão Nvidia aplicada por ti e corte confirmado. Sincroniza para o iPad ver o timestamp.");};});
   document.querySelectorAll("[data-nvidia-ignore]").forEach(btn=>{
     btn.onclick=()=>{
       const result=ignoreNvidiaForGame(g,[btn.dataset.nvidiaIgnore]);
       if(!result||!result.ignored)return;
-      save(); rerender();
+      save({touchGame:false}); rerender();
       mostrarMensagem("Sugestão Nvidia ignorada. O corte não mudou.");};});
 }
 
@@ -1769,7 +1769,7 @@ async function runTrackingPocForGame(g,rerender){
   const previous=HandballPostgameSync.normalizeTrackingPoc(metaBefore.trackingPoc);
   writePostgameVideo(g,{trackingPoc:{...previous,settings,
     updatedAt:new Date().toISOString()}});
-  save();
+  save({touchGame:false});
   const controller=new AbortController();
   const startedAt=new Date().toISOString();
   const runId="tracking-"+startedAt.replace(/[^0-9]/g,"").slice(0,14)+"-"+
@@ -1804,7 +1804,7 @@ async function runTrackingPocForGame(g,rerender){
       postgameMeta(g).trackingPoc);
     writePostgameVideo(g,{trackingPoc:{settings,
       runs:[...current.runs,run],updatedAt:finishedAt}});
-    save();
+    save({touchGame:false});
     trackingPocState={gameId:g.id,running:false,controller:null,
       status:"POC de tracking terminado."};
     rerender();
@@ -1877,7 +1877,7 @@ function bindTrackingPocSection(g,rerender){
       if(!result||!result.ok){
         mostrarMensagem(result&&result.error?result.error:
           "Identidade manual não guardada.");return;}
-      save(); rerender();
+      save({touchGame:false}); rerender();
       mostrarMensagem(identity?
         "Identidade manual guardada no trilho. Sincroniza para o iPad ver o resumo.":
         "Trilho voltou a anónimo. Sincroniza para o iPad ver o resumo.");};});
@@ -2050,7 +2050,7 @@ function renderConsultationList(g){
   el.querySelectorAll("[data-consult-toggle]").forEach(btn=>btn.onclick=()=>{
     const result=toggleMySelectionForGame(g,btn.dataset.consultToggle);
     if(!result){mostrarMensagem("Escolhe primeiro o papel deste aparelho em Definições.");return;}
-    save(); renderConsultationList(g);
+    save({touchGame:false}); renderConsultationList(g);
     mostrarMensagem(result.inSelection?"Corte junto à Minha selecção.":"Corte retirado da Minha selecção.");
   });
   el.querySelectorAll("[data-consult-play]").forEach(btn=>btn.onclick=()=>{
@@ -2266,7 +2266,7 @@ function bindConsultationSection(g,rerender){
     const selection=saveNamedSelectionForGame(g,nameEl?nameEl.value:"",ids,filters);
     if(!selection){
       mostrarMensagem("Dá um nome à lista e junta pelo menos um corte activo.");return;}
-    save(); rerender();
+    save({touchGame:false}); rerender();
     mostrarMensagem("Lista guardada: "+selection.name+" ("+selection.clipIds.length+
       " corte(s)). Sincroniza para aparecer no outro aparelho.");
   };
@@ -2289,13 +2289,13 @@ function bindConsultationSection(g,rerender){
   document.querySelectorAll("[data-consult-saved-load]").forEach(btn=>btn.onclick=()=>{
     const selection=loadSavedSelectionIntoMine(g,btn.dataset.consultSavedLoad);
     if(!selection)return;
-    save(); rerender();
+    save({touchGame:false}); rerender();
     mostrarMensagem("Lista carregada na Minha selecção. Sincroniza para o outro aparelho ver.");
   });
   document.querySelectorAll("[data-consult-saved-delete]").forEach(btn=>btn.onclick=async()=>{
     if(!(await confirmarNaApp("Apagar esta lista guardada? Os cortes e o vídeo ficam intactos.")))return;
     if(deleteNamedSelectionForGame(g,btn.dataset.consultSavedDelete)){
-      save(); rerender();
+      save({touchGame:false}); rerender();
       mostrarMensagem("Lista apagada. A sincronização propaga o apagamento sem ressuscitar cópia antiga.");
     }
   });
@@ -2388,7 +2388,7 @@ function reviewClipsAction(g,action,ids,rerender,options){
   if(!result.changed){
     mostrarMensagem(action==="confirmar"?"Nenhum corte por rever seleccionado para confirmar."
       :"Nenhum corte seleccionado para esta acção.");return;}
-  save(); rerender();
+  save({touchGame:false}); rerender();
   mostrarMensagem(result.changed+" corte(s) "+
     (action==="confirmar"?"confirmado(s)":action==="rejeitar"?"rejeitado(s)":"devolvido(s) a por rever")+
     ". Sincroniza para o iPad ver os estados.");
@@ -2473,7 +2473,7 @@ function saveClipEditor(g,rerender){
   if(!result){mostrarMensagem("A correcção dos cortes só se faz no Mac em Pós-jogo.");return;}
   if(!result.ok){mostrarMensagem(result.error);return;}
   clipReviewEditingId=null;
-  save(); rerender();
+  save({touchGame:false}); rerender();
   mostrarMensagem("Corte corrigido e confirmado. Padrões de margem actualizados; sincroniza para o iPad ver o estado.");
 }
 function generateAutomaticClipsForGame(g){
@@ -2550,7 +2550,7 @@ function bindVideoSection(g,rerender){
     if(!result){mostrarMensagem("Os padrões de margem só se aplicam no Mac em Pós-jogo.");return;}
     if(!result.applied.length){
       mostrarMensagem("Sem padrões novos para aplicar: corrige início/fim de cortes primeiro, ou as margens já estão nos valores aprendidos.");return;}
-    save(); rerender();
+    save({touchGame:false}); rerender();
     mostrarMensagem("Padrões aplicados às margens ("+result.applied.join(", ")+
       "). Regenera os cortes automáticos para actualizar os propostos; os revistos não são pisados.");};
   const editSaveBtn=$("clipEditSaveBtn");
@@ -2563,7 +2563,7 @@ function bindVideoSection(g,rerender){
   if(generateBtn)generateBtn.onclick=()=>{
     const result=generateAutomaticClipsForGame(g);
     if(!result){mostrarMensagem("Os cortes automáticos só se geram no Mac em Pós-jogo.");return;}
-    save(); rerender();
+    save({touchGame:false}); rerender();
     mostrarMensagem(result.summary.total+" corte(s) automático(s) guardado(s): "+
       result.merge.added+" novo(s), "+result.merge.updated+" actualizado(s), "+
       result.merge.unchanged+" sem alteração, "+result.merge.preservedReviewed+
@@ -2593,11 +2593,11 @@ function bindVideoSection(g,rerender){
       videoOffsets:{1:off1,2:off2},
       margins:readVideoMarginsFromForm()
     });
-    save(); rerender();
+    save({touchGame:false}); rerender();
   };
   const rm=$("videoRemoveBtn");
   if(rm)rm.onclick=async()=>{ if(await confirmarNaApp("Remover o link YouTube deste jogo? O vídeo em si não é apagado e a calibração/margens ficam guardadas.")){
-    writePostgameVideo(g,{videoUrl:"",privacyConfirmedAt:null}); save(); rerender(); } };
+    writePostgameVideo(g,{videoUrl:"",privacyConfirmedAt:null}); save({touchGame:false}); rerender(); } };
 
   const calibrationAdd=$("calibrationAddBtn");
   if(calibrationAdd)calibrationAdd.onclick=()=>{
@@ -2613,13 +2613,13 @@ function bindVideoSection(g,rerender){
       label:videoEventLabel(g,event),createdAt:now,updatedAt:now};
     const prev=postgameMeta(g);
     writePostgameVideo(g,{calibrationPoints:[...prev.calibrationPoints,point]});
-    save(); rerender();
+    save({touchGame:false}); rerender();
   };
   document.querySelectorAll("[data-calibration-remove]").forEach(btn=>{
     btn.onclick=()=>{
       const prev=postgameMeta(g);
       writePostgameVideo(g,{calibrationPoints:prev.calibrationPoints.filter(p=>p.id!==btn.dataset.calibrationRemove)});
-      save(); rerender();
+      save({touchGame:false}); rerender();
     };
   });
   const calibrationApply=$("calibrationApplyBtn");
@@ -2632,7 +2632,7 @@ function bindVideoSection(g,rerender){
       if(summary.byPart[part].offset!=null)offsets[part]=Math.max(0,summary.byPart[part].offset);
     });
     writePostgameVideo(g,{videoOffsets:offsets});
-    save(); rerender();
+    save({touchGame:false}); rerender();
   };
 
   const localFile=$("videoLocalFile");
@@ -2646,14 +2646,14 @@ function bindVideoSection(g,rerender){
     const reference={name:f.name,size:f.size,lastModified:f.lastModified||null,
       durationSeconds:null,selectedAt:new Date().toISOString(),deviceRole:"postgame"};
     writePostgameVideo(g,{localMp4:reference});
-    save();
+    save({touchGame:false});
     const probe=document.createElement("video");
     probe.preload="metadata"; probe.src=objectUrl;
     probe.onloadedmetadata=()=>{
       const duration=Number.isFinite(probe.duration)?Math.round(probe.duration):null;
       if(duration!=null){
         writePostgameVideo(g,{localMp4:{...reference,durationSeconds:duration}});
-        save();
+        save({touchGame:false});
       }
       if(document.getElementById("videoLocalStatus"))rerender();
     };
@@ -2664,7 +2664,7 @@ function bindVideoSection(g,rerender){
     const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
     localVideoFiles.delete(g.id);
     writePostgameVideo(g,{localMp4:null});
-    save(); rerender(); };
+    save({touchGame:false}); rerender(); };
 }
 // Sessao do segundo registador: ficheiro com o mesmo jogo (mesmo id/codigo).
 function sessionCode(g){

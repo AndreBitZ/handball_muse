@@ -697,6 +697,141 @@ const setFragmented = (dev, on) => {
     check("etapa2 sem erros JS dois aparelhos",
       ipad.errors.length === 0 && mac.errors.length === 0);
   }
+  // S: prioridade 1 v8.59 pela interface real do Mac. Guardar video +
+  // gerar cortes nao mexe no updatedAt nem no fragmento do jogo;
+  // sincronizar grava so posjogo e a segunda sincronizacao e 0 fragmentos
+  // sem manifesto/central. Baseline de versao antiga continua valida.
+  {
+    const drive3 = new FakeDrive();
+    const ipad3 = makeDevice(drive3, seedStore(), {});
+    await ipad3.ctx.syncDriveDatabase(true);
+    const mac3 = makeDevice(drive3, emptyStore(), { lastSync: undefined,
+      deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-prioridade1" });
+    await mac3.ctx.inspectDriveBaseReadOnly();
+    await mac3.ctx.confirmInspectedBase();
+    await mac3.ctx.syncDriveDatabase(true);
+    const mg1s = mac3.ctx.store.games.find(g => g.id === "g1");
+    const updatedAtBefore = mg1s.updatedAt;
+    const gameFragBefore = drive3.contentOf("handball_muse_manifesto.json")
+      .fragments.find(e => e.key === "jogo:g1").checksum;
+    // Baseline gravada por versao antiga do rodape: nao invalida.
+    mac3.ctx.driveConfig.knownFragmentChecksums.appVersion = "v8.50.0";
+    mac3.ctx.abrirJogo("g1");
+    mac3.d.querySelector('[data-game-tab="video"]').click();
+    mac3.d.getElementById("videoUrlInput").value = "https://youtu.be/abc123?list=PL123456789";
+    mac3.d.getElementById("videoPrivacyConfirm").checked = true;
+    mac3.d.getElementById("videoOffset1Input").value = "0:12";
+    mac3.d.getElementById("videoOffset2Input").value = "35:00";
+    mac3.d.getElementById("videoSaveBtn").click();
+    mac3.d.getElementById("automaticClipsGenerateBtn").click();
+    check("prioridade1 UI Mac guardar video e gerar cortes nao mexe updatedAt",
+      mac3.ctx.store.games.find(g => g.id === "g1").updatedAt === updatedAtBefore &&
+      Object.keys(mac3.ctx.store.posjogo.games.g1.clips).length > 0 &&
+      mac3.ctx.store.pendingDriveSync === true);
+    mark = drive3.calls.length;
+    await mac3.ctx.syncDriveDatabase(true);
+    const upsS1 = drive3.uploadsSince(mark);
+    check("prioridade1 UI Mac sincroniza so fragmento posjogo, jogo intacto",
+      upsS1.filter(n => n.startsWith("fragmento_")).length === 1 &&
+      upsS1.some(n => n.startsWith("fragmento_posjogo_")) &&
+      drive3.contentOf("handball_muse_manifesto.json")
+        .fragments.find(e => e.key === "jogo:g1").checksum === gameFragBefore &&
+      mac3.ctx.store.games.find(g => g.id === "g1").updatedAt === updatedAtBefore);
+    mark = drive3.calls.length;
+    await mac3.ctx.syncDriveDatabase(true);
+    const upsS2 = drive3.uploadsSince(mark);
+    check("prioridade1 segunda sync Mac 0 fragmentos sem manifesto nem central",
+      upsS2.filter(n => n.startsWith("fragmento_")).length === 0 &&
+      !upsS2.includes("handball_muse_manifesto.json") &&
+      !upsS2.includes("handball_muse_base_dados.json") &&
+      mac3.d.body.textContent.includes("0 fragmento(s) gravado(s)"));
+    // updatedAt envenenado por versao antiga: so carimbo, sem edicao.
+    mac3.ctx.store.games.find(g => g.id === "g1").updatedAt = "2026-12-21T13:00:00.000Z";
+    mac3.ctx.store.pendingDriveSync = true;
+    mark = drive3.calls.length;
+    await mac3.ctx.syncDriveDatabase(true);
+    check("prioridade1 updatedAt envenenado sincroniza e adopta Drive",
+      drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
+      mac3.ctx.store.games.find(g => g.id === "g1").updatedAt === updatedAtBefore);
+    // Meta proibida: equipas editadas no Mac nao entram, aviso visivel.
+    mac3.ctx.store.equipas = [{ name: "Equipa Inventada Mac" }];
+    mac3.ctx.store.pendingDriveSync = true;
+    mark = drive3.calls.length;
+    await mac3.ctx.syncDriveDatabase(true);
+    check("prioridade1 meta equipas Mac nao devolvida e aviso mostrado",
+      drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
+      !JSON.stringify(mac3.ctx.store.equipas).includes("Inventada") &&
+      mac3.d.body.textContent.includes("equipas"));
+    // Tombstone de jogo no Mac bloqueia sem gravar.
+    mac3.ctx.store.deletedGames.g2 = "2026-12-21T14:00:00.000Z";
+    mac3.ctx.store.posjogo.deletedGames.g2 = "2026-12-21T14:00:00.000Z";
+    mac3.ctx.store.pendingDriveSync = true;
+    mark = drive3.calls.length;
+    let tombErr = "";
+    try { await mac3.ctx.syncDriveDatabase(true); } catch (e) { tombErr = String(e.message || e); }
+    check("prioridade1 tombstone jogo Mac bloqueia sem gravar fragmentos",
+      tombErr.includes("apagamentos marcados") &&
+      drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
+    delete mac3.ctx.store.deletedGames.g2;
+    delete mac3.ctx.store.posjogo.deletedGames.g2;
+    mac3.ctx.store.pendingDriveSync = false;
+    // Derivados: fila antiga e botao manual nao gravam no Mac.
+    mac3.ctx.driveConfig.pendingDerivedKeys = ["g1"];
+    mark = drive3.calls.length;
+    const derivedRan = await mac3.ctx.flushDerivedGames();
+    await mac3.ctx.uploadGameToDrive();
+    const upsDerived = drive3.uploadsSince(mark);
+    check("prioridade1 derivados e upload manual bloqueados no Mac",
+      derivedRan === 0 &&
+      !upsDerived.includes("eventos.csv") && !upsDerived.includes("jogo.json") &&
+      !upsDerived.includes("indice_jogos.json") &&
+      mac3.d.body.textContent.includes("só se devolvem metadados"));
+    check("prioridade1 UI Mac sem erros JS", mac3.errors.length === 0 && ipad3.errors.length === 0);
+  }
+  // S2: migracao central-only. Base so central (sem manifesto): Mac nao
+  // migra fragmentos, grava so central com ambito; segunda sync 0.
+  {
+    const drive4 = new FakeDrive();
+    const ipad4 = makeDevice(drive4, seedStore(), { fragmented: false, fragmentedExplicit: true });
+    await ipad4.ctx.syncDriveDatabase(true);
+    check("prioridade1 base central-only sem manifesto",
+      !!drive4.contentOf("handball_muse_base_dados.json") &&
+      !drive4.contentOf("handball_muse_manifesto.json"));
+    const mac4 = makeDevice(drive4, emptyStore(), { lastSync: undefined,
+      deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-central" });
+    await mac4.ctx.inspectDriveBaseReadOnly();
+    await mac4.ctx.confirmInspectedBase();
+    await mac4.ctx.syncDriveDatabase(true);
+    const centralGamesBefore = JSON.stringify(
+      drive4.contentOf("handball_muse_base_dados.json").games);
+    mac4.ctx.abrirJogo("g1");
+    mac4.d.querySelector('[data-game-tab="video"]').click();
+    mac4.d.getElementById("videoUrlInput").value = "https://youtu.be/abc123";
+    mac4.d.getElementById("videoPrivacyConfirm").checked = true;
+    mac4.d.getElementById("videoOffset1Input").value = "0:12";
+    mac4.d.getElementById("videoOffset2Input").value = "35:00";
+    mac4.d.getElementById("videoSaveBtn").click();
+    mac4.d.getElementById("automaticClipsGenerateBtn").click();
+    mark = drive4.calls.length;
+    await mac4.ctx.syncDriveDatabase(true);
+    const upsMig = drive4.uploadsSince(mark);
+    const centralAfter = drive4.contentOf("handball_muse_base_dados.json");
+    check("prioridade1 Mac central-only nao migra fragmentos, central leva posjogo",
+      upsMig.filter(n => n.startsWith("fragmento_")).length === 0 &&
+      !upsMig.includes("handball_muse_manifesto.json") &&
+      upsMig.includes("handball_muse_base_dados.json") &&
+      Object.keys(centralAfter.posjogo.games.g1.clips).length > 0 &&
+      JSON.stringify(centralAfter.games) === centralGamesBefore &&
+      mac4.d.body.textContent.includes("Migração fragmentada não é feita no Mac"));
+    mark = drive4.calls.length;
+    await mac4.ctx.syncDriveDatabase(true);
+    const upsMig2 = drive4.uploadsSince(mark);
+    check("prioridade1 Mac central-only segunda sync 0 fragmentos sem central",
+      upsMig2.filter(n => n.startsWith("fragmento_")).length === 0 &&
+      !upsMig2.includes("handball_muse_base_dados.json") &&
+      !upsMig2.includes("handball_muse_manifesto.json"));
+    check("prioridade1 central-only sem erros JS", mac4.errors.length === 0 && ipad4.errors.length === 0);
+  }
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
     devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&
     devLegado.errors.length === 0 && devExplicito.errors.length === 0);

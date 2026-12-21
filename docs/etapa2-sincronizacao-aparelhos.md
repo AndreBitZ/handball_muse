@@ -1,4 +1,4 @@
-# Etapa 2 pós-jogo — sincronização limpa iPad/Mac (v8.48.0)
+# Etapa 2 pós-jogo — sincronização limpa iPad/Mac (v8.48.0, correcção v8.59.0)
 
 Sem cortes ainda. Esta etapa separa quem escreve o quê entre os dois
 aparelhos, para a etapa seguinte (cortes automáticos) não misturar eventos
@@ -92,3 +92,40 @@ sem gravar fragmentos.
   pequena mas não zero (guarda de revisão antes de gravar mantém-se).
 - Cortes automáticos, exportação e timestamps no iPad são etapas
   seguintes; aqui só o contrato e a sincronização limpa.
+
+
+## Correcção v8.59.0 — prioridade 1 da auditoria (self-block)
+
+- Guardar vídeo, cortes, revisão, exportação, análise, selecções e
+  preferências usa `save({touchGame:false})`: o `updatedAt` do jogo só
+  muda quando o registo do jogo muda. Antes, guardar pós-jogo no Mac
+  mexia no fragmento do jogo e a protecção de âmbito bloqueava a
+  própria sincronização dos metadados.
+- Jogo local igual ao da Drive excepto `updatedAt`/espelho de
+  vídeo/derivados não conta como edição proibida: bases já envenenadas
+  por versões antigas sincronizam e o Mac adopta o `updatedAt` da Drive.
+- Âmbito em todos os caminhos: sem manifesto alinhado com a base lida
+  (sem manifesto, central mais nova ou fragmento proibido sem entrada
+  anterior) o Mac não faz migração fragmentada nem reparação de
+  fragmentos proibidos; grava só o espelho central com âmbito forçado
+  (jogos/atletas/treinos/FAP/equipas/tombstones/minhaEquipa da Drive +
+  pós-jogo/preferências locais) e a reparação proibida fica pendente
+  para o iPad. O fragmento `meta` é reconstruído com campos proibidos
+  da Drive + preferências locais.
+- Derivados (`jogo.json`/`eventos.csv`/índice), fila antiga de
+  derivados e botão manual de guardar jogo não correm no Mac.
+- Baseline de checksums sobrevive a upgrade da app (invalida por
+  formato de fragmentos/revisão, não pelo rodapé); sem baseline válida
+  e com alterações pendentes, a heurística cobre jogos, treinos,
+  atletas e FAP mais recentes que a Drive.
+- Apagar jogo grava o mesmo tombstone em `deletedGames` e
+  `posjogo.deletedGames`; tombstone novo de jogo no Mac bloqueia,
+  apagar cortes/selecções continua a ser pós-jogo legítimo.
+- Sem nada pós-jogo/preferências para devolver, sincronizar no Mac é
+  só adoptar o remoto: 0 fragmentos, manifesto e central não
+  reescritos, revisão fica — também sem manifesto alinhado.
+- Prova: teste-fragmentos cenário S pela interface real (guardar vídeo
+  + gerar cortes no Mac, sincronizar, segunda sincronização a
+  0 fragmentos sem manifesto/central), migração central-only,
+  baseline de versão antiga, `updatedAt` envenenado, tombstone/meta e
+  derivados bloqueados no Mac.

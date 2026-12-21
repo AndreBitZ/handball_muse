@@ -1,11 +1,11 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.58.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.58.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.58.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.58.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.58.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.58.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.59.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.59.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.59.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.59.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.59.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.59.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -242,8 +242,12 @@ function assertSyncSafety(remote,manual){
 async function assertRoleWriteScope(remote,previousManifest,reusedFapEntry){
   if(deviceRole()!=="postgame"||!remote) return null;
   const known=ctx.driveConfig.knownFragmentChecksums||null;
+  // Baseline sobrevive a upgrade da app: o que a invalida e mudar o
+  // formato dos fragmentos ou a revisao conhecida, nao a versao do
+  // rodapé. Baselines antigas (so appVersion) continuam validas.
   const baseline=(known&&ctx.driveConfig.lastSync&&
-    known.appVersion===ctx.APP_VERSION&&
+    (known.fragmentVersion===undefined||
+      Number(known.fragmentVersion)===HandballFragments.FRAGMENT_VERSION)&&
     Number(known.revision)===Number(ctx.driveConfig.lastRevision)&&known.checksums)
     ? known.checksums : null;
   let localFragments=null;
@@ -256,13 +260,8 @@ async function assertRoleWriteScope(remote,previousManifest,reusedFapEntry){
   }catch(e){ localFragments=null; }
   const assessment=HandballPostgameSync.assessRoleWrite({
     role:"postgame",baseline:localFragments?baseline:null,localFragments,
-    localStore:ctx.store,remoteStore:remote});
-  if(!baseline&&ctx.driveConfig.lastSync&&ctx.store.pendingDriveSync){
-    const edits=HandballPostgameSync.localEditsBeyondRemote(ctx.store,remote);
-    if(edits.length)
-      assessment.blockers.push("Âmbito de escrita do Mac: edições de jogos/treinos neste aparelho que a Drive não tem ("+
-        edits.join(", ")+"). No Pós-jogo só se devolvem metadados de vídeo/cortes; escreve jogos e eventos no iPad (Ao vivo). Nada foi gravado.");
-  }
+    localStore:ctx.store,remoteStore:remote,
+    pendingLocal:!!ctx.store.pendingDriveSync});
   if(assessment.blockers.length) throw new Error(assessment.blockers.join("\n\n"));
   return assessment;
 }
@@ -277,11 +276,19 @@ function enforcePostgameScope(remote){
   ctx.store.games=[...clone(remote.games||[]),...shells];
   ctx.store.atletas=clone(remote.atletas||{});
   ctx.store.treinos=clone(remote.treinos||[]);
-  ctx.store.equipas=clone(remote.equipas||ctx.store.equipas||[]);
+  ctx.store.equipas=clone(remote.equipas||[]);
   ctx.store.deletedGames=clone(remote.deletedGames||{});
   ctx.store.deletedTreinos=clone(remote.deletedTreinos||{});
   ctx.store.deletedAtletas=clone(remote.deletedAtletas||{});
-  if(remote.minhaEquipa)ctx.store.minhaEquipa=remote.minhaEquipa;
+  ctx.store.minhaEquipa=remote.minhaEquipa||"";
+  ctx.store.posicoesZerozero=clone(remote.posicoesZerozero||null);
+  // FAP e do iPad/recolha: copia local mais rica nao volta pelo Mac.
+  // So se mantem o FAP local completo quando a Drive so tem a referencia
+  // lazy desse mesmo bloco (checksum igual), para o espelho nao sair
+  // incompleto.
+  if(remote.fap&&remote.fap.escaloes)ctx.store.fap=clone(remote.fap);
+  else if(!(remote.fap&&remote.fap.ref&&ctx.store.fap&&ctx.store.fap.escaloes))
+    ctx.store.fap=clone(remote.fap||null);
   ctx.store.posjogo=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,ctx.store.games);
   ctx.store.games.forEach(g=>{
     const meta=ctx.store.posjogo.games[g.id];
@@ -658,6 +665,9 @@ function derivedKeyOf(g){
   return "v2:"+text.length+":"+hash(0)+":"+hash(0x9e3779b9);
 }
 function queueDerivedGames(revision){
+  // Derivados sao escrita de jogos: so no Ao vivo. No Mac a fila antiga
+  // fica registada mas nunca corre nem e apagada em silencio.
+  if(deviceRole()!=="live")return 0;
   // Medida 5: derivados fora do caminho critico. Fila persistida por jogo;
   // fechar a app nao perde o trabalho, a proxima abertura/sync retoma.
   const alive=new Set(syncGames().map(g=>g.id));
@@ -672,7 +682,7 @@ function queueDerivedGames(revision){
 }
 function derivedCanRun(){
   return !!(!ctx._readOnlyInspection&&ctx.driveConfig&&ctx.driveConfig.folderChosen&&ctx.driveConfig.folderId&&
-    deviceRole()&&firstConnectionConfirmed()&&
+    deviceRole()==="live"&&firstConnectionConfirmed()&&
     ctx.driveToken&&Date.now()<ctx.driveTokenExpiry-60000);
 }
 function scheduleDerivedGames(){
@@ -695,7 +705,9 @@ async function flushDerivedGames(){
   if(!keys.length) return 0;
   if(!derivedCanRun()){
     if(document.getElementById("driveStatus"))
-      driveStatus("Derivados pendentes ("+keys.length+"): retomam quando a conta Google estiver ligada nesta sessão.");
+      driveStatus(deviceRole()==="postgame"
+        ? "Derivados pendentes ("+keys.length+"): no Mac (Pós-jogo) não se gravam derivados de jogos; retomam no iPad (Ao vivo)."
+        : "Derivados pendentes ("+keys.length+"): retomam quando a conta Google estiver ligada nesta sessão.");
     return 0;
   }
   ctx._derivedPromise=(async()=>{
@@ -992,6 +1004,13 @@ async function planFragmentedDrive(revision,previousManifest,repairKeys,reuseEnt
 }
 async function writeFragmentedDrive(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan){
   let built,diff,toWrite,repair;
+  // Defesa em profundidade: mesmo com plano errado, o Mac nunca grava
+  // fragmento fora de posjogo/meta.
+  if(deviceRole()==="postgame"&&plan&&plan.toWrite&&
+     plan.toWrite.some(f=>!HandballPostgameSync.POSTGAME_WRITABLE_KINDS.includes(f.kind)))
+    throw new Error("Âmbito de escrita do Mac: plano fragmentado com fragmentos proibidos ("+
+      plan.toWrite.filter(f=>!HandballPostgameSync.POSTGAME_WRITABLE_KINDS.includes(f.kind))
+        .map(f=>f.key).join(", ")+"). Nada foi gravado.");
   try{
     const planned=plan||await planFragmentedDrive(revision,previousManifest,repairKeys);
     built=planned.built; diff=planned.diff; toWrite=planned.toWrite; repair=planned.repair;
@@ -1047,6 +1066,92 @@ async function writeFragmentedDrive(revision,previousManifest,manifestFile,datab
     e.pendingFragments=HandballFragments.pendingEntries(pending,revision,e);
     throw e;
   }
+}
+// Etapa 2 (correccao prioridade 1): restringir o plano do Mac em TODOS
+// os casos. So escreve posjogo/meta; os outros fragmentos reutilizam as
+// entradas do manifesto. Sem manifesto alinhado com a base lida (sem
+// manifesto, central mais nova ou fragmento proibido sem entrada
+// anterior) nao ha migracao fragmentada pelo Mac: devolve null e a
+// sincronizacao grava so o espelho central com ambito forcado, ate o
+// iPad migrar/reparar os fragmentos.
+async function restrictPostgamePlan(plan,previousManifest,remote,repairKeys){
+  if(!plan||!previousManifest||!remote||
+     Number(previousManifest.revision)!==Number(remote.revision))return null;
+  const writable=HandballPostgameSync.POSTGAME_WRITABLE_KINDS;
+  const prevByKey=new Map(previousManifest.fragments.map(e=>[e.key,e]));
+  const clone=v=>JSON.parse(JSON.stringify(v??null));
+  const fragments=[];
+  for(const f of plan.built.fragments){
+    if(writable.includes(f.kind)){fragments.push(f);continue;}
+    const prev=prevByKey.get(f.key);
+    if(!prev)return null; // migracao de fragmento proibido: nao e do Mac
+    fragments.push({key:f.key,kind:f.kind,path:[...prev.path],
+      fileName:prev.path[prev.path.length-1],revision:prev.revision,
+      checksum:prev.checksum,bytes:prev.bytes||0,data:f.data,content:null,reused:true});
+  }
+  prevByKey.forEach((prev,key)=>{
+    if(!fragments.some(f=>f.key===key)&&!writable.includes(prev.kind))
+      fragments.push({key,kind:prev.kind,path:[...prev.path],
+        fileName:prev.path[prev.path.length-1],revision:prev.revision,
+        checksum:prev.checksum,bytes:prev.bytes||0,data:{},content:null,reused:true});
+  });
+  // Meta reconstruido: campos proibidos da Drive + preferencias locais.
+  // Editar equipas/tombstones/minhaEquipa no Mac nunca entra no fragmento.
+  const metaIndex=fragments.findIndex(f=>f.kind==="meta");
+  if(metaIndex>=0){
+    const localMeta=fragments[metaIndex].data||{};
+    const data={current:null,
+      minhaEquipa:remote.minhaEquipa||"",
+      equipas:clone(remote.equipas||[]),
+      deletedGames:clone(remote.deletedGames||{}),
+      deletedTreinos:clone(remote.deletedTreinos||{}),
+      deletedAtletas:clone(remote.deletedAtletas||{}),
+      posicoesZerozero:clone(remote.posicoesZerozero||null),
+      prefs:clone(localMeta.prefs||{})};
+    const checksum=await HandballFragments.fragmentChecksum("meta","meta",data);
+    const prev=prevByKey.get("meta");
+    if(prev&&prev.checksum===checksum){
+      fragments[metaIndex]={key:"meta",kind:"meta",path:[...prev.path],
+        fileName:prev.path[prev.path.length-1],revision:prev.revision,
+        checksum,bytes:prev.bytes||0,data,content:null,reused:true};
+    }else{
+      const fileName="fragmento_meta_"+checksum+".json";
+      const content=JSON.stringify({schema:HandballFragments.FRAGMENT_SCHEMA,
+        version:HandballFragments.FRAGMENT_VERSION,kind:"meta",key:"meta",
+        revision:plan.built.revision,checksum,data});
+      fragments[metaIndex]={key:"meta",kind:"meta",
+        path:["00 - Base de Dados","fragmentos",fileName],fileName,
+        revision:plan.built.revision,checksum,
+        bytes:new TextEncoder().encode(content).length,data,content};
+    }
+  }
+  plan.built.fragments=fragments;
+  plan.diff=HandballFragments.diffFragments(fragments,previousManifest);
+  plan.toWrite=plan.diff.changed.filter(f=>writable.includes(f.kind));
+  plan.diff.unchanged.forEach(f=>{
+    if((repairKeys||[]).includes(f.key)&&writable.includes(f.kind)&&!f.reused)
+      plan.toWrite.push(f);
+  });
+  return plan;
+}
+// Pos-jogo/preferencias locais iguais aos da Drive? Entao sincronizar no
+// Mac e so adoptar o remoto: zero fragmentos, zero manifesto, zero
+// central, revisao fica. Comparado ANTES da fusao.
+function postgameUnchangedVsRemote(remote){
+  if(!remote)return false;
+  const canon=v=>HandballFragments.canonicalJson(v??null);
+  const localPos=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,ctx.store.games);
+  const remotePos=HandballPostgameSync.seedPostgameFromGames(remote.posjogo,remote.games);
+  if(canon(localPos)!==canon(remotePos))return false;
+  const prefsOf=src=>({fastModeDefault:!!src.fastModeDefault,
+    focusModeEnabled:!!src.focusModeEnabled,goalZoneEnabled:!!src.goalZoneEnabled,
+    playEnabled:!!src.playEnabled,plays:src.plays||[],
+    voiceEnabled:src.voiceEnabled===true,
+    photosSenior:src.photosSenior!==false,photosYouth:!!src.photosYouth,
+    dashboardTiles:Array.isArray(src.dashboardTiles)?src.dashboardTiles:
+      ["base","atletas","ultimo-jogo","sincronizacao"],
+    prefsUpdatedAt:src.prefsUpdatedAt||null});
+  return canon(prefsOf(ctx.store))===canon(prefsOf(remote));
 }
 // Guarda de concorrencia: reler revisoes (metadados) antes de gravar.
 // Drive nao tem compare-and-swap, por isso a janela final e pequena mas
@@ -1308,7 +1413,10 @@ async function syncDriveDatabase(manual,opts){
     // ligacao ligada a inspeccao, base vazia/paralela, revisao a regredir,
     // base mais pequena, apagamentos que encolhem e conflito visivel.
     const safety=assertSyncSafety(remote,manual);
-    await assertRoleWriteScope(remote,previousManifest,reusedFapEntry);
+    const roleAssessment=await assertRoleWriteScope(remote,previousManifest,reusedFapEntry);
+    if(roleAssessment)(roleAssessment.warnings||[]).forEach(w=>{fragmentNote+=" ⚠ "+w;});
+    const postgameUnchanged=deviceRole()==="postgame"&&remote
+      ? postgameUnchangedVsRemote(remote) : false;
     safety.warnings.forEach(w=>{ fragmentNote+=" ⚠ "+w; });
     if(safety.conflict&&!safety.conflict.localPending)
       fragmentNote+=" Conflito visível resolvido por adopção: "+HandballDeviceSafety.writerText(safety.conflict.writer)+".";
@@ -1397,31 +1505,15 @@ async function syncDriveDatabase(manual,opts){
         saveDriveConfig();
       }
     }
-    // Etapa 2: no Mac, o plano fragmentado so escreve posjogo/meta. Os
-    // outros fragmentos reutilizam as entradas do manifesto da Drive
-    // (migracao de formato incluida): o Mac nunca grava jogo/evento.
-    if(plan&&deviceRole()==="postgame"&&previousManifest&&remote&&
-       Number(previousManifest.revision)===Number(remote.revision)){
-      const prevByKey=new Map(previousManifest.fragments.map(e=>[e.key,e]));
-      const writable=HandballPostgameSync.POSTGAME_WRITABLE_KINDS;
-      plan.built.fragments=plan.built.fragments.map(f=>{
-        if(writable.includes(f.kind))return f;
-        const prev=prevByKey.get(f.key);
-        return prev?{key:f.key,kind:f.kind,path:[...prev.path],
-          fileName:prev.path[prev.path.length-1],revision:prev.revision,
-          checksum:prev.checksum,bytes:prev.bytes||0,data:f.data,content:null,reused:true}:f;
-      });
-      prevByKey.forEach((prev,key)=>{
-        if(!plan.built.fragments.some(f=>f.key===key)&&!writable.includes(prev.kind))
-          plan.built.fragments.push({key,kind:prev.kind,path:[...prev.path],
-            fileName:prev.path[prev.path.length-1],revision:prev.revision,
-            checksum:prev.checksum,bytes:prev.bytes||0,data:{},content:null,reused:true});
-      });
-      plan.diff=HandballFragments.diffFragments(plan.built.fragments,previousManifest);
-      plan.toWrite=plan.diff.changed.filter(f=>writable.includes(f.kind));
-      plan.diff.unchanged.forEach(f=>{
-        if(repairKeys.includes(f.key)&&writable.includes(f.kind)&&!f.reused)plan.toWrite.push(f);
-      });
+    // Etapa 2: no Mac, o plano fragmentado so escreve posjogo/meta em
+    // todos os casos. Sem manifesto alinhado nao ha migracao pelo Mac:
+    // plan=null e so o espelho central com ambito forcado grava pos-jogo.
+    let postgameMigrationBlocked=false;
+    if(plan&&deviceRole()==="postgame"){
+      const restricted=await restrictPostgamePlan(plan,previousManifest,remote,repairKeys);
+      if(restricted)plan=restricted;
+      else{ plan=null; postgameMigrationBlocked=true;
+        fragmentNote+=" ⚠ Migração fragmentada não é feita no Mac: sem manifesto alinhado com a base lida, só o espelho central com âmbito pós-jogo é gravado; fragmentos migram/reparam no iPad (Ao vivo)."; }
     }
     const mirrorDue=HandballFragments.centralMirrorDue(ctx.driveConfig,today,opts.forceCentralMirror);
     // Medida 1: sem delta, sem reparacao e sem espelho devido, nao reescrever
@@ -1435,16 +1527,26 @@ async function syncDriveDatabase(manual,opts){
       (remote&&Number(remote.revision)===expectedRevision&&
         Number.isFinite(metaRev(existing))&&metaRev(existing)<expectedRevision&&
         previousManifest&&Number(previousManifest.revision)===expectedRevision);
-    const noDelta=!!(fragmented&&previousManifest&&plan&&!plan.toWrite.length&&
-      !plan.diff.removed.length&&!repairKeys.length&&!checksumRecovery&&!staleRemoteMetadata);
+    const repairWritableKeys=deviceRole()==="postgame"
+      ? repairKeys.filter(k=>k==="posjogo"||k==="meta") : repairKeys;
+    const noDelta=!!(!checksumRecovery&&!staleRemoteMetadata&&
+      !repairWritableKeys.length&&
+      ((fragmented&&previousManifest&&plan&&!plan.toWrite.length&&
+        !plan.diff.removed.length)||
+       // Mac sem nada pos-jogo/preferencias para devolver: adoptar o
+       // remoto sem reescrever fragmentos, manifesto nem central,
+       // mesmo sem manifesto alinhado ou com fragmentada desligada.
+       (deviceRole()==="postgame"&&remote&&postgameUnchanged&&
+        (!plan||!plan.toWrite.length))));
     let saved=manifestFile||existing||null;
     if(noDelta&&!opts.forceCentralMirror){
       await assertRemoteUnchanged(databaseFolderId,expectedRevision,
         (previousManifest&&previousManifest.revision)||expectedRevision);
       revision=expectedRevision;
-      fragmentNote+=" Fragmentada: 0 fragmento(s) gravado(s), "+plan.built.fragments.length+
+      fragmentNote+=" Fragmentada: 0 fragmento(s) gravado(s), "+
+        (plan?plan.built.fragments.length:0)+
         " reutilizado(s), sem alterações — manifesto não reescrito (revisão "+revision+").";
-      if(mirrorDue){
+      if(mirrorDue&&!(deviceRole()==="postgame"&&postgameUnchanged)){
         if(await ensureLocalFapComplete(reusedFapEntry,reusedFapSeparate,existingFapFile)){
           const payload=await driveDatabasePayload(revision);
           const parsed=JSON.parse(payload);
@@ -1497,7 +1599,11 @@ async function syncDriveDatabase(manual,opts){
         try{
           const fw=await writeFragmentedDrive(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan);
           fragmentedOk=true;
-          ctx.driveConfig.pendingFragments=[]; ctx.driveConfig.fragmentRepairKeys=[];
+          ctx.driveConfig.pendingFragments=[];
+          // Reparacao de fragmento proibido nao e apagada pelo Mac:
+          // fica pendente para o iPad reparar.
+          ctx.driveConfig.fragmentRepairKeys=deviceRole()==="postgame"
+            ? repairKeys.filter(k=>k!=="posjogo"&&k!=="meta") : [];
           ctx.driveConfig.lastFragmentRevision=revision;
           saveDriveConfig();
           fragmentNote+=" Fragmentada: "+fw.changed+" fragmento(s) gravado(s) e relido(s) com checksum, "+
@@ -1550,8 +1656,11 @@ async function syncDriveDatabase(manual,opts){
       recordKnownBase(finalSummary,finalWriter);
       if(plan&&plan.built){
         ctx.driveConfig.knownFragmentChecksums={revision,appVersion:ctx.APP_VERSION,
+          fragmentVersion:HandballFragments.FRAGMENT_VERSION,
           checksums:Object.fromEntries(plan.built.fragments.map(f=>[f.key,f.checksum]))};
-      }else if(!fragmented){
+      }else{
+        // Sem plano fragmentado valido (desligada, migracao bloqueada no
+        // Mac ou delta indisponivel) nao fica baseline velha a fingir.
         ctx.driveConfig.knownFragmentChecksums=null;
       }
       ctx.driveConfig.lastConflict=null;
@@ -1624,6 +1733,12 @@ async function uploadGameToDrive(){
     return;
   }
   const synced=await syncDriveDatabase(false);
+  if(deviceRole()==="postgame"){
+    // Botao manual nao contorna o ambito: no Mac sincroniza metadados
+    // pos-jogo e nao grava jogo.json/eventos.csv/indice.
+    mostrarMensagem("Base sincronizada. No Mac (Pós-jogo) só se devolvem metadados de vídeo/cortes; jogo.json, eventos.csv e índice gravam-se no iPad (Ao vivo).");
+    return;
+  }
   if(!synced && shellSyncBlock().length){
     mostrarMensagem("Não guardado na Drive: apaga primeiro os jogos vazios por terminar em Jogos (Apagar jogo vazio).");
     return;

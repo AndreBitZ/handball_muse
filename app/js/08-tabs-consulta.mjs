@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.58.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.58.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.58.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.58.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.58.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.59.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.59.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.59.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.59.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.59.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -297,7 +297,7 @@ function renderSettingsTab(){
     if(!ctx.store.focusModeEnabled)(ctx.store.games||[]).forEach(g=>{
       if(g&&!g.finished&&g.focusPlayer){g.focusPlayer=null;g.updatedAt=new Date().toISOString();}
     });
-    ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();
+    ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();
   };
   const fmd=$("fastModeDefault");
   if(fmd)fmd.onchange=()=>{
@@ -305,19 +305,19 @@ function renderSettingsTab(){
     (ctx.store.games||[]).forEach(g=>{
       if(g&&!g.finished){g.fastMode=!!fmd.checked;g.updatedAt=new Date().toISOString();}
     });
-    ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();
+    ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();
   };
   const gze=$("goalZoneEnabled");
-  if(gze)gze.onchange=()=>{ctx.store.goalZoneEnabled=!!gze.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
+  if(gze)gze.onchange=()=>{ctx.store.goalZoneEnabled=!!gze.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();};
   const ple=$("playEnabled");
-  if(ple)ple.onchange=()=>{ctx.store.playEnabled=!!ple.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();};
+  if(ple)ple.onchange=()=>{ctx.store.playEnabled=!!ple.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();};
   const ven=$("voiceEnabled");
-  if(ven)ven.onchange=()=>{ctx.store.voiceEnabled=!!ven.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save();if(typeof ctx.renderVoicePanel==="function")renderVoicePanel();};
+  if(ven)ven.onchange=()=>{ctx.store.voiceEnabled=!!ven.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});if(typeof ctx.renderVoicePanel==="function")renderVoicePanel();};
   const phS=$("photosSenior"),phY=$("photosYouth");
-  if(phS)phS.onchange=()=>{ctx.store.photosSenior=!!phS.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();if(!phS.checked)clearPhotoCacheAll();save();render();};
-  if(phY)phY.onchange=()=>{ctx.store.photosYouth=!!phY.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();if(!phY.checked)clearPhotoCacheAll();save();render();};
+  if(phS)phS.onchange=()=>{ctx.store.photosSenior=!!phS.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();if(!phS.checked)clearPhotoCacheAll();save({touchGame:false});render();};
+  if(phY)phY.onchange=()=>{ctx.store.photosYouth=!!phY.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();if(!phY.checked)clearPhotoCacheAll();save({touchGame:false});render();};
   const psb=$("playsSaveBtn");
-  if(psb)psb.onclick=()=>{ctx.store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);ctx.store.prefsUpdatedAt=new Date().toISOString();save();render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
+  if(psb)psb.onclick=()=>{ctx.store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
   renderDrive();
   restoreFormState($("panel-definicoes"),preserved);
 }
