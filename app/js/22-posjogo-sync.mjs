@@ -1,4 +1,4 @@
-// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-8 pos-jogo.
+// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-10 pos-jogo.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
 // offsets/calibracao/margens, referencia MP4 local, cortes automaticos,
 // revisao manual, padroes de margem, registos de exportacao, seleccoes de consulta
@@ -687,6 +687,179 @@ function mergeNvidiaPoc(local, remote) {
   };
 }
 
+
+// Etapa 10: POC de tracking anonimo parcial no Mac. Sincronizam-se apenas
+// definicoes, execucoes curtas, trilhos anonimos em coordenadas da IMAGEM,
+// metricas, zonas nao observadas e identidade atribuida MANUALMENTE depois.
+// Frames, MP4, caminho local, blob e coordenadas completas do campo nunca
+// entram aqui: a camara segue a bola com pan/zoom e nao ha calibracao que
+// permita prometer posicoes completas.
+export const TRACKING_COURT_ZONES = Object.freeze([
+  { key: "Z1", label: "Z1 ponta esquerda" },
+  { key: "Z2", label: "Z2 penetração/6m esquerda" },
+  { key: "Z3", label: "Z3 penetração/6m centro" },
+  { key: "Z4", label: "Z4 penetração/6m direita" },
+  { key: "Z5", label: "Z5 ponta direita" },
+  { key: "Z6", label: "Z6 9m esquerda" },
+  { key: "Z7", label: "Z7 9m centro" },
+  { key: "Z8", label: "Z8 9m direita" }
+]);
+const TRACKING_ZONE_KEYS = new Set(TRACKING_COURT_ZONES.map(z => z.key));
+const cleanTrackingZones = raw => [...new Set((Array.isArray(raw) ? raw : [])
+  .map(String).filter(key => TRACKING_ZONE_KEYS.has(key)))];
+const cleanImageSectors = raw => [...new Set((Array.isArray(raw) ? raw : [])
+  .map(v => cleanText(v, 8)).filter(v => /^[A-D][1-3]$/.test(v)))].sort();
+export function normalizeTrackingPocSettings(raw) {
+  const src = isObj(raw) ? raw : {};
+  const start = numOrNull(src.startSeconds);
+  const duration = numOrNull(src.durationSeconds);
+  const interval = numOrNull(src.sampleIntervalSeconds);
+  return {
+    startSeconds: start === null ? 0 : Math.max(0, Math.round(start)),
+    // POC curto e explicito: nunca um jogo inteiro disfarcado de teste.
+    durationSeconds: duration === null ? 30
+      : Math.max(5, Math.min(60, Math.round(duration))),
+    sampleIntervalSeconds: [0.25, 0.5, 1].includes(interval) ? interval : 0.5,
+    sensitivity: ["baixa", "media", "alta"].includes(src.sensitivity)
+      ? src.sensitivity : "media",
+    visibleCourtZones: cleanTrackingZones(src.visibleCourtZones),
+    updatedAt: iso(src.updatedAt)
+  };
+}
+function normalizeTrackingIdentity(raw) {
+  if (!isObj(raw) || raw.source !== "manual") return null;
+  const team = cleanTeam(raw.team);
+  const numero = numOrNull(raw.numero);
+  const nome = cleanText(raw.nome, 80);
+  const cipa = raw.cipa ? cleanText(raw.cipa, 40) : null;
+  if (!team && numero === null && !nome && !cipa) return null;
+  return {
+    team, numero: numero === null ? null : Math.round(numero), nome, cipa,
+    source: "manual", updatedAt: iso(raw.updatedAt)
+  };
+}
+function normalizeTrackingTrack(raw) {
+  if (!isObj(raw) || !raw.id) return null;
+  const points = (Array.isArray(raw.points) ? raw.points : [])
+    .filter(isObj).slice(0, 241).map(point => {
+      const t = numOrNull(point.t), x = cleanRatio(point.x), y = cleanRatio(point.y);
+      if (t === null || t < 0 || x === null || y === null) return null;
+      return {
+        t: Math.round(t * 100) / 100, x, y,
+        sector: /^[A-D][1-3]$/.test(String(point.sector || ""))
+          ? String(point.sector) : "",
+        strength: cleanRatio(point.strength)
+      };
+    }).filter(Boolean);
+  const start = cleanSigned(raw.startSecond, 86400);
+  const end = cleanSigned(raw.endSecond, 86400);
+  return {
+    id: cleanText(raw.id, 80),
+    label: cleanText(raw.label, 40),
+    startSecond: start === null ? (points[0] ? points[0].t : null) : Math.abs(start),
+    endSecond: end === null ? (points.length ? points[points.length - 1].t : null) : Math.abs(end),
+    points,
+    pointCount: cleanSecond(raw.pointCount) || points.length,
+    expectedPoints: cleanSecond(raw.expectedPoints) || points.length,
+    continuity: cleanRatio(raw.continuity),
+    gaps: cleanSecond(raw.gaps) || 0,
+    suspectedSwaps: cleanSecond(raw.suspectedSwaps) || 0,
+    meanStrength: cleanRatio(raw.meanStrength),
+    sectors: cleanImageSectors(raw.sectors),
+    manualIdentity: normalizeTrackingIdentity(raw.manualIdentity),
+    updatedAt: iso(raw.updatedAt)
+  };
+}
+function normalizeTrackingMetrics(raw) {
+  if (!isObj(raw)) return null;
+  const count = field => cleanSecond(raw[field]) || 0;
+  const decimal = field => {
+    const value = cleanSigned(raw[field], 100000);
+    return value === null ? null : Math.abs(value);
+  };
+  return {
+    frames: count("frames"), framesWithDetections: count("framesWithDetections"),
+    detections: count("detections"), tracks: count("tracks"),
+    detectionCoverage: cleanRatio(raw.detectionCoverage),
+    meanDetectionsPerFrame: decimal("meanDetectionsPerFrame"),
+    meanTrackSeconds: decimal("meanTrackSeconds"),
+    meanContinuity: cleanRatio(raw.meanContinuity),
+    fragmentedTracks: count("fragmentedTracks"),
+    fragmentationPerMinute: decimal("fragmentationPerMinute"),
+    suspectedIdentitySwaps: count("suspectedIdentitySwaps"),
+    suspectedSwapsPer10Minutes: decimal("suspectedSwapsPer10Minutes"),
+    cameraMotionMean: cleanRatio(raw.cameraMotionMean),
+    observedCourtZoneCoverage: cleanRatio(raw.observedCourtZoneCoverage),
+    imageSectorMotionCoverage: cleanRatio(raw.imageSectorMotionCoverage),
+    manuallyIdentifiedTracks: count("manuallyIdentifiedTracks")
+  };
+}
+export function normalizeTrackingPocRun(raw) {
+  if (!isObj(raw) || !raw.id) return null;
+  const settings = normalizeTrackingPocSettings(raw);
+  const visibleCourtZones = cleanTrackingZones(raw.visibleCourtZones);
+  const tracks = (Array.isArray(raw.tracks) ? raw.tracks : [])
+    .map(normalizeTrackingTrack).filter(Boolean).slice(0, 40);
+  return {
+    id: cleanText(raw.id, 80),
+    status: ["concluido", "parcial", "cancelado", "falhou"].includes(raw.status)
+      ? raw.status : "concluido",
+    startSeconds: settings.startSeconds,
+    durationSeconds: settings.durationSeconds,
+    sampleIntervalSeconds: settings.sampleIntervalSeconds,
+    sensitivity: settings.sensitivity,
+    frames: cleanSecond(raw.frames) || 0,
+    failedFrames: cleanSecond(raw.failedFrames) || 0,
+    detections: cleanSecond(raw.detections) || 0,
+    tracks,
+    metrics: normalizeTrackingMetrics(raw.metrics),
+    visibleCourtZones,
+    unobservedCourtZones: TRACKING_COURT_ZONES.map(z => z.key)
+      .filter(key => !visibleCourtZones.includes(key)),
+    imageSectorsWithMotion: cleanImageSectors(raw.imageSectorsWithMotion),
+    imageSectorsWithoutMotion: cleanImageSectors(raw.imageSectorsWithoutMotion),
+    verdict: cleanText(raw.verdict, 360),
+    warnings: [...new Set((Array.isArray(raw.warnings) ? raw.warnings : [])
+      .map(w => cleanText(w, 240)).filter(Boolean))].slice(0, 20),
+    error: cleanText(raw.error, 240),
+    startedAt: iso(raw.startedAt), finishedAt: iso(raw.finishedAt),
+    updatedAt: iso(raw.updatedAt) || iso(raw.finishedAt) || iso(raw.startedAt),
+    deviceRole: raw.deviceRole === "postgame" ? "postgame" : null
+  };
+}
+export function normalizeTrackingPocRuns(raw) {
+  const byId = {};
+  (Array.isArray(raw) ? raw : []).forEach(item => {
+    const run = normalizeTrackingPocRun(item);
+    if (!run) return;
+    const prev = byId[run.id];
+    if (!prev || String(run.updatedAt || "") >= String(prev.updatedAt || ""))
+      byId[run.id] = run;
+  });
+  return Object.values(byId)
+    .sort((a, b) => String(a.finishedAt || a.startedAt || "")
+      .localeCompare(String(b.finishedAt || b.startedAt || "")) || a.id.localeCompare(b.id))
+    .slice(-10);
+}
+export function normalizeTrackingPoc(raw) {
+  const src = isObj(raw) ? raw : {};
+  return {
+    settings: normalizeTrackingPocSettings(src.settings),
+    runs: normalizeTrackingPocRuns(src.runs),
+    updatedAt: iso(src.updatedAt)
+  };
+}
+function mergeTrackingPoc(local, remote) {
+  const a = normalizeTrackingPoc(local), b = normalizeTrackingPoc(remote);
+  const newerSettings = String(b.settings.updatedAt || "") >
+    String(a.settings.updatedAt || "") ? b.settings : a.settings;
+  return {
+    settings: newerSettings,
+    runs: normalizeTrackingPocRuns([...a.runs, ...b.runs]),
+    updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null
+  };
+}
+
 function normalizeGameMeta(raw) {
   const g = isObj(raw) ? raw : {};
   const clips = {};
@@ -721,6 +894,7 @@ function normalizeGameMeta(raw) {
     exports: normalizeExportRecords(g.exports),
     localAnalysis: normalizeLocalAnalysis(g.localAnalysis),
     nvidiaPoc: normalizeNvidiaPoc(g.nvidiaPoc),
+    trackingPoc: normalizeTrackingPoc(g.trackingPoc),
     selections: (() => {
       const deletedSelections = {};
       Object.entries(isObj(g.deletedSelections) ? g.deletedSelections : {})
@@ -865,6 +1039,9 @@ function mergeGameMeta(local, remote) {
     // POC Nvidia: definicoes/execucoes/sugestoes fundem por ID; chave e
     // frames nunca entram no fragmento.
     nvidiaPoc: mergeNvidiaPoc(a.nvidiaPoc, b.nvidiaPoc),
+    // Tracking POC: execucoes/trilhos anonimos e identidade manual fundem
+    // por ID; frames e MP4 nunca entram no fragmento.
+    trackingPoc: mergeTrackingPoc(a.trackingPoc, b.trackingPoc),
     // Seleccoes fundem por ID: a mais recente vence uma vez; tombstone
     // apaga e nao ressuscita a partir de copia antiga do outro aparelho.
     selections: (() => {
@@ -934,6 +1111,12 @@ export function postgameSummary(metadata) {
     nvidiaPocSuggestions: gameIds.reduce((n, id) => n +
       Object.values(m.games[id].nvidiaPoc.suggestions)
         .filter(x => x.status === "proposta").length, 0),
+    trackingPocRuns: gameIds.reduce((n, id) => n + m.games[id].trackingPoc.runs.length, 0),
+    trackingPocTracks: gameIds.reduce((n, id) => n +
+      m.games[id].trackingPoc.runs.reduce((k, run) => k + run.tracks.length, 0), 0),
+    trackingPocIdentified: gameIds.reduce((n, id) => n +
+      m.games[id].trackingPoc.runs.reduce((k, run) => k +
+        run.tracks.filter(track => track.manualIdentity).length, 0), 0),
     selections: gameIds.reduce((n, id) => n + m.games[id].selections.length, 0),
     selectedClips: gameIds.reduce((n, id) => n +
       m.games[id].selections.reduce((k, s) => k + s.clipIds.length, 0), 0)
@@ -952,7 +1135,7 @@ export function postgameSummaryText(metadata) {
 export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão, registos de exportação, selecções de consulta e sugestões/medição da análise local dos cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão, registos de exportação, selecções de consulta, sugestões/medição da análise local e resumo do POC de tracking anónimo parcial. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";
@@ -1065,6 +1248,8 @@ export const HandballPostgameSync = Object.freeze({
   normalizeLocalAnalysisSuggestions, normalizeLocalAnalysis,
   normalizeNvidiaPocSettings, normalizeNvidiaPocRun,
   normalizeNvidiaPocRuns, normalizeNvidiaPoc,
+  TRACKING_COURT_ZONES, normalizeTrackingPocSettings,
+  normalizeTrackingPocRun, normalizeTrackingPocRuns, normalizeTrackingPoc,
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,

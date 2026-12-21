@@ -20,7 +20,7 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.57.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.58.0";
 export const FRAGMENT_SCHEMA = "handball_muse_fragmento";
 export const MANIFEST_SCHEMA = "handball_muse_manifesto";
 export const MANIFEST_NAME = "handball_muse_manifesto.json";

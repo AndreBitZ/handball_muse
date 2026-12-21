@@ -1,0 +1,474 @@
+// handball_muse modulo 30-tracking-poc.mjs - etapa 10 pos-jogo.
+// Investigacao de tracking ANONIMO PARCIAL sobre um troco curto do MP4
+// local no Mac. Detecta blobs de movimento entre frames e associa-os por
+// proximidade/velocidade. Nao reconhece pessoas, nao atribui identidade,
+// nao calibra o campo e nao promete posicoes completas: a camara do Andre
+// segue a bola com pan/zoom, por isso as coordenadas sao apenas da imagem
+// e as zonas do campo fora do enquadramento declarado ficam NAO OBSERVADAS.
+// Identidade so entra depois, manualmente, por assignManualIdentity.
+// Sem DOM, sem rede e sem upload: frames nunca saem do Mac.
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.58.0";
+
+export const TRACKING_POC_LIMITS = Object.freeze({
+  maxDurationSeconds: 60,
+  minDurationSeconds: 5,
+  maxFrames: 241,
+  maxTracks: 40,
+  maxDetectionsPerFrame: 24,
+  imageColumns: 4,
+  imageRows: 3
+});
+
+const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
+const num = v => (v === null || v === undefined || v === "" ||
+  !Number.isFinite(Number(v)) ? null : Number(v));
+const clamp01 = v => Math.max(0, Math.min(1, Number(v) || 0));
+const round2 = v => Math.round(v * 100) / 100;
+const round3 = v => Math.round(v * 1000) / 1000;
+const clone = v => JSON.parse(JSON.stringify(v));
+
+export function imageSector(x, y) {
+  const col = Math.min(TRACKING_POC_LIMITS.imageColumns - 1,
+    Math.max(0, Math.floor(clamp01(x) * TRACKING_POC_LIMITS.imageColumns)));
+  const row = Math.min(TRACKING_POC_LIMITS.imageRows - 1,
+    Math.max(0, Math.floor(clamp01(y) * TRACKING_POC_LIMITS.imageRows)));
+  return String.fromCharCode(65 + col) + String(row + 1);
+}
+export function allImageSectors() {
+  const out = [];
+  for (let row = 1; row <= TRACKING_POC_LIMITS.imageRows; row++)
+    for (let col = 0; col < TRACKING_POC_LIMITS.imageColumns; col++)
+      out.push(String.fromCharCode(65 + col) + row);
+  return out;
+}
+
+// Plano curto e explicito. Sem consentimento nao ha plano executavel; a UI
+// pede confirmacao por execucao e o MP4 fica local, sem upload.
+export function buildTrackingPlan(options = {}) {
+  const settings = HandballPostgameSync.normalizeTrackingPocSettings(options);
+  const warnings = [];
+  const durationLimit = num(options.videoDurationSeconds);
+  let endSeconds = settings.startSeconds + settings.durationSeconds;
+  if (durationLimit !== null && durationLimit >= 0 && endSeconds > durationLimit) {
+    endSeconds = Math.max(settings.startSeconds, Math.floor(durationLimit));
+    warnings.push("Troço limitado ao fim do MP4 local (" +
+      Math.round(durationLimit) + "s).");
+  }
+  const times = [];
+  for (let t = settings.startSeconds; t <= endSeconds + 1e-9;
+       t += settings.sampleIntervalSeconds) {
+    times.push(round2(t));
+    if (times.length >= TRACKING_POC_LIMITS.maxFrames) break;
+  }
+  if (!settings.visibleCourtZones.length)
+    warnings.push("Sem zonas do campo declaradas como visíveis: Z1–Z8 ficam " +
+      "não observadas e só há sectores da imagem.");
+  if (options.consent !== true)
+    warnings.push("Sem confirmação explícita o POC não corre.");
+  return {
+    settings, startSeconds: settings.startSeconds, endSeconds,
+    durationSeconds: Math.max(0, endSeconds - settings.startSeconds),
+    sampleTimes: times, estimatedFrames: times.length,
+    consentRequired: true, upload: false, warnings
+  };
+}
+
+function grayAt(data, index, scale) {
+  const value = Number(data[index]) || 0;
+  return scale > 1 ? value / 255 : value;
+}
+
+// Detecta componentes ligados de movimento entre dois frames em tons de
+// cinzento. Movimento global uniforme (pan/zoom) sobe cameraMotion e pode
+// rejeitar componentes enormes; nunca vira identidade nem posicao no campo.
+export function detectMotionBlobs(previous, current, width, height, options = {}) {
+  const w = Math.max(0, Math.round(num(width) || 0));
+  const h = Math.max(0, Math.round(num(height) || 0));
+  if (!previous || !current || !w || !h ||
+      previous.length < w * h || current.length < w * h)
+    return { detections: [], cameraMotion: null, changedRatio: null,
+      threshold: null, rejectedLargeComponents: 0 };
+  let scale = 1;
+  for (let i = 0; i < w * h; i += Math.max(1, Math.floor(w * h / 512))) {
+    if ((Number(previous[i]) || 0) > 1 || (Number(current[i]) || 0) > 1) {
+      scale = 255; break;
+    }
+  }
+  const diffs = new Float32Array(w * h);
+  const sampled = [];
+  let changedBase = 0;
+  for (let i = 0; i < w * h; i++) {
+    const diff = Math.abs(grayAt(current, i, scale) - grayAt(previous, i, scale));
+    diffs[i] = diff;
+    if (i % 7 === 0) sampled.push(diff);
+    if (diff >= 0.08) changedBase++;
+  }
+  sampled.sort((a, b) => a - b);
+  const median = sampled.length ? sampled[Math.floor(sampled.length / 2)] : 0;
+  const sensitivity = ["baixa", "media", "alta"].includes(options.sensitivity)
+    ? options.sensitivity : "media";
+  const base = sensitivity === "alta" ? 0.07 : sensitivity === "baixa" ? 0.14 : 0.10;
+  const threshold = Math.min(0.30, Math.max(base, median * 2.4));
+  const mask = new Uint8Array(w * h);
+  let changed = 0;
+  for (let i = 0; i < diffs.length; i++) {
+    if (diffs[i] >= threshold) { mask[i] = 1; changed++; }
+  }
+  const changedRatio = changed / Math.max(1, w * h);
+  const cameraMotion = clamp01(Math.max(changedBase / Math.max(1, w * h),
+    median * 4));
+  const visited = new Uint8Array(w * h);
+  const detections = [];
+  let rejectedLargeComponents = 0;
+  const minArea = Math.max(4, Math.round(w * h * 0.0008));
+  const maxArea = Math.round(w * h * 0.18);
+  for (let start = 0; start < mask.length; start++) {
+    if (!mask[start] || visited[start]) continue;
+    const stack = [start];
+    visited[start] = 1;
+    let area = 0, weightedX = 0, weightedY = 0, weight = 0;
+    let minX = w, maxX = 0, minY = h, maxY = 0, strengthSum = 0;
+    while (stack.length) {
+      const index = stack.pop();
+      const x = index % w, y = Math.floor(index / w);
+      const strength = diffs[index];
+      area++; strengthSum += strength;
+      weightedX += x * strength; weightedY += y * strength; weight += strength;
+      if (x < minX) minX = x;
+      if (x > maxX) maxX = x;
+      if (y < minY) minY = y;
+      if (y > maxY) maxY = y;
+      const neighbours = [];
+      if (x > 0) neighbours.push(index - 1);
+      if (x + 1 < w) neighbours.push(index + 1);
+      if (y > 0) neighbours.push(index - w);
+      if (y + 1 < h) neighbours.push(index + w);
+      neighbours.forEach(next => {
+        if (mask[next] && !visited[next]) {
+          visited[next] = 1;
+          stack.push(next);
+        }
+      });
+    }
+    if (area < minArea) continue;
+    if (area > maxArea) { rejectedLargeComponents++; continue; }
+    const cx = weight > 0 ? weightedX / weight : (minX + maxX) / 2;
+    const cy = weight > 0 ? weightedY / weight : (minY + maxY) / 2;
+    const x = clamp01((cx + 0.5) / w), y = clamp01((cy + 0.5) / h);
+    detections.push({
+      x: round3(x), y: round3(y),
+      width: round3((maxX - minX + 1) / w),
+      height: round3((maxY - minY + 1) / h),
+      areaRatio: round3(area / (w * h)),
+      strength: round3(clamp01((strengthSum / area) * 2.2)),
+      sector: imageSector(x, y)
+    });
+  }
+  // Diferenca de frames marca sobretudo as arestas dianteira/traseira do
+  // mesmo corpo. Fundir componentes proximos com sobreposicao vertical
+  // evita contar uma atleta como dois trilhos; atletas muito juntas podem
+  // fundir-se, limite assumido e reflectido na largura/qualidade.
+  const merged = [];
+  detections.sort((a, b) => a.x - b.x || a.y - b.y).forEach(detection => {
+    const left = detection.x - detection.width / 2;
+    const top = detection.y - detection.height / 2;
+    const bottom = detection.y + detection.height / 2;
+    const target = merged.find(item => {
+      const itemRight = item.x + item.width / 2;
+      const itemTop = item.y - item.height / 2;
+      const itemBottom = item.y + item.height / 2;
+      const overlap = Math.max(0, Math.min(bottom, itemBottom) -
+        Math.max(top, itemTop));
+      return left - itemRight <= 0.14 &&
+        overlap >= Math.min(detection.height, item.height) * 0.45;
+    });
+    if (!target) { merged.push({ ...detection }); return; }
+    const totalArea = target.areaRatio + detection.areaRatio;
+    const newLeft = Math.min(target.x - target.width / 2, left);
+    const newRight = Math.max(target.x + target.width / 2,
+      detection.x + detection.width / 2);
+    const newTop = Math.min(target.y - target.height / 2, top);
+    const newBottom = Math.max(target.y + target.height / 2, bottom);
+    target.x = round3((target.x * target.areaRatio +
+      detection.x * detection.areaRatio) / Math.max(0.0001, totalArea));
+    target.y = round3((target.y * target.areaRatio +
+      detection.y * detection.areaRatio) / Math.max(0.0001, totalArea));
+    target.width = round3(newRight - newLeft);
+    target.height = round3(newBottom - newTop);
+    target.areaRatio = round3(totalArea);
+    target.strength = round3(Math.max(target.strength, detection.strength));
+    target.sector = imageSector(target.x, target.y);
+  });
+  merged.sort((a, b) => b.areaRatio - a.areaRatio || b.strength - a.strength);
+  return {
+    detections: merged.slice(0, TRACKING_POC_LIMITS.maxDetectionsPerFrame),
+    cameraMotion: round3(cameraMotion),
+    changedRatio: round3(changedRatio),
+    threshold: round3(threshold),
+    rejectedLargeComponents
+  };
+}
+
+function normalizeDetection(raw) {
+  if (!isObj(raw)) return null;
+  const x = num(raw.x), y = num(raw.y);
+  if (x === null || y === null) return null;
+  const cx = clamp01(x), cy = clamp01(y);
+  return {
+    x: round3(cx), y: round3(cy),
+    width: round3(clamp01(num(raw.width) ?? 0.04)),
+    height: round3(clamp01(num(raw.height) ?? 0.08)),
+    areaRatio: round3(clamp01(num(raw.areaRatio) ?? 0.01)),
+    strength: round3(clamp01(num(raw.strength) ?? 0.5)),
+    sector: /^[A-D][1-3]$/.test(String(raw.sector || ""))
+      ? String(raw.sector) : imageSector(cx, cy)
+  };
+}
+
+// Associa deteccoes anonimas entre frames. Trocas de identidade sao apenas
+// SUSPEITAS: cruzamento/proximidade com custos quase iguais. Sem verdade
+// manual nao se afirma que houve troca real.
+export function trackDetections(rawFrames, options = {}) {
+  const settings = HandballPostgameSync.normalizeTrackingPocSettings(options);
+  const interval = settings.sampleIntervalSeconds;
+  const frames = (Array.isArray(rawFrames) ? rawFrames : [])
+    .filter(isObj).map(frame => ({
+      t: round2(Math.max(0, num(frame.t) ?? 0)),
+      detections: (Array.isArray(frame.detections) ? frame.detections : [])
+        .map(normalizeDetection).filter(Boolean)
+        .slice(0, TRACKING_POC_LIMITS.maxDetectionsPerFrame),
+      cameraMotion: num(frame.cameraMotion) === null
+        ? null : clamp01(frame.cameraMotion),
+      rejectedLargeComponents: Math.max(0,
+        Math.round(num(frame.rejectedLargeComponents) || 0))
+    })).sort((a, b) => a.t - b.t);
+  const tracks = [];
+  let nextId = 1, fragmentedTracks = 0;
+  const maxGap = Math.max(1, interval * 4);
+  const maxDistance = 0.20 + interval * 0.10;
+
+  frames.forEach(frame => {
+    const candidates = [];
+    tracks.forEach(track => {
+      if (frame.t - track.lastT > maxGap) return;
+      const last = track.points[track.points.length - 1];
+      const prev = track.points[track.points.length - 2];
+      const dt = Math.max(interval, frame.t - track.lastT);
+      const vx = prev ? (last.x - prev.x) / Math.max(interval, last.t - prev.t) : 0;
+      const vy = prev ? (last.y - prev.y) / Math.max(interval, last.t - prev.t) : 0;
+      const px = clamp01(last.x + vx * dt), py = clamp01(last.y + vy * dt);
+      frame.detections.forEach((detection, detectionIndex) => {
+        const distance = Math.hypot(detection.x - px, detection.y - py);
+        const sizePenalty = Math.abs(Math.log(
+          Math.max(0.001, detection.areaRatio) /
+          Math.max(0.001, last.areaRatio || detection.areaRatio))) * 0.015;
+        if (distance <= maxDistance)
+          candidates.push({ track, detection, detectionIndex,
+            cost: distance + sizePenalty, distance });
+      });
+    });
+    // Ambiguidade antes de atribuir: dois candidatos quase empatados para o
+    // mesmo trilho/deteccao contam como troca suspeita, nao como facto.
+    const ambiguousTracks = new Set(), ambiguousDetections = new Set();
+    const byTrack = new Map(), byDetection = new Map();
+    candidates.forEach(candidate => {
+      if (!byTrack.has(candidate.track.id)) byTrack.set(candidate.track.id, []);
+      byTrack.get(candidate.track.id).push(candidate);
+      if (!byDetection.has(candidate.detectionIndex))
+        byDetection.set(candidate.detectionIndex, []);
+      byDetection.get(candidate.detectionIndex).push(candidate);
+    });
+    byTrack.forEach(list => {
+      list.sort((a, b) => a.cost - b.cost);
+      if (list.length > 1 && list[1].cost - list[0].cost <= 0.035 &&
+          list[0].distance <= 0.16) ambiguousTracks.add(list[0].track.id);
+    });
+    byDetection.forEach(list => {
+      list.sort((a, b) => a.cost - b.cost);
+      if (list.length > 1 && list[1].cost - list[0].cost <= 0.035 &&
+          list[0].distance <= 0.16) {
+        ambiguousDetections.add(list[0].detectionIndex);
+        ambiguousTracks.add(list[0].track.id);
+        ambiguousTracks.add(list[1].track.id);
+      }
+    });
+    ambiguousTracks.forEach(id => {
+      const track = tracks.find(item => item.id === id);
+      if (track) track.suspectedSwaps++;
+    });
+
+    candidates.sort((a, b) => a.cost - b.cost);
+    const usedTracks = new Set(), usedDetections = new Set();
+    candidates.forEach(candidate => {
+      if (usedTracks.has(candidate.track.id) ||
+          usedDetections.has(candidate.detectionIndex)) return;
+      usedTracks.add(candidate.track.id);
+      usedDetections.add(candidate.detectionIndex);
+      const track = candidate.track;
+      if (frame.t - track.lastT > interval * 1.6) track.gaps++;
+      track.points.push({ t: frame.t, ...candidate.detection });
+      track.lastT = frame.t;
+    });
+    frame.detections.forEach((detection, detectionIndex) => {
+      if (usedDetections.has(detectionIndex)) return;
+      const nearEnded = tracks.some(track =>
+        frame.t - track.lastT > maxGap && frame.t - track.lastT <= 5 &&
+        Math.hypot(detection.x - track.points[track.points.length - 1].x,
+          detection.y - track.points[track.points.length - 1].y) <= 0.22);
+      if (nearEnded) fragmentedTracks++;
+      const id = "anon-" + nextId++;
+      tracks.push({
+        id, label: "Anónimo " + (nextId - 1),
+        points: [{ t: frame.t, ...detection }],
+        lastT: frame.t, gaps: 0, suspectedSwaps: 0,
+        manualIdentity: null, updatedAt: null
+      });
+    });
+  });
+
+  const duration = frames.length > 1
+    ? frames[frames.length - 1].t - frames[0].t : settings.durationSeconds;
+  const finished = tracks.map(track => {
+    const first = track.points[0], last = track.points[track.points.length - 1];
+    const expectedPoints = Math.max(1,
+      Math.floor((last.t - first.t) / interval) + 1);
+    return {
+      id: track.id, label: track.label,
+      startSecond: first.t, endSecond: last.t,
+      points: track.points.slice(0, 241).map(point => ({
+        t: point.t, x: point.x, y: point.y,
+        sector: point.sector, strength: point.strength
+      })),
+      pointCount: track.points.length, expectedPoints,
+      continuity: round3(clamp01(track.points.length / expectedPoints)),
+      gaps: track.gaps, suspectedSwaps: track.suspectedSwaps,
+      meanStrength: round3(track.points.reduce((n, p) => n + p.strength, 0) /
+        Math.max(1, track.points.length)),
+      sectors: [...new Set(track.points.map(p => p.sector))].sort(),
+      manualIdentity: null, updatedAt: null
+    };
+  }).sort((a, b) => b.pointCount - a.pointCount ||
+    a.startSecond - b.startSecond || a.id.localeCompare(b.id))
+    .slice(0, TRACKING_POC_LIMITS.maxTracks);
+  const detections = frames.reduce((n, f) => n + f.detections.length, 0);
+  const framesWithDetections = frames.filter(f => f.detections.length).length;
+  const sectorsWithMotion = [...new Set(frames.flatMap(f =>
+    f.detections.map(d => d.sector)))].sort();
+  const suspectedIdentitySwaps = finished.reduce((n, t) => n + t.suspectedSwaps, 0);
+  const metrics = {
+    frames: frames.length,
+    framesWithDetections,
+    detections,
+    tracks: finished.length,
+    detectionCoverage: frames.length
+      ? round3(framesWithDetections / frames.length) : null,
+    meanDetectionsPerFrame: frames.length
+      ? round2(detections / frames.length) : null,
+    meanTrackSeconds: finished.length ? round2(finished.reduce((n, t) =>
+      n + (t.endSecond - t.startSecond), 0) / finished.length) : null,
+    meanContinuity: finished.length ? round3(finished.reduce((n, t) =>
+      n + t.continuity, 0) / finished.length) : null,
+    fragmentedTracks,
+    fragmentationPerMinute: duration > 0
+      ? round2(fragmentedTracks * 60 / duration) : null,
+    suspectedIdentitySwaps,
+    suspectedSwapsPer10Minutes: duration > 0
+      ? round2(suspectedIdentitySwaps * 600 / duration) : null,
+    cameraMotionMean: (() => {
+      const values = frames.map(f => f.cameraMotion).filter(v => v !== null);
+      return values.length
+        ? round3(values.reduce((n, v) => n + v, 0) / values.length) : null;
+    })(),
+    observedCourtZoneCoverage: round3(
+      settings.visibleCourtZones.length / HandballPostgameSync.TRACKING_COURT_ZONES.length),
+    imageSectorMotionCoverage: round3(sectorsWithMotion.length / allImageSectors().length),
+    manuallyIdentifiedTracks: 0
+  };
+  const warnings = [];
+  if (metrics.cameraMotionMean !== null && metrics.cameraMotionMean >= 0.35)
+    warnings.push("Movimento global da câmara alto neste troço: pan/zoom a " +
+      "seguir a bola pode fundir ou partir trilhos.");
+  if (frames.some(f => f.rejectedLargeComponents > 0))
+    warnings.push("Componentes de movimento enormes foram rejeitados: " +
+      "provável movimento da câmara ou mudança de enquadramento.");
+  if (!settings.visibleCourtZones.length)
+    warnings.push("Z1–Z8 não observadas: sem zonas do campo declaradas, " +
+      "não há leitura posicional do campo.");
+  const verdict = trackingVerdict(metrics, settings);
+  return {
+    tracks: finished, metrics,
+    visibleCourtZones: settings.visibleCourtZones,
+    unobservedCourtZones: HandballPostgameSync.TRACKING_COURT_ZONES
+      .map(z => z.key).filter(key => !settings.visibleCourtZones.includes(key)),
+    imageSectorsWithMotion: sectorsWithMotion,
+    imageSectorsWithoutMotion: allImageSectors()
+      .filter(sector => !sectorsWithMotion.includes(sector)),
+    warnings, verdict
+  };
+}
+
+export function trackingVerdict(metrics, settings = {}) {
+  const m = metrics || {};
+  if (!m.frames || m.frames < 10 || !m.tracks)
+    return "Amostra insuficiente: sem trilhos anónimos utilizáveis neste " +
+      "troço. Não há base para tracking nem para posições.";
+  if ((m.detectionCoverage ?? 0) < 0.5 || (m.meanContinuity ?? 0) < 0.45)
+    return "Frágil neste troço: cobertura/continuidade baixas. Com câmara " +
+      "a seguir a bola, isto não sustenta posições completas nem identidade.";
+  if ((m.cameraMotionMean ?? 0) >= 0.45 || m.suspectedIdentitySwaps >= 6)
+    return "Frágil neste troço: movimento da câmara e/ou trocas suspeitas " +
+      "demasiado altos para confiar nos trilhos sem revisão manual pesada.";
+  return "Promissor só como investigação anónima parcial neste troço: " +
+    "trilhos de imagem com cobertura/continuidade aceitáveis. Continua sem " +
+    "identidade automática e sem posições completas do campo.";
+}
+
+// Identidade e SEMPRE manual e posterior aos trilhos automaticos. Limpar a
+// identidade devolve o trilho a anonimo; nunca ha reconhecimento automatico.
+export function assignManualIdentity(run, trackId, identity, options = {}) {
+  const next = clone(run || {});
+  const tracks = Array.isArray(next.tracks) ? next.tracks : [];
+  const track = tracks.find(item => item && item.id === trackId);
+  if (!track) return { ok: false, run: next, error: "Trilho não encontrado." };
+  const now = options.now || new Date().toISOString();
+  if (!identity) {
+    track.manualIdentity = null;
+  } else {
+    const team = ["MinhaEquipa", "Adversário"].includes(identity.team)
+      ? identity.team : "";
+    const numero = num(identity.numero);
+    const nome = String(identity.nome || "").slice(0, 80);
+    const cipa = identity.cipa ? String(identity.cipa).slice(0, 40) : null;
+    if (!team && numero === null && !nome && !cipa)
+      return { ok: false, run: next,
+        error: "Escolhe equipa ou atleta para identificar manualmente." };
+    track.manualIdentity = {
+      team, numero: numero === null ? null : Math.round(numero), nome, cipa,
+      source: "manual", updatedAt: now
+    };
+  }
+  track.updatedAt = now;
+  next.updatedAt = now;
+  if (next.metrics)
+    next.metrics.manuallyIdentifiedTracks =
+      tracks.filter(item => item.manualIdentity).length;
+  return { ok: true, run: HandballPostgameSync.normalizeTrackingPocRun(next) };
+}
+
+export function trackingPocSummary(metadata) {
+  const poc = HandballPostgameSync.normalizeTrackingPoc(metadata);
+  const lastRun = poc.runs[poc.runs.length - 1] || null;
+  return {
+    settings: poc.settings, runs: poc.runs.length, lastRun,
+    tracks: lastRun ? lastRun.tracks.length : 0,
+    identified: lastRun
+      ? lastRun.tracks.filter(track => track.manualIdentity).length : 0,
+    metrics: lastRun ? lastRun.metrics : null
+  };
+}
+
+export const HandballTrackingPoc = Object.freeze({
+  TRACKING_POC_LIMITS, imageSector, allImageSectors,
+  buildTrackingPlan, detectMotionBlobs, trackDetections,
+  trackingVerdict, assignManualIdentity, trackingPocSummary
+});

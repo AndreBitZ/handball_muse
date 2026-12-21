@@ -8,8 +8,8 @@
 // desbloqueio vale para a sessao do separador e a inactividade nunca
 // bloqueia a meio de jogo activo. Recuperacao sem apagar dados: codigo de
 // recuperacao mostrado uma vez ou reconfiguracao Google exacta.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.57.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.57.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.58.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.58.0";
 
 export const LOCK_STORAGE_KEY = "muse_andebol_lock_v1";
 export const LOCK_SESSION_KEY = "hm-local-unlocked-v1";

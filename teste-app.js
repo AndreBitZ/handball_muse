@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.57.0 JS", d.body.textContent.includes("v8.57.0 (JS)"));
+  check("rodapé v8.58.0 JS", d.body.textContent.includes("v8.58.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.57.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.58.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1023,6 +1023,81 @@ try {
     !d.getElementById("nvidiaRunBtn") &&
     !d.getElementById("nvidiaConsent") &&
     !d.querySelector("[data-nvidia-apply]"));
+  w.__ctx.driveConfig.deviceRole="postgame";
+  w.__ctx.abrirJogo(sessGame.id);
+  click(d.querySelector('[data-game-tab="video"]'));
+  check("etapa10 Mac POC tracking curto consentimento zonas sem upload",
+    d.querySelector('[data-game-section="video"]').textContent.includes("POC tracking anónimo parcial") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("Sem posições completas do campo") &&
+    !!d.getElementById("trackingStart") &&
+    !!d.getElementById("trackingDuration") &&
+    d.getElementById("trackingDuration").max==="60" &&
+    !!d.querySelector('[data-tracking-zone="Z3"]') &&
+    !!d.getElementById("trackingConsent") &&
+    !d.getElementById("trackingConsent").checked &&
+    !!d.getElementById("trackingRunBtn"));
+  click(d.getElementById("trackingRunBtn"));
+  check("etapa10 correr sem consentimento nao grava execucao",
+    ((w.__ctx.store.posjogo.games[sessGame.id].trackingPoc||{}).runs||[]).length===0);
+  const trackingGame=w.__ctx.store.games.find(g=>g.id===sessGame.id);
+  const trackingRostersBefore=JSON.parse(JSON.stringify(trackingGame.rosters||{}));
+  trackingGame.rosters={MinhaEquipa:[[11,"Jogadora Um","cipa-tracking"]],
+    "Adversário":[[7,"Jogadora Dois","cipa-tracking-2"]]};
+  w.__ctx.store.posjogo.games[sessGame.id].trackingPoc={
+    settings:{startSeconds:120,durationSeconds:10,sampleIntervalSeconds:0.5,
+      sensitivity:"media",visibleCourtZones:["Z2","Z3"],
+      updatedAt:"2026-12-21T19:00:00.000Z"},
+    runs:[{id:"tracking-app",status:"concluido",startSeconds:120,
+      durationSeconds:10,sampleIntervalSeconds:0.5,sensitivity:"media",
+      frames:20,failedFrames:0,detections:20,
+      tracks:[{id:"anon-1",label:"Anónimo 1",startSecond:120.5,
+        endSecond:130,points:[{t:120.5,x:0.3,y:0.5,sector:"B2",strength:0.8},
+          {t:130,x:0.45,y:0.5,sector:"B2",strength:0.8}],
+        pointCount:20,expectedPoints:20,continuity:1,gaps:0,
+        suspectedSwaps:1,meanStrength:0.8,sectors:["B2"],
+        manualIdentity:null,updatedAt:null}],
+      metrics:{frames:20,framesWithDetections:20,detections:20,tracks:1,
+        detectionCoverage:1,meanDetectionsPerFrame:1,meanTrackSeconds:9.5,
+        meanContinuity:1,fragmentedTracks:0,fragmentationPerMinute:0,
+        suspectedIdentitySwaps:1,suspectedSwapsPer10Minutes:6,
+        cameraMotionMean:0.05,observedCourtZoneCoverage:0.25,
+        imageSectorMotionCoverage:0.083,manuallyIdentifiedTracks:0},
+      visibleCourtZones:["Z2","Z3"],
+      unobservedCourtZones:["Z1","Z4","Z5","Z6","Z7","Z8"],
+      imageSectorsWithMotion:["B2"],
+      imageSectorsWithoutMotion:["A1","B1","C1","D1","A2","C2","D2","A3","B3","C3","D3"],
+      verdict:"Promissor só como investigação anónima parcial neste troço.",
+      warnings:[],startedAt:"2026-12-21T19:00:00.000Z",
+      finishedAt:"2026-12-21T19:00:10.000Z",
+      updatedAt:"2026-12-21T19:00:10.000Z",deviceRole:"postgame"}],
+    updatedAt:"2026-12-21T19:00:10.000Z"};
+  w.__ctx.abrirJogo(sessGame.id);
+  click(d.querySelector('[data-game-tab="video"]'));
+  check("etapa10 trilho nasce anonimo metricas zonas nao observadas",
+    d.getElementById("trackingTracks").textContent.includes("Anónimo 1") &&
+    d.getElementById("trackingTracks").textContent.includes("por identificar manualmente") &&
+    d.getElementById("trackingMetrics").textContent.includes("cobertura de detecção 100%") &&
+    d.getElementById("trackingMetrics").textContent.includes("trocas suspeitas 1") &&
+    d.getElementById("trackingZones").textContent.includes("Não observadas: Z1, Z4, Z5, Z6, Z7, Z8") &&
+    !!d.querySelector('[data-tracking-identity="anon-1"]'));
+  d.querySelector('[data-tracking-identity="anon-1"]').value="MinhaEquipa|0";
+  click(d.querySelector('[data-tracking-assign="anon-1"]'));
+  check("etapa10 identidade manual guardada depois do trilho automatico",
+    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].tracks[0].manualIdentity.nome==="Jogadora Um" &&
+    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].tracks[0].manualIdentity.source==="manual" &&
+    d.getElementById("trackingTracks").textContent.includes("Identidade manual: 11 Jogadora Um"));
+  w.__ctx.driveConfig.deviceRole="live";
+  w.__ctx.abrirJogo(sessGame.id);
+  click(d.querySelector('[data-game-tab="video"]'));
+  check("etapa10 iPad ve resumo tracking sem correr nem identificar",
+    d.querySelector('[data-game-section="video"]').textContent.includes("POC tracking anónimo parcial") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("Frames e MP4 não vêm") &&
+    d.getElementById("trackingTracks").textContent.includes("Identidade manual: 11 Jogadora Um") &&
+    d.getElementById("trackingZones").textContent.includes("Não observadas") &&
+    !d.getElementById("trackingRunBtn") &&
+    !d.getElementById("trackingConsent") &&
+    !d.querySelector("[data-tracking-assign]"));
+  trackingGame.rosters=trackingRostersBefore;
   w.__ctx.driveConfig.deviceRole="postgame";
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="video"]'));
@@ -1701,7 +1776,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.57.0")&&idx.includes("app.css?v=v8.57.0")&&
+      idx.includes("main.mjs?v=v8.58.0")&&idx.includes("app.css?v=v8.58.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1718,17 +1793,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.57.0')&&vig.includes('TARGET = "v8.57.0"')&&
+      idx.includes('js/atualizar.js?v=v8.58.0')&&vig.includes('TARGET = "v8.58.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.57.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.57.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.58.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.58.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.57.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.58.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2013,7 +2088,7 @@ setTimeout(async()=>{
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.57.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.58.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
@@ -2287,6 +2362,13 @@ setTimeout(async()=>{
     // Etapa 1.1 login local: setup obrigatorio, codigo recuperacao,
     // bloquear, PIN errado/certo, sessao reload e jogo activo intocado.
     const lockOverlay=d.getElementById("localLockOverlay");
+    // Arrange deterministico: sem jogo activo (o intervalo de 15s desbloqueia
+    // correctamente a meio de registo) e Google incompleto neste aparelho.
+    const activeBeforeOnboardingEarly=w.__ctx.store.activeGameId;
+    w.__ctx.store.activeGameId=null;
+    Object.assign(w.__ctx.driveConfig,{folderChosen:false,folderId:null,lastSync:null,
+      firstConnection:{status:"read-only-pending"},pendingInspection:null});
+    w.__ctx.continueAfterGoogleOnboarding();
     check("onboarding Google aparece antes PIN e restante",
       !!lockOverlay && !lockOverlay.hidden &&
       !d.getElementById("localLockView-google").hidden &&
@@ -2308,7 +2390,7 @@ setTimeout(async()=>{
       !d.getElementById("onboardingConnectBtn").disabled &&
       !d.getElementById("onboardingFolderBtn").disabled &&
       d.getElementById("onboardingInspectBtn").disabled);
-    const activeBeforeOnboarding=w.__ctx.store.activeGameId;
+    const activeBeforeOnboarding=activeBeforeOnboardingEarly;
     w.__ctx.store.activeGameId=null;
     Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",folderName:"handballmuse",
       firstConnection:{status:"confirmed"},lastSync:"21/12/2026"});
