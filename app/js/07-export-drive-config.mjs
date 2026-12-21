@@ -1,12 +1,13 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.53.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.53.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.53.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.53.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.53.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.53.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.53.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.54.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.54.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.54.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.54.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.54.0";
+import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.54.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.54.0";
+import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.54.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -134,12 +135,12 @@ function saveDriveConfig(){
   }
 }
 
-// Etapas 3-5 pos-jogo: video NUNCA fica na Drive. YouTube nao listado e a
-// entrega/consulta por timestamp; MP4 local no Mac e a fonte futura de
-// analise/exportacao. Sincronizam-se so metadados pos-jogo (link, offsets,
+// Etapas 3-6 pos-jogo: video NUNCA fica na Drive. YouTube nao listado e a
+// entrega/consulta por timestamp; MP4 local no Mac e a fonte de
+// exportacao de cortes (etapa 6) e de analise futura. Sincronizam-se so metadados pos-jogo (link, offsets,
 // calibracao, margens, referencia MP4, cortes e revisao). Object URL vive
 // so em memoria.
-const localVideoFiles = new Map(); // gameId -> {url, name}
+const localVideoFiles = new Map(); // gameId -> {url, name, file} (so em memoria)
 function hasLocalVideo(g){ return !!(g && localVideoFiles.has(g.id)); }
 function postgameMeta(g){
   ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
@@ -359,8 +360,8 @@ function videoSectionHtml(g){
   const categoryChips=HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(cat=>
     `<span class="automaticClipCount"><b>${clipSummary.byCategory[cat.key]||0}</b> ${escHtml(cat.label)}</span>`).join("");
   return `<section class="videoPostgame" aria-label="Vídeo pós-jogo">
-  <div class="videoHero"><div><span class="screenEyebrow">Etapa 5 · pós-jogo</span><h3>Vídeo do jogo</h3>
-  <p>YouTube não listado para entregar e consultar; MP4 local no Mac para análise e exportação futuras. A app gera os cortes automáticos primeiro; tu confirmas e corriges depois no Mac. <b>O vídeo nunca fica na Drive.</b></p></div>
+  <div class="videoHero"><div><span class="screenEyebrow">Etapa 6 · pós-jogo</span><h3>Vídeo do jogo</h3>
+  <p>YouTube não listado para entregar e consultar; MP4 local no Mac para exportar cortes e análise futura. A app gera os cortes automáticos primeiro; tu confirmas e corriges depois no Mac. <b>O vídeo nunca fica na Drive.</b></p></div>
   <span class="videoRoleBadge">${canEdit?"Mac · rever":"iPad · consultar"}</span></div>
   <div class="videoKpis">
     <span><b>${meta.videoUrl?"Ligado":"Por ligar"}</b><small>YouTube${meta.playlistId?" + playlist":""}</small></span>
@@ -457,7 +458,258 @@ function videoSectionHtml(g){
     <select id="clipJogadora" style="flex:1"><option value="">Todas as jogadoras</option>${clipPlayers.map(x=>opt(x)).join("")}</select>
   </div>
   <div id="clipList" style="margin-top:8px"></div></div>
+  ${exportSectionHtml(g,meta,canEdit,clipSummary)}
   </section>`;
+}
+
+// Etapa 6: exportacao de cortes no Mac a partir do MP4 local. Gravacao
+// no browser (MediaRecorder) em tempo real, fila sequencial um ficheiro
+// de cada vez para nao rebentar a memoria do Safari. So MP4 a serio:
+// se o Safari nao oferecer gravacao MP4, erro claro, nunca WebM
+// disfarcado de .mp4. Registo da exportacao e timestamps sincronizam
+// como metadados posjogo; o video nunca vai para a Drive.
+let clipExportState=null; // {gameId,running,controller,results:[{name,url,size}],status}
+function currentExportPlan(g){
+  const scopeEl=$("clipExportScope"),catEl=$("clipExportCategory");
+  return HandballClipExport.buildExportPlan(g,postgameMeta(g),{
+    scope:scopeEl?scopeEl.value:"confirmados",
+    category:catEl?catEl.value:""});
+}
+function exportPlanSummaryText(plan){
+  const mb=plan.estimatedBytes==null?"":(" · cerca de "+
+    Math.max(1,Math.round(plan.estimatedBytes/1048576))+" MB");
+  return plan.items.length+" corte(s) · "+fmtClock(plan.totalDurationSeconds)+
+    " de vídeo · gravação em tempo real (cerca de "+
+    Math.max(1,Math.ceil(plan.estimatedSeconds/60))+" min)"+mb+
+    (plan.warnings.length?" · "+plan.warnings.join(" "):"");
+}
+function updateExportPlanSummary(g){
+  const el=$("clipExportPlan"); if(el)el.textContent=exportPlanSummaryText(currentExportPlan(g));
+}
+function exportResultsHtml(g){
+  if(!clipExportState||clipExportState.gameId!==g.id||!clipExportState.results.length)return "";
+  return `<div class="clipExportResults"><b>Ficheiros prontos — descarrega cada um:</b>`+
+    clipExportState.results.map(r=>
+      `<a href="${escHtml(r.url)}" download="${escHtml(r.name)}">${escHtml(r.name)}`+
+      (r.size?` (${(r.size/1048576).toFixed(1).replace(".",",")} MB)`:"")+`</a>`).join("")+
+    `<small>Os links vivem só nesta sessão do browser. Depois de descarregar, sincroniza para o iPad receber o registo e os timestamps.</small></div>`;
+}
+function exportSectionHtml(g,meta,canEdit,clipSummary){
+  const plan=HandballClipExport.buildExportPlan(g,meta,{scope:"confirmados"});
+  const last=(meta.exports||[])[(meta.exports||[]).length-1];
+  const lastText=last?("Última exportação no Mac: "+escHtml(String(last.exportedAt||"").slice(0,16).replace("T"," "))+
+    " · "+(last.mode==="treino"?"lista completa de treino":"cortes individuais")+
+    " · "+last.exportedClips+"/"+last.totalClips+" corte(s) · "+escHtml(last.status)+
+    (last.trainingFile?" · "+escHtml(last.trainingFile):"")+
+    (last.files&&last.files.length?" · "+last.files.length+" ficheiro(s)":"")+"."):"";
+  const running=!!(clipExportState&&clipExportState.running&&clipExportState.gameId===g.id);
+  return `<div class="videoCard"><h4>7 · Exportação dos cortes</h4>
+  <p class="hint">${canEdit?
+    "Exporta cortes MP4 individuais ou a lista completa de treino a partir do MP4 local deste Mac. A gravação é em tempo real, um ficheiro de cada vez, com progresso e cancelamento. Nomes sem acentos. O vídeo nunca vai para a Drive; sincronizam-se só o registo da exportação e os timestamps."
+    :"A exportação MP4 faz-se no Mac a partir do MP4 local. Aqui no iPad recebes os timestamps sincronizados, abres cada corte no YouTube acima e podes descarregar a lista de timestamps."}
+  ${lastText}</p>
+  <div class="row">
+    <select id="clipExportScope" style="flex:1">${HandballClipExport.EXPORT_SCOPES.map(s=>
+      `<option value="${s.key}">${escHtml(s.label)}</option>`).join("")}</select>
+    <select id="clipExportCategory" style="flex:1"><option value="">Todas as listas</option>${HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(cat=>
+      `<option value="${cat.key}">${escHtml(cat.label)} (${clipSummary.byCategory[cat.key]||0})</option>`).join("")}</select>
+  </div>
+  <p class="hint" id="clipExportPlan">${escHtml(exportPlanSummaryText(plan))}</p>
+  ${canEdit?`<p class="hint" id="clipExportSource">${hasLocalVideo(g)?
+    "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para exportar."
+    :"Selecciona o MP4 local no passo 4 nesta sessão para exportar. A referência sincronizada não chega: o browser não guarda o ficheiro entre sessões."}</p>
+  <p class="row"><button id="clipExportIndividualBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar cortes MP4 individuais</button>
+  <button id="clipExportTrainingBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar lista completa de treino</button>
+  <button id="clipExportCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar exportação</button></p>`:""}
+  <div class="clipExportProgress" ${running?"":"hidden"} id="clipExportProgressBox">
+    <progress id="clipExportProgress" max="1" value="0"></progress>
+    <span id="clipExportStatus" class="hint">A preparar…</span>
+  </div>
+  <p class="row"><button id="clipTimestampsJsonBtn" style="flex:1;padding:12px">Descarregar timestamps JSON</button>
+  <button id="clipTimestampsCsvBtn" style="flex:1;padding:12px">Descarregar timestamps CSV</button></p>
+  <div id="clipExportResults">${exportResultsHtml(g)}</div>
+  </div>`;
+}
+function timestampsManifestForGame(g,plan){
+  return HandballClipExport.timestampsManifest(g,postgameMeta(g),plan||currentExportPlan(g));
+}
+function downloadTimestamps(g,ext){
+  const plan=currentExportPlan(g);
+  if(!plan.items.length){
+    mostrarMensagem("Sem cortes neste âmbito para gerar timestamps. Gera e confirma cortes primeiro.");return;}
+  const manifest=timestampsManifestForGame(g,plan);
+  if(ext==="csv")download(plan.timestampsCsvName,HandballClipExport.timestampsCsv(manifest),"text/csv");
+  else download(plan.timestampsJsonName,JSON.stringify(manifest,null,2),"application/json");
+}
+const MP4_MIME_CANDIDATES=[
+  'video/mp4;codecs="avc1.42E01E,mp4a.40.2"',
+  "video/mp4;codecs=avc1,mp4a.40.2",
+  "video/mp4"
+];
+function supportedMp4Mime(){
+  if(typeof MediaRecorder==="undefined"||typeof MediaRecorder.isTypeSupported!=="function")return "";
+  return MP4_MIME_CANDIDATES.find(m=>{try{return MediaRecorder.isTypeSupported(m);}catch(e){return false;}})||"";
+}
+// Grava segmentos do MP4 local num so ficheiro MP4. Um segmento = corte
+// individual; varios = lista completa de treino (pausa a gravacao nos
+// saltos). Tempo real; cancelavel por AbortSignal.
+async function recordClipSegments(g,segments,options){
+  options=options||{};
+  const entry=g&&localVideoFiles.get(g.id);
+  if(!entry)throw new Error("MP4 local não seleccionado nesta sessão do Mac.");
+  const mime=supportedMp4Mime();
+  if(!mime)throw new Error("Este Safari não oferece gravação MP4 no browser. Não exportei WebM disfarçado de MP4; os timestamps continuam disponíveis e o YouTube abre cada corte.");
+  const video=document.createElement("video");
+  video.src=entry.url; video.playsInline=true; video.preload="auto"; video.volume=0.05;
+  const totalSeconds=segments.reduce((n,s)=>n+Math.max(0,s.endSeconds-s.startSeconds),0);
+  let elapsedBefore=0, recorder=null, stream=null, aborted=false;
+  const onAbort=()=>{aborted=true; try{video.pause();}catch(e){}
+    if(recorder&&recorder.state!=="inactive")try{recorder.stop();}catch(e){}};
+  if(options.signal){
+    if(options.signal.aborted)throw new DOMException("Exportação cancelada.","AbortError");
+    options.signal.addEventListener("abort",onAbort,{once:true});
+  }
+  const waitEvent=(target,name,timeoutMs)=>new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(new Error("O MP4 local não respondeu ("+name+").")),timeoutMs||20000);
+    target.addEventListener(name,()=>{clearTimeout(timer);resolve();},{once:true});
+  });
+  try{
+    if(video.readyState<1)await waitEvent(video,"loadedmetadata",30000);
+    if(aborted)throw new DOMException("Exportação cancelada.","AbortError");
+    const capture=video.captureStream||video.mozCaptureStream;
+    if(!capture)throw new Error("Este Safari não permite capturar o MP4 local para exportar. Os timestamps continuam disponíveis.");
+    stream=capture.call(video);
+    const meta=postgameMeta(g);
+    const srcBps=meta.localMp4&&meta.localMp4.size&&meta.localMp4.durationSeconds
+      ?meta.localMp4.size*8/meta.localMp4.durationSeconds:0;
+    const videoBitsPerSecond=Math.round(Math.min(20000000,Math.max(4000000,srcBps||10000000)));
+    recorder=new MediaRecorder(stream,{mimeType:mime,videoBitsPerSecond,audioBitsPerSecond:128000});
+    if(segments.length>1&&typeof recorder.pause!=="function")
+      throw new Error("Este Safari não pausa a gravação entre cortes; exporta os cortes individuais.");
+    const chunks=[];
+    recorder.ondataavailable=e=>{if(e.data&&e.data.size)chunks.push(e.data);};
+    const stopped=new Promise(resolve=>{recorder.onstop=resolve;});
+    for(const segment of segments){
+      if(aborted)break;
+      video.pause();
+      if(recorder.state==="recording")recorder.pause();
+      video.currentTime=Math.max(0,segment.startSeconds);
+      await waitEvent(video,"seeked",20000);
+      if(aborted)break;
+      if(recorder.state==="inactive")recorder.start(1000); else recorder.resume();
+      await video.play();
+      await new Promise((resolve,reject)=>{
+        const startedAt=Date.now();
+        const limitMs=(segment.endSeconds-segment.startSeconds+30)*1000;
+        const tick=setInterval(()=>{
+          const doneInSegment=Math.min(segment.endSeconds-segment.startSeconds,
+            Math.max(0,video.currentTime-segment.startSeconds));
+          if(typeof options.onProgress==="function"&&totalSeconds)
+            options.onProgress((elapsedBefore+doneInSegment)/totalSeconds);
+          if(aborted||video.ended||video.currentTime>=segment.endSeconds){
+            clearInterval(tick);resolve();
+          }else if(Date.now()-startedAt>limitMs){
+            clearInterval(tick);
+            reject(new Error("A gravação do corte parou de avançar no MP4 local."));
+          }
+        },120);
+      });
+      elapsedBefore+=Math.max(0,segment.endSeconds-segment.startSeconds);
+      video.pause();
+    }
+    if(recorder.state!=="inactive")recorder.stop();
+    await stopped;
+    if(aborted)throw new DOMException("Exportação cancelada.","AbortError");
+    const blob=new Blob(chunks,{type:mime.split(";")[0]});
+    if(!blob.size)throw new Error("A gravação MP4 ficou vazia. Confirma que o MP4 local toca neste Safari e tenta outra vez.");
+    return blob;
+  }finally{
+    if(options.signal)options.signal.removeEventListener("abort",onAbort);
+    try{video.pause();}catch(e){}
+    if(stream)stream.getTracks().forEach(t=>{try{t.stop();}catch(e){}});
+    video.removeAttribute("src");
+    try{video.load();}catch(e){}
+  }
+}
+function setExportProgress(fraction,text){
+  const box=$("clipExportProgressBox"),bar=$("clipExportProgress"),status=$("clipExportStatus");
+  if(box)box.hidden=false;
+  if(bar)bar.value=Math.min(1,Math.max(0,fraction||0));
+  if(status)status.textContent=text;
+}
+async function exportClipsAction(g,mode,rerender){
+  if(deviceRole()!=="postgame"){
+    mostrarMensagem("A exportação MP4 só se faz no Mac em Pós-jogo.");return;}
+  if(clipExportState&&clipExportState.running){
+    mostrarMensagem("Já há uma exportação a correr. Cancela ou espera que termine.");return;}
+  if(!hasLocalVideo(g)){
+    mostrarMensagem("Selecciona primeiro o MP4 local no passo 4, nesta sessão do Mac. O ficheiro nunca vai para a Drive.");return;}
+  const plan=currentExportPlan(g);
+  const assessment=HandballClipExport.assessExportPlan(plan,mode);
+  if(!assessment.ok){mostrarMensagem(assessment.blockers.join(" "));return;}
+  if(assessment.warnings.length&&
+      !(await confirmarNaApp(assessment.warnings.join(" ")+" Continuar?")))return;
+  const controller=new AbortController();
+  const previousResults=clipExportState&&clipExportState.gameId===g.id
+    ?clipExportState.results:[];
+  clipExportState={gameId:g.id,running:true,controller,results:previousResults};
+  rerender();
+  const items=mode==="treino"
+    ?[{durationSeconds:plan.totalDurationSeconds,fileName:plan.trainingFileName,
+       clip:{id:"lista-treino"},segments:plan.items}]
+    :plan.items;
+  const queue=await HandballClipExport.runExportQueue(items,async(item,hooks)=>{
+    const segments=mode==="treino"?item.segments:[item];
+    const blob=await recordClipSegments(g,segments,{
+      signal:hooks.signal,
+      onProgress:f=>hooks.onItemProgress(f)});
+    const url=URL.createObjectURL(blob);
+    clipExportState.results=[...clipExportState.results,
+      {name:item.fileName,url,size:blob.size}];
+    const resultsEl=$("clipExportResults");
+    if(resultsEl)resultsEl.innerHTML=exportResultsHtml(g);
+    return {fileName:item.fileName,size:blob.size};
+  },{signal:controller.signal,onProgress:p=>{
+    const pct=Math.round(p.fraction*100);
+    const eta=Math.max(0,p.totalSeconds-p.doneSeconds);
+    setExportProgress(p.fraction,
+      (mode==="treino"?"Lista completa de treino":"Cortes individuais")+
+      " · "+p.index+"/"+p.total+" ficheiro(s) · "+pct+"% · faltam cerca de "+
+      fmtClock(eta)+" de gravação em tempo real");
+  }});
+  const record=HandballClipExport.buildExportRecord(plan,mode,queue);
+  const prev=postgameMeta(g);
+  writePostgameVideo(g,{exports:[...(prev.exports||[]),record]});
+  save();
+  clipExportState.running=false; clipExportState.controller=null;
+  rerender();
+  mostrarMensagem("Exportação "+record.status+": "+queue.summary.done+"/"+
+    queue.summary.total+" ficheiro(s) pronto(s)"+
+    (queue.failed.length?" · "+queue.failed.length+" falha(s): "+
+      queue.failed.map(f=>f.error).join(" | "):"")+
+    ". Descarrega os ficheiros acima e sincroniza para o iPad receber o registo e os timestamps.");
+}
+function cancelClipExport(){
+  if(clipExportState&&clipExportState.controller)clipExportState.controller.abort();
+}
+function bindExportSection(g,rerender){
+  ["clipExportScope","clipExportCategory"].forEach(id=>{
+    const el=$(id); if(el)el.onchange=()=>updateExportPlanSummary(g);
+  });
+  updateExportPlanSummary(g);
+  const jsonBtn=$("clipTimestampsJsonBtn");
+  if(jsonBtn)jsonBtn.onclick=()=>downloadTimestamps(g,"json");
+  const csvBtn=$("clipTimestampsCsvBtn");
+  if(csvBtn)csvBtn.onclick=()=>downloadTimestamps(g,"csv");
+  if(deviceRole()!=="postgame")return;
+  const individualBtn=$("clipExportIndividualBtn");
+  if(individualBtn)individualBtn.onclick=()=>exportClipsAction(g,"individual",rerender);
+  const trainingBtn=$("clipExportTrainingBtn");
+  if(trainingBtn)trainingBtn.onclick=()=>exportClipsAction(g,"treino",rerender);
+  const cancelBtn=$("clipExportCancelBtn");
+  if(cancelBtn)cancelBtn.onclick=()=>{
+    cancelClipExport();
+    setExportProgress(0,"A cancelar… os ficheiros já prontos ficam para descarregar.");};
 }
 function sessionSectionHtml(g){
   return `<h3>Segundo registador</h3>
@@ -669,6 +921,7 @@ function bindVideoSection(g,rerender){
   if(plNext)plNext.onclick=()=>stepLocalPlaylist(g,1);
   if(plStop)plStop.onclick=()=>stopLocalPlaylist(true);
   updatePlaylistStatus();
+  bindExportSection(g,rerender);
   if(deviceRole()!=="postgame")return;
   const selectVisibleBtn=$("clipSelectVisibleBtn");
   if(selectVisibleBtn)selectVisibleBtn.onclick=()=>{
@@ -781,7 +1034,7 @@ function bindVideoSection(g,rerender){
       mostrarMensagem("Selecciona um ficheiro MP4."); return; }
     const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
     const objectUrl=URL.createObjectURL(f);
-    localVideoFiles.set(g.id,{url:objectUrl,name:f.name});
+    localVideoFiles.set(g.id,{url:objectUrl,name:f.name,file:f});
     const reference={name:f.name,size:f.size,lastModified:f.lastModified||null,
       durationSeconds:null,selectedAt:new Date().toISOString(),deviceRole:"postgame"};
     writePostgameVideo(g,{localMp4:reference});
@@ -855,5 +1108,5 @@ function mergeSessionGame(incoming){
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
-export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
+export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

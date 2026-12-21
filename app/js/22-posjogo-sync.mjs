@@ -1,7 +1,8 @@
 // handball_muse modulo 22-posjogo-sync.mjs - etapas 2-5 pos-jogo.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
 // offsets/calibracao/margens, referencia MP4 local, cortes automaticos,
-// revisao manual e padroes de margem), fusao por ID com tombstones e
+// revisao manual, padroes de margem e registos de exportacao), fusao por
+// ID com tombstones e
 // ambito de escrita por papel.
 // Sem DOM, sem rede e sem dados de equipas embutidos.
 //
@@ -327,6 +328,58 @@ function normalizeClip(raw, gameId) {
 export function normalizeAutomaticClip(raw, gameId) {
   return normalizeClip(raw, gameId);
 }
+
+// Etapa 6: registo de exportacao de cortes feita no Mac. So nomes de
+// ficheiro e metadados; blob, caminho local e video nunca sincronizam.
+// O iPad recebe o registo com os timestamps dos cortes.
+const cleanFileName = v => {
+  const name = cleanText(v, 180);
+  // Nome de ficheiro, nunca caminho nem URL local.
+  return name && !/[/\\:]/.test(name) && !/^blob:/i.test(name) ? name : "";
+};
+export function normalizeExportRecord(raw) {
+  if (!isObj(raw) || !raw.id) return null;
+  const files = [...new Set((Array.isArray(raw.files) ? raw.files : [])
+    .map(cleanFileName).filter(Boolean))].slice(0, 500);
+  return {
+    id: cleanText(raw.id, 80),
+    mode: raw.mode === "treino" ? "treino" : "individual",
+    scope: ["confirmados", "ativos", "todos"].includes(raw.scope) ? raw.scope : "confirmados",
+    category: CLIP_CATEGORY_KEYS.has(raw.category) ? raw.category : "",
+    status: ["concluido", "parcial", "cancelado", "falhou"].includes(raw.status)
+      ? raw.status : "concluido",
+    clipIds: [...new Set((Array.isArray(raw.clipIds) ? raw.clipIds : [])
+      .map(id => cleanText(id, 100)).filter(Boolean))].slice(0, 500),
+    files,
+    trainingFile: cleanFileName(raw.trainingFile),
+    timestampsFile: cleanFileName(raw.timestampsFile),
+    totalClips: cleanSecond(raw.totalClips),
+    exportedClips: cleanSecond(raw.exportedClips),
+    failedClips: (Array.isArray(raw.failedClips) ? raw.failedClips : [])
+      .filter(isObj).slice(0, 100).map(f => ({
+        clipId: cleanText(f.clipId, 100), error: cleanText(f.error, 160)
+      })),
+    totalDurationSeconds: cleanSecond(raw.totalDurationSeconds),
+    exportedAt: iso(raw.exportedAt),
+    updatedAt: iso(raw.updatedAt) || iso(raw.exportedAt),
+    deviceRole: raw.deviceRole === "postgame" ? "postgame" : null
+  };
+}
+export function normalizeExportRecords(raw) {
+  const byId = {};
+  (Array.isArray(raw) ? raw : []).forEach(item => {
+    const record = normalizeExportRecord(item);
+    if (!record) return;
+    const prev = byId[record.id];
+    if (!prev || String(record.updatedAt || "") >= String(prev.updatedAt || ""))
+      byId[record.id] = record;
+  });
+  // Historico curto: ultimas 20 exportacoes por jogo.
+  return Object.values(byId)
+    .sort((a, b) => String(a.exportedAt || "").localeCompare(String(b.exportedAt || "")) ||
+      a.id.localeCompare(b.id))
+    .slice(-20);
+}
 function normalizeGameMeta(raw) {
   const g = isObj(raw) ? raw : {};
   const clips = {};
@@ -358,6 +411,7 @@ function normalizeGameMeta(raw) {
     margins: normalizeVideoMargins(g.margins),
     localMp4: normalizeLocalMp4Reference(g.localMp4),
     clips, deletedClips,
+    exports: normalizeExportRecords(g.exports),
     updatedAt: iso(g.updatedAt)
   };
 }
@@ -475,6 +529,9 @@ function mergeGameMeta(local, remote) {
     margins: normalizeVideoMargins(newer.margins || older.margins),
     localMp4: newer.localMp4 || older.localMp4 || null,
     clips, deletedClips,
+    // Registos de exportacao fundem por ID: o iPad recebe o historico do
+    // Mac sem duplicar e sem o video sair do Mac.
+    exports: normalizeExportRecords([...a.exports, ...b.exports]),
     updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null
   };
 }
@@ -513,7 +570,10 @@ export function postgameSummary(metadata) {
     marginPatternCategories: Object.keys(m.marginPatterns.byCategory).length,
     deletedClips: gameIds.reduce((n, id) => n + Object.keys(m.games[id].deletedClips).length, 0),
     calibrated: gameIds.filter(id => m.games[id].calibrationPoints.length).length,
-    withLocalMp4: gameIds.filter(id => m.games[id].localMp4).length
+    withLocalMp4: gameIds.filter(id => m.games[id].localMp4).length,
+    exports: gameIds.reduce((n, id) => n + m.games[id].exports.length, 0),
+    exportedClips: gameIds.reduce((n, id) => n +
+      m.games[id].exports.reduce((k, e) => k + (e.exportedClips || 0), 0), 0)
   };
 }
 export function postgameSummaryText(metadata) {
@@ -529,7 +589,7 @@ export function postgameSummaryText(metadata) {
 export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps e estados de revisão dos cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão e registos de exportação dos cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";
@@ -635,6 +695,7 @@ export const HandballPostgameSync = Object.freeze({
   videoMarginCategory, videoMarginForEvent, eventPartAndSecond, eventVideoWindow,
   normalizeCalibrationPoints, calibrationSummary, normalizeLocalMp4Reference,
   AUTOMATIC_CLIP_CATEGORIES, normalizeAutomaticClip, normalizeMarginPatterns,
+  normalizeExportRecord, normalizeExportRecords,
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,

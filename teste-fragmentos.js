@@ -556,7 +556,15 @@ const setFragmented = (dev, on) => {
         reviewedAt: "2026-12-21T12:06:00.000Z", reviewedByRole: "postgame",
         generatedAt: "2026-12-21T12:05:00.000Z",
         updatedAt: "2026-12-21T12:06:00.000Z", updatedByRole: "postgame" } },
-      deletedClips: {}, updatedAt: "2026-12-21T12:06:00.000Z" } },
+      deletedClips: {},
+      exports: [{ id: "exp-mac-1", mode: "individual", scope: "confirmados",
+        category: "golos", status: "concluido", clipIds: ["c1"],
+        files: ["001_2026-12-21_equipa-a-vs-equipa-b_golos_11-jogadora-um_05m03s-05m16s.mp4"],
+        trainingFile: "", timestampsFile: "timestamps_2026-12-21_equipa-a-vs-equipa-b.json",
+        totalClips: 1, exportedClips: 1, failedClips: [],
+        totalDurationSeconds: 13, exportedAt: "2026-12-21T12:07:00.000Z",
+        updatedAt: "2026-12-21T12:07:00.000Z", deviceRole: "postgame" }],
+      updatedAt: "2026-12-21T12:07:00.000Z" } },
       marginPatterns: { byCategory: { remate: { samples: 1, before: 9, after: 4,
         beforeDelta: 3, afterDelta: 2, updatedAt: "2026-12-21T12:06:00.000Z" } },
         updatedAt: "2026-12-21T12:06:00.000Z" } };
@@ -598,6 +606,13 @@ const setFragmented = (dev, on) => {
       ipad.ctx.store.posjogo.games.g1.clips.c1.manualCorrection === true &&
       ipad.ctx.store.posjogo.marginPatterns.byCategory.remate.samples === 1 &&
       ipad.ctx.store.games.find(g => g.id === "g1").events.filter(e => e.id === "g1-offline").length === 1);
+    check("etapa6 iPad recebe registo exportacao e timestamps sem video Drive",
+      ipad.ctx.store.posjogo.games.g1.exports.length === 1 &&
+      ipad.ctx.store.posjogo.games.g1.exports[0].files[0].endsWith(".mp4") &&
+      ipad.ctx.store.posjogo.games.g1.exports[0].timestampsFile.endsWith(".json") &&
+      ipad.ctx.store.posjogo.games.g1.clips.c1.startSeconds === 303 &&
+      !JSON.stringify(ipad.ctx.store.posjogo).includes("blob:") &&
+      macFragUps.length === 1);
     mark = drive2.calls.length;
     await ipad.ctx.syncDriveDatabase(true);
     check("etapa2 segunda sync iPad 0 fragmentos",

@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.53.0 JS", d.body.textContent.includes("v8.53.0 (JS)"));
+  check("rodapé v8.54.0 JS", d.body.textContent.includes("v8.54.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.53.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.54.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -802,9 +802,35 @@ try {
     d.getElementById("clipList").innerHTML.includes("youtube.com/watch") &&
     d.getElementById("clipList").textContent.includes("Confirmado") &&
     d.getElementById("clipList").textContent.includes("Por rever"));
+  check("etapa6 iPad consulta exportacao e timestamps sem botoes MP4",
+    d.querySelector('[data-game-section="video"]').textContent.includes("Exportação dos cortes") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("recebes os timestamps sincronizados") &&
+    !d.getElementById("clipExportIndividualBtn") &&
+    !d.getElementById("clipExportTrainingBtn") &&
+    !!d.getElementById("clipTimestampsJsonBtn") &&
+    !!d.getElementById("clipTimestampsCsvBtn") &&
+    !!d.getElementById("clipExportScope"));
+  const exportPlan=w.__ctx.currentExportPlan(sessGame);
+  const exportManifest=w.__ctx.timestampsManifestForGame(sessGame,exportPlan);
+  check("etapa6 plano e manifesto timestamps nomes sem acentos YouTube",
+    exportPlan.items.length>=2 &&
+    exportPlan.items.every(i=>/^[a-z0-9_.-]+\.mp4$/.test(i.fileName)) &&
+    exportPlan.trainingFileName.startsWith("lista-treino_") &&
+    exportManifest.clips.every(c=>c.youtubeUrl.includes("t="+c.startSeconds)) &&
+    !JSON.stringify(exportManifest).includes('"cipa"'));
   w.__ctx.driveConfig.deviceRole="postgame";
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="video"]'));
+  check("etapa6 Mac tem exportacao individual lista treino cancelar e plano",
+    !!d.getElementById("clipExportIndividualBtn") &&
+    !!d.getElementById("clipExportTrainingBtn") &&
+    !!d.getElementById("clipExportCancelBtn") &&
+    d.getElementById("clipExportCancelBtn").disabled &&
+    d.getElementById("clipExportPlan").textContent.includes("gravação em tempo real") &&
+    d.getElementById("clipExportSource").textContent.includes("Selecciona o MP4 local"));
+  click(d.getElementById("clipExportIndividualBtn"));
+  check("etapa6 exportar sem MP4 seleccionado erro claro sem gravar registo",
+    (w.__ctx.store.posjogo.games[sessGame.id].exports||[]).length===0);
   // Pacote: avaliacao defensiva pos-jogo ligada ao evento.
   d.getElementById("defAjuda").value="2"; d.getElementById("defRecuo").value="1";
   d.getElementById("defDuelo").value="0"; d.getElementById("defBloco").value="2";
@@ -1480,7 +1506,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.53.0")&&idx.includes("app.css?v=v8.53.0")&&
+      idx.includes("main.mjs?v=v8.54.0")&&idx.includes("app.css?v=v8.54.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1497,17 +1523,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.53.0')&&vig.includes('TARGET = "v8.53.0"')&&
+      idx.includes('js/atualizar.js?v=v8.54.0')&&vig.includes('TARGET = "v8.54.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.53.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.53.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.54.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.54.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.53.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.54.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -1792,7 +1818,7 @@ setTimeout(async()=>{
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.53.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.54.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
