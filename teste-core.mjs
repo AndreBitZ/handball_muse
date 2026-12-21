@@ -1456,6 +1456,71 @@ console.log(`${n}/${n} testes core OK`);
     P.normalizeLocalMp4Reference({name:"jogo.mov"})===null);
 }
 
+// Prioridade 3 auditoria: fusao por campo com tombstones/versoes.
+{
+  const P=HandballPostgameSync;
+  const T=n=>"2026-12-21T1"+n+":00:00.000Z";
+  const base=P.applyPostgamePatch(null,{
+    videoUrl:"https://youtu.be/abc123?list=PL123456789",
+    privacyConfirmedAt:T(0),
+    privacyConfirmedFor:P.privacyConfirmationKey("abc123","PL123456789"),
+    videoOffsets:{1:750,2:4200},
+    margins:P.normalizeVideoMargins({remate:{before:9,after:4}}),
+    localMp4:{name:"jogo.mp4",size:10,durationSeconds:5400,selectedAt:T(0),deviceRole:"postgame"},
+    calibrationPoints:[{id:"c1",part:1,eventSecond:60,videoSecond:810,updatedAt:T(0)}]
+  },T(0));
+  const wrap=meta=>({version:1,deletedGames:{},games:{g3:meta}});
+  // Apagar link/MP4/ponto no Mac propaga e nao ressuscita da copia antiga.
+  const deleted=P.applyPostgamePatch(base,{videoUrl:"",privacyConfirmedAt:null,
+    privacyConfirmedFor:"",localMp4:null,calibrationPoints:[]},T(2));
+  const afterDelete=P.mergePostgameMetadata(wrap(deleted),wrap(base)).games.g3;
+  const afterDeleteReverse=P.mergePostgameMetadata(wrap(base),wrap(deleted)).games.g3;
+  check("prioridade3 apagar link MP4 calibracao propaga sem ressuscitar",
+    afterDelete.videoUrl==="" && afterDelete.localMp4===null &&
+    afterDelete.calibrationPoints.length===0 &&
+    afterDeleteReverse.videoUrl==="" && afterDeleteReverse.localMp4===null &&
+    afterDeleteReverse.calibrationPoints.length===0 &&
+    afterDelete.fieldVersions.video.deleted===true &&
+    !!afterDelete.deletedCalibrationPoints.c1);
+  // Offset zero versionado vence offset antigo; campos diferentes coexistem.
+  const macOffsets=P.applyPostgamePatch(base,{videoOffsets:{1:0,2:4200}},T(2));
+  const otherOffset2=P.applyPostgamePatch(base,{videoOffsets:{1:750,2:4300}},T(3));
+  const mergedOffsets=P.mergePostgameMetadata(wrap(macOffsets),wrap(otherOffset2)).games.g3;
+  check("prioridade3 offset zero versionado e offsets por parte concorrentes",
+    mergedOffsets.videoOffsets[1]===0 && mergedOffsets.videoOffsets[2]===4300);
+  // Seleccao nova no iPad (updatedAt do jogo mais recente) nao pisa
+  // margens do Mac; margens por categoria concorrentes coexistem.
+  const macMargins=P.applyPostgamePatch(base,{
+    margins:P.normalizeVideoMargins({remate:{before:15,after:4}})},T(2));
+  const ipadSelection=P.applyPostgamePatch(base,{
+    selections:[{id:"minha-seleccao",name:"Minha selecção",clipIds:["x1"],
+      createdAt:T(4),updatedAt:T(4),updatedByRole:"live"}]},T(4));
+  const mergedSel=P.mergePostgameMetadata(wrap(ipadSelection),wrap(macMargins)).games.g3;
+  const otherMargin=P.applyPostgamePatch(base,{
+    margins:P.normalizeVideoMargins({remate:{before:9,after:4},perda:{before:20,after:6}})},T(3));
+  const mergedMargins=P.mergePostgameMetadata(wrap(macMargins),wrap(otherMargin)).games.g3;
+  check("prioridade3 iPad seleccao nao pisa margens Mac e margens fundem por categoria",
+    mergedSel.margins.remate.before===15 && mergedSel.selections.length===1 &&
+    mergedMargins.margins.remate.before===15 && mergedMargins.margins.perda.before===20);
+  // Privacidade ligada a video+playlist: trocar playlist invalida.
+  const swappedPlaylist=P.normalizePostgameMetadata(wrap({...base,
+    videoUrl:"https://www.youtube.com/watch?v=abc123&list=PL999999999"})).games.g3;
+  check("prioridade3 privacidade nao sobrevive a troca de playlist",
+    base.privacyConfirmedAt===T(0) && swappedPlaylist.privacyConfirmedAt===null &&
+    swappedPlaylist.playlistId==="PL999999999");
+  // Validacao de offsets.
+  check("prioridade3 validacao offsets segunda parte depois da primeira",
+    P.validateVideoOffsets(750,4200).ok===true &&
+    P.validateVideoOffsets(0,0).ok===true &&
+    P.validateVideoOffsets(4200,750).ok===false &&
+    P.validateVideoOffsets(750,0).ok===false &&
+    P.validateVideoOffsets(-1,10).ok===false);
+  // Guardar sem mudar configuracao nao carimba versoes novas.
+  const untouched=P.applyPostgamePatch(base,{clips:{}},T(5));
+  check("prioridade3 patch sem configuracao nao carimba campos",
+    JSON.stringify(untouched.fieldVersions)===JSON.stringify(base.fieldVersions));
+}
+
 // Etapa 4 pos-jogo: cortes automaticos propostos a partir dos eventos.
 {
   const A=HandballAutomaticClips;

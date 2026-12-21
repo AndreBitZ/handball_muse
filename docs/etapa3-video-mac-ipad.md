@@ -82,3 +82,27 @@ outra cópia. Segunda sincronização sem alterações continua a escrever
 - Ainda não há cortes automáticos, listas Ataques/Defesas, revisão,
   exportação de clips nem timestamps guardados por corte. Isso começa
   na etapa 4.
+
+## Correcção v8.61.0 — prioridade 3 da auditoria (fusão por campo)
+
+- Configuração de vídeo funde **por campo** com versões
+  (`fieldVersions`): vídeo/privacidade, offset de cada parte, margem de
+  cada categoria e referência MP4 têm carimbo próprio, carimbado só
+  quando o campo muda (`applyPostgamePatch`, ponto único de escrita).
+- Apagar link ou MP4 grava tombstone versionado e propaga: cópia antiga
+  do outro aparelho não ressuscita. Remover ponto de calibração grava
+  tombstone por ID (`deletedCalibrationPoints`); re-adicionar limpa-o.
+- Offset zero versionado vence offset antigo. Guardar selecções/cortes
+  não carimba margens/offsets: selecção nova no iPad não pisa margens
+  do Mac, e campos diferentes editados em concorrência coexistem.
+  Sem versão (legado) usa-se o `updatedAt` do jogo, como antes.
+- Confirmação de privacidade ligada a vídeo+playlist
+  (`privacyConfirmedFor`): trocar de playlist ou de vídeo invalida a
+  confirmação e desmarca a caixa na UI.
+- Offset em branco já não vira zero em silêncio (0 tem de ser
+  explícito) e valida-se 2.ª parte depois da 1.ª ao guardar e ao
+  aplicar calibração.
+- Prova: teste-core bloco prioridade3 (apagar sem ressuscitar nos dois
+  sentidos, offset zero, concorrência por campo/categoria, privacidade
+  por playlist, validação) e teste-app (offset branco recusado,
+  playlist nova desmarca privacidade).

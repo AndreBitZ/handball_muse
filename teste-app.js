@@ -711,6 +711,16 @@ try {
     savedMeta.margins.remate.before===9 && savedMeta.margins.remate.after===4 &&
     w.__ctx.videoUrlAt(savedVideo,{parte:2,t:1860,resultado:"Golo",tipo:"Penetração"}).includes("t=4251") &&
     d.getElementById("automaticClipsStatus").textContent.includes("Prévia dos eventos actuais"));
+  // Prioridade 3: offset em branco recusado (nao vira zero) e trocar de
+  // playlist desmarca a confirmacao de privacidade.
+  d.getElementById("videoOffset2Input").value="";
+  click(d.getElementById("videoSaveBtn"));
+  const blankOffsetRefused=w.__ctx.store.posjogo.games[sessGame.id].videoOffsets[2]===4200;
+  d.getElementById("videoOffset2Input").value="70:00";
+  d.getElementById("videoUrlInput").value="https://youtu.be/abc123?list=PL999999999";
+  d.getElementById("videoUrlInput").dispatchEvent(new w.Event("input",{bubbles:true}));
+  check("prioridade3 UI offset branco recusado e playlist nova desmarca privacidade",
+    blankOffsetRefused && d.getElementById("videoPrivacyConfirm").checked===false);
   d.getElementById("calibrationEvent").value="0";
   d.getElementById("calibrationVideoSecond").value="13:00";
   click(d.getElementById("calibrationAddBtn"));

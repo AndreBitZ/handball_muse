@@ -16,6 +16,12 @@
 // - Fusão por ID de corte: o mesmo corte editado nos dois aparelhos fica
 //   uma vez (vence o updatedAt mais recente); tombstone apaga e nao
 //   ressuscita a partir de copia antiga.
+// - Prioridade 3 da auditoria: configuracao de video funde POR CAMPO com
+//   versoes (fieldVersions) e tombstones. Apagar link/MP4/ponto de
+//   calibracao propaga e nao ressuscita de copia antiga; offset zero
+//   versionado vence offset antigo; seleccao criada no iPad nao pisa
+//   margens/offsets configurados no Mac (campos diferentes, versoes
+//   diferentes). Sem versao (legado) usa-se o updatedAt do jogo.
 
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -207,6 +213,43 @@ export function normalizeLocalMp4Reference(raw) {
     selectedAt: iso(raw.selectedAt),
     deviceRole: raw.deviceRole === "postgame" ? "postgame" : null
   };
+}
+
+// --- Prioridade 3: versoes por campo da configuracao de video ---
+export const VIDEO_FIELD_KEYS = Object.freeze([
+  "video", "offset1", "offset2", "localMp4",
+  ...VIDEO_MARGIN_CATEGORIES.map(c => "margin:" + c.key)
+]);
+const VIDEO_FIELD_KEY_SET = new Set(VIDEO_FIELD_KEYS);
+export function normalizeFieldVersions(raw) {
+  const out = {};
+  Object.entries(isObj(raw) ? raw : {}).forEach(([key, value]) => {
+    if (!VIDEO_FIELD_KEY_SET.has(key) || !isObj(value) || !iso(value.updatedAt)) return;
+    out[key] = { updatedAt: value.updatedAt, deleted: value.deleted === true };
+  });
+  return out;
+}
+export function normalizeDeletedCalibrationPoints(raw) {
+  const out = {};
+  Object.entries(isObj(raw) ? raw : {}).forEach(([id, when]) => {
+    if (id && iso(when)) out[String(id).slice(0, 80)] = when;
+  });
+  return out;
+}
+// Confirmacao de privacidade ligada a video+playlist exactos: trocar de
+// playlist (ou de video) invalida a confirmacao anterior.
+export function privacyConfirmationKey(videoId, playlistId) {
+  return videoId ? String(videoId) + "|" + String(playlistId || "") : "";
+}
+// Offsets: segundos >= 0; se algum esta definido, a 2.a parte comeca
+// depois da 1.a. Ambos a zero = ainda por definir (explicito na UI).
+export function validateVideoOffsets(offset1, offset2) {
+  const o1 = numOrNull(offset1), o2 = numOrNull(offset2);
+  if (o1 === null || o2 === null || o1 < 0 || o2 < 0)
+    return { ok: false, error: "Offset inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30." };
+  if ((o1 > 0 || o2 > 0) && o2 <= o1)
+    return { ok: false, error: "O início da 2.ª parte tem de ser depois do início da 1.ª parte no vídeo. Corrige os offsets ou calibra com lances conhecidos." };
+  return { ok: true, offset1: Math.round(o1), offset2: Math.round(o2) };
 }
 
 export const AUTOMATIC_CLIP_CATEGORIES = Object.freeze([
@@ -884,18 +927,30 @@ function normalizeGameMeta(raw) {
   });
   const off = isObj(g.videoOffsets) ? g.videoOffsets : {};
   const parsedVideo = parseYouTubeUrl(g.videoUrl);
+  const privacyKey = parsedVideo
+    ? privacyConfirmationKey(parsedVideo.videoId, parsedVideo.playlistId) : "";
+  const privacyFor = cleanText(g.privacyConfirmedFor, 120);
+  // Confirmacao feita para outro video/playlist nao sobrevive a troca.
+  const privacyOk = !!parsedVideo && (!privacyFor || privacyFor === privacyKey);
+  const deletedCalibrationPoints = normalizeDeletedCalibrationPoints(
+    g.deletedCalibrationPoints);
   return {
     videoUrl: parsedVideo ? parsedVideo.url : sanitizePostgameVideoUrl(g.videoUrl),
     videoProvider: parsedVideo ? "youtube" : "",
     videoId: parsedVideo ? parsedVideo.videoId : "",
     playlistId: parsedVideo ? parsedVideo.playlistId : "",
-    privacyConfirmedAt: parsedVideo ? iso(g.privacyConfirmedAt) : null,
+    privacyConfirmedAt: privacyOk ? iso(g.privacyConfirmedAt) : null,
+    privacyConfirmedFor: privacyOk && iso(g.privacyConfirmedAt) ? privacyKey : "",
     videoOffsets: {
       1: Math.max(0, Math.round(numOrNull(off[1]) || 0)),
       2: Math.max(0, Math.round(numOrNull(off[2]) || 0))
     },
-    calibrationPoints: normalizeCalibrationPoints(g.calibrationPoints),
+    calibrationPoints: normalizeCalibrationPoints(g.calibrationPoints)
+      .filter(point => !deletedCalibrationPoints[point.id] ||
+        String(point.updatedAt || "") > deletedCalibrationPoints[point.id]),
+    deletedCalibrationPoints,
     margins: normalizeVideoMargins(g.margins),
+    fieldVersions: normalizeFieldVersions(g.fieldVersions),
     localMp4: normalizeLocalMp4Reference(g.localMp4),
     clips, deletedClips,
     exports: normalizeExportRecords(g.exports),
@@ -1003,6 +1058,87 @@ export function seedPostgameFromGames(metadata, games) {
   return out;
 }
 
+// Aplica um patch de configuracao carimbando SO os campos que mudaram.
+// E o ponto unico de escrita da UI (writePostgameVideo): apagar link ou
+// MP4 grava tombstone versionado; remover ponto de calibracao grava
+// tombstone por ID; guardar seleccoes/cortes nao carimba margens nem
+// offsets, por isso nao pisa a configuracao do outro aparelho.
+export function applyPostgamePatch(prevRaw, patch, now) {
+  const prev = normalizeGameMeta(prevRaw);
+  const p = isObj(patch) ? patch : {};
+  const stamp = iso(now) || new Date().toISOString();
+  const versions = { ...prev.fieldVersions };
+  const nextRaw = { ...prev, ...p };
+  if ("videoUrl" in p || "privacyConfirmedAt" in p) {
+    const nextVideo = parseYouTubeUrl(p.videoUrl ?? prev.videoUrl);
+    const nextUrl = nextVideo ? nextVideo.url : sanitizePostgameVideoUrl(p.videoUrl ?? "");
+    if (nextUrl !== prev.videoUrl ||
+        (p.privacyConfirmedAt ?? null) !== prev.privacyConfirmedAt)
+      versions.video = { updatedAt: stamp, deleted: !nextUrl };
+  }
+  if (isObj(p.videoOffsets)) {
+    [1, 2].forEach(part => {
+      const value = Math.max(0, Math.round(numOrNull(p.videoOffsets[part]) || 0));
+      if (value !== prev.videoOffsets[part])
+        versions["offset" + part] = { updatedAt: stamp, deleted: false };
+    });
+  }
+  if (isObj(p.margins)) {
+    const nextMargins = normalizeVideoMargins(p.margins);
+    VIDEO_MARGIN_CATEGORIES.forEach(({ key }) => {
+      if (nextMargins[key].before !== prev.margins[key].before ||
+          nextMargins[key].after !== prev.margins[key].after)
+        versions["margin:" + key] = { updatedAt: stamp, deleted: false };
+    });
+  }
+  if ("localMp4" in p) {
+    const nextMp4 = normalizeLocalMp4Reference(p.localMp4);
+    if (JSON.stringify(nextMp4) !== JSON.stringify(prev.localMp4))
+      versions.localMp4 = { updatedAt: stamp, deleted: !nextMp4 };
+  }
+  const tombstones = { ...prev.deletedCalibrationPoints };
+  if (Array.isArray(p.calibrationPoints)) {
+    const nextIds = new Set(normalizeCalibrationPoints(p.calibrationPoints)
+      .map(point => point.id));
+    prev.calibrationPoints.forEach(point => {
+      if (!nextIds.has(point.id)) tombstones[point.id] = stamp;
+    });
+    // Re-adicionar explicitamente um ponto limpa o tombstone dele.
+    nextIds.forEach(id => { delete tombstones[id]; });
+  }
+  return normalizeGameMeta({ ...nextRaw, fieldVersions: versions,
+    deletedCalibrationPoints: tombstones, updatedAt: stamp });
+}
+
+// Escolhe o lado vencedor de um campo: versao do campo manda; sem versao
+// (legado) usa o updatedAt do jogo. Empate: tombstone vence, depois o
+// lado com conteudo.
+function fieldWinner(a, b, key, hasContent) {
+  const va = a.fieldVersions[key], vb = b.fieldVersions[key];
+  const ta = (va && va.updatedAt) || a.updatedAt || "";
+  const tb = (vb && vb.updatedAt) || b.updatedAt || "";
+  if (ta !== tb) return ta > tb ? a : b;
+  const da = !!(va && va.deleted), db = !!(vb && vb.deleted);
+  if (da !== db) return da ? a : b;
+  if (hasContent) {
+    const ca = hasContent(a), cb = hasContent(b);
+    if (ca !== cb) return ca ? a : b;
+  }
+  return a;
+}
+function mergedFieldVersions(a, b) {
+  const out = {};
+  VIDEO_FIELD_KEYS.forEach(key => {
+    const va = a.fieldVersions[key], vb = b.fieldVersions[key];
+    if (!va && !vb) return;
+    if (!va) { out[key] = vb; return; }
+    if (!vb) { out[key] = va; return; }
+    if (va.updatedAt !== vb.updatedAt) { out[key] = va.updatedAt > vb.updatedAt ? va : vb; return; }
+    out[key] = va.deleted ? va : vb;
+  });
+  return out;
+}
+
 function mergeGameMeta(local, remote) {
   const a = normalizeGameMeta(local), b = normalizeGameMeta(remote);
   const newer = String(b.updatedAt || "") > String(a.updatedAt || "") ? b : a;
@@ -1019,23 +1155,43 @@ function mergeGameMeta(local, remote) {
   Object.entries(deletedClips).forEach(([id, when]) => {
     if (clips[id] && String(clips[id].updatedAt || "") <= when) delete clips[id];
   });
-  const videoSource = newer.videoUrl ? newer : older;
+  // Prioridade 3: configuracao funde POR CAMPO com versoes/tombstones.
+  // Apagar link/MP4 propaga; offset zero versionado vence o antigo;
+  // margens do Mac sobrevivem a seleccao nova do iPad e vice-versa.
+  const videoWinner = fieldWinner(a, b, "video", m => !!m.videoUrl);
+  const videoDeleted = !!(videoWinner.fieldVersions.video &&
+    videoWinner.fieldVersions.video.deleted);
+  const offsetWinner1 = fieldWinner(a, b, "offset1", m => !!m.videoOffsets[1]);
+  const offsetWinner2 = fieldWinner(a, b, "offset2", m => !!m.videoOffsets[2]);
+  const mp4Winner = fieldWinner(a, b, "localMp4", m => !!m.localMp4);
+  const mp4Deleted = !!(mp4Winner.fieldVersions.localMp4 &&
+    mp4Winner.fieldVersions.localMp4.deleted);
+  const mergedMargins = {};
+  VIDEO_MARGIN_CATEGORIES.forEach(({ key }) => {
+    mergedMargins[key] = { ...fieldWinner(a, b, "margin:" + key).margins[key] };
+  });
+  const deletedCalibrationPoints = { ...a.deletedCalibrationPoints };
+  Object.entries(b.deletedCalibrationPoints).forEach(([id, when]) => {
+    if (!deletedCalibrationPoints[id] || when > deletedCalibrationPoints[id])
+      deletedCalibrationPoints[id] = when;
+  });
   const calibrationPoints = normalizeCalibrationPoints([
-    ...older.calibrationPoints, ...newer.calibrationPoints]);
+    ...a.calibrationPoints, ...b.calibrationPoints])
+    .filter(point => !deletedCalibrationPoints[point.id] ||
+      String(point.updatedAt || "") > deletedCalibrationPoints[point.id]);
   return {
-    // Video/offsets/calibracao/margens: vence a edicao mais recente;
-    // lacuna nao apaga o outro. Pontos de calibracao fundem por ID.
-    videoUrl: videoSource.videoUrl || "",
-    videoProvider: videoSource.videoProvider || "",
-    videoId: videoSource.videoId || "",
-    playlistId: videoSource.playlistId || "",
-    privacyConfirmedAt: videoSource.privacyConfirmedAt || null,
-    videoOffsets: (newer.videoUrl || newer.videoOffsets[1] || newer.videoOffsets[2] ||
-      newer.calibrationPoints.length)
-      ? { ...newer.videoOffsets } : { ...older.videoOffsets },
+    videoUrl: videoDeleted ? "" : (videoWinner.videoUrl || ""),
+    videoProvider: videoDeleted ? "" : (videoWinner.videoProvider || ""),
+    videoId: videoDeleted ? "" : (videoWinner.videoId || ""),
+    playlistId: videoDeleted ? "" : (videoWinner.playlistId || ""),
+    privacyConfirmedAt: videoDeleted ? null : (videoWinner.privacyConfirmedAt || null),
+    privacyConfirmedFor: videoDeleted ? "" : (videoWinner.privacyConfirmedFor || ""),
+    videoOffsets: { 1: offsetWinner1.videoOffsets[1], 2: offsetWinner2.videoOffsets[2] },
     calibrationPoints,
-    margins: normalizeVideoMargins(newer.margins || older.margins),
-    localMp4: newer.localMp4 || older.localMp4 || null,
+    deletedCalibrationPoints,
+    margins: normalizeVideoMargins(mergedMargins),
+    fieldVersions: mergedFieldVersions(a, b),
+    localMp4: mp4Deleted ? null : (mp4Winner.localMp4 || null),
     clips, deletedClips,
     // Registos de exportacao fundem por ID: o iPad recebe o historico do
     // Mac sem duplicar e sem o video sair do Mac.
@@ -1363,6 +1519,8 @@ export const HandballPostgameSync = Object.freeze({
   normalizeNvidiaPocRuns, normalizeNvidiaPoc,
   TRACKING_COURT_ZONES, normalizeTrackingPocSettings,
   normalizeTrackingPocRun, normalizeTrackingPocRuns, normalizeTrackingPoc,
+  VIDEO_FIELD_KEYS, normalizeFieldVersions, normalizeDeletedCalibrationPoints,
+  privacyConfirmationKey, validateVideoOffsets, applyPostgamePatch,
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,

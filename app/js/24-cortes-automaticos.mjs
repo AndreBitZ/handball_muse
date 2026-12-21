@@ -4,8 +4,8 @@
 // A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
 // nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
 // apenas metadados; o iPad consulta timestamps e estados.
-import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.60.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.60.0";
+import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.61.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.61.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];

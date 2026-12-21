@@ -1,17 +1,17 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.60.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.60.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.60.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.60.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.60.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.60.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.60.0";
-import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.60.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.60.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.60.0";
-import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.60.0";
-import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.60.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.61.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.61.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.61.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.61.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.61.0";
+import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.61.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.61.0";
+import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.61.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.61.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.61.0";
+import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.61.0";
+import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.61.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -2728,8 +2728,13 @@ function writePostgameVideo(g,patch){
   const now=new Date().toISOString();
   ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
   const prev=postgameMeta(g);
-  const next=HandballPostgameSync.normalizePostgameMetadata({version:1,deletedGames:{},
-    games:{[g.id]:{...prev,...patch,clips:patch.clips||prev.clips||{},deletedClips:patch.deletedClips||prev.deletedClips||{},selections:patch.selections||prev.selections||[],deletedSelections:patch.deletedSelections||prev.deletedSelections||{},updatedAt:now}}}).games[g.id];
+  // Prioridade 3: carimba versoes so nos campos de configuracao que
+  // mudaram (link/offsets/margens/MP4/calibracao com tombstones), para a
+  // fusao por campo nao ressuscitar apagados nem pisar o outro aparelho.
+  const next=HandballPostgameSync.applyPostgamePatch(prev,
+    {clips:prev.clips||{},deletedClips:prev.deletedClips||{},
+     selections:prev.selections||[],deletedSelections:prev.deletedSelections||{},
+     ...patch},now);
   ctx.store.posjogo.games[g.id]=next;
   delete ctx.store.posjogo.deletedGames[g.id];
   g.videoUrl=next.videoUrl; g.videoOffsetSeconds=next.videoOffsets[1]||0;
@@ -2809,24 +2814,36 @@ function bindVideoSection(g,rerender){
   const urlInput=$("videoUrlInput"),privacyConfirm=$("videoPrivacyConfirm");
   if(urlInput&&privacyConfirm)urlInput.oninput=()=>{
     const parsed=HandballPostgameSync.parseYouTubeUrl(urlInput.value);
-    if(!parsed||parsed.videoId!==postgameMeta(g).videoId)privacyConfirm.checked=false;
+    const meta=postgameMeta(g);
+    if(!parsed||parsed.videoId!==meta.videoId||parsed.playlistId!==meta.playlistId)
+      privacyConfirm.checked=false;
   };
   const saveBtn=$("videoSaveBtn");
   if(saveBtn)saveBtn.onclick=()=>{
     const raw=$("videoUrlInput").value.trim();
     const parsed=raw?HandballPostgameSync.parseYouTubeUrl(raw):null;
-    const off1=parseVideoOffset($("videoOffset1Input").value);
-    const off2=parseVideoOffset($("videoOffset2Input").value);
+    const off1Raw=$("videoOffset1Input").value.trim();
+    const off2Raw=$("videoOffset2Input").value.trim();
+    const off1=parseVideoOffset(off1Raw);
+    const off2=parseVideoOffset(off2Raw);
     if(raw&&!parsed){mostrarMensagem("Link inválido para esta etapa. Cola um vídeo YouTube ou vídeo dentro de playlist YouTube; vídeo nunca fica na Drive.");return;}
     if(parsed&&!$("videoPrivacyConfirm").checked){
       mostrarMensagem("Confirma primeiro que o vídeo/playlist YouTube está não listado.");return;}
     if(off1===null||off2===null){mostrarMensagem("Offset inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
+    // Offset em branco nao vira zero em silencio: 0 tem de ser explicito.
+    if(!off1Raw||!off2Raw){mostrarMensagem("Indica os dois offsets de início de parte. Escreve 0 se a parte começa no início do vídeo; em branco não é assumido.");return;}
+    const offsetsCheck=HandballPostgameSync.validateVideoOffsets(off1,off2);
+    if(!offsetsCheck.ok){mostrarMensagem(offsetsCheck.error);return;}
     const prev=postgameMeta(g);
+    const sameVideoPlaylist=parsed&&prev.videoId===parsed.videoId&&
+      prev.playlistId===parsed.playlistId;
     writePostgameVideo(g,{
       videoUrl:parsed?parsed.url:"",
-      privacyConfirmedAt:parsed?(prev.videoId===parsed.videoId&&prev.privacyConfirmedAt
+      privacyConfirmedAt:parsed?(sameVideoPlaylist&&prev.privacyConfirmedAt
         ?prev.privacyConfirmedAt:new Date().toISOString()):null,
-      videoOffsets:{1:off1,2:off2},
+      privacyConfirmedFor:parsed
+        ?HandballPostgameSync.privacyConfirmationKey(parsed.videoId,parsed.playlistId):"",
+      videoOffsets:{1:offsetsCheck.offset1,2:offsetsCheck.offset2},
       margins:readVideoMarginsFromForm()
     });
     save({touchGame:false}); rerender();
@@ -2867,7 +2884,9 @@ function bindVideoSection(g,rerender){
     [1,2].forEach(part=>{
       if(summary.byPart[part].offset!=null)offsets[part]=Math.max(0,summary.byPart[part].offset);
     });
-    writePostgameVideo(g,{videoOffsets:offsets});
+    const offsetsCheck=HandballPostgameSync.validateVideoOffsets(offsets[1],offsets[2]);
+    if(!offsetsCheck.ok){mostrarMensagem("Calibração não aplicada: "+offsetsCheck.error);return;}
+    writePostgameVideo(g,{videoOffsets:{1:offsetsCheck.offset1,2:offsetsCheck.offset2}});
     save({touchGame:false}); rerender();
   };
 
