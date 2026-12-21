@@ -295,6 +295,55 @@ function normalizeClipSeven(raw) {
   });
   return out.slice(0, 7);
 }
+function normalizeClipSourceSnapshot(raw) {
+  if (!isObj(raw)) return null;
+  const categories = [...new Set((Array.isArray(raw.categories) ? raw.categories : [])
+    .map(String).filter(key => CLIP_CATEGORY_KEYS.has(key)))];
+  const marginCat = v => VIDEO_MARGIN_CATEGORIES.some(c => c.key === v) ? v : "";
+  return {
+    startSeconds: cleanSecond(raw.startSeconds),
+    endSeconds: cleanSecond(raw.endSeconds),
+    videoEventSecond: cleanSecond(raw.videoEventSecond),
+    eventGameSecond: cleanSecond(raw.eventGameSecond),
+    gameStartSeconds: cleanSecond(raw.gameStartSeconds),
+    gameEndSeconds: cleanSecond(raw.gameEndSeconds),
+    offsetSeconds: cleanSecond(raw.offsetSeconds),
+    eventIds: [...new Set((Array.isArray(raw.eventIds) ? raw.eventIds : [])
+      .map(id => cleanText(id, 80)).filter(Boolean))].slice(0, 40),
+    team: cleanTeam(raw.team), defendingTeam: cleanTeam(raw.defendingTeam),
+    athlete: normalizeClipPerson(raw.athlete),
+    athleteTeam: cleanTeam(raw.athleteTeam),
+    counterpart: normalizeClipPerson(raw.counterpart),
+    counterpartTeam: cleanTeam(raw.counterpartTeam),
+    result: cleanText(raw.result, 60), outcome: cleanText(raw.outcome, 100),
+    type: cleanText(raw.type, 60), zone: cleanText(raw.zone, 60),
+    goalZone: cleanText(raw.goalZone, 60),
+    situation: cleanText(raw.situation, 60), system: cleanText(raw.system, 60),
+    categories,
+    marginBefore: cleanSecond(raw.marginBefore),
+    marginAfter: cleanSecond(raw.marginAfter),
+    marginBeforeCategory: marginCat(raw.marginBeforeCategory),
+    marginAfterCategory: marginCat(raw.marginAfterCategory)
+  };
+}
+function normalizeClipCalibration(raw) {
+  if (!isObj(raw)) return null;
+  const points = cleanSecond(raw.points);
+  if (points === null) return null;
+  return {
+    part: Number(raw.part) === 2 ? 2 : 1,
+    points,
+    maxErrorSeconds: cleanSecond(raw.maxErrorSeconds),
+    meanErrorSeconds: numOrNull(raw.meanErrorSeconds) === null ? null
+      : Math.max(0, Math.round(Number(raw.meanErrorSeconds) * 10) / 10),
+    offsetSeconds: cleanSecond(raw.offsetSeconds),
+    calibrationOffsetSeconds: raw.calibrationOffsetSeconds == null ? null
+      : Math.round(Number(raw.calibrationOffsetSeconds)),
+    offsetDeltaSeconds: raw.offsetDeltaSeconds == null ? null
+      : Math.max(0, Math.round(Number(raw.offsetDeltaSeconds))),
+    offsetApplied: raw.offsetApplied === true
+  };
+}
 function normalizeClip(raw, gameId) {
   if (!isObj(raw) || !raw.id) return null;
   const start = cleanSecond(raw.startSeconds), end = cleanSecond(raw.endSeconds);
@@ -312,6 +361,12 @@ function normalizeClip(raw, gameId) {
     eventId: raw.eventId ? cleanText(raw.eventId, 80) : (eventIds[0] || null),
     eventIds,
     possessionId: raw.possessionId ? cleanText(raw.possessionId, 100) : null,
+    // Prioridade 5: identidade estavel do lance (independente do indice do
+    // evento) e snapshot automatico para detectar revisto obsoleto/orfao.
+    sourceKey: cleanText(raw.sourceKey, 140),
+    sourceEventKeys: [...new Set((Array.isArray(raw.sourceEventKeys)
+      ? raw.sourceEventKeys : []).map(id => cleanText(id, 140)).filter(Boolean))].slice(0, 40),
+    sourceSnapshot: normalizeClipSourceSnapshot(raw.sourceSnapshot),
     kind: ["posse", "evento", "sequencia"].includes(raw.kind) ? raw.kind : "evento",
     categories,
     part: Number(raw.part) === 2 ? 2 : Number(raw.part) === 1 ? 1 : null,
@@ -349,8 +404,15 @@ function normalizeClip(raw, gameId) {
     sevenCoverage: ["exacto", "parcial", "sem-cobertura"].includes(raw.sevenCoverage)
       ? raw.sevenCoverage : "sem-cobertura",
     confidence: ["alta", "media", "baixa"].includes(raw.confidence) ? raw.confidence : null,
+    confidenceReasons: [...new Set((Array.isArray(raw.confidenceReasons)
+      ? raw.confidenceReasons : []).map(v => cleanText(v, 140)).filter(Boolean))].slice(0, 8),
+    calibration: normalizeClipCalibration(raw.calibration),
     marginCategory: VIDEO_MARGIN_CATEGORIES.some(c => c.key === raw.marginCategory)
       ? raw.marginCategory : "",
+    marginBeforeCategory: VIDEO_MARGIN_CATEGORIES.some(c => c.key === raw.marginBeforeCategory)
+      ? raw.marginBeforeCategory : "",
+    marginAfterCategory: VIDEO_MARGIN_CATEGORIES.some(c => c.key === raw.marginAfterCategory)
+      ? raw.marginAfterCategory : "",
     source: raw.source === "automatico-eventos" ? raw.source : cleanText(raw.source, 60),
     status: ["proposto", "confirmado", "rejeitado"].includes(raw.status) ? raw.status : "proposto",
     // Etapa 5: revisao manual depois do automatico. O snapshot automatico
@@ -995,13 +1057,22 @@ export function normalizeMarginPatterns(raw) {
     const item = isObj(src.byCategory && src.byCategory[key]) ? src.byCategory[key] : null;
     if (!item) return;
     const samples = cleanSecond(item.samples);
-    if (!samples) return;
+    // Prioridade 5: amostras por lado. Legado sem lados conta para os dois;
+    // lado sem amostras fica null e nunca sobrescreve a margem do jogo.
+    const beforeSamples = item.beforeSamples == null ? (samples || 0)
+      : (cleanSecond(item.beforeSamples) || 0);
+    const afterSamples = item.afterSamples == null ? (samples || 0)
+      : (cleanSecond(item.afterSamples) || 0);
+    if (!beforeSamples && !afterSamples) return;
     byCategory[key] = {
-      samples,
-      before: clampMargin(item.before),
-      after: clampMargin(item.after),
-      beforeDelta: Math.max(-60, Math.min(60, Math.round(Number(item.beforeDelta) || 0))),
-      afterDelta: Math.max(-60, Math.min(60, Math.round(Number(item.afterDelta) || 0))),
+      samples: Math.max(beforeSamples, afterSamples),
+      beforeSamples, afterSamples,
+      before: beforeSamples ? clampMargin(item.before) : null,
+      after: afterSamples ? clampMargin(item.after) : null,
+      beforeDelta: beforeSamples
+        ? Math.max(-60, Math.min(60, Math.round(Number(item.beforeDelta) || 0))) : null,
+      afterDelta: afterSamples
+        ? Math.max(-60, Math.min(60, Math.round(Number(item.afterDelta) || 0))) : null,
       updatedAt: iso(item.updatedAt)
     };
   });

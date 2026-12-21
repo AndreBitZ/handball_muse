@@ -1,17 +1,17 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.62.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.62.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.62.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.62.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.62.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.62.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.62.0";
-import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.62.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.62.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.62.0";
-import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.62.0";
-import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.62.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.63.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.63.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.63.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.63.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.63.0";
+import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.63.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.63.0";
+import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.63.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.63.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.63.0";
+import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.63.0";
+import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.63.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -288,8 +288,23 @@ function clipStatusBadge(clip){
   const corrected=clip.manualCorrection?" · corrigido à mão":"";
   return `<span class="clipStatusBadge clipStatus-${escHtml(clip.status||"proposto")}">${escHtml(label+corrected)}</span>`;
 }
+function clipHealthFor(g,meta){
+  const preview=automaticClipsPreview(g,meta);
+  return HandballAutomaticClips.clipHealth(g,meta,meta.clips||{},preview.clips);
+}
+function clipHealthBadge(health){
+  if(!health||health.state==="actual")return "";
+  const label=health.state==="orfao"?"Órfão":"Obsoleto";
+  const reasons=(health.reasons||[]).join("; ");
+  return ` <span class="clipHealthBadge clipHealth-${escHtml(health.state)}" title="${escHtml(reasons)}">${label}${reasons?" · "+escHtml(reasons):""}</span>`;
+}
+function clipConfidenceText(clip){
+  const reasons=(clip.confidenceReasons||[]).join("; ");
+  return "confiança "+(clip.confidence||"—")+(reasons?" ("+reasons+")":"");
+}
 function automaticClipRows(g,clips){
   const meta=postgameMeta(g);
+  const health=clipHealthFor(g,meta).byId;
   const canEdit=deviceRole()==="postgame";
   return clips.map(clip=>{
     const windowLabel=fmtClock(clip.startSeconds)+"–"+fmtClock(clip.endSeconds);
@@ -309,8 +324,8 @@ function automaticClipRows(g,clips){
       ${clip.status==="rejeitado"?`<button type="button" data-clip-confirm-one="${escHtml(clip.id)}">Confirmar</button>
       <button type="button" data-clip-return="${escHtml(clip.id)}">Voltar a por rever</button>`:""}
       <button type="button" data-clip-edit="${escHtml(clip.id)}">Corrigir</button></span>`:"";
-    return `<div class="gameRow videoEventRow automaticClipRow"><span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}
-      <small>${escHtml(context)}${xg} · ${seven} · confiança ${escHtml(clip.confidence||"—")}</small>
+    return `<div class="gameRow videoEventRow automaticClipRow"><span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}${clipHealthBadge(health[clip.id])}
+      <small>${escHtml(context)}${xg} · ${seven} · ${escHtml(clipConfidenceText(clip))}</small>
       <span class="automaticClipTags">${(clip.categories||[]).map(key=>`<i>${escHtml(clipCategoryLabel(key))}</i>`).join("")}</span>
       <small>janela vídeo ${windowLabel} · margem ${clip.marginBefore??"—"}s antes / ${clip.marginAfter??"—"}s depois${clip.reviewedAt?" · revisto no Mac":""}</small>
       ${reviewButtons}</span>
@@ -326,12 +341,13 @@ function marginPatternsHtml(){
     ctx.store.posjogo&&ctx.store.posjogo.marginPatterns);
   const entries=Object.entries(patterns.byCategory);
   if(!entries.length)
-    return '<p class="hint" id="marginPatternsStatus">Padrões de margem: ainda sem amostras. Corrige início/fim de cortes e confirma; a app aprende a mediana por tipo de evento.</p>';
+    return '<p class="hint" id="marginPatternsStatus">Padrões de margem: ainda sem amostras. Corrige início e/ou fim de cortes e confirma; a app aprende só o lado corrigido, na categoria desse lado.</p>';
   const chips=entries.map(([key,pattern])=>{
     const cat=HandballPostgameSync.VIDEO_MARGIN_CATEGORIES.find(c=>c.key===key);
-    const delta=(pattern.beforeDelta>0?"+":"")+pattern.beforeDelta+"s antes / "+
-      (pattern.afterDelta>0?"+":"")+pattern.afterDelta+"s depois";
-    return `<span class="automaticClipCount"><b>${escHtml(cat?cat.label:key)}</b> ${pattern.before}s/${pattern.after}s · ${pattern.samples} amostra(s) · ajuste ${delta}</span>`;
+    const side=(label,value,delta,n)=>n?
+      label+" "+value+"s (n="+n+", ajuste "+(delta>0?"+":"")+delta+"s)":
+      label+" sem amostras";
+    return `<span class="automaticClipCount"><b>${escHtml(cat?cat.label:key)}</b> ${side("antes",pattern.before,pattern.beforeDelta,pattern.beforeSamples)} · ${side("depois",pattern.after,pattern.afterDelta,pattern.afterSamples)}</span>`;
   }).join("");
   return `<p class="hint" id="marginPatternsStatus">Padrões de margem aprendidos das tuas correcções confirmadas (mediana, todos os jogos):</p>
   <div class="automaticClipCounts">${chips}</div>`;
@@ -360,7 +376,10 @@ function videoSectionHtml(g){
   const reviewSummary=HandballClipReview.reviewSummary(meta.clips||{});
   const preview=automaticClipsPreview(g,meta);
   const previewMerge=HandballAutomaticClips.mergeGeneratedClips(meta.clips||{},meta.deletedClips||{},preview.clips);
-  const clipsStale=savedClips.length>0&&(previewMerge.summary.added>0||previewMerge.summary.updated>0);
+  const clipHealth=HandballAutomaticClips.clipHealth(g,meta,meta.clips||{},preview.clips);
+  const healthSummary=clipHealth.summary;
+  const clipsStale=savedClips.length>0&&(previewMerge.summary.added>0||previewMerge.summary.updated>0||
+    healthSummary.reviewedStale>0||healthSummary.reviewedOrphan>0);
   const clipPlayers=[...new Set(savedClips.flatMap(c=>[c.athlete&&c.athlete.nome,c.counterpart&&c.counterpart.nome]).filter(Boolean))].sort();
   const categoryChips=HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(cat=>
     `<span class="automaticClipCount"><b>${clipSummary.byCategory[cat.key]||0}</b> ${escHtml(cat.label)}</span>`).join("");
@@ -419,7 +438,7 @@ function videoSectionHtml(g){
   <p class="hint">O Mac gera posses, ataques, defesas, golos, perdas, roubos, blocos, 7m, exclusões, contra-ataques e situações a partir dos eventos, offsets/calibração e margens. Cada corte nasce <b>por rever</b>; a identificação manual só entra depois, na revisão. Regenerar actualiza os propostos e nunca pisa confirmados, rejeitados ou corrigidos à mão.</p>
   <div class="automaticClipCounts">${categoryChips}</div>
   <p class="hint" id="automaticClipsStatus">${savedClips.length?
-    savedClips.length+" corte(s) guardado(s): "+reviewSummary.proposed+" por rever, "+reviewSummary.confirmed+" confirmado(s), "+reviewSummary.rejected+" rejeitado(s)."+(clipsStale?" Eventos ou configuração de vídeo mudaram desde a geração: regenera no Mac para actualizar os propostos; os revistos ficam intactos.":"")
+    savedClips.length+" corte(s) guardado(s): "+reviewSummary.proposed+" por rever, "+reviewSummary.confirmed+" confirmado(s), "+reviewSummary.rejected+" rejeitado(s)."+(healthSummary.reviewedStale||healthSummary.reviewedOrphan?" Revistos obsoletos: "+healthSummary.reviewedStale+"; revistos órfãos: "+healthSummary.reviewedOrphan+" — ficam visíveis com motivo e nunca são apagados nem pisados ao regenerar.":"")+(clipsStale?" Eventos ou configuração de vídeo mudaram desde a geração: regenera no Mac para actualizar os propostos; os revistos ficam intactos e marcados obsoleto/órfão quando aplicável.":"")
     :"Ainda sem cortes guardados. Prévia dos eventos actuais: "+preview.summary.total+" corte(s), "+preview.summary.possessions+" posse(s)."+(canEdit?" Gera no Mac para guardar, rever e sincronizar.":" Gera no Mac e sincroniza para aparecerem aqui.")}
   ${preview.summary.skippedNoTime?" "+preview.summary.skippedNoTime+" evento(s) sem tempo ficaram fora, sem tempo inventado.":""}
   ${preview.warnings.length?" "+escHtml(preview.warnings.join(" ")):""}</p>
@@ -431,6 +450,7 @@ function videoSectionHtml(g){
     "Confirma em lote os cortes certos, corrige início, fim, atleta e tipo onde for preciso e rejeita os errados. Guardar uma correcção confirma o corte e alimenta os padrões de margem."
     :"Estados sincronizados do Mac: por rever, confirmado ou rejeitado. Rejeitados ficam escondidos na vista activa e só aparecem no filtro Rejeitados."}
   Revisão: ${reviewSummary.reviewed}/${reviewSummary.total} (${reviewSummary.reviewedPercent}%) · ${reviewSummary.corrected} corrigido(s) à mão.</p>
+  ${healthSummary.stale||healthSummary.orphan?`<p class="warn" id="clipHealthStatus">${healthSummary.stale} corte(s) obsoleto(s) e ${healthSummary.orphan} órfão(s) face aos eventos/offsets actuais (${healthSummary.reviewedStale} revisto(s) obsoleto(s), ${healthSummary.reviewedOrphan} revisto(s) órfão(s)). Usa os filtros Obsoletos/Órfãos, confirma o motivo em cada cartão e corrige, rejeita ou mantém — regenerar não os apaga nem pisa.</p>`:'<p class="hint" id="clipHealthStatus">Sem cortes obsoletos nem órfãos face aos eventos e offsets actuais.</p>'}
   ${marginPatternsHtml()}
   ${canEdit?`<p class="row"><button id="marginPatternsApplyBtn" style="flex:1;padding:12px">Aplicar padrões às margens deste jogo</button></p>
   <div class="clipBatchBar">
@@ -457,7 +477,7 @@ function videoSectionHtml(g){
     <button type="button" id="clipEditCancelBtn" style="flex:1;padding:12px">Cancelar</button></p>
   </div>`:""}
   <div class="row">
-    <select id="clipEstado" style="flex:1"><option value="ativos">Activos (por rever + confirmados)</option><option value="proposto">Por rever</option><option value="confirmado">Confirmados</option><option value="rejeitado">Rejeitados</option><option value="todos">Todos os estados</option></select>
+    <select id="clipEstado" style="flex:1"><option value="ativos">Activos (por rever + confirmados)</option><option value="proposto">Por rever</option><option value="confirmado">Confirmados</option><option value="rejeitado">Rejeitados</option><option value="todos">Todos os estados</option><option value="obsoleto">Obsoletos</option><option value="orfao">Órfãos</option></select>
     <select id="clipCategoria" style="flex:1"><option value="">Todas as listas</option>${HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(cat=>opt(cat.key,cat.label+" ("+(clipSummary.byCategory[cat.key]||0)+")")).join("")}</select>
     <select id="clipEquipa" style="flex:1"><option value="">As duas equipas</option>${opt("MinhaEquipa",g.teamName)}${opt("Adversário",g.oppName)}</select>
     <select id="clipJogadora" style="flex:1"><option value="">Todas as jogadoras</option>${clipPlayers.map(x=>opt(x)).join("")}</select>
@@ -2238,6 +2258,7 @@ function consultationSectionHtml(g,meta,canEdit){
 }
 function consultationCardRows(g,clips,myIds){
   const meta=postgameMeta(g);
+  const health=clipHealthFor(g,meta).byId;
   const selected=new Set(myIds||[]);
   const currentId=clipConsultSequence&&clipConsultSequence.gameId===g.id&&
     clipConsultSequence.queue[clipConsultSequence.index]
@@ -2260,10 +2281,10 @@ function consultationCardRows(g,clips,myIds){
     const inMine=selected.has(clip.id);
     return `<article class="clipConsultItem${clip.id===currentId?" current":""}" data-consult-card="${escHtml(clip.id)}">
       <div class="clipConsultItemHead"><span class="clipConsultOrder">${index+1}</span>
-      <span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}
+      <span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}${clipHealthBadge(health[clip.id])}
       <small>${escHtml(context)}</small></span></div>
       <div class="automaticClipTags">${chips.map(chip=>`<i>${escHtml(chip)}</i>`).join("")}</div>
-      <small class="clipConsultWindow">YouTube ${windowLabel} · ${Math.max(0,clip.endSeconds-clip.startSeconds)}s · confiança ${escHtml(clip.confidence||"—")}</small>
+      <small class="clipConsultWindow">YouTube ${windowLabel} · ${Math.max(0,clip.endSeconds-clip.startSeconds)}s · ${escHtml(clipConfidenceText(clip))}</small>
       <div class="clipConsultItemActions">
         <button type="button" data-consult-play="${escHtml(clip.id)}" ${meta.videoId&&clip.status!=="rejeitado"?"":"disabled"}>${clip.status==="rejeitado"?"Rejeitado":"▶ Ver corte"}</button>
         ${youtube?`<a href="${escHtml(youtube)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube ${fmtClock(clip.startSeconds)}</a>`:""}
@@ -2604,9 +2625,12 @@ function renderClipList(g){
   const category=$("clipCategoria")?$("clipCategoria").value:"";
   const equipa=$("clipEquipa")?$("clipEquipa").value:"";
   const jogadora=$("clipJogadora")?$("clipJogadora").value:"";
+  const health=clipHealthFor(g,meta).byId;
   const clips=Object.values(meta.clips||{})
     .filter(clip=>(estado==="todos"||(estado==="ativos"
-        ?clip.status!=="rejeitado":clip.status===estado))&&
+        ?clip.status!=="rejeitado":(estado==="obsoleto"||estado==="orfao")
+        ?health[clip.id]&&health[clip.id].state===estado
+        :clip.status===estado))&&
       (!category||(clip.categories||[]).includes(category))&&
       (!equipa||clip.team===equipa||clip.defendingTeam===equipa)&&
       (!jogadora||clip.athlete&&clip.athlete.nome===jogadora||

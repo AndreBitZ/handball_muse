@@ -69,3 +69,18 @@ no ecrã.
   fornece frames/áudio. MP4 local no Mac salta para o início do corte.
 - Ainda não há confirmar/corrigir/rejeitar, identificação manual,
   selecções de treino, exportação de clips nem análise visual.
+
+## Prioridade 5 da auditoria (v8.63.0)
+
+- IDs de corte estáveis e independentes do índice: com ID de evento usa-se
+  esse ID; sem ID usa-se fingerprint do conteúdo do evento, com desempate
+  só entre eventos idênticos. Posse ancora no evento de desfecho.
+- Cada corte guarda `sourceKey`, `sourceEventKeys`, snapshot automático,
+  categorias de margem por lado e calibração da parte.
+- Confiança inclui calibração: sem pontos nunca é alta, 1 ponto não mede
+  erro, erro máximo grande ou offset diferente da calibração baixa a
+  confiança, sempre com motivos visíveis.
+- Revisto obsoleto (evento, offset, calibração ou margem mudou) e órfão
+  (evento apagado ou corte já não nasce dos eventos) ficam visíveis com
+  motivo, contagens e filtros próprios; regenerar nunca os apaga nem pisa
+  e casa revistos legados por eventos sem duplicar.

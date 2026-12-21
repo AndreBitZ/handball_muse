@@ -4,8 +4,8 @@
 // proposto e aprender padroes de margem das correccoes confirmadas.
 // Modulo puro: sem DOM, sem rede, sem dados de equipas. Quem chama (Mac)
 // grava no fragmento posjogo; o iPad apenas consulta os estados.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.62.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.62.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.63.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.63.0";
 
 export const CLIP_REVIEW_STATUSES = Object.freeze([
   { key: "proposto", label: "Por rever" },
@@ -144,6 +144,19 @@ export function correctClip(clip, patch = {}, options = {}) {
     correctedFields.add("categorias");
   else correctedFields.delete("categorias");
 
+  // Prioridade 5: guardar sem mudar nada face ao corte actual ja
+  // confirmado nao reescreve reviewedAt/updatedAt nem alimenta padroes,
+  // mesmo que exista correccao anterior face ao snapshot automatico.
+  if (clip.status === "confirmado" &&
+      start === cleanSecond(clip.startSeconds) &&
+      end === cleanSecond(clip.endSeconds) &&
+      samePerson(athlete, cleanPerson(clip.athlete)) &&
+      athleteTeam === cleanTeam(clip.athleteTeam) &&
+      type === String(clip.type || "") &&
+      categories.slice().sort().join(",") ===
+        [...(clip.categories || [])].sort().join(","))
+    return { ok: true, unchanged: true,
+      clip: HandballPostgameSync.normalizeAutomaticClip(clone(clip), clip.gameId) };
   const at = nowIso(options);
   const corrected = {
     ...clone(clip),
@@ -188,41 +201,80 @@ export function marginCategoryOfClip(clip) {
 }
 
 // Aprende padroes de TODOS os jogos: so cortes confirmados com correccao
-// manual de inicio/fim contam. Sugestao = mediana absoluta das margens
-// efectivas; delta = mediana do ajuste face a janela automatica.
+// manual contam, e SO o lado realmente corrigido (inicio -> margem antes
+// na categoria do primeiro evento; fim -> margem depois na categoria do
+// ultimo evento). Lado sem correccao ou sem delta nao gera amostra, e
+// reaprender sem mudanca preserva updatedAt (nao actualiza padroes a toa).
+export function marginBeforeCategoryOfClip(clip) {
+  return (clip && clip.marginBeforeCategory) || marginCategoryOfClip(clip);
+}
+export function marginAfterCategoryOfClip(clip) {
+  return (clip && clip.marginAfterCategory) || marginCategoryOfClip(clip);
+}
 export function learnMarginPatterns(metadata, options = {}) {
   const meta = HandballPostgameSync.normalizePostgameMetadata(metadata);
+  const previous = HandballPostgameSync.normalizeMarginPatterns(
+    options.previous || meta.marginPatterns);
   const samples = {};
+  const bucket = key => samples[key] =
+    samples[key] || { before: [], after: [], beforeDelta: [], afterDelta: [] };
   Object.values(meta.games).forEach(gameMeta => {
     Object.values(gameMeta.clips || {}).forEach(clip => {
       if (clip.status !== "confirmado" || !clip.manualCorrection) return;
-      if (!(clip.correctedFields || []).some(f => f === "inicio" || f === "fim")) return;
-      const key = marginCategoryOfClip(clip);
-      if (!key) return;
-      samples[key] = samples[key] || { before: [], after: [], beforeDelta: [], afterDelta: [] };
-      if (clip.marginBefore != null) samples[key].before.push(clip.marginBefore);
-      if (clip.marginAfter != null) samples[key].after.push(clip.marginAfter);
-      if (clip.originalStartSeconds != null && clip.startSeconds != null)
-        samples[key].beforeDelta.push(clip.originalStartSeconds - clip.startSeconds);
-      if (clip.originalEndSeconds != null && clip.endSeconds != null)
-        samples[key].afterDelta.push(clip.endSeconds - clip.originalEndSeconds);
+      const fields = clip.correctedFields || [];
+      const startDelta = clip.originalStartSeconds != null && clip.startSeconds != null
+        ? clip.originalStartSeconds - clip.startSeconds : 0;
+      const endDelta = clip.originalEndSeconds != null && clip.endSeconds != null
+        ? clip.endSeconds - clip.originalEndSeconds : 0;
+      const startCorrected = fields.length
+        ? fields.includes("inicio") : startDelta !== 0;
+      const endCorrected = fields.length
+        ? fields.includes("fim") : endDelta !== 0;
+      if (startCorrected && startDelta !== 0 && clip.marginBefore != null) {
+        const key = marginBeforeCategoryOfClip(clip);
+        if (key) {
+          bucket(key).before.push(clip.marginBefore);
+          bucket(key).beforeDelta.push(startDelta);
+        }
+      }
+      if (endCorrected && endDelta !== 0 && clip.marginAfter != null) {
+        const key = marginAfterCategoryOfClip(clip);
+        if (key) {
+          bucket(key).after.push(clip.marginAfter);
+          bucket(key).afterDelta.push(endDelta);
+        }
+      }
     });
   });
   const at = nowIso(options);
   const byCategory = {};
-  Object.entries(samples).forEach(([key, s]) => {
-    const count = Math.max(s.before.length, s.after.length);
-    if (!count) return;
-    byCategory[key] = {
-      samples: count,
-      before: median(s.before) ?? 0,
-      after: median(s.after) ?? 0,
-      beforeDelta: median(s.beforeDelta) ?? 0,
-      afterDelta: median(s.afterDelta) ?? 0,
+  Object.entries(samples).forEach(([key, sample]) => {
+    const beforeSamples = sample.before.length;
+    const afterSamples = sample.after.length;
+    if (!beforeSamples && !afterSamples) return;
+    const pattern = {
+      samples: Math.max(beforeSamples, afterSamples),
+      beforeSamples, afterSamples,
+      before: beforeSamples ? median(sample.before) : null,
+      after: afterSamples ? median(sample.after) : null,
+      beforeDelta: beforeSamples ? median(sample.beforeDelta) : null,
+      afterDelta: afterSamples ? median(sample.afterDelta) : null,
       updatedAt: at
     };
+    const prev = previous.byCategory[key];
+    const same = prev && ["samples", "beforeSamples", "afterSamples",
+      "before", "after", "beforeDelta", "afterDelta"]
+      .every(field => (prev[field] ?? null) === (pattern[field] ?? null));
+    if (same) pattern.updatedAt = prev.updatedAt;
+    byCategory[key] = pattern;
   });
-  return HandballPostgameSync.normalizeMarginPatterns({ byCategory, updatedAt: at });
+  const sameAll = JSON.stringify(Object.keys(byCategory).sort()) ===
+      JSON.stringify(Object.keys(previous.byCategory).sort()) &&
+    Object.entries(byCategory).every(([key, pattern]) =>
+      pattern.updatedAt === previous.byCategory[key]?.updatedAt);
+  return HandballPostgameSync.normalizeMarginPatterns({
+    byCategory, updatedAt: sameAll && previous.updatedAt ? previous.updatedAt : at
+  });
 }
 
 // Aplica os padroes as margens de um jogo (explicito, idempotente): as
@@ -234,9 +286,12 @@ export function applyMarginPatterns(margins, patterns) {
   const applied = [];
   Object.entries(learned.byCategory).forEach(([key, pattern]) => {
     if (!next[key]) return;
-    if (next[key].before !== pattern.before || next[key].after !== pattern.after)
+    // Lado sem amostras mantem a margem actual do jogo.
+    const before = pattern.beforeSamples ? pattern.before : next[key].before;
+    const after = pattern.afterSamples ? pattern.after : next[key].after;
+    if (next[key].before !== before || next[key].after !== after)
       applied.push(key);
-    next[key] = { before: pattern.before, after: pattern.after };
+    next[key] = { before, after };
   });
   return { margins: HandballPostgameSync.normalizeVideoMargins(next), applied };
 }
@@ -245,5 +300,6 @@ export const HandballClipReview = Object.freeze({
   CLIP_REVIEW_STATUSES, CLIP_TYPE_OPTIONS, clipStatusLabel, isReviewedClip,
   reviewSummary, confirmClips, rejectClips, returnClipsToProposed,
   correctClip, correctClipInMap, marginCategoryOfClip,
+  marginBeforeCategoryOfClip, marginAfterCategoryOfClip,
   learnMarginPatterns, applyMarginPatterns
 });

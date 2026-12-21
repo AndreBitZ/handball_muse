@@ -60,3 +60,14 @@ no iPad.
   do André depois dos cortes automáticos, como combinado.
 - Ainda não há listas de treino, exportação de clips, análise visual nem
   tracking: são as etapas seguintes.
+
+## Prioridade 5 da auditoria (v8.63.0)
+
+- Padrões de margem aprendem só o lado realmente corrigido: início alimenta
+  a margem antes na categoria do primeiro evento; fim alimenta a margem
+  depois na categoria do último evento. Lado sem amostras fica `null` e
+  aplicar padrões nunca sobrescreve esse lado.
+- Guardar correcção sem mudança num corte já confirmado não reescreve
+  `reviewedAt`/`updatedAt`; reaprender padrões sem mudança preserva
+  `updatedAt` por categoria e global.
+- A revisão mostra obsoletos/órfãos com motivos e filtros dedicados.
