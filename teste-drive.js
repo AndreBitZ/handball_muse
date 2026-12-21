@@ -72,7 +72,7 @@ d.head.appendChild(fake);
 w.google = { accounts: { oauth2: { initTokenClient: cfg => ({
   requestAccessToken: () => cfg.callback({ access_token: "token-teste", expires_in: 3600 })
 }) } } };
-const uploadedById = new Map();
+const uploadedById = new Map(); let uploadSeq = 0;
 w.fetch = async (url, options = {}) => {
   const u = String(url), body = String(options.body || "");
   calls.push({ url: u, method: options.method || "GET", body });
@@ -96,14 +96,14 @@ w.fetch = async (url, options = {}) => {
     let meta = {}; try { meta = JSON.parse(metaPart.split("\r\n--")[0]); } catch(e) {}
     const name = meta.name || (body.includes(".csv") ? "jogo.csv" : "jogo.json");
     const existingId = (u.match(/\/upload\/drive\/v3\/files\/([^?]+)/) || [])[1];
-    const id = existingId ? decodeURIComponent(existingId) : "id-" + name;
+    const id = existingId ? decodeURIComponent(existingId) : "id-" + name + "-" + (++uploadSeq);
     const contentPart = body.split("\r\n\r\n").slice(2).join("\r\n\r\n").replace(/\r\n--[^]*$/, "");
-    try { uploadedById.set(id, JSON.parse(contentPart)); } catch(e) { uploadedById.set(id, contentPart); }
+    uploadedById.set(id, contentPart);
     data = { id, name, webViewLink: "https://drive.google.com/file/d/" + id };
   } else {
     data = {};
   }
-  return { ok: true, status: 200, text: async () => JSON.stringify(data) };
+  return { ok: true, status: 200, text: async () => typeof data === "string" ? data : JSON.stringify(data) };
 };
 (async () => {
   d.getElementById("driveDryRunBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
@@ -160,6 +160,8 @@ w.fetch = async (url, options = {}) => {
   );
     let fail = 0;
   checks.forEach(([name, ok]) => { console.log((ok ? "  ✓ " : "  ✗ ") + name); if (!ok) fail++; });
-  if (fail) console.log("CALLS", calls, "SAVED", saved, "ERRORS", errors);
+  if (fail) console.log("STATUS", d.getElementById("driveStatus").textContent,
+    "CIPA_SNIPPET", d.body.textContent.slice(Math.max(0,d.body.textContent.indexOf("999999")-120),d.body.textContent.indexOf("999999")+120),
+    "CALLS", calls, "SAVED", saved, "ERRORS", errors);
   process.exit(fail ? 1 : 0);
 })();

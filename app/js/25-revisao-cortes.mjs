@@ -4,8 +4,8 @@
 // proposto e aprender padroes de margem das correccoes confirmadas.
 // Modulo puro: sem DOM, sem rede, sem dados de equipas. Quem chama (Mac)
 // grava no fragmento posjogo; o iPad apenas consulta os estados.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.67.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.67.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.68.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
 
 export const CLIP_REVIEW_STATUSES = Object.freeze([
   { key: "proposto", label: "Por rever" },
@@ -103,6 +103,12 @@ export function correctClip(clip, patch = {}, options = {}) {
     return { ok: false, error: "Indica início e fim do corte em mm:ss." };
   if (end <= start)
     return { ok: false, error: "O fim do corte tem de ser depois do início." };
+  if (end - start > 600)
+    return { ok: false, error: "Janela absurda: corte com mais de 10 minutos. Corrige início/fim." };
+  const eventSecond = cleanSecond(clip.videoEventSecond);
+  if (eventSecond !== null && (start > eventSecond || end < eventSecond))
+    return { ok: false, error: "A janela corrigida tem de conter o segundo do evento (" +
+      eventSecond + "s no vídeo)." };
   const validCategories = new Set(
     HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(c => c.key));
   const categories = patch.categories === undefined ? [...(clip.categories || [])]
@@ -128,18 +134,25 @@ export function correctClip(clip, patch = {}, options = {}) {
   const correctedFields = new Set(clip.correctedFields || []);
   if (start !== originalStart) correctedFields.add("inicio"); else correctedFields.delete("inicio");
   if (end !== originalEnd) correctedFields.add("fim"); else correctedFields.delete("fim");
-  const originalAthlete = clip.originalAthlete !== undefined && clip.originalAthlete !== null
+  const originalAthlete = clip.originalAthleteRecorded
     ? cleanPerson(clip.originalAthlete)
-    : (clip.manualCorrection ? cleanPerson(clip.originalAthlete) : cleanPerson(clip.athlete));
-  const originalAthleteTeam = cleanTeam(clip.originalAthleteTeam ||
-    (clip.manualCorrection ? "" : clip.athleteTeam));
+    : clip.manualCorrection ? cleanPerson(clip.originalAthlete)
+    : cleanPerson(clip.athlete);
+  const originalAthleteTeam = clip.originalAthleteRecorded
+    ? cleanTeam(clip.originalAthleteTeam)
+    : cleanTeam(clip.originalAthleteTeam ||
+      (clip.manualCorrection ? "" : clip.athleteTeam));
   if (!samePerson(athlete, originalAthlete) ||
       athleteTeam !== originalAthleteTeam) correctedFields.add("atleta");
   else correctedFields.delete("atleta");
-  const originalType = clip.originalType || (clip.manualCorrection ? "" : String(clip.type || ""));
+  const originalType = clip.originalTypeRecorded
+    ? String(clip.originalType || "")
+    : clip.originalType || (clip.manualCorrection ? "" : String(clip.type || ""));
   if (type !== originalType) correctedFields.add("tipo"); else correctedFields.delete("tipo");
-  const originalCategories = (clip.originalCategories && clip.originalCategories.length)
-    ? [...clip.originalCategories] : [...(clip.categories || [])];
+  const originalCategories = clip.originalCategoriesRecorded
+    ? [...(clip.originalCategories || [])]
+    : (clip.originalCategories && clip.originalCategories.length)
+      ? [...clip.originalCategories] : [...(clip.categories || [])];
   if (categories.slice().sort().join(",") !== originalCategories.slice().sort().join(","))
     correctedFields.add("categorias");
   else correctedFields.delete("categorias");
@@ -170,6 +183,10 @@ export function correctClip(clip, patch = {}, options = {}) {
     correctionProvenance.fim = provenanceSource;
   if (start === originalStart) delete correctionProvenance.inicio;
   if (end === originalEnd) delete correctionProvenance.fim;
+  const rawMarginBefore = originalMarginBefore === null ? null
+    : originalMarginBefore + (originalStart - start);
+  const rawMarginAfter = originalMarginAfter === null ? null
+    : originalMarginAfter + (end - originalEnd);
   const corrected = {
     ...clone(clip),
     startSeconds: start, endSeconds: end, athlete, athleteTeam,
@@ -186,6 +203,12 @@ export function correctClip(clip, patch = {}, options = {}) {
     originalStartSeconds: originalStart, originalEndSeconds: originalEnd,
     originalMarginBefore, originalMarginAfter,
     originalAthlete, originalAthleteTeam, originalType, originalCategories,
+    originalAthleteRecorded: true, originalTypeRecorded: true,
+    originalCategoriesRecorded: true,
+    marginClampedBefore: rawMarginBefore !== null &&
+      (rawMarginBefore < 0 || rawMarginBefore > 60),
+    marginClampedAfter: rawMarginAfter !== null &&
+      (rawMarginAfter < 0 || rawMarginAfter > 60),
     reviewedAt: at, reviewedByRole: "postgame",
     updatedAt: at, updatedByRole: "postgame"
   };
@@ -229,9 +252,10 @@ export function learnMarginPatterns(metadata, options = {}) {
   const previous = HandballPostgameSync.normalizeMarginPatterns(
     options.previous || meta.marginPatterns);
   const samples = {};
+  const seenSamples = new Set();
   const bucket = key => samples[key] =
     samples[key] || { before: [], after: [], beforeDelta: [], afterDelta: [] };
-  Object.values(meta.games).forEach(gameMeta => {
+  Object.entries(meta.games).forEach(([gameId, gameMeta]) => {
     Object.values(gameMeta.clips || {}).forEach(clip => {
       if (clip.status !== "confirmado" || !clip.manualCorrection) return;
       const fields = clip.correctedFields || [];
@@ -246,18 +270,26 @@ export function learnMarginPatterns(metadata, options = {}) {
       const provenance = clip.correctionProvenance || {};
       // Sugestao automatica aplicada nao e correccao manual: fora dos
       // padroes. Legado sem proveniencia conta como manual.
-      if (startCorrected && startDelta !== 0 && clip.marginBefore != null &&
+      const lanceKey = gameId + "|" + (clip.eventId || clip.possessionId ||
+        String(clip.sourceKey || clip.id).replace(/^[^:]+:/, ""));
+      if (startCorrected && startDelta !== 0 && Math.abs(startDelta) <= 30 &&
+          clip.marginBefore != null && !clip.marginClampedBefore &&
           provenance.inicio !== "analise-local" && provenance.inicio !== "nvidia") {
         const key = marginBeforeCategoryOfClip(clip);
-        if (key) {
+        const sampleKey = lanceKey + "|inicio|" + key + "|" + startDelta + "|" + clip.marginBefore;
+        if (key && !seenSamples.has(sampleKey)) {
+          seenSamples.add(sampleKey);
           bucket(key).before.push(clip.marginBefore);
           bucket(key).beforeDelta.push(startDelta);
         }
       }
-      if (endCorrected && endDelta !== 0 && clip.marginAfter != null &&
+      if (endCorrected && endDelta !== 0 && Math.abs(endDelta) <= 30 &&
+          clip.marginAfter != null && !clip.marginClampedAfter &&
           provenance.fim !== "analise-local" && provenance.fim !== "nvidia") {
         const key = marginAfterCategoryOfClip(clip);
-        if (key) {
+        const sampleKey = lanceKey + "|fim|" + key + "|" + endDelta + "|" + clip.marginAfter;
+        if (key && !seenSamples.has(sampleKey)) {
+          seenSamples.add(sampleKey);
           bucket(key).after.push(clip.marginAfter);
           bucket(key).afterDelta.push(endDelta);
         }
@@ -266,6 +298,11 @@ export function learnMarginPatterns(metadata, options = {}) {
   });
   const at = nowIso(options);
   const byCategory = {};
+  // Categorias futuras/desconhecidas preservadas, nao apagadas ao reaprender.
+  Object.entries(previous.byCategory).forEach(([key, pattern]) => {
+    if (!HandballPostgameSync.VIDEO_MARGIN_CATEGORIES.some(c => c.key === key))
+      byCategory[key] = pattern;
+  });
   Object.entries(samples).forEach(([key, sample]) => {
     const beforeSamples = sample.before.length;
     const afterSamples = sample.after.length;
@@ -301,17 +338,20 @@ export function applyMarginPatterns(margins, patterns) {
   const current = HandballPostgameSync.normalizeVideoMargins(margins);
   const learned = HandballPostgameSync.normalizeMarginPatterns(patterns);
   const next = { ...current };
-  const applied = [];
+  const applied = [], skipped = [];
   Object.entries(learned.byCategory).forEach(([key, pattern]) => {
     if (!next[key]) return;
     // Lado sem amostras mantem a margem actual do jogo.
-    const before = pattern.beforeSamples ? pattern.before : next[key].before;
-    const after = pattern.afterSamples ? pattern.after : next[key].after;
+    const before = pattern.beforeSamples >= 3 ? pattern.before : next[key].before;
+    const after = pattern.afterSamples >= 3 ? pattern.after : next[key].after;
+    if ((pattern.beforeSamples && pattern.beforeSamples < 3) ||
+        (pattern.afterSamples && pattern.afterSamples < 3))
+      skipped.push(key);
     if (next[key].before !== before || next[key].after !== after)
       applied.push(key);
     next[key] = { before, after };
   });
-  return { margins: HandballPostgameSync.normalizeVideoMargins(next), applied };
+  return { margins: HandballPostgameSync.normalizeVideoMargins(next), applied, skipped, minSamples: 3 };
 }
 
 export const HandballClipReview = Object.freeze({

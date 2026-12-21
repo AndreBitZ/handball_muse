@@ -13,8 +13,9 @@
 //   exportacao (nomes de ficheiros, nunca blob/caminho local). O iPad
 //   recebe os timestamps e abre o YouTube nao listado em cada corte.
 // - Nomes de ficheiro e de atletas sem acentos nem letras especiais.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.67.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.67.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.68.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.68.0";
 
 export const EXPORT_SCOPES = Object.freeze([
   { key: "confirmados", label: "Só confirmados" },
@@ -22,8 +23,9 @@ export const EXPORT_SCOPES = Object.freeze([
   { key: "todos", label: "Todos excepto rejeitados" }
 ]);
 const scopeAllows = (scope, clip) =>
-  scope === "confirmados" ? clip.status === "confirmado"
-    : clip.status !== "rejeitado"; // ativos/todos: rejeitado nunca exporta
+  HandballClipConsultation.isSupportedConsultationClip(clip) &&
+  (scope === "confirmados" ? clip.status === "confirmado"
+    : clip.status !== "rejeitado"); // ativos/todos: rejeitado nunca exporta
 
 export function exportSlug(value, max = 48) {
   return semAcentos(String(value || "")).toLowerCase()
@@ -80,10 +82,13 @@ export function buildExportPlan(game, metadata, options = {}) {
   const warnings = [];
   const seen = new Set();
   const items = [];
-  Object.values(metadata?.clips || {})
-    .filter(clip => clip && clip.id && !seen.has(clip.id) && seen.add(clip.id))
-    .filter(clip => scopeAllows(scope, clip))
-    .filter(clip => !category || (clip.categories || []).includes(category))
+  HandballClipConsultation.uniqueConsultationClips(
+      Object.values(metadata?.clips || {})
+        .filter(clip => clip && clip.id && !seen.has(clip.id) && seen.add(clip.id))
+        .filter(clip => scopeAllows(scope, clip))
+        .filter(clip => !category || (clip.categories || []).includes(category))
+        .sort((a, b) => a.startSeconds - b.startSeconds || a.id.localeCompare(b.id)))
+    .map(group => group.clip)
     .sort((a, b) => a.startSeconds - b.startSeconds || a.id.localeCompare(b.id))
     .forEach(clip => {
       const start = Math.max(0, Math.round(Number(clip.startSeconds) || 0));
@@ -132,6 +137,8 @@ export function buildExportPlan(game, metadata, options = {}) {
     // demora cerca de N segundos, mais os saltos entre cortes.
     estimatedSeconds: totalDurationSeconds,
     estimatedBytes: Math.round(bytesPerSecond * totalDurationSeconds),
+    estimatedBytesMin: Math.round(bytesPerSecond * 0.65 * totalDurationSeconds),
+    estimatedBytesMax: Math.round(bytesPerSecond * 1.6 * totalDurationSeconds),
     encoding,
     trainingFileName: trainingExportFileName(game, scope, category),
     timestampsJsonName: timestampsFileName(game, "json"),
@@ -160,9 +167,11 @@ export function assessExportPlan(plan, mode) {
   }
   if (mode === "treino" && plan.totalDurationSeconds > EXPORT_LIMITS.maxTrainingSeconds)
     blockers.push("Lista completa com mais de 2 h de cortes: reduz o âmbito ou a categoria. A gravação é em tempo real e o ficheiro nasce em memória.");
-  if (plan.estimatedBytes != null && plan.estimatedBytes > EXPORT_LIMITS.blockBytes)
+  if ((plan.estimatedBytesMax ?? plan.estimatedBytes) != null &&
+      (plan.estimatedBytesMax ?? plan.estimatedBytes) > EXPORT_LIMITS.blockBytes)
     blockers.push("Estimativa acima de 1,5 GB em memória: exporta por categorias ou menos cortes de cada vez.");
-  else if (plan.estimatedBytes != null && plan.estimatedBytes > EXPORT_LIMITS.warnBytes)
+  else if ((plan.estimatedBytesMax ?? plan.estimatedBytes) != null &&
+      (plan.estimatedBytesMax ?? plan.estimatedBytes) > EXPORT_LIMITS.warnBytes)
     warnings.push("Estimativa acima de 500 MB: mantém o Mac ligado à corrente, não feches a aba e descarrega cada ficheiro logo que ficar pronto.");
   if (plan.totalDurationSeconds > 1800)
     warnings.push("Gravação em tempo real: cerca de " +
@@ -329,21 +338,27 @@ export function buildExportRecord(plan, mode, queueResult, options = {}) {
     mode: mode === "treino" ? "treino" : "individual",
     scope: plan.scope, category: plan.category || "",
     status: queueResult.summary.status,
-    clipIds: plan.items.map(i => i.clip.id),
+    clipIds: mode === "treino"
+      ? (queueResult.done.length ? plan.items.map(i => i.clip.id) : [])
+      : queueResult.done.map(d => d.item.clip?.id).filter(Boolean),
     files: queueResult.done.map(d => d.result?.fileName || d.item.fileName)
       .filter(Boolean),
+    exportedFiles: queueResult.done.length,
     trainingFile: mode === "treino" && queueResult.done.length
       ? plan.trainingFileName : "",
     timestampsFile: plan.timestampsJsonName,
     totalClips: plan.items.length,
-    exportedClips: queueResult.summary.done,
+    exportedClips: mode === "treino"
+      ? (queueResult.done.length ? plan.items.length : 0)
+      : queueResult.summary.done,
     failedClips: queueResult.failed.map(f => ({
       clipId: f.item.clip?.id || f.item.id || "", error: String(f.error).slice(0, 160)
     })),
     totalDurationSeconds: plan.totalDurationSeconds,
     route: options.route || queueResult.done.find(d => d.result?.route)?.result.route || "",
-    verifiedClips: queueResult.done
-      .filter(d => d.result?.verification?.ok).length,
+    verifiedClips: mode === "treino"
+      ? (queueResult.done.some(d => d.result?.verification?.ok) ? plan.items.length : 0)
+      : queueResult.done.filter(d => d.result?.verification?.ok).length,
     verificationWarnings: [...new Set(queueResult.done
       .flatMap(d => d.result?.verification?.warnings || []))].slice(0, 10),
     stoppedReason: queueResult.summary.stoppedReason || "",
@@ -362,7 +377,7 @@ export const SYSTEMATIC_EXPORT_CODES = Object.freeze([
   "sem-media-recorder", "sem-mp4", "sem-captura", "sem-canvas",
   "sem-webaudio", "audio-suspenso", "sem-faixa-audio", "sem-faixa-video",
   "recorder-erro", "verificacao-falhou", "memoria-excedida",
-  "fonte-sem-imagem"
+  "fonte-sem-imagem", "fonte-divergente"
 ]);
 export function exportError(code, message) {
   const error = new Error(message);

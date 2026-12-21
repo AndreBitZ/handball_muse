@@ -44,3 +44,16 @@ Limpeza pós-jogo ao apagar atleta/jogo, preservação de schema futuro em
 aparelho antigo, módulos pós-jogo lazy fora do arranque/prefetch do iPad
 e login sem bloqueio para jogo preparado com ambos plantéis prontos.
 Prova em código/testes; confirmação no iPad/Mac continua pendente.
+
+
+## Prioridade 10 e resíduos das etapas 1–10 (v8.68.0)
+
+Fingerprint de inspecção ligado a papel/aparelho/credenciais e a contagens
+FAP/pós-jogo/treinos; encolhimento e leitura de volta de derivados/FAP;
+barreira de credenciais profunda e por texto; login com focus trap/inert e
+impressão bloqueada; cortes com fora/poste, faltas sofridas e time-outs,
+confiança/sete por situação e posses da mesma verdade estatística; revisão
+com padrões deduplicados e mínimo de amostras; consulta/exportação por lance
+único; listas fundidas por corte; revisão paginada e secções colapsadas por
+papel. Prova em código/testes simulados; iPad/Mac/Safari/Drive/YouTube/MP4/
+Nvidia/tracking reais continuam por provar.

@@ -322,6 +322,9 @@ export const AUTOMATIC_CLIP_CATEGORIES = Object.freeze([
   { key: "ataques", label: "Ataques" },
   { key: "defesas", label: "Defesas" },
   { key: "golos", label: "Golos" },
+  { key: "foraPoste", label: "Fora / Poste" },
+  { key: "faltas", label: "Faltas sofridas" },
+  { key: "timeouts", label: "Time-outs" },
   { key: "perdas", label: "Perdas" },
   { key: "roubos", label: "Roubos" },
   { key: "blocos", label: "Blocos" },
@@ -343,8 +346,10 @@ const cleanDecimal = (v, max=99) => {
 };
 function normalizeClipPerson(raw) {
   if (!isObj(raw)) return null;
-  const numero = numOrNull(raw.numero);
-  const nome = cleanText(raw.nome || raw.jogadora, 80);
+  const numeroRaw = numOrNull(raw.numero);
+  const numero = numeroRaw === null || numeroRaw < 0 ? null : numeroRaw;
+  const nome = cleanText(raw.nome || raw.jogadora, 80)
+    .normalize("NFD").replace(/[\u0300-\u036f]/g, "");
   const cipa = raw.cipa ? cleanText(raw.cipa, 40) : null;
   if (!nome && numero === null && !cipa) return null;
   return withUnknown(raw, { numero: numero === null ? null : Math.round(numero), nome, cipa });
@@ -420,6 +425,23 @@ function normalizeClip(raw, gameId) {
     numero: raw.athleteNumber, nome: raw.athleteName, cipa: raw.athleteCipa
   });
   const counterpart = normalizeClipPerson(raw.counterpart);
+  const unsupportedReasons = [];
+  if (!["proposto", "confirmado", "rejeitado"].includes(cleanToken(raw.status, "proposto")))
+    unsupportedReasons.push("estado desconhecido: " + cleanToken(raw.status));
+  if (!["posse", "evento", "sequencia"].includes(cleanToken(raw.kind, "evento")))
+    unsupportedReasons.push("tipo de corte desconhecido: " + cleanToken(raw.kind));
+  if (raw.confidence && !["baixa", "media", "alta"].includes(cleanToken(raw.confidence)))
+    unsupportedReasons.push("confiança desconhecida: " + cleanToken(raw.confidence));
+  categories.filter(k => !CLIP_CATEGORY_KEYS.has(k))
+    .forEach(k => unsupportedReasons.push("categoria desconhecida: " + k));
+  if (start === null || end === null || end <= start)
+    unsupportedReasons.push("janela inválida ou vazia");
+  if (Array.isArray(raw.eventIds) && raw.eventIds.length > 40)
+    unsupportedReasons.push("eventIds truncados a 40");
+  if (Array.isArray(raw.seven) && raw.seven.length > 14)
+    unsupportedReasons.push("sete de ataque truncado a 14");
+  if (Array.isArray(raw.sevenDefesa) && raw.sevenDefesa.length > 14)
+    unsupportedReasons.push("sete de defesa truncado a 14");
   return withUnknown(raw, {
     id: cleanText(raw.id, 100),
     gameId: cleanText(raw.gameId || gameId || "", 80),
@@ -467,6 +489,14 @@ function normalizeClip(raw, gameId) {
     seven: normalizeClipSeven(raw.seven),
     sevenDefesa: normalizeClipSeven(raw.sevenDefesa),
     sevenCoverage: cleanToken(raw.sevenCoverage, "sem-cobertura"),
+    sevenExpected: (() => {
+      const src = isObj(raw.sevenExpected) ? raw.sevenExpected : {};
+      const n = v => v == null || !Number.isFinite(Number(v)) ? null
+        : Math.max(0, Math.min(14, Math.round(Number(v))));
+      return { ataque: n(src.ataque), defesa: n(src.defesa) };
+    })(),
+    sevenIssues: [...new Set((Array.isArray(raw.sevenIssues) ? raw.sevenIssues : [])
+      .map(v => cleanText(v, 140)).filter(Boolean))].slice(0, 8),
     confidence: cleanToken(raw.confidence, null),
     confidenceReasons: [...new Set((Array.isArray(raw.confidenceReasons)
       ? raw.confidenceReasons : []).map(v => cleanText(v, 140)).filter(Boolean))].slice(0, 8),
@@ -501,6 +531,13 @@ function normalizeClip(raw, gameId) {
     originalType: cleanText(raw.originalType, 60),
     originalCategories: [...new Set((Array.isArray(raw.originalCategories) ? raw.originalCategories : [])
       .map(v => cleanToken(v)).filter(Boolean))],
+    originalAthleteRecorded: raw.originalAthleteRecorded === true,
+    originalTypeRecorded: raw.originalTypeRecorded === true,
+    originalCategoriesRecorded: raw.originalCategoriesRecorded === true,
+    marginClampedBefore: raw.marginClampedBefore === true,
+    marginClampedAfter: raw.marginClampedAfter === true,
+    supported: unsupportedReasons.length === 0,
+    unsupportedReasons,
     reviewedAt: iso(raw.reviewedAt),
     reviewedByRole: cleanToken(raw.reviewedByRole) || null,
     generatedAt: iso(raw.generatedAt),
@@ -538,6 +575,7 @@ export function normalizeExportRecord(raw) {
     timestampsFile: cleanFileName(raw.timestampsFile),
     totalClips: cleanSecond(raw.totalClips),
     exportedClips: cleanSecond(raw.exportedClips),
+    exportedFiles: cleanSecond(raw.exportedFiles),
     failedClips: (Array.isArray(raw.failedClips) ? raw.failedClips : [])
       .filter(isObj).slice(0, 100).map(f => withUnknown(f, {
         clipId: cleanText(f.clipId, 100), error: cleanText(f.error, 160)
@@ -586,20 +624,76 @@ function normalizeSelectionFilters(raw) {
   if (src.onlySelection === true) out.onlySelection = true;
   return withUnknown(src, out);
 }
+function normalizeSelectionMembers(raw, clipIds, updatedAt) {
+  const members = {};
+  const src = isObj(raw) ? raw : {};
+  Object.entries(src).slice(0, 1000).forEach(([clipId, value]) => {
+    const id = cleanText(clipId, 100);
+    if (!id || !isObj(value)) return;
+    members[id] = withUnknown(value, {
+      addedAt: iso(value.addedAt), removedAt: iso(value.removedAt),
+      updatedAt: iso(value.updatedAt) || iso(value.removedAt) || iso(value.addedAt),
+      order: numOrNull(value.order) === null ? null : Math.round(Number(value.order))
+    });
+  });
+  clipIds.forEach((id, index) => {
+    if (!members[id]) members[id] = {
+      addedAt: updatedAt, removedAt: null, updatedAt, order: index
+    };
+    else if (members[id].order === null) members[id].order = index;
+  });
+  return members;
+}
+function selectionClipIdsFromMembers(members, fallbackIds) {
+  const present = Object.entries(members || {})
+    .filter(([, m]) => m && !m.removedAt)
+    .sort((a, b) =>
+      (a[1].order ?? Number.MAX_SAFE_INTEGER) - (b[1].order ?? Number.MAX_SAFE_INTEGER) ||
+      String(a[1].addedAt || "").localeCompare(String(b[1].addedAt || "")) ||
+      a[0].localeCompare(b[0]))
+    .map(([id]) => id);
+  return present.length || Object.keys(members || {}).length
+    ? present.slice(0, 500) : [...fallbackIds].slice(0, 500);
+}
 export function normalizeClipSelection(raw) {
   if (!isObj(raw) || !raw.id) return null;
   const id = cleanText(raw.id, 100);
-  const clipIds = [...new Set((Array.isArray(raw.clipIds) ? raw.clipIds : [])
+  const declaredIds = [...new Set((Array.isArray(raw.clipIds) ? raw.clipIds : [])
     .map(v => cleanText(v, 100)).filter(Boolean))].slice(0, 500);
+  const updatedAt = iso(raw.updatedAt) || iso(raw.createdAt);
+  const members = normalizeSelectionMembers(raw.members, declaredIds, updatedAt);
+  const clipIds = selectionClipIdsFromMembers(members, declaredIds);
   return withUnknown(raw, {
     id,
     name: cleanText(raw.name || (id === MY_CLIP_SELECTION_ID ? "Minha selecção" : "Selecção"), 80),
     clipIds,
+    members,
+    truncated: declaredIds.length >= 500 || Object.keys(members).length > 500,
     filters: normalizeSelectionFilters(raw.filters),
     createdAt: iso(raw.createdAt),
-    updatedAt: iso(raw.updatedAt) || iso(raw.createdAt),
+    updatedAt,
     updatedByRole: raw.updatedByRole === "postgame" ? "postgame"
       : raw.updatedByRole === "live" ? "live" : null
+  });
+}
+export function mergeClipSelections(aRaw, bRaw) {
+  const a = normalizeClipSelection(aRaw), b = normalizeClipSelection(bRaw);
+  if (!a) return b;
+  if (!b) return a;
+  const newer = String(b.updatedAt || "") >= String(a.updatedAt || "") ? b : a;
+  const members = {};
+  [a, b].forEach(selection => {
+    Object.entries(selection.members || {}).forEach(([clipId, member]) => {
+      const prev = members[clipId];
+      if (!prev || String(member.updatedAt || "") >= String(prev.updatedAt || ""))
+        members[clipId] = clone(member);
+    });
+  });
+  return normalizeClipSelection({
+    ...clone(newer), members,
+    clipIds: selectionClipIdsFromMembers(members, []),
+    createdAt: [a.createdAt, b.createdAt].filter(Boolean).sort()[0] || null,
+    updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null
   });
 }
 export function normalizeClipSelections(raw) {
@@ -607,9 +701,8 @@ export function normalizeClipSelections(raw) {
   (Array.isArray(raw) ? raw : Object.values(isObj(raw) ? raw : {})).forEach(item => {
     const selection = normalizeClipSelection(item);
     if (!selection) return;
-    const prev = byId[selection.id];
-    if (!prev || String(selection.updatedAt || "") >= String(prev.updatedAt || ""))
-      byId[selection.id] = selection;
+    byId[selection.id] = byId[selection.id]
+      ? mergeClipSelections(byId[selection.id], selection) : selection;
   });
   return Object.values(byId).sort((a, b) =>
     (a.id === MY_CLIP_SELECTION_ID ? -1 : b.id === MY_CLIP_SELECTION_ID ? 1 :
@@ -1310,6 +1403,16 @@ function normalizeGameMeta(raw) {
       1: Math.max(0, Math.round(numOrNull(off[1]) || 0)),
       2: Math.max(0, Math.round(numOrNull(off[2]) || 0))
     },
+    videoOffsetDefined: (() => {
+      const declared = isObj(g.videoOffsetDefined) ? g.videoOffsetDefined : {};
+      const versions = isObj(g.fieldVersions) ? g.fieldVersions : {};
+      return {
+        1: declared[1] === true || !!versions.offset1 ||
+          Math.max(0, Math.round(numOrNull(off[1]) || 0)) > 0,
+        2: declared[2] === true || !!versions.offset2 ||
+          Math.max(0, Math.round(numOrNull(off[2]) || 0)) > 0
+      };
+    })(),
     calibrationPoints: normalizeCalibrationPoints(g.calibrationPoints)
       .filter(point => !deletedCalibrationPoints[point.id] ||
         String(point.updatedAt || "") > deletedCalibrationPoints[point.id]),
@@ -1437,6 +1540,8 @@ export function seedPostgameFromGames(metadata, games) {
     if (!url && !o1 && !o2) return;
     out.games[g.id] = normalizeGameMeta({
       videoUrl: url, videoOffsets: { 1: o1, 2: o2 },
+      videoOffsetDefined: { 1: off[1] != null || g.videoOffsetSeconds != null,
+        2: off[2] != null },
       localMp4: g.videoLocal || null,
       clips: {}, deletedClips: {}, updatedAt: iso(g.updatedAt)
     });
@@ -1465,7 +1570,8 @@ export function applyPostgamePatch(prevRaw, patch, now) {
   if (isObj(p.videoOffsets)) {
     [1, 2].forEach(part => {
       const value = Math.max(0, Math.round(numOrNull(p.videoOffsets[part]) || 0));
-      if (value !== prev.videoOffsets[part])
+      const declared = isObj(p.videoOffsetDefined) ? p.videoOffsetDefined[part] : undefined;
+      if (value !== prev.videoOffsets[part] || declared === true)
         versions["offset" + part] = { updatedAt: stamp, deleted: false };
     });
   }
@@ -1547,8 +1653,8 @@ function mergeGameMeta(local, remote) {
   const videoWinner = fieldWinner(a, b, "video", m => !!m.videoUrl);
   const videoDeleted = !!(videoWinner.fieldVersions.video &&
     videoWinner.fieldVersions.video.deleted);
-  const offsetWinner1 = fieldWinner(a, b, "offset1", m => !!m.videoOffsets[1]);
-  const offsetWinner2 = fieldWinner(a, b, "offset2", m => !!m.videoOffsets[2]);
+  const offsetWinner1 = fieldWinner(a, b, "offset1", m => !!(m.videoOffsetDefined && m.videoOffsetDefined[1]));
+  const offsetWinner2 = fieldWinner(a, b, "offset2", m => !!(m.videoOffsetDefined && m.videoOffsetDefined[2]));
   const mp4Winner = fieldWinner(a, b, "localMp4", m => !!m.localMp4);
   const mp4Deleted = !!(mp4Winner.fieldVersions.localMp4 &&
     mp4Winner.fieldVersions.localMp4.deleted);
@@ -1573,6 +1679,10 @@ function mergeGameMeta(local, remote) {
     privacyConfirmedAt: videoDeleted ? null : (videoWinner.privacyConfirmedAt || null),
     privacyConfirmedFor: videoDeleted ? "" : (videoWinner.privacyConfirmedFor || ""),
     videoOffsets: { 1: offsetWinner1.videoOffsets[1], 2: offsetWinner2.videoOffsets[2] },
+    videoOffsetDefined: {
+      1: !!(offsetWinner1.videoOffsetDefined && offsetWinner1.videoOffsetDefined[1]),
+      2: !!(offsetWinner2.videoOffsetDefined && offsetWinner2.videoOffsetDefined[2])
+    },
     calibrationPoints,
     deletedCalibrationPoints,
     margins: normalizeVideoMargins(mergedMargins),
@@ -1781,8 +1891,18 @@ export function scrubPostgameAthlete(metadata, cipa, names, deletedAt) {
   });
   return normalizePostgameMetadata(out);
 }
+const applyDeletionsCache = new WeakMap();
 export function applyPostgameDeletions(metadata, deletions) {
   const d = isObj(deletions) ? deletions : {};
+  const signature = JSON.stringify([
+    Object.entries(isObj(d.deletedGames) ? d.deletedGames : {}).sort(),
+    Object.entries(isObj(d.deletedAtletas) ? d.deletedAtletas : {}).sort(),
+    isObj(d.athleteNames) ? Object.keys(d.athleteNames).sort() : []
+  ]);
+  if (metadata && typeof metadata === "object") {
+    const cached = applyDeletionsCache.get(metadata);
+    if (cached && cached.signature === signature) return cached.out;
+  }
   let out = normalizePostgameMetadata(metadata);
   Object.entries(isObj(d.deletedGames) ? d.deletedGames : {}).forEach(([id, when]) => {
     if (!id || !iso(when)) return;
@@ -1795,6 +1915,10 @@ export function applyPostgameDeletions(metadata, deletions) {
   Object.entries(isObj(d.deletedAtletas) ? d.deletedAtletas : {}).forEach(([cipa, when]) => {
     out = scrubPostgameAthlete(out, cipa, namesByCipa[cipa] || [], when);
   });
+  if (metadata && typeof metadata === "object")
+    applyDeletionsCache.set(metadata, { signature, out });
+  if (out && typeof out === "object")
+    applyDeletionsCache.set(out, { signature, out });
   return out;
 }
 
@@ -2063,7 +2187,7 @@ export const HandballPostgameSync = Object.freeze({
   normalizeCalibrationPoints, calibrationSummary, normalizeLocalMp4Reference,
   AUTOMATIC_CLIP_CATEGORIES, normalizeAutomaticClip, normalizeMarginPatterns,
   normalizeExportRecord, normalizeExportRecords,
-  MY_CLIP_SELECTION_ID, normalizeClipSelection, normalizeClipSelections,
+  MY_CLIP_SELECTION_ID, normalizeClipSelection, mergeClipSelections, normalizeClipSelections,
   normalizeLocalAnalysisSettings, normalizeAnalysisEvaluations,
   normalizeLocalAnalysisRun,
   normalizeLocalAnalysisRuns, normalizeLocalAnalysisSuggestion,

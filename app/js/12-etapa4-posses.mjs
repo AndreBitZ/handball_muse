@@ -3,7 +3,7 @@
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
 // 7m ganho+exclusao+remate 7m e uma posse, Bloco Feito/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.67.0";
+import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.68.0";
   var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido","Bloco Sofrido":"Bloco sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
@@ -14,7 +14,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.67.0";
   function teamName(g,key){ return key==="MinhaEquipa" ? (g.teamName||"A minha equipa") : (g.oppName||"Adversário"); }
   function fmtTime(t){ t=Math.max(0,Math.round(t||0)); return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); }
   function isSheets(e){ return e.fonte==="Sheets" || e.origem==="sheets"; }
-  function isAnnulled(e){ return String(e&&e.resultado||"").includes("anulado"); }
+  function isAnnulled(e){ return !!(e&&(e.anulado||String(e.resultado||"").includes("anulado"))); }
   function hasTime(e){ return e&&e.t!=null&&isFinite(Number(e.t)); }
   function outcomeOf(p){
     var last=p.events[p.events.length-1];
@@ -83,7 +83,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.67.0";
         rematesPorPosse:"remates registados / posses ligadas",
         perdasPorPosse:"perdas registadas / posses ligadas"}};
   }
-  function buildPossessions(g){
+  function buildPossessions(g,options){
     // Eventos anulados na reconciliacao ficam fora de posses e dos dois
     // PACE (original preservado na auditoria). Eventos sem tempo (ex.:
     // golo acrescentado pela reconciliacao) contam no volume/marcador e
@@ -102,7 +102,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.67.0";
       current={id:possessions.length+1,equipa:e.equipa,equipaNome:teamName(g,e.equipa),
         parte:hasTime(e)?(e.parte||(Number(e.t)>=1800?2:1)):null,
         inicio:hasTime(e)?Number(e.t):null,fim:hasTime(e)?Number(e.t):null,
-        semTempo:!hasTime(e),events:[],adminEvents:0,
+        semTempo:!hasTime(e),events:[],adminEvents:0,adminEventObjects:[],transitionEvent:null,
         remates:0,golos:0,perdas:0,xg:0,terminal:false,pendingSeven:false,
         ressaltoDesconhecido:false,closedBy:null,desfecho:null,transitionOutcome:null};
     }
@@ -121,7 +121,9 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.67.0";
         meta.admin++; if(e.resultado==="Time-out")meta.timeouts++; else meta.exclusions++;
         // Exclusao dentro da sequencia 7m pertence a essa posse; fora dela
         // nao cria nem fecha posse nenhuma.
-        if(current && parte!=null && parte===current.parte && e.resultado!=="Time-out") current.adminEvents++;
+        if(current && parte!=null && parte===current.parte && e.resultado!=="Time-out"){
+          current.adminEvents++; current.adminEventObjects.push(e);
+        }
         return;
       }
       if(TRANSITION.indexOf(e.resultado)>=0){
@@ -130,6 +132,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.67.0";
         // posse adversaria como transicao, nunca abre posse da defensora.
         if(current && parte!=null && parte===current.parte && e.equipa!==current.equipa){
           current.transitionOutcome=e.resultado==="Bloco"?"Bloco sofrido (transição)":"Roubo feito pelo adversário (transição)";
+          current.transitionEvent=e;
           current.terminal=true; close("transicao-defensiva");
         } else if(current && parte!=null && parte!==current.parte){ close("fim-parte"); }
         return;
@@ -165,7 +168,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.67.0";
       var known=p.events.filter(function(e){return (e.jogadora||e.numero!=null)&&e.situacao&&hasTime(e)&&!isSheets(e);}).length;
       p.confiancaScore=p.events.length?Math.round(100*((p.terminal?1:0)+(p.ressaltoDesconhecido?0:1)+known/p.events.length)/3)/100:0;
       p.confianca=p.confiancaScore>=0.85?"alta":p.confiancaScore>=0.6?"média":"baixa";
-      delete p.events;
+      if(!(options&&options.keepEvents)) delete p.events;
     });
     return {events:used,possessions:possessions,meta:meta};
   }
@@ -267,4 +270,4 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.67.0";
       "<p>"+escHtml(coverageText(c))+" Denominadores: "+escHtml(c.denominadores.golosPorPosse)+"; "+escHtml(c.denominadores.xgPorPosse)+".</p></details>"+
       "<details class=\"possDetails\"><summary>Ver posses ligadas uma a uma ("+st.possessions.length+")</summary>"+(list||"<p class=\"hint\">Sem posses deriváveis.</p>")+"</details></section>";
   }
-export const HandballPossessions=Object.freeze({stats:possessionStats,text:possessionText,html:possessionHtml,coverageText:coverageText});
+export const HandballPossessions=Object.freeze({stats:possessionStats,text:possessionText,html:possessionHtml,coverageText:coverageText,buildPossessions:buildPossessions,isAnnulled:isAnnulled});

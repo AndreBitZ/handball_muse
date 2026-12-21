@@ -2032,3 +2032,10 @@ body.hm-locked{overflow:hidden}
 .localAnalysisStatus-ignorada{background:#e5e7eb;color:#374151}
 @media(max-width:900px){.localAnalysisControls{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:620px){.localAnalysisControls{grid-template-columns:1fr}.localAnalysisRoi label{flex:1}.localAnalysisRoi input{width:100%}.localAnalysisActions button{flex:1}}
+
+/* Login bloqueado: impressao nunca expoe conteudo ja renderizado. */
+@media print{
+  body.hm-locked>*{display:none!important}
+  body.hm-locked::after{content:"handball_muse bloqueada. Introduz o PIN no aparelho para imprimir.";
+    display:block;padding:24mm;font:700 14pt system-ui,sans-serif;color:#14213d}
+}

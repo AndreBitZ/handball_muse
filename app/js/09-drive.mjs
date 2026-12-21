@@ -1,9 +1,9 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.67.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.67.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.67.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.67.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.68.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.68.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.68.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -20,8 +20,12 @@ const validateGame = (...args) => callModule("validateGame", ...args);
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function localDatabaseSummary(){
   const games=(ctx.store&&ctx.store.games)||[];
-  return HandballDeviceSafety.databaseSummary({games,atletas:(ctx.store&&ctx.store.atletas)||{},
-    treinos:(ctx.store&&ctx.store.treinos)||[],revision:Number(ctx.driveConfig.lastRevision)||0});
+  const st=ctx.store||{};
+  return HandballDeviceSafety.databaseSummary({games,atletas:st.atletas||{},
+    treinos:st.treinos||[],equipas:st.equipas||[],fap:st.fap||null,posjogo:st.posjogo||null,
+    deletedGames:st.deletedGames||{},deletedAtletas:st.deletedAtletas||{},
+    deletedTreinos:st.deletedTreinos||{},
+    revision:Number(ctx.driveConfig.lastRevision)||0});
 }
 function renderDeviceSecurity(){
   const el=$("deviceSecurityStatus"); if(!el) return;
@@ -378,7 +382,7 @@ async function driveFetch(url, options){
   const timeoutMs=options.timeoutMs||30000;
   const maxAttempts=options.maxAttempts||3;
   const fetchOptions=Object.assign({},options);
-  delete fetchOptions.timeoutMs; delete fetchOptions.maxAttempts;
+  delete fetchOptions.timeoutMs; delete fetchOptions.maxAttempts; delete fetchOptions.rawText;
   let refreshed=false;
   for(let attempt=1;;attempt++){
     const token=await driveAccessToken(false);
@@ -412,7 +416,7 @@ async function driveFetch(url, options){
     if(stats) stats.bytesDown+=new TextEncoder().encode(text).length;
     let data={};
     try{ data=text?JSON.parse(text):{}; }catch(e){}
-    if(res.ok) return data;
+    if(res.ok) return options.rawText?text:data;
     const detail=data.error&&data.error.message?data.error.message:("HTTP "+res.status);
     const err=new Error("Drive: "+detail);
     err.status=res.status;

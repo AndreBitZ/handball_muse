@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.67.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.67.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.67.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.67.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.67.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.68.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.68.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.68.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.68.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -284,8 +284,26 @@ function videoEventLabel(g,e){
     (e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):"");
 }
 
+const clipPreviewCache=new WeakMap();
+function clipPreviewSignature(g,meta){
+  const events=g&&g.events||[];
+  return [g&&g.id,g&&g.updatedAt,events.length,
+    events.length?events[events.length-1].id||events[events.length-1].t:"",
+    meta&&meta.updatedAt,meta&&Object.keys(meta.clips||{}).length,
+    meta&&meta.videoUrl,meta&&JSON.stringify(meta.videoOffsets||{}),
+    meta&&JSON.stringify(meta.videoOffsetDefined||{}),
+    meta&&(meta.calibrationPoints||[]).length,
+    meta&&JSON.stringify(meta.margins||{}),
+    meta&&meta.localMp4&&meta.localMp4.name].join("|");
+}
 function automaticClipsPreview(g,meta){
-  return HandballAutomaticClips.generateAutomaticClips(g,meta||postgameMeta(g));
+  const m=meta||postgameMeta(g);
+  const signature=clipPreviewSignature(g,m);
+  const cached=g&&clipPreviewCache.get(g);
+  if(cached&&cached.signature===signature)return cached.preview;
+  const preview=HandballAutomaticClips.generateAutomaticClips(g,m);
+  if(g)clipPreviewCache.set(g,{signature,preview,health:null});
+  return preview;
 }
 function clipPersonText(person){
   return person?((person.numero??"")+" "+(person.nome||"")).trim():"por identificar";
@@ -301,7 +319,11 @@ function clipStatusBadge(clip){
 }
 function clipHealthFor(g,meta){
   const preview=automaticClipsPreview(g,meta);
-  return HandballAutomaticClips.clipHealth(g,meta,meta.clips||{},preview.clips);
+  const cached=g&&clipPreviewCache.get(g);
+  if(cached&&cached.health)return cached.health;
+  const health=HandballAutomaticClips.clipHealth(g,meta,meta.clips||{},preview.clips);
+  if(cached)cached.health=health;
+  return health;
 }
 function clipHealthBadge(health){
   if(!health||health.state==="actual")return "";
@@ -321,8 +343,8 @@ function automaticClipRows(g,clips){
     const windowLabel=fmtClock(clip.startSeconds)+"–"+fmtClock(clip.endSeconds);
     const youtube=meta.videoUrl?HandballPostgameSync.youtubeTimestampUrl(meta.videoUrl,clip.startSeconds):"";
     const xg=clip.xg==null?"":(" · xG total "+Number(clip.xg).toFixed(2).replace(".",",")+" (n="+clip.xgShots+")");
-    const seven=clip.sevenCoverage==="exacto"?"sete exacto 7+7":
-      clip.sevenCoverage==="parcial"?("sete parcial "+clip.seven.length+"+"+clip.sevenDefesa.length):"sete sem cobertura";
+    const seven=clip.sevenCoverage==="exacto"?("sete exacto "+clip.seven.length+"+"+clip.sevenDefesa.length):
+      clip.sevenCoverage==="parcial"?("sete parcial "+clip.seven.length+"/"+(clip.sevenExpected?.ataque??"?")+"+"+clip.sevenDefesa.length+"/"+(clip.sevenExpected?.defesa??"?")):"sete sem cobertura";
     const context=[clip.teamName+(clip.defendingTeamName?" vs "+clip.defendingTeamName:""),
       clipPersonText(clip.athlete)+(clip.counterpart?" · contra "+clipPersonText(clip.counterpart):""),
       clip.outcome,clip.type,clip.zone,clip.situation,clip.system].filter(Boolean).join(" · ");
@@ -345,6 +367,7 @@ function automaticClipRows(g,clips){
   }).join("");
 }
 let clipReviewVisibleIds=[];
+let clipReviewRenderState={gameId:null,signature:"",limit:60};
 let clipReviewEditingId=null;
 let clipReviewRerender=null;
 function marginPatternsHtml(){
@@ -411,8 +434,8 @@ function videoSectionHtml(g){
   <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
   ${canEdit?`<label class="videoConfirm"><input id="videoPrivacyConfirm" type="checkbox" ${meta.privacyConfirmedAt?"checked":""}> Confirmo que este vídeo/playlist está <b>não listado</b> (não público nem privado).</label>`:
     `<p class="hint">${meta.privacyConfirmedAt?"Privacidade não listada confirmada no Mac.":"Privacidade ainda por confirmar no Mac."}</p>`}
-  <div class="row"><label style="flex:1">Início 1.ª parte no vídeo<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsets[1]?fmtClock(meta.videoOffsets[1]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label>
-  <label style="flex:1">Início 2.ª parte no vídeo<input id="videoOffset2Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsets[2]?fmtClock(meta.videoOffsets[2]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label></div>
+  <div class="row"><label style="flex:1">Início 1.ª parte no vídeo<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[1]?fmtClock(meta.videoOffsets[1]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label>
+  <label style="flex:1">Início 2.ª parte no vídeo<input id="videoOffset2Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[2]?fmtClock(meta.videoOffsets[2]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label></div>
   <p class="row">${canEdit?'<button id="videoSaveBtn" class="primary" style="flex:1;padding:14px">Guardar vídeo, offsets e margens</button>':""}
   ${meta.videoUrl?`<a href="${escHtml(meta.videoUrl)}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
 
@@ -446,7 +469,7 @@ function videoSectionHtml(g){
   </div>
 
   <div class="videoCard"><h4>5 · Cortes automáticos</h4>
-  <p class="hint">O Mac gera posses, ataques, defesas, golos, perdas, roubos, blocos, 7m, exclusões, contra-ataques e situações a partir dos eventos, offsets/calibração e margens. Cada corte nasce <b>por rever</b>; a identificação manual só entra depois, na revisão. Regenerar actualiza os propostos e nunca pisa confirmados, rejeitados ou corrigidos à mão.</p>
+  <p class="hint">O Mac gera posses, ataques, defesas, golos, fora/poste, faltas sofridas, time-outs, perdas, roubos, blocos, 7m, exclusões, contra-ataques e situações a partir dos eventos, offsets/calibração e margens. Cada corte nasce <b>por rever</b>; a identificação manual só entra depois, na revisão. Regenerar actualiza os propostos e nunca pisa confirmados, rejeitados ou corrigidos à mão.</p>
   <div class="automaticClipCounts">${categoryChips}</div>
   <p class="hint" id="automaticClipsStatus">${savedClips.length?
     savedClips.length+" corte(s) guardado(s): "+reviewSummary.proposed+" por rever, "+reviewSummary.confirmed+" confirmado(s), "+reviewSummary.rejected+" rejeitado(s)."+(healthSummary.reviewedStale||healthSummary.reviewedOrphan?" Revistos obsoletos: "+healthSummary.reviewedStale+"; revistos órfãos: "+healthSummary.reviewedOrphan+" — ficam visíveis com motivo e nunca são apagados nem pisados ao regenerar.":"")+(clipsStale?" Eventos ou configuração de vídeo mudaram desde a geração: regenera no Mac para actualizar os propostos; os revistos ficam intactos e marcados obsoleto/órfão quando aplicável.":"")
@@ -456,7 +479,7 @@ function videoSectionHtml(g){
   ${canEdit?`<p class="row"><button id="automaticClipsGenerateBtn" class="primary" style="flex:1;padding:14px">${savedClips.length?"Regenerar cortes automáticos":"Gerar cortes automáticos"}</button></p>`:""}
   </div>
 
-  <div class="videoCard"><h4>6 · Revisão dos cortes</h4>
+  <details class="videoCard" ${canEdit?"open":""}><summary><h4 style="display:inline">6 · Revisão dos cortes</h4></summary>
   <p class="hint" id="clipReviewStatus">${canEdit?
     "Confirma em lote os cortes certos, corrige início, fim, atleta e tipo onde for preciso e rejeita os errados. Guardar uma correcção confirma o corte e alimenta os padrões de margem."
     :"Estados sincronizados do Mac: por rever, confirmado ou rejeitado. Rejeitados ficam escondidos na vista activa e só aparecem no filtro Rejeitados."}
@@ -493,9 +516,10 @@ function videoSectionHtml(g){
     <select id="clipEquipa" style="flex:1"><option value="">As duas equipas</option>${opt("MinhaEquipa",g.teamName)}${opt("Adversário",g.oppName)}</select>
     <select id="clipJogadora" style="flex:1"><option value="">Todas as jogadoras</option>${clipPlayers.map(x=>opt(x)).join("")}</select>
   </div>
-  <div id="clipList" style="margin-top:8px"></div></div>
+  <div id="clipList" style="margin-top:8px"></div></details>
   ${exportSectionHtml(g,meta,canEdit,clipSummary)}
-  ${consultationSectionHtml(g,meta,canEdit)}
+  ${canEdit?`<details class="videoCard"><summary><h4 style="display:inline">8 · Consulta iPad — timestamps e sequências</h4></summary>${consultationSectionHtml(g,meta,canEdit)}</details>`
+    :consultationSectionHtml(g,meta,canEdit)}
   ${localAnalysisSectionHtml(g,meta,canEdit)}
   ${nvidiaPocSectionHtml(g,meta,canEdit)}
   ${trackingPocSectionHtml(g,meta,canEdit)}
@@ -517,8 +541,10 @@ function currentExportPlan(g){
     category:catEl?catEl.value:""});
 }
 function exportPlanSummaryText(plan){
-  const mb=plan.estimatedBytes==null?"":(" · cerca de "+
-    Math.max(1,Math.round(plan.estimatedBytes/1048576))+" MB");
+  const mb=plan.estimatedBytes==null?"":(" · estimativa "+
+    Math.max(1,Math.round((plan.estimatedBytesMin||plan.estimatedBytes)/1048576))+"–"+
+    Math.max(1,Math.round((plan.estimatedBytesMax||plan.estimatedBytes)/1048576))+
+    " MB (bitrate variável)");
   return plan.items.length+" corte(s) · "+fmtClock(plan.totalDurationSeconds)+
     " de vídeo · gravação em tempo real (cerca de "+
     Math.max(1,Math.ceil(plan.estimatedSeconds/60))+" min)"+mb+
@@ -632,10 +658,17 @@ function primeExportAudio(){
     exportAudioContext.resume().catch(()=>{});
   return exportAudioContext;
 }
-const exportWaitEvent=(target,name,timeoutMs)=>new Promise((resolve,reject)=>{
-  const timer=setTimeout(()=>reject(new Error(
-    "O MP4 local não respondeu ("+name+").")),timeoutMs||20000);
-  target.addEventListener(name,()=>{clearTimeout(timer);resolve();},{once:true});
+const exportWaitEvent=(target,name,timeoutMs,signal)=>new Promise((resolve,reject)=>{
+  if(signal&&signal.aborted){reject(new DOMException("Exportação cancelada.","AbortError"));return;}
+  const cleanup=()=>{clearTimeout(timer);
+    target.removeEventListener(name,onEvent);
+    if(signal)signal.removeEventListener("abort",onAbort);};
+  const onEvent=()=>{cleanup();resolve();};
+  const onAbort=()=>{cleanup();reject(new DOMException("Exportação cancelada.","AbortError"));};
+  const timer=setTimeout(()=>{cleanup();reject(new Error(
+    "O MP4 local não respondeu ("+name+")."));},timeoutMs||20000);
+  target.addEventListener(name,onEvent,{once:true});
+  if(signal)signal.addEventListener("abort",onAbort,{once:true});
 });
 // Seek verificado: depois de seeked, currentTime tem de estar no destino
 // (tolerancia 1,5s); uma repeticao antes de desistir.
@@ -644,7 +677,7 @@ async function seekExportVideo(video,seconds,signal){
     if(signal&&signal.aborted)
       throw new DOMException("Exportação cancelada.","AbortError");
     video.currentTime=Math.max(0,seconds);
-    await exportWaitEvent(video,"seeked",20000);
+    await exportWaitEvent(video,"seeked",20000,signal);
     if(Math.abs(video.currentTime-seconds)<=1.5)return;
   }
   throw HandballClipExport.exportError("fonte-sem-imagem",
@@ -744,12 +777,23 @@ async function recordClipSegments(g,segments,options){
     options.signal.addEventListener("abort",onAbort,{once:true});
   }
   try{
-    if(video.readyState<1)await exportWaitEvent(video,"loadedmetadata",30000);
+    if(video.readyState<1)await exportWaitEvent(video,"loadedmetadata",30000,options.signal);
     if(aborted)throw new DOMException("Exportação cancelada.","AbortError");
     if(!(video.videoWidth>0)||!(video.videoHeight>0))
       throw HandballClipExport.exportError("fonte-sem-imagem",
         "O MP4 local não tem imagem legível neste Safari (sem resolução).");
     const meta=postgameMeta(g);
+    if(meta.localMp4){
+      const ref=meta.localMp4,file=entry.file;
+      const sizeDiff=ref.size&&file&&file.size?Math.abs(file.size-ref.size)/ref.size:0;
+      const durationDiff=ref.durationSeconds&&Number.isFinite(video.duration)
+        ?Math.abs(video.duration-ref.durationSeconds):0;
+      if(sizeDiff>0.01||durationDiff>2)
+        throw HandballClipExport.exportError("fonte-divergente",
+          "O MP4 seleccionado não bate com a referência guardada ("+
+          (ref.name||"referência")+" vs "+entry.name+"; tamanho/duração diferentes). "+
+          "Selecciona o MP4 deste jogo ou actualiza a referência no passo 4 antes de exportar.");
+    }
     const srcBps=meta.localMp4&&meta.localMp4.size&&meta.localMp4.durationSeconds
       ?meta.localMp4.size*8/meta.localMp4.durationSeconds:0;
     const profile=HandballClipExport.exportEncodingProfile({
@@ -784,11 +828,12 @@ async function recordClipSegments(g,segments,options){
             "O áudio ficou suspenso pelo Safari. Carrega outra vez em Exportar (o clique liberta o áudio) e mantém esta aba visível.");
       }
       const source=audioCtx.createMediaElementSource(video);
+      const gain=audioCtx.createGain(); gain.gain.value=1;
       const analyser=audioCtx.createAnalyser();
       analyser.fftSize=512;
       const destination=audioCtx.createMediaStreamDestination();
-      source.connect(analyser); analyser.connect(destination);
-      audioNodes=[source,analyser,destination];
+      source.connect(gain); gain.connect(analyser); analyser.connect(destination);
+      audioNodes=[source,gain,analyser,destination];
       const samples=new Float32Array(analyser.fftSize);
       const sampleAudio=()=>{
         analyser.getFloatTimeDomainData(samples);
@@ -865,8 +910,10 @@ async function recordClipSegments(g,segments,options){
     }
     if(recorder.state!=="inactive")recorder.stop();
     await Promise.race([stopped,new Promise((resolve,reject)=>
-      setTimeout(()=>reject(HandballClipExport.exportError("recorder-erro",
-        "MediaRecorder não fechou o ficheiro a tempo.")),15000))]);
+      setTimeout(()=>reject(aborted
+        ?new DOMException("Exportação cancelada.","AbortError")
+        :HandballClipExport.exportError("recorder-erro",
+          "MediaRecorder não fechou o ficheiro a tempo.")),aborted?1500:15000))]);
     if(aborted)throw new DOMException("Exportação cancelada.","AbortError");
     if(route==="canvas-webaudio"&&distinctFrameTimes<2)
       throw HandballClipExport.exportError("fonte-sem-imagem",
@@ -2472,7 +2519,7 @@ function consultationSectionHtml(g,meta,canEdit){
     <div id="clipSavedSelections">${savedRows||'<p class="hint">Ainda sem listas guardadas neste jogo.</p>'}</div>
   </div></div>`;
 }
-function consultationCardRows(g,clips,myIds){
+function consultationCardRows(g,clips,myIds,groupsByRepId){
   const meta=postgameMeta(g);
   const health=clipHealthFor(g,meta).byId;
   const selected=new Set(myIds||[]);
@@ -2483,8 +2530,8 @@ function consultationCardRows(g,clips,myIds){
     const windowLabel=fmtClock(clip.startSeconds)+"–"+fmtClock(clip.endSeconds);
     const youtube=meta.videoUrl?HandballPostgameSync.youtubeTimestampUrl(meta.videoUrl,clip.startSeconds):"";
     const xg=clip.xg==null?"":("xG total "+Number(clip.xg).toFixed(2).replace(".",",")+" (n="+clip.xgShots+")");
-    const seven=clip.sevenCoverage==="exacto"?"sete exacto":
-      clip.sevenCoverage==="parcial"?("sete parcial "+clip.seven.length+"+"+clip.sevenDefesa.length):"sete sem cobertura";
+    const seven=clip.sevenCoverage==="exacto"?("sete exacto "+clip.seven.length+"+"+clip.sevenDefesa.length):
+      clip.sevenCoverage==="parcial"?("sete parcial "+clip.seven.length+"/"+(clip.sevenExpected?.ataque??"?")+"+"+clip.sevenDefesa.length+"/"+(clip.sevenExpected?.defesa??"?")):"sete sem cobertura";
     const people=HandballClipConsultation.consultationClipPeople(clip);
     const athletePerson=people.find(person=>person.role==="atleta");
     const counterpartPerson=people.find(person=>person.role==="contraparte");
@@ -2494,10 +2541,12 @@ function consultationCardRows(g,clips,myIds){
       clip.outcome,clip.type].filter(Boolean).join(" · ");
     const chips=[...(clip.categories||[]).map(clipCategoryLabel),clip.zone,clip.situation,
       clip.system,seven,xg].filter(Boolean);
-    const inMine=selected.has(clip.id);
+    const group=groupsByRepId&&groupsByRepId.get(clip.id);
+    const groupIds=group?[clip.id,...group.duplicateIds]:[clip.id];
+    const inMine=groupIds.some(id=>selected.has(id));
     return `<article class="clipConsultItem${clip.id===currentId?" current":""}" data-consult-card="${escHtml(clip.id)}">
       <div class="clipConsultItemHead"><span class="clipConsultOrder">${index+1}</span>
-      <span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}${clipHealthBadge(health[clip.id])}
+      <span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}${clipHealthBadge(health[clip.id])}${group&&group.duplicateIds.length?` <span class="clipStatusBadge">${group.duplicateIds.length+1} representações · 1 lance</span>`:""}
       <small>${escHtml(context)}</small></span></div>
       <div class="automaticClipTags">${chips.map(chip=>`<i>${escHtml(chip)}</i>`).join("")}</div>
       <small class="clipConsultWindow">YouTube ${windowLabel} · ${Math.max(0,clip.endSeconds-clip.startSeconds)}s · ${escHtml(clipConfidenceText(clip))}</small>
@@ -2519,7 +2568,10 @@ function renderConsultationList(g){
   if(clipConsultRenderState.gameId!==g.id||
      clipConsultRenderState.signature!==signature)
     clipConsultRenderState={gameId:g.id,signature,limit:CLIP_CONSULT_PAGE};
-  const shownClips=clips.slice(0,clipConsultRenderState.limit);
+  const uniqueGroups=HandballClipConsultation.uniqueConsultationClips(clips);
+  const shownGroups=uniqueGroups.slice(0,clipConsultRenderState.limit);
+  const shownClips=shownGroups.map(group=>group.clip);
+  const groupsByRepId=new Map(shownGroups.map(group=>[group.clip.id,group]));
   const summary=HandballClipConsultation.consultationSummary(clips);
   const mine=HandballClipConsultation.selectionConsultationClips(
     meta.clips||{},myClipSelection(meta));
@@ -2533,8 +2585,8 @@ function renderConsultationList(g){
   const playMine=$("clipConsultPlayMine");
   if(playMine)playMine.disabled=!meta.videoId||!mine.clips.length;
   el.innerHTML=`<p class="hint">${summary.uniqueTotal} lance(s) único(s) em ${clips.length} corte(s) · ${summary.confirmed} confirmado(s), ${summary.proposed} por rever${summary.rejected?", "+summary.rejected+" rejeitado(s)":""}${summary.duplicateTotal?" · "+summary.duplicateTotal+" representação(ões) do mesmo lance fora do xG/duração/sequência":""} · sequência ${fmtClock(summary.durationSeconds)} · a mostrar ${shownClips.length} cartão(ões)${meta.videoId?"":" · YouTube por ligar no Mac"}.</p>`+
-    (clips.length?`<div class="clipConsultGrid">${consultationCardRows(g,shownClips,myClipSelection(meta).clipIds)}</div>`+
-      (shownClips.length<clips.length?`<p class="row"><button type="button" id="clipConsultMore" style="flex:1;padding:12px">Mostrar mais cartões (${clips.length-shownClips.length} restante(s))</button></p>`:"")
+    (clips.length?`<div class="clipConsultGrid">${consultationCardRows(g,shownClips,myClipSelection(meta).clipIds,groupsByRepId)}</div>`+
+      (shownGroups.length<uniqueGroups.length?`<p class="row"><button type="button" id="clipConsultMore" style="flex:1;padding:12px">Mostrar mais cartões (${uniqueGroups.length-shownGroups.length} lance(s) restante(s))</button></p>`:"")
       :'<p class="hint">Nenhum corte com estes filtros. Limpa um filtro ou junta cortes à Minha selecção.</p>');
   const more=$("clipConsultMore");
   if(more)more.onclick=()=>{
@@ -2558,8 +2610,22 @@ function writeClipSelections(g,selections,deletedSelections){
 function upsertClipSelection(g,selection){
   const meta=postgameMeta(g);
   const now=new Date().toISOString();
-  const next={...selection,updatedAt:now,updatedByRole:deviceRole(),
-    createdAt:selection.createdAt||now};
+  const prev=(meta.selections||[]).find(s=>s.id===selection.id)||
+    {clipIds:[],members:{}};
+  const nextIds=[...new Set((selection.clipIds||[]).map(String).filter(Boolean))];
+  const members={...(prev.members||{}),...(selection.members||{})};
+  nextIds.forEach((id,index)=>{
+    const old=members[id];
+    members[id]={...(old||{}),addedAt:old&&!old.removedAt?old.addedAt||now:now,
+      removedAt:null,updatedAt:old&&!old.removedAt&&old.order===index?old.updatedAt||now:now,
+      order:index};
+  });
+  (prev.clipIds||[]).forEach(id=>{
+    if(!nextIds.includes(String(id)))
+      members[id]={...(members[id]||{}),removedAt:now,updatedAt:now};
+  });
+  const next={...selection,clipIds:nextIds,members,updatedAt:now,updatedByRole:deviceRole(),
+    createdAt:selection.createdAt||prev.createdAt||now};
   const selections=[...(meta.selections||[]).filter(s=>s.id!==next.id),next];
   const deleted={...(meta.deletedSelections||{})};
   delete deleted[next.id];
@@ -2570,9 +2636,15 @@ function toggleMySelectionForGame(g,clipId){
   if(!deviceRole())return null;
   const meta=postgameMeta(g);
   const mine=myClipSelection(meta);
-  const clipIds=HandballClipConsultation.toggleConsultationSelection(mine.clipIds,clipId);
+  const group=HandballClipConsultation.uniqueConsultationClips(
+    Object.values(meta.clips||{})).find(gr=>gr.clip.id===String(clipId)||
+      gr.duplicateIds.includes(String(clipId)));
+  const groupIds=group?[group.clip.id,...group.duplicateIds]:[String(clipId)];
+  const wasIn=groupIds.some(id=>mine.clipIds.includes(id));
+  const clipIds=wasIn?mine.clipIds.filter(id=>!groupIds.includes(id))
+    :[...mine.clipIds,group?group.clip.id:String(clipId)];
   const selection=upsertClipSelection(g,{...mine,clipIds});
-  return {selection,inSelection:clipIds.includes(String(clipId))};
+  return {selection,inSelection:!wasIn};
 }
 function saveNamedSelectionForGame(g,name,clipIds,filters){
   if(!deviceRole())return null;
@@ -2782,7 +2854,7 @@ function bindConsultationSection(g,rerender){
   const saveFiltered=$("clipSelectionSaveFiltered");
   if(saveFiltered)saveFiltered.onclick=()=>{
     const filters=readConsultationFilters(g);
-    saveSelection(consultationClipsForGame(g,filters).map(c=>c.id),{...filters});
+    saveSelection(HandballClipConsultation.uniqueConsultationClips(consultationClipsForGame(g,filters)).map(gr=>gr.clip.id),{...filters});
   };
   document.querySelectorAll("[data-consult-saved-play]").forEach(btn=>btn.onclick=()=>{
     const meta=postgameMeta(g);
@@ -2844,7 +2916,7 @@ function renderClipList(g){
   const health=clipHealthFor(g,meta).byId;
   const clips=Object.values(meta.clips||{})
     .filter(clip=>(estado==="todos"||(estado==="ativos"
-        ?clip.status!=="rejeitado":(estado==="obsoleto"||estado==="orfao")
+        ?(clip.status!=="rejeitado"&&HandballClipConsultation.isSupportedConsultationClip(clip)):(estado==="obsoleto"||estado==="orfao")
         ?health[clip.id]&&health[clip.id].state===estado
         :clip.status===estado))&&
       (!category||(clip.categories||[]).includes(category))&&
@@ -2852,10 +2924,17 @@ function renderClipList(g){
       (!jogadora||clip.athlete&&clip.athlete.nome===jogadora||
         clip.counterpart&&clip.counterpart.nome===jogadora))
     .sort((a,b)=>a.startSeconds-b.startSeconds||a.id.localeCompare(b.id));
-  clipReviewVisibleIds=clips.map(c=>c.id);
-  const proposedVisible=clips.filter(c=>c.status==="proposto").length;
-  el.innerHTML=`<p class="hint">${clips.length} corte(s) visível(is), ${proposedVisible} por rever${(meta.videoUrl||hasLocalVideo(g))?"":" — liga o YouTube no Mac ou selecciona o MP4 local para abrir cada timestamp"}.</p>`+
-    automaticClipRows(g,clips);
+  const signature=[estado,category,equipa,jogadora,clips.length].join("|");
+  if(clipReviewRenderState.gameId!==g.id||clipReviewRenderState.signature!==signature)
+    clipReviewRenderState={gameId:g.id,signature,limit:60};
+  const shownClips=clips.slice(0,clipReviewRenderState.limit);
+  clipReviewVisibleIds=shownClips.map(c=>c.id);
+  const proposedVisible=shownClips.filter(c=>c.status==="proposto").length;
+  el.innerHTML=`<p class="hint">${clips.length} corte(s) no filtro, a mostrar ${shownClips.length} (${proposedVisible} por rever nesta página; acções em lote visíveis só tocam nesta página)${(meta.videoUrl||hasLocalVideo(g))?"":" — liga o YouTube no Mac ou selecciona o MP4 local para abrir cada timestamp"}.</p>`+
+    automaticClipRows(g,shownClips)+
+    (shownClips.length<clips.length?`<p class="row"><button type="button" id="clipReviewMore" style="flex:1;padding:12px">Mostrar mais cortes (${clips.length-shownClips.length} restante(s))</button></p>`:"");
+  const moreBtn=$("clipReviewMore");
+  if(moreBtn)moreBtn.onclick=()=>{clipReviewRenderState.limit+=60;renderClipList(g);};
   el.querySelectorAll("[data-local-clip]").forEach(b=>b.onclick=()=>seekLocalVideo(g,Number(b.dataset.localClip)));
   el.querySelectorAll("[data-clip-select]").forEach(box=>box.onchange=updateClipSelectedCount);
   updateClipSelectedCount();
@@ -3138,7 +3217,7 @@ function bindVideoSection(g,rerender){
         ?prev.privacyConfirmedAt:new Date().toISOString()):null,
       privacyConfirmedFor:parsed
         ?HandballPostgameSync.privacyConfirmationKey(parsed.videoId,parsed.playlistId):"",
-      videoOffsets:{1:offsetsCheck.offset1,2:offsetsCheck.offset2},
+      videoOffsets:{1:offsetsCheck.offset1,2:offsetsCheck.offset2},videoOffsetDefined:{1:true,2:true},
       margins:readVideoMarginsFromForm()
     });
     save({touchGame:false}); rerender();
@@ -3181,7 +3260,7 @@ function bindVideoSection(g,rerender){
     });
     const offsetsCheck=HandballPostgameSync.validateVideoOffsets(offsets[1],offsets[2]);
     if(!offsetsCheck.ok){mostrarMensagem("Calibração não aplicada: "+offsetsCheck.error);return;}
-    writePostgameVideo(g,{videoOffsets:{1:offsetsCheck.offset1,2:offsetsCheck.offset2}});
+    writePostgameVideo(g,{videoOffsets:{1:offsetsCheck.offset1,2:offsetsCheck.offset2},videoOffsetDefined:{1:true,2:true}});
     save({touchGame:false}); rerender();
   };
 

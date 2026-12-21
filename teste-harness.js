@@ -68,7 +68,7 @@ window.indexedDB={open(name,version){
     const data=window.__fakeIdb;
     const makeStore=(storeName,tx)=>{
       const st=data.stores[storeName]||(data.stores[storeName]={keyPath:null,indexes:{},rows:new Map()});
-      const done=(result)=>{const r={result,error:null};setTimeout(()=>{r.onsuccess&&r.onsuccess();tx&&tx._done();},0);return r;};
+      const done=(result)=>{const r={result,error:null};if(tx)tx._begin();setTimeout(()=>{r.onsuccess&&r.onsuccess();tx&&tx._done();},0);return r;};
       const keyOf=(row,key)=>key!==undefined?key:(st.keyPath?row[st.keyPath]:undefined);
       return {
         get indexNames(){return {contains:n=>n in st.indexes};},
@@ -83,6 +83,7 @@ window.indexedDB={open(name,version){
           openCursor:range=>{
             const entries=[...st.rows.entries()].filter(([,r])=>!range||r[indexName]===range.only);
             const r={result:null,error:null};let i=0;
+            if(tx)tx._begin();
             const step=()=>setTimeout(()=>{
               if(i>=entries.length){r.result=null;r.onsuccess&&r.onsuccess();tx&&tx._done();return;}
               const [k,row]=entries[i];
@@ -98,9 +99,12 @@ window.indexedDB={open(name,version){
       objectStoreNames:{contains:n=>n in data.stores},
       createObjectStore(n,opts){data.stores[n]={keyPath:opts&&opts.keyPath||null,indexes:{},rows:new Map()};return makeStore(n,null);},
       transaction(names){
-        let pending=0,finished=false;
-        const tx={error:null,_done(){pending--;if(pending<=0&&!finished){finished=true;setTimeout(()=>tx.oncomplete&&tx.oncomplete(),0);}},
-          objectStore:n=>{pending++;const s=makeStore(n,tx);setTimeout(()=>tx._done(),20);return s;}};
+        let pending=0,finished=false,started=false;
+        const tx={error:null,
+          _begin(){started=true;pending++;},
+          _done(){pending--;if(started&&pending<=0&&!finished){finished=true;setTimeout(()=>tx.oncomplete&&tx.oncomplete(),0);}},
+          objectStore:n=>makeStore(n,tx)};
+        setTimeout(()=>{if(!started&&!finished){finished=true;tx.oncomplete&&tx.oncomplete();}},0);
         return tx;
       },
       close(){}

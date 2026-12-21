@@ -21,8 +21,16 @@ const ok = [], fail = [];
 const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
+const waitFor = async (fn, timeoutMs = 5000) => {
+  const start = Date.now();
+  while (Date.now() - start < timeoutMs) {
+    try { if (fn()) return true; } catch (e) {}
+    await new Promise(r => setTimeout(r, 10));
+  }
+  return false;
+};
 try {
-  check("rodapé v8.67.0 JS", d.body.textContent.includes("v8.67.0 (JS)"));
+  check("rodapé v8.68.0 JS", d.body.textContent.includes("v8.68.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +433,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.67.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.68.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -765,7 +773,7 @@ try {
     !d.getElementById("clipEditor").hidden &&
     d.getElementById("clipEditStart").value.length>0 &&
     d.getElementById("clipEditAthlete").options.length>1 &&
-    d.querySelectorAll("[data-clip-edit-category]").length===11);
+    d.querySelectorAll("[data-clip-edit-category]").length===14);
   const fmtSec=sec=>String(Math.floor(sec/60)).padStart(2,"0")+":"+String(sec%60).padStart(2,"0");
   d.getElementById("clipEditStart").value=fmtSec(Math.max(0,beforeEdit.startSeconds-3));
   d.getElementById("clipEditEnd").value=fmtSec(beforeEdit.endSeconds+2);
@@ -890,7 +898,7 @@ try {
     d.getElementById("clipConsultList").textContent.includes("lance(s) único(s)") &&
     d.getElementById("clipConsultList").textContent.includes("fora do xG/duração/sequência") &&
     d.querySelector(".clipConsultCard").textContent.includes("lances únicos filtrados"));
-  d.getElementById("clipConsultStatusFilter").value="todos";
+  d.getElementById("clipConsultStatusFilter").value="rejeitado";
   d.getElementById("clipConsultStatusFilter").dispatchEvent(new w.Event("change",{bubbles:true}));
   const rejectedPlay=d.querySelector('[data-consult-play="'+rejectId+'"]');
   check("prioridade4 rejeitado visivel nao entra play nem desloca indice",
@@ -1853,7 +1861,10 @@ try {
 } catch (e) { fail.push("excepção: " + (e.stack||e.message)); }
 // Reabre um jogo com eventos: a pagina anterior foi substituida entretanto.
 try{ const gFim=w.__ctx.store.games.find(g=>g.events.length); if(gFim) w.__ctx.abrirJogo(gFim.id); }catch(e){}
-setTimeout(async()=>{
+waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
+  d.querySelector("#temporalBox h4") &&
+  d.querySelector("#temporalBox h4").textContent.includes("0-5'") &&
+  d.querySelector('[data-temporal-value="0"]').getAttribute("aria-pressed")==="true",8000).then(async()=>{
   try{
     // Subfiltros mapas temporais v8.17.0 (render assincrono fase 4).
     const chips=[...d.querySelectorAll("[data-temporal-value]")];
@@ -1885,7 +1896,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.67.0")&&idx.includes("app.css?v=v8.67.0")&&
+      idx.includes("main.mjs?v=v8.68.0")&&idx.includes("app.css?v=v8.68.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1902,17 +1913,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.67.0')&&vig.includes('TARGET = "v8.67.0"')&&
+      idx.includes('js/atualizar.js?v=v8.68.0')&&vig.includes('TARGET = "v8.68.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.67.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.67.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.68.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.68.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.67.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.68.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2197,7 +2208,7 @@ setTimeout(async()=>{
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.67.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.68.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
@@ -2274,7 +2285,7 @@ setTimeout(async()=>{
     check("Hoje jogo fim semana tem Criar TESTE com estas equipas",
       !!weekendTestBtn&&weekendTestBtn.textContent.includes("Criar TESTE com estas equipas"));
     click(weekendTestBtn);
-    await new Promise(r=>setTimeout(r,30));
+    await waitFor(()=>d.querySelectorAll("[data-roster-team] .livePlayerCard").length>=5);
     const weekendTest=w.__ctx.game;
     check("TESTE Estarreja Lusitano equipas reais plantéis únicos GR números",
       weekendTest.teste===true&&weekendTest.teamName==="LUSITANO FC"&&
@@ -2307,7 +2318,7 @@ setTimeout(async()=>{
       d.getElementById("testRepair").textContent.includes("3 jogadora(s)")&&
       d.getElementById("testRepair").textContent.includes("2 jogadora(s)"));
     click(d.getElementById("repairTestBtn"));
-    await new Promise(r=>setTimeout(r,30));
+    await waitFor(()=>w.__ctx.game.rosters.MinhaEquipa.length===3);
     check("reparar TESTE vazio carrega plantéis GR sem apagar eventos",
       w.__ctx.game.id===emptyTest.id&&emptyTest.events.length===1&&
       emptyTest.events[0].id==="ev-preservar"&&emptyTest.teamName==="LUSITANO FC"&&
@@ -2491,7 +2502,7 @@ setTimeout(async()=>{
     d.getElementById("onboardingClientId").value="123-abc.apps.googleusercontent.com";
     d.getElementById("onboardingApiKey").value="chave-google-teste-123456";
     click(d.getElementById("onboardingSaveBtn"));
-    await new Promise(r=>setTimeout(r,30));
+    await waitFor(()=>d.getElementById("onboardingClientId").value===""&&d.getElementById("onboardingApiKey").value==="");
     check("onboarding guardar Google papel mascara limpa campos e avanca ligar pasta",
       d.getElementById("onboardingClientId").value==="" &&
       d.getElementById("onboardingApiKey").value==="" &&
@@ -2513,7 +2524,7 @@ setTimeout(async()=>{
     d.getElementById("localLockSetupPin2").value="2468";
     d.getElementById("localLockSetupIdle").value="15";
     d.getElementById("localLockSetupForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
-    await new Promise(r=>setTimeout(r,80));
+    await waitFor(()=>!d.getElementById("localLockView-code").hidden);
     const lockCfg=JSON.parse(w.localStorage.getItem("muse_andebol_lock_v1")||"{}");
     const recoveryShown=d.getElementById("localLockRecoveryCodeShown").textContent.trim();
     check("login local cria hash salt codigo uma vez sem PIN claro",
@@ -2540,13 +2551,13 @@ setTimeout(async()=>{
       d.getElementById("onboardingClientId").value==="");
     d.getElementById("localLockPin").value="1357";
     d.getElementById("localLockUnlockForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
-    await new Promise(r=>setTimeout(r,80));
+    await waitFor(()=>d.getElementById("localLockMessage").textContent.includes("PIN errado"));
     check("login local PIN errado mantem bloqueado e limpa campo",
       !lockOverlay.hidden && d.getElementById("localLockPin").value==="" &&
       d.getElementById("localLockMessage").textContent.includes("PIN errado"));
     d.getElementById("localLockPin").value="2468";
     d.getElementById("localLockUnlockForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
-    await new Promise(r=>setTimeout(r,80));
+    await waitFor(()=>lockOverlay.hidden);
     check("login local PIN certo desbloqueia rapido",lockOverlay.hidden &&
       w.__ctx.localLockState().unlocked===true);
     w.__ctx.store.activeGameId=activeForLock; // retoma jogo activo do teste
@@ -2571,7 +2582,7 @@ setTimeout(async()=>{
     d.getElementById("localLockRecoveryPin").value="8642";
     d.getElementById("localLockRecoveryPin2").value="8642";
     d.getElementById("localLockRecoveryForm").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
-    await new Promise(r=>setTimeout(r,120));
+    await waitFor(()=>!d.getElementById("localLockView-code").hidden);
     check("login local recuperacao codigo redefine sem apagar jogos",
       !d.getElementById("localLockView-code").hidden &&
       w.__ctx.store.games.length===gamesBeforeLock);
@@ -2583,4 +2594,4 @@ console.log("OK:", ok.length); ok.forEach(x => console.log("  ✓", x));
 console.log("FALHAS:", fail.length); fail.forEach(x => console.log("  ✗", x));
 console.log("ERROS JS:", errors.length); errors.forEach(x => console.log("  !", x));
 process.exit(fail.length || errors.length ? 1 : 0);
-},600); // tempo para o render diferido fase 4 (subfiltros) assentar
+}); // espera por condicao: subfiltros fase 4 renderizados

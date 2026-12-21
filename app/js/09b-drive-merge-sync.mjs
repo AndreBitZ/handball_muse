@@ -1,11 +1,11 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.67.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.67.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.67.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.67.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.67.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.67.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.68.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.68.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.68.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.68.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.68.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -63,6 +63,21 @@ function currentWriter(revision){
 }
 function knownBaseSummary(){
   return ctx.driveConfig.knownBaseSummary||null;
+}
+function inspectionContextNow(){
+  return {role:deviceRole(),deviceId:ctx.driveConfig.localDeviceId,
+    credentialFingerprint:HandballDeviceSafety.credentialFingerprint(
+      [ctx.driveConfig.clientId,ctx.driveConfig.apiKey,ctx.driveConfig.nvidiaApiKey])};
+}
+function shrinkText(shrink){
+  const parts=[];
+  if(shrink.games)parts.push(shrink.games+" jogo(s) ("+shrink.events+" eventos)");
+  else if(shrink.deletedEvents)parts.push(shrink.deletedEvents+" evento(s)");
+  if(shrink.atletas)parts.push(shrink.atletas+" atleta(s)");
+  if(shrink.treinos)parts.push(shrink.treinos+" treino(s)");
+  if(shrink.posjogoCortes)parts.push(shrink.posjogoCortes+" corte(s) pós-jogo");
+  if(shrink.posjogoSelecoes)parts.push(shrink.posjogoSelecoes+" selecção(ões) pós-jogo");
+  return parts.join(", ");
 }
 function recordKnownBase(summary,writer){
   if(summary)ctx.driveConfig.knownBaseSummary=summary;
@@ -123,14 +138,15 @@ async function inspectDriveBaseReadOnlyInner(){
     knownRevision:Number(ctx.driveConfig.lastRevision)||0,
     everSynced:!!ctx.driveConfig.lastSync,confirmationMatches:true,
     localPending:!!ctx.store.pendingDriveSync,deviceId:ctx.driveConfig.localDeviceId});
-  const shrink=remote?HandballDeviceSafety.shrinkingDeletions(ctx.store,remote):{games:0,events:0};
-  if(shrink.games||shrink.events)
+  const shrink=remote?HandballDeviceSafety.shrinkingDeletions(ctx.store,remote):{total:0};
+  if(shrink.total)
     assessment.strongConfirmations.push("Apagamentos locais encolheriam a base da Drive: "+
-      shrink.games+" jogo(s) e "+shrink.events+" evento(s) marcados apagados neste aparelho. Só com confirmação forte e backup antes de gravar.");
+      shrinkText(shrink)+" marcados apagados neste aparelho. Só com confirmação forte e backup antes de gravar.");
   ctx.driveConfig.pendingInspection={
     at:new Date().toLocaleString("pt-PT"),folderId:ctx.driveConfig.folderId,
     folderName:root.name||ctx.driveConfig.folderName||"",source,summary,
-    fingerprint:HandballDeviceSafety.inspectionFingerprint(ctx.driveConfig.folderId,summary),
+    fingerprint:HandballDeviceSafety.inspectionFingerprint(ctx.driveConfig.folderId,summary,inspectionContextNow()),
+    context:inspectionContextNow(),
     blockers:assessment.blockers,strongConfirmations:assessment.strongConfirmations,
     warnings:assessment.warnings};
   saveDriveConfig(); renderDrive();
@@ -166,6 +182,8 @@ async function confirmInspectedBase(){
       pending.blockers.join("\n\n"));
   if(!deviceRole())
     throw new Error("Escolhe primeiro o papel deste aparelho: Ao vivo (iPad) ou Pós-jogo (Mac).");
+  if(pending.context&&JSON.stringify(pending.context)!==JSON.stringify(inspectionContextNow()))
+    throw new Error("Papel, aparelho ou credenciais mudaram depois da inspecção. Inspecciona outra vez em só leitura. Nada foi gravado.");
   const summary=pending.summary;
   const msg="Confirmar esta base da Drive para a primeira sincronização deste aparelho?\n\n"+
     "Papel: "+HandballDeviceSafety.roleLabel(deviceRole())+"\n"+
@@ -179,7 +197,7 @@ async function confirmInspectedBase(){
        "\n\nTens a certeza que esta é a base certa?"))return false;
   ctx.driveConfig.firstConnection={status:"confirmed",confirmedAt:new Date().toLocaleString("pt-PT"),
     folderId:pending.folderId,fingerprint:pending.fingerprint,revision:summary.revision,
-    summary};
+    context:inspectionContextNow(),summary};
   recordKnownBase(summary,summary.lastWriter);
   saveDriveConfig(); renderDrive();
   mostrarMensagem("Base inspeccionada confirmada ("+HandballDeviceSafety.summaryText(summary)+
@@ -193,7 +211,7 @@ function assertSyncSafety(remote,manual){
   const fc=ctx.driveConfig.firstConnection||{};
   const confirmationMatches=!!ctx.driveConfig.lastSync||
     HandballDeviceSafety.confirmationMatches(fc,ctx.driveConfig.folderId,summary||
-      {revision:0,realGames:0,realEvents:0,atletas:0,checksum:null});
+      {revision:0,realGames:0,realEvents:0,atletas:0,checksum:null},inspectionContextNow());
   const assessment=HandballDeviceSafety.assessSyncSafety({
     role:deviceRole(),local:localDatabaseSummary(),remote:summary,
     known:knownBaseSummary(),knownRevision:Number(ctx.driveConfig.lastRevision)||0,
@@ -201,9 +219,9 @@ function assertSyncSafety(remote,manual){
     localPending:!!ctx.store.pendingDriveSync,deviceId:ctx.driveConfig.localDeviceId});
   if(remote){
     const shrink=HandballDeviceSafety.shrinkingDeletions(ctx.store,remote);
-    if(shrink.games||shrink.events)
+    if(shrink.total)
       assessment.strongConfirmations.push("Apagamentos locais encolheriam a base da Drive: "+
-        shrink.games+" jogo(s) e "+shrink.events+" evento(s) marcados apagados neste aparelho. Substituir maior por menor só com confirmação forte e backup antes de gravar.");
+        shrinkText(shrink)+" marcados apagados neste aparelho. Substituir maior por menor só com confirmação forte e backup antes de gravar.");
     assessment.shrink=shrink;
   }
   if(assessment.conflict)
@@ -227,7 +245,7 @@ function assertSyncSafety(remote,manual){
       "\nEste aparelho: "+HandballDeviceSafety.summaryText(localDatabaseSummary())+
       "\n\nContinuar com backup antes de gravar?";
     const conflictOnly=!!assessment.conflict&&assessment.conflict.localPending&&
-      assessment.strongConfirmations.length===1&&!(assessment.shrink&&(assessment.shrink.games||assessment.shrink.events));
+      assessment.strongConfirmations.length===1&&!(assessment.shrink&&assessment.shrink.total);
     if(!confirm(msg)||(!conflictOnly&&!confirm("Tens mesmo a certeza? Confirma outra vez para continuar. Nada foi gravado ainda.")))
       throw new Error("Sincronização cancelada na confirmação forte de segurança. Nada foi gravado nem apagado.");
     assessment.strongConfirmed=true;
@@ -309,9 +327,11 @@ async function verifyCentralReadBack(saved,revision,payloadText){
   const expected=JSON.parse(payloadText);
   const backSummary=HandballDeviceSafety.databaseSummary(back);
   const expectedSummary=HandballDeviceSafety.databaseSummary(expected);
+  const countKeys=["games","realGames","testGames","events","realEvents","atletas",
+    "treinos","equipas","fapEquipas","fapAtletas","fapCalendario","fapBoletins",
+    "posjogoJogos","posjogoCortes","posjogoSelecoes"];
   if(Number(back.revision)!==Number(revision)||back.checksum!==expected.checksum||
-     backSummary.realGames!==expectedSummary.realGames||
-     backSummary.realEvents!==expectedSummary.realEvents)
+     countKeys.some(k=>backSummary[k]!==expectedSummary[k]))
     throw new Error("Leitura de volta do espelho central não bate (revisão/checksum/contagens). Não declarar sincronizado; inspecciona a base em só leitura.");
   return backSummary;
 }
@@ -686,6 +706,14 @@ function derivedKeyOf(g){
     return (h2>>>0).toString(16).padStart(8,"0")+(h1>>>0).toString(16).padStart(8,"0"); };
   return "v2:"+text.length+":"+hash(0)+":"+hash(0x9e3779b9);
 }
+async function verifyUploadedText(saved,expectedText,label){
+  if(!saved||!saved.id)throw new Error("Leitura de volta: "+label+" sem id devolvido pela Drive.");
+  const back=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
+    encodeURIComponent(saved.id)+"?alt=media",{rawText:true});
+  if(String(back)!==String(expectedText))
+    throw new Error("Leitura de volta de "+label+" não bate com o conteúdo gravado. Fica pendente; a base canónica não foi alterada por este derivado.");
+  return true;
+}
 function queueDerivedGames(revision){
   // Derivados sao escrita de jogos: so no Ao vivo. No Mac a fila antiga
   // fica registada mas nunca corre nem e apagada em silencio.
@@ -746,8 +774,10 @@ async function flushDerivedGames(){
         const csv=csvContent(g),json=jsonContent(g);
         assertNoLocalCredentialsInText(csv,"eventos.csv derivado");
         assertNoLocalCredentialsInText(json,"jogo.json derivado");
-        await uploadDriveFile("eventos.csv",csv,"text/csv",undefined,folderId);
-        await uploadDriveFile("jogo.json",json,"application/json",undefined,folderId);
+        const savedCsv=await uploadDriveFile("eventos.csv",csv,"text/csv",undefined,folderId);
+        await verifyUploadedText(savedCsv,csv,"eventos.csv derivado");
+        const savedJson=await uploadDriveFile("jogo.json",json,"application/json",undefined,folderId);
+        await verifyUploadedText(savedJson,json,"jogo.json derivado");
         if(derivedKeyOf(g)===keyAtStart){
           g.derivedKey=keyAtStart; g.derivedRevision=revision; done.add(g.id);
         } // mudou durante a gravacao: fica pendente para regravar
@@ -763,7 +793,9 @@ async function flushDerivedGames(){
             .map(x=>({id:x.id,data:x.date,jornada:x.jornada,
               caminhoCanonico:"handballmuse/"+driveGamePath(x).join("/")}))};
         assertNoLocalCredentials(pointer,"indice_jogos.json derivado");
-      await uploadDriveFile("indice_jogos.json",JSON.stringify(pointer),"application/json",undefined,oppFolderId);
+      const pointerText=JSON.stringify(pointer);
+      const savedPointer=await uploadDriveFile("indice_jogos.json",pointerText,"application/json",undefined,oppFolderId);
+      await verifyUploadedText(savedPointer,pointerText,"indice_jogos.json derivado");
       }catch(e){
         errors.push(e);
         doneGames.filter(x=>x.season===g.season&&x.escalao===g.escalao&&x.oppName===g.oppName)
@@ -1610,9 +1642,12 @@ async function syncDriveDatabase(manual,opts){
           const fapDoc={schema:"handball_muse_fap",version:1,revision,checksum:fapChecksum,
             updatedAt:new Date().toISOString(),fap:ctx.store.fap};
           assertNoLocalCredentials(fapDoc,"ficheiro FAP separado");
-          await uploadDriveFile(DRIVE_FAP_NAME,JSON.stringify(fapDoc),
+          const fapText=JSON.stringify(fapDoc);
+          const savedFap=await uploadDriveFile(DRIVE_FAP_NAME,fapText,
             "application/json",existingFapFile||null,databaseFolderId,
             {appProperties:{hmFapChecksum:fapChecksum,hmRevision:String(revision)}});
+          await verifyUploadedText(savedFap,fapText,"ficheiro FAP separado");
+          fragmentNote+=" FAP separado gravado e relido com checksum.";
         }
         ctx.store._fapSeparateSaved=true;
       }else if(reusedFapEntry){
@@ -1676,6 +1711,9 @@ async function syncDriveDatabase(manual,opts){
     {
       const finalSummary=HandballDeviceSafety.databaseSummary({
         games:syncGames(),atletas:ctx.store.atletas||{},treinos:ctx.store.treinos||[],
+        equipas:ctx.store.equipas||[],fap:ctx.store.fap||null,posjogo:ctx.store.posjogo||null,
+        deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{},
+        deletedTreinos:ctx.store.deletedTreinos||{},
         revision,checksum:(previousManifest&&revision===expectedRevision)?previousManifest.checksum:null});
       const finalWriter=noDelta&&safety.summary&&safety.summary.lastWriter
         ? safety.summary.lastWriter : currentWriter(revision);
@@ -1772,14 +1810,22 @@ async function uploadGameToDrive(){
   const path = driveGamePath(ctx.game);
   driveStatus("A guardar o jogo em handballmuse/"+path.join("/")+"…");
   const folderId = await ensureDrivePath(path);
-  const csv = await uploadDriveFile("eventos.csv", csvContent(), "text/csv", undefined, folderId);
-  const json = await uploadDriveFile("jogo.json", jsonContent(), "application/json", undefined, folderId);
+  const csvText=csvContent(),jsonText=jsonContent();
+  assertNoLocalCredentialsInText(csvText,"eventos.csv manual");
+  assertNoLocalCredentialsInText(jsonText,"jogo.json manual");
+  const csv = await uploadDriveFile("eventos.csv", csvText, "text/csv", undefined, folderId);
+  await verifyUploadedText(csv,csvText,"eventos.csv manual");
+  const json = await uploadDriveFile("jogo.json", jsonText, "application/json", undefined, folderId);
+  await verifyUploadedText(json,jsonText,"jogo.json manual");
   const oppPath=[ctx.game.season,ctx.game.escalao,ctx.game.oppName,ctx.game.competition,"Jogos"];
   const oppFolderId=await ensureDrivePath(oppPath);
   const pointer={equipa:ctx.game.oppName,nota:"Índice de apontadores. O registo canónico vive na pasta da equipa do André e na base central.",
     jogos:ctx.store.games.filter(g=>g.oppName===ctx.game.oppName&&g.escalao===ctx.game.escalao&&g.season===ctx.game.season).map(g=>({id:g.id,data:g.date,jornada:g.jornada,
       caminhoCanonico:"handballmuse/"+driveGamePath(g).join("/")}))};
-  await uploadDriveFile("indice_jogos.json",JSON.stringify(pointer),"application/json",undefined,oppFolderId);
+  assertNoLocalCredentials(pointer,"indice_jogos.json manual");
+  const pointerText=JSON.stringify(pointer);
+  const savedPointer=await uploadDriveFile("indice_jogos.json",pointerText,"application/json",undefined,oppFolderId);
+  await verifyUploadedText(savedPointer,pointerText,"indice_jogos.json manual");
   ctx.driveConfig.lastUpload = new Date().toLocaleString("pt-PT");
   saveDriveConfig(); renderDrive();
   ctx.game.driveSavedAt = new Date().toISOString(); save();

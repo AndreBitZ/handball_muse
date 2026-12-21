@@ -84,12 +84,14 @@ function clipSevenEntries(clip) {
     clip.defendingTeamName || clip.defendingTeam, clip.sevenDefesa);
   if (attackKey) entries.push({
     key: attackKey, side: "ataque", teamName: clip.teamName || clip.team || "",
-    seven: clip.seven || [], coverage: clip.sevenCoverage || "sem-cobertura"
+    seven: clip.seven || [], coverage: clip.sevenCoverage || "sem-cobertura",
+    expected: clip.sevenExpected?.ataque ?? null
   });
   if (defenceKey && defenceKey !== attackKey) entries.push({
     key: defenceKey, side: "defesa",
     teamName: clip.defendingTeamName || clip.defendingTeam || "",
-    seven: clip.sevenDefesa || [], coverage: clip.sevenCoverage || "sem-cobertura"
+    seven: clip.sevenDefesa || [], coverage: clip.sevenCoverage || "sem-cobertura",
+    expected: clip.sevenExpected?.defesa ?? null
   });
   return entries;
 }
@@ -119,9 +121,10 @@ export function consultationFilterOptions(clipsInput, categories) {
   // Contagens por lance unico: posse+evento do mesmo lance nao inflam
   // atleta/zona/categoria; valores de qualquer representacao contam 1x.
   const groups = uniqueConsultationClips(clips);
+  const byId = new Map(clips.map(c => [String(c.id), c]));
   groups.forEach(group => {
     const groupClips = [group.clip,
-      ...clips.filter(c => group.duplicateIds.includes(String(c.id)))];
+      ...group.duplicateIds.map(id => byId.get(id)).filter(Boolean)];
     const seenAthletes = new Set(), seenZones = new Set(),
       seenSituations = new Set(), seenSystems = new Set(),
       seenSevens = new Set(), seenCategories = new Set();
@@ -147,11 +150,13 @@ export function consultationFilterOptions(clipsInput, categories) {
         if (seenSevens.has(entry.key)) return;
         seenSevens.add(entry.key);
         const names = entry.seven.map(personLabel).filter(Boolean).join(" · ");
-        const exact = entry.seven.length === 7 && entry.coverage === "exacto";
+        const exact = entry.expected != null &&
+          entry.seven.length === entry.expected && entry.coverage === "exacto";
         sevens.push({
           key: entry.key,
           label: (entry.teamName || "Equipa") + " · " + entry.side + " · " +
-            entry.seven.length + "/7" + (exact ? " exacto" : " parcial") +
+            entry.seven.length + "/" + (entry.expected ?? "?") +
+            (exact ? " exacto" : " parcial") +
             (names ? " — " + names : "")
         });
       });
@@ -175,12 +180,21 @@ export function consultationFilterOptions(clipsInput, categories) {
   };
 }
 
+export function isSupportedConsultationClip(clip) {
+  return !!clip && clip.supported !== false &&
+    ["proposto", "confirmado", "rejeitado"].includes(clip.status) &&
+    ["posse", "evento", "sequencia"].includes(clip.kind) &&
+    Number.isFinite(Number(clip.startSeconds)) &&
+    Number.isFinite(Number(clip.endSeconds)) &&
+    Number(clip.endSeconds) > Number(clip.startSeconds);
+}
 export function filterConsultationClips(clipsInput, filters, selectionIds) {
   const f = isObj(filters) ? filters : {};
   const selected = new Set(Array.isArray(selectionIds) ? selectionIds.map(String) : []);
   const search = consultationFold(f.search);
   return sortedClips(clipsInput).filter(clip => {
     const status = text(f.status) || "ativos";
+    if (status === "ativos" && !isSupportedConsultationClip(clip)) return false;
     if (status === "ativos" ? clip.status === "rejeitado" :
       status !== "todos" && clip.status !== status) return false;
     if (f.category && !(clip.categories || []).includes(f.category)) return false;
@@ -244,18 +258,38 @@ const betterRepresentative = (a, b) => {
 export function uniqueConsultationClips(clipsInput) {
   const input = Array.isArray(clipsInput) ? clipsInput : sortedClips(clipsInput);
   const groups = [];
+  const byEvent = new Map(), byPossession = new Map(), byId = new Map();
+  const indexGroup = (group, clip) => {
+    byId.set(String(clip.id), group);
+    clipEventIds(clip).forEach(id => {
+      if (!byEvent.has(id)) byEvent.set(id, new Set());
+      byEvent.get(id).add(group);
+    });
+    if (clip.possessionId) {
+      if (!byPossession.has(clip.possessionId)) byPossession.set(clip.possessionId, new Set());
+      byPossession.get(clip.possessionId).add(group);
+    }
+  };
   input.filter(c => c && c.id).forEach(clip => {
-    const group = groups.find(g =>
+    const candidates = new Set();
+    if (byId.has(String(clip.id))) candidates.add(byId.get(String(clip.id)));
+    clipEventIds(clip).forEach(id =>
+      (byEvent.get(id) || []).forEach(group => candidates.add(group)));
+    if (clip.possessionId)
+      (byPossession.get(clip.possessionId) || []).forEach(group => candidates.add(group));
+    let group = [...candidates].find(g =>
       g.clips.some(other => consultationClipsSamePlay(other, clip)));
-    if (group) group.clips.push(clip);
-    else groups.push({ clips: [clip] });
+    if (!group) { group = { clips: [] }; groups.push(group); }
+    group.clips.push(clip);
+    indexGroup(group, clip);
   });
   return groups.map(group => {
     const representative = group.clips.reduce((best, clip) =>
       betterRepresentative(clip, best) ? clip : best, group.clips[0]);
     return { clip: representative,
       duplicateIds: group.clips.filter(c => c.id !== representative.id)
-        .map(c => String(c.id)) };
+        .map(c => String(c.id)),
+      clips: group.clips };
   });
 }
 export function consultationSummary(clipsInput) {
@@ -283,6 +317,7 @@ export function consultationSummary(clipsInput) {
     proposed: clips.filter(c => c.status === "proposto").length,
     confirmed: clips.filter(c => c.status === "confirmado").length,
     rejected: clips.filter(c => c.status === "rejeitado").length,
+    unsupported: clips.filter(c => !isSupportedConsultationClip(c)).length,
     xg: Math.round(xgClips.reduce((n, c) => n + Number(c.xg), 0) * 1000) / 1000,
     xgShots: xgClips.reduce((n, c) => n + (Number(c.xgShots) || 0), 0)
   };
@@ -306,7 +341,7 @@ export function selectionConsultationClips(clipsInput, selection) {
   ids.forEach(id => {
     const clip = byId.get(id);
     if (!clip) missingIds.push(id);
-    else if (clip.status === "rejeitado") rejectedIds.push(id);
+    else if (clip.status === "rejeitado" || !isSupportedConsultationClip(clip)) rejectedIds.push(id);
     else found.push(clip);
   });
   const unique = uniqueConsultationClips(found);
@@ -319,9 +354,7 @@ export function selectionConsultationClips(clipsInput, selection) {
 // rejeitados/duplicados antes do corte tocado).
 export function consultationPlaybackQueue(clipsInput, startClipId) {
   const active = (Array.isArray(clipsInput) ? clipsInput : sortedClips(clipsInput))
-    .filter(c => c && c.status !== "rejeitado" &&
-      Number.isFinite(Number(c.startSeconds)) &&
-      Number.isFinite(Number(c.endSeconds)));
+    .filter(c => isSupportedConsultationClip(c) && c.status !== "rejeitado");
   const unique = uniqueConsultationClips(active);
   const queue = unique.map(g => g.clip);
   let index = 0;
@@ -408,7 +441,7 @@ export function consultationSequenceMessageDecision(state, currentTime, received
 export const HandballClipConsultation = Object.freeze({
   consultationFold, consultationPerson, consultationPersonKey,
   consultationClipPeople, consultationSevenKey,
-  consultationFilterOptions, filterConsultationClips,
+  consultationFilterOptions, filterConsultationClips, isSupportedConsultationClip,
   consultationClipsSamePlay, uniqueConsultationClips, consultationSummary,
   toggleConsultationSelection, selectionConsultationClips,
   consultationPlaybackQueue, youtubeEmbedUrl, consultationSequenceAdvance,

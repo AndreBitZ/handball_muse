@@ -4,8 +4,9 @@
 // A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
 // nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
 // apenas metadados; o iPad consulta timestamps e estados.
-import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.67.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.67.0";
+import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.68.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.68.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.68.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -108,31 +109,62 @@ function rosterIndex(game) {
 }
 function sevenAt(game, rosters, team, gameSecond) {
   const stints = (Array.isArray(game?.lineupStints) ? game.lineupStints : [])
-    .filter(s => s && s.equipa === team && Array.isArray(s.jogadoras));
-  const stint = stints.find(s => gameSecond >= Number(s.inicio || 0) &&
-    (s.fim == null || gameSecond < Number(s.fim))) ||
-    [...stints].reverse().find(s => gameSecond === Number(s.fim) &&
-      Number(s.fim) > Number(s.inicio || 0));
-  if (!stint) return [];
-  const seen = new Set(), out = [];
+    .filter(s => s && s.equipa === team && Array.isArray(s.jogadoras) &&
+      gameSecond >= Number(s.inicio || 0) &&
+      (s.fim == null || gameSecond < Number(s.fim) ||
+       (gameSecond === Number(s.fim) && Number(s.fim) > Number(s.inicio || 0))))
+    .sort((a, b) => Number(b.inicio || 0) - Number(a.inicio || 0) ||
+      Number(b.fim ?? Infinity) - Number(a.fim ?? Infinity));
+  const stint = stints[0];
+  if (!stint) return { people: [], unknown: 0, partial: false, found: false };
+  const seen = new Set(), people = [];
+  let unknown = 0;
   stint.jogadoras.forEach(key => {
-    const person = rosters[team].get(String(key)) ||
-      (/^\d+$/.test(String(key)) ? personOf(null, "", key) : personOf(null, key, null));
-    if (!person) return;
+    const person = rosters[team].get(String(key));
+    if (!person) { unknown++; return; }
     const id = person.cipa || (person.numero + "|" + person.nome);
     if (seen.has(id)) return;
-    seen.add(id); out.push(person);
+    seen.add(id); people.push(person);
   });
-  return out.slice(0, 7);
+  return { people, unknown, found: true,
+    partial: !!(stint.coberturaParcial || stint.partial || stint.incompleto) };
 }
-function sevenContext(game, rosters, attackingTeam, gameSecond) {
+function expectedSeven(situation) {
+  if (situation === "Igualdade" || situation === "7x6") return { ataque: 7, defesa: 7 };
+  if (situation === "Superioridade") return { ataque: 7, defesa: 6 };
+  if (situation === "Inferioridade") return { ataque: 6, defesa: 7 };
+  return { ataque: null, defesa: null };
+}
+function sevenContext(game, rosters, attackingTeam, gameSecond, situation) {
   const defendingTeam = otherTeam(attackingTeam);
-  const seven = sevenAt(game, rosters, attackingTeam, gameSecond);
-  const sevenDefesa = sevenAt(game, rosters, defendingTeam, gameSecond);
+  const atk = sevenAt(game, rosters, attackingTeam, gameSecond);
+  const def = sevenAt(game, rosters, defendingTeam, gameSecond);
+  const expected = expectedSeven(situation);
+  const issues = [];
+  if (!atk.found) issues.push("sete de ataque sem stint registado");
+  if (!def.found) issues.push("sete de defesa sem stint registado");
+  if (atk.partial) issues.push("stint de ataque com cobertura parcial");
+  if (def.partial) issues.push("stint de defesa com cobertura parcial");
+  if (atk.unknown) issues.push(atk.unknown + " chave(s) de ataque fora do plantel");
+  if (def.unknown) issues.push(def.unknown + " chave(s) de defesa fora do plantel");
+  if (expected.ataque == null) issues.push("situação numérica desconhecida: sete esperado por confirmar");
+  else {
+    if (atk.people.length > expected.ataque)
+      issues.push("ataque com " + atk.people.length + " em campo, esperado " + expected.ataque);
+    if (def.people.length > expected.defesa)
+      issues.push("defesa com " + def.people.length + " em campo, esperado " + expected.defesa);
+    if (atk.found && atk.people.length < expected.ataque)
+      issues.push("ataque com " + atk.people.length + "/" + expected.ataque + " identificadas");
+    if (def.found && def.people.length < expected.defesa)
+      issues.push("defesa com " + def.people.length + "/" + expected.defesa + " identificadas");
+  }
+  const exact = expected.ataque != null && !issues.length &&
+    atk.people.length === expected.ataque && def.people.length === expected.defesa;
   return {
-    seven, sevenDefesa,
-    sevenCoverage: seven.length === 7 && sevenDefesa.length === 7 ? "exacto"
-      : seven.length || sevenDefesa.length ? "parcial" : "sem-cobertura"
+    seven: atk.people, sevenDefesa: def.people,
+    sevenExpected: expected, sevenIssues: issues,
+    sevenCoverage: exact ? "exacto"
+      : atk.people.length || def.people.length ? "parcial" : "sem-cobertura"
   };
 }
 
@@ -155,65 +187,35 @@ function sortedEvents(game) {
   return ordered;
 }
 
-// Posses derivadas com as mesmas regras da leitura estatistica: admin nao
-// cria posse, 7m ganho+exclusao+remate e uma posse, bloco/roubo fecha a
-// posse da vitima e falta sofrida continua o ataque. O inicio real da
-// posse nao foi registado; a janela nasce do primeiro evento conhecido.
+// Verdade unica das posses: o nucleo estatistico do modulo 12. O video
+// so filtra posses sem tempo (contador visivel) e ancora IDs estaveis.
 function buildPossessions(game, ordered) {
-  const possessions = [];
-  let current = null;
-  const open = x => {
-    current = {
-      id: "posse-" + x.key,
-      equipa: attackingTeamOf(x.e), parte: partOf(x.e),
-      events: [], adminEvents: [], terminal: false, pendingSeven: false,
-      reboundUnknown: false, closedBy: null
+  const byEvent = new Map(ordered.map(x => [x.e, x]));
+  const built = HandballPossessions.buildPossessions(game, { keepEvents: true });
+  const possessions = built.possessions.map(p => {
+    const events = (p.events || []).map(e => byEvent.get(e)).filter(Boolean);
+    const adminEvents = (p.adminEventObjects || []).map(e => byEvent.get(e)).filter(Boolean);
+    const transition = p.transitionEvent ? byEvent.get(p.transitionEvent) : null;
+    const anchor = transition || events[events.length - 1];
+    return {
+      ...p,
+      id: anchor ? "posse-" + anchor.key : "posse-" + p.id,
+      equipa: p.equipa, parte: p.parte, events, adminEvents,
+      transitionEventWrapper: transition,
+      terminal: !!p.terminal,
+      reboundUnknown: !!p.ressaltoDesconhecido,
+      closedBy: p.closedBy
     };
-  };
-  const close = reason => {
-    if (!current) return;
-    current.closedBy = reason;
-    possessions.push(current);
-    current = null;
-  };
-  ordered.forEach(x => {
-    const e = x.e;
-    if (isAnnulled(e) || !hasTime(e)) return;
-    const parte = partOf(e);
-    if (ADMIN.includes(e.resultado)) {
-      if (current && parte === current.parte && e.resultado !== "Time-out")
-        current.adminEvents.push(x);
-      return;
-    }
-    const equipa = attackingTeamOf(e);
-    if (current && parte !== current.parte) close("fim-parte");
-    if (current && equipa !== current.equipa) close("mudanca-equipa");
-    if (!current) open(x);
-    const prev = current.events[current.events.length - 1]?.e;
-    if (prev && SHOTS.includes(prev.resultado) && prev.resultado !== "Golo" &&
-        !current.pendingSeven) current.reboundUnknown = true;
-    current.events.push(x);
-    if (e.resultado === "7m") { current.pendingSeven = true; return; }
-    if (current.pendingSeven && isSevenShot(e)) {
-      current.pendingSeven = false; current.terminal = true; close("remate-7m"); return;
-    }
-    if (TERMINAL.includes(e.resultado) || pairInfo(e)?.primaryRole === "fez") {
-      current.terminal = true; close("desfecho-terminal");
-    }
-  });
-  close("fim-registo");
-  // Ancora no evento de desfecho: inserir evento no inicio da posse nao
-  // muda a identidade; mudar o desfecho muda e o revisto fica obsoleto.
-  possessions.forEach(p => {
-    const last = p.events[p.events.length - 1];
-    if (last) p.id = "posse-" + last.key;
-  });
-  return possessions.filter(p => p.events.length);
+  }).filter(p => p.events.length);
+  possessions.skippedNoTime = built.possessions.filter(p => p.semTempo).length;
+  possessions.statsTotal = built.possessions.length;
+  return possessions;
 }
 
 function possessionOutcome(p) {
   const last = p.events[p.events.length - 1]?.e;
   if (!last) return "Sem desfecho registado";
+  if (p.transitionOutcome) return p.transitionOutcome;
   const pair = pairInfo(last);
   if (pair) return pair.kind === "bloco" ? "Bloco sofrido" : "Roubo sofrido";
   if (last.resultado === "Golo") return "Golo";
@@ -242,28 +244,36 @@ function calibrationFor(metadata, part) {
     maxErrorSeconds: byPart.maxErrorSeconds,
     meanErrorSeconds: byPart.meanErrorSeconds,
     offsetSeconds,
+    offsetDefined: !!(metadata?.videoOffsetDefined && metadata.videoOffsetDefined[part]),
     calibrationOffsetSeconds: byPart.offset,
     offsetDeltaSeconds: delta,
     offsetApplied: delta !== null && delta <= 1
   };
 }
-function confidenceFor(events, sevenCoverage, terminal = true, calibration = null, override = null) {
+function confidenceFor(events, sevenCoverage, terminal = true, calibration = null, override = null, mainEvent = null, sevenIssues = []) {
   const reasons = [];
   let level;
+  const main = mainEvent || events[events.length - 1]?.e || null;
   if (!events.length || events.some(x => isSheets(x.e))) {
     level = "baixa";
     reasons.push(events.length ? "tempo Sheets de 5 min, sem precisão de segundo" : "sem eventos");
   } else {
-    const identified = events.some(x => eventPerson(x.e));
-    const situation = events.some(x => x.e.situacao);
-    if (terminal && identified && situation && sevenCoverage === "exacto") level = "alta";
-    else if (identified || situation) level = "media";
+    const identifiedMain = !!(main && eventPerson(main));
+    const situationMain = !!(main && main.situacao);
+    const identifiedCount = events.filter(x => eventPerson(x.e)).length;
+    const identifiedFraction = events.length ? identifiedCount / events.length : 0;
+    if (terminal && identifiedMain && situationMain && sevenCoverage === "exacto" &&
+        identifiedFraction >= 0.5) level = "alta";
+    else if (identifiedMain || situationMain || identifiedCount) level = "media";
     else level = "baixa";
-    if (!terminal) reasons.push("posse sem desfecho terminal registado");
-    if (!identified) reasons.push("atleta por identificar");
-    if (!situation) reasons.push("situação numérica por registar");
+    if (!terminal) reasons.push("sem desfecho terminal registado");
+    if (!identifiedMain) reasons.push("atleta principal por identificar");
+    if (events.length > 1 && identifiedFraction < 0.5)
+      reasons.push("só " + identifiedCount + "/" + events.length + " eventos com atleta identificada");
+    if (!situationMain) reasons.push("situação numérica do lance por registar");
     if (sevenCoverage !== "exacto")
       reasons.push(sevenCoverage === "parcial" ? "sete parcial" : "sete sem cobertura");
+    (sevenIssues || []).slice(0, 3).forEach(issue => reasons.push(issue));
   }
   if (override) {
     level = capConfidence(level, override);
@@ -271,12 +281,14 @@ function confidenceFor(events, sevenCoverage, terminal = true, calibration = nul
   }
   if (calibration) {
     if (!calibration.points) {
-      if (!calibration.offsetSeconds) {
+      if (!calibration.offsetDefined && !calibration.offsetSeconds) {
         level = capConfidence(level, "baixa");
         reasons.push("offset da parte por definir e sem calibração");
       } else {
         level = capConfidence(level, "media");
-        reasons.push("sem calibração por lances conhecidos nesta parte");
+        reasons.push(calibration.offsetDefined && !calibration.offsetSeconds
+          ? "offset 0 definido, sem calibração por lances conhecidos"
+          : "sem calibração por lances conhecidos nesta parte");
       }
     } else if (calibration.points === 1) {
       level = capConfidence(level, calibration.offsetApplied ? "media" : "baixa");
@@ -313,10 +325,11 @@ function baseClip(game, metadata, rosters, spec) {
   const attackingTeam = spec.team || attackingTeamOf(main);
   const defendingTeam = spec.defendingTeam === undefined
     ? otherTeam(attackingTeam) : spec.defendingTeam;
-  const seven = sevenContext(game, rosters, attackingTeam, Number(main.t));
+  const seven = sevenContext(game, rosters, attackingTeam, Number(main.t), main.situacao);
   const calibration = calibrationFor(metadata, partOf(main));
   const confidence = confidenceFor(spec.events, seven.sevenCoverage,
-    spec.terminal !== false, calibration, spec.confidence || null);
+    spec.terminal === true, calibration, spec.confidence || null, main,
+    seven.sevenIssues);
   const anchorKey = spec.anchorKey || spec.events[spec.events.length - 1].key ||
     eventFingerprint(main);
   const shots = spec.events.map(x => x.e).filter(e => SHOTS.includes(e.resultado));
@@ -350,7 +363,7 @@ function baseClip(game, metadata, rosters, spec) {
     defendingTeam: defendingTeam || "",
     defendingTeamName: defendingTeam ? teamName(game, defendingTeam) : "",
     athlete: spec.athlete === undefined ? eventPerson(main) : spec.athlete,
-    athleteTeam: spec.athleteTeam || attackingTeam,
+    athleteTeam: spec.athleteTeam === undefined || spec.athleteTeam === null ? attackingTeam : spec.athleteTeam,
     counterpart: spec.counterpart || null,
     counterpartTeam: spec.counterpartTeam ||
       (spec.counterpart ? defendingTeam : ""),
@@ -422,7 +435,7 @@ export function generateAutomaticClips(game, metadata, options = {}) {
   if (!meta.calibrationPoints.length)
     warnings.push("Sem calibracao por lances conhecidos: timestamps dependem apenas dos offsets manuais.");
 
-  possessions.forEach((p, i) => {
+  possessions.filter(p => !p.semTempo).forEach((p, i) => {
     const first = p.events[0].e, last = p.events[p.events.length - 1].e;
     const outcome = possessionOutcome(p);
     const categories = ["posses", "ataques", "defesas"];
@@ -430,14 +443,17 @@ export function generateAutomaticClips(game, metadata, options = {}) {
     if (situations.some(s => s !== "Igualdade")) categories.push("situacoes");
     const clip = baseClip(game, meta, rosters, {
       id: "auto-" + p.id,
-      anchorKey: p.events[p.events.length - 1].key,
-      kind: "posse", categories, events: p.events, extraEvents: p.adminEvents, mainEvent: last,
+      anchorKey: (p.transitionEventWrapper || p.events[p.events.length - 1]).key,
+      kind: "posse", categories, events: p.events,
+      extraEvents: [...p.adminEvents, ...(p.transitionEventWrapper ? [p.transitionEventWrapper] : [])],
+      mainEvent: p.transitionEventWrapper?.e || last,
       possessionId: p.id, team: p.equipa, outcome,
       counterpart: pairInfo(last) ? pairPerson(pairInfo(last).maker) : null,
       label: "Posse " + (i + 1) + " · " + teamName(game, p.equipa) + " ataca · " +
         teamName(game, otherTeam(p.equipa)) + " defende · " + outcome,
-      terminal: p.terminal && !p.reboundUnknown,
-      confidence: p.reboundUnknown || !p.terminal ? "baixa" : undefined,
+      terminal: (p.terminal || ((p.closedBy === "mudanca-equipa" || p.closedBy === "fim-parte") &&
+        ["Defesa", "Fora / Poste"].includes(last.resultado))) && !p.reboundUnknown,
+      confidence: p.reboundUnknown ? "media" : undefined,
       generatedAt
     });
     if (clip) clips.push(clip);
@@ -467,7 +483,9 @@ export function generateAutomaticClips(game, metadata, options = {}) {
     if (sequence.some(y => ["Exclusão 2'", "Desqualificação"].includes(y.e.resultado)))
       categories.push("exclusoes");
     if (main.resultado === "Golo") categories.push("golos");
-    if (main.situacao && main.situacao !== "Igualdade") categories.push("situacoes");
+    if (main.resultado === "Fora / Poste") categories.push("foraPoste");
+    if (sequence.some(y => y.e.situacao && y.e.situacao !== "Igualdade"))
+      categories.push("situacoes");
     const clip = baseClip(game, meta, rosters, {
       id: "auto-7m-" + x.key,
       anchorKey: x.key,
@@ -476,6 +494,8 @@ export function generateAutomaticClips(game, metadata, options = {}) {
       outcome: shot ? "7m · " + resultLabel(main.resultado) : "7m ganho sem remate registado",
       label: fmtClock(e.t) + " · 7m " + teamName(game, e.equipa) + " · " +
         athleteText(eventPerson(main)) + " · " + (shot ? resultLabel(main.resultado) : "sem remate registado"),
+      terminal: !!shot,
+      confidence: shot && ["Defesa", "Fora / Poste"].includes(main.resultado) ? "media" : undefined,
       generatedAt
     });
     if (clip) clips.push(clip);
@@ -491,6 +511,13 @@ export function generateAutomaticClips(game, metadata, options = {}) {
     let team = attackingTeamOf(e), defendingTeam = otherTeam(team);
     let outcome = resultLabel(e.resultado || "");
     if (e.resultado === "Golo") categories.push("golos");
+    if (e.resultado === "Fora / Poste") categories.push("foraPoste");
+    if (e.resultado === "Falta Sofrida") categories.push("faltas");
+    if (e.resultado === "Time-out") {
+      categories.push("timeouts");
+      team = e.equipa; defendingTeam = ""; athlete = null; athleteTeam = "";
+      outcome = "Time-out";
+    }
     if (LOSSES.includes(e.resultado)) categories.push("perdas");
     if (pair) {
       categories.push(pair.kind === "roubo" ? "roubos" : "blocos", "defesas");
@@ -516,8 +543,8 @@ export function generateAutomaticClips(game, metadata, options = {}) {
       categories.push("exclusoes");
       team = e.equipa;
       defendingTeam = "";
-      if (e.situacao && e.situacao !== "Igualdade") categories.push("situacoes");
     }
+    if (e.situacao && e.situacao !== "Igualdade") categories.push("situacoes");
     if (!categories.length) return;
     const clip = baseClip(game, meta, rosters, {
       id: "auto-evento-" + x.key,
@@ -530,6 +557,9 @@ export function generateAutomaticClips(game, metadata, options = {}) {
         teamName(game, athleteTeam || team) + " · " + athleteText(athlete) +
         (counterpart ? " · contra " + athleteText(counterpart) : "") +
         (zoneOf(e) ? " · " + zoneOf(e) : ""),
+      terminal: TERMINAL.includes(e.resultado) || !!pair ||
+        ["Time-out", "Exclusão 2'", "Desqualificação", "Falta Sofrida"].includes(e.resultado),
+      confidence: ["Defesa", "Fora / Poste"].includes(e.resultado) ? "media" : undefined,
       generatedAt
     });
     if (clip) clips.push(clip);
@@ -552,6 +582,8 @@ export function generateAutomaticClips(game, metadata, options = {}) {
       sequences: list.filter(c => c.kind === "sequencia").length,
       byCategory,
       skippedNoTime: ordered.filter(x => !hasTime(x.e) && !isAnnulled(x.e)).length,
+      skippedPossessionsNoTime: possessions.skippedNoTime || 0,
+      possessionsStatsTotal: possessions.statsTotal || possessions.length,
       skippedAnnulled: ordered.filter(x => isAnnulled(x.e)).length,
       sevenExact: list.filter(c => c.sevenCoverage === "exacto").length,
       sevenPartial: list.filter(c => c.sevenCoverage === "parcial").length,

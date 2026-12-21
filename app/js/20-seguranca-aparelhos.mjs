@@ -68,22 +68,60 @@ export function googleOnboardingComplete(config) {
 }
 
 const gamesOf = db => (db && Array.isArray(db.games) ? db.games : []);
+function countObj(v) { return v && typeof v === "object" ? Object.keys(v).length : 0; }
+function fapCounts(fap) {
+  const out = { fapEscaloes: 0, fapEquipas: 0, fapAtletas: 0, fapCalendario: 0, fapBoletins: 0 };
+  if (!fap || typeof fap !== "object") return out;
+  const escaloes = fap.escaloes && typeof fap.escaloes === "object" ? Object.values(fap.escaloes) : [];
+  out.fapEscaloes = escaloes.length;
+  escaloes.forEach(e => {
+    if (!e || typeof e !== "object") return;
+    out.fapEquipas += Array.isArray(e.equipas) ? e.equipas.length : countObj(e.equipas);
+    out.fapAtletas += Array.isArray(e.atletas) ? e.atletas.length : countObj(e.atletas);
+    out.fapCalendario += Array.isArray(e.calendario) ? e.calendario.length : countObj(e.calendario);
+    out.fapBoletins += Array.isArray(e.boletins) ? e.boletins.length : countObj(e.boletins);
+  });
+  return out;
+}
+function postgameCounts(posjogo) {
+  const out = { posjogoJogos: 0, posjogoCortes: 0, posjogoSelecoes: 0,
+    posjogoCortesApagados: 0, posjogoSelecoesApagadas: 0 };
+  if (!posjogo || typeof posjogo !== "object") return out;
+  const games = posjogo.games && typeof posjogo.games === "object" ? Object.values(posjogo.games) : [];
+  out.posjogoJogos = games.length;
+  games.forEach(g => {
+    if (!g || typeof g !== "object") return;
+    out.posjogoCortes += Array.isArray(g.clips) ? g.clips.length : countObj(g.clips);
+    out.posjogoSelecoes += (g.currentSelection ? 1 : 0) +
+      (Array.isArray(g.savedSelections) ? g.savedSelections.length : 0);
+    out.posjogoCortesApagados += countObj(g.deletedClips);
+    out.posjogoSelecoesApagadas += countObj(g.deletedSelections);
+  });
+  return out;
+}
 export function databaseSummary(db) {
-  const games = gamesOf(db);
-  const real = games.filter(g => g && !g.teste);
+  const games = db && Array.isArray(db.games) ? db.games : [];
+  let events = 0, realEvents = 0, realGames = 0, testGames = 0;
+  games.forEach(g => {
+    const n = g && Array.isArray(g.events) ? g.events.length : 0;
+    events += n;
+    if (g && g.isTest) testGames++; else { realGames++; realEvents += n; }
+  });
   return {
     revision: Number(db && db.revision) || 0,
-    games: games.length,
-    realGames: real.length,
-    testGames: games.length - real.length,
-    events: games.reduce((n, g) => n + ((g && g.events && g.events.length) || 0), 0),
-    realEvents: real.reduce((n, g) => n + ((g && g.events && g.events.length) || 0), 0),
-    atletas: db && db.atletas && typeof db.atletas === "object" ? Object.keys(db.atletas).length : 0,
+    games: games.length, realGames, testGames, events, realEvents,
+    atletas: countObj(db && db.atletas),
     treinos: db && Array.isArray(db.treinos) ? db.treinos.length : 0,
-    checksum: (db && (db.manifestChecksum || db.checksum)) || null,
-    updatedAt: (db && db.updatedAt) || null,
-    lastWriter: sanitizeWriter(db && (db.lastWriter || null)) ||
-      (db && db.deviceId ? { deviceId: String(db.deviceId), deviceName: "", role: null, at: db.updatedAt || null, revision: Number(db.revision) || 0 } : null)
+    equipas: db && Array.isArray(db.equipas) ? db.equipas.length : countObj(db && db.equipas),
+    deletedGames: countObj(db && db.deletedGames),
+    deletedAtletas: countObj(db && db.deletedAtletas),
+    deletedTreinos: countObj(db && db.deletedTreinos),
+    ...fapCounts(db && db.fap),
+    ...postgameCounts(db && db.posjogo),
+    checksum: db && typeof db.checksum === "string" ? db.checksum : null,
+    manifestChecksum: db && typeof db.manifestChecksum === "string" ? db.manifestChecksum : null,
+    updatedAt: db && db.updatedAt ? String(db.updatedAt) : null,
+    lastWriter: sanitizeWriter(db && db.lastWriter)
   };
 }
 export function summaryText(s) {
@@ -119,16 +157,49 @@ export function makeWriter({ deviceId, deviceName, role, revision, appVersion, a
 }
 
 // Confirmacao da primeira ligacao fica ligada ao que foi inspeccionado:
-// pasta + revisao + checksum + contagens. Se a Drive mudar entre inspeccao
-// e primeira escrita, a confirmacao caduca e e preciso inspeccionar outra vez.
-export function inspectionFingerprint(folderId, summary) {
-  if (!folderId || !summary) return null;
-  return [folderId, summary.revision, summary.checksum || "sem-checksum",
-    summary.realGames, summary.realEvents, summary.atletas].join("|");
+// pasta + revisao + checksums + todas as contagens + escritor + contexto
+// do aparelho (papel e impressao nao secreta das credenciais). Mudar
+// papel, aparelho ou credenciais depois de confirmar invalida-a.
+export function credentialFingerprint(values) {
+  const parts = (Array.isArray(values) ? values : [values])
+    .map(v => String(v || "")).filter(Boolean);
+  if (!parts.length) return "sem-credenciais";
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  const text = parts.join("\u0000");
+  for (let i = 0; i < text.length; i++) {
+    const c = text.charCodeAt(i);
+    h1 = Math.imul(h1 ^ c, 0x01000193) >>> 0;
+    h2 = Math.imul(h2 ^ (c + i), 0x85ebca6b) >>> 0;
+  }
+  return "cred-" + h1.toString(16) + "-" + h2.toString(16) + "-" + text.length;
 }
-export function confirmationMatches(confirmation, folderId, summary) {
-  if (!confirmation || confirmation.status !== "confirmed") return false;
-  return confirmation.fingerprint === inspectionFingerprint(folderId, summary);
+export function inspectionContext(context) {
+  const c = context && typeof context === "object" ? context : {};
+  return {
+    role: normalizeDeviceRole(c.role) || "",
+    deviceId: String(c.deviceId || ""),
+    credentialFingerprint: String(c.credentialFingerprint || "sem-contexto")
+  };
+}
+export function inspectionFingerprint(folderId, summary, context) {
+  if (!folderId || !summary) return null;
+  const s = summary, c = inspectionContext(context), w = s.lastWriter || {};
+  return ["hm-inspect-v2", String(folderId), s.revision || 0,
+    s.checksum || "", s.manifestChecksum || "", s.games || 0, s.realGames || 0,
+    s.testGames || 0, s.events || 0, s.realEvents || 0, s.atletas || 0,
+    s.treinos || 0, s.equipas || 0, s.deletedGames || 0,
+    s.deletedAtletas || 0, s.deletedTreinos || 0, s.fapEscaloes || 0,
+    s.fapEquipas || 0, s.fapAtletas || 0, s.fapCalendario || 0,
+    s.fapBoletins || 0, s.posjogoJogos || 0, s.posjogoCortes || 0,
+    s.posjogoSelecoes || 0, s.posjogoCortesApagados || 0,
+    s.posjogoSelecoesApagadas || 0, w.deviceId || "", w.role || "",
+    w.revision || 0, c.role, c.deviceId, c.credentialFingerprint].join("|");
+}
+export function confirmationMatches(confirmation, folderId, summary, context) {
+  if (!confirmation || confirmation.status !== "confirmed" || !confirmation.fingerprint)
+    return false;
+  if (confirmation.folderId && confirmation.folderId !== folderId) return false;
+  return confirmation.fingerprint === inspectionFingerprint(folderId, summary, context);
 }
 
 // Avaliacao central de seguranca antes de fundir/gravar.
@@ -180,11 +251,16 @@ export function assessSyncSafety(input) {
   if (knownRevision > 0 && remote.revision < knownRevision)
     strong.push("A revisão da Drive regrediu: Drive na revisão " + remote.revision + ", este aparelho já conhecia a " + knownRevision + ". Pode ser restauro de backup ou pasta paralela. Só continua com confirmação forte, com backup da base actual antes de gravar.");
 
-  if (known && remote.revision >= knownRevision &&
-      (remote.realGames < known.realGames || remote.realEvents < known.realEvents))
-    strong.push("A base da Drive ficou mais pequena que a conhecida: conhecida " + known.realGames + " jogo(s)/" + known.realEvents +
-      " eventos, Drive agora " + remote.realGames + " jogo(s)/" + remote.realEvents +
-      " eventos. Substituir maior por menor só com confirmação forte e backup antes de gravar.");
+  const shrinkKeys = ["realGames", "realEvents", "atletas", "treinos", "equipas",
+    "fapEquipas", "fapAtletas", "fapCalendario", "fapBoletins",
+    "posjogoJogos", "posjogoCortes", "posjogoSelecoes"];
+  const knownShrink = known && remote.revision >= knownRevision
+    ? shrinkKeys.filter(k => Number(remote[k] || 0) < Number(known[k] || 0)) : [];
+  if (knownShrink.length)
+    strong.push("A base da Drive ficou mais pequena que a conhecida (" +
+      summaryText(remote) + " contra " + summaryText(known) + "; encolheu em " +
+      knownShrink.join(", ") +
+      "). Substituir maior por menor só com confirmação forte e backup antes de gravar.");
 
   // Conflito visivel: outro aparelho escreveu depois da revisao conhecida
   // e este aparelho tambem tem alteracoes por enviar.
@@ -215,68 +291,138 @@ export function assessSyncSafety(input) {
   return { ok: blockers.length === 0, blockers, strongConfirmations: strong, warnings, conflict, firstConnection };
 }
 
-// Apagamentos locais que encolheriam a base remota (tombstones): substituir
-// maior por menor exige confirmacao forte mesmo com fusao por evento.
+// Apagamentos locais que encolheriam a base remota: jogos/eventos,
+// atletas, treinos e posjogo marcados apagados aqui mas vivos na Drive.
 export function shrinkingDeletions(localStore, remote) {
-  const deletedGames = (localStore && localStore.deletedGames) || {};
-  const games = gamesOf(remote).filter(g => g && !g.teste &&
-    deletedGames[g.id] && String(deletedGames[g.id]) > String(g.updatedAt || ""));
-  let events = 0;
-  const localById = new Map(gamesOf(localStore).map(g => [g && g.id, g]));
-  gamesOf(remote).forEach(g => {
-    if (!g || g.teste) return;
-    const local = localById.get(g.id);
-    const deletedIds = new Set((local && local.deletedEventIds) || []);
-    if (deletedIds.size) events += (g.events || []).filter(e => e && deletedIds.has(e.id)).length;
+  const out = { games: 0, events: 0, deletedEvents: 0, atletas: 0, treinos: 0,
+    posjogoCortes: 0, posjogoSelecoes: 0, total: 0 };
+  if (!localStore || !remote) return out;
+  const deletedGames = localStore.deletedGames || {};
+  (Array.isArray(remote.games) ? remote.games : []).forEach(g => {
+    if (g && !g.teste && deletedGames[g.id] &&
+        String(deletedGames[g.id]) > String(g.updatedAt || "")) out.games++;
   });
-  return { games: games.length, events };
+  const remoteByGame = new Map((Array.isArray(remote.games) ? remote.games : [])
+    .filter(g => g && g.id).map(g => [g.id, g]));
+  (Array.isArray(localStore.games) ? localStore.games : []).forEach(localGame => {
+    const remoteGame = localGame && remoteByGame.get(localGame.id);
+    if (!remoteGame || deletedGames[localGame.id]) return;
+    const remoteEventIds = new Set((Array.isArray(remoteGame.events) ? remoteGame.events : [])
+      .map(e => e && e.id).filter(Boolean));
+    (Array.isArray(localGame.deletedEventIds) ? localGame.deletedEventIds : [])
+      .forEach(id => { if (remoteEventIds.has(id)) { out.events++; out.deletedEvents++; } });
+  });
+  const remoteAtletas = remote.atletas && typeof remote.atletas === "object" ? remote.atletas : {};
+  Object.keys(localStore.deletedAtletas || {}).forEach(id => {
+    if (remoteAtletas[id]) out.atletas++;
+  });
+  const remoteTreinos = new Set((Array.isArray(remote.treinos) ? remote.treinos : [])
+    .map(t => t && t.id).filter(Boolean));
+  Object.keys(localStore.deletedTreinos || {}).forEach(id => {
+    if (remoteTreinos.has(id)) out.treinos++;
+  });
+  const localPos = localStore.posjogo && localStore.posjogo.games ? localStore.posjogo.games : {};
+  const remotePos = remote.posjogo && remote.posjogo.games ? remote.posjogo.games : {};
+  Object.entries(localPos).forEach(([gameId, meta]) => {
+    const r = remotePos[gameId];
+    if (!r || !meta) return;
+    const remoteClipIds = new Set((Array.isArray(r.clips) ? r.clips : []).map(c => c && c.id));
+    Object.keys(meta.deletedClips || {}).forEach(id => {
+      if (remoteClipIds.has(id)) out.posjogoCortes++;
+    });
+    const remoteSelIds = new Set([
+      ...(r.currentSelection ? [r.currentSelection.id] : []),
+      ...(Array.isArray(r.savedSelections) ? r.savedSelections.map(x => x && x.id) : [])
+    ]);
+    Object.keys(meta.deletedSelections || {}).forEach(id => {
+      if (remoteSelIds.has(id)) out.posjogoSelecoes++;
+    });
+  });
+  out.total = out.games + out.deletedEvents + out.atletas + out.treinos + out.posjogoCortes + out.posjogoSelecoes;
+  return out;
 }
 
-// Barreira de credenciais: nenhum payload/fragmento/export pode conter
-// valores de credenciais deste aparelho nem chaves de credencial.
-const CREDENTIAL_KEYS = /^(clientId|apiKey|nvidiaApiKey|accessToken|refreshToken|clientSecret|password|secret|token|pin|pinHash|pinSalt|recoveryCode|recoveryHash|recoverySalt|localLock)$/i;
-export function findCredentialLeaks(value, secretValues, path) {
+// Barreira de credenciais: nenhum payload para a Drive pode conter
+// credenciais Google/Nvidia/PIN, nem por chave nem por valor exacto.
+// Varredura iterativa, sem limite de profundidade, segura contra ciclos;
+// se exceder o tecto de nos falha fechado em vez de deixar passar.
+const CREDENTIAL_KEY_PATTERNS = [
+  /clientid/, /clientsecret/, /apikey/, /apisecret/, /accesstoken/,
+  /refreshtoken/, /idtoken/, /authorization/, /bearer/, /password/,
+  /passwd/, /secret/, /credential/, /privatekey/, /nvapi/, /nvidia.*key/,
+  /google.*key/, /pinhash/, /pinsalt/, /pin/, /recoverycode/, /recoveryhash/, /recoverysalt/, /locallock/, /sessiontoken/
+];
+function credentialKeyHit(key) {
+  const norm = String(key || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  return CREDENTIAL_KEY_PATTERNS.some(re => re.test(norm));
+}
+function secretVariants(secret) {
+  const out = new Set([secret]);
+  try { out.add(encodeURIComponent(secret)); } catch (e) {}
+  try { out.add(JSON.stringify(secret).slice(1, -1)); } catch (e) {}
+  return [...out].filter(v => v && v.length >= 4);
+}
+export function findCredentialLeaks(payload, secrets) {
   const leaks = [];
-  const secrets = (secretValues || []).filter(s => typeof s === "string" && s.length >= 12);
-  const walk = (v, p, depth) => {
-    if (depth > 14 || v == null) return;
-    if (typeof v === "string") {
-      secrets.forEach(s => { if (v.includes(s)) leaks.push(p || "(raiz)"); });
-      return;
+  const variants = (Array.isArray(secrets) ? secrets : [])
+    .map(v => String(v || "")).filter(v => v.length >= 4).flatMap(secretVariants);
+  const seen = new WeakSet();
+  const stack = [{ value: payload, path: "$" }];
+  let nodes = 0;
+  const MAX_NODES = 2000000;
+  while (stack.length) {
+    const { value, path } = stack.pop();
+    if (++nodes > MAX_NODES) { leaks.push("$.limite-varredura"); break; }
+    if (typeof value === "string") {
+      if (variants.some(v => value.includes(v))) leaks.push(path);
+      continue;
     }
-    if (Array.isArray(v)) { v.forEach((x, i) => walk(x, p + "[" + i + "]", depth + 1)); return; }
-    if (typeof v === "object") {
-      Object.entries(v).forEach(([k, x]) => {
-        if (CREDENTIAL_KEYS.test(k) && typeof x === "string" && x.length >= 8)
-          leaks.push((p ? p + "." : "") + k);
-        walk(x, (p ? p + "." : "") + k, depth + 1);
-      });
+    if (!value || typeof value !== "object") continue;
+    if (seen.has(value)) continue;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (let i = value.length - 1; i >= 0; i--)
+        stack.push({ value: value[i], path: path + "[" + i + "]" });
+      continue;
     }
-  };
-  walk(value, path || "", 0);
+    Object.entries(value).forEach(([key, v]) => {
+      if (credentialKeyHit(key) && v !== null && v !== undefined && v !== "")
+        leaks.push(path + "." + key);
+      stack.push({ value: v, path: path + "." + key });
+    });
+  }
   return [...new Set(leaks)];
 }
-export function assertNoCredentials(value, secretValues, label) {
-  const leaks = findCredentialLeaks(value, secretValues);
-  if (leaks.length)
-    throw new Error("Segurança: credencial detectada em " + (label || "payload") +
-      " (" + leaks.join(", ") + "). Nada foi gravado; credenciais ficam só neste aparelho.");
-  return true;
+export function findCredentialLeaksInText(text, secrets) {
+  const body = String(text || "");
+  const leaks = [];
+  (Array.isArray(secrets) ? secrets : []).map(v => String(v || ""))
+    .filter(v => v.length >= 4).forEach(secret => {
+      if (secretVariants(secret).some(v => body.includes(v))) leaks.push("texto:valor");
+    });
+  if (/"(?:client[_-]?id|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|nvapi[^"]*|pin[_-]?hash|recovery[_-]?code)"\s*:/i.test(body))
+    leaks.push("texto:chave");
+  return [...new Set(leaks)];
 }
-export function assertNoCredentialsInText(text, secretValues, label) {
-  const secrets = (secretValues || []).filter(s => typeof s === "string" && s.length >= 12);
-  const hit = secrets.some(s => String(text || "").includes(s));
-  if (hit)
-    throw new Error("Segurança: credencial detectada em " + (label || "ficheiro") +
-      ". Nada foi gravado; credenciais ficam só neste aparelho.");
-  return true;
+export function assertNoCredentials(payload, secrets, label) {
+  const leaks = typeof payload === "string"
+    ? findCredentialLeaksInText(payload, secrets)
+    : findCredentialLeaks(payload, secrets);
+  if (leaks.length)
+    throw new Error("Barreira de segurança: " + (label || "payload") +
+      " contém credenciais (" + leaks.slice(0, 5).join(", ") +
+      "). Nada foi gravado na Drive.");
+}
+
+export function assertNoCredentialsInText(text, secrets, label) {
+  return assertNoCredentials(String(text || ""), secrets, label);
 }
 
 export const HandballDeviceSafety = Object.freeze({
   DEVICE_ROLES, ROLE_LABELS, normalizeDeviceRole, roleLabel, canRegisterLive,
   googleOnboardingState, googleOnboardingComplete,
   databaseSummary, summaryText, writerText, sanitizeWriter, makeWriter,
-  inspectionFingerprint, confirmationMatches, assessSyncSafety,
-  shrinkingDeletions, findCredentialLeaks, assertNoCredentials,
+  inspectionFingerprint, confirmationMatches, credentialFingerprint, inspectionContext, assessSyncSafety,
+  shrinkingDeletions, findCredentialLeaks, findCredentialLeaksInText, assertNoCredentials,
   assertNoCredentialsInText
 });

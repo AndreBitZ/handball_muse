@@ -8,8 +8,8 @@
 // desbloqueio vale para a sessao do separador e a inactividade nunca
 // bloqueia a meio de jogo activo. Recuperacao sem apagar dados: codigo de
 // recuperacao mostrado uma vez ou reconfiguracao Google exacta.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.67.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.67.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.68.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.68.0";
 
 export const LOCK_STORAGE_KEY = "muse_andebol_lock_v1";
 export const LOCK_SESSION_KEY = "hm-local-unlocked-v1";
@@ -232,11 +232,58 @@ function focusFirstLockField() {
     .map(el).find(node => node && node.offsetParent !== null);
   if (visible) setTimeout(() => { try { visible.focus({ preventScroll: true }); } catch (e) {} }, 60);
 }
+function setBackgroundInert(on) {
+  const overlay = el("localLockOverlay");
+  if (!overlay || !document.body) return;
+  [...document.body.children].forEach(node => {
+    if (node === overlay || node.tagName === "SCRIPT" || node.tagName === "STYLE") return;
+    if (on) {
+      if (!node.dataset.hmLockInert) {
+        node.dataset.hmLockInert = "1";
+        node.dataset.hmLockAriaHidden = node.getAttribute("aria-hidden") || "";
+        node.dataset.hmLockWasInert = ("inert" in node && node.inert) ? "1" : "";
+      }
+      if ("inert" in node) node.inert = true;
+      node.setAttribute("aria-hidden", "true");
+    } else if (node.dataset.hmLockInert) {
+      if ("inert" in node) node.inert = node.dataset.hmLockWasInert === "1";
+      if (node.dataset.hmLockAriaHidden) node.setAttribute("aria-hidden", node.dataset.hmLockAriaHidden);
+      else node.removeAttribute("aria-hidden");
+      delete node.dataset.hmLockInert;
+      delete node.dataset.hmLockAriaHidden;
+      delete node.dataset.hmLockWasInert;
+    }
+  });
+}
+function lockFocusable() {
+  const overlay = el("localLockOverlay");
+  if (!overlay) return [];
+  return [...overlay.querySelectorAll(
+    "button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),a[href],[tabindex]:not([tabindex='-1'])")]
+    .filter(node => !node.hidden && node.offsetParent !== null);
+}
+function trapLockFocus(ev) {
+  const overlay = el("localLockOverlay");
+  if (!overlay || overlay.hidden) return;
+  if (ev.type === "focusin" && !overlay.contains(ev.target)) {
+    ev.preventDefault(); focusFirstLockField(); return;
+  }
+  if (ev.type !== "keydown" || ev.key !== "Tab") return;
+  const items = lockFocusable();
+  if (!items.length) { ev.preventDefault(); return; }
+  const first = items[0], last = items[items.length - 1];
+  if (ev.shiftKey && (document.activeElement === first || !overlay.contains(document.activeElement))) {
+    ev.preventDefault(); last.focus();
+  } else if (!ev.shiftKey && (document.activeElement === last || !overlay.contains(document.activeElement))) {
+    ev.preventDefault(); first.focus();
+  }
+}
 function showOverlay(view) {
   const overlay = el("localLockOverlay");
   if (!overlay) return;
   overlay.hidden = false;
   document.body.classList.add("hm-locked");
+  setBackgroundInert(true);
   showLockView(view);
   renderLocalLockSettings();
   focusFirstLockField();
@@ -245,6 +292,7 @@ function hideOverlay() {
   const overlay = el("localLockOverlay");
   if (overlay) overlay.hidden = true;
   document.body.classList.remove("hm-locked");
+  setBackgroundInert(false);
   setLockMessage("");
   ["onboardingClientId", "onboardingApiKey", "localLockPin", "localLockSetupPin", "localLockSetupPin2", "localLockRecoveryCode",
    "localLockRecoveryClientId", "localLockRecoveryApiKey", "localLockRecoveryPin",
@@ -539,6 +587,8 @@ export function initLocalLock() {
   });
   ["pointerdown", "keydown", "touchstart", "wheel"].forEach(name =>
     document.addEventListener(name, () => { if (unlocked) lastActivityAt = Date.now(); }, { passive: true }));
+  document.addEventListener("keydown", trapLockFocus, true);
+  document.addEventListener("focusin", trapLockFocus, true);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") checkIdleLock();
   });
