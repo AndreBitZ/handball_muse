@@ -1,15 +1,16 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.56.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.56.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.56.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.56.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.56.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.56.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.56.0";
-import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.56.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.56.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.56.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.57.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.57.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.57.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.57.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.57.0";
+import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.57.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.57.0";
+import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.57.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.57.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.57.0";
+import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.57.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -137,7 +138,7 @@ function saveDriveConfig(){
   }
 }
 
-// Etapas 3-8 pos-jogo: video NUNCA fica na Drive. YouTube nao listado e a
+// Etapas 3-9 pos-jogo: video NUNCA fica na Drive. YouTube nao listado e a
 // entrega/consulta por timestamp; MP4 local no Mac e a fonte de
 // exportacao de cortes (etapa 6) e de analise local (etapa 8).
 // Sincronizam-se so metadados pos-jogo (link, offsets, calibracao,
@@ -153,7 +154,7 @@ function postgameMeta(g){
   return seeded.games[g&&g.id]||HandballPostgameSync.normalizePostgameMetadata(null).games[g&&g.id]||
     {videoUrl:(g&&g.videoUrl)||"",videoOffsets:HandballPriority.videoOffsets(g||{}),
      calibrationPoints:[],margins:HandballPostgameSync.normalizeVideoMargins(null),
-     localMp4:HandballPostgameSync.normalizeLocalMp4Reference(g&&g.videoLocal),clips:{},deletedClips:{},exports:[],selections:[],deletedSelections:{},localAnalysis:HandballPostgameSync.normalizeLocalAnalysis(null)};
+     localMp4:HandballPostgameSync.normalizeLocalMp4Reference(g&&g.videoLocal),clips:{},deletedClips:{},exports:[],selections:[],deletedSelections:{},localAnalysis:HandballPostgameSync.normalizeLocalAnalysis(null),nvidiaPoc:HandballPostgameSync.normalizeNvidiaPoc(null)};
 }
 function localVideoMeta(g){ return postgameMeta(g).localMp4 || (g && g.videoLocal) || null; }
 function eventWindow(g,e){ return HandballPostgameSync.eventVideoWindow(postgameMeta(g),e); }
@@ -363,7 +364,7 @@ function videoSectionHtml(g){
   const categoryChips=HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(cat=>
     `<span class="automaticClipCount"><b>${clipSummary.byCategory[cat.key]||0}</b> ${escHtml(cat.label)}</span>`).join("");
   return `<section class="videoPostgame" aria-label="Vídeo pós-jogo">
-  <div class="videoHero"><div><span class="screenEyebrow">Etapa 8 · pós-jogo</span><h3>Vídeo do jogo</h3>
+  <div class="videoHero"><div><span class="screenEyebrow">Etapa 9 · pós-jogo</span><h3>Vídeo do jogo</h3>
   <p>YouTube não listado para entregar e consultar no iPad por timestamps e sequências; MP4 local só no Mac para exportar cortes e analisar movimento/áudio localmente. A app gera os cortes automáticos primeiro; tu confirmas e corriges depois no Mac. <b>O vídeo nunca fica na Drive.</b></p></div>
   <span class="videoRoleBadge">${canEdit?"Mac · rever/exportar":"iPad · consultar/seleccionar"}</span></div>
   <div class="videoKpis">
@@ -464,6 +465,7 @@ function videoSectionHtml(g){
   ${exportSectionHtml(g,meta,canEdit,clipSummary)}
   ${consultationSectionHtml(g,meta,canEdit)}
   ${localAnalysisSectionHtml(g,meta,canEdit)}
+  ${nvidiaPocSectionHtml(g,meta,canEdit)}
   </section>`;
 }
 
@@ -1201,6 +1203,339 @@ function bindLocalAnalysisSection(g,rerender){
       mostrarMensagem("Sugestão ignorada. O corte não mudou.");};});
 }
 
+
+// Etapa 9: POC Nvidia OPCIONAL no Mac. Frames seleccionados do MP4
+// local so saem do Mac com consentimento explicito por execucao
+// (checkbox + confirmacao com contagens exactas). Chave mascarada so
+// neste aparelho, nunca sincroniza. Sem chave/consentimento ou com
+// erro, o nucleo local continua. Sugestoes so aplicam por botao.
+let nvidiaPocState=null; // {gameId,running,controller,status}
+function nvidiaKeyConfigured(){
+  return !!(ctx.driveConfig&&String(ctx.driveConfig.nvidiaApiKey||"").trim());
+}
+function nvidiaSuggestionRows(g,meta,canEdit){
+  const clips=meta.clips||{};
+  const order={proposta:0,medicao:1,aplicada:2,ignorada:3};
+  const suggestions=Object.values((meta.nvidiaPoc&&meta.nvidiaPoc.suggestions)||{})
+    .filter(s=>clips[s.clipId])
+    .sort((a,b)=>(order[a.status]-order[b.status])||
+      a.suggestedStartSeconds-b.suggestedStartSeconds);
+  if(!suggestions.length)
+    return '<p class="hint">Ainda sem sugestões Nvidia. O POC é opcional: o núcleo local das etapas 3–8 não precisa de chave nem de enviar frames.</p>';
+  const statusLabel={proposta:"Sugestão Nvidia por aplicar",
+    medicao:"Medição Nvidia (confirmado)",aplicada:"Aplicada por ti",
+    ignorada:"Ignorada por ti"};
+  return suggestions.slice(0,60).map(suggestion=>{
+    const clip=clips[suggestion.clipId];
+    const actions=canEdit?`<span class="localAnalysisActions">
+      ${hasLocalVideo(g)?`<button type="button" data-nvidia-preview="${suggestion.currentStartSeconds}">▶ Actual ${fmtClock(suggestion.currentStartSeconds)}</button>
+      <button type="button" data-nvidia-preview="${suggestion.suggestedStartSeconds}">▶ Sugestão ${fmtClock(suggestion.suggestedStartSeconds)}</button>`:""}
+      ${suggestion.status==="proposta"&&clip.status==="proposto"?
+        `<button type="button" class="primary" data-nvidia-apply="${escHtml(suggestion.clipId)}">Aplicar sugestão Nvidia</button>
+         <button type="button" data-nvidia-ignore="${escHtml(suggestion.clipId)}">Ignorar</button>`:""}
+      </span>`:"";
+    return `<div class="localAnalysisRow">
+      <span><b>${escHtml(clip.label)}</b>
+      <span class="clipStatusBadge localAnalysisStatus-${escHtml(suggestion.status)}">${escHtml(statusLabel[suggestion.status]||suggestion.status)}</span>
+      <small>actual ${fmtClock(suggestion.currentStartSeconds)}–${fmtClock(suggestion.currentEndSeconds)} → sugerido ${fmtClock(suggestion.suggestedStartSeconds)}–${fmtClock(suggestion.suggestedEndSeconds)} · confiança ${escHtml(suggestion.confidence)} (${analysisPercent(suggestion.score)})</small>
+      <small>${escHtml(suggestion.reason)}</small>${actions}</span></div>`;
+  }).join("");
+}
+function nvidiaPocSectionHtml(g,meta,canEdit){
+  const poc=HandballPostgameSync.normalizeNvidiaPoc(meta.nvidiaPoc);
+  const settings=poc.settings;
+  const summary=HandballNvidiaPoc.nvidiaPocSummary(poc);
+  const last=summary.lastRun;
+  const running=!!(nvidiaPocState&&nvidiaPocState.running&&
+    nvidiaPocState.gameId===g.id);
+  const plan=HandballNvidiaPoc.buildNvidiaPlan(meta.clips||{},settings);
+  const lastText=last?("Último POC no Mac: "+
+    escHtml(String(last.finishedAt||last.startedAt||"").slice(0,16).replace("T"," "))+
+    " · "+escHtml(last.status)+" · modelo "+escHtml(last.model||"—")+
+    " · "+last.requests+" pedido(s) · "+last.framesSent+" frame(s) enviados ("+
+    Math.round((last.bytesSent||0)/1024)+" KB) · "+last.totalTokens+
+    " token(s)"+(last.estimatedCostEur!=null?
+      " · custo estimado "+String(last.estimatedCostEur).replace(".",",")+" €":
+      " · custo € por definir (sem preço por tokens)")+
+    (last.processingSeconds!=null?" · "+analysisDecimal(last.processingSeconds):"")+"."):"";
+  const compareText=last?
+    "Comparação com o método local — precisão: "+
+    escHtml(localAnalysisMeasurementText(last.measurement))+
+    (last.localMeasurement&&last.localMeasurement.confirmed?
+      " Local: "+escHtml(localAnalysisMeasurementText(last.localMeasurement)):"")+
+    (last.verdict?" Veredicto: "+escHtml(last.verdict):""):"";
+  return `<div class="videoCard localAnalysisCard"><h4>10 · POC Nvidia opcional — frames seleccionados</h4>
+  <p class="hint">${canEdit?
+    "Opcional e desligado sem chave: envia só frames JPEG seleccionados do MP4 deste Mac para a Nvidia, <b>apenas com o teu consentimento explícito em cada execução</b>, sem nomes nem vídeo inteiro. A chave fica mascarada só neste Mac e nunca sincroniza. As respostas são sugestões; <b>nunca aplica sozinha</b>."
+    :"O POC Nvidia faz-se só no Mac, com consentimento por execução. Aqui vês resumo e sugestões sincronizadas como metadados; chave e frames nunca vêm para este aparelho."}
+  ${lastText}</p>
+  <div class="clipConsultKpis localAnalysisKpis">
+    <span><b>${canEdit?(nvidiaKeyConfigured()?"Configurada":"Por configurar"):"Só no Mac"}</b><small>chave Nvidia neste aparelho</small></span>
+    <span><b>${summary.proposed}</b><small>sugestões Nvidia por aplicar</small></span>
+    <span><b>${last?last.framesSent+" frames":"—"}</b><small>enviados no último POC</small></span>
+    <span><b>${last&&last.measurement&&last.measurement.confirmed?last.measurement.correctionsAvoided+" evitadas":"—"}</b><small>correcções evitadas (medição)</small></span>
+  </div>
+  ${compareText?'<p class="hint" id="nvidiaCompare">'+compareText+"</p>":""}
+  ${canEdit?`<div class="localAnalysisControls">
+    <label>Modelo de visão Nvidia<input id="nvidiaModel" type="text" value="${escHtml(settings.model)}" autocapitalize="none" spellcheck="false"></label>
+    <label>Cortes no POC (máx. ${HandballNvidiaPoc.NVIDIA_LIMITS.maxClips})<input id="nvidiaMaxClips" type="number" min="1" max="${HandballNvidiaPoc.NVIDIA_LIMITS.maxClips}" step="1" value="${settings.maxClips}"></label>
+    <label>Preço € / milhão de tokens (opcional)<input id="nvidiaPrice" type="number" min="0" step="0.01" value="${settings.pricePerMillionTokensEur==null?"":settings.pricePerMillionTokensEur}" placeholder="sem preço = sem € inventado"></label>
+  </div>
+  <p class="hint" id="nvidiaPlanStatus">Plano actual: ${plan.items.length} corte(s), até ${plan.estimatedFrames} frame(s) JPEG de ${HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth}px, ${plan.estimatedRequests} pedido(s). Limites duros: ${HandballNvidiaPoc.NVIDIA_LIMITS.maxFrames} frames e ${Math.round(HandballNvidiaPoc.NVIDIA_LIMITS.maxTotalBytes/1048576)} MB por execução. ${escHtml(plan.warnings.join(" "))}</p>
+  <p class="hint">${nvidiaKeyConfigured()?
+    "Chave Nvidia configurada neste Mac (valor oculto)."
+    :"Sem chave Nvidia neste Mac: guarda-a em Mais → Definições → Google Drive → chave Nvidia. Sem chave, este POC fica desligado e o núcleo local continua."}</p>
+  <label class="videoConfirm"><input id="nvidiaConsent" type="checkbox"> Consinto enviar os frames seleccionados deste MP4 para a Nvidia nesta execução. Sei que saem do Mac, sem nomes nem vídeo inteiro, e que pode ter custo/limites na minha conta.</label>
+  <p class="row"><button id="nvidiaRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC Nvidia com consentimento</button>
+  <button id="nvidiaCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
+  <div class="clipExportProgress" ${running?"":"hidden"} id="nvidiaProgressBox">
+    <progress id="nvidiaProgress" max="1" value="0"></progress>
+    <span id="nvidiaStatus" class="hint">${escHtml(nvidiaPocState&&nvidiaPocState.gameId===g.id?nvidiaPocState.status||"A correr POC…":"A correr POC…")}</span>
+  </div>`:""}
+  <div id="nvidiaSuggestions">${nvidiaSuggestionRows(g,meta,canEdit)}</div>
+  <p class="hint">Privacidade e custo frios: método local envia 0 frames e custa 0 € de API; Nvidia recebe frames com atletas visíveis e pode cobrar/limitar pela tua conta. Só fica por rotina se ganhar claramente ao local em precisão, tempo e custo, medido nos teus cortes confirmados.</p>
+  </div>`;
+}
+function readNvidiaSettings(){
+  const value=id=>{const el=$(id);return el?el.value:"";};
+  return HandballPostgameSync.normalizeNvidiaPocSettings({
+    model:value("nvidiaModel"),
+    maxClips:Number(value("nvidiaMaxClips"))||6,
+    pricePerMillionTokensEur:value("nvidiaPrice")===""?null:Number(value("nvidiaPrice")),
+    updatedAt:new Date().toISOString()
+  });
+}
+function setNvidiaProgress(fraction,text){
+  const box=$("nvidiaProgressBox"),bar=$("nvidiaProgress"),status=$("nvidiaStatus");
+  if(box)box.hidden=false;
+  if(bar)bar.value=Math.min(1,Math.max(0,fraction||0));
+  if(status)status.textContent=text;
+  if(nvidiaPocState)nvidiaPocState.status=text;
+}
+async function extractNvidiaFrames(g,plan,hooks){
+  hooks=hooks||{};
+  const entry=localVideoFiles.get(g.id);
+  if(!entry)throw new Error("MP4 local não seleccionado nesta sessão do Mac.");
+  const video=document.createElement("video");
+  video.src=entry.url; video.muted=true; video.playsInline=true; video.preload="auto";
+  const canvas=document.createElement("canvas");
+  const context=canvas.getContext&&canvas.getContext("2d");
+  if(!context)throw new Error("Este Safari não deu canvas para extrair frames do MP4 local.");
+  const items=[];
+  try{
+    if(video.readyState<1)await waitVideoEvent(video,"loadedmetadata",30000,hooks.signal);
+    const duration=Number.isFinite(video.duration)?video.duration:null;
+    const width=Math.min(HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth,
+      video.videoWidth||HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth);
+    const height=Math.max(2,Math.round(width*
+      ((video.videoHeight||9)/Math.max(1,video.videoWidth||16))));
+    canvas.width=width; canvas.height=height;
+    let done=0;
+    const total=plan.estimatedFrames||1;
+    for(const item of plan.items){
+      const frames=[];
+      for(const second of item.frameTimes){
+        if(hooks.signal&&hooks.signal.aborted)
+          throw new DOMException("POC cancelado.","AbortError");
+        if(duration!==null&&second>duration)continue;
+        try{
+          video.currentTime=Math.max(0,second);
+          await waitVideoEvent(video,"seeked",8000,hooks.signal);
+          context.drawImage(video,0,0,canvas.width,canvas.height);
+          const dataUrl=canvas.toDataURL("image/jpeg",
+            HandballNvidiaPoc.NVIDIA_LIMITS.frameQuality);
+          const bytes=Math.round((dataUrl.length-dataUrl.indexOf(",")-1)*3/4);
+          if(bytes<=HandballNvidiaPoc.NVIDIA_LIMITS.maxFrameBytes)
+            frames.push({second,dataUrl,bytes});
+        }catch(error){
+          if(error&&error.name==="AbortError")throw error;
+        }
+        done++;
+        if(typeof hooks.onProgress==="function")
+          hooks.onProgress(done/total,done,total);
+      }
+      items.push({item,frames});
+    }
+    return items;
+  }finally{
+    try{video.pause();}catch(e){}
+    video.removeAttribute("src");
+    try{video.load();}catch(e){}
+  }
+}
+async function runNvidiaPocForGame(g,rerender){
+  if(deviceRole()!=="postgame"){
+    mostrarMensagem("O POC Nvidia só se faz no Mac em Pós-jogo.");return null;}
+  if(nvidiaPocState&&nvidiaPocState.running){
+    mostrarMensagem("Já há um POC Nvidia a correr. Cancela ou espera.");return null;}
+  if(!nvidiaKeyConfigured()){
+    mostrarMensagem("Sem chave Nvidia neste Mac o POC fica desligado. Guarda a chave em Mais → Definições → Google Drive; o núcleo local continua disponível.");return null;}
+  const consentEl=$("nvidiaConsent");
+  if(!consentEl||!consentEl.checked){
+    mostrarMensagem("Sem consentimento explícito não envio frames para a Nvidia. Marca a caixa de consentimento desta execução.");return null;}
+  if(!hasLocalVideo(g)){
+    mostrarMensagem("Selecciona primeiro o MP4 local no passo 4, nesta sessão do Mac. O YouTube não dá frames à app.");return null;}
+  const settings=readNvidiaSettings();
+  const metaBefore=postgameMeta(g);
+  const plan=HandballNvidiaPoc.buildNvidiaPlan(metaBefore.clips||{},settings);
+  if(!plan.items.length){
+    mostrarMensagem(plan.warnings.join(" ")||"Sem cortes para o POC.");return null;}
+  const controller=new AbortController();
+  const startedAt=new Date().toISOString();
+  const runId="nvidia-"+startedAt.replace(/[^0-9]/g,"").slice(0,14)+"-"+
+    Math.random().toString(36).slice(2,7);
+  nvidiaPocState={gameId:g.id,running:true,controller,
+    status:"A extrair frames seleccionados no Mac…"};
+  rerender();
+  try{
+    setNvidiaProgress(0.02,"A extrair até "+plan.estimatedFrames+
+      " frame(s) no Mac, ainda sem enviar nada…");
+    const items=await extractNvidiaFrames(g,plan,{
+      signal:controller.signal,
+      onProgress:(fraction,done,total)=>setNvidiaProgress(
+        0.02+fraction*0.38,"Frames extraídos no Mac "+done+"/"+total+"…")});
+    const framesTotal=items.reduce((n,i)=>n+i.frames.length,0);
+    const bytesTotal=items.reduce((n,i)=>n+
+      i.frames.reduce((k,f)=>k+f.bytes,0),0);
+    if(!framesTotal)throw new Error("Não consegui extrair frames deste MP4; nada foi enviado.");
+    const confirmed=await confirmarNaApp("Enviar agora "+framesTotal+
+      " frame(s) JPEG ("+Math.round(bytesTotal/1024)+" KB) de "+
+      items.length+" corte(s) para a Nvidia, modelo "+settings.model+
+      "? Saem do Mac, sem nomes nem vídeo inteiro. Pode ter custo/limites na tua conta.");
+    if(!confirmed){
+      nvidiaPocState={gameId:g.id,running:false,controller:null,
+        status:"Envio cancelado antes de sair do Mac."};
+      rerender();
+      mostrarMensagem("POC cancelado antes do envio: nenhum frame saiu do Mac.");
+      return null;
+    }
+    setNvidiaProgress(0.45,"A enviar frames consentidos para a Nvidia…");
+    const result=await HandballNvidiaPoc.runNvidiaPoc({
+      consent:true,
+      apiKey:ctx.driveConfig.nvidiaApiKey,
+      model:settings.model,items,runId,
+      signal:controller.signal,
+      onProgress:(done,total)=>setNvidiaProgress(
+        0.45+(total?done/total:1)*0.5,
+        "Pedidos Nvidia "+done+"/"+total+"…")});
+    const meta=postgameMeta(g);
+    const localSummary=HandballLocalAnalysis.localAnalysisSummary(
+      HandballPostgameSync.normalizeLocalAnalysis(meta.localAnalysis));
+    const localLast=localSummary.lastRun;
+    const comparison=HandballNvidiaPoc.compareNvidiaVsLocal(
+      meta.clips||{},result,localLast?{
+        measurement:localLast.measurement,
+        processingSeconds:localLast.processingSeconds}:null,
+      {pricePerMillionTokensEur:settings.pricePerMillionTokensEur});
+    const finishedAt=new Date().toISOString();
+    const cancelled=result.failures.some(f=>f.kind==="cancelado");
+    const run=HandballPostgameSync.normalizeNvidiaPocRun({
+      id:runId,
+      status:cancelled?"cancelado":result.failures.length?
+        (result.evaluations.length?"parcial":"falhou"):"concluido",
+      model:settings.model,
+      clipsAnalyzed:result.evaluations.length,
+      requests:result.requests,framesSent:result.framesSent,
+      bytesSent:result.bytesSent,
+      promptTokens:result.tokens.prompt,
+      completionTokens:result.tokens.completion,
+      totalTokens:result.tokens.total,
+      estimatedCostEur:comparison.estimatedCostEur,
+      suggestions:Object.keys(result.suggestions).length,
+      failures:result.failures.length,
+      processingSeconds:result.processingSeconds,
+      measurement:comparison.nvidiaMeasurement,
+      localMeasurement:comparison.localMeasurement,
+      verdict:comparison.verdict+" "+comparison.privacy,
+      warnings:[...plan.warnings,
+        ...result.failures.map(f=>f.message)],
+      error:result.failures.length?result.failures[0].message:"",
+      startedAt,finishedAt,updatedAt:finishedAt,deviceRole:"postgame"
+    });
+    const previous=HandballPostgameSync.normalizeNvidiaPoc(meta.nvidiaPoc);
+    const mergedSuggestions={...previous.suggestions};
+    result.evaluations.forEach(evaluation=>{
+      const old=mergedSuggestions[evaluation.clipId];
+      if(old&&(old.status==="ignorada"||old.status==="aplicada"))return;
+      if(result.suggestions[evaluation.clipId])
+        mergedSuggestions[evaluation.clipId]=result.suggestions[evaluation.clipId];
+      else delete mergedSuggestions[evaluation.clipId];
+    });
+    writePostgameVideo(g,{nvidiaPoc:{settings,
+      runs:[...previous.runs,run],suggestions:mergedSuggestions,
+      updatedAt:finishedAt}});
+    save();
+    nvidiaPocState={gameId:g.id,running:false,controller:null,
+      status:"POC Nvidia terminado."};
+    rerender();
+    mostrarMensagem("POC Nvidia "+run.status+": "+run.requests+
+      " pedido(s), "+run.framesSent+" frame(s), "+run.suggestions+
+      " sugestão(ões), "+run.totalTokens+" token(s)"+
+      (run.estimatedCostEur!=null?", custo estimado "+
+        String(run.estimatedCostEur).replace(".",",")+" €":"")+
+      ". "+comparison.verdict+" Nada foi aplicado sozinho.");
+    return {run,result,comparison};
+  }catch(error){
+    const cancelled=error&&error.name==="AbortError";
+    nvidiaPocState={gameId:g.id,running:false,controller:null,
+      status:cancelled?"POC cancelado.":"POC falhou."};
+    rerender();
+    mostrarMensagem(cancelled?
+      "POC Nvidia cancelado. Sugestões anteriores e cortes intactos.":
+      "POC Nvidia falhou: "+String(error&&error.message||error)+
+      " Cortes intactos; núcleo local continua disponível.");
+    return null;
+  }
+}
+function applyNvidiaForGame(g,ids){
+  if(deviceRole()!=="postgame")return null;
+  const meta=postgameMeta(g);
+  const poc=HandballPostgameSync.normalizeNvidiaPoc(meta.nvidiaPoc);
+  const result=HandballNvidiaPoc.applyNvidiaSuggestions(
+    meta.clips||{},poc.suggestions,ids||[]);
+  if(result.applied.length){
+    writeClipReview(g,result.clips);
+    writePostgameVideo(g,{nvidiaPoc:{...poc,
+      suggestions:result.suggestions,updatedAt:new Date().toISOString()}});
+  }
+  return result;
+}
+function ignoreNvidiaForGame(g,ids){
+  if(deviceRole()!=="postgame")return null;
+  const meta=postgameMeta(g);
+  const poc=HandballPostgameSync.normalizeNvidiaPoc(meta.nvidiaPoc);
+  const result=HandballNvidiaPoc.ignoreNvidiaSuggestions(
+    poc.suggestions,ids||[]);
+  if(result.ignored)writePostgameVideo(g,{nvidiaPoc:{...poc,
+    suggestions:result.suggestions,updatedAt:new Date().toISOString()}});
+  return result;
+}
+function bindNvidiaSection(g,rerender){
+  if(deviceRole()!=="postgame")return;
+  const runBtn=$("nvidiaRunBtn");
+  if(runBtn)runBtn.onclick=()=>runNvidiaPocForGame(g,rerender);
+  const cancelBtn=$("nvidiaCancelBtn");
+  if(cancelBtn)cancelBtn.onclick=()=>{
+    if(nvidiaPocState&&nvidiaPocState.controller)
+      nvidiaPocState.controller.abort();
+    setNvidiaProgress(0,"A cancelar POC Nvidia…");};
+  document.querySelectorAll("[data-nvidia-preview]").forEach(btn=>{
+    btn.onclick=()=>seekLocalVideo(g,Number(btn.dataset.nvidiaPreview));});
+  document.querySelectorAll("[data-nvidia-apply]").forEach(btn=>{
+    btn.onclick=()=>{
+      const result=applyNvidiaForGame(g,[btn.dataset.nvidiaApply]);
+      if(!result||!result.applied.length){
+        mostrarMensagem("Sugestão Nvidia já não está aplicável.");return;}
+      save(); rerender();
+      mostrarMensagem("Sugestão Nvidia aplicada por ti e corte confirmado. Sincroniza para o iPad ver o timestamp.");};});
+  document.querySelectorAll("[data-nvidia-ignore]").forEach(btn=>{
+    btn.onclick=()=>{
+      const result=ignoreNvidiaForGame(g,[btn.dataset.nvidiaIgnore]);
+      if(!result||!result.ignored)return;
+      save(); rerender();
+      mostrarMensagem("Sugestão Nvidia ignorada. O corte não mudou.");};});
+}
+
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
 // nos metadados posjogo e sincronizam iPad <-> Mac; o MP4 nunca entra
@@ -1846,6 +2181,7 @@ function bindVideoSection(g,rerender){
   bindExportSection(g,rerender);
   bindConsultationSection(g,rerender);
   bindLocalAnalysisSection(g,rerender);
+  bindNvidiaSection(g,rerender);
   if(deviceRole()!=="postgame")return;
   const selectVisibleBtn=$("clipSelectVisibleBtn");
   if(selectVisibleBtn)selectVisibleBtn.onclick=()=>{
@@ -2032,5 +2368,5 @@ function mergeSessionGame(incoming){
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
-export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
+export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

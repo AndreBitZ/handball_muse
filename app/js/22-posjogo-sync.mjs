@@ -528,7 +528,7 @@ export function normalizeLocalAnalysisRuns(raw) {
       .localeCompare(String(b.finishedAt || b.startedAt || "")) || a.id.localeCompare(b.id))
     .slice(-10);
 }
-const ANALYSIS_EVIDENCE_KINDS = ["movimento", "paragem", "buzina", "marcador", "audio"];
+const ANALYSIS_EVIDENCE_KINDS = ["movimento", "paragem", "buzina", "marcador", "audio", "nvidia"];
 export function normalizeLocalAnalysisSuggestion(raw) {
   if (!isObj(raw) || !raw.clipId) return null;
   const suggestedStart = cleanSecond(raw.suggestedStartSeconds);
@@ -599,6 +599,94 @@ function mergeLocalAnalysis(local, remote) {
   };
 }
 
+// Etapa 9: POC Nvidia opcional. Guardam-se so definicoes (modelo,
+// limites, preco opcional), execucoes e sugestoes como metadados. A
+// chave, os frames e o MP4 NUNCA entram aqui nem sincronizam.
+export function normalizeNvidiaPocSettings(raw) {
+  const src = isObj(raw) ? raw : {};
+  const model = cleanText(src.model, 120);
+  const maxClips = numOrNull(src.maxClips);
+  const price = numOrNull(src.pricePerMillionTokensEur);
+  return {
+    model: /^[A-Za-z0-9._\/-]+$/.test(model)
+      ? model : "meta/llama-3.2-11b-vision-instruct",
+    maxClips: maxClips === null ? 6
+      : Math.max(1, Math.min(12, Math.round(maxClips))),
+    pricePerMillionTokensEur: price === null || price <= 0 ? null
+      : Math.min(10000, Math.round(price * 100) / 100),
+    updatedAt: iso(src.updatedAt)
+  };
+}
+export function normalizeNvidiaPocRun(raw) {
+  if (!isObj(raw) || !raw.id) return null;
+  const nonNeg = v => Math.abs(cleanSigned(v, 100000000) || 0);
+  return {
+    id: cleanText(raw.id, 80),
+    status: ["concluido", "parcial", "cancelado", "falhou"].includes(raw.status)
+      ? raw.status : "concluido",
+    model: cleanText(raw.model, 120),
+    clipsAnalyzed: cleanSecond(raw.clipsAnalyzed) || 0,
+    requests: cleanSecond(raw.requests) || 0,
+    framesSent: cleanSecond(raw.framesSent) || 0,
+    bytesSent: nonNeg(raw.bytesSent),
+    promptTokens: nonNeg(raw.promptTokens),
+    completionTokens: nonNeg(raw.completionTokens),
+    totalTokens: nonNeg(raw.totalTokens),
+    estimatedCostEur: numOrNull(raw.estimatedCostEur) === null ||
+      numOrNull(raw.estimatedCostEur) < 0 ? null
+      : Math.round(numOrNull(raw.estimatedCostEur) * 10000) / 10000,
+    suggestions: cleanSecond(raw.suggestions) || 0,
+    failures: cleanSecond(raw.failures) || 0,
+    processingSeconds: cleanSigned(raw.processingSeconds, 86400) === null
+      ? null : Math.abs(cleanSigned(raw.processingSeconds, 86400)),
+    measurement: normalizeAnalysisMeasurement(raw.measurement),
+    localMeasurement: normalizeAnalysisMeasurement(raw.localMeasurement),
+    verdict: cleanText(raw.verdict, 320),
+    warnings: [...new Set((Array.isArray(raw.warnings) ? raw.warnings : [])
+      .map(w => cleanText(w, 220)).filter(Boolean))].slice(0, 20),
+    error: cleanText(raw.error, 220),
+    startedAt: iso(raw.startedAt),
+    finishedAt: iso(raw.finishedAt),
+    updatedAt: iso(raw.updatedAt) || iso(raw.finishedAt) || iso(raw.startedAt),
+    deviceRole: raw.deviceRole === "postgame" ? "postgame" : null
+  };
+}
+export function normalizeNvidiaPocRuns(raw) {
+  const byId = {};
+  (Array.isArray(raw) ? raw : []).forEach(item => {
+    const run = normalizeNvidiaPocRun(item);
+    if (!run) return;
+    const prev = byId[run.id];
+    if (!prev || String(run.updatedAt || "") >= String(prev.updatedAt || ""))
+      byId[run.id] = run;
+  });
+  return Object.values(byId)
+    .sort((a, b) => String(a.finishedAt || a.startedAt || "")
+      .localeCompare(String(b.finishedAt || b.startedAt || "")) || a.id.localeCompare(b.id))
+    .slice(-10);
+}
+export function normalizeNvidiaPoc(raw) {
+  const src = isObj(raw) ? raw : {};
+  return {
+    settings: normalizeNvidiaPocSettings(src.settings),
+    runs: normalizeNvidiaPocRuns(src.runs),
+    suggestions: normalizeLocalAnalysisSuggestions(src.suggestions),
+    updatedAt: iso(src.updatedAt)
+  };
+}
+function mergeNvidiaPoc(local, remote) {
+  const a = normalizeNvidiaPoc(local), b = normalizeNvidiaPoc(remote);
+  const newerSettings = String(b.settings.updatedAt || "") >
+    String(a.settings.updatedAt || "") ? b.settings : a.settings;
+  return {
+    settings: newerSettings,
+    runs: normalizeNvidiaPocRuns([...a.runs, ...b.runs]),
+    suggestions: normalizeLocalAnalysisSuggestions([
+      ...Object.values(a.suggestions), ...Object.values(b.suggestions)]),
+    updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null
+  };
+}
+
 function normalizeGameMeta(raw) {
   const g = isObj(raw) ? raw : {};
   const clips = {};
@@ -632,6 +720,7 @@ function normalizeGameMeta(raw) {
     clips, deletedClips,
     exports: normalizeExportRecords(g.exports),
     localAnalysis: normalizeLocalAnalysis(g.localAnalysis),
+    nvidiaPoc: normalizeNvidiaPoc(g.nvidiaPoc),
     selections: (() => {
       const deletedSelections = {};
       Object.entries(isObj(g.deletedSelections) ? g.deletedSelections : {})
@@ -773,6 +862,9 @@ function mergeGameMeta(local, remote) {
     // Analise local: definicoes/execucoes/sugestoes fundem por ID; o MP4,
     // frames e audio ficam no Mac e nunca entram no fragmento.
     localAnalysis: mergeLocalAnalysis(a.localAnalysis, b.localAnalysis),
+    // POC Nvidia: definicoes/execucoes/sugestoes fundem por ID; chave e
+    // frames nunca entram no fragmento.
+    nvidiaPoc: mergeNvidiaPoc(a.nvidiaPoc, b.nvidiaPoc),
     // Seleccoes fundem por ID: a mais recente vence uma vez; tombstone
     // apaga e nao ressuscita a partir de copia antiga do outro aparelho.
     selections: (() => {
@@ -837,6 +929,10 @@ export function postgameSummary(metadata) {
     localAnalysisRuns: gameIds.reduce((n, id) => n + m.games[id].localAnalysis.runs.length, 0),
     localAnalysisSuggestions: gameIds.reduce((n, id) => n +
       Object.values(m.games[id].localAnalysis.suggestions)
+        .filter(x => x.status === "proposta").length, 0),
+    nvidiaPocRuns: gameIds.reduce((n, id) => n + m.games[id].nvidiaPoc.runs.length, 0),
+    nvidiaPocSuggestions: gameIds.reduce((n, id) => n +
+      Object.values(m.games[id].nvidiaPoc.suggestions)
         .filter(x => x.status === "proposta").length, 0),
     selections: gameIds.reduce((n, id) => n + m.games[id].selections.length, 0),
     selectedClips: gameIds.reduce((n, id) => n +
@@ -967,6 +1063,8 @@ export const HandballPostgameSync = Object.freeze({
   normalizeLocalAnalysisSettings, normalizeLocalAnalysisRun,
   normalizeLocalAnalysisRuns, normalizeLocalAnalysisSuggestion,
   normalizeLocalAnalysisSuggestions, normalizeLocalAnalysis,
+  normalizeNvidiaPocSettings, normalizeNvidiaPocRun,
+  normalizeNvidiaPocRuns, normalizeNvidiaPoc,
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,
