@@ -329,7 +329,9 @@ function normalizeClip(raw, gameId) {
     defendingTeam: cleanTeam(raw.defendingTeam),
     defendingTeamName: cleanText(raw.defendingTeamName, 80),
     athlete,
+    athleteTeam: cleanTeam(raw.athleteTeam),
     counterpart,
+    counterpartTeam: cleanTeam(raw.counterpartTeam),
     result: cleanText(raw.result, 60),
     outcome: cleanText(raw.outcome, 100),
     type: cleanText(raw.type, 60),
@@ -339,6 +341,9 @@ function normalizeClip(raw, gameId) {
     system: cleanText(raw.system, 60),
     xg: cleanDecimal(raw.xg),
     xgShots: cleanSecond(raw.xgShots),
+    shotEventIds: [...new Set((Array.isArray(raw.shotEventIds)
+      ? raw.shotEventIds : []).map(id => cleanText(id, 80)).filter(Boolean))]
+      .slice(0, 40),
     seven: normalizeClipSeven(raw.seven),
     sevenDefesa: normalizeClipSeven(raw.sevenDefesa),
     sevenCoverage: ["exacto", "parcial", "sem-cobertura"].includes(raw.sevenCoverage)
@@ -358,6 +363,7 @@ function normalizeClip(raw, gameId) {
     originalMarginBefore: cleanSecond(raw.originalMarginBefore),
     originalMarginAfter: cleanSecond(raw.originalMarginAfter),
     originalAthlete: normalizeClipPerson(raw.originalAthlete),
+    originalAthleteTeam: cleanTeam(raw.originalAthleteTeam),
     originalType: cleanText(raw.originalType, 60),
     originalCategories: [...new Set((Array.isArray(raw.originalCategories) ? raw.originalCategories : [])
       .map(String).filter(key => CLIP_CATEGORY_KEYS.has(key)))],

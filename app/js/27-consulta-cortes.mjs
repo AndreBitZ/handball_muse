@@ -10,22 +10,67 @@ export function consultationFold(value) {
   return text(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
-const personLabel = person => person
-  ? ((person.numero ?? "") + " " + text(person.nome)).trim() : "";
+// A GR antiga vinha como texto "12 Nome" sem numero separado. Canonizar
+// aqui evita duas opcoes para a mesma atleta (com e sem numero no nome).
+export function consultationPerson(person) {
+  if (!person) return null;
+  let numero = person.numero == null || person.numero === "" ||
+    !Number.isFinite(Number(person.numero)) ? null : Number(person.numero);
+  let nome = text(person.nome || person.jogadora);
+  const leading = nome.match(/^(\d{1,3})\s+(.+)$/);
+  if (numero === null && leading) {
+    numero = Number(leading[1]); nome = text(leading[2]);
+  } else if (numero !== null && leading && Number(leading[1]) === numero) {
+    nome = text(leading[2]);
+  }
+  return nome || numero !== null ? { numero, nome } : null;
+}
+const personLabel = person => {
+  const p = consultationPerson(person);
+  return p ? ((p.numero ?? "") + " " + p.nome).trim() : "";
+};
 // Chave visivel estavel sem CIPA: equipa + numero + nome normalizado.
 export function consultationPersonKey(team, person) {
-  if (!person || (!text(person.nome) && person.numero == null)) return "";
-  return [text(team), person.numero ?? "", consultationFold(person.nome)].join("|");
+  const p = consultationPerson(person);
+  if (!p) return "";
+  return [text(team), p.numero ?? "", consultationFold(p.nome)].join("|");
+}
+const isPairEventClip = clip => clip && clip.kind === "evento" &&
+  ((clip.categories || []).includes("roubos") ||
+   (clip.categories || []).includes("blocos")) &&
+  (/feito/i.test(text(clip.outcome)) || /sofrido/i.test(text(clip.result)));
+function teamDisplayName(clip, team) {
+  if (team && team === clip.team) return clip.teamName || team;
+  if (team && team === clip.defendingTeam)
+    return clip.defendingTeamName || team;
+  return team || "";
+}
+// Identidade com equipa explicita. Em cortes antigos de roubo/bloco o
+// atleta e quem FEZ (equipa defensora) e a contraparte e quem sofreu
+// (equipa atacante); assumir atleta=equipa atacante trocava as duas.
+export function consultationClipPeople(clip) {
+  if (!clip) return [];
+  const pairEvent = isPairEventClip(clip);
+  const athleteTeam = text(clip.athleteTeam) ||
+    (pairEvent ? clip.defendingTeam : clip.team) || "";
+  const counterpartTeam = text(clip.counterpartTeam) ||
+    (pairEvent ? clip.team : clip.defendingTeam) || "";
+  const people = [];
+  const add = (role, person, team) => {
+    const canonical = consultationPerson(person);
+    if (!canonical) return;
+    const teamName = teamDisplayName(clip, team);
+    const key = consultationPersonKey(teamName || team, canonical);
+    if (!key || people.some(p => p.key === key)) return;
+    people.push({ role, person: canonical, team, teamName, key,
+      label: personLabel(canonical) + (teamName ? " · " + teamName : "") });
+  };
+  add("atleta", clip.athlete, athleteTeam);
+  add("contraparte", clip.counterpart, counterpartTeam);
+  return people;
 }
 function clipAthleteKeys(clip) {
-  const keys = [];
-  const athleteTeam = clip.teamName || clip.team || "";
-  const counterpartTeam = clip.defendingTeamName || clip.defendingTeam || "";
-  const a = consultationPersonKey(athleteTeam, clip.athlete);
-  const c = consultationPersonKey(counterpartTeam, clip.counterpart);
-  if (a) keys.push(a);
-  if (c && c !== a) keys.push(c);
-  return keys;
+  return consultationClipPeople(clip).map(p => p.key);
 }
 export function consultationSevenKey(teamName, seven) {
   const people = (Array.isArray(seven) ? seven : [])
@@ -70,39 +115,55 @@ function countOptions(items) {
 export function consultationFilterOptions(clipsInput, categories) {
   const clips = sortedClips(clipsInput);
   const athletes = [], zones = [], situations = [], systems = [], sevens = [];
-  clips.forEach(clip => {
-    if (clip.athlete) athletes.push({
-      key: consultationPersonKey(clip.teamName || clip.team, clip.athlete),
-      label: personLabel(clip.athlete) +
-        (clip.teamName ? " · " + clip.teamName : "")
-    });
-    if (clip.counterpart) athletes.push({
-      key: consultationPersonKey(
-        clip.defendingTeamName || clip.defendingTeam, clip.counterpart),
-      label: personLabel(clip.counterpart) +
-        (clip.defendingTeamName ? " · " + clip.defendingTeamName : "")
-    });
-    if (text(clip.zone)) zones.push({ key: text(clip.zone), label: text(clip.zone) });
-    if (text(clip.situation))
-      situations.push({ key: text(clip.situation), label: text(clip.situation) });
-    if (text(clip.system)) systems.push({ key: text(clip.system), label: text(clip.system) });
-    clipSevenEntries(clip).forEach(entry => {
-      const names = entry.seven.map(personLabel).filter(Boolean).join(" · ");
-      const exact = entry.seven.length === 7 && entry.coverage === "exacto";
-      sevens.push({
-        key: entry.key,
-        label: (entry.teamName || "Equipa") + " · " + entry.side + " · " +
-          entry.seven.length + "/7" + (exact ? " exacto" : " parcial") +
-          (names ? " — " + names : "")
+  const categoryCounts = {};
+  // Contagens por lance unico: posse+evento do mesmo lance nao inflam
+  // atleta/zona/categoria; valores de qualquer representacao contam 1x.
+  const groups = uniqueConsultationClips(clips);
+  groups.forEach(group => {
+    const groupClips = [group.clip,
+      ...clips.filter(c => group.duplicateIds.includes(String(c.id)))];
+    const seenAthletes = new Set(), seenZones = new Set(),
+      seenSituations = new Set(), seenSystems = new Set(),
+      seenSevens = new Set(), seenCategories = new Set();
+    groupClips.forEach(clip => {
+      consultationClipPeople(clip).forEach(person => {
+        if (seenAthletes.has(person.key)) return;
+        seenAthletes.add(person.key);
+        athletes.push({ key: person.key, label: person.label });
       });
+      if (text(clip.zone) && !seenZones.has(text(clip.zone))) {
+        seenZones.add(text(clip.zone));
+        zones.push({ key: text(clip.zone), label: text(clip.zone) });
+      }
+      if (text(clip.situation) && !seenSituations.has(text(clip.situation))) {
+        seenSituations.add(text(clip.situation));
+        situations.push({ key: text(clip.situation), label: text(clip.situation) });
+      }
+      if (text(clip.system) && !seenSystems.has(text(clip.system))) {
+        seenSystems.add(text(clip.system));
+        systems.push({ key: text(clip.system), label: text(clip.system) });
+      }
+      clipSevenEntries(clip).forEach(entry => {
+        if (seenSevens.has(entry.key)) return;
+        seenSevens.add(entry.key);
+        const names = entry.seven.map(personLabel).filter(Boolean).join(" · ");
+        const exact = entry.seven.length === 7 && entry.coverage === "exacto";
+        sevens.push({
+          key: entry.key,
+          label: (entry.teamName || "Equipa") + " · " + entry.side + " · " +
+            entry.seven.length + "/7" + (exact ? " exacto" : " parcial") +
+            (names ? " — " + names : "")
+        });
+      });
+      (clip.categories || []).forEach(key => seenCategories.add(key));
+    });
+    seenCategories.forEach(key => {
+      categoryCounts[key] = (categoryCounts[key] || 0) + 1;
     });
   });
-  const categoryCounts = {};
-  clips.forEach(clip => (clip.categories || []).forEach(key => {
-    categoryCounts[key] = (categoryCounts[key] || 0) + 1;
-  }));
   return {
     total: clips.length,
+    uniqueTotal: groups.length,
     categories: (categories || []).map(cat => ({
       key: cat.key, label: cat.label, count: categoryCounts[cat.key] || 0
     })),
@@ -143,13 +204,81 @@ export function filterConsultationClips(clipsInput, filters, selectionIds) {
   });
 }
 
+const clipEventIds = clip => [...new Set([
+  ...(Array.isArray(clip?.eventIds) ? clip.eventIds : []),
+  clip?.eventId
+].map(v => text(v)).filter(Boolean))];
+const isSubset = (small, big) => small.length > 0 &&
+  small.every(id => big.includes(id));
+// Posse, sequencia 7m e evento terminal podem descrever o MESMO lance.
+// Sao duplicados quando um conjunto de eventos contem o outro (ou o
+// evento principal e o mesmo); eventos distintos da mesma posse, por
+// exemplo remate defendido e recarga, continuam lances separados.
+export function consultationClipsSamePlay(a, b) {
+  if (!a || !b) return false;
+  if (a.id && a.id === b.id) return true;
+  const ae = clipEventIds(a), be = clipEventIds(b);
+  if (ae.length && be.length && (isSubset(ae, be) || isSubset(be, ae)))
+    return true;
+  if (a.eventId && b.eventId && a.eventId === b.eventId) return true;
+  if (a.possessionId && a.possessionId === b.possessionId &&
+      (a.kind === "posse" || b.kind === "posse")) return true;
+  return !ae.length && !be.length && a.possessionId &&
+    a.possessionId === b.possessionId &&
+    Number(a.eventGameSecond) === Number(b.eventGameSecond);
+}
+const representativeRank = clip => [
+  clip.status === "confirmado" ? 3 : clip.status === "proposto" ? 2 : 1,
+  clip.kind === "posse" ? 3 : clip.kind === "sequencia" ? 2 : 1,
+  clipEventIds(clip).length,
+  Math.max(0, (Number(clip.endSeconds) || 0) - (Number(clip.startSeconds) || 0))
+];
+const betterRepresentative = (a, b) => {
+  const ar = representativeRank(a), br = representativeRank(b);
+  for (let i = 0; i < ar.length; i++)
+    if (ar[i] !== br[i]) return ar[i] > br[i];
+  return String(a.id).localeCompare(String(b.id)) < 0;
+};
+// Um representante por lance, na posicao da primeira ocorrencia. A ordem
+// de entrada manda (lista filtrada ordenada ou ordem guardada da lista).
+export function uniqueConsultationClips(clipsInput) {
+  const input = Array.isArray(clipsInput) ? clipsInput : sortedClips(clipsInput);
+  const groups = [];
+  input.filter(c => c && c.id).forEach(clip => {
+    const group = groups.find(g =>
+      g.clips.some(other => consultationClipsSamePlay(other, clip)));
+    if (group) group.clips.push(clip);
+    else groups.push({ clips: [clip] });
+  });
+  return groups.map(group => {
+    const representative = group.clips.reduce((best, clip) =>
+      betterRepresentative(clip, best) ? clip : best, group.clips[0]);
+    return { clip: representative,
+      duplicateIds: group.clips.filter(c => c.id !== representative.id)
+        .map(c => String(c.id)) };
+  });
+}
 export function consultationSummary(clipsInput) {
-  const clips = sortedClips(clipsInput);
-  const duration = clips.reduce((n, c) =>
-    n + Math.max(0, (Number(c.endSeconds) || 0) - (Number(c.startSeconds) || 0)), 0);
-  const xgClips = clips.filter(c => c.xg != null && Number.isFinite(Number(c.xg)));
+  const clips = Array.isArray(clipsInput) ? clipsInput : sortedClips(clipsInput);
+  const unique = uniqueConsultationClips(clips);
+  const reps = unique.map(g => g.clip);
+  // Duracao da sequencia = uniao das janelas dos representantes; janelas
+  // distintas sobrepostas nao contam duas vezes.
+  const windows = reps.map(c => [Number(c.startSeconds) || 0,
+      Math.max(Number(c.startSeconds) || 0, Number(c.endSeconds) || 0)])
+    .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+  let duration = 0, openStart = null, openEnd = null;
+  windows.forEach(([start, end]) => {
+    if (openStart === null) { openStart = start; openEnd = end; return; }
+    if (start <= openEnd) openEnd = Math.max(openEnd, end);
+    else { duration += openEnd - openStart; openStart = start; openEnd = end; }
+  });
+  if (openStart !== null) duration += openEnd - openStart;
+  const xgClips = reps.filter(c => c.xg != null && Number.isFinite(Number(c.xg)));
   return {
     total: clips.length,
+    uniqueTotal: reps.length,
+    duplicateTotal: clips.length - reps.length,
     durationSeconds: Math.round(duration),
     proposed: clips.filter(c => c.status === "proposto").length,
     confirmed: clips.filter(c => c.status === "confirmado").length,
@@ -168,18 +297,42 @@ export function toggleConsultationSelection(selectionIds, clipId) {
 }
 
 // Ordem guardada da seleccao manda. Corte apagado/rejeitado nao entra na
-// sequencia e e contado, nunca substituido por outro inventado.
+// sequencia e e contado, nunca substituido por outro inventado. Posse +
+// evento do mesmo lance entram uma so vez.
 export function selectionConsultationClips(clipsInput, selection) {
   const byId = new Map(sortedClips(clipsInput).map(c => [String(c.id), c]));
   const ids = [...new Set(((selection && selection.clipIds) || []).map(String))];
-  const clips = [], missingIds = [], rejectedIds = [];
+  const found = [], missingIds = [], rejectedIds = [];
   ids.forEach(id => {
     const clip = byId.get(id);
     if (!clip) missingIds.push(id);
     else if (clip.status === "rejeitado") rejectedIds.push(id);
-    else clips.push(clip);
+    else found.push(clip);
   });
-  return { clips, missingIds, rejectedIds, totalIds: ids.length };
+  const unique = uniqueConsultationClips(found);
+  return { clips: unique.map(g => g.clip), missingIds, rejectedIds,
+    duplicateIds: unique.flatMap(g => g.duplicateIds), totalIds: ids.length };
+}
+
+// Fila de reproducao: rejeitados fora, lance unico e indice resolvido
+// pelo ID pedido (nunca pela posicao na lista visivel, que pode incluir
+// rejeitados/duplicados antes do corte tocado).
+export function consultationPlaybackQueue(clipsInput, startClipId) {
+  const active = (Array.isArray(clipsInput) ? clipsInput : sortedClips(clipsInput))
+    .filter(c => c && c.status !== "rejeitado" &&
+      Number.isFinite(Number(c.startSeconds)) &&
+      Number.isFinite(Number(c.endSeconds)));
+  const unique = uniqueConsultationClips(active);
+  const queue = unique.map(g => g.clip);
+  let index = 0;
+  if (startClipId) {
+    const wanted = String(startClipId);
+    const found = unique.findIndex(g => String(g.clip.id) === wanted ||
+      g.duplicateIds.includes(wanted));
+    if (found >= 0) index = found;
+  }
+  return { queue, index,
+    duplicateIds: unique.flatMap(g => g.duplicateIds) };
 }
 
 export function youtubeEmbedUrl(videoId, startSeconds, options) {
@@ -213,9 +366,51 @@ export function consultationSequenceAdvance(queue, index, currentTime) {
   return { action: "next", index: i + 1, clip: clips[i + 1] };
 }
 
+// Mensagens do player nao trazem epoch: uma mensagem atrasada do corte
+// anterior pode chegar depois de Anterior/seek e parecer o fim do corte
+// novo. So arma o avanco automatico depois de ver o relogio do player
+// dentro da janela nova a uma velocidade compativel com o tempo real
+// desde o seek; mensagens futuras/atrasadas sao ignoradas.
+export function consultationSequenceMessageDecision(state, currentTime, receivedAt) {
+  const queue = Array.isArray(state?.queue) ? state.queue : [];
+  const index = Math.max(0, Math.min(queue.length - 1, Number(state?.index) || 0));
+  const clip = queue[index];
+  if (!clip || !state?.playing)
+    return { action: "wait", index, clip: clip || null, seekArmed: false };
+  if (state.lastAdvanceId === clip.id)
+    return { action: "wait", index, clip, seekArmed: !!state.seekArmed };
+  const now = Number(currentTime);
+  if (!Number.isFinite(now))
+    return { action: "wait", index, clip, seekArmed: !!state.seekArmed };
+  const start = Number(clip.startSeconds) || 0;
+  const end = Number(clip.endSeconds);
+  let seekArmed = !!state.seekArmed;
+  if (!seekArmed) {
+    const issuedAt = Number(state.seekIssuedAt);
+    const received = Number(receivedAt);
+    const elapsed = Number.isFinite(issuedAt) && Number.isFinite(received)
+      ? Math.max(0, (received - issuedAt) / 1000) : 0;
+    // 900 ms de graca para a mensagem antiga escoar e tecto de velocidade:
+    // a 1x o player nao pode estar alem de inicio+decorrido+folga.
+    if (elapsed < 0.9 || now < start - 1.5 ||
+        now > start + elapsed + 2.5)
+      return { action: "wait", index, clip, seekArmed: false };
+    seekArmed = true;
+  }
+  if (!Number.isFinite(end) || now < end - 0.25)
+    return { action: seekArmed && !state.seekArmed ? "arm" : "wait",
+      index, clip, seekArmed };
+  if (index + 1 >= queue.length)
+    return { action: "done", index, clip, seekArmed };
+  return { action: "next", index: index + 1, clip: queue[index + 1], seekArmed };
+}
+
 export const HandballClipConsultation = Object.freeze({
-  consultationFold, consultationPersonKey, consultationSevenKey,
-  consultationFilterOptions, filterConsultationClips, consultationSummary,
+  consultationFold, consultationPerson, consultationPersonKey,
+  consultationClipPeople, consultationSevenKey,
+  consultationFilterOptions, filterConsultationClips,
+  consultationClipsSamePlay, uniqueConsultationClips, consultationSummary,
   toggleConsultationSelection, selectionConsultationClips,
-  youtubeEmbedUrl, consultationSequenceAdvance
+  consultationPlaybackQueue, youtubeEmbedUrl, consultationSequenceAdvance,
+  consultationSequenceMessageDecision
 });

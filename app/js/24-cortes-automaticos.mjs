@@ -4,8 +4,8 @@
 // A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
 // nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
 // apenas metadados; o iPad consulta timestamps e estados.
-import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.61.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.61.0";
+import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.62.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.62.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -55,6 +55,23 @@ function eventKey(e, index) {
     e?.numero ?? "", index].join("-"));
 }
 
+function resolveRosterPerson(game, team, raw) {
+  const value = String(raw || "").trim();
+  if (!value) return null;
+  const leading = value.match(/^(\d{1,3})\s+(.+)$/);
+  const numero = leading ? Number(leading[1]) : null;
+  const nome = cleanName(leading ? leading[2] : value);
+  const rows = (game?.rosters?.[team] || []).filter(Array.isArray)
+    .map(row => personOf(row[0], row[1], row[2])).filter(Boolean);
+  const exact = rows.find(person =>
+    (numero === null || person.numero === numero) &&
+    cleanName(person.nome).toLowerCase() === nome.toLowerCase());
+  if (exact) return exact;
+  const byNumber = numero === null ? [] :
+    rows.filter(person => person.numero === numero);
+  if (byNumber.length === 1) return byNumber[0];
+  return personOf(numero, nome, null);
+}
 function rosterIndex(game) {
   const out = {};
   TEAMS.forEach(team => {
@@ -222,7 +239,10 @@ function baseClip(game, metadata, rosters, spec) {
     defendingTeam: defendingTeam || "",
     defendingTeamName: defendingTeam ? teamName(game, defendingTeam) : "",
     athlete: spec.athlete === undefined ? eventPerson(main) : spec.athlete,
+    athleteTeam: spec.athleteTeam || attackingTeam,
     counterpart: spec.counterpart || null,
+    counterpartTeam: spec.counterpartTeam ||
+      (spec.counterpart ? defendingTeam : ""),
     result: main.resultado || "",
     outcome: spec.outcome || resultLabel(main.resultado || ""),
     type: main.tipo || "",
@@ -233,6 +253,9 @@ function baseClip(game, metadata, rosters, spec) {
     xg: spec.xg === undefined
       ? (xgValues.length ? xgValues.reduce((n, v) => n + v, 0) : null) : spec.xg,
     xgShots: xgValues.length,
+    shotEventIds: spec.events.map(x => x.e)
+      .filter(e => SHOTS.includes(e.resultado) && xgOf(e) != null)
+      .map(e => e.id).filter(Boolean),
     ...seven,
     confidence: spec.confidence || confidenceFor(spec.events, seven.sevenCoverage, spec.terminal !== false),
     source: "automatico-eventos",
@@ -331,6 +354,7 @@ export function generateAutomaticClips(game, metadata, options = {}) {
     const pair = pairInfo(e);
     const categories = [];
     let athlete = eventPerson(e), counterpart = null;
+    let athleteTeam = null, counterpartTeam = null;
     let team = attackingTeamOf(e), defendingTeam = otherTeam(team);
     let outcome = resultLabel(e.resultado || "");
     if (e.resultado === "Golo") categories.push("golos");
@@ -341,12 +365,16 @@ export function generateAutomaticClips(game, metadata, options = {}) {
       counterpart = pairPerson(pair.victim);
       team = pair.victimTeam;
       defendingTeam = pair.makerTeam;
+      athleteTeam = pair.makerTeam;
+      counterpartTeam = pair.victimTeam;
       outcome = pair.kind === "roubo" ? "Roubo feito" : "Bloco feito";
     }
     if (e.resultado === "Defesa") {
       categories.push("defesas");
       const grName = team === "MinhaEquipa" ? e.grAdv : e.gr;
-      counterpart = personOf(null, grName, null);
+      counterpart = resolveRosterPerson(game, defendingTeam, grName);
+      athleteTeam = team;
+      counterpartTeam = defendingTeam;
       outcome = "Defesa da GR";
     }
     if (isCounter(e) && SHOTS.includes(e.resultado)) categories.push("contraAtaques");
@@ -362,9 +390,12 @@ export function generateAutomaticClips(game, metadata, options = {}) {
       id: "auto-evento-" + eventKey(e, x.index),
       kind: "evento", categories, events: [x], mainEvent: e,
       possessionId: possessionByEvent.get(x.index) || null,
-      team, defendingTeam, athlete, counterpart, outcome,
-      label: fmtClock(e.t) + " · " + outcome + " · " + teamName(game, team) +
-        " · " + athleteText(athlete) + (zoneOf(e) ? " · " + zoneOf(e) : ""),
+      team, defendingTeam, athlete, athleteTeam, counterpart,
+      counterpartTeam, outcome,
+      label: fmtClock(e.t) + " · " + outcome + " · " +
+        teamName(game, athleteTeam || team) + " · " + athleteText(athlete) +
+        (counterpart ? " · contra " + athleteText(counterpart) : "") +
+        (zoneOf(e) ? " · " + zoneOf(e) : ""),
       generatedAt
     });
     if (clip) clips.push(clip);

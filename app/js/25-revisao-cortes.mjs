@@ -4,8 +4,8 @@
 // proposto e aprender padroes de margem das correccoes confirmadas.
 // Modulo puro: sem DOM, sem rede, sem dados de equipas. Quem chama (Mac)
 // grava no fragmento posjogo; o iPad apenas consulta os estados.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.61.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.61.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.62.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.62.0";
 
 export const CLIP_REVIEW_STATUSES = Object.freeze([
   { key: "proposto", label: "Por rever" },
@@ -111,6 +111,11 @@ export function correctClip(clip, patch = {}, options = {}) {
     return { ok: false, error: "Escolhe pelo menos um tipo/lista para o corte." };
   const athlete = patch.athlete === undefined ? cleanPerson(clip.athlete)
     : cleanPerson(patch.athlete);
+  const cleanTeam = v => v === "MinhaEquipa" || v === "Adversário" ? v : "";
+  const athleteTeam = athlete
+    ? cleanTeam(patch.athleteTeam === undefined ? clip.athleteTeam
+        : patch.athleteTeam)
+    : "";
   const type = patch.type === undefined ? String(clip.type || "")
     : String(patch.type || "").trim().slice(0, 60);
 
@@ -126,7 +131,10 @@ export function correctClip(clip, patch = {}, options = {}) {
   const originalAthlete = clip.originalAthlete !== undefined && clip.originalAthlete !== null
     ? cleanPerson(clip.originalAthlete)
     : (clip.manualCorrection ? cleanPerson(clip.originalAthlete) : cleanPerson(clip.athlete));
-  if (!samePerson(athlete, originalAthlete)) correctedFields.add("atleta");
+  const originalAthleteTeam = cleanTeam(clip.originalAthleteTeam ||
+    (clip.manualCorrection ? "" : clip.athleteTeam));
+  if (!samePerson(athlete, originalAthlete) ||
+      athleteTeam !== originalAthleteTeam) correctedFields.add("atleta");
   else correctedFields.delete("atleta");
   const originalType = clip.originalType || (clip.manualCorrection ? "" : String(clip.type || ""));
   if (type !== originalType) correctedFields.add("tipo"); else correctedFields.delete("tipo");
@@ -139,7 +147,8 @@ export function correctClip(clip, patch = {}, options = {}) {
   const at = nowIso(options);
   const corrected = {
     ...clone(clip),
-    startSeconds: start, endSeconds: end, athlete, type, categories,
+    startSeconds: start, endSeconds: end, athlete, athleteTeam,
+    type, categories,
     // Margens efectivas depois da correccao, relativas a janela automatica.
     marginBefore: originalMarginBefore === null ? clip.marginBefore
       : Math.max(0, Math.min(60, originalMarginBefore + (originalStart - start))),
@@ -150,7 +159,7 @@ export function correctClip(clip, patch = {}, options = {}) {
     correctedFields: [...correctedFields],
     originalStartSeconds: originalStart, originalEndSeconds: originalEnd,
     originalMarginBefore, originalMarginAfter,
-    originalAthlete, originalType, originalCategories,
+    originalAthlete, originalAthleteTeam, originalType, originalCategories,
     reviewedAt: at, reviewedByRole: "postgame",
     updatedAt: at, updatedByRole: "postgame"
   };

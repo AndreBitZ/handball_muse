@@ -1,17 +1,17 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.61.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.61.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.61.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.61.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.61.0";
-import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.61.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.61.0";
-import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.61.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.61.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.61.0";
-import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.61.0";
-import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.61.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.62.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.62.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.62.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.62.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.62.0";
+import { HandballAutomaticClips } from "./24-cortes-automaticos.mjs?v=v8.62.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.62.0";
+import { HandballClipExport } from "./26-exportacao-cortes.mjs?v=v8.62.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.62.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.62.0";
+import { HandballNvidiaPoc } from "./29-poc-nvidia.mjs?v=v8.62.0";
+import { HandballTrackingPoc } from "./30-tracking-poc.mjs?v=v8.62.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -2127,7 +2127,10 @@ let clipConsultFilters = { gameId:null, status:"ativos", category:"", team:"",
   athlete:"", zone:"", situation:"", system:"", seven:"", search:"",
   onlySelection:false };
 let clipConsultVisibleIds = [];
-let clipConsultSequence = null; // {gameId,queue,index,label,playing,lastAdvanceId}
+let clipConsultSequence = null; // {gameId,queue,index,label,playing,lastAdvanceId,seekIssuedAt,seekArmed}
+const CLIP_CONSULT_PAGE = 60;
+let clipConsultRenderState = {gameId:null,signature:"",limit:CLIP_CONSULT_PAGE};
+let clipConsultSearchTimer = null;
 let clipConsultMessageBound = false;
 function myClipSelection(meta){
   return (meta.selections||[]).find(s=>s.id===HandballPostgameSync.MY_CLIP_SELECTION_ID) ||
@@ -2165,7 +2168,7 @@ function consultationSectionHtml(g,meta,canEdit){
     const resolved=HandballClipConsultation.selectionConsultationClips(clips,selection);
     const dur=HandballClipConsultation.consultationSummary(resolved.clips).durationSeconds;
     return `<div class="clipSavedSelection"><span><b>${escHtml(selection.name)}</b>
-      <small>${resolved.clips.length} corte(s) · ${fmtClock(dur)}${resolved.missingIds.length?" · "+resolved.missingIds.length+" apagado(s) fora":""}${resolved.rejectedIds.length?" · "+resolved.rejectedIds.length+" rejeitado(s) fora":""} · sincroniza como metadados</small></span>
+      <small>${resolved.clips.length} lance(s) único(s) · ${fmtClock(dur)}${resolved.duplicateIds.length?" · "+resolved.duplicateIds.length+" duplicado(s) fora da sequência":""}${resolved.missingIds.length?" · "+resolved.missingIds.length+" apagado(s) fora":""}${resolved.rejectedIds.length?" · "+resolved.rejectedIds.length+" rejeitado(s) fora":""} · sincroniza como metadados</small></span>
       <span class="clipSavedActions">
       <button type="button" data-consult-saved-play="${escHtml(selection.id)}" ${resolved.clips.length&&meta.videoId?"":"disabled"}>▶ Sequência</button>
       <button type="button" data-consult-saved-load="${escHtml(selection.id)}">Carregar na Minha selecção</button>
@@ -2179,10 +2182,10 @@ function consultationSectionHtml(g,meta,canEdit){
   ${meta.videoId?"":"Liga primeiro o YouTube não listado no Mac e sincroniza; os filtros e selecções ficam guardados na mesma."}</p></div>
   <span class="clipConsultBadge">${canEdit?"Mac · sincronizado":"iPad · YouTube"}</span></div>
   <div class="clipConsultKpis">
-    <span><b id="clipConsultFilteredCount">${summary.total}/${options.total}</b><small>cortes filtrados</small></span>
+    <span><b id="clipConsultFilteredCount">${summary.uniqueTotal}/${options.uniqueTotal}</b><small>lances únicos filtrados</small></span>
     <span><b id="clipConsultDuration">${fmtClock(summary.durationSeconds)}</b><small>duração da sequência</small></span>
     <span><b id="clipConsultXg">${summary.xg?summary.xg.toFixed(2).replace(".",",")+" (n="+summary.xgShots+")":"—"}</b><small>xG total filtrado</small></span>
-    <span><b id="clipConsultMyCount">${mineResolved.clips.length}</b><small>na Minha selecção</small></span>
+    <span><b id="clipConsultMyCount">${mineResolved.clips.length}</b><small>lances na Minha selecção</small></span>
   </div>
   <div class="clipConsultPlayerWrap">
     <iframe id="clipConsultPlayer" title="Cortes YouTube do jogo" loading="lazy"
@@ -2245,8 +2248,12 @@ function consultationCardRows(g,clips,myIds){
     const xg=clip.xg==null?"":("xG total "+Number(clip.xg).toFixed(2).replace(".",",")+" (n="+clip.xgShots+")");
     const seven=clip.sevenCoverage==="exacto"?"sete exacto":
       clip.sevenCoverage==="parcial"?("sete parcial "+clip.seven.length+"+"+clip.sevenDefesa.length):"sete sem cobertura";
+    const people=HandballClipConsultation.consultationClipPeople(clip);
+    const athletePerson=people.find(person=>person.role==="atleta");
+    const counterpartPerson=people.find(person=>person.role==="contraparte");
     const context=[clip.teamName+(clip.defendingTeamName?" vs "+clip.defendingTeamName:""),
-      clipPersonText(clip.athlete)+(clip.counterpart?" · contra "+clipPersonText(clip.counterpart):""),
+      (athletePerson?athletePerson.label:clipPersonText(clip.athlete))+
+        (counterpartPerson?" · contra "+counterpartPerson.label:""),
       clip.outcome,clip.type].filter(Boolean).join(" · ");
     const chips=[...(clip.categories||[]).map(clipCategoryLabel),clip.zone,clip.situation,
       clip.system,seven,xg].filter(Boolean);
@@ -2258,7 +2265,7 @@ function consultationCardRows(g,clips,myIds){
       <div class="automaticClipTags">${chips.map(chip=>`<i>${escHtml(chip)}</i>`).join("")}</div>
       <small class="clipConsultWindow">YouTube ${windowLabel} · ${Math.max(0,clip.endSeconds-clip.startSeconds)}s · confiança ${escHtml(clip.confidence||"—")}</small>
       <div class="clipConsultItemActions">
-        <button type="button" data-consult-play="${escHtml(clip.id)}" ${meta.videoId?"":"disabled"}>▶ Ver corte</button>
+        <button type="button" data-consult-play="${escHtml(clip.id)}" ${meta.videoId&&clip.status!=="rejeitado"?"":"disabled"}>${clip.status==="rejeitado"?"Rejeitado":"▶ Ver corte"}</button>
         ${youtube?`<a href="${escHtml(youtube)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube ${fmtClock(clip.startSeconds)}</a>`:""}
         <button type="button" data-consult-toggle="${escHtml(clip.id)}" aria-pressed="${inMine}">${inMine?"★ Na Minha selecção":"☆ Minha selecção"}</button>
       </div></article>`;
@@ -2270,19 +2277,32 @@ function renderConsultationList(g){
   const filters=consultationFiltersFor(g);
   const clips=consultationClipsForGame(g,filters);
   clipConsultVisibleIds=clips.map(c=>c.id);
+  const signature=JSON.stringify(filters)+"|"+clips.length+"|"+
+    (clips[0]?clips[0].id:"")+"|"+(clips[clips.length-1]?clips[clips.length-1].id:"");
+  if(clipConsultRenderState.gameId!==g.id||
+     clipConsultRenderState.signature!==signature)
+    clipConsultRenderState={gameId:g.id,signature,limit:CLIP_CONSULT_PAGE};
+  const shownClips=clips.slice(0,clipConsultRenderState.limit);
   const summary=HandballClipConsultation.consultationSummary(clips);
   const mine=HandballClipConsultation.selectionConsultationClips(
     meta.clips||{},myClipSelection(meta));
   const setText=(id,value)=>{const n=$(id);if(n)n.textContent=value;};
-  setText("clipConsultFilteredCount",summary.total+"/"+Object.keys(meta.clips||{}).length);
+  const allSummary=HandballClipConsultation.consultationSummary(
+    Object.values(meta.clips||{}));
+  setText("clipConsultFilteredCount",summary.uniqueTotal+"/"+allSummary.uniqueTotal);
   setText("clipConsultDuration",fmtClock(summary.durationSeconds));
   setText("clipConsultXg",summary.xg?summary.xg.toFixed(2).replace(".",",")+" (n="+summary.xgShots+")":"—");
   setText("clipConsultMyCount",String(mine.clips.length));
   const playMine=$("clipConsultPlayMine");
   if(playMine)playMine.disabled=!meta.videoId||!mine.clips.length;
-  el.innerHTML=`<p class="hint">${clips.length} corte(s) na lista · ${summary.confirmed} confirmado(s), ${summary.proposed} por rever${summary.rejected?", "+summary.rejected+" rejeitado(s)":""} · sequência ${fmtClock(summary.durationSeconds)}${meta.videoId?"":" · YouTube por ligar no Mac"}.</p>`+
-    (clips.length?`<div class="clipConsultGrid">${consultationCardRows(g,clips,myClipSelection(meta).clipIds)}</div>`
+  el.innerHTML=`<p class="hint">${summary.uniqueTotal} lance(s) único(s) em ${clips.length} corte(s) · ${summary.confirmed} confirmado(s), ${summary.proposed} por rever${summary.rejected?", "+summary.rejected+" rejeitado(s)":""}${summary.duplicateTotal?" · "+summary.duplicateTotal+" representação(ões) do mesmo lance fora do xG/duração/sequência":""} · sequência ${fmtClock(summary.durationSeconds)} · a mostrar ${shownClips.length} cartão(ões)${meta.videoId?"":" · YouTube por ligar no Mac"}.</p>`+
+    (clips.length?`<div class="clipConsultGrid">${consultationCardRows(g,shownClips,myClipSelection(meta).clipIds)}</div>`+
+      (shownClips.length<clips.length?`<p class="row"><button type="button" id="clipConsultMore" style="flex:1;padding:12px">Mostrar mais cartões (${clips.length-shownClips.length} restante(s))</button></p>`:"")
       :'<p class="hint">Nenhum corte com estes filtros. Limpa um filtro ou junta cortes à Minha selecção.</p>');
+  const more=$("clipConsultMore");
+  if(more)more.onclick=()=>{
+    clipConsultRenderState.limit+=CLIP_CONSULT_PAGE;
+    renderConsultationList(g);};
   el.querySelectorAll("[data-consult-toggle]").forEach(btn=>btn.onclick=()=>{
     const result=toggleMySelectionForGame(g,btn.dataset.consultToggle);
     if(!result){mostrarMensagem("Escolhe primeiro o papel deste aparelho em Definições.");return;}
@@ -2291,8 +2311,7 @@ function renderConsultationList(g){
   });
   el.querySelectorAll("[data-consult-play]").forEach(btn=>btn.onclick=()=>{
     const visible=consultationClipsForGame(g);
-    const index=visible.findIndex(c=>c.id===btn.dataset.consultPlay);
-    playConsultationSequence(g,visible,"Lista filtrada",Math.max(0,index));
+    playConsultationSequence(g,visible,"Lista filtrada",0,btn.dataset.consultPlay);
   });
 }
 function writeClipSelections(g,selections,deletedSelections){
@@ -2377,6 +2396,8 @@ function showConsultationClip(g,index,autoplay){
   if(!clip||!player)return false;
   clipConsultSequence.playing=!!autoplay;
   clipConsultSequence.lastAdvanceId=null;
+  clipConsultSequence.seekIssuedAt=Date.now();
+  clipConsultSequence.seekArmed=false;
   if(player.hidden||!player.src){
     player.src=HandballClipConsultation.youtubeEmbedUrl(
       meta.videoId,clip.startSeconds,{autoplay:!!autoplay,
@@ -2399,16 +2420,24 @@ function showConsultationClip(g,index,autoplay){
   player.scrollIntoView({behavior:"smooth",block:"center"});
   return true;
 }
-function playConsultationSequence(g,clips,label,startIndex){
+function playConsultationSequence(g,clips,label,startIndex,startClipId){
   const meta=postgameMeta(g);
-  const queue=(clips||[]).filter(c=>c&&c.status!=="rejeitado"&&
-    Number.isFinite(Number(c.startSeconds))&&Number.isFinite(Number(c.endSeconds)));
+  if(startClipId){
+    const wanted=(clips||[]).find(c=>String(c.id)===String(startClipId));
+    if(wanted&&wanted.status==="rejeitado"){
+      mostrarMensagem("Corte rejeitado não entra na sequência.");return false;}
+  }
+  const built=HandballClipConsultation.consultationPlaybackQueue(
+    clips||[],startClipId||null);
+  const queue=built.queue;
   if(!meta.videoId){
     mostrarMensagem("Liga primeiro o YouTube não listado no Mac e sincroniza para o iPad.");return false;}
   if(!queue.length){
     mostrarMensagem("Sem cortes activos nesta lista para reproduzir.");return false;}
-  clipConsultSequence={gameId:g.id,queue,index:Math.max(0,startIndex||0),
-    label:label||"Sequência",playing:true,lastAdvanceId:null};
+  clipConsultSequence={gameId:g.id,queue,
+    index:startClipId?built.index:Math.max(0,Math.min(queue.length-1,startIndex||0)),
+    label:label||"Sequência",playing:true,lastAdvanceId:null,
+    seekIssuedAt:Date.now(),seekArmed:false};
   return showConsultationClip(g,clipConsultSequence.index,true);
 }
 function stepConsultationSequence(g,delta){
@@ -2433,8 +2462,9 @@ function bindConsultationMessage(g){
     if(!info||!Number.isFinite(Number(info.currentTime)))return;
     const current=clipConsultSequence.queue[clipConsultSequence.index];
     if(!current||clipConsultSequence.lastAdvanceId===current.id)return;
-    const advance=HandballClipConsultation.consultationSequenceAdvance(
-      clipConsultSequence.queue,clipConsultSequence.index,Number(info.currentTime));
+    const advance=HandballClipConsultation.consultationSequenceMessageDecision(
+      clipConsultSequence,Number(info.currentTime),Date.now());
+    clipConsultSequence.seekArmed=advance.seekArmed;
     if(advance.action==="next"){
       clipConsultSequence.lastAdvanceId=current.id;
       const game=ctx.store.games.find(x=>x.id===clipConsultSequence.gameId)||g;
@@ -2474,7 +2504,10 @@ function bindConsultationSection(g,rerender){
     .forEach(id=>{const el=$(id);if(el)el.onchange=()=>{
       readConsultationFilters(g);renderConsultationList(g);};});
   const search=$("clipConsultSearch");
-  if(search)search.oninput=()=>{readConsultationFilters(g);renderConsultationList(g);};
+  if(search)search.oninput=()=>{
+    window.clearTimeout(clipConsultSearchTimer);
+    clipConsultSearchTimer=window.setTimeout(()=>{
+      readConsultationFilters(g);renderConsultationList(g);},140);};
   const clear=$("clipConsultClearFilters");
   if(clear)clear.onclick=()=>{
     clipConsultFilters={gameId:g.id,status:"ativos",category:"",team:"",
@@ -2665,7 +2698,14 @@ function openClipEditor(g,clipId){
     });
   });
   const current=clip.athlete;
-  const match=options.find(o=>o.value&&(current&&
+  const currentTeam=clip.athleteTeam||
+    HandballClipConsultation.consultationClipPeople(clip)
+      .find(person=>person.role==="atleta")?.team||"";
+  const match=options.find(o=>o.value&&currentTeam&&
+      o.value.split("|")[0]===currentTeam&&(current&&
+    ((current.cipa&&o.cipa===current.cipa)||
+     (String(o.numero??"")===String(current.numero??"")&&o.nome===current.nome))))||
+    options.find(o=>o.value&&(current&&
     ((current.cipa&&o.cipa===current.cipa)||
      (String(o.numero??"")===String(current.numero??"")&&o.nome===current.nome))));
   if(current&&!match)options.push({value:"__actual__",
@@ -2694,17 +2734,24 @@ function saveClipEditor(g,rerender){
   if(start===null||end===null){
     mostrarMensagem("Indica início e fim do corte em mm:ss.");return;}
   const athleteValue=$("clipEditAthlete").value;
-  let athlete=null;
-  if(athleteValue==="__actual__")athlete=clip.athlete;
-  else if(athleteValue){
+  let athlete=null,athleteTeam="";
+  if(athleteValue==="__actual__"){
+    athlete=clip.athlete;
+    athleteTeam=clip.athleteTeam||
+      HandballClipConsultation.consultationClipPeople(clip)
+        .find(person=>person.role==="atleta")?.team||"";
+  }else if(athleteValue){
     const [team,index]=athleteValue.split("|");
     const row=(g.rosters&&g.rosters[team]||[])[Number(index)];
-    if(Array.isArray(row))athlete={numero:row[0],nome:row[1],cipa:row[2]||null};
+    if(Array.isArray(row)){
+      athlete={numero:row[0],nome:row[1],cipa:row[2]||null};
+      athleteTeam=team;
+    }
   }
   const categories=[...document.querySelectorAll("[data-clip-edit-category]:checked")]
     .map(box=>box.dataset.clipEditCategory);
   const result=correctAutomaticClip(g,clipId,{
-    startSeconds:start,endSeconds:end,athlete,
+    startSeconds:start,endSeconds:end,athlete,athleteTeam,
     type:$("clipEditType").value,categories});
   if(!result){mostrarMensagem("A correcção dos cortes só se faz no Mac em Pós-jogo.");return;}
   if(!result.ok){mostrarMensagem(result.error);return;}

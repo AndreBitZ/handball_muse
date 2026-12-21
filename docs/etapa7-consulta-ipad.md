@@ -47,3 +47,23 @@ atleta/sete mostradas não levam CIPA.
 - YouTube não listado não é segredo: quem recebe o link pode
   reencaminhá-lo. Precisão do timestamp continua a depender dos
   offsets/calibração e do registo ao vivo.
+
+## Prioridade 4 da auditoria (v8.62.0)
+
+- Posse, sequência 7m e evento terminal do mesmo lance são um só lance
+  na consulta: KPI de lances únicos, xG total/`n`, duração (união das
+  janelas), contagens das opções, Minha selecção/listas e sequência
+  contam-no uma vez. Eventos distintos da mesma posse continuam
+  separados.
+- Atleta/contraparte guardam equipa explícita (`athleteTeam`/
+  `counterpartTeam`). Em roubo/bloco, quem fez pertence à equipa
+  defensora e quem sofreu à atacante, também em cortes antigos sem os
+  campos novos. A GR é resolvida pelo plantel (número+nome) e texto
+  antigo `12 Nome` canoniza para a mesma opção.
+- A fila resolve o início por ID do corte tocado, rejeitados nunca
+  entram nem deslocam o índice, e mensagens atrasadas do player depois
+  de Anterior/seek são ignoradas até o relógio do player estar dentro
+  da janela nova a velocidade compatível com o tempo real.
+- Cartões renderizados têm tecto inicial de 60 com **Mostrar mais
+  cartões**; pesquisa tem debounce. Filtros/KPI/sequência continuam
+  sobre a lista completa.
