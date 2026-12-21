@@ -524,12 +524,20 @@ const setFragmented = (dev, on) => {
     ipad.ctx.store.pendingDriveSync = true;
     const mg1 = mac.ctx.store.games.find(g => g.id === "g1");
     mac.ctx.store.posjogo = { version: 1, deletedGames: {}, games: { g1: {
-      videoUrl: "https://www.youtube.com/watch?v=teste", videoOffsets: { 1: 12, 2: 2100 },
+      videoUrl: "https://www.youtube.com/watch?v=abc123&list=PL123456789",
+      privacyConfirmedAt: "2026-12-21T12:04:00.000Z",
+      videoOffsets: { 1: 12, 2: 2100 },
+      calibrationPoints: [{ id: "cal1", eventId: "g1-offline", part: 1,
+        eventSecond: 300, videoSecond: 312, label: "lance conhecido",
+        createdAt: "2026-12-21T12:04:00.000Z", updatedAt: "2026-12-21T12:04:00.000Z" }],
+      margins: { remate: { before: 9, after: 4 } },
+      localMp4: { name: "jogo.mp4", size: 123456, durationSeconds: 5400,
+        selectedAt: "2026-12-21T12:04:30.000Z", deviceRole: "postgame" },
       clips: { c1: { id: "c1", gameId: "g1", eventId: "g1-offline",
         startSeconds: 307, endSeconds: 322, label: "", status: "proposto",
         updatedAt: "2026-12-21T12:05:00.000Z", updatedByRole: "postgame" } },
       deletedClips: {}, updatedAt: "2026-12-21T12:05:00.000Z" } } };
-    mg1.videoUrl = "https://www.youtube.com/watch?v=teste";
+    mg1.videoUrl = "https://www.youtube.com/watch?v=abc123&list=PL123456789";
     mg1.videoOffsets = { 1: 12, 2: 2100 }; mg1.videoOffsetSeconds = 12;
     mac.ctx.store.pendingDriveSync = true;
     await ipad.ctx.syncDriveDatabase(true);
@@ -553,8 +561,12 @@ const setFragmented = (dev, on) => {
       drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
       mac.d.body.textContent.includes("0 fragmento(s) gravado(s)"));
     await ipad.ctx.syncDriveDatabase(true);
-    check("etapa2 iPad adopta video/corte sem duplicar evento",
+    check("etapa3 iPad adopta YouTube calibracao margens referencia MP4 sem duplicar evento",
       ipad.ctx.store.games.find(g => g.id === "g1").videoUrl.includes("youtube") &&
+      ipad.ctx.store.posjogo.games.g1.calibrationPoints.length === 1 &&
+      ipad.ctx.store.posjogo.games.g1.margins.remate.before === 9 &&
+      ipad.ctx.store.posjogo.games.g1.localMp4.name === "jogo.mp4" &&
+      ipad.ctx.store.games.find(g => g.id === "g1").videoLocal.name === "jogo.mp4" &&
       !!ipad.ctx.store.posjogo.games.g1.clips.c1 &&
       ipad.ctx.store.games.find(g => g.id === "g1").events.filter(e => e.id === "g1-offline").length === 1);
     mark = drive2.calls.length;

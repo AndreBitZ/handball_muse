@@ -2,10 +2,10 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.50.0";
-import { escHtml, resultLabel, ZONES } from "./01-utils-xg.mjs?v=v8.50.0";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.50.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.50.0";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.51.0";
+import { escHtml, resultLabel, ZONES } from "./01-utils-xg.mjs?v=v8.51.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.51.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.51.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -108,14 +108,14 @@ function frameHtml(g, f, total) {
 function playlistsHtml(g, lists) {
   if (!lists.length) return "";
   return `<h3>Playlists de clips por tema</h3>
-    <p class="hint">${hasLocalVideo(g) ? "MP4 local seleccionado: cada clip salta no leitor da aba Eventos, 5 segundos antes do evento. O ficheiro nunca vai para a Drive."
-      : g.videoUrl ? "Cada clip abre o vídeo ligado (YouTube) 5 segundos antes do evento. Toca nos clips pela ordem para ver a playlist."
+    <p class="hint">${hasLocalVideo(g) ? "MP4 local seleccionado: cada clip salta no leitor da aba Eventos, na janela da margem do tipo de evento. O ficheiro nunca vai para a Drive."
+      : g.videoUrl ? "Cada clip abre o vídeo ligado (YouTube) na janela da margem do tipo de evento. Toca nos clips pela ordem para ver a playlist."
       : "Guarda o link YouTube ou selecciona o MP4 local na aba Eventos para abrir os clips; as listas já estão contadas."}</p>
     ${lists.map((p,pi) => `<details style="margin:6px 0"><summary style="font-weight:800;padding:10px 0">${escHtml(p.label)} · ${p.events.length} clip(s)</summary>
       ${hasLocalVideo(g)&&p.events.length?`<p class="row"><button class="primary" data-fase4-playlist="${pi}" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>`:""}
-      ${p.events.map(e => { const url = videoUrlAt(g, e, 5);
+      ${p.events.map(e => { const url = videoUrlAt(g, e);
         return `<div class="gameRow"><span>${e.parte}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · ${e.numero} ${escHtml(e.jogadora)} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo ? " · " + escHtml(e.tipo + (e.zona ? " " + e.zona : "")) : ""}</span>
-        <span>${hasLocalVideo(g) ? `<button data-fase4-local-clip="${videoSecond(g, e, 5)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`
+        <span>${hasLocalVideo(g) ? `<button data-fase4-local-clip="${videoSecond(g, e)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`
         : url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="font-weight:900">▶ clip</a>` : ""}</span></div>`; }).join("")}
     </details>`).join("")}`;
 }

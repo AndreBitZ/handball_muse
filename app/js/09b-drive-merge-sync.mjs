@@ -1,11 +1,11 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.50.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.50.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.50.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.50.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.50.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.50.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.51.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.51.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.51.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.51.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.51.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.51.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -286,7 +286,8 @@ function enforcePostgameScope(remote){
   ctx.store.games.forEach(g=>{
     const meta=ctx.store.posjogo.games[g.id];
     if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
-      g.videoOffsetSeconds=meta.videoOffsets[1]||0; }
+      g.videoOffsetSeconds=meta.videoOffsets[1]||0;
+      if(meta.localMp4)g.videoLocal={...meta.localMp4}; else delete g.videoLocal; }
   });
   ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||ctx.game;
 }
@@ -481,7 +482,8 @@ function mergeDriveDatabase(remote){
   games.forEach(g=>{
     const meta=ctx.store.posjogo.games[g.id];
     if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
-      g.videoOffsetSeconds=meta.videoOffsets[1]||0; }
+      g.videoOffsetSeconds=meta.videoOffsets[1]||0;
+      if(meta.localMp4)g.videoLocal={...meta.localMp4}; else delete g.videoLocal; }
   });
   ctx.store.games = games;
   ctx.store.deletedGames = deleted;

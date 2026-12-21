@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.50.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.50.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.50.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.50.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.50.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.51.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.51.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.51.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.51.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.51.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -132,16 +132,24 @@ function saveDriveConfig(){
   }
 }
 
-// Etapa 2 + correccao fase 5: video NUNCA fica na Drive. Duas fontes:
-// 1) link YouTube (ou outro online) com desfasamento, guardado no jogo;
-// 2) ficheiro MP4 local seleccionado no aparelho/PC, sem upload nem
-//    sincronizacao do ficheiro: guarda-se so metadados (nome/tamanho) como
-//    referencia; o ficheiro nao viaja para outro aparelho pela Drive e tem
-//    de ser seleccionado outra vez nesse aparelho. Object URL vive so em
-//    memoria nesta sessao.
+// Etapa 3 pos-jogo: video NUNCA fica na Drive. YouTube nao listado e a
+// entrega/consulta por timestamp; MP4 local no Mac e a fonte futura de
+// analise/exportacao. Sincronizam-se so metadados pos-jogo (link, offsets,
+// calibracao, margens e referencia MP4). Object URL vive so em memoria.
 const localVideoFiles = new Map(); // gameId -> {url, name}
 function hasLocalVideo(g){ return !!(g && localVideoFiles.has(g.id)); }
-function localVideoMeta(g){ return (g && g.videoLocal) || null; }
+function postgameMeta(g){
+  ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
+  const meta=ctx.store.posjogo.games[g&&g.id];
+  if(meta)return meta;
+  const seeded=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,[g]);
+  return seeded.games[g&&g.id]||HandballPostgameSync.normalizePostgameMetadata(null).games[g&&g.id]||
+    {videoUrl:(g&&g.videoUrl)||"",videoOffsets:HandballPriority.videoOffsets(g||{}),
+     calibrationPoints:[],margins:HandballPostgameSync.normalizeVideoMargins(null),
+     localMp4:HandballPostgameSync.normalizeLocalMp4Reference(g&&g.videoLocal),clips:{},deletedClips:{}};
+}
+function localVideoMeta(g){ return postgameMeta(g).localMp4 || (g && g.videoLocal) || null; }
+function eventWindow(g,e){ return HandballPostgameSync.eventVideoWindow(postgameMeta(g),e); }
 function seekLocalVideo(g, seconds){
   const entry=g && localVideoFiles.get(g.id); if(!entry) return false;
   const player=document.getElementById("localVideoPlayer");
@@ -170,13 +178,14 @@ function playLocalPlaylist(g,events,opts){
   const queue=(events||[]).filter(e=>e&&Number.isFinite(Number(e.t)));
   if(!hasLocalVideo(g)||!queue.length)return false;
   localPlaylist={gameId:g.id,queue,index:0,label:opts.label||"clips",
-    preRoll:opts.preRoll==null?5:opts.preRoll,clipSeconds:opts.clipSeconds||12,endAt:null};
+    preRoll:opts.preRoll==null?null:opts.preRoll,clipSeconds:opts.clipSeconds||null,endAt:null};
   const player=document.getElementById("localVideoPlayer"); if(!player)return false;
   const startClip=()=>{
     if(!localPlaylist)return;
     const e=localPlaylist.queue[localPlaylist.index];
-    const sec=videoSecond(g,e,localPlaylist.preRoll);
-    localPlaylist.endAt=sec+localPlaylist.clipSeconds;
+    const win=eventWindow(g,e);
+    const sec=localPlaylist.preRoll==null?(win?win.startSeconds:videoSecond(g,e,5)):videoSecond(g,e,localPlaylist.preRoll);
+    localPlaylist.endAt=localPlaylist.clipSeconds?sec+localPlaylist.clipSeconds:(win?win.endSeconds:sec+12);
     seekLocalVideo(g,sec);updatePlaylistStatus();
   };
   player.ontimeupdate=()=>{
@@ -200,8 +209,10 @@ function stepLocalPlaylist(g,delta){
   if(!localPlaylist||localPlaylist.gameId!==g.id)return false;
   const next=Math.max(0,Math.min(localPlaylist.queue.length-1,localPlaylist.index+delta));
   localPlaylist.index=next;
-  const e=localPlaylist.queue[next],sec=videoSecond(g,e,localPlaylist.preRoll);
-  localPlaylist.endAt=sec+localPlaylist.clipSeconds;seekLocalVideo(g,sec);updatePlaylistStatus();return true;
+  const e=localPlaylist.queue[next],win=eventWindow(g,e);
+  const sec=localPlaylist.preRoll==null?(win?win.startSeconds:videoSecond(g,e,5)):videoSecond(g,e,localPlaylist.preRoll);
+  localPlaylist.endAt=localPlaylist.clipSeconds?sec+localPlaylist.clipSeconds:(win?win.endSeconds:sec+12);
+  seekLocalVideo(g,sec);updatePlaylistStatus();return true;
 }
 function validVideoUrl(url){ return sanitizeVideoUrl(url); }
 function parseVideoOffset(v){
@@ -211,11 +222,18 @@ function parseVideoOffset(v){
   return m ? (+(m[1]||0))*3600+(+m[2])*60+(+m[3]) : null;
 }
 function videoSecond(g,e,preRoll){
+  if(preRoll==null){const win=eventWindow(g,e);return win?win.startSeconds:null;}
   return HandballPriority.videoSecond(g,e,preRoll||0);
 }
 function videoUrlAt(g,e,preRoll){
-  const raw=validVideoUrl(g&&g.videoUrl); if(!raw) return "";
-  const sec=videoSecond(g,e,preRoll), u=new URL(raw);
+  const meta=postgameMeta(g);
+  const raw=validVideoUrl(meta.videoUrl||(g&&g.videoUrl)); if(!raw) return "";
+  const win=eventWindow(g,e);
+  const sec=preRoll==null?(win?win.startSeconds:videoSecond(g,e,5)):videoSecond(g,e,preRoll);
+  if(sec==null)return "";
+  const youtube=HandballPostgameSync.youtubeTimestampUrl(raw,sec);
+  if(youtube)return youtube;
+  const u=new URL(raw);
   const host=u.hostname.replace(/^www\./,"");
   if(host==="youtube.com"||host==="m.youtube.com"||host==="youtu.be"||host.endsWith(".youtube.com")){
     u.searchParams.set("t",String(sec)); u.hash=""; return u.href;
@@ -226,8 +244,10 @@ function videoUrlAt(g,e,preRoll){
   u.hash="t="+sec; return u.href;
 }
 function videoLinkHtml(g,e,label){
-  const url=videoUrlAt(g,e,5);
-  return url?` <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="font-weight:900">▶ ${escHtml(label||"vídeo")}</a>`:"";
+  const url=videoUrlAt(g,e);
+  const win=eventWindow(g,e);
+  const text=label||(win?"vídeo "+fmtClock(win.startSeconds)+"–"+fmtClock(win.endSeconds):"vídeo");
+  return url?` <a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="font-weight:900">▶ ${escHtml(text)}</a>`:"";
 }
 function clipEvents(g,f){
   f=f||{};
@@ -236,30 +256,88 @@ function clipEvents(g,f){
     (!f.equipa||e.equipa===f.equipa)&&(!f.jogadora||(e.jogadora||"")===f.jogadora)&&
     (!f.resultado||e.resultado===f.resultado)&&(!f.tipo||(e.tipo||"")===f.tipo));
 }
+function videoEventLabel(g,e){
+  const at=HandballPostgameSync.eventPartAndSecond(e);
+  return (at?at.part:1)+".ª parte · "+fmtClock(e.t)+" · "+
+    (e.equipa==="MinhaEquipa"?g.teamName:g.oppName)+" · "+
+    ((e.numero??"")+" "+(e.jogadora||"")).trim()+" · "+resultLabel(e.resultado)+
+    (e.tipo?" · "+e.tipo+(e.zona?" "+e.zona:""):"");
+}
 function videoSectionHtml(g){
+  const meta=postgameMeta(g);
+  const role=deviceRole();
+  const canEdit=role==="postgame";
+  const summary=HandballPostgameSync.calibrationSummary(meta.calibrationPoints);
   const players=[...new Set((g.events||[]).map(e=>e.jogadora).filter(Boolean))].sort();
   const results=[...new Set((g.events||[]).map(e=>e.resultado).filter(Boolean))].sort();
   const types=[...new Set((g.events||[]).map(e=>e.tipo).filter(Boolean))].sort();
   const opt=(v,label)=>`<option value="${escHtml(v)}">${escHtml(label||v)}</option>`;
-  return `<h3>Vídeo do jogo</h3>
-  ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: sem partilha nova a partir da app. Privacidade do YouTube não verificada pela app; confirma que o vídeo não está público antes de guardar o link. MP4 local não sai deste aparelho.</p>':""}
-  <p class="hint"><b>O vídeo nunca fica na Drive.</b> Ou cola o link do YouTube (online), ou selecciona o MP4 directo neste aparelho/PC. Do MP4 guarda-se só o nome/tamanho como referência: sem upload, sem sincronização do ficheiro — noutro aparelho tens de seleccionar o ficheiro outra vez. Desfasamentos por parte: segundo do vídeo no inicio da 1.ª parte e segundo do vídeo no inicio da 2.ª parte, para o intervalo nao deslocar os clips. Cada clip salta para 5 segundos antes do evento.</p>
-  <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="Link do vídeo do jogo" value="${escHtml(g.videoUrl||"")}" style="flex:2;font-size:16px;padding:10px"></p>
-  <div class="row"><label style="flex:1">Inicio 1.ª parte no video<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${HandballPriority.videoOffsets(g)[1]?fmtClock(HandballPriority.videoOffsets(g)[1]):""}" style="width:100%;font-size:16px;padding:10px"></label>
-  <label style="flex:1">Inicio 2.ª parte no video<input id="videoOffset2Input" placeholder="mm:ss ou segundos" value="${HandballPriority.videoOffsets(g)[2]?fmtClock(HandballPriority.videoOffsets(g)[2]):""}" style="width:100%;font-size:16px;padding:10px"></label></div>
-  <p class="row"><button id="videoSaveBtn" class="primary" style="flex:1;padding:12px">Guardar link do vídeo</button>
-  ${g.videoUrl?`<a href="${escHtml(validVideoUrl(g.videoUrl))}" target="_blank" rel="noopener noreferrer" style="flex:1;text-align:center;font-weight:900;padding:12px">▶ Abrir vídeo</a><button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>`:""}</p>
-  <p class="row"><label style="flex:1;padding:12px;font-weight:800;text-align:center;border:1px solid var(--border);border-radius:10px">Seleccionar MP4 local (sem upload)<input id="videoLocalFile" type="file" accept="video/mp4,.mp4" hidden></label>
-  ${g.videoLocal?`<button id="videoLocalRemoveBtn" style="flex:1;padding:12px">Remover referência MP4</button>`:""}</p>
-  <p class="hint" id="videoLocalStatus">${hasLocalVideo(g)?"MP4 local seleccionado neste aparelho: "+escHtml(localVideoFiles.get(g.id).name)+" — clips saltam no leitor abaixo."
-    :(g.videoLocal?"Referência MP4 guardada: "+escHtml(g.videoLocal.name||"")+" — selecciona o ficheiro neste aparelho para ver clips. O ficheiro não viaja pela Drive."
-    :"Sem MP4 local seleccionado.")}</p>
+  const knownEvents=clipEvents(g,{});
+  const calibrationRows=summary.points.map(point=>{
+    const partSummary=summary.byPart[point.part];
+    const error=partSummary.offset==null?null:point.impliedOffset-partSummary.offset;
+    return `<div class="videoCalibrationRow"><span><b>${point.part}.ª parte</b> · ${escHtml(point.label||"evento conhecido")}<small>evento ${fmtClock(point.eventSecond)} na parte · vídeo ${fmtClock(point.videoSecond)} · offset implícito ${fmtClock(Math.max(0,point.impliedOffset))}${error==null?"":" · desvio "+(error>0?"+":"")+error+"s"}</small></span>${canEdit?`<button type="button" data-calibration-remove="${escHtml(point.id)}">Remover</button>`:""}</div>`;
+  }).join("");
+  const marginRows=HandballPostgameSync.VIDEO_MARGIN_CATEGORIES.map(cat=>{
+    const margin=meta.margins[cat.key];
+    return `<label class="videoMarginRow"><span>${escHtml(cat.label)}</span><span>antes <input data-video-margin="${cat.key}:before" type="number" min="0" max="60" step="1" value="${margin.before}" ${canEdit?"":"disabled"}>s</span><span>depois <input data-video-margin="${cat.key}:after" type="number" min="0" max="60" step="1" value="${margin.after}" ${canEdit?"":"disabled"}>s</span></label>`;
+  }).join("");
+  const mp4=meta.localMp4;
+  const mp4Size=mp4&&mp4.size?` · ${(mp4.size/1048576).toFixed(1).replace(".",",")} MB`:"";
+  const mp4Duration=mp4&&mp4.durationSeconds?` · ${fmtClock(mp4.durationSeconds)}`:"";
+  return `<section class="videoPostgame" aria-label="Vídeo pós-jogo">
+  <div class="videoHero"><div><span class="screenEyebrow">Etapa 3 · pós-jogo</span><h3>Vídeo do jogo</h3>
+  <p>YouTube não listado para entregar e consultar; MP4 local no Mac para análise e exportação futuras. <b>O vídeo nunca fica na Drive.</b></p></div>
+  <span class="videoRoleBadge">${canEdit?"Mac · configurar":"iPad · consultar"}</span></div>
+  <div class="videoKpis">
+    <span><b>${meta.videoUrl?"Ligado":"Por ligar"}</b><small>YouTube${meta.playlistId?" + playlist":""}</small></span>
+    <span><b>${fmtClock(meta.videoOffsets[1])} / ${fmtClock(meta.videoOffsets[2])}</b><small>início 1.ª / 2.ª parte</small></span>
+    <span><b>${summary.totalPoints}</b><small>ponto(s) de calibração</small></span>
+    <span><b>${hasLocalVideo(g)?"Seleccionado":mp4?"Referência":"Sem MP4"}</b><small>MP4 local no Mac</small></span>
+  </div>
+  ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: confirma privacidade reforçada antes de guardar o link. Não listado não é segredo: quem recebe o link pode reencaminhá-lo. MP4 local não sai do Mac.</p>':""}
+  ${canEdit?"":'<p class="hint"><b>Consulta neste aparelho:</b> abre os timestamps YouTube abaixo. Link, offsets, calibração, margens e MP4 configuram-se no Mac em Pós-jogo e chegam por sincronização de metadados.</p>'}
+  <div class="videoCard"><h4>1 · YouTube não listado</h4>
+  <p class="hint">Cola o vídeo ou vídeo dentro da playlist não listada. A app guarda ID do vídeo/playlist e timestamps; não consegue verificar a privacidade no YouTube.</p>
+  <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
+  ${canEdit?`<label class="videoConfirm"><input id="videoPrivacyConfirm" type="checkbox" ${meta.privacyConfirmedAt?"checked":""}> Confirmo que este vídeo/playlist está <b>não listado</b> (não público nem privado).</label>`:
+    `<p class="hint">${meta.privacyConfirmedAt?"Privacidade não listada confirmada no Mac.":"Privacidade ainda por confirmar no Mac."}</p>`}
+  <div class="row"><label style="flex:1">Início 1.ª parte no vídeo<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsets[1]?fmtClock(meta.videoOffsets[1]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label>
+  <label style="flex:1">Início 2.ª parte no vídeo<input id="videoOffset2Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsets[2]?fmtClock(meta.videoOffsets[2]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label></div>
+  <p class="row">${canEdit?'<button id="videoSaveBtn" class="primary" style="flex:1;padding:14px">Guardar vídeo, offsets e margens</button>':""}
+  ${meta.videoUrl?`<a href="${escHtml(meta.videoUrl)}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
+
+  <div class="videoCard"><h4>2 · Calibração por lances conhecidos</h4>
+  <p class="hint">Escolhe 2–3 eventos que reconheces no vídeo em cada parte e indica o segundo do vídeo onde acontecem. A app calcula a mediana do offset e o desvio de cada ponto; aplicar não inventa a parte sem pontos.</p>
+  <div class="videoCalibrationSummary">
+    <span><b>1.ª parte</b> ${summary.byPart[1].points} ponto(s)${summary.byPart[1].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[1].offset))+" · erro máx. "+summary.byPart[1].maxErrorSeconds+"s"}</span>
+    <span><b>2.ª parte</b> ${summary.byPart[2].points} ponto(s)${summary.byPart[2].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[2].offset))+" · erro máx. "+summary.byPart[2].maxErrorSeconds+"s"}</span>
+  </div>
+  ${calibrationRows||'<p class="hint">Sem pontos de calibração. Os offsets manuais acima continuam válidos.</p>'}
+  ${canEdit?`<div class="row"><select id="calibrationEvent" style="flex:2;min-width:0">${knownEvents.map((e,i)=>`<option value="${i}">${escHtml(videoEventLabel(g,e))}</option>`).join("")}</select>
+  <input id="calibrationVideoSecond" placeholder="Vídeo mm:ss" style="flex:1;min-width:110px;font-size:16px;padding:12px"></div>
+  <p class="row"><button id="calibrationAddBtn" style="flex:1;padding:12px">Adicionar ponto conhecido</button>
+  <button id="calibrationApplyBtn" class="primary" style="flex:1;padding:12px" ${summary.totalPoints?"":"disabled"}>Aplicar calibração aos offsets</button></p>`:""}
+  </div>
+
+  <div class="videoCard"><h4>3 · Margens por tipo de evento</h4>
+  <p class="hint">Cada timestamp abre antes do evento e a janela termina depois, conforme o tipo. Estas margens alimentam já a consulta básica e ficam prontas para os cortes automáticos da etapa seguinte.</p>
+  <div class="videoMargins">${marginRows}</div></div>
+
+  <div class="videoCard"><h4>4 · MP4 local no Mac</h4>
+  <p class="hint">Selecciona o MP4 apenas no Mac. Sincroniza-se só a referência (nome, tamanho e duração) para o iPad saber que existe; o ficheiro, o caminho e o object URL nunca vão para a Drive.</p>
+  ${canEdit?`<p class="row"><label class="videoFilePick">Seleccionar MP4 local (sem upload)<input id="videoLocalFile" type="file" accept="video/mp4,.mp4" hidden></label>
+  ${mp4?'<button id="videoLocalRemoveBtn" style="flex:1;padding:12px">Remover referência MP4</button>':""}</p>`:""}
+  <p class="hint" id="videoLocalStatus">${hasLocalVideo(g)?"MP4 seleccionado neste Mac: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para consulta local e etapas futuras."
+    :(mp4?"Referência sincronizada: "+escHtml(mp4.name)+mp4Size+mp4Duration+" — o ficheiro está no Mac, não neste aparelho."
+    :"Sem referência MP4 local.")}</p>
   <video id="localVideoPlayer" controls playsinline preload="metadata" style="width:100%;max-height:60vh;background:#000;border-radius:12px;${hasLocalVideo(g)?"":"display:none"}"></video>
-  <p class="hint" id="localPlaylistStatus">Playlist continua MP4 parada. YouTube abre cada clip por timestamp.</p>
-  <p class="row"><button id="localPlaylistPrev" style="flex:1;padding:12px">Clip anterior</button>
-  <button id="localPlaylistNext" style="flex:1;padding:12px">Clip seguinte</button>
-  <button id="localPlaylistStop" style="flex:1;padding:12px">Parar playlist</button></p>
-  <h3>Clips por evento</h3>
+  <p class="hint" id="localPlaylistStatus">Playlist MP4 parada. No iPad, cada evento abre o YouTube no timestamp calculado.</p>
+  ${hasLocalVideo(g)?'<p class="row"><button id="localPlaylistPrev" style="flex:1;padding:12px">Evento anterior</button><button id="localPlaylistNext" style="flex:1;padding:12px">Evento seguinte</button><button id="localPlaylistStop" style="flex:1;padding:12px">Parar</button></p>':""}
+  </div>
+
+  <div class="videoCard"><h4>Consulta por evento</h4>
+  <p class="hint">Janela calculada por parte, offset calibrado/manual e margem do tipo. Isto é consulta básica da etapa 3; listas automáticas e revisão são etapas seguintes.</p>
   <div class="row">
     <select id="clipEquipa" style="flex:1"><option value="">As duas equipas</option>${opt("MinhaEquipa",g.teamName)}${opt("Adversário",g.oppName)}</select>
     <select id="clipJogadora" style="flex:1"><option value="">Todas as jogadoras</option>${players.map(x=>opt(x)).join("")}</select>
@@ -268,8 +346,11 @@ function videoSectionHtml(g){
     <select id="clipResultado" style="flex:1"><option value="">Todos os resultados</option>${results.map(x=>opt(x)).join("")}</select>
     <select id="clipTipo" style="flex:1"><option value="">Todos os tipos</option>${types.map(x=>opt(x)).join("")}</select>
   </div>
-  <div id="clipList" style="margin-top:8px"></div>
-  <h3>Segundo registador</h3>
+  <div id="clipList" style="margin-top:8px"></div></div>
+  </section>`;
+}
+function sessionSectionHtml(g){
+  return `<h3>Segundo registador</h3>
   <p class="hint">Sem servidor próprio não há tempo real seguro: cada aparelho tem a sua autorização Drive e sincronizar a base inteira durante o jogo arrisca conflitos. O caminho seguro é por ficheiro de sessão: 1) exporta a sessão deste jogo e envia o ficheiro ao segundo registador antes do apito; 2) ele importa em Mais/plantéis → Importar JSON/sessão e regista no mesmo jogo; 3) no fim exporta a sessão dele; 4) importas aqui e os eventos fundem por identidade, sem duplicar. Código da sessão: <b>${escHtml(sessionCode(g))}</b></p>
   <p class="row"><button id="sessionExportBtn" style="flex:1;padding:12px;font-weight:800">Exportar sessão (2.º registador)</button></p>`;
 }
@@ -278,56 +359,50 @@ function renderClipList(g){
   const f={equipa:$("clipEquipa").value,jogadora:$("clipJogadora").value,
     resultado:$("clipResultado").value,tipo:$("clipTipo").value};
   const clips=clipEvents(g,f);
-  el.innerHTML=`<p class="hint">${clips.length} clip(s)${(g.videoUrl||hasLocalVideo(g))?"":" — guarda o link YouTube ou selecciona o MP4 local para abrir cada clip"}.</p>
-    ${hasLocalVideo(g)&&clips.length?'<p class="row"><button id="clipPlaylistPlay" class="primary" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>':""}`+
-    clips.map(e=>`<div class="gameRow"><span>${escHtml(e.parte||1)}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${escHtml(e.numero??"")} ${escHtml(e.jogadora||"")} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo?" · "+escHtml(e.tipo+(e.zona?" "+e.zona:"")):""}</span><span>${hasLocalVideo(g)?`<button data-local-clip="${videoSecond(g,e,5)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`:videoLinkHtml(g,e,"clip "+fmtClock(videoSecond(g,e,5)))}</span></div>`).join("");
+  const meta=postgameMeta(g);
+  el.innerHTML=`<p class="hint">${clips.length} evento(s)${(meta.videoUrl||hasLocalVideo(g))?"":" — liga o YouTube no Mac ou selecciona o MP4 local para abrir cada timestamp"}.</p>
+    ${hasLocalVideo(g)&&clips.length?'<p class="row"><button id="clipPlaylistPlay" class="primary" style="flex:1;padding:14px">▶ Ver eventos filtrados no MP4</button></p>':""}`+
+    clips.map(e=>{
+      const win=eventWindow(g,e);
+      const windowLabel=win?fmtClock(win.startSeconds)+"–"+fmtClock(win.endSeconds):"sem tempo";
+      return `<div class="gameRow videoEventRow"><span>${escHtml(videoEventLabel(g,e))}<small>janela vídeo ${windowLabel}${win?" · margem "+win.before+"s antes / "+win.after+"s depois":""}</small></span><span>${hasLocalVideo(g)&&win?`<button data-local-clip="${win.startSeconds}" style="padding:8px;font-weight:900">▶ MP4 ${fmtClock(win.startSeconds)}</button>`:videoLinkHtml(g,e,"YouTube "+windowLabel)}</span></div>`;
+    }).join("");
   const playBtn=$("clipPlaylistPlay");
-  if(playBtn)playBtn.onclick=()=>playLocalPlaylist(g,clips,{label:"clips filtrados"});
+  if(playBtn)playBtn.onclick=()=>playLocalPlaylist(g,clips,{label:"eventos filtrados"});
   el.querySelectorAll("[data-local-clip]").forEach(b=>b.onclick=()=>seekLocalVideo(g,Number(b.dataset.localClip)));
 }
-// Etapa 2: link/offsets vivem nos metadados pos-jogo (fragmento proprio),
-// espelhados no jogo so para leitura. Guardar video nao toca no jogo nem
-// nos eventos: no Mac isto e a unica escrita devolvida a Drive.
-function writePostgameVideo(g,url,off1,off2){
+// Etapa 3: toda a configuracao de video vive nos metadados pos-jogo
+// (fragmento proprio), espelhada no jogo so para leitura. Guardar video no
+// Mac nao toca em jogos/eventos; e a unica escrita devolvida a Drive.
+function writePostgameVideo(g,patch){
   const now=new Date().toISOString();
   ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
-  const prev=ctx.store.posjogo.games[g.id]||{clips:{},deletedClips:{}};
-  ctx.store.posjogo.games[g.id]={videoUrl:url,videoOffsets:{1:off1,2:off2},
-    clips:prev.clips||{},deletedClips:prev.deletedClips||{},updatedAt:now};
+  const prev=postgameMeta(g);
+  const next=HandballPostgameSync.normalizePostgameMetadata({version:1,deletedGames:{},
+    games:{[g.id]:{...prev,...patch,clips:prev.clips||{},deletedClips:prev.deletedClips||{},updatedAt:now}}}).games[g.id];
+  ctx.store.posjogo.games[g.id]=next;
   delete ctx.store.posjogo.deletedGames[g.id];
-  g.videoUrl=url; g.videoOffsetSeconds=off1; g.videoOffsets={1:off1,2:off2};
+  g.videoUrl=next.videoUrl; g.videoOffsetSeconds=next.videoOffsets[1]||0;
+  g.videoOffsets={...next.videoOffsets};
+  if(next.localMp4)g.videoLocal={...next.localMp4}; else delete g.videoLocal;
+  return next;
+}
+function readVideoMarginsFromForm(){
+  const margins={};
+  document.querySelectorAll("[data-video-margin]").forEach(input=>{
+    const [key,side]=input.dataset.videoMargin.split(":");
+    margins[key]=margins[key]||{};
+    margins[key][side]=input.value;
+  });
+  return HandballPostgameSync.normalizeVideoMargins(margins);
 }
 function bindVideoSection(g,rerender){
-  const saveBtn=$("videoSaveBtn"); if(!saveBtn)return;
-  saveBtn.onclick=()=>{
-    const url=validVideoUrl($("videoUrlInput").value);
-    const off1=parseVideoOffset($("videoOffset1Input").value);
-    const off2=parseVideoOffset($("videoOffset2Input").value);
-    if($("videoUrlInput").value.trim()&&!url){mostrarMensagem("Link de vídeo inválido. Cola um endereço http/https completo.");return;}
-    if($("videoUrlInput").value.trim()&&!url){mostrarMensagem("O vídeo não fica na Drive nem aceita link inválido. Usa link YouTube ou selecciona o MP4 local neste aparelho.");return;}
-    if(off1===null||off2===null){mostrarMensagem("Desfasamento inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
-    writePostgameVideo(g,url,off1,off2);
-    save(); rerender();
-  };
-  const rm=$("videoRemoveBtn");
-  if(rm)rm.onclick=async()=>{ if(await confirmarNaApp("Remover o link do vídeo deste jogo? O vídeo em si não é apagado.")){
-    writePostgameVideo(g,"",0,0); save(); rerender(); } };
-  const localFile=$("videoLocalFile");
-  if(localFile)localFile.onchange=()=>{
-    const f=localFile.files&&localFile.files[0]; if(!f)return;
-    if(!/\.mp4$/i.test(f.name)&&(f.type&&f.type!=="video/mp4")){
-      mostrarMensagem("Selecciona um ficheiro MP4."); return; }
-    const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
-    localVideoFiles.set(g.id,{url:URL.createObjectURL(f),name:f.name});
-    // So metadados/referencia; o ficheiro nunca e enviado nem sincronizado.
-    g.videoLocal={name:f.name,size:f.size,lastModified:f.lastModified||null,type:f.type||"video/mp4"};
-    save(); rerender();
-  };
-  const localRm=$("videoLocalRemoveBtn");
-  if(localRm)localRm.onclick=()=>{
-    const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
-    localVideoFiles.delete(g.id); delete g.videoLocal;
-    save(); rerender(); };
+  const exp=$("sessionExportBtn");
+  if(exp)exp.onclick=()=>download(sessionFileName(g),sessionContent(g),"application/json");
+  ["clipEquipa","clipJogadora","clipResultado","clipTipo"].forEach(id=>{
+    const el=$(id); if(el)el.onchange=()=>renderClipList(g);
+  });
+  renderClipList(g);
   const player=$("localVideoPlayer");
   if(player&&hasLocalVideo(g))player.src=localVideoFiles.get(g.id).url;
   const plPrev=$("localPlaylistPrev"),plNext=$("localPlaylistNext"),plStop=$("localPlaylistStop");
@@ -335,10 +410,103 @@ function bindVideoSection(g,rerender){
   if(plNext)plNext.onclick=()=>stepLocalPlaylist(g,1);
   if(plStop)plStop.onclick=()=>stopLocalPlaylist(true);
   updatePlaylistStatus();
-  ["clipEquipa","clipJogadora","clipResultado","clipTipo"].forEach(id=>$(id).onchange=()=>renderClipList(g));
-  renderClipList(g);
-  const exp=$("sessionExportBtn");
-  if(exp)exp.onclick=()=>download(sessionFileName(g),sessionContent(g),"application/json");
+  if(deviceRole()!=="postgame")return;
+
+  const urlInput=$("videoUrlInput"),privacyConfirm=$("videoPrivacyConfirm");
+  if(urlInput&&privacyConfirm)urlInput.oninput=()=>{
+    const parsed=HandballPostgameSync.parseYouTubeUrl(urlInput.value);
+    if(!parsed||parsed.videoId!==postgameMeta(g).videoId)privacyConfirm.checked=false;
+  };
+  const saveBtn=$("videoSaveBtn");
+  if(saveBtn)saveBtn.onclick=()=>{
+    const raw=$("videoUrlInput").value.trim();
+    const parsed=raw?HandballPostgameSync.parseYouTubeUrl(raw):null;
+    const off1=parseVideoOffset($("videoOffset1Input").value);
+    const off2=parseVideoOffset($("videoOffset2Input").value);
+    if(raw&&!parsed){mostrarMensagem("Link inválido para esta etapa. Cola um vídeo YouTube ou vídeo dentro de playlist YouTube; vídeo nunca fica na Drive.");return;}
+    if(parsed&&!$("videoPrivacyConfirm").checked){
+      mostrarMensagem("Confirma primeiro que o vídeo/playlist YouTube está não listado.");return;}
+    if(off1===null||off2===null){mostrarMensagem("Offset inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
+    const prev=postgameMeta(g);
+    writePostgameVideo(g,{
+      videoUrl:parsed?parsed.url:"",
+      privacyConfirmedAt:parsed?(prev.videoId===parsed.videoId&&prev.privacyConfirmedAt
+        ?prev.privacyConfirmedAt:new Date().toISOString()):null,
+      videoOffsets:{1:off1,2:off2},
+      margins:readVideoMarginsFromForm()
+    });
+    save(); rerender();
+  };
+  const rm=$("videoRemoveBtn");
+  if(rm)rm.onclick=async()=>{ if(await confirmarNaApp("Remover o link YouTube deste jogo? O vídeo em si não é apagado e a calibração/margens ficam guardadas.")){
+    writePostgameVideo(g,{videoUrl:"",privacyConfirmedAt:null}); save(); rerender(); } };
+
+  const calibrationAdd=$("calibrationAddBtn");
+  if(calibrationAdd)calibrationAdd.onclick=()=>{
+    const events=clipEvents(g,{});
+    const event=events[Number($("calibrationEvent").value)];
+    const videoSecond=parseVideoOffset($("calibrationVideoSecond").value);
+    const at=HandballPostgameSync.eventPartAndSecond(event);
+    if(!event||!at){mostrarMensagem("Escolhe um evento conhecido com tempo registado.");return;}
+    if(videoSecond===null){mostrarMensagem("Indica o segundo do vídeo onde esse lance acontece, em mm:ss ou segundos.");return;}
+    const now=new Date().toISOString();
+    const point={id:"cal-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7),
+      eventId:event.id||null,part:at.part,eventSecond:at.eventSecond,videoSecond,
+      label:videoEventLabel(g,event),createdAt:now,updatedAt:now};
+    const prev=postgameMeta(g);
+    writePostgameVideo(g,{calibrationPoints:[...prev.calibrationPoints,point]});
+    save(); rerender();
+  };
+  document.querySelectorAll("[data-calibration-remove]").forEach(btn=>{
+    btn.onclick=()=>{
+      const prev=postgameMeta(g);
+      writePostgameVideo(g,{calibrationPoints:prev.calibrationPoints.filter(p=>p.id!==btn.dataset.calibrationRemove)});
+      save(); rerender();
+    };
+  });
+  const calibrationApply=$("calibrationApplyBtn");
+  if(calibrationApply)calibrationApply.onclick=()=>{
+    const prev=postgameMeta(g);
+    const summary=HandballPostgameSync.calibrationSummary(prev.calibrationPoints);
+    if(!summary.totalPoints){mostrarMensagem("Adiciona primeiro um ponto conhecido.");return;}
+    const offsets={...prev.videoOffsets};
+    [1,2].forEach(part=>{
+      if(summary.byPart[part].offset!=null)offsets[part]=Math.max(0,summary.byPart[part].offset);
+    });
+    writePostgameVideo(g,{videoOffsets:offsets});
+    save(); rerender();
+  };
+
+  const localFile=$("videoLocalFile");
+  if(localFile)localFile.onchange=()=>{
+    const f=localFile.files&&localFile.files[0]; if(!f)return;
+    if(!/\.mp4$/i.test(f.name)&&(f.type&&f.type!=="video/mp4")){
+      mostrarMensagem("Selecciona um ficheiro MP4."); return; }
+    const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
+    const objectUrl=URL.createObjectURL(f);
+    localVideoFiles.set(g.id,{url:objectUrl,name:f.name});
+    const reference={name:f.name,size:f.size,lastModified:f.lastModified||null,
+      durationSeconds:null,selectedAt:new Date().toISOString(),deviceRole:"postgame"};
+    writePostgameVideo(g,{localMp4:reference});
+    save();
+    const probe=document.createElement("video");
+    probe.preload="metadata"; probe.src=objectUrl;
+    probe.onloadedmetadata=()=>{
+      const duration=Number.isFinite(probe.duration)?Math.round(probe.duration):null;
+      if(duration!=null){
+        writePostgameVideo(g,{localMp4:{...reference,durationSeconds:duration}});
+        save();
+      }
+      if(document.getElementById("videoLocalStatus"))rerender();
+    };
+    probe.onerror=()=>{ if(document.getElementById("videoLocalStatus"))rerender(); };
+  };
+  const localRm=$("videoLocalRemoveBtn");
+  if(localRm)localRm.onclick=()=>{
+    const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
+    localVideoFiles.delete(g.id);
+    writePostgameVideo(g,{localMp4:null});
+    save(); rerender(); };
 }
 // Sessao do segundo registador: ficheiro com o mesmo jogo (mesmo id/codigo).
 function sessionCode(g){
@@ -390,5 +558,5 @@ function mergeSessionGame(incoming){
   ctx.store.current=existing.id; ctx.game=existing;
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
-export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, videoSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
+export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

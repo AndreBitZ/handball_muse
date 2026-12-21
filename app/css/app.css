@@ -1907,3 +1907,30 @@ body.hm-locked{overflow:hidden}
 .localLockSaved input{width:24px;height:24px}
 @media(max-width:560px){.localLockOverlay{padding:10px}.localLockCard{padding:18px;border-radius:20px}}
 @media print{.localLockOverlay{display:none!important}}
+
+/* Etapa 3 pos-jogo: video premium, Mac configura e iPad consulta. */
+.innerTabs{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
+.videoPostgame{display:grid;gap:14px}
+.videoHero{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:18px;border-radius:var(--hm-radius-xl);color:#fff;background:linear-gradient(135deg,#071a3a,#0756c9 58%,#0ea5e9);box-shadow:var(--hm-shadow-md)}
+.videoHero h3{margin:2px 0 6px;font-size:clamp(24px,4vw,38px);line-height:1}
+.videoHero p{margin:0;max-width:760px;color:#dbeafe}
+.videoHero .screenEyebrow{color:#bfdbfe}
+.videoRoleBadge{flex:0 0 auto;padding:9px 12px;border:1px solid rgba(255,255,255,.45);border-radius:999px;font-weight:900;background:rgba(255,255,255,.14)}
+.videoKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px}
+.videoKpis span{padding:14px;border:1px solid var(--hm-border);border-radius:var(--hm-radius-lg);background:var(--hm-surface)}
+.videoKpis b{display:block;font-size:clamp(18px,3vw,28px);line-height:1.05}
+.videoKpis small{display:block;margin-top:5px;color:var(--hm-muted);font-weight:700}
+.videoCard{padding:16px;border:1px solid var(--hm-border);border-radius:var(--hm-radius-xl);background:var(--hm-surface);box-shadow:var(--hm-shadow-sm)}
+.videoCard h4{margin:0 0 8px;font-size:19px}
+.videoConfirm{display:flex;gap:10px;align-items:flex-start;margin:10px 0;padding:12px;border-radius:12px;background:var(--hm-surface-muted)}
+.videoConfirm input{width:24px;height:24px;flex:0 0 auto}
+.videoOpenLink{flex:1;text-align:center;font-weight:900;padding:12px}
+.videoCalibrationSummary{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:10px 0}
+.videoCalibrationSummary span{padding:12px;border-radius:12px;background:var(--hm-surface-muted)}
+.videoCalibrationRow,.videoEventRow{display:flex;justify-content:space-between;gap:12px;align-items:center;padding:11px 0;border-top:1px solid var(--hm-border)}
+.videoCalibrationRow small,.videoEventRow small{display:block;margin-top:3px;color:var(--hm-muted)}
+.videoMargins{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.videoMarginRow{display:grid;grid-template-columns:minmax(120px,1fr) auto auto;gap:8px;align-items:center;padding:11px;border:1px solid var(--hm-border);border-radius:12px;background:var(--hm-surface-muted);font-weight:800}
+.videoMarginRow input{width:58px;padding:9px;font-size:16px;text-align:center}
+.videoFilePick{flex:1;padding:14px;font-weight:900;text-align:center;border:1px solid var(--hm-border);border-radius:12px;cursor:pointer;background:var(--hm-surface-muted)}
+@media(max-width:700px){.videoHero{flex-direction:column}.videoKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.videoCalibrationSummary,.videoMargins{grid-template-columns:1fr}.videoMarginRow{grid-template-columns:1fr auto auto}}

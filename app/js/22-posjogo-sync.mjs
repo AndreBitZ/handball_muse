@@ -1,7 +1,8 @@
-// handball_muse modulo 22-posjogo-sync.mjs - etapa 2 pos-jogo.
-// Modulo PURO: contrato de metadados pos-jogo (video/timestamps/cortes
-// futuros), fusao por ID com tombstones e ambito de escrita por papel.
-// Sem DOM, sem rede, sem dados de equipas, sem cortes ainda (etapa 3+).
+// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-3 pos-jogo.
+// Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
+// offsets/calibracao/margens, referencia MP4 local e timestamps futuros),
+// fusao por ID com tombstones e ambito de escrita por papel.
+// Sem DOM, sem rede, sem dados de equipas e sem listas automaticas ainda.
 //
 // Regras (decisoes 20-21 dez 2026):
 // - iPad Ao vivo escreve jogos/eventos/atletas/treinos/meta/FAP.
@@ -28,6 +29,181 @@ export function sanitizePostgameVideoUrl(value) {
     if (/drive\.google\.com|docs\.google\.com/i.test(u.hostname)) return "";
     return u.toString();
   } catch (e) { return ""; }
+}
+
+// Etapa 3: YouTube e a entrega; a app nao consegue verificar a privacidade
+// do video, por isso guarda apenas a confirmacao explicita do utilizador.
+// MP4 local e fonte futura de analise/exportacao no Mac: sincroniza-se so a
+// referencia (nome/tamanho/duracao), nunca o ficheiro nem um URL local.
+export function parseYouTubeUrl(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return null;
+  let u;
+  try { u = new URL(raw); } catch (e) { return null; }
+  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
+  const host = u.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
+  let videoId = "";
+  if (host === "youtu.be") videoId = u.pathname.split("/").filter(Boolean)[0] || "";
+  else if (host === "youtube.com" || host.endsWith(".youtube.com")) {
+    if (u.pathname === "/watch") videoId = u.searchParams.get("v") || "";
+    else {
+      const parts = u.pathname.split("/").filter(Boolean);
+      if (["shorts", "live", "embed", "v"].includes(parts[0])) videoId = parts[1] || "";
+    }
+  } else return null;
+  if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null;
+  const playlistRaw = u.searchParams.get("list") || "";
+  const playlistId = /^[A-Za-z0-9_-]{6,80}$/.test(playlistRaw) ? playlistRaw : "";
+  const canonical = new URL("https://www.youtube.com/watch");
+  canonical.searchParams.set("v", videoId);
+  if (playlistId) canonical.searchParams.set("list", playlistId);
+  return { provider: "youtube", videoId, playlistId, url: canonical.toString() };
+}
+export function youtubeTimestampUrl(value, seconds) {
+  const parsed = parseYouTubeUrl(value);
+  if (!parsed) return "";
+  const u = new URL(parsed.url);
+  u.searchParams.set("t", String(Math.max(0, Math.round(Number(seconds) || 0))));
+  return u.toString();
+}
+
+export const VIDEO_MARGIN_CATEGORIES = Object.freeze([
+  { key: "remate", label: "Remate / golo" },
+  { key: "contraAtaque", label: "Contra-ataque" },
+  { key: "seteMetros", label: "7m" },
+  { key: "perda", label: "Perda / roubo / bloco" },
+  { key: "defesa", label: "Defesa / falta sofrida" },
+  { key: "disciplina", label: "Exclusão / time-out" },
+  { key: "outro", label: "Outro evento" }
+]);
+export const DEFAULT_VIDEO_MARGINS = Object.freeze({
+  remate: Object.freeze({ before: 8, after: 5 }),
+  contraAtaque: Object.freeze({ before: 12, after: 5 }),
+  seteMetros: Object.freeze({ before: 10, after: 8 }),
+  perda: Object.freeze({ before: 8, after: 6 }),
+  defesa: Object.freeze({ before: 8, after: 6 }),
+  disciplina: Object.freeze({ before: 6, after: 8 }),
+  outro: Object.freeze({ before: 6, after: 6 })
+});
+const clampMargin = v => Math.max(0, Math.min(60, Math.round(Number(v) || 0)));
+export function normalizeVideoMargins(raw) {
+  const src = isObj(raw) ? raw : {};
+  const out = {};
+  VIDEO_MARGIN_CATEGORIES.forEach(({ key }) => {
+    const item = isObj(src[key]) ? src[key] : {};
+    out[key] = {
+      before: item.before == null ? DEFAULT_VIDEO_MARGINS[key].before : clampMargin(item.before),
+      after: item.after == null ? DEFAULT_VIDEO_MARGINS[key].after : clampMargin(item.after)
+    };
+  });
+  return out;
+}
+export function videoMarginCategory(event) {
+  const e = event || {};
+  const result = String(e.resultado || "");
+  const type = String(e.tipo || "");
+  if (type.startsWith("CA")) return "contraAtaque";
+  if (type === "7m" || result === "7m") return "seteMetros";
+  if (["Golo", "Defesa", "Fora / Poste"].includes(result)) return "remate";
+  if (["Perda Bola", "Falha Técnica", "Roubo Sofrido", "Roubo Feito",
+    "Bloco Sofrido", "Bloco"].includes(result)) return "perda";
+  if (["Falta Sofrida"].includes(result)) return "defesa";
+  if (["Exclusão 2'", "Time-out", "Desqualificação"].includes(result)) return "disciplina";
+  return "outro";
+}
+export function videoMarginForEvent(metadata, event) {
+  const margins = normalizeVideoMargins(metadata && metadata.margins);
+  const category = videoMarginCategory(event);
+  return { category, ...margins[category] };
+}
+
+export function eventPartAndSecond(event) {
+  if (!event || event.t == null || !Number.isFinite(Number(event.t))) return null;
+  const t = Math.max(0, Number(event.t));
+  const part = Number(event.parte) === 2 || (event.parte == null && t >= 1800) ? 2 : 1;
+  return { part, eventSecond: part === 2 ? Math.max(0, t - 1800) : t, gameSecond: t };
+}
+export function eventVideoWindow(metadata, event) {
+  const at = eventPartAndSecond(event);
+  if (!at) return null;
+  const meta = normalizeGameMeta(metadata);
+  const margin = videoMarginForEvent(meta, event);
+  const eventSecond = Math.max(0, Math.round(meta.videoOffsets[at.part] + at.eventSecond));
+  return {
+    part: at.part, category: margin.category,
+    before: margin.before, after: margin.after,
+    eventSecond,
+    startSeconds: Math.max(0, eventSecond - margin.before),
+    endSeconds: eventSecond + margin.after
+  };
+}
+
+function normalizeCalibrationPoint(raw) {
+  if (!isObj(raw) || !raw.id) return null;
+  const part = Number(raw.part) === 2 ? 2 : 1;
+  const eventSecond = numOrNull(raw.eventSecond);
+  const videoSecond = numOrNull(raw.videoSecond);
+  if (eventSecond === null || videoSecond === null || eventSecond < 0 || videoSecond < 0) return null;
+  return {
+    id: String(raw.id).slice(0, 80),
+    eventId: raw.eventId ? String(raw.eventId).slice(0, 80) : null,
+    part,
+    eventSecond: Math.round(eventSecond),
+    videoSecond: Math.round(videoSecond),
+    impliedOffset: Math.round(videoSecond - eventSecond),
+    label: String(raw.label || "").slice(0, 140),
+    createdAt: iso(raw.createdAt),
+    updatedAt: iso(raw.updatedAt) || iso(raw.createdAt)
+  };
+}
+export function normalizeCalibrationPoints(raw) {
+  const byId = {};
+  (Array.isArray(raw) ? raw : []).forEach(item => {
+    const point = normalizeCalibrationPoint(item);
+    if (!point) return;
+    const prev = byId[point.id];
+    if (!prev || String(point.updatedAt || "") >= String(prev.updatedAt || "")) byId[point.id] = point;
+  });
+  return Object.values(byId).sort((a, b) =>
+    a.part - b.part || a.eventSecond - b.eventSecond || a.id.localeCompare(b.id));
+}
+const median = values => {
+  const sorted = [...values].sort((a, b) => a - b);
+  if (!sorted.length) return null;
+  const mid = Math.floor(sorted.length / 2);
+  return sorted.length % 2 ? sorted[mid] : Math.round((sorted[mid - 1] + sorted[mid]) / 2);
+};
+export function calibrationSummary(rawPoints) {
+  const points = normalizeCalibrationPoints(rawPoints);
+  const byPart = {};
+  [1, 2].forEach(part => {
+    const partPoints = points.filter(p => p.part === part);
+    const offset = median(partPoints.map(p => p.impliedOffset));
+    const errors = offset === null ? [] : partPoints.map(p => Math.abs(p.impliedOffset - offset));
+    byPart[part] = {
+      part, points: partPoints.length, offset,
+      maxErrorSeconds: errors.length ? Math.max(...errors) : null,
+      meanErrorSeconds: errors.length
+        ? Math.round((errors.reduce((n, v) => n + v, 0) / errors.length) * 10) / 10 : null
+    };
+  });
+  return { points, byPart, totalPoints: points.length };
+}
+
+export function normalizeLocalMp4Reference(raw) {
+  if (!isObj(raw) || !raw.name) return null;
+  const name = String(raw.name).slice(0, 180);
+  if (!/\.mp4$/i.test(name)) return null;
+  const size = numOrNull(raw.size);
+  const duration = numOrNull(raw.durationSeconds);
+  return {
+    name,
+    size: size === null ? null : Math.max(0, Math.round(size)),
+    durationSeconds: duration === null ? null : Math.max(0, Math.round(duration)),
+    lastModified: numOrNull(raw.lastModified),
+    selectedAt: iso(raw.selectedAt),
+    deviceRole: raw.deviceRole === "postgame" ? "postgame" : null
+  };
 }
 
 function normalizeClip(raw, gameId) {
@@ -63,12 +239,20 @@ function normalizeGameMeta(raw) {
     if (clips[id] && String(clips[id].updatedAt || "") <= when) delete clips[id];
   });
   const off = isObj(g.videoOffsets) ? g.videoOffsets : {};
+  const parsedVideo = parseYouTubeUrl(g.videoUrl);
   return {
-    videoUrl: sanitizePostgameVideoUrl(g.videoUrl),
+    videoUrl: parsedVideo ? parsedVideo.url : sanitizePostgameVideoUrl(g.videoUrl),
+    videoProvider: parsedVideo ? "youtube" : "",
+    videoId: parsedVideo ? parsedVideo.videoId : "",
+    playlistId: parsedVideo ? parsedVideo.playlistId : "",
+    privacyConfirmedAt: parsedVideo ? iso(g.privacyConfirmedAt) : null,
     videoOffsets: {
       1: Math.max(0, Math.round(numOrNull(off[1]) || 0)),
       2: Math.max(0, Math.round(numOrNull(off[2]) || 0))
     },
+    calibrationPoints: normalizeCalibrationPoints(g.calibrationPoints),
+    margins: normalizeVideoMargins(g.margins),
+    localMp4: normalizeLocalMp4Reference(g.localMp4),
     clips, deletedClips,
     updatedAt: iso(g.updatedAt)
   };
@@ -108,6 +292,7 @@ export function seedPostgameFromGames(metadata, games) {
     if (!url && !o1 && !o2) return;
     out.games[g.id] = normalizeGameMeta({
       videoUrl: url, videoOffsets: { 1: o1, 2: o2 },
+      localMp4: g.videoLocal || null,
       clips: {}, deletedClips: {}, updatedAt: iso(g.updatedAt)
     });
   });
@@ -130,11 +315,23 @@ function mergeGameMeta(local, remote) {
   Object.entries(deletedClips).forEach(([id, when]) => {
     if (clips[id] && String(clips[id].updatedAt || "") <= when) delete clips[id];
   });
+  const videoSource = newer.videoUrl ? newer : older;
+  const calibrationPoints = normalizeCalibrationPoints([
+    ...older.calibrationPoints, ...newer.calibrationPoints]);
   return {
-    // Video/offsets: vence a edicao mais recente; lacuna nao apaga o outro.
-    videoUrl: newer.videoUrl || older.videoUrl || "",
-    videoOffsets: (newer.videoUrl || newer.videoOffsets[1] || newer.videoOffsets[2])
+    // Video/offsets/calibracao/margens: vence a edicao mais recente;
+    // lacuna nao apaga o outro. Pontos de calibracao fundem por ID.
+    videoUrl: videoSource.videoUrl || "",
+    videoProvider: videoSource.videoProvider || "",
+    videoId: videoSource.videoId || "",
+    playlistId: videoSource.playlistId || "",
+    privacyConfirmedAt: videoSource.privacyConfirmedAt || null,
+    videoOffsets: (newer.videoUrl || newer.videoOffsets[1] || newer.videoOffsets[2] ||
+      newer.calibrationPoints.length)
       ? { ...newer.videoOffsets } : { ...older.videoOffsets },
+    calibrationPoints,
+    margins: normalizeVideoMargins(newer.margins || older.margins),
+    localMp4: newer.localMp4 || older.localMp4 || null,
     clips, deletedClips,
     updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null
   };
@@ -164,13 +361,16 @@ export function postgameSummary(metadata) {
     games: gameIds.length,
     withVideo: gameIds.filter(id => m.games[id].videoUrl).length,
     clips: gameIds.reduce((n, id) => n + Object.keys(m.games[id].clips).length, 0),
-    deletedClips: gameIds.reduce((n, id) => n + Object.keys(m.games[id].deletedClips).length, 0)
+    deletedClips: gameIds.reduce((n, id) => n + Object.keys(m.games[id].deletedClips).length, 0),
+    calibrated: gameIds.filter(id => m.games[id].calibrationPoints.length).length,
+    withLocalMp4: gameIds.filter(id => m.games[id].localMp4).length
   };
 }
 export function postgameSummaryText(metadata) {
   const s = postgameSummary(metadata);
   return s.games + " jogo(s) com metadados pós-jogo · " + s.withVideo +
-    " com vídeo ligado · " + s.clips + " corte(s) registado(s)";
+    " com vídeo ligado · " + s.calibrated + " calibrado(s) · " +
+    s.withLocalMp4 + " com referência MP4 local · " + s.clips + " corte(s) registado(s)";
 }
 
 // Ambito de escrita por papel. "meta" e partilhado so para preferencias;
@@ -179,7 +379,7 @@ export function postgameSummaryText(metadata) {
 export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo: link de vídeo, offsets e timestamps de cortes. Jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, referência MP4 local e timestamps de cortes. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";
@@ -280,7 +480,11 @@ export function localEditsBeyondRemote(localStore, remoteStore) {
 }
 
 export const HandballPostgameSync = Object.freeze({
-  sanitizePostgameVideoUrl, normalizePostgameMetadata, emptyPostgameMetadata,
+  sanitizePostgameVideoUrl, parseYouTubeUrl, youtubeTimestampUrl,
+  VIDEO_MARGIN_CATEGORIES, DEFAULT_VIDEO_MARGINS, normalizeVideoMargins,
+  videoMarginCategory, videoMarginForEvent, eventPartAndSecond, eventVideoWindow,
+  normalizeCalibrationPoints, calibrationSummary, normalizeLocalMp4Reference,
+  normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,
   changedFragmentKeys, assessRoleWrite, localEditsBeyondRemote

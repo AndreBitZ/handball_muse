@@ -1,11 +1,11 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.50.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.50.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.50.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.50.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.50.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.50.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.51.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.51.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.51.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.51.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.51.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.51.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -31,6 +31,7 @@ const validateGame = (...args) => callModule("validateGame", ...args);
 const deleteAthleteWithTombstone = (...args) => callModule("deleteAthleteWithTombstone", ...args);
 const videoLinkHtml = (...args) => callModule("videoLinkHtml", ...args);
 const videoSectionHtml = (...args) => callModule("videoSectionHtml", ...args);
+const sessionSectionHtml = (...args) => callModule("sessionSectionHtml", ...args);
 const plusMinusHtml = (...args) => callModule("plusMinusHtml", ...args);
 const reconciliationHtml = (...args) => callModule("reconciliationHtml", ...args);
 const bindReconciliation = (...args) => callModule("bindReconciliation", ...args);
@@ -960,6 +961,7 @@ function abrirJogo(id,backCipa){
       <button data-game-tab="mapas">Mapas</button>
       <button data-game-tab="plusminus">Plus / Minus</button>
       <button data-game-tab="eventos">Eventos</button>
+      <button data-game-tab="video">Vídeo</button>
       <button data-game-tab="fap">FAP</button>
     </div>
     <section data-game-section="resumo"><h3>Confronto visual</h3>
@@ -1033,7 +1035,8 @@ function abrirJogo(id,backCipa){
     ${finishedIndividual.html}
     <details class="detailBox"><summary>Como é calculado o rating</summary><p class="hint">${escHtml(RATING_FORMULA_PT)}</p></details>
     <details class="detailBox"><summary>Tabela completa das jogadoras</summary><div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Posição</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Minutos jogados</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Plus/Minus</th><th>xG Plus/Minus</th><th>Confiança</th></tr>${players}</table></div></details></section>
-    <section data-game-section="eventos" hidden>${videoSectionHtml(g)}${defensiveReviewHtml(g)}<h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}</section>
+    <section data-game-section="eventos" hidden><h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}${sessionSectionHtml(g)}</section>
+    <section data-game-section="video" hidden>${videoSectionHtml(g)}${defensiveReviewHtml(g)}</section>
     <section data-game-section="fap" hidden>${reconciliationHtml(g)}${fapHistoricoHtml(g.teamName,g.escalao,g.season)}${fapHistoricoHtml(g.oppName,g.escalao,g.season)}</section>
   </div>`;
   $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
@@ -1043,8 +1046,8 @@ function abrirJogo(id,backCipa){
     const sec=document.querySelector('[data-game-section="eventos"]');
     callModule("openEventEditor",+btn.dataset.finishedEdit,{game:g,container:sec,
       onDone:()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();}});});
-  bindVideoSection(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();});
-  bindDefensiveReview(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="eventos"]');if(b)b.click();});
+  bindVideoSection(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="video"]');if(b)b.click();});
+  bindDefensiveReview(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="video"]');if(b)b.click();});
   bindReconciliation(g,()=>{abrirJogo(g.id,backCipa);const b=document.querySelector('[data-game-tab="fap"]');if(b)b.click();});
   let finishedPmTab="coletivo";
   const renderFinishedPm=()=>{

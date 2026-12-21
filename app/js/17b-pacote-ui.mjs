@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.50.0";
-import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.50.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.50.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.51.0";
+import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.51.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.51.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -246,7 +246,7 @@ function bindDefensiveReview(g, rerender) {
     let opened = false;
     try { opened = callModule("playLocalPlaylist", g, [e], { label: "Avaliacao defensiva" }); } catch (err) {}
     if (!opened) {
-      let url = ""; try { url = callModule("videoUrlAt", g, e, 5); } catch (err) {}
+      let url = ""; try { url = callModule("videoUrlAt", g, e); } catch (err) {}
       if (url) window.open(url, "_blank", "noopener,noreferrer");
       else mostrarMensagem("Selecciona o MP4 local ou guarda o link YouTube acima para abrir o clip.");
     }
