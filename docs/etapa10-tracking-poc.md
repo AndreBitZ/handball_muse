@@ -1,5 +1,9 @@
 # Etapa 10 — POC de tracking anónimo parcial
 
+Prioridade 9 da auditoria aplicada em v8.67.0: mínimos de trilhos,
+verdade manual com precisão/recall, sem CIPA sincronizado, aviso de
+atleta duplicada e zonas início/fim com incerteza por pan.
+
 Investigação pós-jogo no Mac M3 Pro, por cima das etapas 3–9. Não é
 tracking posicional completo nem identificação automática.
 
@@ -23,12 +27,19 @@ tracking posicional completo nem identificação automática.
   campo.
 - Identidade só depois e manualmente: o André escolhe equipa ou atleta do
   plantel para cada trilho, ou volta a anónimo. Não há reconhecimento
-  facial, leitura de números nem identidade automática.
+  facial, leitura de números nem identidade automática. O CIPA nunca é
+  guardado nem sincronizado no tracking (nem em campos desconhecidos de
+  execuções antigas); identidade sincronizada é só equipa/número/nome.
+  A mesma atleta em vários trilhos gera aviso de duplicação/fragmentação
+  e não conta duas vezes para precisão/recall.
 
 ## Zonas observadas e não observadas
 
-- O André declara manualmente as zonas do campo visíveis no troço
-  (Z1–Z8). As restantes ficam **não observadas** no resumo sincronizado.
+- O André declara manualmente as zonas do campo visíveis no início e no
+  fim do troço (Z1–Z8). Observadas são a união início/fim; sempre
+  observadas são a intersecção; as restantes ficam **não observadas**.
+  Com pan/zoom detectado e declaração início/fim em falta ou diferente,
+  as zonas ficam marcadas incertas.
 - Sectores da imagem com/sem movimento são mostrados à parte. Sector sem
   movimento não significa zona do campo vazia; zona não observada nunca
   vira zero nem posição inventada.
@@ -41,23 +52,31 @@ Cada execução guarda e mostra:
 
 - cobertura de detecção (frames com detecções / frames) e
   detecções/frame;
-- número de trilhos, duração média e continuidade média
-  (pontos observados / pontos esperados no intervalo do trilho);
+- número de trilhos, trilhos utilizáveis (mínimo 5 pontos, 2 s e
+  continuidade 60%), trilhos curtos e de 1 ponto, duração média e
+  continuidade média dos utilizáveis. Trilho de 1 ponto nunca conta como
+  utilizável, por perfeita que pareça a continuidade;
 - fragmentação: trilhos novos perto de trilhos terminados há pouco,
   total e por minuto;
 - trocas de identidade **suspeitas**: cruzamentos/proximidade com custos
-  de associação quase empatados, total e extrapolação por 10 minutos do
-  troço curto. Suspeita não é prova de troca real;
+  de associação quase empatados, só total no troço, sem extrapolação
+  para 10 minutos. Suspeita não é prova de troca real;
 - movimento global médio da câmara e cobertura das zonas declaradas;
-- veredicto frio: amostra insuficiente, frágil ou promissor apenas como
-  investigação anónima parcial.
+- verdade manual: revisão por trilho (correcto/falso/fragmentado) e
+  número de trilhos reais esperados, com precisão, recall e F1. Sem
+  verdade manual suficiente não há precisão/recall;
+- veredicto frio com mínimos: 20 frames, 10 s, 4 trilhos utilizáveis,
+  4 revistos, 4 esperados e metade dos utilizáveis revistos. Abaixo
+  disso é “sem veredicto”; promissor exige ainda precisão ≥70% e
+  recall ≥50% medidos manualmente.
 
 ## Sincronização
 
 Metadados `trackingPoc` no fragmento `posjogo`: definições, execuções
 curtas, trilhos anónimos com pontos da imagem, métricas, zonas
-observadas/não observadas, sectores e identidade manual. Fundem por ID de
-execução; identidade manual mais recente vence uma vez.
+início/fim/observadas/não observadas, sectores, identidade manual sem
+CIPA, revisão manual e verdade manual esperada. Fundem por ID de
+execução; identidade/revisão manual mais recente vence uma vez.
 
 Frames, MP4, caminho local, blob e coordenadas completas do campo nunca
 sincronizam nem vão para a Drive. O iPad recebe só o resumo.

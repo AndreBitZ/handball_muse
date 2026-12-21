@@ -7,7 +7,7 @@
 // e as zonas do campo fora do enquadramento declarado ficam NAO OBSERVADAS.
 // Identidade so entra depois, manualmente, por assignManualIdentity.
 // Sem DOM, sem rede e sem upload: frames nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.66.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.67.0";
 
 export const TRACKING_POC_LIMITS = Object.freeze({
   maxDurationSeconds: 60,
@@ -16,7 +16,18 @@ export const TRACKING_POC_LIMITS = Object.freeze({
   maxTracks: 40,
   maxDetectionsPerFrame: 24,
   imageColumns: 4,
-  imageRows: 3
+  imageRows: 3,
+  // Prioridade 9: minimos para qualquer veredicto. Trilho de 1 ponto ou
+  // curto nao conta como utilizavel, por perfeita que pareca a continuidade.
+  minFrames: 20,
+  minDurationSeconds: 10,
+  minUsableTracks: 4,
+  minTrackPoints: 5,
+  minTrackSeconds: 2,
+  minTrackContinuity: 0.6,
+  minReviewedTracks: 4,
+  minExpectedTracks: 4,
+  minReviewCoverage: 0.5
 });
 
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -48,6 +59,8 @@ export function buildTrackingPlan(options = {}) {
   const settings = HandballPostgameSync.normalizeTrackingPocSettings(options);
   settings.visibleCourtZones = settings.visibleCourtZones.filter(z =>
     HandballPostgameSync.TRACKING_COURT_ZONES.some(zone => zone.key === z));
+  settings.visibleCourtZonesEnd = (settings.visibleCourtZonesEnd || []).filter(z =>
+    HandballPostgameSync.TRACKING_COURT_ZONES.some(zone => zone.key === z));
   const warnings = [];
   const durationLimit = num(options.videoDurationSeconds);
   let endSeconds = settings.startSeconds + settings.durationSeconds;
@@ -62,9 +75,12 @@ export function buildTrackingPlan(options = {}) {
     times.push(round2(t));
     if (times.length >= TRACKING_POC_LIMITS.maxFrames) break;
   }
-  if (!settings.visibleCourtZones.length)
+  if (!settings.visibleCourtZones.length && !settings.visibleCourtZonesEnd.length)
     warnings.push("Sem zonas do campo declaradas como visíveis: Z1–Z8 ficam " +
       "não observadas e só há sectores da imagem.");
+  if (!settings.visibleCourtZonesEnd.length)
+    warnings.push("Zonas declaradas só no início: com pan/zoom podem sair " +
+      "do enquadramento; declara também as zonas no fim do troço.");
   if (options.consent !== true)
     warnings.push("Sem confirmação explícita o POC não corre.");
   return {
@@ -234,6 +250,8 @@ export function trackDetections(rawFrames, options = {}) {
   const settings = HandballPostgameSync.normalizeTrackingPocSettings(options);
   settings.visibleCourtZones = settings.visibleCourtZones.filter(z =>
     HandballPostgameSync.TRACKING_COURT_ZONES.some(zone => zone.key === z));
+  settings.visibleCourtZonesEnd = (settings.visibleCourtZonesEnd || []).filter(z =>
+    HandballPostgameSync.TRACKING_COURT_ZONES.some(zone => zone.key === z));
   const interval = settings.sampleIntervalSeconds;
   const frames = (Array.isArray(rawFrames) ? rawFrames : [])
     .filter(isObj).map(frame => ({
@@ -349,7 +367,7 @@ export function trackDetections(rawFrames, options = {}) {
       meanStrength: round3(track.points.reduce((n, p) => n + p.strength, 0) /
         Math.max(1, track.points.length)),
       sectors: [...new Set(track.points.map(p => p.sector))].sort(),
-      manualIdentity: null, updatedAt: null
+      manualIdentity: null, manualReview: null, updatedAt: null
     };
   }).sort((a, b) => b.pointCount - a.pointCount ||
     a.startSecond - b.startSecond || a.id.localeCompare(b.id))
@@ -359,6 +377,12 @@ export function trackDetections(rawFrames, options = {}) {
   const sectorsWithMotion = [...new Set(frames.flatMap(f =>
     f.detections.map(d => d.sector)))].sort();
   const suspectedIdentitySwaps = finished.reduce((n, t) => n + t.suspectedSwaps, 0);
+  const usableTracks = finished.filter(t =>
+    t.pointCount >= TRACKING_POC_LIMITS.minTrackPoints &&
+    (t.endSecond - t.startSecond) >= TRACKING_POC_LIMITS.minTrackSeconds &&
+    t.continuity >= TRACKING_POC_LIMITS.minTrackContinuity);
+  const observedCourtZones = [...new Set([
+    ...settings.visibleCourtZones, ...settings.visibleCourtZonesEnd])].sort();
   const metrics = {
     frames: frames.length,
     framesWithDetections,
@@ -376,15 +400,25 @@ export function trackDetections(rawFrames, options = {}) {
     fragmentationPerMinute: duration > 0
       ? round2(fragmentedTracks * 60 / duration) : null,
     suspectedIdentitySwaps,
-    suspectedSwapsPer10Minutes: duration > 0
-      ? round2(suspectedIdentitySwaps * 600 / duration) : null,
+    // Sem extrapolar trocas de segundos para 10 minutos.
+    suspectedSwapsPer10Minutes: null,
+    usableTracks: usableTracks.length,
+    shortTracks: finished.length - usableTracks.length,
+    onePointTracks: finished.filter(t => t.pointCount <= 1).length,
+    meanContinuityUsable: usableTracks.length ? round3(usableTracks.reduce(
+      (n, t) => n + t.continuity, 0) / usableTracks.length) : null,
+    manuallyReviewedTracks: 0, manualCorrectTracks: 0,
+    manualFalseTracks: 0, manualFragmentedTracks: 0,
+    manualExpectedTracks: 0, manualTruePositives: 0,
+    manualPrecision: null, manualRecall: null, manualF1: null,
+    duplicateManualIdentities: 0,
     cameraMotionMean: (() => {
       const values = frames.map(f => f.cameraMotion).filter(v => v !== null);
       return values.length
         ? round3(values.reduce((n, v) => n + v, 0) / values.length) : null;
     })(),
     observedCourtZoneCoverage: round3(
-      settings.visibleCourtZones.length / HandballPostgameSync.TRACKING_COURT_ZONES.length),
+      observedCourtZones.length / HandballPostgameSync.TRACKING_COURT_ZONES.length),
     imageSectorMotionCoverage: round3(sectorsWithMotion.length / allImageSectors().length),
     manuallyIdentifiedTracks: 0
   };
@@ -395,15 +429,32 @@ export function trackDetections(rawFrames, options = {}) {
   if (frames.some(f => f.rejectedLargeComponents > 0))
     warnings.push("Componentes de movimento enormes foram rejeitados: " +
       "provável movimento da câmara ou mudança de enquadramento.");
-  if (!settings.visibleCourtZones.length)
+  if (!observedCourtZones.length)
     warnings.push("Z1–Z8 não observadas: sem zonas do campo declaradas, " +
       "não há leitura posicional do campo.");
+  const zoneDeclarationUncertain = (metrics.cameraMotionMean ?? 0) >= 0.20 &&
+    (!settings.visibleCourtZonesEnd.length ||
+      settings.visibleCourtZones.join(",") !== settings.visibleCourtZonesEnd.join(","));
+  if (zoneDeclarationUncertain)
+    warnings.push("Pan/zoom detectado e zonas declaradas não batem início/fim: " +
+      "zonas do campo incertas neste troço, não leitura posicional fiável.");
+  if (usableTracks.length < TRACKING_POC_LIMITS.minUsableTracks)
+    warnings.push("Só " + usableTracks.length + " trilho(s) utilizável(is) " +
+      "(mínimo " + TRACKING_POC_LIMITS.minUsableTracks + " com " +
+      TRACKING_POC_LIMITS.minTrackPoints + "+ pontos e " +
+      TRACKING_POC_LIMITS.minTrackSeconds + "s+): sem veredicto.");
   const verdict = trackingVerdict(metrics, settings);
   return {
-    tracks: finished, metrics,
+    tracks: finished, metrics, groundTruth: null,
     visibleCourtZones: settings.visibleCourtZones,
+    visibleCourtZonesEnd: settings.visibleCourtZonesEnd,
+    observedCourtZones,
+    alwaysObservedCourtZones: settings.visibleCourtZonesEnd.length
+      ? settings.visibleCourtZones.filter(key =>
+          settings.visibleCourtZonesEnd.includes(key)) : [],
+    zoneDeclarationUncertain,
     unobservedCourtZones: HandballPostgameSync.TRACKING_COURT_ZONES
-      .map(z => z.key).filter(key => !settings.visibleCourtZones.includes(key)),
+      .map(z => z.key).filter(key => !observedCourtZones.includes(key)),
     imageSectorsWithMotion: sectorsWithMotion,
     imageSectorsWithoutMotion: allImageSectors()
       .filter(sector => !sectorsWithMotion.includes(sector)),
@@ -413,18 +464,66 @@ export function trackDetections(rawFrames, options = {}) {
 
 export function trackingVerdict(metrics, settings = {}) {
   const m = metrics || {};
-  if (!m.frames || m.frames < 10 || !m.tracks)
-    return "Amostra insuficiente: sem trilhos anónimos utilizáveis neste " +
-      "troço. Não há base para tracking nem para posições.";
-  if ((m.detectionCoverage ?? 0) < 0.5 || (m.meanContinuity ?? 0) < 0.45)
-    return "Frágil neste troço: cobertura/continuidade baixas. Com câmara " +
-      "a seguir a bola, isto não sustenta posições completas nem identidade.";
+  const duration = num(settings.durationSeconds) ??
+    num(m.durationSeconds) ?? null;
+  if (!m.frames || m.frames < TRACKING_POC_LIMITS.minFrames ||
+      (duration !== null && duration < TRACKING_POC_LIMITS.minDurationSeconds) ||
+      (m.usableTracks ?? 0) < TRACKING_POC_LIMITS.minUsableTracks)
+    return "Sem veredicto: amostra insuficiente (" + (m.frames || 0) +
+      " frames, " + (m.usableTracks || 0) + " trilho(s) utilizável(is); " +
+      "mínimo " + TRACKING_POC_LIMITS.minFrames + " frames, " +
+      TRACKING_POC_LIMITS.minDurationSeconds + "s e " +
+      TRACKING_POC_LIMITS.minUsableTracks + " trilhos com " +
+      TRACKING_POC_LIMITS.minTrackPoints + "+ pontos). Trilhos de 1 ponto " +
+      "não contam. Não há base para tracking nem para posições.";
+  if ((m.detectionCoverage ?? 0) < 0.5 ||
+      (m.meanContinuityUsable ?? m.meanContinuity ?? 0) < 0.45)
+    return "Frágil neste troço: cobertura/continuidade dos trilhos " +
+      "utilizáveis baixas. Com câmara a seguir a bola, isto não sustenta " +
+      "posições completas nem identidade.";
   if ((m.cameraMotionMean ?? 0) >= 0.45 || m.suspectedIdentitySwaps >= 6)
     return "Frágil neste troço: movimento da câmara e/ou trocas suspeitas " +
       "demasiado altos para confiar nos trilhos sem revisão manual pesada.";
+  const reviewed = m.manuallyReviewedTracks || 0;
+  const expected = m.manualExpectedTracks || 0;
+  const reviewCoverage = m.usableTracks ? reviewed / m.usableTracks : 0;
+  if (reviewed < TRACKING_POC_LIMITS.minReviewedTracks ||
+      expected < TRACKING_POC_LIMITS.minExpectedTracks ||
+      reviewCoverage < TRACKING_POC_LIMITS.minReviewCoverage ||
+      m.manualPrecision === null || m.manualPrecision === undefined ||
+      m.manualRecall === null || m.manualRecall === undefined)
+    return "Sem veredicto de precisão: falta verdade manual suficiente " +
+      "(" + reviewed + " trilho(s) revisto(s), " + expected +
+      " esperado(s); mínimo " + TRACKING_POC_LIMITS.minReviewedTracks +
+      " revistos, " + TRACKING_POC_LIMITS.minExpectedTracks +
+      " esperados e metade dos utilizáveis). Métricas automáticas sozinhas " +
+      "não provam precisão nem recall.";
+  if (m.manualPrecision < 0.7 || m.manualRecall < 0.5)
+    return "Frágil medido manualmente neste troço: precisão " +
+      Math.round(m.manualPrecision * 100) + "% e recall " +
+      Math.round(m.manualRecall * 100) + "% (n=" + reviewed +
+      " revistos, " + expected + " esperados). Não sustenta posições " +
+      "completas nem identidade automática.";
   return "Promissor só como investigação anónima parcial neste troço: " +
-    "trilhos de imagem com cobertura/continuidade aceitáveis. Continua sem " +
-    "identidade automática e sem posições completas do campo.";
+    "precisão manual " + Math.round(m.manualPrecision * 100) +
+    "% e recall " + Math.round(m.manualRecall * 100) + "% (n=" + reviewed +
+    " revistos, " + expected + " esperados), trilhos utilizáveis " +
+    m.usableTracks + ". Continua sem identidade automática e sem " +
+    "posições completas do campo.";
+}
+
+// Avalia uma execucao guardada com a verdade manual actual; o veredicto
+// guardado antigo nunca manda sobre revisao/esperados posteriores.
+export function evaluateTrackingRun(rawRun) {
+  const run = HandballPostgameSync.normalizeTrackingPocRun(rawRun);
+  if (!run) return null;
+  const truth = HandballPostgameSync.trackingManualTruth(
+    run.tracks, run.groundTruth);
+  const verdict = trackingVerdict(run.metrics || {},
+    { durationSeconds: run.durationSeconds });
+  return { run, truth, verdict,
+    duplicateIdentities: truth.duplicateIdentities,
+    duplicateTracks: truth.duplicateTracks };
 }
 
 // Identidade e SEMPRE manual e posterior aos trilhos automaticos. Limpar a
@@ -442,21 +541,71 @@ export function assignManualIdentity(run, trackId, identity, options = {}) {
       ? identity.team : "";
     const numero = num(identity.numero);
     const nome = String(identity.nome || "").slice(0, 80);
-    const cipa = identity.cipa ? String(identity.cipa).slice(0, 40) : null;
-    if (!team && numero === null && !nome && !cipa)
+    // CIPA nunca e guardado nem sincronizado no tracking (prioridade 9).
+    if (!team && numero === null && !nome)
       return { ok: false, run: next,
         error: "Escolhe equipa ou atleta para identificar manualmente." };
     track.manualIdentity = {
-      team, numero: numero === null ? null : Math.round(numero), nome, cipa,
+      team, numero: numero === null ? null : Math.round(numero), nome,
       source: "manual", updatedAt: now
     };
   }
   track.updatedAt = now;
   next.updatedAt = now;
-  if (next.metrics)
-    next.metrics.manuallyIdentifiedTracks =
-      tracks.filter(item => item.manualIdentity).length;
-  return { ok: true, run: HandballPostgameSync.normalizeTrackingPocRun(next) };
+  const normalized = HandballPostgameSync.normalizeTrackingPocRun(next);
+  const truth = HandballPostgameSync.trackingManualTruth(
+    normalized.tracks, normalized.groundTruth);
+  const identityKey = item => item && item.nome
+    ? [item.team || "", item.numero ?? "",
+       String(item.nome).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+         .toLowerCase().trim()].join("|") : "";
+  const thisKey = identityKey(normalized.tracks.find(
+    item => item.id === trackId)?.manualIdentity);
+  const duplicateTrackIds = thisKey ? normalized.tracks
+    .filter(item => item.id !== trackId &&
+      identityKey(item.manualIdentity) === thisKey).map(item => item.id) : [];
+  return { ok: true, run: normalized, truth, duplicateTrackIds,
+    warning: duplicateTrackIds.length
+      ? "Aviso: esta atleta já está identificada noutro(s) trilho(s) (" +
+        duplicateTrackIds.join(", ") + "). Pode ser fragmentação do mesmo " +
+        "trilho; não conta duas vezes para precisão/recall."
+      : "" };
+}
+
+// Revisao manual por trilho: correcto / falso / fragmentado. E a verdade
+// manual que alimenta precisao/recall; sem ela nao ha veredicto.
+export function reviewManualTrack(run, trackId, status, options = {}) {
+  const next = clone(run || {});
+  const tracks = Array.isArray(next.tracks) ? next.tracks : [];
+  const track = tracks.find(item => item && item.id === trackId);
+  if (!track) return { ok: false, run: next, error: "Trilho não encontrado." };
+  if (!HandballPostgameSync.TRACKING_MANUAL_REVIEW_STATUSES.includes(status))
+    return { ok: false, run: next, error: "Estado de revisão inválido." };
+  const now = options.now || new Date().toISOString();
+  track.manualReview = status === "por-rever" ? null
+    : { status, source: "manual", updatedAt: now };
+  track.updatedAt = now;
+  next.updatedAt = now;
+  const normalized = HandballPostgameSync.normalizeTrackingPocRun(next);
+  return { ok: true, run: normalized,
+    truth: HandballPostgameSync.trackingManualTruth(
+      normalized.tracks, normalized.groundTruth) };
+}
+
+export function setManualGroundTruth(run, expectedTracks, options = {}) {
+  const next = clone(run || {});
+  const expected = num(expectedTracks);
+  if (expected === null || expected <= 0)
+    return { ok: false, run: next,
+      error: "Indica quantos trilhos reais de atletas deviam aparecer." };
+  const now = options.now || new Date().toISOString();
+  next.groundTruth = { expectedTracks: Math.round(expected),
+    source: "manual", updatedAt: now };
+  next.updatedAt = now;
+  const normalized = HandballPostgameSync.normalizeTrackingPocRun(next);
+  return { ok: true, run: normalized,
+    truth: HandballPostgameSync.trackingManualTruth(
+      normalized.tracks, normalized.groundTruth) };
 }
 
 export function trackingPocSummary(metadata) {
@@ -467,12 +616,16 @@ export function trackingPocSummary(metadata) {
     tracks: lastRun ? lastRun.tracks.length : 0,
     identified: lastRun
       ? lastRun.tracks.filter(track => track.manualIdentity).length : 0,
-    metrics: lastRun ? lastRun.metrics : null
+    metrics: lastRun ? lastRun.metrics : null,
+    truth: lastRun ? HandballPostgameSync.trackingManualTruth(
+      lastRun.tracks, lastRun.groundTruth) : null,
+    verdict: lastRun ? evaluateTrackingRun(lastRun).verdict : ""
   };
 }
 
 export const HandballTrackingPoc = Object.freeze({
   TRACKING_POC_LIMITS, imageSector, allImageSectors,
   buildTrackingPlan, detectMotionBlobs, trackDetections,
-  trackingVerdict, assignManualIdentity, trackingPocSummary
+  trackingVerdict, evaluateTrackingRun, assignManualIdentity,
+  reviewManualTrack, setManualGroundTruth, trackingPocSummary
 });

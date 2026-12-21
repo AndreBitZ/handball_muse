@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.66.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.66.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.66.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.66.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.66.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.67.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.67.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.67.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.67.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.67.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -1956,7 +1956,7 @@ function trackingIdentityOptions(g,track){
       options.push({value:team+"|"+index,
         label:((row[0]??"")+" "+(row[1]||"")).trim()+" · "+
           (team==="MinhaEquipa"?g.teamName:g.oppName),
-        numero:row[0],nome:row[1],cipa:row[2]||null});
+        numero:row[0],nome:row[1]});
     });
   });
   const identity=track.manualIdentity;
@@ -1964,8 +1964,7 @@ function trackingIdentityOptions(g,track){
   if(identity){
     const match=options.find(o=>o.value.includes("|")&&o.value.split("|")[1]!==""&&
       o.value.split("|")[0]===identity.team&&
-      ((identity.cipa&&o.cipa===identity.cipa)||
-       (String(o.numero??"")===String(identity.numero??"")&&o.nome===identity.nome)));
+      (String(o.numero??"")===String(identity.numero??"")&&o.nome===identity.nome));
     if(match)selected=match.value;
     else if(identity.team&&identity.numero==null&&!identity.nome)
       selected=identity.team+"|";
@@ -1981,35 +1980,64 @@ function trackingTrackRows(g,meta,canEdit){
   const run=poc.runs[poc.runs.length-1];
   if(!run||!run.tracks.length)
     return '<p class="hint">Ainda sem trilhos anónimos. No Mac, selecciona o MP4 no passo 4, declara as zonas visíveis e corre um POC curto explícito.</p>';
+  const identityKey=id=>id&&id.nome?[id.team||"",id.numero??"",
+    String(id.nome).normalize("NFD").replace(/[\u0300-\u036f]/g,"")
+      .toLowerCase().trim()].join("|"):"";
+  const identityCounts={};
+  run.tracks.forEach(track=>{const key=identityKey(track.manualIdentity);
+    if(key)identityCounts[key]=(identityCounts[key]||0)+1;});
+  const reviewLabels={"por-rever":"Por rever manualmente",
+    correcto:"Revisão manual: trilho real correcto",
+    falso:"Revisão manual: falso, não é atleta",
+    fragmentado:"Revisão manual: fragmentado/trocado"};
   return run.tracks.slice(0,40).map(track=>{
     const identity=trackingIdentityOptions(g,track);
+    const duplicate=identityKey(track.manualIdentity)&&
+      identityCounts[identityKey(track.manualIdentity)]>1;
+    const reviewStatus=track.manualReview?track.manualReview.status:"por-rever";
+    const usable=track.pointCount>=5&&
+      (track.endSecond-track.startSecond)>=2&&track.continuity>=0.6;
     const actions=canEdit?`<span class="localAnalysisActions">
       <select data-tracking-identity="${escHtml(track.id)}" aria-label="Identidade manual de ${escHtml(track.label)}">
         ${identity.options.map(o=>`<option value="${escHtml(o.value)}"${o.value===identity.selected?" selected":""}>${escHtml(o.label)}</option>`).join("")}
       </select>
       <button type="button" data-tracking-assign="${escHtml(track.id)}">Guardar identidade manual</button>
+      <select data-tracking-review="${escHtml(track.id)}" aria-label="Revisão manual de ${escHtml(track.label)}">
+        ${Object.entries(reviewLabels).map(([value,label])=>`<option value="${value}"${value===reviewStatus?" selected":""}>${label}</option>`).join("")}
+      </select>
+      <button type="button" data-tracking-review-save="${escHtml(track.id)}">Guardar revisão manual</button>
       ${hasLocalVideo(g)?`<button type="button" data-tracking-preview="${track.startSecond}">▶ ${fmtClock(track.startSecond)}</button>`:""}
     </span>`:"";
     return `<div class="localAnalysisRow"><span><b>${escHtml(track.label)}</b>
       <span class="clipStatusBadge">${track.manualIdentity?"Manual":"Anónimo"}</span>
+      <span class="clipStatusBadge">${usable?"Utilizável":"Curto/não utilizável"}</span>
+      ${duplicate?'<span class="clipStatusBadge">Aviso: atleta duplicada noutro trilho</span>':""}
       <small>${fmtClock(track.startSecond)}–${fmtClock(track.endSecond)} no vídeo · ${track.pointCount}/${track.expectedPoints} pontos · continuidade ${analysisPercent(track.continuity)} · ${track.gaps} falha(s) · ${track.suspectedSwaps} troca(s) suspeita(s)</small>
       <small>Sectores da imagem: ${escHtml(track.sectors.join(", ")||"—")} · força média ${analysisPercent(track.meanStrength)} · coordenadas só da imagem, sem posição completa no campo.</small>
-      <small>${escHtml(trackingIdentityText(track.manualIdentity))}</small>${actions}</span></div>`;
+      <small>${escHtml(trackingIdentityText(track.manualIdentity))} · ${escHtml(reviewLabels[reviewStatus])}${duplicate?" · duplicada pode ser fragmentação e não conta duas vezes para precisão/recall":""}</small>${actions}</span></div>`;
   }).join("");
 }
 function trackingMetricsText(run){
   if(!run||!run.metrics)
     return "Métricas: ainda sem POC de tracking. Corre um troço curto no Mac para medir cobertura, continuidade, fragmentação e trocas suspeitas.";
   const m=run.metrics;
+  const truth=run.groundTruth||m.manualExpectedTracks?
+    " Verdade manual: "+(m.manuallyReviewedTracks||0)+" revisto(s), "+
+    (m.manualExpectedTracks||0)+" esperado(s), precisão "+
+    analysisPercent(m.manualPrecision)+", recall "+
+    analysisPercent(m.manualRecall)+", F1 "+analysisPercent(m.manualF1)+".":
+    " Verdade manual: ainda sem revisão/esperados, sem precisão/recall.";
   return "Métricas do último POC: cobertura de detecção "+
     analysisPercent(m.detectionCoverage)+" ("+m.framesWithDetections+"/"+m.frames+
     " frames) · "+m.meanDetectionsPerFrame+" detecção(ões)/frame · "+
-    m.tracks+" trilho(s) · duração média "+m.meanTrackSeconds+
-    "s · continuidade "+analysisPercent(m.meanContinuity)+" · fragmentação "+
-    m.fragmentedTracks+" ("+m.fragmentationPerMinute+"/min) · trocas suspeitas "+
-    m.suspectedIdentitySwaps+" ("+m.suspectedSwapsPer10Minutes+
-    "/10 min extrapolado do troço curto) · movimento global da câmara "+
-    analysisPercent(m.cameraMotionMean)+".";
+    m.tracks+" trilho(s), "+(m.usableTracks||0)+" utilizável(is), "+
+    (m.shortTracks||0)+" curto(s), "+(m.onePointTracks||0)+
+    " de 1 ponto · duração média "+m.meanTrackSeconds+
+    "s · continuidade utilizáveis "+analysisPercent(m.meanContinuityUsable)+
+    " · fragmentação "+m.fragmentedTracks+" ("+m.fragmentationPerMinute+
+    "/min) · trocas suspeitas "+m.suspectedIdentitySwaps+
+    " no troço (sem extrapolação) · movimento global da câmara "+
+    analysisPercent(m.cameraMotionMean)+"."+truth;
 }
 function trackingPocSectionHtml(g,meta,canEdit){
   const poc=HandballPostgameSync.normalizeTrackingPoc(meta.trackingPoc);
@@ -2023,8 +2051,12 @@ function trackingPocSectionHtml(g,meta,canEdit){
     " · "+escHtml(last.status)+" · troço "+fmtClock(last.startSeconds)+
     " +"+last.durationSeconds+"s · "+last.frames+" frame(s) · "+
     last.detections+" detecção(ões) · "+last.tracks.length+" trilho(s)."):"";
-  const zoneText=last?("Zonas do campo declaradas visíveis: "+
+  const zoneText=last?("Zonas do campo declaradas no início: "+
     (last.visibleCourtZones.join(", ")||"nenhuma")+
+    "; no fim: "+((last.visibleCourtZonesEnd||[]).join(", ")||"não declaradas")+
+    "; sempre observadas: "+((last.alwaysObservedCourtZones||[]).join(", ")||"nenhuma")+
+    (last.zoneDeclarationUncertain?
+      ". Aviso pan/zoom: zonas incertas, declaração início/fim não fecha o enquadramento":"")+
     ". Não observadas: "+last.unobservedCourtZones.join(", ")+
     ". Sectores da imagem com movimento: "+
     (last.imageSectorsWithMotion.join(", ")||"nenhum")+
@@ -2045,7 +2077,8 @@ function trackingPocSectionHtml(g,meta,canEdit){
   </div>
   <p class="hint" id="trackingMetrics">${escHtml(trackingMetricsText(last))}</p>
   ${last?'<p class="hint" id="trackingZones">'+escHtml(zoneText)+"</p>":""}
-  ${last&&last.verdict?'<p class="hint" id="trackingVerdict"><b>Veredicto frio:</b> '+escHtml(last.verdict)+"</p>":""}
+  ${last?'<p class="hint" id="trackingVerdict"><b>Veredicto frio:</b> '+escHtml(summary.verdict||last.verdict||"")+"</p>":""}
+  ${last&&summary.truth&&summary.truth.duplicateIdentities?'<p class="warn" id="trackingDuplicateWarning">Aviso: '+summary.truth.duplicateIdentities+' atleta(s) identificada(s) em vários trilhos. Pode ser fragmentação; duplicadas não contam duas vezes para precisão/recall.</p>':""}
   ${warnings}
   ${canEdit?`<div class="localAnalysisControls">
     <label>Início no vídeo<input id="trackingStart" placeholder="mm:ss" value="${fmtClock(settings.startSeconds)}"></label>
@@ -2059,6 +2092,15 @@ function trackingPocSectionHtml(g,meta,canEdit){
     ${HandballPostgameSync.TRACKING_COURT_ZONES.map(zone=>
       `<label><input type="checkbox" data-tracking-zone="${zone.key}"${settings.visibleCourtZones.includes(zone.key)?" checked":""}> ${escHtml(zone.label)}</label>`).join("")}
   </fieldset>
+  <fieldset class="clipEditCategories"><legend>Zonas do campo visíveis no fim do troço (com pan, declara início e fim)</legend>
+    ${HandballPostgameSync.TRACKING_COURT_ZONES.map(zone=>
+      `<label><input type="checkbox" data-tracking-zone-end="${zone.key}"${(settings.visibleCourtZonesEnd||[]).includes(zone.key)?" checked":""}> ${escHtml(zone.label)}</label>`).join("")}
+  </fieldset>
+  ${last?`<div class="localAnalysisControls">
+    <label>Trilhos reais esperados (verdade manual)<input id="trackingExpected" type="number" min="1" max="40" step="1" value="${last.groundTruth?last.groundTruth.expectedTracks:""}"></label>
+    <button type="button" id="trackingTruthBtn">Guardar verdade manual</button>
+  </div>
+  <p class="hint">Precisão/recall só com revisão manual dos trilhos e esperados: revê cada trilho como correcto, falso ou fragmentado. Sem isso, sem veredicto de precisão.</p>`:""}
   <p class="hint" id="trackingSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — POC local, sem upload."
     :"Selecciona o MP4 local no passo 4 nesta sessão. O YouTube não dá frames à app."}</p>
@@ -2083,6 +2125,8 @@ function readTrackingSettings(){
     sensitivity:value("trackingSensitivity")||"media",
     visibleCourtZones:[...document.querySelectorAll("[data-tracking-zone]:checked")]
       .map(box=>box.dataset.trackingZone),
+    visibleCourtZonesEnd:[...document.querySelectorAll("[data-tracking-zone-end]:checked")]
+      .map(box=>box.dataset.trackingZoneEnd),
     updatedAt:new Date().toISOString()
   });
 }
@@ -2187,6 +2231,7 @@ async function runTrackingPocForGame(g,rerender){
       failedFrames:sampled.failed,detections:tracked.metrics.detections,
       tracks:tracked.tracks,metrics:tracked.metrics,
       visibleCourtZones:tracked.visibleCourtZones,
+      visibleCourtZonesEnd:tracked.visibleCourtZonesEnd,
       imageSectorsWithMotion:tracked.imageSectorsWithMotion,
       imageSectorsWithoutMotion:tracked.imageSectorsWithoutMotion,
       verdict:tracked.verdict,warnings,startedAt,finishedAt,
@@ -2262,7 +2307,7 @@ function bindTrackingPocSection(g,rerender){
         else{
           const row=(g.rosters&&g.rosters[team]||[])[Number(index)];
           if(Array.isArray(row))
-            identity={team,numero:row[0],nome:row[1],cipa:row[2]||null};
+            identity={team,numero:row[0],nome:row[1]};
         }
       }
       const result=assignTrackingIdentityForGame(g,trackId,identity);
@@ -2270,9 +2315,44 @@ function bindTrackingPocSection(g,rerender){
         mostrarMensagem(result&&result.error?result.error:
           "Identidade manual não guardada.");return;}
       save({touchGame:false}); rerender();
-      mostrarMensagem(identity?
+      mostrarMensagem((identity?
         "Identidade manual guardada no trilho. Sincroniza para o iPad ver o resumo.":
-        "Trilho voltou a anónimo. Sincroniza para o iPad ver o resumo.");};});
+        "Trilho voltou a anónimo. Sincroniza para o iPad ver o resumo.")+
+        (result.warning?" "+result.warning:""));};});
+  document.querySelectorAll("[data-tracking-review-save]").forEach(btn=>{
+    btn.onclick=()=>{
+      const trackId=btn.dataset.trackingReviewSave;
+      const select=document.querySelector(
+        '[data-tracking-review="'+trackId+'"]');
+      const poc=HandballPostgameSync.normalizeTrackingPoc(postgameMeta(g).trackingPoc);
+      const run=poc.runs[poc.runs.length-1];
+      if(!run){mostrarMensagem("Sem POC de tracking.");return;}
+      const result=HandballTrackingPoc.reviewManualTrack(
+        run,trackId,select?select.value:"por-rever");
+      if(!result.ok){mostrarMensagem(result.error);return;}
+      writePostgameVideo(g,{trackingPoc:{...poc,
+        runs:poc.runs.slice(0,-1).concat([result.run]),
+        updatedAt:result.run.updatedAt}});
+      save({touchGame:false}); rerender();
+      mostrarMensagem("Revisão manual guardada: "+result.truth.reviewedTracks+
+        " revisto(s), precisão "+analysisPercent(result.truth.precision)+
+        ", recall "+analysisPercent(result.truth.recall)+".");};});
+  const truthBtn=$("trackingTruthBtn");
+  if(truthBtn)truthBtn.onclick=()=>{
+    const poc=HandballPostgameSync.normalizeTrackingPoc(postgameMeta(g).trackingPoc);
+    const run=poc.runs[poc.runs.length-1];
+    if(!run){mostrarMensagem("Sem POC de tracking.");return;}
+    const expectedEl=$("trackingExpected");
+    const result=HandballTrackingPoc.setManualGroundTruth(
+      run,expectedEl?Number(expectedEl.value):null);
+    if(!result.ok){mostrarMensagem(result.error);return;}
+    writePostgameVideo(g,{trackingPoc:{...poc,
+      runs:poc.runs.slice(0,-1).concat([result.run]),
+      updatedAt:result.run.updatedAt}});
+    save({touchGame:false}); rerender();
+    mostrarMensagem("Verdade manual guardada: "+result.truth.expectedTracks+
+      " esperado(s), precisão "+analysisPercent(result.truth.precision)+
+      ", recall "+analysisPercent(result.truth.recall)+".");};
 }
 
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,

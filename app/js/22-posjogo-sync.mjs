@@ -479,6 +479,17 @@ function normalizeClip(raw, gameId) {
     // Etapa 5: revisao manual depois do automatico. O snapshot automatico
     // fica guardado para aprender padroes e para regenerar nao pisar.
     manualCorrection: raw.manualCorrection === true,
+    // Proveniencia por lado da janela: correccao manual do Andre vs
+    // sugestao automatica aplicada (analise local/Nvidia). Sugestao
+    // aplicada NUNCA alimenta padroes de margem nem medicao (prioridade 7).
+    correctionProvenance: (() => {
+      const src = isObj(raw.correctionProvenance) ? raw.correctionProvenance : {};
+      const clean = v => ["manual", "analise-local", "nvidia"].includes(v) ? v : null;
+      const out = {};
+      if (clean(src.inicio)) out.inicio = clean(src.inicio);
+      if (clean(src.fim)) out.fim = clean(src.fim);
+      return out;
+    })(),
     correctedFields: [...new Set((Array.isArray(raw.correctedFields) ? raw.correctedFields : [])
       .map(v => cleanToken(v)).filter(Boolean))],
     originalStartSeconds: cleanSecond(raw.originalStartSeconds),
@@ -645,7 +656,8 @@ export function normalizeLocalAnalysisSettings(raw) {
 function normalizeAnalysisMeasurement(raw) {
   if (!isObj(raw)) return null;
   const fields = ["confirmed", "evaluated", "withSuggestion", "baselineWithinTolerance",
-    "suggestedWithinTolerance", "correctionsAvoided", "regressions", "improved", "worsened"];
+    "suggestedWithinTolerance", "correctionsAvoided", "regressions", "improved", "worsened",
+    "excludedProvenance"];
   const out = {};
   fields.forEach(field => { out[field] = cleanSecond(raw[field]) || 0; });
   ["baselineMeanAbsStart", "baselineMeanAbsEnd", "baselineMeanAbsTotal",
@@ -657,7 +669,36 @@ function normalizeAnalysisMeasurement(raw) {
     });
   out.toleranceSeconds = Math.max(0, Math.min(10,
     Math.round(numOrNull(raw.toleranceSeconds) ?? 1)));
+  // Prioridade 8: a medicao declara exactamente os cortes medidos; sem
+  // isto nao ha prova de que Nvidia e local foram comparados no mesmo
+  // conjunto. IDs de corte nao sao dados pessoais.
+  out.clipIds = [...new Set((Array.isArray(raw.clipIds) ? raw.clipIds : [])
+    .map(id => cleanText(id, 100)).filter(Boolean))].sort().slice(0, 500);
   return withUnknown(raw, out);
+}
+export function normalizeAnalysisEvaluations(raw) {
+  const byId = {};
+  (Array.isArray(raw) ? raw : Object.values(isObj(raw) ? raw : {}))
+    .forEach(item => {
+      if (!isObj(item) || !item.clipId) return;
+      const suggestedStart = cleanSecond(item.suggestedStartSeconds);
+      const suggestedEnd = cleanSecond(item.suggestedEndSeconds);
+      if (suggestedStart === null || suggestedEnd === null ||
+          suggestedEnd <= suggestedStart) return;
+      const evaluation = withUnknown(item, {
+        clipId: cleanText(item.clipId, 100),
+        status: cleanToken(item.status, "proposto"),
+        currentStartSeconds: cleanSecond(item.currentStartSeconds),
+        currentEndSeconds: cleanSecond(item.currentEndSeconds),
+        suggestedStartSeconds: suggestedStart,
+        suggestedEndSeconds: suggestedEnd,
+        changed: item.changed === true,
+        score: cleanRatio(item.score)
+      });
+      byId[evaluation.clipId] = evaluation;
+    });
+  return Object.values(byId)
+    .sort((a, b) => a.clipId.localeCompare(b.clipId)).slice(0, 500);
 }
 export function normalizeLocalAnalysisRun(raw) {
   if (!isObj(raw) || !raw.id) return null;
@@ -666,6 +707,9 @@ export function normalizeLocalAnalysisRun(raw) {
     status: cleanToken(raw.status, "concluido"),
     scope: cleanToken(raw.scope, "ativos"),
     clipsAnalyzed: cleanSecond(raw.clipsAnalyzed) || 0,
+    clipsSkipped: cleanSecond(raw.clipsSkipped) || 0,
+    audioWindows: cleanSecond(raw.audioWindows) || 0,
+    audioWindowSeconds: cleanSecond(raw.audioWindowSeconds) || 0,
     samples: cleanSecond(raw.samples) || 0,
     motionSamples: cleanSecond(raw.motionSamples) || 0,
     audioSamples: cleanSecond(raw.audioSamples) || 0,
@@ -679,6 +723,9 @@ export function normalizeLocalAnalysisRun(raw) {
     processingSeconds: cleanSigned(raw.processingSeconds, 86400) === null
       ? null : Math.abs(cleanSigned(raw.processingSeconds, 86400)),
     measurement: normalizeAnalysisMeasurement(raw.measurement),
+    // Avaliacoes (so janelas por corte) permitem recomputar a medicao
+    // local exactamente no conjunto comparado com a Nvidia.
+    evaluations: normalizeAnalysisEvaluations(raw.evaluations),
     warnings: [...new Set((Array.isArray(raw.warnings) ? raw.warnings : [])
       .map(w => cleanText(w, 220)).filter(Boolean))].slice(0, 20),
     error: cleanText(raw.error, 220),
@@ -815,9 +862,29 @@ export function normalizeNvidiaPocRun(raw) {
     failures: cleanSecond(raw.failures) || 0,
     processingSeconds: cleanSigned(raw.processingSeconds, 86400) === null
       ? null : Math.abs(cleanSigned(raw.processingSeconds, 86400)),
+    // Prioridade 8: tempo total = extraccao local + API (a espera pela
+    // confirmacao do utilizador nao e processamento e fica fora).
+    extractionSeconds: cleanSigned(raw.extractionSeconds, 86400) === null
+      ? null : Math.abs(cleanSigned(raw.extractionSeconds, 86400)),
+    apiSeconds: cleanSigned(raw.apiSeconds, 86400) === null
+      ? null : Math.abs(cleanSigned(raw.apiSeconds, 86400)),
+    totalProcessingSeconds:
+      cleanSigned(raw.totalProcessingSeconds, 86400) === null
+        ? null : Math.abs(cleanSigned(raw.totalProcessingSeconds, 86400)),
+    localProcessingSeconds:
+      cleanSigned(raw.localProcessingSeconds, 86400) === null
+        ? null : Math.abs(cleanSigned(raw.localProcessingSeconds, 86400)),
     measurement: normalizeAnalysisMeasurement(raw.measurement),
     localMeasurement: normalizeAnalysisMeasurement(raw.localMeasurement),
-    verdict: cleanText(raw.verdict, 320),
+    evaluations: normalizeAnalysisEvaluations(raw.evaluations),
+    comparisonClipIds: [...new Set(
+      (Array.isArray(raw.comparisonClipIds) ? raw.comparisonClipIds : [])
+        .map(id => cleanText(id, 100)).filter(Boolean))].sort().slice(0, 500),
+    comparableConfirmed: cleanSecond(raw.comparableConfirmed) || 0,
+    minimumConfirmed: Math.max(1, Math.min(100,
+      cleanSecond(raw.minimumConfirmed) || 5)),
+    sampleSufficient: raw.sampleSufficient === true,
+    verdict: cleanText(raw.verdict, 900),
     warnings: [...new Set((Array.isArray(raw.warnings) ? raw.warnings : [])
       .map(w => cleanText(w, 220)).filter(Boolean))].slice(0, 20),
     error: cleanText(raw.error, 220),
@@ -903,20 +970,43 @@ export function normalizeTrackingPocSettings(raw) {
     sampleIntervalSeconds: interval === null ? 0.5 : Math.max(0.05, Math.min(60, interval)),
     sensitivity: cleanToken(src.sensitivity, "media"),
     visibleCourtZones: cleanTrackingZones(src.visibleCourtZones),
+    visibleCourtZonesEnd: cleanTrackingZones(src.visibleCourtZonesEnd),
     updatedAt: iso(src.updatedAt)
   });
+}
+// Prioridade 9: CIPA nunca entra nos metadados sincronizados do tracking,
+// nem como campo conhecido nem escondido em campos desconhecidos/futuros.
+function withoutTrackingCipa(value) {
+  if (Array.isArray(value)) return value.map(withoutTrackingCipa);
+  if (!isObj(value)) return value;
+  const out = {};
+  Object.entries(value).forEach(([key, item]) => {
+    if (/cipa/i.test(key)) return;
+    out[key] = withoutTrackingCipa(item);
+  });
+  return out;
 }
 function normalizeTrackingIdentity(raw) {
   if (!isObj(raw) || raw.source !== "manual") return null;
   const team = cleanTeam(raw.team);
   const numero = numOrNull(raw.numero);
   const nome = cleanText(raw.nome, 80);
-  const cipa = raw.cipa ? cleanText(raw.cipa, 40) : null;
-  if (!team && numero === null && !nome && !cipa) return null;
-  return withUnknown(raw, {
-    team, numero: numero === null ? null : Math.round(numero), nome, cipa,
+  if (!team && numero === null && !nome) return null;
+  return withoutTrackingCipa(withUnknown(raw, {
+    team, numero: numero === null ? null : Math.round(numero), nome,
     source: "manual", updatedAt: iso(raw.updatedAt)
-  });
+  }));
+}
+export const TRACKING_MANUAL_REVIEW_STATUSES = Object.freeze([
+  "por-rever", "correcto", "falso", "fragmentado"]);
+function normalizeTrackingManualReview(raw) {
+  if (!isObj(raw) || raw.source !== "manual") return null;
+  const status = TRACKING_MANUAL_REVIEW_STATUSES.includes(raw.status)
+    ? raw.status : "por-rever";
+  if (status === "por-rever") return null;
+  return withoutTrackingCipa(withUnknown(raw, {
+    status, source: "manual", updatedAt: iso(raw.updatedAt)
+  }));
 }
 function normalizeTrackingTrack(raw) {
   if (!isObj(raw) || !raw.id) return null;
@@ -933,7 +1023,7 @@ function normalizeTrackingTrack(raw) {
     }).filter(Boolean);
   const start = cleanSigned(raw.startSecond, 86400);
   const end = cleanSigned(raw.endSecond, 86400);
-  return withUnknown(raw, {
+  return withoutTrackingCipa(withUnknown(raw, {
     id: cleanText(raw.id, 80),
     label: cleanText(raw.label, 40),
     startSecond: start === null ? (points[0] ? points[0].t : null) : Math.abs(start),
@@ -947,8 +1037,9 @@ function normalizeTrackingTrack(raw) {
     meanStrength: cleanRatio(raw.meanStrength),
     sectors: cleanImageSectors(raw.sectors),
     manualIdentity: normalizeTrackingIdentity(raw.manualIdentity),
+    manualReview: normalizeTrackingManualReview(raw.manualReview),
     updatedAt: iso(raw.updatedAt)
-  });
+  }));
 }
 function normalizeTrackingMetrics(raw) {
   if (!isObj(raw)) return null;
@@ -957,7 +1048,7 @@ function normalizeTrackingMetrics(raw) {
     const value = cleanSigned(raw[field], 100000);
     return value === null ? null : Math.abs(value);
   };
-  return withUnknown(raw, {
+  return withoutTrackingCipa(withUnknown(raw, {
     frames: count("frames"), framesWithDetections: count("framesWithDetections"),
     detections: count("detections"), tracks: count("tracks"),
     detectionCoverage: cleanRatio(raw.detectionCoverage),
@@ -967,20 +1058,141 @@ function normalizeTrackingMetrics(raw) {
     fragmentedTracks: count("fragmentedTracks"),
     fragmentationPerMinute: decimal("fragmentationPerMinute"),
     suspectedIdentitySwaps: count("suspectedIdentitySwaps"),
-    suspectedSwapsPer10Minutes: decimal("suspectedSwapsPer10Minutes"),
+    // Sem extrapolacao de segundos para 10 minutos (prioridade 9).
+    suspectedSwapsPer10Minutes: null,
+    usableTracks: count("usableTracks"),
+    shortTracks: count("shortTracks"),
+    onePointTracks: count("onePointTracks"),
+    meanContinuityUsable: cleanRatio(raw.meanContinuityUsable),
+    manuallyReviewedTracks: count("manuallyReviewedTracks"),
+    manualCorrectTracks: count("manualCorrectTracks"),
+    manualFalseTracks: count("manualFalseTracks"),
+    manualFragmentedTracks: count("manualFragmentedTracks"),
+    manualExpectedTracks: count("manualExpectedTracks"),
+    manualTruePositives: count("manualTruePositives"),
+    manualPrecision: cleanRatio(raw.manualPrecision),
+    manualRecall: cleanRatio(raw.manualRecall),
+    manualF1: cleanRatio(raw.manualF1),
+    duplicateManualIdentities: count("duplicateManualIdentities"),
     cameraMotionMean: cleanRatio(raw.cameraMotionMean),
     observedCourtZoneCoverage: cleanRatio(raw.observedCourtZoneCoverage),
     imageSectorMotionCoverage: cleanRatio(raw.imageSectorMotionCoverage),
     manuallyIdentifiedTracks: count("manuallyIdentifiedTracks")
+  }));
+}
+// Verdade manual do tracking: precisao/recall so existem com revisao do
+// Andre e contagem esperada de trilhos reais. Duplicar a mesma atleta em
+// varios trilhos nao inflaciona verdadeiros positivos.
+export function trackingManualTruth(tracks, groundTruth) {
+  const list = Array.isArray(tracks) ? tracks : [];
+  const expected = isObj(groundTruth)
+    ? Math.max(0, Math.round(numOrNull(groundTruth.expectedTracks) || 0)) : 0;
+  const reviewed = list.filter(t => t.manualReview &&
+    t.manualReview.status !== "por-rever");
+  const correct = reviewed.filter(t => t.manualReview.status === "correcto");
+  const identityKey = identity => identity && identity.nome
+    ? [identity.team || "", identity.numero ?? "",
+       String(identity.nome).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
+         .toLowerCase().trim()].join("|") : "";
+  const seenCorrect = new Set();
+  let uniqueCorrect = 0;
+  correct.forEach(track => {
+    const key = identityKey(track.manualIdentity);
+    if (key && seenCorrect.has(key)) return;
+    if (key) seenCorrect.add(key);
+    uniqueCorrect++;
   });
+  const truePositives = expected ? Math.min(uniqueCorrect, expected) : uniqueCorrect;
+  const precision = reviewed.length ? truePositives / reviewed.length : null;
+  const recall = expected ? truePositives / expected : null;
+  const byIdentity = {};
+  list.forEach(track => {
+    const key = identityKey(track.manualIdentity);
+    if (key) byIdentity[key] = (byIdentity[key] || 0) + 1;
+  });
+  const duplicateIdentities = Object.values(byIdentity).filter(n => n > 1).length;
+  const duplicateTracks = Object.values(byIdentity)
+    .reduce((n, count) => n + Math.max(0, count - 1), 0);
+  const usable = list.filter(t => (t.pointCount || 0) >= 5 &&
+    ((t.endSecond ?? 0) - (t.startSecond ?? 0)) >= 2 &&
+    (t.continuity ?? 0) >= 0.6);
+  return {
+    expectedTracks: expected,
+    reviewedTracks: reviewed.length,
+    correctTracks: correct.length,
+    falseTracks: reviewed.filter(t => t.manualReview.status === "falso").length,
+    fragmentedTracks: reviewed.filter(t =>
+      t.manualReview.status === "fragmentado").length,
+    truePositives,
+    precision: precision === null ? null : Math.round(precision * 1000) / 1000,
+    recall: recall === null ? null : Math.round(recall * 1000) / 1000,
+    f1: precision && recall
+      ? Math.round(2 * precision * recall / (precision + recall) * 1000) / 1000
+      : (precision === 0 || recall === 0 ? 0 : null),
+    reviewCoverage: usable.length
+      ? Math.round(reviewed.filter(t => usable.includes(t)).length /
+          usable.length * 1000) / 1000 : null,
+    usableTracks: usable.length,
+    duplicateIdentities, duplicateTracks
+  };
+}
+function normalizeTrackingGroundTruth(raw) {
+  if (!isObj(raw) || raw.source !== "manual") return null;
+  const expected = numOrNull(raw.expectedTracks);
+  if (expected === null || expected <= 0) return null;
+  return withoutTrackingCipa(withUnknown(raw, {
+    expectedTracks: Math.max(1, Math.min(40, Math.round(expected))),
+    source: "manual", updatedAt: iso(raw.updatedAt)
+  }));
 }
 export function normalizeTrackingPocRun(raw) {
   if (!isObj(raw) || !raw.id) return null;
   const settings = normalizeTrackingPocSettings(raw);
-  const visibleCourtZones = cleanTrackingZones(raw.visibleCourtZones);
+  const visibleCourtZones = cleanTrackingZones(raw.visibleCourtZones)
+    .filter(key => TRACKING_ZONE_KEYS.has(key));
+  const visibleCourtZonesEnd = cleanTrackingZones(raw.visibleCourtZonesEnd)
+    .filter(key => TRACKING_ZONE_KEYS.has(key));
+  const observedCourtZones = [...new Set([
+    ...visibleCourtZones, ...visibleCourtZonesEnd])].sort();
+  const alwaysObservedCourtZones = visibleCourtZonesEnd.length
+    ? visibleCourtZones.filter(key => visibleCourtZonesEnd.includes(key))
+    : [];
   const tracks = (Array.isArray(raw.tracks) ? raw.tracks : [])
     .map(normalizeTrackingTrack).filter(Boolean).slice(0, 40);
-  return withUnknown(raw, {
+  const groundTruth = normalizeTrackingGroundTruth(raw.groundTruth);
+  const truth = trackingManualTruth(tracks, groundTruth);
+  const baseMetrics = normalizeTrackingMetrics(raw.metrics);
+  const usable = tracks.filter(t => (t.pointCount || 0) >= 5 &&
+    ((t.endSecond ?? 0) - (t.startSecond ?? 0)) >= 2 &&
+    (t.continuity ?? 0) >= 0.6);
+  const metrics = baseMetrics ? {
+    ...baseMetrics,
+    tracks: tracks.length,
+    usableTracks: usable.length,
+    shortTracks: tracks.length - usable.length,
+    onePointTracks: tracks.filter(t => (t.pointCount || 0) <= 1).length,
+    meanContinuityUsable: usable.length
+      ? Math.round(usable.reduce((n, t) => n + (t.continuity || 0), 0) /
+          usable.length * 1000) / 1000 : null,
+    manuallyReviewedTracks: truth.reviewedTracks,
+    manualCorrectTracks: truth.correctTracks,
+    manualFalseTracks: truth.falseTracks,
+    manualFragmentedTracks: truth.fragmentedTracks,
+    manualExpectedTracks: truth.expectedTracks,
+    manualTruePositives: truth.truePositives,
+    manualPrecision: truth.precision,
+    manualRecall: truth.recall,
+    manualF1: truth.f1,
+    duplicateManualIdentities: truth.duplicateIdentities,
+    manuallyIdentifiedTracks: tracks.filter(t => t.manualIdentity).length,
+    observedCourtZoneCoverage: Math.round(
+      observedCourtZones.length / TRACKING_COURT_ZONES.length * 1000) / 1000
+  } : null;
+  const zoneDeclarationUncertain = !!metrics &&
+    (metrics.cameraMotionMean ?? 0) >= 0.20 &&
+    (!visibleCourtZonesEnd.length ||
+      visibleCourtZones.join(",") !== visibleCourtZonesEnd.join(","));
+  return withoutTrackingCipa(withUnknown(raw, {
     id: cleanText(raw.id, 80),
     status: cleanToken(raw.status, "concluido"),
     startSeconds: settings.startSeconds,
@@ -990,11 +1202,12 @@ export function normalizeTrackingPocRun(raw) {
     frames: cleanSecond(raw.frames) || 0,
     failedFrames: cleanSecond(raw.failedFrames) || 0,
     detections: cleanSecond(raw.detections) || 0,
-    tracks,
-    metrics: normalizeTrackingMetrics(raw.metrics),
-    visibleCourtZones,
+    tracks, metrics, groundTruth,
+    visibleCourtZones, visibleCourtZonesEnd,
+    observedCourtZones, alwaysObservedCourtZones,
+    zoneDeclarationUncertain,
     unobservedCourtZones: TRACKING_COURT_ZONES.map(z => z.key)
-      .filter(key => !visibleCourtZones.includes(key)),
+      .filter(key => !observedCourtZones.includes(key)),
     imageSectorsWithMotion: cleanImageSectors(raw.imageSectorsWithMotion),
     imageSectorsWithoutMotion: cleanImageSectors(raw.imageSectorsWithoutMotion),
     verdict: cleanText(raw.verdict, 360),
@@ -1004,7 +1217,7 @@ export function normalizeTrackingPocRun(raw) {
     startedAt: iso(raw.startedAt), finishedAt: iso(raw.finishedAt),
     updatedAt: iso(raw.updatedAt) || iso(raw.finishedAt) || iso(raw.startedAt),
     deviceRole: cleanToken(raw.deviceRole) || null
-  });
+  }));
 }
 export function normalizeTrackingPocRuns(raw) {
   const byId = {};
@@ -1022,11 +1235,11 @@ export function normalizeTrackingPocRuns(raw) {
 }
 export function normalizeTrackingPoc(raw) {
   const src = isObj(raw) ? raw : {};
-  return withUnknown(src, {
+  return withoutTrackingCipa(withUnknown(src, {
     settings: normalizeTrackingPocSettings(src.settings),
     runs: normalizeTrackingPocRuns(src.runs),
     updatedAt: iso(src.updatedAt)
-  });
+  }));
 }
 function mergeTrackingPoc(local, remote) {
   const a = normalizeTrackingPoc(local), b = normalizeTrackingPoc(remote);
@@ -1035,13 +1248,13 @@ function mergeTrackingPoc(local, remote) {
     (String(b.settings.updatedAt || "") === String(a.settings.updatedAt || "") &&
       JSON.stringify(b.settings).length > JSON.stringify(a.settings).length)
     ? b.settings : a.settings;
-  return mergeUnknown(
+  return withoutTrackingCipa(mergeUnknown(
     String(b.updatedAt || "") > String(a.updatedAt || "") ? a : b,
     String(b.updatedAt || "") > String(a.updatedAt || "") ? b : a, {
     settings: newerSettings,
     runs: normalizeTrackingPocRuns([...a.runs, ...b.runs]),
     updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null
-  });
+  }));
 }
 
 function normalizeGameMeta(raw) {
@@ -1058,6 +1271,24 @@ function normalizeGameMeta(raw) {
   // Tombstone manda sobre copia antiga do mesmo corte.
   Object.entries(deletedClips).forEach(([id, when]) => {
     if (clips[id] && String(clips[id].updatedAt || "") <= when) delete clips[id];
+  });
+  // Legado prioridade 7: cortes confirmados aplicando sugestao antes de
+  // existir proveniencia ganham-na a partir da sugestao aplicada cuja
+  // janela coincide, lado a lado (so o lado que a sugestao mudou).
+  [["analise-local", normalizeLocalAnalysis(g.localAnalysis).suggestions],
+   ["nvidia", normalizeNvidiaPoc(g.nvidiaPoc).suggestions]].forEach(([source, suggestions]) => {
+    Object.values(suggestions || {}).forEach(suggestion => {
+      const clip = suggestion && clips[suggestion.clipId];
+      if (!clip || suggestion.status !== "aplicada") return;
+      const provenance = { ...(clip.correctionProvenance || {}) };
+      if (!provenance.inicio && suggestion.deltaStartSeconds &&
+          clip.startSeconds === suggestion.suggestedStartSeconds)
+        provenance.inicio = source;
+      if (!provenance.fim && suggestion.deltaEndSeconds &&
+          clip.endSeconds === suggestion.suggestedEndSeconds)
+        provenance.fim = source;
+      clip.correctionProvenance = provenance;
+    });
   });
   const off = isObj(g.videoOffsets) ? g.videoOffsets : {};
   const parsedVideo = parseYouTubeUrl(g.videoUrl);
@@ -1833,12 +2064,14 @@ export const HandballPostgameSync = Object.freeze({
   AUTOMATIC_CLIP_CATEGORIES, normalizeAutomaticClip, normalizeMarginPatterns,
   normalizeExportRecord, normalizeExportRecords,
   MY_CLIP_SELECTION_ID, normalizeClipSelection, normalizeClipSelections,
-  normalizeLocalAnalysisSettings, normalizeLocalAnalysisRun,
+  normalizeLocalAnalysisSettings, normalizeAnalysisEvaluations,
+  normalizeLocalAnalysisRun,
   normalizeLocalAnalysisRuns, normalizeLocalAnalysisSuggestion,
   normalizeLocalAnalysisSuggestions, normalizeLocalAnalysis,
   normalizeNvidiaPocSettings, normalizeNvidiaPocRun,
   normalizeNvidiaPocRuns, normalizeNvidiaPoc,
-  TRACKING_COURT_ZONES, normalizeTrackingPocSettings,
+  TRACKING_COURT_ZONES, TRACKING_MANUAL_REVIEW_STATUSES,
+  trackingManualTruth, normalizeTrackingPocSettings,
   normalizeTrackingPocRun, normalizeTrackingPocRuns, normalizeTrackingPoc,
   VIDEO_FIELD_KEYS, normalizeFieldVersions, normalizeDeletedCalibrationPoints,
   privacyConfirmationKey, validateVideoOffsets, applyPostgamePatch,

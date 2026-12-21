@@ -22,7 +22,7 @@ const check = (n, c) => (c ? ok : fail).push(n);
 const click = el => el.dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
 const btn = txt => [...d.querySelectorAll("button")].find(b => b.textContent.trim().startsWith(txt));
 try {
-  check("rodapé v8.66.0 JS", d.body.textContent.includes("v8.66.0 (JS)"));
+  check("rodapé v8.67.0 JS", d.body.textContent.includes("v8.67.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -425,7 +425,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.66.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.67.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1123,6 +1123,7 @@ try {
     !!d.getElementById("trackingDuration") &&
     d.getElementById("trackingDuration").max==="60" &&
     !!d.querySelector('[data-tracking-zone="Z3"]') &&
+    !!d.querySelector('[data-tracking-zone-end="Z3"]') &&
     !!d.getElementById("trackingConsent") &&
     !d.getElementById("trackingConsent").checked &&
     !!d.getElementById("trackingRunBtn"));
@@ -1169,13 +1170,29 @@ try {
     d.getElementById("trackingMetrics").textContent.includes("cobertura de detecção 100%") &&
     d.getElementById("trackingMetrics").textContent.includes("trocas suspeitas 1") &&
     d.getElementById("trackingZones").textContent.includes("Não observadas: Z1, Z4, Z5, Z6, Z7, Z8") &&
+    d.getElementById("trackingVerdict").textContent.includes("Sem veredicto: amostra insuficiente") &&
+    d.getElementById("trackingMetrics").textContent.includes("sem precisão/recall") &&
+    !!d.getElementById("trackingExpected") &&
+    !!d.querySelector('[data-tracking-review="anon-1"]') &&
     !!d.querySelector('[data-tracking-identity="anon-1"]'));
   d.querySelector('[data-tracking-identity="anon-1"]').value="MinhaEquipa|0";
   click(d.querySelector('[data-tracking-assign="anon-1"]'));
   check("etapa10 identidade manual guardada depois do trilho automatico",
     w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].tracks[0].manualIdentity.nome==="Jogadora Um" &&
     w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].tracks[0].manualIdentity.source==="manual" &&
+    !JSON.stringify(w.__ctx.store.posjogo.games[sessGame.id].trackingPoc).toLowerCase().includes("cipa") &&
     d.getElementById("trackingTracks").textContent.includes("Identidade manual: 11 Jogadora Um"));
+  d.querySelector('[data-tracking-review="anon-1"]').value="correcto";
+  click(d.querySelector('[data-tracking-review-save="anon-1"]'));
+  d.getElementById("trackingExpected").value="1";
+  click(d.getElementById("trackingTruthBtn"));
+  check("prioridade9 UI revisao verdade manual precisao recall",
+    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].tracks[0].manualReview.status==="correcto" &&
+    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].groundTruth.expectedTracks===1 &&
+    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].metrics.manualPrecision===1 &&
+    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].metrics.manualRecall===1 &&
+    d.getElementById("trackingMetrics").textContent.includes("precisão 100%") &&
+    d.getElementById("trackingVerdict").textContent.includes("Sem veredicto"));
   w.__ctx.driveConfig.deviceRole="live";
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="video"]'));
@@ -1186,7 +1203,9 @@ try {
     d.getElementById("trackingZones").textContent.includes("Não observadas") &&
     !d.getElementById("trackingRunBtn") &&
     !d.getElementById("trackingConsent") &&
-    !d.querySelector("[data-tracking-assign]"));
+    !d.querySelector("[data-tracking-assign]") &&
+    !d.querySelector("[data-tracking-review-save]") &&
+    !d.getElementById("trackingTruthBtn"));
   trackingGame.rosters=trackingRostersBefore;
   w.__ctx.driveConfig.deviceRole="postgame";
   w.__ctx.abrirJogo(sessGame.id);
@@ -1866,7 +1885,7 @@ setTimeout(async()=>{
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.66.0")&&idx.includes("app.css?v=v8.66.0")&&
+      idx.includes("main.mjs?v=v8.67.0")&&idx.includes("app.css?v=v8.67.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1883,17 +1902,17 @@ setTimeout(async()=>{
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.66.0')&&vig.includes('TARGET = "v8.66.0"')&&
+      idx.includes('js/atualizar.js?v=v8.67.0')&&vig.includes('TARGET = "v8.67.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.66.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.66.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.67.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.67.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.66.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.67.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2178,7 +2197,7 @@ setTimeout(async()=>{
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.66.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.67.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
