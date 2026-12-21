@@ -7,8 +7,8 @@
 // chamado por botao no Mac) e cortes confirmados servem so para medir
 // erro/correcções evitadas. Sem DOM, sem rede, sem upload, sem API: o
 // video, os frames e o audio nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.64.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.65.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.65.0";
 
 export const LOCAL_ANALYSIS_SCOPES = Object.freeze([
   { key: "ativos", label: "Activos (por rever + confirmados p/ medir)" },
@@ -18,7 +18,6 @@ export const LOCAL_ANALYSIS_SCOPES = Object.freeze([
 ]);
 export const LOCAL_ANALYSIS_LIMITS = Object.freeze({
   maxSamples: 20000,          // amostras de frame por execucao
-  maxAudioDecodedBytes: 512 * 1024 * 1024,
   minConfidenceScore: 0.42
 });
 
@@ -292,34 +291,122 @@ export function analysisClips(clips, scope = "ativos") {
 
 // Plano de amostragem: so janelas dos cortes (+ raio de procura), tempos
 // unicos ordenados para o Mac fazer seeks sequenciais no MP4 local.
+export function audioWindowsForClips(clips, options = {}) {
+  const settings = HandballPostgameSync.normalizeLocalAnalysisSettings(options);
+  const radius = settings.searchRadiusSeconds;
+  const duration = num(options.durationSeconds);
+  const windows = analysisClips(clips, settings.scope).map(clip => ({
+    startSecond: Math.max(0, Math.floor(clip.startSeconds - radius - 2)),
+    endSecond: Math.ceil(duration === null ? clip.endSeconds + radius + 2
+      : Math.min(duration, clip.endSeconds + radius + 2))
+  })).filter(w => w.endSecond > w.startSecond)
+    .sort((a, b) => a.startSecond - b.startSecond);
+  const merged = [];
+  windows.forEach(window => {
+    const last = merged[merged.length - 1];
+    if (last && window.startSecond <= last.endSecond)
+      last.endSecond = Math.max(last.endSecond, window.endSecond);
+    else merged.push({ ...window });
+  });
+  return merged;
+}
+
 export function buildAnalysisPlan(clips, options = {}) {
   const settings = HandballPostgameSync.normalizeLocalAnalysisSettings(options);
   const selected = analysisClips(clips, settings.scope);
   const radius = settings.searchRadiusSeconds;
-  const interval = settings.sampleIntervalSeconds;
   const duration = num(options.durationSeconds);
-  const times = new Set();
   const warnings = [];
-  selected.forEach(clip => {
-    const from = Math.max(0, Math.floor((clip.startSeconds - radius - 2) / interval) * interval);
-    const to = clip.endSeconds + radius + 2;
-    for (let t = from; t <= to; t += interval) {
-      const second = Math.round(t * 2) / 2;
-      if (duration === null || second <= duration) times.add(second);
-    }
-  });
-  let sampleTimes = [...times].sort((a, b) => a - b);
+  const timesFor = interval => {
+    const times = new Set();
+    selected.forEach(clip => {
+      const from = Math.max(0, Math.floor((clip.startSeconds - radius - 2) / interval) * interval);
+      const to = clip.endSeconds + radius + 2;
+      for (let t = from; t <= to; t += interval) {
+        const second = Math.round(t * 2) / 2;
+        if (duration === null || second <= duration) times.add(second);
+      }
+    });
+    return [...times].sort((a, b) => a - b);
+  };
+  // Prioridade 7: truncar a lista de tempos deixava os cortes tardios sem
+  // amostras mas contados como analisados. Em vez disso a amostragem fica
+  // mais grossa ate caber, para TODOS os cortes terem cobertura; o
+  // intervalo efectivo vai no aviso e na execucao.
+  let interval = settings.sampleIntervalSeconds;
+  let sampleTimes = timesFor(interval);
+  while (sampleTimes.length > LOCAL_ANALYSIS_LIMITS.maxSamples && interval < 64) {
+    interval *= 2;
+    sampleTimes = timesFor(interval);
+  }
+  let analyzedClips = selected, skippedClips = [];
   if (sampleTimes.length > LOCAL_ANALYSIS_LIMITS.maxSamples) {
-    warnings.push("Amostras limitadas a " + LOCAL_ANALYSIS_LIMITS.maxSamples +
-      ": reduz o âmbito ou aumenta o intervalo de amostragem.");
-    sampleTimes = sampleTimes.slice(0, LOCAL_ANALYSIS_LIMITS.maxSamples);
+    // Ultimo recurso (ambito enorme): analisar um prefixo de cortes com
+    // cobertura completa e declarar os restantes por analisar, nunca
+    // contar cortes sem amostras como analisados.
+    analyzedClips = [];
+    const kept = new Set();
+    for (const clip of selected) {
+      const from = Math.max(0, Math.floor((clip.startSeconds - radius - 2) / interval) * interval);
+      const own = [];
+      for (let t = from; t <= clip.endSeconds + radius + 2; t += interval) {
+        const second = Math.round(t * 2) / 2;
+        if (duration === null || second <= duration) own.push(second);
+      }
+      const fresh = own.filter(t => !kept.has(t));
+      if (kept.size + fresh.length > LOCAL_ANALYSIS_LIMITS.maxSamples) {
+        skippedClips.push(clip);
+        continue;
+      }
+      fresh.forEach(t => kept.add(t));
+      analyzedClips.push(clip);
+    }
+    sampleTimes = [...kept].sort((a, b) => a - b);
+    warnings.push(skippedClips.length + " corte(s) ficaram por analisar nesta " +
+      "execução (limite de amostras): reduz o âmbito ou analisa outra vez. " +
+      "Não contam como analisados nem entram na medição.");
+  } else if (interval !== settings.sampleIntervalSeconds) {
+    warnings.push("Amostragem ajustada para " + String(interval).replace(".", ",") +
+      "s para todos os " + selected.length + " corte(s) terem cobertura " +
+      "dentro do limite de amostras (em vez de truncar os cortes tardios).");
   }
   if (!selected.length)
     warnings.push("Sem cortes neste âmbito. Gera cortes primeiro (etapa 4) e confirma alguns para medir (etapa 5).");
+  const audioWindows = audioWindowsForClips(
+    Object.fromEntries(analyzedClips.map(c => [c.id, c])),
+    { ...settings, durationSeconds: duration });
   return {
-    settings, clips: selected, sampleTimes,
+    settings, clips: analyzedClips, skippedClips,
+    analyzedClipIds: analyzedClips.map(c => c.id),
+    skippedClipIds: skippedClips.map(c => c.id),
+    sampleTimes, effectiveSampleIntervalSeconds: interval,
+    audioWindows,
+    audioWindowSeconds: audioWindows.reduce(
+      (n, w) => n + (w.endSecond - w.startSecond), 0),
     estimatedSamples: sampleTimes.length, warnings
   };
+}
+
+// Cobertura real depois da amostragem: corte so conta como analisado se
+// tiver amostras de sinal suficientes na sua janela (+ raio). Frames que
+// falharam nao viram analise inventada.
+export function analysisCoverage(plan, rawSamples, options = {}) {
+  const settings = HandballPostgameSync.normalizeLocalAnalysisSettings(
+    options.settings || (plan && plan.settings) || options);
+  const radius = settings.searchRadiusSeconds;
+  const samples = normalizeSignalSamples(rawSamples);
+  const minSamples = Math.max(2, Math.round(num(options.minSamples) ?? 3));
+  const analyzedClipIds = [], skippedClipIds = [...((plan && plan.skippedClipIds) || [])];
+  ((plan && plan.clips) || []).forEach(clip => {
+    const count = samples.filter(sample =>
+      (sample.motion !== null || sample.audioRms !== null ||
+        sample.scoreboard !== null) &&
+      sample.t >= clip.startSeconds - radius - 2 &&
+      sample.t <= clip.endSeconds + radius + 2).length;
+    if (count >= minSamples) analyzedClipIds.push(clip.id);
+    else skippedClipIds.push(clip.id);
+  });
+  return { analyzedClipIds, skippedClipIds };
 }
 
 function candidateScore(candidate, currentSecond, radius) {
@@ -344,7 +431,10 @@ export function suggestClipWindows(clips, signalEvents, options = {}) {
   const events = signalEvents || {};
   const now = options.now || new Date().toISOString();
   const runId = options.runId || "";
-  const selected = analysisClips(clips, settings.scope);
+  const analyzedIds = Array.isArray(options.analyzedClipIds)
+    ? new Set(options.analyzedClipIds.map(String)) : null;
+  const selected = analysisClips(clips, settings.scope)
+    .filter(clip => !analyzedIds || analyzedIds.has(clip.id));
   const suggestions = {};
   const evaluations = [];
   selected.forEach(clip => {
@@ -458,8 +548,16 @@ export function measureSuggestions(clips, evaluations, options = {}) {
   const tolerance = Math.max(0, Math.min(10,
     Math.round(num(options.toleranceSeconds) ?? 1)));
   const byId = clips || {};
-  const confirmed = (evaluations || []).filter(e =>
+  const allConfirmed = (evaluations || []).filter(e =>
     byId[e.clipId] && byId[e.clipId].status === "confirmado");
+  // Proveniencia: janela confirmada aplicando sugestao automatica nao e
+  // referencia independente; fora da medicao (contada a parte).
+  const confirmed = allConfirmed.filter(e => {
+    const provenance = byId[e.clipId].correctionProvenance || {};
+    return provenance.inicio !== "analise-local" && provenance.inicio !== "nvidia" &&
+      provenance.fim !== "analise-local" && provenance.fim !== "nvidia";
+  });
+  const excludedProvenance = allConfirmed.length - confirmed.length;
   let baselineWithin = 0, suggestedWithin = 0, correctionsAvoided = 0;
   let regressions = 0, improved = 0, worsened = 0, withSuggestion = 0;
   const baseStart = [], baseEnd = [], baseTotal = [];
@@ -488,6 +586,7 @@ export function measureSuggestions(clips, evaluations, options = {}) {
   });
   const avg = values => values.length ? round1(mean(values)) : null;
   return {
+    excludedProvenance,
     confirmed: confirmed.length,
     evaluated: confirmed.length,
     withSuggestion,
@@ -513,26 +612,40 @@ export function applyLocalAnalysisSuggestions(clips, suggestions, ids, options =
   const now = options.now || new Date().toISOString();
   let nextClips = { ...(clips || {}) };
   const nextSuggestions = clone(suggestions || {});
-  const applied = [], skipped = [];
+  const applied = [], skipped = [], skippedReasons = {};
   wanted.forEach(clipId => {
     const clip = nextClips[clipId];
     const suggestion = nextSuggestions[clipId];
     if (!clip || !suggestion || suggestion.status !== "proposta" ||
         clip.status !== "proposto") {
       skipped.push(clipId);
+      skippedReasons[clipId] = "nao-aplicavel";
+      return;
+    }
+    // Sugestao obsoleta: a janela do corte mudou depois da analise.
+    // Aplicar por cima apagaria a correccao mais recente; recusar.
+    if (Math.round(clip.startSeconds) !== suggestion.currentStartSeconds ||
+        Math.round(clip.endSeconds) !== suggestion.currentEndSeconds) {
+      skipped.push(clipId);
+      skippedReasons[clipId] = "obsoleta";
       return;
     }
     const result = HandballClipReview.correctClipInMap(nextClips, clipId, {
       startSeconds: suggestion.suggestedStartSeconds,
       endSeconds: suggestion.suggestedEndSeconds
-    }, { now });
-    if (!result.ok) { skipped.push(clipId); return; }
+    }, { now, provenance: options.provenance || "analise-local" });
+    if (!result.ok) {
+      skipped.push(clipId);
+      skippedReasons[clipId] = "invalida";
+      return;
+    }
     nextClips = result.clips;
     nextSuggestions[clipId] = { ...suggestion, status: "aplicada",
       appliedAt: now, updatedAt: now };
     applied.push(clipId);
   });
-  return { clips: nextClips, suggestions: nextSuggestions, applied, skipped };
+  return { clips: nextClips, suggestions: nextSuggestions, applied, skipped,
+    skippedReasons };
 }
 
 export function ignoreLocalAnalysisSuggestions(suggestions, ids, options = {}) {
@@ -630,7 +743,7 @@ export function audioFrameFeatures(channelData, sampleRate, options = {}) {
       }
     }
     out.push({
-      t: round3(start / rate),
+      t: round3((num(options.startSecond) || 0) + start / rate),
       audioRms: round3(rms),
       audioPeak: round3(peak),
       tonalRatio, dominantFrequency
@@ -656,7 +769,8 @@ export function localAnalysisSummary(metadata) {
 export const HandballLocalAnalysis = Object.freeze({
   LOCAL_ANALYSIS_SCOPES, LOCAL_ANALYSIS_LIMITS,
   normalizeSignalSamples, detectSignalEvents, analysisClips,
-  buildAnalysisPlan, suggestClipWindows, measureSuggestions,
+  buildAnalysisPlan, audioWindowsForClips, analysisCoverage,
+  suggestClipWindows, measureSuggestions,
   applyLocalAnalysisSuggestions, ignoreLocalAnalysisSuggestions,
   audioFrameFeatures, localAnalysisSummary
 });

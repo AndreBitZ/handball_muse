@@ -8,8 +8,8 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.64.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.65.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.65.0";
 
 export const NVIDIA_ENDPOINT =
   "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -400,8 +400,10 @@ export function nvidiaPocSummary(poc) {
 
 // Aplicar/ignorar reutiliza a regra da etapa 8: so IDs pedidos, so
 // cortes por rever, so sugestoes em proposta. Confirmados intactos.
-export const applyNvidiaSuggestions =
-  HandballLocalAnalysis.applyLocalAnalysisSuggestions;
+export function applyNvidiaSuggestions(clips, suggestions, ids, options = {}) {
+  return HandballLocalAnalysis.applyLocalAnalysisSuggestions(
+    clips, suggestions, ids, { ...options, provenance: "nvidia" });
+}
 export const ignoreNvidiaSuggestions =
   HandballLocalAnalysis.ignoreLocalAnalysisSuggestions;
 

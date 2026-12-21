@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.64.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.64.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.64.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.64.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.65.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.65.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.65.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.65.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.65.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -1028,6 +1028,9 @@ function localAnalysisSuggestionRows(g,meta,canEdit){
     aplicada:"Aplicada por ti",ignorada:"Ignorada por ti"};
   return suggestions.slice(0,120).map(suggestion=>{
     const clip=clips[suggestion.clipId];
+    const stale=suggestion.status==="proposta"&&
+      (Math.round(clip.startSeconds)!==suggestion.currentStartSeconds||
+       Math.round(clip.endSeconds)!==suggestion.currentEndSeconds);
     const delta=(suggestion.deltaStartSeconds>0?"+":"")+suggestion.deltaStartSeconds+
       "s início · "+(suggestion.deltaEndSeconds>0?"+":"")+
       suggestion.deltaEndSeconds+"s fim";
@@ -1036,7 +1039,8 @@ function localAnalysisSuggestionRows(g,meta,canEdit){
     const actions=canEdit?`<span class="localAnalysisActions">
       ${hasLocalVideo(g)?`<button type="button" data-analysis-preview="${suggestion.currentStartSeconds}">▶ Actual ${fmtClock(suggestion.currentStartSeconds)}</button>
       <button type="button" data-analysis-preview="${suggestion.suggestedStartSeconds}">▶ Sugestão ${fmtClock(suggestion.suggestedStartSeconds)}</button>`:""}
-      ${suggestion.status==="proposta"&&clip.status==="proposto"?
+      ${stale?'<small class="warn">Sugestão obsoleta: a janela do corte mudou depois da análise. Analisa outra vez; aplicar está recusado para não apagar a correcção mais recente.</small>':""}
+      ${suggestion.status==="proposta"&&clip.status==="proposto"&&!stale?
         `<button type="button" class="primary" data-analysis-apply="${escHtml(suggestion.clipId)}">Aplicar sugestão</button>
          <button type="button" data-analysis-ignore="${escHtml(suggestion.clipId)}">Ignorar</button>`:""}
       </span>`:"";
@@ -1252,42 +1256,97 @@ async function sampleLocalMp4Frames(g,plan,settings,hooks){
     try{video.load();}catch(e){}
   }
 }
-async function sampleLocalMp4Audio(g,settings,hooks){
+// Audio SO nas janelas dos cortes (prioridade 7): nunca descodificar o
+// MP4 inteiro. Captura PCM via WebAudio enquanto o video local toca cada
+// janela fundida; cancelar pausa o video e desliga a captura de imediato.
+async function sampleLocalMp4Audio(g,plan,settings,hooks){
   hooks=hooks||{};
   const entry=localVideoFiles.get(g.id);
-  if(!entry||!entry.file)return {samples:[],warning:"Sem ficheiro MP4 nesta sessão para áudio."};
-  const meta=postgameMeta(g);
-  const duration=meta.localMp4&&meta.localMp4.durationSeconds;
-  const estimatedBytes=duration?duration*16000*2*4:null;
-  if(estimatedBytes&&estimatedBytes>HandballLocalAnalysis.LOCAL_ANALYSIS_LIMITS.maxAudioDecodedBytes)
-    return {samples:[],warning:"Áudio não descodificado: MP4 longo demais para descodificar inteiro sem risco de memória no Safari. Movimento/paragens continuam; buzina fica por avaliar."};
+  if(!entry||!entry.file)return {samples:[],warning:"Sem ficheiro MP4 nesta sessão para áudio.",windows:0,windowSeconds:0};
+  const windows=(plan&&plan.audioWindows)||[];
+  const windowSeconds=windows.reduce((n,w)=>n+(w.endSecond-w.startSecond),0);
+  if(!windows.length)
+    return {samples:[],warning:"Sem janelas de cortes para áudio.",windows:0,windowSeconds:0};
   const AudioCtor=window.AudioContext||window.webkitAudioContext;
-  if(!AudioCtor||typeof entry.file.arrayBuffer!=="function")
-    return {samples:[],warning:"Este Safari não descodifica o áudio do MP4 para análise local. Buzina fica por avaliar."};
-  let context=null;
+  if(!AudioCtor)
+    return {samples:[],warning:"Este Safari não dá WebAudio para capturar o áudio das janelas. Buzina fica por avaliar; movimento continua.",windows:windows.length,windowSeconds};
+  const video=document.createElement("video");
+  video.src=entry.url; video.playsInline=true; video.preload="auto";
+  let context=null,source=null,processor=null,gain=null;
+  const abortError=()=>new DOMException("Análise cancelada.","AbortError");
   try{
-    if(hooks.signal&&hooks.signal.aborted)
-      throw new DOMException("Análise cancelada.","AbortError");
-    context=new AudioCtor({sampleRate:16000});
-    const buffer=await entry.file.arrayBuffer();
-    if(hooks.signal&&hooks.signal.aborted)
-      throw new DOMException("Análise cancelada.","AbortError");
-    const decoded=await context.decodeAudioData(buffer);
-    if(hooks.signal&&hooks.signal.aborted)
-      throw new DOMException("Análise cancelada.","AbortError");
-    const channels=decoded.numberOfChannels||1;
-    const mono=new Float32Array(decoded.length);
-    for(let channel=0;channel<channels;channel++){
-      const data=decoded.getChannelData(channel);
-      for(let i=0;i<data.length;i++)mono[i]+=data[i]/channels;
+    if(hooks.signal&&hooks.signal.aborted)throw abortError();
+    context=new AudioCtor();
+    if(context.state==="suspended"&&typeof context.resume==="function")
+      await context.resume();
+    if(typeof context.createMediaElementSource!=="function"||
+       typeof context.createScriptProcessor!=="function")
+      return {samples:[],warning:"Este Safari não permite capturar o áudio do MP4 por janelas. Buzina fica por avaliar; movimento continua.",windows:windows.length,windowSeconds};
+    source=context.createMediaElementSource(video);
+    processor=context.createScriptProcessor(4096,2,1);
+    gain=context.createGain(); gain.gain.value=0;
+    source.connect(processor); processor.connect(gain); gain.connect(context.destination);
+    if(video.readyState<1)await waitVideoEvent(video,"loadedmetadata",30000,hooks.signal);
+    const samples=[];
+    for(let index=0;index<windows.length;index++){
+      const windowRange=windows[index];
+      if(hooks.signal&&hooks.signal.aborted)throw abortError();
+      const chunks=[]; let chunkStart=null;
+      processor.onaudioprocess=event=>{
+        if(video.paused)return;
+        const input=event.inputBuffer;
+        const channels=input.numberOfChannels||1;
+        const length=input.length;
+        const mono=new Float32Array(length);
+        for(let channel=0;channel<channels;channel++){
+          const data=input.getChannelData(channel);
+          for(let i=0;i<length;i++)mono[i]+=data[i]/channels;
+        }
+        if(chunkStart===null)
+          chunkStart=Math.max(windowRange.startSecond,
+            video.currentTime-length/context.sampleRate);
+        chunks.push(mono);
+      };
+      video.currentTime=windowRange.startSecond;
+      await waitVideoEvent(video,"seeked",8000,hooks.signal);
+      await video.play();
+      await new Promise((resolve,reject)=>{
+        const timer=setInterval(()=>{
+          if(hooks.signal&&hooks.signal.aborted){cleanup();reject(abortError());}
+          else if(video.ended||video.currentTime>=windowRange.endSecond){
+            cleanup();resolve();}
+        },100);
+        const cleanup=()=>{clearInterval(timer);
+          if(hooks.signal)hooks.signal.removeEventListener("abort",onAbort);};
+        const onAbort=()=>{cleanup();reject(abortError());};
+        if(hooks.signal)hooks.signal.addEventListener("abort",onAbort,{once:true});
+      });
+      video.pause();
+      processor.onaudioprocess=null;
+      const total=chunks.reduce((n,c)=>n+c.length,0);
+      if(total&&chunkStart!==null){
+        const pcm=new Float32Array(total); let offset=0;
+        chunks.forEach(chunk=>{pcm.set(chunk,offset);offset+=chunk.length;});
+        samples.push(...HandballLocalAnalysis.audioFrameFeatures(
+          pcm,context.sampleRate,{hopSeconds:0.25,startSecond:chunkStart}));
+      }
+      if(typeof hooks.onProgress==="function")
+        hooks.onProgress((index+1)/windows.length,index+1,windows.length);
     }
-    return {samples:HandballLocalAnalysis.audioFrameFeatures(
-      mono,decoded.sampleRate,{hopSeconds:0.25}),warning:""};
+    return {samples,warning:"",windows:windows.length,windowSeconds};
   }catch(error){
     if(error&&error.name==="AbortError")throw error;
-    return {samples:[],warning:"Áudio do MP4 não descodificado neste Safari ("+
-      String(error&&error.message||error)+"). Buzina fica por avaliar; movimento continua."};
+    return {samples:[],warning:"Áudio das janelas não capturado neste Safari ("+
+      String(error&&error.message||error)+"). Buzina fica por avaliar; movimento continua.",
+      windows:windows.length,windowSeconds};
   }finally{
+    try{video.pause();}catch(e){}
+    if(processor){processor.onaudioprocess=null;
+      try{processor.disconnect();}catch(e){}}
+    if(source)try{source.disconnect();}catch(e){}
+    if(gain)try{gain.disconnect();}catch(e){}
+    video.removeAttribute("src");
+    try{video.load();}catch(e){}
     if(context&&typeof context.close==="function")try{await context.close();}catch(e){}
   }
 }
@@ -1329,21 +1388,35 @@ async function analyzeLocalMp4ForGame(g,rerender){
       onProgress:(fraction,done,total)=>setLocalAnalysisProgress(
         0.02+fraction*0.68,"Frames locais "+done+"/"+total+
         " · movimento/paragens"+(settings.useScoreboard?" + marcador":"")+"…")});
-    let audio={samples:[],warning:""};
+    let audio={samples:[],warning:"",windows:0,windowSeconds:0};
     if(settings.useAudio){
-      setLocalAnalysisProgress(0.74,"A descodificar áudio local para buzina candidata…");
-      audio=await sampleLocalMp4Audio(g,settings,{signal:controller.signal});
+      setLocalAnalysisProgress(0.74,"A capturar áudio só nas "+
+        plan.audioWindows.length+" janela(s) dos cortes ("+
+        plan.audioWindowSeconds+"s) para buzina candidata…");
+      audio=await sampleLocalMp4Audio(g,plan,settings,{
+        signal:controller.signal,
+        onProgress:(fraction,done,total)=>setLocalAnalysisProgress(
+          0.74+fraction*0.14,"Áudio das janelas "+done+"/"+total+"…")});
     }
+    const coverage=HandballLocalAnalysis.analysisCoverage(plan,
+      [...frames.samples,...audio.samples],{settings});
     setLocalAnalysisProgress(0.9,"A cruzar sinais com os cortes registados…");
     const events=HandballLocalAnalysis.detectSignalEvents(
       [...frames.samples,...audio.samples],settings);
     const meta=postgameMeta(g);
     const suggested=HandballLocalAnalysis.suggestClipWindows(
-      meta.clips||{},events,{...settings,runId,now:new Date().toISOString()});
+      meta.clips||{},events,{...settings,runId,now:new Date().toISOString(),
+        analyzedClipIds:coverage.analyzedClipIds});
     const measurement=HandballLocalAnalysis.measureSuggestions(
       meta.clips||{},suggested.evaluations,{toleranceSeconds:1});
     const warnings=[...plan.warnings,...events.warnings];
     if(audio.warning)warnings.push(audio.warning);
+    if(coverage.skippedClipIds.length)warnings.push(
+      coverage.skippedClipIds.length+" corte(s) sem amostras suficientes "+
+      "ficaram por analisar e fora da medição (sem tempo inventado).");
+    if(measurement.excludedProvenance)warnings.push(
+      measurement.excludedProvenance+" confirmado(s) vindos de sugestão "+
+      "automática aplicada ficaram fora da medição (referência não independente).");
     if(frames.failed)warnings.push(frames.failed+
       " amostra(s) de frame falharam no MP4 local e ficaram fora, sem tempo inventado.");
     if(!measurement.confirmed)
@@ -1354,6 +1427,9 @@ async function analyzeLocalMp4ForGame(g,rerender){
       status:frames.failed||audio.warning?"parcial":"concluido",
       scope:settings.scope,
       clipsAnalyzed:suggested.clipsAnalyzed,
+      clipsSkipped:coverage.skippedClipIds.length,
+      audioWindows:audio.windows||0,
+      audioWindowSeconds:audio.windowSeconds||0,
       samples:events.samples,
       motionSamples:events.motionSamples,
       audioSamples:events.audioSamples,
@@ -1443,7 +1519,9 @@ function bindLocalAnalysisSection(g,rerender){
     const meta=postgameMeta(g);
     const ids=Object.values((meta.localAnalysis&&meta.localAnalysis.suggestions)||{})
       .filter(s=>s.status==="proposta"&&s.confidence==="alta"&&
-        meta.clips[s.clipId]&&meta.clips[s.clipId].status==="proposto")
+        meta.clips[s.clipId]&&meta.clips[s.clipId].status==="proposto"&&
+        Math.round(meta.clips[s.clipId].startSeconds)===s.currentStartSeconds&&
+        Math.round(meta.clips[s.clipId].endSeconds)===s.currentEndSeconds)
       .map(s=>s.clipId);
     if(!ids.length){
       mostrarMensagem("Sem sugestões de confiança alta por aplicar.");return;}
@@ -1461,7 +1539,10 @@ function bindLocalAnalysisSection(g,rerender){
     btn.onclick=()=>{
       const result=applyLocalAnalysisForGame(g,[btn.dataset.analysisApply]);
       if(!result||!result.applied.length){
-        mostrarMensagem("Sugestão já não está aplicável. Analisa outra vez ou corrige na revisão.");return;}
+        mostrarMensagem(result&&result.skippedReasons&&
+          result.skippedReasons[btn.dataset.analysisApply]==="obsoleta"?
+          "Sugestão obsoleta recusada: a janela do corte mudou depois da análise. Analisa outra vez.":
+          "Sugestão já não está aplicável. Analisa outra vez ou corrige na revisão.");return;}
       save({touchGame:false}); rerender();
       mostrarMensagem("Sugestão aplicada e corte confirmado. Sincroniza para o iPad ver o timestamp.");};});
   document.querySelectorAll("[data-analysis-ignore]").forEach(btn=>{

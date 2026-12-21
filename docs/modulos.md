@@ -242,7 +242,7 @@ fora da impressão. Só apresentação: lógica, dados, sincronização e
 botões/ordem do Ao vivo intactos. Etapa 6 aguarda confirmação de André
 no aparelho.
 
-## Prioridade 6 da auditoria (v8.64.0)
+## Prioridade 6 da auditoria (v8.65.0)
 
 Bundle lazy `posjogo` reúne os módulos 24–30 e só é importado ao abrir a
 aba Vídeo de um jogo terminado. O módulo 22 permanece no núcleo porque

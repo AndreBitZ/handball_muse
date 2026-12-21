@@ -4,8 +4,8 @@
 // proposto e aprender padroes de margem das correccoes confirmadas.
 // Modulo puro: sem DOM, sem rede, sem dados de equipas. Quem chama (Mac)
 // grava no fragmento posjogo; o iPad apenas consulta os estados.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.64.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.64.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.65.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.65.0";
 
 export const CLIP_REVIEW_STATUSES = Object.freeze([
   { key: "proposto", label: "Por rever" },
@@ -158,6 +158,18 @@ export function correctClip(clip, patch = {}, options = {}) {
     return { ok: true, unchanged: true,
       clip: HandballPostgameSync.normalizeAutomaticClip(clone(clip), clip.gameId) };
   const at = nowIso(options);
+  // Proveniencia por lado: so muda no lado cuja janela muda nesta
+  // correccao; confirmar sem tocar na janela sugerida mantem a origem
+  // automatica, e corrigir a mao depois passa esse lado a manual.
+  const provenanceSource = ["manual", "analise-local", "nvidia"]
+    .includes(options.provenance) ? options.provenance : "manual";
+  const correctionProvenance = { ...(clip.correctionProvenance || {}) };
+  if (start !== cleanSecond(clip.startSeconds))
+    correctionProvenance.inicio = provenanceSource;
+  if (end !== cleanSecond(clip.endSeconds))
+    correctionProvenance.fim = provenanceSource;
+  if (start === originalStart) delete correctionProvenance.inicio;
+  if (end === originalEnd) delete correctionProvenance.fim;
   const corrected = {
     ...clone(clip),
     startSeconds: start, endSeconds: end, athlete, athleteTeam,
@@ -169,6 +181,7 @@ export function correctClip(clip, patch = {}, options = {}) {
       : Math.max(0, Math.min(60, originalMarginAfter + (end - originalEnd))),
     status: "confirmado",
     manualCorrection: correctedFields.size > 0,
+    correctionProvenance,
     correctedFields: [...correctedFields],
     originalStartSeconds: originalStart, originalEndSeconds: originalEnd,
     originalMarginBefore, originalMarginAfter,
@@ -230,14 +243,19 @@ export function learnMarginPatterns(metadata, options = {}) {
         ? fields.includes("inicio") : startDelta !== 0;
       const endCorrected = fields.length
         ? fields.includes("fim") : endDelta !== 0;
-      if (startCorrected && startDelta !== 0 && clip.marginBefore != null) {
+      const provenance = clip.correctionProvenance || {};
+      // Sugestao automatica aplicada nao e correccao manual: fora dos
+      // padroes. Legado sem proveniencia conta como manual.
+      if (startCorrected && startDelta !== 0 && clip.marginBefore != null &&
+          provenance.inicio !== "analise-local" && provenance.inicio !== "nvidia") {
         const key = marginBeforeCategoryOfClip(clip);
         if (key) {
           bucket(key).before.push(clip.marginBefore);
           bucket(key).beforeDelta.push(startDelta);
         }
       }
-      if (endCorrected && endDelta !== 0 && clip.marginAfter != null) {
+      if (endCorrected && endDelta !== 0 && clip.marginAfter != null &&
+          provenance.fim !== "analise-local" && provenance.fim !== "nvidia") {
         const key = marginAfterCategoryOfClip(clip);
         if (key) {
           bucket(key).after.push(clip.marginAfter);

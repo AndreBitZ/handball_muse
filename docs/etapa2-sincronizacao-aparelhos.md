@@ -130,7 +130,7 @@ sem gravar fragmentos.
   baseline de versão antiga, `updatedAt` envenenado, tombstone/meta e
   derivados bloqueados no Mac.
 
-## Prioridade 6 da auditoria (v8.64.0)
+## Prioridade 6 da auditoria (v8.65.0)
 
 - Apagar atleta limpa também o pós-jogo: nome, CIPA, número, identidade
   manual de tracking, filtros de selecção, labels e nomes de ficheiros de
