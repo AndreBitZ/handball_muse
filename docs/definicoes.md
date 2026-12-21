@@ -11,11 +11,12 @@ Aplicam-se à letra na folha muse_andebol, na web app e em todos os relatórios.
 ## PACE
 
 - Um ataque é o registo de cada linha.
+- **Bloco/Roubo ao vivo**: tocar na atleta e escolher **Bloco (sofreu)** ou **Roubo (sofreu)** significa que essa atleta sofreu; a adversária escolhida a seguir fez. A inversa é explícita: **Bloco Feito**/**Roubo Feito**, em que a seleccionada fez e a seguinte sofreu.
 - **PACE simples** = remates (Golo, Defesa, Fora/Poste) + perdas sem remate (Perda Bola, Falha Técnica, Roubo Sofrido). É a contagem usada nas análises das primeiras jornadas.
 - **PACE completo** = todas as linhas da equipa, **excepto** Time-out e linhas de Exclusão 2'/Desqualificação. Inclui faltas sofridas e 7m.
 - A diferença (completo − simples) mede a influência das faltas e paragens.
 - Nunca comparar PACE completo com contagens de ataques anteriores sem dizer qual se usa.
-- **Posses ligadas** (etapa 2) são ataques derivados dos eventos: exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse; Bloco e Roubo Feito fecham a posse adversária como transição defensiva; Falta Sofrida continua o ataque. Usar posses para eficiência e PACE para volume/ritmo. Não somar os três.
+- **Posses ligadas** (etapa 2) são ataques derivados dos eventos: exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse; Bloco Feito e Roubo Feito fecham a posse adversária como transição defensiva; Falta Sofrida continua o ataque. Usar posses para eficiência e PACE para volume/ritmo. Não somar os três.
 
 ## Sequência 7m com exclusão (3 linhas, por esta ordem)
 

@@ -1,9 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.47.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.47.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.47.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.47.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.48.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.48.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.48.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.48.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.48.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -284,6 +285,18 @@ function renderClipList(g){
   if(playBtn)playBtn.onclick=()=>playLocalPlaylist(g,clips,{label:"clips filtrados"});
   el.querySelectorAll("[data-local-clip]").forEach(b=>b.onclick=()=>seekLocalVideo(g,Number(b.dataset.localClip)));
 }
+// Etapa 2: link/offsets vivem nos metadados pos-jogo (fragmento proprio),
+// espelhados no jogo so para leitura. Guardar video nao toca no jogo nem
+// nos eventos: no Mac isto e a unica escrita devolvida a Drive.
+function writePostgameVideo(g,url,off1,off2){
+  const now=new Date().toISOString();
+  ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(ctx.store.posjogo);
+  const prev=ctx.store.posjogo.games[g.id]||{clips:{},deletedClips:{}};
+  ctx.store.posjogo.games[g.id]={videoUrl:url,videoOffsets:{1:off1,2:off2},
+    clips:prev.clips||{},deletedClips:prev.deletedClips||{},updatedAt:now};
+  delete ctx.store.posjogo.deletedGames[g.id];
+  g.videoUrl=url; g.videoOffsetSeconds=off1; g.videoOffsets={1:off1,2:off2};
+}
 function bindVideoSection(g,rerender){
   const saveBtn=$("videoSaveBtn"); if(!saveBtn)return;
   saveBtn.onclick=()=>{
@@ -293,12 +306,12 @@ function bindVideoSection(g,rerender){
     if($("videoUrlInput").value.trim()&&!url){mostrarMensagem("Link de vídeo inválido. Cola um endereço http/https completo.");return;}
     if($("videoUrlInput").value.trim()&&!url){mostrarMensagem("O vídeo não fica na Drive nem aceita link inválido. Usa link YouTube ou selecciona o MP4 local neste aparelho.");return;}
     if(off1===null||off2===null){mostrarMensagem("Desfasamento inválido. Usa segundos ou mm:ss, por exemplo 750 ou 12:30.");return;}
-    g.videoUrl=url; g.videoOffsetSeconds=off1; g.videoOffsets={1:off1,2:off2}; g.updatedAt=new Date().toISOString();
+    writePostgameVideo(g,url,off1,off2);
     save(); rerender();
   };
   const rm=$("videoRemoveBtn");
   if(rm)rm.onclick=async()=>{ if(await confirmarNaApp("Remover o link do vídeo deste jogo? O vídeo em si não é apagado.")){
-    g.videoUrl=""; g.videoOffsetSeconds=0; g.videoOffsets={1:0,2:0}; g.updatedAt=new Date().toISOString(); save(); rerender(); } };
+    writePostgameVideo(g,"",0,0); save(); rerender(); } };
   const localFile=$("videoLocalFile");
   if(localFile)localFile.onchange=()=>{
     const f=localFile.files&&localFile.files[0]; if(!f)return;
@@ -308,13 +321,13 @@ function bindVideoSection(g,rerender){
     localVideoFiles.set(g.id,{url:URL.createObjectURL(f),name:f.name});
     // So metadados/referencia; o ficheiro nunca e enviado nem sincronizado.
     g.videoLocal={name:f.name,size:f.size,lastModified:f.lastModified||null,type:f.type||"video/mp4"};
-    g.updatedAt=new Date().toISOString(); save(); rerender();
+    save(); rerender();
   };
   const localRm=$("videoLocalRemoveBtn");
   if(localRm)localRm.onclick=()=>{
     const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
     localVideoFiles.delete(g.id); delete g.videoLocal;
-    g.updatedAt=new Date().toISOString(); save(); rerender(); };
+    save(); rerender(); };
   const player=$("localVideoPlayer");
   if(player&&hasLocalVideo(g))player.src=localVideoFiles.get(g.id).url;
   const plPrev=$("localPlaylistPrev"),plNext=$("localPlaylistNext"),plStop=$("localPlaylistStop");

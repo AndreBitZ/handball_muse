@@ -20,6 +20,7 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.48.0";
 export const FRAGMENT_SCHEMA = "handball_muse_fragmento";
 export const MANIFEST_SCHEMA = "handball_muse_manifesto";
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -238,8 +239,15 @@ export async function buildFragments(store, revision, opts) {
     { kind: "atletas", key: "atletas", data: { atletas: sanitizeAtletas(store.atletas, store.deletedAtletas) } },
     { kind: "fap", key: "fap", data: { fap: clone(store.fap || null) } },
     { kind: "treinos", key: "treinos", data: { treinos: clone(store.treinos || []) } },
+    // Etapa 2: metadados pos-jogo em fragmento proprio. O Mac devolve so
+    // isto (+meta de preferencias); eventos/jogos nao mudam quando ele grava.
+    { kind: "posjogo", key: "posjogo", data: { posjogo:
+        HandballPostgameSync.seedPostgameFromGames(store.posjogo, store.games) } },
     { kind: "meta", key: "meta", data: {
-        current: store.current || null,
+        // current e navegacao deste aparelho: fora do meta sincronizado,
+        // para consultar no Mac nao mudar fragmento nem roubar o jogo
+        // aberto no iPad.
+        current: null,
         // Sem deviceId do aparelho actual: trocar de aparelho nao pode, so
         // por si, mudar o fragmento meta nem forcar revisao nova. Quem
         // escreveu fica no manifesto (lastWriter) e no espelho central.
@@ -270,6 +278,11 @@ export async function buildFragments(store, revision, opts) {
     // Marcadores locais de derivados: nao fazem parte do conteudo do jogo;
     // inclui-los fazia o fragmento mudar sem o jogo mudar.
     delete game.derivedKey; delete game.derivedRevision;
+    // Referencia MP4 local e deste aparelho: nunca sincroniza.
+    delete game.videoLocal;
+    // Link/offsets de video vivem no fragmento posjogo: guardar video no
+    // Mac nao muda o fragmento do jogo nem os eventos.
+    delete game.videoUrl; delete game.videoOffsets; delete game.videoOffsetSeconds;
     specs.push({ kind: "jogo", key: "jogo:" + g.id, data: { game }, game: g });
   });
 
@@ -361,6 +374,9 @@ export async function validateManifest(manifest) {
   REQUIRED_KINDS.forEach(k => {
     if (kinds[k] !== 1) fail("fragmento obrigatorio " + k + " em falta ou duplicado.");
   });
+  // posjogo e opcional na leitura (manifestos antigos nao o tem) mas
+  // nunca duplicado.
+  if ((kinds.posjogo || 0) > 1) fail("fragmento posjogo duplicado.");
   if (!HEX64.test(manifest.checksum || "")) fail("sem checksum.");
   const calc = await sha256Hex(canonicalJson(manifest.lastWriter
     ? { revision: manifest.revision, fragments: manifest.fragments, lastWriter: manifest.lastWriter }
@@ -422,6 +438,8 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     }
   }
   const meta = byKind.meta || {}, prefs = meta.prefs || {};
+  const posjogo = HandballPostgameSync.normalizePostgameMetadata(
+    (byKind.posjogo || {}).posjogo || null);
   const atletas = clone((byKind.atletas || {}).atletas || {});
   const treinos = clone((byKind.treinos || {}).treinos || []);
   const deletedGames = clone(meta.deletedGames || {});
@@ -450,7 +468,7 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,
     dashboardTiles: clone(Array.isArray(prefs.dashboardTiles)?prefs.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
     posicoesZerozero: clone(meta.posicoesZerozero || null),
-    treinos, deletedTreinos, deletedAtletas, games, deletedGames,
+    treinos, deletedTreinos, deletedAtletas, games, deletedGames, posjogo,
     _fapIncomplete: !!reusedEntries.fap,
     _reusedFragmentEntries: reusedEntries
   };

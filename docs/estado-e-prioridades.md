@@ -26,7 +26,6 @@ activar extras opcionais.
   Fragmentos órfãos têm plano dry-run `orphanRetentionPlan`: referenciados
   pelo manifesto ficam sempre; candidatos só órfãos com mais de 90 dias;
   nada é apagado sem aprovação explícita.
-- Checklist de prova sábado/domingo visível no Hoje, recolhida.
 
 ## Continua dependente de prova/decisão
 

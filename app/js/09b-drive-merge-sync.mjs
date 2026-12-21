@@ -1,10 +1,11 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.47.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.47.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.47.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.47.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.47.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.48.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.48.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.48.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.48.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.48.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.48.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -234,6 +235,61 @@ function assertSyncSafety(remote,manual){
   assessment.summary=summary;
   return assessment;
 }
+// Etapa 2: ambito de escrita por papel, avaliado ANTES de fundir/gravar.
+// Baseline = checksums dos fragmentos na ultima sincronizacao deste
+// aparelho (so local, em driveConfig). Sem baseline valido usa-se a
+// heuristica de edicoes locais mais recentes que a copia da Drive.
+async function assertRoleWriteScope(remote,previousManifest,reusedFapEntry){
+  if(deviceRole()!=="postgame"||!remote) return null;
+  const known=ctx.driveConfig.knownFragmentChecksums||null;
+  const baseline=(known&&ctx.driveConfig.lastSync&&
+    known.appVersion===ctx.APP_VERSION&&
+    Number(known.revision)===Number(ctx.driveConfig.lastRevision)&&known.checksums)
+    ? known.checksums : null;
+  let localFragments=null;
+  try{
+    ctx.store.games.forEach(classifyGame);
+    const built=await HandballFragments.buildFragments(syncStoreView(),
+      Math.max(1,(Number(remote.revision)||0)+1),
+      {gamePathParts:driveGamePath,reuseEntries:reusedFapEntry?{fap:reusedFapEntry}:{}});
+    localFragments=built.fragments;
+  }catch(e){ localFragments=null; }
+  const assessment=HandballPostgameSync.assessRoleWrite({
+    role:"postgame",baseline:localFragments?baseline:null,localFragments,
+    localStore:ctx.store,remoteStore:remote});
+  if(!baseline&&ctx.driveConfig.lastSync&&ctx.store.pendingDriveSync){
+    const edits=HandballPostgameSync.localEditsBeyondRemote(ctx.store,remote);
+    if(edits.length)
+      assessment.blockers.push("Âmbito de escrita do Mac: edições de jogos/treinos neste aparelho que a Drive não tem ("+
+        edits.join(", ")+"). No Pós-jogo só se devolvem metadados de vídeo/cortes; escreve jogos e eventos no iPad (Ao vivo). Nada foi gravado.");
+  }
+  if(assessment.blockers.length) throw new Error(assessment.blockers.join("\n\n"));
+  return assessment;
+}
+// Depois da fusao, o Mac fica com a copia da Drive em tudo o que nao e
+// pos-jogo/preferencias: mesmo que a fusao tenha trazido lacunas locais,
+// nada disso volta a ser gravado pelo Mac.
+function enforcePostgameScope(remote){
+  if(deviceRole()!=="postgame"||!remote) return;
+  const clone=v=>JSON.parse(JSON.stringify(v??null));
+  const shells=(ctx.store.games||[]).filter(g=>isShellGame(g)&&
+    !(remote.games||[]).some(r=>r.id===g.id));
+  ctx.store.games=[...clone(remote.games||[]),...shells];
+  ctx.store.atletas=clone(remote.atletas||{});
+  ctx.store.treinos=clone(remote.treinos||[]);
+  ctx.store.equipas=clone(remote.equipas||ctx.store.equipas||[]);
+  ctx.store.deletedGames=clone(remote.deletedGames||{});
+  ctx.store.deletedTreinos=clone(remote.deletedTreinos||{});
+  ctx.store.deletedAtletas=clone(remote.deletedAtletas||{});
+  if(remote.minhaEquipa)ctx.store.minhaEquipa=remote.minhaEquipa;
+  ctx.store.posjogo=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,ctx.store.games);
+  ctx.store.games.forEach(g=>{
+    const meta=ctx.store.posjogo.games[g.id];
+    if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
+      g.videoOffsetSeconds=meta.videoOffsets[1]||0; }
+  });
+  ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||ctx.game;
+}
 async function verifyCentralReadBack(saved,revision,payloadText){
   if(!saved||!saved.id)throw new Error("Leitura de volta: espelho central sem id devolvido pela Drive. Sincronização não declarada concluída.");
   const back=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
@@ -417,6 +473,16 @@ function mergeDriveDatabase(remote){
     (g.events||[]).forEach(e=>{if(String(e.cipa||"")===k){delete e.cipa;e.jogadora="";}});
     Object.values(g.rosters||{}).forEach(r=>(r||[]).forEach(pl=>{if(String(pl[2]||"")===k){pl[1]="";pl[2]="";}}));
   }));
+  // Etapa 2: metadados pos-jogo fundem por ID de corte com tombstones,
+  // separados dos eventos. Legado videoUrl/offsets dentro do jogo semeia
+  // os metadados uma vez; depois os metadados mandam na leitura do video.
+  ctx.store.posjogo=HandballPostgameSync.seedPostgameFromGames(
+    HandballPostgameSync.mergePostgameMetadata(ctx.store.posjogo,remote.posjogo),games);
+  games.forEach(g=>{
+    const meta=ctx.store.posjogo.games[g.id];
+    if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
+      g.videoOffsetSeconds=meta.videoOffsets[1]||0; }
+  });
   ctx.store.games = games;
   ctx.store.deletedGames = deleted;
   ctx.store.current = currentId;
@@ -470,6 +536,12 @@ async function verifyDatabaseChecksum(db,label){
   const calc=await sha256Hex(JSON.stringify(core));
   if(calc && calc!==db.checksum)
     throw new Error("Integridade: checksum não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
+  if(db.posjogo!==undefined&&db.posjogoChecksum){
+    const posCalc=await HandballFragments.contentChecksum(
+      HandballPostgameSync.normalizePostgameMetadata(db.posjogo)).catch(()=>null);
+    if(posCalc&&posCalc!==db.posjogoChecksum)
+      throw new Error("Integridade: checksum pos-jogo não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
+  }
   if(db.fap&&db.fap.escaloes&&db.fapChecksum){
     const fapCalc=await HandballFragments.contentChecksum(db.fap).catch(()=>null);
     if(fapCalc&&fapCalc!==db.fapChecksum)
@@ -528,10 +600,13 @@ async function driveDatabasePayload(revision){
   if(fapCompleto&&fapCompleto.escaloes&&!fapChecksum)
     throw new Error("Integridade: sem SHA-256 para verificar o FAP; espelho central nao gravado.");
   const equipas=teamCatalog();
+  const posjogo=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,view.games);
+  const posjogoChecksum=await HandballFragments.contentChecksum(posjogo).catch(()=>null);
+  const payloadGames=view.games.map(g=>{const c=Object.assign({},g);delete c.videoLocal;delete c.videoUrl;delete c.videoOffsets;delete c.videoOffsetSeconds;return c;});
   // Checksum da base no formato legacy (aparelhos com versao anterior
   // continuam a ler o espelho); o FAP completo e verificado pelo
   // fapChecksum proprio em verifyDatabaseChecksum/assertCompleteDatabase.
-  const core={revision,current:view.current,atletas,games:view.games,deletedGames:ctx.store.deletedGames||{},
+  const core={revision,current:view.current,atletas,games:payloadGames,deletedGames:ctx.store.deletedGames||{},
     treinos:ctx.store.treinos||[],deletedTreinos:ctx.store.deletedTreinos||{},
     deletedAtletas:ctx.store.deletedAtletas||{}};
   const checksum=await sha256Hex(JSON.stringify(core));
@@ -544,7 +619,7 @@ async function driveDatabasePayload(revision){
     nota: "Esta base manda. jogo.json e eventos.csv nas pastas dos jogos são derivados.",
     estrutura: "handballmuse/epoca/escalao/equipa/campeonato/Jogos/jogo",
     equipas,
-    revision, checksum, fapChecksum,
+    revision, checksum, fapChecksum, posjogo, posjogoChecksum,
     updatedAt: new Date().toISOString(),
     deviceId: ctx.driveConfig.localDeviceId,
     lastWriter: currentWriter(revision),
@@ -560,7 +635,7 @@ async function driveDatabasePayload(revision){
     photosSenior: ctx.store.photosSenior!==false, photosYouth: !!ctx.store.photosYouth,
     dashboardTiles: Array.isArray(ctx.store.dashboardTiles)?ctx.store.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],
     posicoesZerozero: ctx.store.posicoesZerozero||null,
-    games: view.games,
+    games: payloadGames,
     deletedGames: ctx.store.deletedGames || {}
   };
   assertNoLocalCredentials(payloadObject,"espelho central");
@@ -1231,6 +1306,7 @@ async function syncDriveDatabase(manual,opts){
     // ligacao ligada a inspeccao, base vazia/paralela, revisao a regredir,
     // base mais pequena, apagamentos que encolhem e conflito visivel.
     const safety=assertSyncSafety(remote,manual);
+    await assertRoleWriteScope(remote,previousManifest,reusedFapEntry);
     safety.warnings.forEach(w=>{ fragmentNote+=" ⚠ "+w; });
     if(safety.conflict&&!safety.conflict.localPending)
       fragmentNote+=" Conflito visível resolvido por adopção: "+HandballDeviceSafety.writerText(safety.conflict.writer)+".";
@@ -1292,6 +1368,7 @@ async function syncDriveDatabase(manual,opts){
         }
       }
       progress(60,"a fundir dados"); mergeDriveDatabase(remote);
+      enforcePostgameScope(remote);
       recordSyncDiagnostic(remote,null);
       // Calendario adoptado fica persistido/cache Hoje mesmo se a escrita
       // seguinte falhar: nunca voltar a 0 por falha posterior a fusao.
@@ -1317,6 +1394,32 @@ async function syncDriveDatabase(manual,opts){
         ctx.driveConfig.pendingFragments=HandballFragments.pendingEntries(null,revision,e);
         saveDriveConfig();
       }
+    }
+    // Etapa 2: no Mac, o plano fragmentado so escreve posjogo/meta. Os
+    // outros fragmentos reutilizam as entradas do manifesto da Drive
+    // (migracao de formato incluida): o Mac nunca grava jogo/evento.
+    if(plan&&deviceRole()==="postgame"&&previousManifest&&remote&&
+       Number(previousManifest.revision)===Number(remote.revision)){
+      const prevByKey=new Map(previousManifest.fragments.map(e=>[e.key,e]));
+      const writable=HandballPostgameSync.POSTGAME_WRITABLE_KINDS;
+      plan.built.fragments=plan.built.fragments.map(f=>{
+        if(writable.includes(f.kind))return f;
+        const prev=prevByKey.get(f.key);
+        return prev?{key:f.key,kind:f.kind,path:[...prev.path],
+          fileName:prev.path[prev.path.length-1],revision:prev.revision,
+          checksum:prev.checksum,bytes:prev.bytes||0,data:f.data,content:null,reused:true}:f;
+      });
+      prevByKey.forEach((prev,key)=>{
+        if(!plan.built.fragments.some(f=>f.key===key)&&!writable.includes(prev.kind))
+          plan.built.fragments.push({key,kind:prev.kind,path:[...prev.path],
+            fileName:prev.path[prev.path.length-1],revision:prev.revision,
+            checksum:prev.checksum,bytes:prev.bytes||0,data:{},content:null,reused:true});
+      });
+      plan.diff=HandballFragments.diffFragments(plan.built.fragments,previousManifest);
+      plan.toWrite=plan.diff.changed.filter(f=>writable.includes(f.kind));
+      plan.diff.unchanged.forEach(f=>{
+        if(repairKeys.includes(f.key)&&writable.includes(f.kind)&&!f.reused)plan.toWrite.push(f);
+      });
     }
     const mirrorDue=HandballFragments.centralMirrorDue(ctx.driveConfig,today,opts.forceCentralMirror);
     // Medida 1: sem delta, sem reparacao e sem espelho devido, nao reescrever
@@ -1364,7 +1467,7 @@ async function syncDriveDatabase(manual,opts){
       // FAP separado: so se o fragmento FAP mudou e nao foi reutilizado lazy.
       ctx.store._fapSeparateSaved=!!reusedFapEntry;
       ctx.store._fapChecksum=null;
-      const fapChanged=!plan||plan.toWrite.some(f=>f.kind==="fap");
+      const fapChanged=deviceRole()!=="postgame"&&(!plan||plan.toWrite.some(f=>f.kind==="fap"));
       if(!reusedFapEntry&&fapChanged&&ctx.store.fap&&ctx.store.fap.escaloes){
         const fapChecksum=await HandballFragments.contentChecksum(ctx.store.fap).catch(()=>null);
         ctx.store._fapChecksum=fapChecksum;
@@ -1443,13 +1546,19 @@ async function syncDriveDatabase(manual,opts){
       const finalWriter=noDelta&&safety.summary&&safety.summary.lastWriter
         ? safety.summary.lastWriter : currentWriter(revision);
       recordKnownBase(finalSummary,finalWriter);
+      if(plan&&plan.built){
+        ctx.driveConfig.knownFragmentChecksums={revision,appVersion:ctx.APP_VERSION,
+          checksums:Object.fromEntries(plan.built.fragments.map(f=>[f.key,f.checksum]))};
+      }else if(!fragmented){
+        ctx.driveConfig.knownFragmentChecksums=null;
+      }
       ctx.driveConfig.lastConflict=null;
       if(ctx.driveConfig.firstConnection&&ctx.driveConfig.firstConnection.status==="confirmed")
         ctx.driveConfig.firstConnection.syncedRevision=revision;
       fragmentNote+=" "+HandballDeviceSafety.writerText(finalWriter)+".";
     }
     // Medida 5: derivados em segundo plano, fora do tempo critico.
-    const derivedQueued=queueDerivedGames(revision);
+    const derivedQueued=deviceRole()==="postgame"?0:queueDerivedGames(revision);
     if(derivedQueued)fragmentNote+=" "+derivedQueued+" derivado(s) em segundo plano.";
     progress(100,"concluído");
     ctx.driveConfig.lastSync=new Date().toLocaleString("pt-PT");

@@ -165,13 +165,13 @@ const setFragmented = (dev, on) => {
   const iManA = upsA.indexOf("handball_muse_manifesto.json");
   const iCentralA = upsA.lastIndexOf("handball_muse_base_dados.json");
   check("defeito: fragmentos, manifesto e central espelho gravados por esta ordem",
-    upsA.filter(n => n.startsWith("fragmento_")).length === 6 &&
+    upsA.filter(n => n.startsWith("fragmento_")).length === 7 &&
     iFragA >= 0 && iManA > iFragA && iCentralA > iManA);
   const manifestA = drive.contentOf("handball_muse_manifesto.json");
   const centralA = drive.contentOf("handball_muse_base_dados.json");
   check("manifesto e central na mesma revisao, central espelho completo",
     manifestA.revision === centralA.revision && centralA.games.length === 2 &&
-    manifestA.fragments.length === 6);
+    manifestA.fragments.length === 7);
   check("fila pendentes vazia apos sucesso",
     (savedConfig(dev).pendingFragments || []).length === 0 &&
     dev.d.getElementById("driveFragmentStatus").textContent.includes("sem fragmentos pendentes"));
@@ -183,7 +183,7 @@ const setFragmented = (dev, on) => {
   const upsA2 = drive.uploadsSince(mark);
   check("segunda sync sem alteracoes: 0 fragmentos gravados (prova delta)",
     upsA2.filter(n => n.startsWith("fragmento_")).length === 0 &&
-    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 6 reutilizado(s)"));
+    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 7 reutilizado(s)"));
   check("v8.26 segunda sync sem delta: manifesto/espelho nao reescritos, revisao fica",
     !upsA2.includes("handball_muse_manifesto.json") &&
     !upsA2.includes("handball_muse_base_dados.json") &&
@@ -500,6 +500,82 @@ const setFragmented = (dev, on) => {
   check("recuperacao checksum: calendario adoptado e central reescrita reparada",
     calQ===2 && dev.ctx.store.pendingDriveSync===false && centralChecksumOkQ &&
     drive.contentOf("handball_muse_manifesto.json").revision>manifestQ.revision);
+  // R: etapa 2 dois aparelhos offline: iPad evento, Mac metadados video/
+  // corte futuro. Mac so grava fragmento posjogo; fusao sem duplicar;
+  // segunda sync 0 fragmentos nos dois; Mac editar evento bloqueia.
+  {
+    const drive2 = new FakeDrive();
+    const ipad = makeDevice(drive2, seedStore(), {});
+    await ipad.ctx.syncDriveDatabase(true);
+    const mac = makeDevice(drive2, emptyStore(), { lastSync: undefined,
+      deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-etapa2" });
+    await mac.ctx.inspectDriveBaseReadOnly();
+    await mac.ctx.confirmInspectedBase();
+    await mac.ctx.syncDriveDatabase(true);
+    check("etapa2 Mac descarrega mesma base iPad",
+      mac.ctx.store.games.length === 2 &&
+      mac.ctx.store.games.find(g => g.id === "g1").events.length === 1);
+    // Offline dos dois lados.
+    const ig1 = ipad.ctx.store.games.find(g => g.id === "g1");
+    ig1.events.push({ id: "g1-offline", t: 300, parte: 1, equipa: "MinhaEquipa",
+      numero: 11, jogadora: "Jogadora Um", resultado: "Golo", tipo: "Ponta",
+      zona: "Dir", situacao: "Igualdade" });
+    ig1.updatedAt = "2026-12-21T12:00:00.000Z";
+    ipad.ctx.store.pendingDriveSync = true;
+    const mg1 = mac.ctx.store.games.find(g => g.id === "g1");
+    mac.ctx.store.posjogo = { version: 1, deletedGames: {}, games: { g1: {
+      videoUrl: "https://www.youtube.com/watch?v=teste", videoOffsets: { 1: 12, 2: 2100 },
+      clips: { c1: { id: "c1", gameId: "g1", eventId: "g1-offline",
+        startSeconds: 307, endSeconds: 322, label: "", status: "proposto",
+        updatedAt: "2026-12-21T12:05:00.000Z", updatedByRole: "postgame" } },
+      deletedClips: {}, updatedAt: "2026-12-21T12:05:00.000Z" } } };
+    mg1.videoUrl = "https://www.youtube.com/watch?v=teste";
+    mg1.videoOffsets = { 1: 12, 2: 2100 }; mg1.videoOffsetSeconds = 12;
+    mac.ctx.store.pendingDriveSync = true;
+    await ipad.ctx.syncDriveDatabase(true);
+    mark = drive2.calls.length;
+    await mac.ctx.syncDriveDatabase(true);
+    const macFragUps = drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_"));
+    const manifestR = drive2.contentOf("handball_muse_manifesto.json");
+    const posEntry = manifestR.fragments.find(e => e.kind === "posjogo");
+    const posFrag = JSON.parse(drive2.byName(posEntry.path.slice(-1)[0])[0].content);
+    check("etapa2 Mac offline so grava fragmento posjogo",
+      macFragUps.length === 1 && macFragUps[0].startsWith("fragmento_posjogo_"));
+    check("etapa2 conflito visivel ultimo escritor Mac pos-jogo",
+      manifestR.lastWriter.deviceId === "mac-etapa2" &&
+      manifestR.lastWriter.role === "postgame");
+    check("etapa2 Mac adopta evento iPad e mantem corte metadado",
+      mac.ctx.store.games.find(g => g.id === "g1").events.filter(e => e.id === "g1-offline").length === 1 &&
+      posFrag.data.posjogo.games.g1.clips.c1.startSeconds === 307);
+    mark = drive2.calls.length;
+    await mac.ctx.syncDriveDatabase(true);
+    check("etapa2 segunda sync Mac 0 fragmentos",
+      drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
+      mac.d.body.textContent.includes("0 fragmento(s) gravado(s)"));
+    await ipad.ctx.syncDriveDatabase(true);
+    check("etapa2 iPad adopta video/corte sem duplicar evento",
+      ipad.ctx.store.games.find(g => g.id === "g1").videoUrl.includes("youtube") &&
+      !!ipad.ctx.store.posjogo.games.g1.clips.c1 &&
+      ipad.ctx.store.games.find(g => g.id === "g1").events.filter(e => e.id === "g1-offline").length === 1);
+    mark = drive2.calls.length;
+    await ipad.ctx.syncDriveDatabase(true);
+    check("etapa2 segunda sync iPad 0 fragmentos",
+      drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
+    // Mac tenta editar evento: ambito bloqueia antes de gravar.
+    const mg1b = mac.ctx.store.games.find(g => g.id === "g1");
+    mg1b.events.push({ id: "mac-nao-pode", t: 400, parte: 1, equipa: "MinhaEquipa",
+      resultado: "Golo", tipo: "Ponta", zona: "Esq", situacao: "Igualdade" });
+    mg1b.updatedAt = "2026-12-21T13:00:00.000Z";
+    mac.ctx.store.pendingDriveSync = true;
+    mark = drive2.calls.length;
+    let scopeErr = "";
+    try { await mac.ctx.syncDriveDatabase(true); } catch (e) { scopeErr = String(e.message || e); }
+    check("etapa2 Mac editar evento bloqueia sem gravar fragmentos",
+      scopeErr.includes("Âmbito de escrita do Mac") &&
+      drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
+    check("etapa2 sem erros JS dois aparelhos",
+      ipad.errors.length === 0 && mac.errors.length === 0);
+  }
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
     devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&
     devLegado.errors.length === 0 && devExplicito.errors.length === 0);
