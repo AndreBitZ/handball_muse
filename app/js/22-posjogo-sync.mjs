@@ -1,8 +1,8 @@
-// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-3 pos-jogo.
+// handball_muse modulo 22-posjogo-sync.mjs - etapas 2-4 pos-jogo.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
-// offsets/calibracao/margens, referencia MP4 local e timestamps futuros),
-// fusao por ID com tombstones e ambito de escrita por papel.
-// Sem DOM, sem rede, sem dados de equipas e sem listas automaticas ainda.
+// offsets/calibracao/margens, referencia MP4 local e cortes automaticos
+// propostos), fusao por ID com tombstones e ambito de escrita por papel.
+// Sem DOM, sem rede e sem dados de equipas embutidos.
 //
 // Regras (decisoes 20-21 dez 2026):
 // - iPad Ao vivo escreve jogos/eventos/atletas/treinos/meta/FAP.
@@ -17,7 +17,7 @@
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const iso = v => (typeof v === "string" && v ? v : null);
-const numOrNull = v => (Number.isFinite(Number(v)) ? Number(v) : null);
+const numOrNull = v => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
 export function sanitizePostgameVideoUrl(value) {
   const raw = String(value || "").trim();
@@ -206,23 +206,109 @@ export function normalizeLocalMp4Reference(raw) {
   };
 }
 
+export const AUTOMATIC_CLIP_CATEGORIES = Object.freeze([
+  { key: "posses", label: "Posses" },
+  { key: "ataques", label: "Ataques" },
+  { key: "defesas", label: "Defesas" },
+  { key: "golos", label: "Golos" },
+  { key: "perdas", label: "Perdas" },
+  { key: "roubos", label: "Roubos" },
+  { key: "blocos", label: "Blocos" },
+  { key: "seteMetros", label: "7m" },
+  { key: "exclusoes", label: "Exclusões" },
+  { key: "contraAtaques", label: "Contra-ataques" },
+  { key: "situacoes", label: "Situações" }
+]);
+const CLIP_CATEGORY_KEYS = new Set(AUTOMATIC_CLIP_CATEGORIES.map(c => c.key));
+const cleanText = (v, max=120) => String(v || "").slice(0, max);
+const cleanTeam = v => v === "MinhaEquipa" || v === "Adversário" ? v : "";
+const cleanSecond = v => {
+  const n = numOrNull(v);
+  return n === null ? null : Math.max(0, Math.round(n));
+};
+const cleanDecimal = (v, max=99) => {
+  const n = numOrNull(v);
+  return n === null ? null : Math.max(0, Math.min(max, Math.round(n * 1000) / 1000));
+};
+function normalizeClipPerson(raw) {
+  if (!isObj(raw)) return null;
+  const numero = numOrNull(raw.numero);
+  const nome = cleanText(raw.nome || raw.jogadora, 80);
+  const cipa = raw.cipa ? cleanText(raw.cipa, 40) : null;
+  if (!nome && numero === null && !cipa) return null;
+  return { numero: numero === null ? null : Math.round(numero), nome, cipa };
+}
+function normalizeClipSeven(raw) {
+  const seen = new Set(), out = [];
+  (Array.isArray(raw) ? raw : []).forEach(item => {
+    const person = normalizeClipPerson(item);
+    if (!person) return;
+    const key = person.cipa || (person.numero + "|" + person.nome);
+    if (seen.has(key)) return;
+    seen.add(key); out.push(person);
+  });
+  return out.slice(0, 7);
+}
 function normalizeClip(raw, gameId) {
   if (!isObj(raw) || !raw.id) return null;
-  const start = numOrNull(raw.startSeconds), end = numOrNull(raw.endSeconds);
+  const start = cleanSecond(raw.startSeconds), end = cleanSecond(raw.endSeconds);
+  const categories = [...new Set((Array.isArray(raw.categories) ? raw.categories : [])
+    .map(String).filter(key => CLIP_CATEGORY_KEYS.has(key)))];
+  const eventIds = [...new Set((Array.isArray(raw.eventIds) ? raw.eventIds : [])
+    .map(id => cleanText(id, 80)).filter(Boolean))].slice(0, 40);
+  const athlete = normalizeClipPerson(raw.athlete || {
+    numero: raw.athleteNumber, nome: raw.athleteName, cipa: raw.athleteCipa
+  });
+  const counterpart = normalizeClipPerson(raw.counterpart);
   return {
-    id: String(raw.id).slice(0, 80),
-    gameId: String(raw.gameId || gameId || "").slice(0, 80),
-    eventId: raw.eventId ? String(raw.eventId).slice(0, 80) : null,
-    startSeconds: start === null ? null : Math.max(0, Math.round(start)),
-    endSeconds: end === null ? null : Math.max(0, Math.round(end)),
-    label: String(raw.label || "").slice(0, 120),
+    id: cleanText(raw.id, 100),
+    gameId: cleanText(raw.gameId || gameId || "", 80),
+    eventId: raw.eventId ? cleanText(raw.eventId, 80) : (eventIds[0] || null),
+    eventIds,
+    possessionId: raw.possessionId ? cleanText(raw.possessionId, 100) : null,
+    kind: ["posse", "evento", "sequencia"].includes(raw.kind) ? raw.kind : "evento",
+    categories,
+    part: Number(raw.part) === 2 ? 2 : Number(raw.part) === 1 ? 1 : null,
+    gameStartSeconds: cleanSecond(raw.gameStartSeconds),
+    gameEndSeconds: cleanSecond(raw.gameEndSeconds),
+    eventGameSecond: cleanSecond(raw.eventGameSecond),
+    videoEventSecond: cleanSecond(raw.videoEventSecond),
+    startSeconds: start,
+    endSeconds: end === null ? null : Math.max(start || 0, end),
+    marginBefore: cleanSecond(raw.marginBefore),
+    marginAfter: cleanSecond(raw.marginAfter),
+    label: cleanText(raw.label, 180),
+    team: cleanTeam(raw.team),
+    teamName: cleanText(raw.teamName, 80),
+    defendingTeam: cleanTeam(raw.defendingTeam),
+    defendingTeamName: cleanText(raw.defendingTeamName, 80),
+    athlete,
+    counterpart,
+    result: cleanText(raw.result, 60),
+    outcome: cleanText(raw.outcome, 100),
+    type: cleanText(raw.type, 60),
+    zone: cleanText(raw.zone, 60),
+    goalZone: cleanText(raw.goalZone, 60),
+    situation: cleanText(raw.situation, 60),
+    system: cleanText(raw.system, 60),
+    xg: cleanDecimal(raw.xg),
+    xgShots: cleanSecond(raw.xgShots),
+    seven: normalizeClipSeven(raw.seven),
+    sevenDefesa: normalizeClipSeven(raw.sevenDefesa),
+    sevenCoverage: ["exacto", "parcial", "sem-cobertura"].includes(raw.sevenCoverage)
+      ? raw.sevenCoverage : "sem-cobertura",
+    confidence: ["alta", "media", "baixa"].includes(raw.confidence) ? raw.confidence : null,
+    source: raw.source === "automatico-eventos" ? raw.source : cleanText(raw.source, 60),
     status: ["proposto", "confirmado", "rejeitado"].includes(raw.status) ? raw.status : "proposto",
+    generatedAt: iso(raw.generatedAt),
     updatedAt: iso(raw.updatedAt),
     updatedByRole: raw.updatedByRole === "postgame" ? "postgame"
       : raw.updatedByRole === "live" ? "live" : null
   };
 }
-
+export function normalizeAutomaticClip(raw, gameId) {
+  return normalizeClip(raw, gameId);
+}
 function normalizeGameMeta(raw) {
   const g = isObj(raw) ? raw : {};
   const clips = {};
@@ -361,6 +447,8 @@ export function postgameSummary(metadata) {
     games: gameIds.length,
     withVideo: gameIds.filter(id => m.games[id].videoUrl).length,
     clips: gameIds.reduce((n, id) => n + Object.keys(m.games[id].clips).length, 0),
+    proposedClips: gameIds.reduce((n, id) => n +
+      Object.values(m.games[id].clips).filter(c => c.status === "proposto").length, 0),
     deletedClips: gameIds.reduce((n, id) => n + Object.keys(m.games[id].deletedClips).length, 0),
     calibrated: gameIds.filter(id => m.games[id].calibrationPoints.length).length,
     withLocalMp4: gameIds.filter(id => m.games[id].localMp4).length
@@ -484,6 +572,7 @@ export const HandballPostgameSync = Object.freeze({
   VIDEO_MARGIN_CATEGORIES, DEFAULT_VIDEO_MARGINS, normalizeVideoMargins,
   videoMarginCategory, videoMarginForEvent, eventPartAndSecond, eventVideoWindow,
   normalizeCalibrationPoints, calibrationSummary, normalizeLocalMp4Reference,
+  AUTOMATIC_CLIP_CATEGORIES, normalizeAutomaticClip,
   normalizePostgameMetadata, emptyPostgameMetadata,
   seedPostgameFromGames, mergePostgameMetadata, postgameSummary,
   postgameSummaryText, POSTGAME_WRITABLE_KINDS, roleWriteScopeText,

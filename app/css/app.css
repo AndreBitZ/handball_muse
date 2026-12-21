@@ -1908,7 +1908,7 @@ body.hm-locked{overflow:hidden}
 @media(max-width:560px){.localLockOverlay{padding:10px}.localLockCard{padding:18px;border-radius:20px}}
 @media print{.localLockOverlay{display:none!important}}
 
-/* Etapa 3 pos-jogo: video premium, Mac configura e iPad consulta. */
+/* Etapas 3-4 pos-jogo: video premium, Mac configura/gera e iPad consulta. */
 .innerTabs{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
 .videoPostgame{display:grid;gap:14px}
 .videoHero{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:18px;border-radius:var(--hm-radius-xl);color:#fff;background:linear-gradient(135deg,#071a3a,#0756c9 58%,#0ea5e9);box-shadow:var(--hm-shadow-md)}
@@ -1934,3 +1934,11 @@ body.hm-locked{overflow:hidden}
 .videoMarginRow input{width:58px;padding:9px;font-size:16px;text-align:center}
 .videoFilePick{flex:1;padding:14px;font-weight:900;text-align:center;border:1px solid var(--hm-border);border-radius:12px;cursor:pointer;background:var(--hm-surface-muted)}
 @media(max-width:700px){.videoHero{flex-direction:column}.videoKpis{grid-template-columns:repeat(2,minmax(0,1fr))}.videoCalibrationSummary,.videoMargins{grid-template-columns:1fr}.videoMarginRow{grid-template-columns:1fr auto auto}}
+
+.automaticClipCounts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.automaticClipCount{padding:8px 11px;border:1px solid var(--hm-border);border-radius:999px;background:var(--hm-surface-muted);font-weight:800}
+.automaticClipCount b{font-size:18px}
+.automaticClipTags{display:flex;flex-wrap:wrap;gap:5px;margin-top:7px}
+.automaticClipTags i{font-style:normal;padding:3px 8px;border-radius:999px;background:var(--hm-surface-muted);font-size:12px;font-weight:900}
+.automaticClipRow{align-items:flex-start}
+@media(max-width:700px){.automaticClipRow{flex-direction:column}.automaticClipRow>span:last-child{width:100%}}

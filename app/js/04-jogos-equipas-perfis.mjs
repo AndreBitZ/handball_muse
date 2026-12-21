@@ -1,11 +1,11 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.51.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.51.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.51.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.51.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.51.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.51.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.52.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.52.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.52.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.52.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.52.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.52.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);

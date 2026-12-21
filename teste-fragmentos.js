@@ -534,7 +534,20 @@ const setFragmented = (dev, on) => {
       localMp4: { name: "jogo.mp4", size: 123456, durationSeconds: 5400,
         selectedAt: "2026-12-21T12:04:30.000Z", deviceRole: "postgame" },
       clips: { c1: { id: "c1", gameId: "g1", eventId: "g1-offline",
-        startSeconds: 307, endSeconds: 322, label: "", status: "proposto",
+        eventIds: ["g1-offline"], kind: "evento", categories: ["golos"],
+        part: 1, gameStartSeconds: 300, gameEndSeconds: 300,
+        eventGameSecond: 300, videoEventSecond: 312,
+        startSeconds: 303, endSeconds: 316, marginBefore: 9, marginAfter: 4,
+        label: "05:00 · Golo · Equipa A · 11 Jogadora Um · Ponta Dir",
+        team: "MinhaEquipa", teamName: "Equipa A",
+        defendingTeam: "Adversário", defendingTeamName: "Equipa B",
+        athlete: { numero: 11, nome: "Jogadora Um", cipa: "111" },
+        result: "Golo", outcome: "Golo", type: "Ponta", zone: "Ponta Dir",
+        situation: "Igualdade", system: "6-0", xg: 0.427, xgShots: 1,
+        seven: [{ numero: 11, nome: "Jogadora Um", cipa: "111" }],
+        sevenDefesa: [], sevenCoverage: "parcial", confidence: "media",
+        source: "automatico-eventos", status: "proposto",
+        generatedAt: "2026-12-21T12:05:00.000Z",
         updatedAt: "2026-12-21T12:05:00.000Z", updatedByRole: "postgame" } },
       deletedClips: {}, updatedAt: "2026-12-21T12:05:00.000Z" } } };
     mg1.videoUrl = "https://www.youtube.com/watch?v=abc123&list=PL123456789";
@@ -554,20 +567,23 @@ const setFragmented = (dev, on) => {
       manifestR.lastWriter.role === "postgame");
     check("etapa2 Mac adopta evento iPad e mantem corte metadado",
       mac.ctx.store.games.find(g => g.id === "g1").events.filter(e => e.id === "g1-offline").length === 1 &&
-      posFrag.data.posjogo.games.g1.clips.c1.startSeconds === 307);
+      posFrag.data.posjogo.games.g1.clips.c1.startSeconds === 303 &&
+      posFrag.data.posjogo.games.g1.clips.c1.categories.includes("golos"));
     mark = drive2.calls.length;
     await mac.ctx.syncDriveDatabase(true);
     check("etapa2 segunda sync Mac 0 fragmentos",
       drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
       mac.d.body.textContent.includes("0 fragmento(s) gravado(s)"));
     await ipad.ctx.syncDriveDatabase(true);
-    check("etapa3 iPad adopta YouTube calibracao margens referencia MP4 sem duplicar evento",
+    check("etapa4 iPad adopta YouTube calibracao margens MP4 e corte rico sem duplicar evento",
       ipad.ctx.store.games.find(g => g.id === "g1").videoUrl.includes("youtube") &&
       ipad.ctx.store.posjogo.games.g1.calibrationPoints.length === 1 &&
       ipad.ctx.store.posjogo.games.g1.margins.remate.before === 9 &&
       ipad.ctx.store.posjogo.games.g1.localMp4.name === "jogo.mp4" &&
       ipad.ctx.store.games.find(g => g.id === "g1").videoLocal.name === "jogo.mp4" &&
-      !!ipad.ctx.store.posjogo.games.g1.clips.c1 &&
+      ipad.ctx.store.posjogo.games.g1.clips.c1.athlete.nome === "Jogadora Um" &&
+      ipad.ctx.store.posjogo.games.g1.clips.c1.xg === 0.427 &&
+      ipad.ctx.store.posjogo.games.g1.clips.c1.sevenCoverage === "parcial" &&
       ipad.ctx.store.games.find(g => g.id === "g1").events.filter(e => e.id === "g1-offline").length === 1);
     mark = drive2.calls.length;
     await ipad.ctx.syncDriveDatabase(true);
