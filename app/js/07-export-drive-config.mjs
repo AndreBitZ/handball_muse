@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.71.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.71.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.71.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.71.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.71.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.72.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.72.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.72.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.72.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.72.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -3436,6 +3436,7 @@ function mergeSessionGame(incoming){
     if(!g.id)g.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
     g.updatedAt=new Date().toISOString(); delete ctx.store.deletedGames[g.id];
     ctx.store.games.push(g); ctx.store.current=g.id; ctx.game=g;
+    if(ctx.store.fap&&ctx.store.fap.escaloes)HandballPriority.migrateInvertedGames(ctx.store);
     return {added:(g.events||[]).length,total:(g.events||[]).length,created:true,code:sessionCode(g)};
   }
   const deletedIds=new Set([...(existing.deletedEventIds||[]),...(g.deletedEventIds||[])]);
@@ -3460,6 +3461,7 @@ function mergeSessionGame(incoming){
   if(g.finished)existing.finished=true;
   existing.updatedAt=new Date().toISOString(); delete ctx.store.deletedGames[existing.id];
   ctx.store.current=existing.id; ctx.game=existing;
+  if(ctx.store.fap&&ctx.store.fap.escaloes)HandballPriority.migrateInvertedGames(ctx.store);
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
 export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, runTrackingPocForGame, assignTrackingIdentityForGame, trackingPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, invalidateDriveTrust, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });

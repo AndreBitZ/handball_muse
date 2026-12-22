@@ -1,11 +1,12 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.71.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.71.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.71.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.71.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.71.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.71.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.72.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.72.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.72.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.72.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.72.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.72.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.72.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -424,7 +425,10 @@ function mergeDriveDatabase(remote){
   });
   const eventKey = e => e.id || [e.t,e.parte,e.equipa,e.numero,e.resultado,e.tipo,e.zona,e.situacao].join("|");
   const byId = new Map();
-  versionsById.forEach((versions,id)=>{
+  versionsById.forEach((rawVersions,id)=>{
+    // P0 dados: copia antiga invertida vira antes da fusao se outra
+    // versao ja migrou; eventos/setes nao ressuscitam lados trocados.
+    const versions=HandballPriority.normalizeInvertedVersions(rawVersions);
     const latest=[...versions].sort((a,b)=>String(a.updatedAt||"").localeCompare(String(b.updatedAt||""))).pop();
     const deletedIds=new Set(versions.flatMap(g=>g.deletedEventIds||[]));
     const groups=new Map();
@@ -579,6 +583,9 @@ function mergeDriveDatabase(remote){
     else { g.videoUrl=""; g.videoOffsets={1:0,2:0}; g.videoOffsetSeconds=0; delete g.videoLocal; }
   });
   ctx.store.games = games;
+  // P0 dados: FAP ja escolhido; migrar identidade invertida provada
+  // antes de gravar, para a Drive receber o jogo corrigido uma vez.
+  HandballPriority.migrateInvertedGames(ctx.store);
   ctx.store.deletedGames = deleted;
   ctx.store.current = currentId;
   linkAthletesToRosters();

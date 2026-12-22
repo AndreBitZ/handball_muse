@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.71.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.71.0";
+import { semAcentos, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.72.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -137,6 +137,10 @@ function playerKeyApp(e) {
 function playerKeyOfficial(p) {
   return p.cipa ? "cipa:" + p.cipa : "num:" + (p.numero ?? "") + ":" + norm(p.nomeCurto || p.nome);
 }
+export function isTestGame(game) { return !!(game && (game.teste || game.isTest)); }
+function eventHasIdentity(e) {
+  return !!(e && (e.cipa || (e.numero != null && String(e.jogadora || "").trim())));
+}
 
 export function reconcileGame(game, fap) {
   const found = findFapGame(game, fap);
@@ -160,7 +164,43 @@ export function reconcileGame(game, fap) {
     const officialDesq = boletim.filter(p => String(p.desqualificacao || "").trim()).length;
     const seven = officialSeven(boletim, fg, side.officialSide);
     const times = officialTimes(fg, side.officialSide);
-    teams.push({ ...side, app, official: { golos: num(side.officialGoals), boletimGolos: boletimGoals,
+    // P0 dados: eventos Sheets sem jogadora/numero/CIPA nao sustentam
+    // leitura individual. Sem identidade fiavel nesse campo (ou sem
+    // boletim), so se compara a equipa; nunca se propoe adicionar/anular
+    // golos a uma jogadora concreta a partir de eventos anonimos.
+    const identityFields = [["golos", "Golo"], ["exclusoes", "Exclusão 2'"],
+      ["desqualificacoes", "Desqualificação"]];
+    const anonymous = {};
+    identityFields.forEach(([field, resultado]) => {
+      anonymous[field] = (game.events || []).filter(e => e.equipa === side.app &&
+        e.resultado === resultado && !eventHasIdentity(e)).length;
+    });
+    const boletimMissing = !boletim.length;
+    // Import Sheets e registo de equipa sem jogadoras: mesmo um campo
+    // sem eventos anonimos (ex.: exclusoes nao importadas) nao prova
+    // identidade individual. Idem lado sem nenhum evento identificado.
+    const sideEvents = (game.events || []).filter(e => e.equipa === side.app);
+    const sheetsSide = game.origem === "sheets" || (sideEvents.length > 0 &&
+      sideEvents.filter(e => e.origem === "sheets").length / sideEvents.length >= 0.5);
+    const identifiedRelevant = sideEvents.filter(e =>
+      identityFields.some(([, resultado]) => e.resultado === resultado) &&
+      eventHasIdentity(e)).length;
+    const identityReliable = {};
+    identityFields.forEach(([field]) => {
+      identityReliable[field] = !sheetsSide && identifiedRelevant > 0 &&
+        anonymous[field] === 0 && !boletimMissing;
+    });
+    const blockedFields = identityFields.map(([f]) => f).filter(f => !identityReliable[f]);
+    if (blockedFields.length && (blockedFields.some(f => anonymous[f] > 0) ||
+        app.golos || app.exclusoes || app.desqualificacoes ||
+        num(side.officialGoals) || officialExcl || officialDesq))
+      differences.push({ kind: "identity-unavailable", equipa: side.app, team: side.team,
+        text: side.team + ": sem identidade fiavel por jogadora (" +
+          blockedFields.map(f => f + (anonymous[f] ? " com " + anonymous[f] + " evento(s) anonimo(s)" : " sem boletim")).join(", ") +
+          "). Comparacao apenas de equipa; propostas individuais bloqueadas, nada e atribuido por invencao." });
+    teams.push({ ...side, app, identity: { anonymous, boletimMissing, sheetsSide,
+        identifiedRelevant, reliable: identityReliable },
+      official: { golos: num(side.officialGoals), boletimGolos: boletimGoals,
       exclusoes: officialExcl, desqualificacoes: officialDesq, sete: seven, temposGolos: times },
       diff: { golos: (num(side.officialGoals) ?? boletimGoals) - app.golos,
         exclusoes: officialExcl - app.exclusoes,
@@ -194,6 +234,9 @@ export function reconcileGame(game, fap) {
       const offG = p ? num(p.golos) || 0 : 0;
       const offX = p ? num(p.exclusoes) || 0 : 0;
       const offD = p && String(p.desqualificacao || "").trim() ? 1 : 0;
+      // Linha anonima agregada nao e uma jogadora: nao entra na tabela
+      // individual (a divergencia de equipa ja esta nas notas).
+      if (!p && row.appEvents.length && row.appEvents.every(e => !eventHasIdentity(e))) return;
       const rec = { key, equipa: side.app, team: side.team,
         numero: p ? p.numero : first && first.numero,
         nome: semAcentos(p ? (p.nomeCurto || p.nome) : (first && first.jogadora) || ""),
@@ -201,12 +244,15 @@ export function reconcileGame(game, fap) {
         app: { golos: appG, exclusoes: appX, desqualificacoes: appD },
         official: { golos: offG, exclusoes: offX, desqualificacoes: offD,
           amarelos: p ? String(p.amarelos || "") : "" },
-        diff: { golos: offG - appG, exclusoes: offX - appX, desqualificacoes: offD - appD } };
+        identidadeFiavel: { ...identityReliable },
+        diff: { golos: identityReliable.golos ? offG - appG : null,
+          exclusoes: identityReliable.exclusoes ? offX - appX : null,
+          desqualificacoes: identityReliable.desqualificacoes ? offD - appD : null } };
       players.push(rec);
       [["golos", "Golo"], ["exclusoes", "Exclusão 2'"], ["desqualificacoes", "Desqualificação"]]
         .forEach(([field, resultado]) => {
           const d = rec.diff[field];
-          if (!d) return;
+          if (!d || !identityReliable[field]) return;
           differences.push({ kind: field, equipa: side.app, team: side.team, numero: rec.numero,
             nome: rec.nome, app: rec.app[field], official: rec.official[field], diff: d,
             text: side.team + " nº" + rec.numero + " " + rec.nome + ": " + field +
@@ -241,6 +287,9 @@ export function reconcileGame(game, fap) {
 
 export function applyReconciliation(game, proposal, opts = {}) {
   if (!game || !proposal) throw new Error("Proposta de reconciliacao invalida.");
+  if (proposal.identidadeFiavel === false ||
+      (!proposal.cipa && (proposal.numero == null || !String(proposal.nome || "").trim())))
+    throw new Error("Proposta individual sem identidade fiavel bloqueada. Nada foi alterado.");
   // Validar ANTES de tocar em dados: excesso sem candidatos suficientes
   // nao pode anular parte dos eventos e depois falhar sem auditoria.
   let excessTargets = null;
@@ -308,6 +357,222 @@ export function undoReconciliation(game, decisionId) {
   rec.updatedAt = new Date().toISOString();
   game.updatedAt = rec.updatedAt;
   return true;
+}
+
+
+// ---- P0 dados: migracao de identidade invertida ----
+// Caso real que a motivou (sem nomes no codigo): jogo terminado criado
+// com a equipa adversaria como "minha equipa" e a equipa do treinador
+// como adversaria, plantéis/eventos/minutos coerentes com essa troca e
+// resultado total certo. So migra com prova convergente: jogo FAP por
+// ID ou data+jornada, casa/fora FAP = adversaria/minha da app, equipa
+// principal (definicao ou consenso dos outros jogos) na adversaria,
+// resultado exacto trocado e plantéis CIPA a bater com os lados do
+// boletim. Sem prova completa nao toca em nada. A troca e uma
+// involucao auditada (before guardado): desfazer restaura o original.
+const flipTeamKey = t => t === "MinhaEquipa" ? "Adversário" :
+  t === "Adversário" ? "MinhaEquipa" : t;
+function goalsBySide(game) {
+  return { MinhaEquipa: (game.events || []).filter(e =>
+      e.equipa === "MinhaEquipa" && e.resultado === "Golo").length,
+    "Adversário": (game.events || []).filter(e =>
+      e.equipa === "Adversário" && e.resultado === "Golo").length };
+}
+function modalMyTeam(store, excludeId) {
+  if (store && String(store.minhaEquipa || "").trim())
+    return { name: String(store.minhaEquipa).trim(), source: "minhaEquipa", n: 1, total: 1 };
+  const groups = new Map(); let total = 0;
+  (store && store.games || []).forEach(g => {
+    if (!g || g.id === excludeId || !g.finished || isTestGame(g) || !g.teamName) return;
+    total++;
+    const key = norm(g.teamName);
+    if (!groups.has(key)) groups.set(key, { name: g.teamName, n: 0 });
+    groups.get(key).n++;
+  });
+  const top = [...groups.values()].sort((a, b) => b.n - a.n)[0];
+  if (!top || total < 3 || top.n < 3 || top.n / total < 0.6) return null;
+  return { name: top.name, source: "consenso", n: top.n, total };
+}
+export function invertedIdentityEvidence(game, store) {
+  if (!game || isTestGame(game) || !game.finished || game.migracaoIdentidade) return null;
+  const found = findFapGame(game, store && store.fap);
+  if (!found || found.ambiguous) return null;
+  const fg = found.game;
+  if (!teamMatches(game.oppName, fg.casa) || !teamMatches(game.teamName, fg.fora)) return null;
+  if (teamMatches(game.teamName, fg.casa) || teamMatches(game.oppName, fg.fora)) return null;
+  const mine = modalMyTeam(store, game.id);
+  if (!mine || teamMatches(mine.name, game.teamName) ||
+      !teamMatches(mine.name, game.oppName)) return null;
+  const casaGoals = num(fg.golosCasa), foraGoals = num(fg.golosFora);
+  if (casaGoals == null || foraGoals == null) return null;
+  const goals = goalsBySide(game);
+  if (goals.MinhaEquipa !== foraGoals || goals["Adversário"] !== casaGoals) return null;
+  const ids = [game.fpaGameId, game.fpaGameNumber].filter(Boolean).map(String);
+  const idHit = ids.includes(String(fg.id)) || ids.includes(String(fg.jogoNum));
+  if (!idHit && !(game.date && game.date === fg.data &&
+      game.jornada && game.jornada === fg.jornada)) return null;
+  const boletim = fg.boletim || {};
+  const cipaSet = rows => new Set((rows || []).map(r => r && r.cipa && String(r.cipa)).filter(Boolean));
+  const casaCipas = cipaSet(boletim.casa), foraCipas = cipaSet(boletim.fora);
+  if (!casaCipas.size || !foraCipas.size) return null;
+  const rosterCipas = key => new Set(((game.rosters || {})[key] || [])
+    .map(p => p && p[2] && String(p[2])).filter(Boolean));
+  const minhaRoster = rosterCipas("MinhaEquipa"), advRoster = rosterCipas("Adversário");
+  const overlap = (a, b) => [...a].filter(x => b.has(x)).length;
+  const overlaps = { minhaFora: overlap(minhaRoster, foraCipas),
+    advCasa: overlap(advRoster, casaCipas),
+    minhaCasa: overlap(minhaRoster, casaCipas),
+    advFora: overlap(advRoster, foraCipas),
+    boletimCasa: casaCipas.size, boletimFora: foraCipas.size };
+  const strong = (hit, size) => hit >= Math.min(5, size) && hit / size >= 0.6;
+  if (!strong(overlaps.minhaFora, foraCipas.size) ||
+      !strong(overlaps.advCasa, casaCipas.size)) return null;
+  if (overlaps.minhaCasa >= overlaps.minhaFora ||
+      overlaps.advFora >= overlaps.advCasa) return null;
+  return { fapGame: fg, mine, goals, overlaps };
+}
+export function swapGameSides(game) {
+  const g = game;
+  const before = { teamName: g.teamName, oppName: g.oppName, homeName: g.homeName,
+    fixtureHome: g.fixtureHome, fixtureAway: g.fixtureAway, name: g.name,
+    gr: g.gr, grAdv: g.grAdv, defLus: g.defLus, defAdv: g.defAdv, team: g.team,
+    targets: clone(g.targets || {}), preGameSnapshot: g.preGameSnapshot || null };
+  [g.teamName, g.oppName] = [g.oppName, g.teamName];
+  g.homeName = g.teamName;
+  if (g.fixtureHome || g.fixtureAway) [g.fixtureHome, g.fixtureAway] = [g.fixtureAway, g.fixtureHome];
+  g.name = (g.fixtureHome && g.fixtureAway ? g.fixtureHome + " x " + g.fixtureAway
+    : g.teamName + " x " + g.oppName) + (g.jornada ? " — " + g.jornada : "");
+  [g.gr, g.grAdv] = [g.grAdv, g.gr];
+  [g.defLus, g.defAdv] = [g.defAdv, g.defLus];
+  g.team = flipTeamKey(g.team);
+  if (g.focusPlayer && g.focusPlayer.equipa) g.focusPlayer.equipa = flipTeamKey(g.focusPlayer.equipa);
+  const rosters = g.rosters || {};
+  g.rosters = { MinhaEquipa: rosters["Adversário"] || [],
+    "Adversário": rosters.MinhaEquipa || [] };
+  const court = g.onCourtByTeam || {};
+  g.onCourtByTeam = { MinhaEquipa: court["Adversário"] || [],
+    "Adversário": court.MinhaEquipa || [] };
+  g.onCourt = [...g.onCourtByTeam.MinhaEquipa];
+  const minutes = g.minutesByCourt || {};
+  g.minutesByCourt = { MinhaEquipa: minutes["Adversário"] || {},
+    "Adversário": minutes.MinhaEquipa || {} };
+  // minutesByCipa e por CIPA: identidade da atleta nao muda com o lado.
+  (g.lineupStints || []).forEach(s => { if (s) s.equipa = flipTeamKey(s.equipa); });
+  (g.events || []).forEach(e => {
+    if (!e) return;
+    e.equipa = flipTeamKey(e.equipa);
+    if (e.contraparteEquipa) e.contraparteEquipa = flipTeamKey(e.contraparteEquipa);
+    [e.gr, e.grAdv] = [e.grAdv, e.gr];
+    if (e.lineups && typeof e.lineups === "object")
+      e.lineups = { MinhaEquipa: e.lineups["Adversário"] || [],
+        "Adversário": e.lineups.MinhaEquipa || [] };
+    (e.avaliacoesDefensivas || []).forEach(r => { if (r) r.equipa = flipTeamKey(r.equipa); });
+    // situacao e relativa a equipa do evento: nao muda com a troca.
+  });
+  if (g.reconciliacao && typeof g.reconciliacao === "object") {
+    (g.reconciliacao.decisoes || []).forEach(d => { if (d) d.equipa = flipTeamKey(d.equipa); });
+    if (g.reconciliacao.original && Array.isArray(g.reconciliacao.original.score))
+      g.reconciliacao.original.score = [...g.reconciliacao.original.score].reverse();
+  }
+  // Alvos/snapshot pre-jogo eram da equipa errada: saem da leitura e
+  // ficam preservados no before da auditoria.
+  g.targets = {}; g.preGameSnapshot = null;
+  return before;
+}
+function flipPostgameTeamKeys(value, seen) {
+  if (!value || typeof value !== "object") return;
+  seen = seen || new WeakSet();
+  if (seen.has(value)) return;
+  seen.add(value);
+  if (Array.isArray(value)) { value.forEach(v => flipPostgameTeamKeys(v, seen)); return; }
+  ["team", "defendingTeam", "athleteTeam", "counterpartTeam", "equipa"].forEach(k => {
+    if (value[k] === "MinhaEquipa" || value[k] === "Adversário")
+      value[k] = flipTeamKey(value[k]);
+  });
+  Object.values(value).forEach(v => flipPostgameTeamKeys(v, seen));
+}
+export function migrateInvertedGameIdentity(game, store, opts = {}) {
+  const evidence = invertedIdentityEvidence(game, store);
+  if (!evidence) return null;
+  const fg = evidence.fapGame;
+  const original = clone(game);
+  const work = clone(game);
+  const before = swapGameSides(work);
+  work.fixtureHome = fg.casa; work.fixtureAway = fg.fora;
+  work.name = fg.casa + " x " + fg.fora + (work.jornada ? " — " + work.jornada : "");
+  const goalsAfter = goalsBySide(work);
+  const rosterCount = (g, k) => ((g.rosters || {})[k] || []).length;
+  const minutesTotal = (g, k) => Object.values((g.minutesByCourt || {})[k] || {})
+    .reduce((n, v) => n + (Number(v) || 0), 0);
+  const stintCount = (g, k) => (g.lineupStints || []).filter(s => s && s.equipa === k).length;
+  const valid = teamMatches(work.teamName, fg.casa) &&
+    teamMatches(work.oppName, fg.fora) &&
+    goalsAfter.MinhaEquipa === num(fg.golosCasa) &&
+    goalsAfter["Adversário"] === num(fg.golosFora) &&
+    work.events.length === original.events.length &&
+    rosterCount(work, "MinhaEquipa") === rosterCount(original, "Adversário") &&
+    rosterCount(work, "Adversário") === rosterCount(original, "MinhaEquipa") &&
+    minutesTotal(work, "MinhaEquipa") === minutesTotal(original, "Adversário") &&
+    minutesTotal(work, "Adversário") === minutesTotal(original, "MinhaEquipa") &&
+    stintCount(work, "MinhaEquipa") === stintCount(original, "Adversário") &&
+    stintCount(work, "Adversário") === stintCount(original, "MinhaEquipa");
+  if (!valid) return null; // original intacto: nada foi apagado nem trocado
+  const at = opts.at || new Date().toISOString();
+  work.migracaoIdentidade = { version: 1, at,
+    reason: "identidade invertida provada por FAP (casa/fora), equipa principal, resultado exacto e plantéis CIPA do boletim",
+    before,
+    fap: { id: fg.id ?? null, jogoNum: fg.jogoNum ?? null, casa: fg.casa, fora: fg.fora,
+      golosCasa: num(fg.golosCasa), golosFora: num(fg.golosFora) },
+    equipaPrincipal: evidence.mine,
+    validacao: { eventos: work.events.length, golos: goalsAfter,
+      overlapPlantel: evidence.overlaps } };
+  work.updatedAt = at;
+  Object.keys(game).forEach(k => delete game[k]);
+  Object.assign(game, work);
+  return game.migracaoIdentidade;
+}
+export function migrateInvertedGames(store, opts = {}) {
+  if (!store || !Array.isArray(store.games)) return [];
+  const out = [];
+  store.games.forEach(g => {
+    const migration = migrateInvertedGameIdentity(g, store, opts);
+    if (!migration) return;
+    const meta = store.posjogo && store.posjogo.games && store.posjogo.games[g.id];
+    if (meta) flipPostgameTeamKeys(meta);
+    out.push({ gameId: g.id, migration });
+  });
+  if (out.length) store.pendingDriveSync = true;
+  return out;
+}
+export function undoInvertedGameIdentity(game) {
+  if (!game || !game.migracaoIdentidade) return false;
+  const before = game.migracaoIdentidade.before || {};
+  swapGameSides(game);
+  ["teamName", "oppName", "homeName", "fixtureHome", "fixtureAway", "name",
+   "gr", "grAdv", "defLus", "defAdv", "team", "targets", "preGameSnapshot"]
+    .forEach(k => { if (k in before) game[k] = clone(before[k]); });
+  delete game.migracaoIdentidade;
+  game.updatedAt = new Date().toISOString();
+  return true;
+}
+// Fusao com aparelho antigo: se uma versao ja migrou, a copia invertida
+// do mesmo jogo e virada antes de fundir eventos/setes, para nao
+// ressuscitar lados trocados nem duplicar lineupStints espelhados.
+export function normalizeInvertedVersions(versions) {
+  const list = Array.isArray(versions) ? versions : [];
+  const migrated = list.find(g => g && g.migracaoIdentidade);
+  if (!migrated) return list;
+  return list.map(g => {
+    if (!g || g === migrated || g.migracaoIdentidade) return g;
+    if (!teamMatches(g.teamName, migrated.oppName) ||
+        !teamMatches(g.oppName, migrated.teamName)) return g;
+    const copy = clone(g);
+    swapGameSides(copy);
+    copy.fixtureHome = migrated.fixtureHome; copy.fixtureAway = migrated.fixtureAway;
+    copy.name = migrated.name;
+    copy.migracaoIdentidade = clone(migrated.migracaoIdentidade);
+    return copy;
+  });
 }
 
 export function focusSummary(game, focus) {
@@ -384,5 +649,7 @@ export function playlistAdvance(queue, index) {
 
 export const HandballPriority = Object.freeze({ DASHBOARD_TILES, DEFAULT_DASHBOARD_TILES,
   normalizeDashboardTiles, weekendWindow, weekendFixtures, findFapGame, reconcileGame, applyReconciliation,
-  undoReconciliation, focusSummary, DEFENSIVE_GRADES, normalizeDefensiveReview,
+  undoReconciliation, isTestGame, invertedIdentityEvidence,
+  swapGameSides, migrateInvertedGameIdentity, migrateInvertedGames,
+  undoInvertedGameIdentity, normalizeInvertedVersions, focusSummary, DEFENSIVE_GRADES, normalizeDefensiveReview,
   defensiveSummary, videoOffsets, videoSecond, playlistAdvance });

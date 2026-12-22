@@ -1,10 +1,11 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.71.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.71.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.71.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.71.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.71.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.72.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.72.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.72.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.72.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.72.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.72.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -30,6 +31,8 @@ function normalizeGameKeys(g){
 }
 function classifyGame(g){
   normalizeGameKeys(g);
+  // P0 dados: grafia unica de TESTE em toda a app (legado isTest incluido).
+  g.teste=!!(g.teste||g.isTest); delete g.isTest;
   const sub18 = /sub18/i.test((g.homeName||"")+" "+(g.name||""));
   const seasonRaw = String(g.season || seasonOf(g.date)).trim().replace("/","-");
   const sm = seasonRaw.match(/(20\d{2})\s*-\s*(\d{2}|20\d{2})/);
@@ -504,6 +507,10 @@ function adoptStore(store){
   ctx.store.appVersion=APP_VERSION;
   freezeRecoveredClocks(ctx.store);
   ctx.store.games.forEach(g=>{if(!g.updatedAt)g.updatedAt=g.createdAt||"1970-01-01T00:00:00.000Z";classifyGame(g);});
+  // P0 dados: identidade invertida so migra com FAP presente e prova
+  // completa; sem FAP (diferido) espera por loadDeferredData/sync.
+  if(ctx.store.fap&&ctx.store.fap.escaloes)
+    HandballPriority.migrateInvertedGames(ctx.store);
   ctx.contractReport=HandballContracts.migrateStore(ctx.store);
   const active=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished);
   if(!active){ctx.store.activeGameId=null;if(ctx.store.uiTab==="live")ctx.store.uiTab="inicio";}
@@ -551,6 +558,10 @@ async function loadDeferredData(){
     const score=f=>{if(!f||!f.escaloes)return -1;let n=0;Object.values(f.escaloes).forEach(e=>{if(e)n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.calendario||[]).length*4+(e.calendario||[]).filter(j=>j&&j.golosCasa==null).length*2+(e.classificacao||[]).length*5;});return n;};
     if(fap&&score(fap)>=score(ctx.store.fap))ctx.store.fap=fap;
     sanitizeDeletedGames(ctx.store);
+    // P0 dados: com FAP adoptado, migrar identidade invertida provada
+    // antes de qualquer leitura agregada; persistencia abaixo grava-a.
+    const identityMigrations=ctx.store.fap&&ctx.store.fap.escaloes
+      ? HandballPriority.migrateInvertedGames(ctx.store) : [];
     // So agora, depois de ler e fundir na store adoptada, esta carregado.
     ctx._deferredLoaded=true; ctx._deferredError=null;
     ctx.bootTimings=Object.assign({},ctx.bootTimings,{deferredMs:Math.round((typeof performance!=="undefined"?performance.now():Date.now())-_t0)});
@@ -560,7 +571,7 @@ async function loadDeferredData(){
     // Alteracoes pre-diferidos (ex.: sync/remoto) nao ficam mascaradas
     // pelas assinaturas: persistir a fusao se difere do que estava gravado.
     const mergedSig=HandballLocalStorage.signatures(ctx.store);
-    if(mergedSig.treinos!==rawSig.treinos||mergedSig.fap!==rawSig.fap)queuePersist(false);
+    if(identityMigrations.length||mergedSig.treinos!==rawSig.treinos||mergedSig.fap!==rawSig.fap)queuePersist(false);
     return true;
   })().catch(e=>{
     // Erro explicito e retry possivel: nunca marcar carregado, nunca

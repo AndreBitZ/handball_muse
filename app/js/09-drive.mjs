@@ -1,9 +1,10 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.71.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.71.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.71.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.71.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.72.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.72.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.72.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.72.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.72.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -193,6 +194,10 @@ function restoreStore(newStore,label){
   ctx.store.pendingDriveSync=true;
   ctx.store.games.forEach(classifyGame);
   ctx.store.games.forEach(normalizeGameKeys);
+  // P0 dados: restauro antigo com FAP migra identidade invertida
+  // provada; snapshot antes do restauro ja guardou a copia actual.
+  if(ctx.store.fap&&ctx.store.fap.escaloes)
+    HandballPriority.migrateInvertedGames(ctx.store);
   ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
   ctx.store.current=ctx.store.games.length?ctx.game.id:null;
   ctx.applyingRemote=true; save(); ctx.applyingRemote=false;

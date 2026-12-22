@@ -71,6 +71,9 @@ export function googleOnboardingComplete(config) {
 }
 
 const gamesOf = db => (db && Array.isArray(db.games) ? db.games : []);
+// P0 dados: TESTE tem duas grafias historicas (teste/isTest). A seguranca
+// usa as duas; base so com TESTE nunca conta como base real.
+export function isTestGame(game) { return !!(game && (game.teste || game.isTest)); }
 function countObj(v) { return v && typeof v === "object" ? Object.keys(v).length : 0; }
 function fapCounts(fap) {
   const out = { fapEscaloes: 0, fapEquipas: 0, fapAtletas: 0, fapCalendario: 0, fapBoletins: 0 };
@@ -108,7 +111,7 @@ export function databaseSummary(db) {
   games.forEach(g => {
     const n = g && Array.isArray(g.events) ? g.events.length : 0;
     events += n;
-    if (g && g.isTest) testGames++; else { realGames++; realEvents += n; }
+    if (isTestGame(g)) testGames++; else { realGames++; realEvents += n; }
   });
   return {
     revision: Number(db && db.revision) || 0,
@@ -308,7 +311,7 @@ export function shrinkingDeletions(localStore, remote) {
   if (!localStore || !remote) return out;
   const deletedGames = localStore.deletedGames || {};
   (Array.isArray(remote.games) ? remote.games : []).forEach(g => {
-    if (g && !g.teste && deletedGames[g.id] &&
+    if (g && !isTestGame(g) && deletedGames[g.id] &&
         String(deletedGames[g.id]) > String(g.updatedAt || "")) {
       out.games++;
       out.events += Array.isArray(g.events) ? g.events.length : 0;
@@ -467,7 +470,7 @@ export function assertNoCredentialsInText(text, secrets, label) {
 
 export const HandballDeviceSafety = Object.freeze({
   DEVICE_ROLES, ROLE_LABELS, normalizeDeviceRole, roleLabel, canRegisterLive,
-  googleOnboardingState, googleOnboardingComplete,
+  googleOnboardingState, googleOnboardingComplete, isTestGame,
   databaseSummary, summaryText, writerText, sanitizeWriter, makeWriter,
   inspectionFingerprint, confirmationMatches, credentialFingerprint, inspectionContext, assessSyncSafety,
   shrinkingDeletions, unexpectedSummaryShrink, findCredentialLeaks, findCredentialLeaksInText, assertNoCredentials,

@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.71.0";
-import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.71.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.71.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.72.0";
+import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.72.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.72.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -162,7 +162,11 @@ function reconciliationHtml(g) {
   const teamRows = r.teams.map(t => `<tr><td>${escHtml(t.team)}</td><td>${t.app.golos} / ${t.official.golos ?? t.official.boletimGolos}</td>
     <td>${t.app.exclusoes} / ${t.official.exclusoes}</td><td>${t.app.desqualificacoes} / ${t.official.desqualificacoes}</td>
     <td>${t.app.seteGolos}/${t.app.seteTentativas} / ${t.official.sete ? (t.official.sete.golos ?? "—") + "/" + (t.official.sete.tentativas ?? "—") : "nao vem no boletim"}</td></tr>`).join("");
-  const playerRows = r.players.filter(p => p.diff.golos || p.diff.exclusoes || p.diff.desqualificacoes)
+  // P0 dados: sem identidade fiavel nao ha tabela individual (Sheets
+  // anonimo so compara equipa, ver notas de identidade).
+  const playerRows = r.players.filter(p => (!p.identidadeFiavel ||
+      (p.identidadeFiavel.golos && p.identidadeFiavel.exclusoes && p.identidadeFiavel.desqualificacoes)) &&
+    (p.diff.golos || p.diff.exclusoes || p.diff.desqualificacoes))
     .map(p => `<tr><td>${escHtml(p.team)}</td><td>${p.numero ?? ""} ${escHtml(p.nome)}</td>
       <td>${p.app.golos} / ${p.official.golos}</td><td>${p.app.exclusoes} / ${p.official.exclusoes}</td>
       <td>${p.app.desqualificacoes} / ${p.official.desqualificacoes}</td></tr>`).join("");
@@ -179,7 +183,7 @@ function reconciliationHtml(g) {
     <p class="hint">Jogo FAP correspondente por ${escHtml(r.reason)}: ${escHtml(r.fapGame.casa)} x ${escHtml(r.fapGame.fora)} · ${escHtml(r.fapGame.jornada || "")} · ${escHtml(r.fapGame.data || "")}. Dados obtidos e Dados FAP continuam separados; correccao so com confirmacao e auditoria, original nunca apagado.</p>
     <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos app/FAP</th><th>Excl. app/FAP</th><th>Desq. app/FAP</th><th>7m golos/tent. app/FAP</th></tr>${teamRows}</table></div>
     ${playerRows ? `<h4>Diferencas por jogadora</h4><div class="tableWrap"><table><tr><th>Equipa</th><th>Jogadora</th><th>Golos</th><th>Excl.</th><th>Desq.</th></tr>${playerRows}</table></div>` :
-      '<p class="hint">Sem diferencas por jogadora em golos, exclusoes ou desqualificacoes.</p>'}
+      '<p class="hint">Sem diferencas por jogadora fiaveis em golos, exclusoes ou desqualificacoes.</p>'}
     ${r.differences.length ? `<h4>Notas e limites da fonte</h4>${r.differences.map(d =>
       `<p class="hint">• ${escHtml(d.text)}</p>`).join("")}` : ""}
     ${proposals ? `<h4>Correccao assistida</h4>${proposals}` : '<p class="hint">Sem propostas de correccao pendentes.</p>'}
