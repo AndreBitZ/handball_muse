@@ -4,8 +4,8 @@
 // sincronizar e depois abrir directamente no Hoje (sem PIN/login
 // local). Aparelho configurado nao repete Google; retoma no passo em falta. Credenciais mascaradas e
 // locais; campo vazio mantem valor guardado, nunca reposto.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.79.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.79.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.80.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.80.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);
@@ -69,6 +69,7 @@ export function renderGoogleOnboarding() {
   disable("onboardingSaveBtn", false);
   disable("onboardingConnectBtn", !(s.credentials && s.role));
   disable("onboardingFolderBtn", !(s.credentials && s.role));
+  disable("onboardingFindFolderBtn", !(s.credentials && s.role));
   disable("onboardingInspectBtn", !(s.credentials && s.role && s.folder));
   disable("onboardingConfirmBtn", !(s.inspected && !s.inspectionBlocked && !s.confirmed));
   disable("onboardingSyncBtn", !s.confirmed);
@@ -148,7 +149,7 @@ async function run(label, fn, after) {
     busy = false; clearCredentialInputs(); renderGoogleOnboarding();
     const msg = typeof ctx.translateDriveError === "function"
       ? ctx.translateDriveError(e) : (e.message || String(e));
-    setMessage(msg, true); setStatus("Passo não concluído. Nada foi apagado; corrige e tenta outra vez.");
+    setMessage(msg, true); setStatus("Passo não concluído. Nada foi apagado nem gravado; segue a instrução acima e tenta outra vez.");
   }
 }
 function afterSync() {
@@ -180,8 +181,15 @@ export function initGoogleOnboarding() {
   }));
   bind("onboardingFolderBtn", () => run("A abrir o selector da pasta handballmuse…", async () => {
     saveCredentialsAndRole();
-    await call("chooseDriveFolder");
-    setMessage("Escolhe a pasta handballmuse existente. Depois inspecciona a base em só leitura.");
+    await call("chooseDriveFolder", msg => setStatus(msg));
+    renderGoogleOnboarding();
+    setMessage("Pasta handballmuse escolhida. Agora carrega 4 · Inspeccionar base Drive — só leitura.");
+  }));
+  bind("onboardingFindFolderBtn", () => run("A procurar pasta handballmuse já autorizada, só leitura…", async () => {
+    saveCredentialsAndRole();
+    await call("findAuthorizedDriveFolder", msg => setStatus(msg));
+    renderGoogleOnboarding();
+    setMessage("Pasta handballmuse existente encontrada sem criar nada. Agora carrega 4 · Inspeccionar base Drive — só leitura.");
   }));
   bind("onboardingInspectBtn", () => run("A inspeccionar a base Drive em só leitura…", async () => {
     const r = await call("inspectDriveBaseReadOnly");

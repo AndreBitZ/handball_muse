@@ -1,17 +1,18 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.79.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.79.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.79.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.79.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.79.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.79.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.79.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.80.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.80.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.80.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.80.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.80.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.80.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.80.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
 const DRIVE_FAP_NAME = ctx.DRIVE_FAP_NAME;
 const chooseDriveFolder = (...args) => callModule("chooseDriveFolder", ...args);
+const findAuthorizedDriveFolder = (...args) => callModule("findAuthorizedDriveFolder", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const csvContent = (...args) => callModule("csvContent", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -2203,7 +2204,9 @@ if(driveFragmentedBox) driveFragmentedBox.onchange = () => {
     ? "Fragmentada ligada. Nada foi sincronizado agora: na próxima sincronização grava fragmentos alterados + manifesto e continua a gravar a base central como espelho. Actualiza e sincroniza todos os aparelhos; nao mistures ligada e desligada."
     : "Fragmentada desligada por preferência explícita deste aparelho. A sincronização volta a ser só a base central; manifesto e fragmentos ficam na Drive, nada é apagado. Nao mistures aparelhos com a fragmentada ligada e desligada.");
 };
-$("driveFolderBtn").onclick = driveAction(chooseDriveFolder);
+$("driveFolderBtn").onclick = driveAction(()=>chooseDriveFolder(msg=>driveStatus(msg)));
+const driveFindFolderBtn=$("driveFindFolderBtn");
+if(driveFindFolderBtn)driveFindFolderBtn.onclick=driveAction(()=>findAuthorizedDriveFolder(msg=>driveStatus(msg)));
 $("driveSyncBtn").onclick = driveAction(() => syncDriveDatabase(true));
 const mirrorBox=$("driveCentralMirrorDaily");
 if(mirrorBox) mirrorBox.onchange=()=>{

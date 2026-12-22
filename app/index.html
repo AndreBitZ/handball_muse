@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.fpa.pt; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://content.googleapis.com https://accounts.google.com https://integrate.api.nvidia.com; frame-src https://accounts.google.com https://docs.google.com https://drive.google.com https://www.youtube-nocookie.com https://www.youtube.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
-<meta name="referrer" content="no-referrer">
+<meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.79.0">
-<link rel="icon" href="icon.svg?v=v8.79.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.80.0">
+<link rel="icon" href="icon.svg?v=v8.80.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.79.0">
+<link rel="stylesheet" href="css/app.css?v=v8.80.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -44,6 +44,8 @@
       <button id="onboardingSaveBtn" class="primary localLockMainBtn" type="button">1 · Guardar dados Google e papel</button>
       <button id="onboardingConnectBtn" class="localLockStepBtn" type="button">2 · Ligar conta Google</button>
       <button id="onboardingFolderBtn" class="localLockStepBtn" type="button">3 · Escolher pasta handballmuse existente</button>
+      <button id="onboardingFindFolderBtn" class="localLockStepBtn" type="button">3B · Procurar pasta existente autorizada</button>
+      <p class="hint">Se o selector Google não abrir, abrir vazio ou não mostrar a pasta, usa o 3B: procura só de leitura a pasta handballmuse já autorizada, sem criar pasta nova.</p>
       <button id="onboardingInspectBtn" class="localLockStepBtn" type="button">4 · Inspeccionar base Drive — só leitura</button>
       <div id="onboardingInspectResult" class="hint"></div>
       <button id="onboardingConfirmBtn" class="localLockStepBtn" type="button">5 · Confirmar base inspeccionada</button>
@@ -54,7 +56,7 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.79.0"></script>
+<script src="js/atualizar.js?v=v8.80.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
@@ -236,6 +238,7 @@
       <p class="hint">Com a fragmentada ligada, a sincronização normal grava só os fragmentos alterados (atletas, FAP, treinos, meta e um por jogo) e depois o manifesto; sem alterações, não reescreve nada. A base central completa fica como espelho diário, manual ou de recuperação se a fragmentada falhar. Desmarcar a opção acima volta ao espelho em cada sincronização. Nunca apaga nada na Drive. ⚠ Actualiza e sincroniza todos os aparelhos que usam esta base: não mistures aparelhos com a fragmentada ligada e desligada. Desligar aqui é uma preferência explícita deste aparelho.</p>
       <p class="row">
         <button id="driveFolderBtn">Escolher pasta handballmuse</button>
+        <button id="driveFindFolderBtn">Procurar pasta existente autorizada</button>
         <button id="driveSyncBtn" class="primary">Sincronizar agora</button>
       </p>
       <p class="row">
@@ -336,8 +339,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.79.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.80.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.79.0"></script>
+<script type="module" src="js/main.mjs?v=v8.80.0"></script>
 </body>
 </html>

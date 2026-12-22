@@ -2093,7 +2093,7 @@ body.hm-locked{overflow:hidden}
   .athleteGradeGrid,.athleteRankGrid,.athleteClipGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* v8.79.0 Prioridade 4: cabecalho Ao vivo compacto, plantéis densos sem
+/* v8.80.0 Prioridade 4: cabecalho Ao vivo compacto, plantéis densos sem
    perder toque/leitura, foco e contraste. */
 :root{--hm-focus:#92400e;--hm-accent:#b45309;--hm-muted:#475569}
 @media (prefers-color-scheme:dark){
