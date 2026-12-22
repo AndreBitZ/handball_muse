@@ -4,8 +4,8 @@
 // sincronizar e depois abrir directamente no Hoje (sem PIN/login
 // local). Aparelho configurado nao repete Google; retoma no passo em falta. Credenciais mascaradas e
 // locais; campo vazio mantem valor guardado, nunca reposto.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.70.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.70.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.71.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.71.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);
