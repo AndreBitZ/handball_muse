@@ -1,10 +1,10 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.73.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.73.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.73.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.73.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.73.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.74.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.74.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.74.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.74.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.74.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -17,6 +17,9 @@ const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
 const saveDriveConfig = (...args) => callModule("saveDriveConfig", ...args);
 const validateGame = (...args) => callModule("validateGame", ...args);
+const idbOpen = (...args) => callModule("idbOpen", ...args);
+const idbTxDone = (...args) => callModule("idbTxDone", ...args);
+const flushLocalSave = (...args) => callModule("flushLocalSave", ...args);
 function driveCredentialValues(){
   if(typeof ctx.credentialValues==="function"){
     try{return ctx.credentialValues();}catch(e){}
@@ -168,42 +171,179 @@ function localBackupContent(){
       aviso:fapCompleto?"":"FAP nao resolvido neste aparelho (so referencia/lazy): este backup nao contem o bloco FAP completo. Sincroniza/abre os dados FAP e volta a exportar."},
     store:ctx.store},null,2);
 }
-function snapshotBeforeRestore(){
+async function snapshotBeforeRestore(){
   const payload=JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store});
-  if(typeof ctx.idbOpen==="function")ctx.idbOpen().then(db=>{
-    if(db)db.transaction("kv","readwrite").objectStore("kv").put(payload,"backup_antes_restauro");
-  }).catch(()=>{});
+  let idbOk=false;
+  try{
+    const db=await idbOpen();
+    if(db){
+      const tx=db.transaction("kv","readwrite");
+      tx.objectStore("kv").put(payload,"backup_antes_restauro");
+      await idbTxDone(tx);
+      idbOk=true;
+    }
+  }catch(e){}
+  let localOk=false;
+  try{localStorage.setItem("muse_andebol_backup_antes_restauro",payload);localOk=true;}catch(e){}
+  if(!idbOk&&!localOk)
+    throw new Error("Não foi possível guardar a cópia actual antes do restauro (IndexedDB e emergência falharam). Restauro cancelado; nada foi alterado.");
+  return {idb:idbOk,local:localOk};
 }
-function restoreStore(newStore,label){
-  if(!newStore || !Array.isArray(newStore.games))
-    throw new Error("Backup sem jogos reconhecidos. Nada foi alterado.");
-  if(!confirm("Restaurar "+label+"?\n\nJogos no backup: "+newStore.games.length+
-    "\nEventos: "+newStore.games.reduce((n,g)=>n+(g.events||[]).length,0)+
-    "\n\nA cópia actual fica guardada como backup antes do restauro.")) return false;
-  snapshotBeforeRestore();
-  ctx.store=newStore;
+function restoreValidationError(message){
+  return new Error("Restauro recusado: "+message+" Nada foi alterado.");
+}
+function validateRestoreStore(input,label){
+  if(!input||typeof input!=="object"||Array.isArray(input))
+    throw restoreValidationError(label+" sem formato reconhecido.");
+  let store;
+  try{store=JSON.parse(JSON.stringify(input));}
+  catch(e){throw restoreValidationError(label+" não é JSON válido/serializável.");}
+  if(store.schema&&store.schema!=="handball_muse_database")
+    throw restoreValidationError("schema desconhecida ("+store.schema+").");
+  if(Number(store.version||1)>2)
+    throw restoreValidationError("versão de base mais nova ("+store.version+"); actualiza a app primeiro.");
+  if(Number(store.storageVersion||0)>2)
+    throw restoreValidationError("storageVersion mais nova ("+store.storageVersion+"); actualiza a app primeiro.");
+  if(Number(store.schemaVersion||0)>1)
+    throw restoreValidationError("schemaVersion mais nova ("+store.schemaVersion+"); actualiza a app primeiro.");
+  if(!Array.isArray(store.games))
+    throw restoreValidationError("backup sem lista de jogos reconhecida.");
+  const gameIds=new Set();
+  store.games.forEach((g,index)=>{
+    if(!g||typeof g!=="object"||Array.isArray(g)||!String(g.id||""))
+      throw restoreValidationError("jogo inválido na posição "+(index+1)+".");
+    if(gameIds.has(String(g.id)))
+      throw restoreValidationError("jogo duplicado ("+g.id+").");
+    gameIds.add(String(g.id));
+    if(!Array.isArray(g.events))
+      throw restoreValidationError("jogo "+g.id+" sem lista de eventos.");
+    const eventIds=new Set();
+    g.events.forEach((e,eventIndex)=>{
+      if(!e||typeof e!=="object"||Array.isArray(e)||!String(e.resultado||""))
+        throw restoreValidationError("evento inválido no jogo "+g.id+" posição "+(eventIndex+1)+".");
+      if(e.id){
+        if(eventIds.has(String(e.id)))
+          throw restoreValidationError("evento duplicado ("+e.id+") no jogo "+g.id+".");
+        eventIds.add(String(e.id));
+      }
+    });
+    if(g.rosters!==undefined&&(!g.rosters||typeof g.rosters!=="object"||Array.isArray(g.rosters)))
+      throw restoreValidationError("plantéis inválidos no jogo "+g.id+".");
+  });
+  const objectField=(name)=>{
+    if(store[name]!==undefined&&(!store[name]||typeof store[name]!=="object"||Array.isArray(store[name])))
+      throw restoreValidationError(name+" inválido.");
+  };
+  ["atletas","deletedGames","deletedAtletas","deletedTreinos"].forEach(objectField);
+  ["treinos","equipas","plays","dashboardTiles"].forEach(name=>{
+    if(store[name]!==undefined&&!Array.isArray(store[name]))
+      throw restoreValidationError(name+" inválido.");
+  });
+  (store.treinos||[]).forEach(t=>{
+    if(!t||typeof t!=="object"||!t.id||!Array.isArray(t.presencas))
+      throw restoreValidationError("sessão de treino inválida.");
+  });
+  if(store.fap!==undefined&&store.fap!==null&&
+     (typeof store.fap!=="object"||Array.isArray(store.fap)))
+    throw restoreValidationError("bloco FAP inválido.");
+  if(store.posjogo!==undefined&&store.posjogo!==null){
+    if(typeof store.posjogo!=="object"||Array.isArray(store.posjogo))
+      throw restoreValidationError("metadados pós-jogo inválidos.");
+    if(store.posjogo.games!==undefined&&
+       (!store.posjogo.games||typeof store.posjogo.games!=="object"||Array.isArray(store.posjogo.games)))
+      throw restoreValidationError("metadados pós-jogo por jogo inválidos.");
+    Object.entries(store.posjogo.games||{}).forEach(([gameId,meta])=>{
+      if(!meta||typeof meta!=="object"||Array.isArray(meta))
+        throw restoreValidationError("metadados pós-jogo inválidos no jogo "+gameId+".");
+      if(meta.clips!==undefined&&!Array.isArray(meta.clips)&&
+         (typeof meta.clips!=="object"||meta.clips===null))
+        throw restoreValidationError("cortes pós-jogo inválidos no jogo "+gameId+".");
+    });
+  }
+  // Base canonica importada: retirar metadados de publicacao, preservar
+  // TODO o resto (posjogo, preferencias, FAP, treinos, tombstones).
+  const revision=Number(store.revision)||0;
+  ["schema","version","fonteCanonica","nota","estrutura","revision","checksum",
+   "fapChecksum","posjogoChecksum","manifestChecksum","updatedAt","lastWriter"]
+    .forEach(k=>delete store[k]);
+  store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
+    deletedGames:store.deletedGames||{},deletedAtletas:store.deletedAtletas||{}});
+  const summary=HandballDeviceSafety.databaseSummary({...store,revision});
+  return {store,summary,revision};
+}
+function restoreSummaryText(summary){
+  return summary.realGames+" jogo(s) real(is) · "+summary.realEvents+" evento(s) · "+
+    summary.atletas+" atleta(s) · "+summary.treinos+" treino(s) · "+
+    "FAP "+summary.fapEquipas+" equipa(s)/"+summary.fapCalendario+" calendário · "+
+    "pós-jogo "+summary.posjogoJogos+" jogo(s)/"+summary.posjogoCortes+
+    " corte(s)/"+summary.posjogoSelecoes+" selecção(ões)";
+}
+async function restoreStore(newStore,label){
+  let emergencyActive=null;
+  try{
+    const em=JSON.parse(localStorage.getItem("muse_andebol_v2")||"null");
+    if(em&&em.activeGame&&!em.activeGame.finished)emergencyActive=em.activeGame;
+  }catch(e){}
+  const activeId=ctx.store&&ctx.store.activeGameId;
+  const active=emergencyActive||(activeId&&(ctx.store.games||[]).find(g=>g&&g.id===activeId));
+  if(active&&!active.finished)
+    throw new Error("Restauro bloqueado: há um jogo activo por terminar neste aparelho. Termina o jogo ou sai pela saída de emergência antes de restaurar. Nada foi alterado.");
+  const validated=validateRestoreStore(newStore,label||"o backup");
+  const currentSummary=localDatabaseSummary();
+  const message="Restaurar "+label+"?\n\n"+
+    "Backup: "+restoreSummaryText(validated.summary)+
+    (validated.revision?" · revisão "+validated.revision:"")+"\n"+
+    "Actual: "+restoreSummaryText(currentSummary)+"\n\n"+
+    "A cópia actual fica guardada e confirmada como backup antes do restauro. "+
+    "Metadados pós-jogo do backup são preservados.";
+  if(!await confirmarNaApp(message,"Restaurar")) return false;
+  await snapshotBeforeRestore();
+  const previousDeviceId=ctx.store&&ctx.store.deviceId;
+  ctx.store=validated.store;
   if(!ctx.store.deletedGames) ctx.store.deletedGames={};
+  if(!ctx.store.deletedTreinos) ctx.store.deletedTreinos={};
   if(!ctx.store.deletedAtletas) ctx.store.deletedAtletas={};
   if(!ctx.store.atletas) ctx.store.atletas={};
+  if(!Array.isArray(ctx.store.treinos)) ctx.store.treinos=[];
+  if(!Array.isArray(ctx.store.equipas)) ctx.store.equipas=[];
+  if(!Array.isArray(ctx.store.plays)) ctx.store.plays=[];
+  if(!Array.isArray(ctx.store.dashboardTiles))
+    ctx.store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
   const fotosApagadas=Object.keys(ctx.store.deletedAtletas).map(k=>ctx.store.atletas[k]&&ctx.store.atletas[k].fotoUrl).filter(Boolean);
   Object.keys(ctx.store.deletedAtletas).forEach(k=>delete ctx.store.atletas[k]);
   if(fotosApagadas.length)clearPhotoCacheUrls(fotosApagadas).catch(()=>{});
   if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
   if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
-  if(!ctx.store.deviceId) ctx.store.deviceId=Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+  if(ctx.store.goalZoneEnabled===undefined)ctx.store.goalZoneEnabled=false;
+  if(ctx.store.playEnabled===undefined)ctx.store.playEnabled=false;
+  if(ctx.store.voiceEnabled===undefined)ctx.store.voiceEnabled=false;
+  if(ctx.store.focusModeEnabled===undefined)ctx.store.focusModeEnabled=false;
+  if(ctx.store.fastModeDefault===undefined)ctx.store.fastModeDefault=false;
+  // Identidade deste aparelho nao vem do backup.
+  ctx.store.deviceId=previousDeviceId||ctx.store.deviceId||
+    Date.now().toString(36)+Math.random().toString(36).slice(2,9);
   ctx.store.pendingDriveSync=true;
   ctx.store.games.forEach(classifyGame);
   ctx.store.games.forEach(normalizeGameKeys);
+  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
+    deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});
   // P0 dados: restauro antigo com FAP migra identidade invertida
-  // provada; snapshot antes do restauro ja guardou a copia actual.
+  // provada; snapshot antes do restauro ja foi confirmado.
   if(ctx.store.fap&&ctx.store.fap.escaloes)
     HandballPriority.migrateInvertedGames(ctx.store);
-  ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
+  const activeRestored=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished);
+  if(!activeRestored)ctx.store.activeGameId=null;
+  ctx.game=activeRestored||ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
   ctx.store.current=ctx.store.games.length?ctx.game.id:null;
-  ctx.applyingRemote=true; save(); ctx.applyingRemote=false;
-  ctx.store.pendingDriveSync=true; if(typeof ctx.writeEmergency==="function")ctx.writeEmergency();
+  ctx.applyingRemote=true; save({full:true}); ctx.applyingRemote=false;
+  ctx.store.pendingDriveSync=true;
+  const persisted=await flushLocalSave();
+  if(typeof ctx.writeEmergency==="function")ctx.writeEmergency();
   render(); renderDrive(); renderPreflight();
-  mostrarMensagem("Restauro concluído: "+ctx.store.games.length+" jogo(s). Sincroniza com a Drive quando confirmares que está correcto.");
+  mostrarMensagem(persisted
+    ? "Restauro concluído e confirmado no IndexedDB: "+ctx.store.games.length+
+      " jogo(s), pós-jogo "+validated.summary.posjogoCortes+" corte(s). Sincroniza com a Drive quando confirmares que está correcto."
+    : "⚠ Restauro aplicado em memória, mas o IndexedDB ainda não confirmou a gravação. Não feches a app; a cópia anterior ficou guardada antes do restauro.");
   return true;
 }
 async function testDriveConnection(){
@@ -490,12 +630,24 @@ async function driveFetch(url, options){
     throw err;
   }
 }
+function duplicateDriveError(name,files,kind){
+  const detail=(files||[]).map(f=>
+    "…"+String(f.id||"").slice(-6)+" ("+(f.modifiedTime||"sem data")+")").join(", ");
+  const err=new Error("⚠ Duplicado na Drive: existem "+(files||[]).length+" "+
+    (kind||"item(ns)")+" com o nome \""+name+"\" na mesma pasta ("+detail+"). "+
+    "A app não escolhe o mais recente em silêncio e nada foi sobrescrito. "+
+    "Resolve o duplicado na Drive (mantém o correcto, move o outro para o lixo) e sincroniza outra vez.");
+  err.code="drive-duplicate"; err.duplicateName=name;
+  err.duplicateIds=(files||[]).map(f=>f.id);
+  return err;
+}
 async function findDriveChild(name,parentId,mimeType){
   const q = "name = '"+driveQueryEscape(name)+"' and '"+driveQueryEscape(parentId)+"' in parents and trashed = false"+
     (mimeType ? " and mimeType = '"+driveQueryEscape(mimeType)+"'" : "");
   const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,mimeType,webViewLink,modifiedTime,appProperties)&pageSize=10");
-  const files=(found.files||[]).slice()
-    .sort((a,b)=>String(b.modifiedTime||"").localeCompare(String(a.modifiedTime||"")));
+  const files=found.files||[];
+  if(files.length>1)throw duplicateDriveError(name,files,
+    mimeType==="application/vnd.google-apps.folder"?"pastas":"ficheiros");
   return files[0];
 }
 async function ensureDrivePath(parts,retried){
@@ -513,8 +665,9 @@ async function ensureDrivePath(parts,retried){
       if(!ctx._ensureFolderPromises[key]){
         const parentAtStart=parentId;
         ctx._ensureFolderPromises[key]=(async()=>{
-          let folder=ctx.driveConfig.folderIds[key]?{id:ctx.driveConfig.folderIds[key],name}:null;
-          if(!folder)folder=await findDriveChild(name,parentAtStart,"application/vnd.google-apps.folder");
+          // Cache de pasta nao pode esconder duplicado criado por outro
+          // aparelho: validar unicidade no pai antes de escrever nela.
+          let folder=await findDriveChild(name,parentAtStart,"application/vnd.google-apps.folder");
           if(!folder){
             folder=await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink",{
               method:"POST",headers:{"Content-Type":"application/json"},
@@ -550,11 +703,13 @@ async function findDriveFiles(names,folderId){
   const q = "("+names.map(n=>"name = '"+driveQueryEscape(n)+"'").join(" or ")+") and '"+driveQueryEscape(folderId)+"' in parents and trashed = false";
   const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime,appProperties)&pageSize=50");
   const byName={};
-  // Duplicados com o mesmo nome: fica o mais recente, nunca o primeiro
-  // arbitrario que a Drive devolver.
-  (found.files||[]).slice()
-    .sort((a,b)=>String(b.modifiedTime||"").localeCompare(String(a.modifiedTime||"")))
-    .forEach(f=>{ if(!byName[f.name])byName[f.name]=f; });
+  // Prioridade 3: duplicado com o mesmo nome e alarme/bloqueio. Escolher
+  // o mais recente podia trocar a base canonica sem ninguem ver.
+  const grouped={};
+  (found.files||[]).forEach(f=>{(grouped[f.name]=grouped[f.name]||[]).push(f);});
+  const duplicate=Object.entries(grouped).find(([,files])=>files.length>1);
+  if(duplicate)throw duplicateDriveError(duplicate[0],duplicate[1],"ficheiros");
+  (found.files||[]).forEach(f=>{byName[f.name]=f;});
   ctx.driveConfig.fileIds=ctx.driveConfig.fileIds||{};
   Object.values(byName).forEach(f=>{ ctx.driveConfig.fileIds[folderId+"/"+f.name]=f.id; });
   return byName;
@@ -610,5 +765,5 @@ async function uploadDriveFile(name, content, mimeType, existingFile, folderId, 
     throw e;
   }
 }
-export const api = registerModule("09-drive.mjs", { renderDrive, renderDeviceSecurity, localDatabaseSummary, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile });
-export { renderDrive, renderDeviceSecurity, localDatabaseSummary, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile };
+export const api = registerModule("09-drive.mjs", { renderDrive, renderDeviceSecurity, localDatabaseSummary, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, validateRestoreStore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, duplicateDriveError, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile });
+export { renderDrive, renderDeviceSecurity, localDatabaseSummary, gameInventory, purgeCachedDriveId, renderPreflight, localBackupContent, snapshotBeforeRestore, validateRestoreStore, restoreStore, testDriveConnection, dryRunDriveSync, translateDriveError, readDriveConfigFromInputs, loadScriptOnce, driveAccessToken, chooseDriveFolder, driveFetch, duplicateDriveError, findDriveChild, ensureDrivePath, driveGamePath, findDriveFile, findDriveFiles, driveFileMetadata, uploadDriveFile };

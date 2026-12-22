@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.73.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.73.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.73.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.73.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.73.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.74.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.74.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.74.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.74.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.74.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -47,29 +47,115 @@ function csvField(value){
   if(/^\s*[=+\-@|%]/.test(s)||/^[\t\r]/.test(s)) s="'"+s;
   return /[",\r\n]/.test(s) ? '"'+s.replace(/"/g,'""')+'"' : s;
 }
-function csvContent(g){ g=g||ctx.game;
-  const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,zona_baliza,jogada,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,contraparte_equipa,contraparte_numero,contraparte_jogadora,contraparte_papel,xg\n";
-  const body = (g.events||[]).map(e => [e.t,Number.isFinite(Number(e.t))?Math.floor(Number(e.t)/60):"",e.parte??"",e.equipa,e.numero??"",e.jogadora??"",
-    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.situacao,e.sistemaDefensivo??"",e.gr??"",e.grAdv??"",e.contraparteEquipa??"",e.contraparteNumero??"",e.contraparteJogadora??"",e.contrapartePapel??"",xgOf(e)??""]
-    .map(csvField).join(",")).join("\n");
-  return head+body;
+function derivedCipaMap(g){
+  const map=new Map();
+  const add=(cipa,name)=>{
+    const key=String(cipa||"").trim();
+    if(!key)return;
+    const label=String(name||"").trim();
+    if(!map.has(key)||(!map.get(key)&&label))map.set(key,label);
+  };
+  Object.entries(ctx.store&&ctx.store.atletas||{}).forEach(([cipa,a])=>
+    add(cipa,a&&(a.nomeCurto||a.nome||a.nomeCompleto)));
+  Object.keys(ctx.store&&ctx.store.deletedAtletas||{}).forEach(cipa=>add(cipa,""));
+  Object.values(g&&g.rosters||{}).forEach(roster=>(roster||[]).forEach(pl=>{
+    if(Array.isArray(pl))add(pl[2],pl[1]);
+    else if(pl&&typeof pl==="object")add(pl.cipa,pl.nome||pl.name);
+  }));
+  (g&&g.events||[]).forEach(e=>{
+    add(e.cipa,e.jogadora); add(e.contraparteCipa,e.contraparteJogadora);
+    add(e.grCipa,e.gr); add(e.grAdvCipa,e.grAdv);
+  });
+  if(g&&g.focusPlayer)add(g.focusPlayer.cipa,g.focusPlayer.nome||g.focusPlayer.jogadora);
+  Object.keys(g&&g.minutesByCipa||{}).forEach(cipa=>add(cipa,""));
+  const structural=[];
+  Object.values(g&&g.minutesByCourt||{}).forEach(m=>structural.push(...Object.keys(m||{})));
+  structural.push(...(g&&g.onCourt||[]));
+  Object.values(g&&g.onCourtByTeam||{}).forEach(list=>structural.push(...(list||[])));
+  (g&&g.lineupStints||[]).forEach(st=>structural.push(...(st.jogadoras||[])));
+  (g&&g.events||[]).forEach(e=>Object.values(e.lineups||{}).forEach(list=>structural.push(...(list||[]))));
+  structural.forEach(key=>{
+    const value=String(key||"");
+    if(/^[0-9]{4,}$/.test(value))add(value,"");
+  });
+  return map;
 }
-function sanitizeDerivedValue(value){
-  if(Array.isArray(value))return value.map(sanitizeDerivedValue);
+function derivedCipaLabel(map,cipa){
+  const label=map.get(String(cipa));
+  return label||"jogadora sem nome";
+}
+function sanitizeDerivedValue(value,map,seen){
+  map=map||new Map(); seen=seen||new WeakSet();
+  if(typeof value==="string"){
+    if(map.has(value))return derivedCipaLabel(map,value);
+    // URLs/paths com CIPA conhecido (ex.: foto FPA) nao saem derivados.
+    for(const cipa of map.keys()){
+      if(cipa&&value.includes(cipa))return "";
+    }
+    return value;
+  }
   if(!value||typeof value!=="object")return value;
+  if(seen.has(value))return null;
+  seen.add(value);
+  if(Array.isArray(value)){
+    // Plantel [numero,nome,cipa] -> [numero,nome]. Outras listas de
+    // chaves CIPA (sete/lineups) viram nomes, nunca identificadores.
+    const isRosterRow=value.length>=3&&Number.isFinite(Number(value[0]))&&
+      typeof value[1]==="string"&&map.has(String(value[2]));
+    const source=isRosterRow?value.slice(0,2):value;
+    return source.map(v=>sanitizeDerivedValue(v,map,seen));
+  }
   const out={};
   Object.entries(value).forEach(([key,v])=>{
     const norm=key.toLowerCase().replace(/[^a-z0-9]/g,"");
-    if(["cipa","videolocal","derivedkey","derivedrevision","drivesavedat"].includes(norm))return;
-    out[key]=sanitizeDerivedValue(v);
+    if((norm.includes("cipa")&&key!=="minutesByCipa")||
+       ["videolocal","derivedkey","derivedrevision",
+      "drivesavedat","fotourl"].includes(norm))return;
+    let outKey=key;
+    if(map.has(key))outKey=derivedCipaLabel(map,key);
+    if(outKey==="minutesByCipa")outKey="minutesByJogadora";
+    // Colisoes de nomes nao podem apagar minutos de outra jogadora.
+    if(Object.prototype.hasOwnProperty.call(out,outKey)){
+      let n=2; while(Object.prototype.hasOwnProperty.call(out,outKey+" ("+n+")"))n++;
+      outKey=outKey+" ("+n+")";
+    }
+    out[outKey]=sanitizeDerivedValue(v,map,seen);
   });
   return out;
 }
-const jsonContent = g => { g=g||ctx.game; return JSON.stringify(Object.assign({},sanitizeDerivedValue(g),{
-  _meta:{fonteCanonica:"handballmuse/00 - Base de Dados/handball_muse_base_dados.json",
-    derivadoEm:new Date().toISOString(), revisaoBase:ctx.driveConfig.lastRevision||null,
-    caminhoDrive:"handballmuse/"+driveGamePath(g).join("/")}
-})); };
+function assertDerivedNoCipa(text,g,label){
+  const map=derivedCipaMap(g);
+  const body=String(text||"");
+  const leaked=[...map.keys()].filter(cipa=>cipa&&body.includes(cipa));
+  if(leaked.length||/"[^"]*cipa[^"]*"\s*:/i.test(body)||/(^|,)cipa(,|$)/im.test(body))
+    throw new Error("Derivado "+(label||"")+" bloqueado: contem CIPA/identificador oculto. Nada foi gravado nesse derivado.");
+  return true;
+}
+function csvContent(g){ g=g||ctx.game;
+  const map=derivedCipaMap(g);
+  const clean=value=>{
+    if(typeof value==="string"&&(map.has(value)||[...map.keys()].some(c=>c&&value.includes(c))))
+      return derivedCipaLabel(map,value);
+    return value;
+  };
+  const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,zona_baliza,jogada,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,contraparte_equipa,contraparte_numero,contraparte_jogadora,contraparte_papel,xg\n";
+  const body = (g.events||[]).map(e => [e.t,Number.isFinite(Number(e.t))?Math.floor(Number(e.t)/60):"",e.parte??"",e.equipa,e.numero??"",clean(e.jogadora??""),
+    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.situacao,e.sistemaDefensivo??"",clean(e.gr??""),clean(e.grAdv??""),e.contraparteEquipa??"",e.contraparteNumero??"",clean(e.contraparteJogadora??""),e.contrapartePapel??"",xgOf(e)??""]
+    .map(csvField).join(",")).join("\n");
+  const csv=head+body;
+  assertDerivedNoCipa(csv,g,"eventos.csv");
+  return csv;
+}
+const jsonContent = g => { g=g||ctx.game;
+  const map=derivedCipaMap(g);
+  const json=JSON.stringify(Object.assign({},sanitizeDerivedValue(g,map),{
+    _meta:{fonteCanonica:"handballmuse/00 - Base de Dados/handball_muse_base_dados.json",
+      derivadoEm:new Date().toISOString(), revisaoBase:ctx.driveConfig.lastRevision||null,
+      caminhoDrive:"handballmuse/"+driveGamePath(g).join("/")}
+  }));
+  assertDerivedNoCipa(json,g,"jogo.json");
+  return json;
+};
 $("exportBtn").onclick = () => download(gameFileBase()+".csv", csvContent(), "text/csv");
 $("jsonBtn").onclick = () => download(gameFileBase()+".json", jsonContent(), "application/json");
 
@@ -3464,5 +3550,5 @@ function mergeSessionGame(incoming){
   if(ctx.store.fap&&ctx.store.fap.escaloes)HandballPriority.migrateInvertedGames(ctx.store);
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
 }
-export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, runTrackingPocForGame, assignTrackingIdentityForGame, trackingPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, invalidateDriveTrust, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
-export { download, gameFileBase, csvContent, csvField, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, runTrackingPocForGame, assignTrackingIdentityForGame, trackingPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };
+export const api = registerModule("07-export-drive-config.mjs", { download, gameFileBase, csvContent, csvField, sanitizeDerivedValue, assertDerivedNoCipa, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, runTrackingPocForGame, assignTrackingIdentityForGame, trackingPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame, deviceRole, deviceDisplayName, firstConnectionConfirmed, invalidateDriveTrust, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText });
+export { download, gameFileBase, csvContent, csvField, sanitizeDerivedValue, assertDerivedNoCipa, jsonContent, DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, validVideoUrl, parseVideoOffset, videoSecond, videoUrlAt, videoLinkHtml, hasLocalVideo, localVideoMeta, seekLocalVideo, playLocalPlaylist, stopLocalPlaylist, stepLocalPlaylist, clipEvents, postgameMeta, eventWindow, automaticClipsPreview, generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, currentExportPlan, timestampsManifestForGame, downloadTimestamps, recordClipSegments, exportClipsAction, cancelClipExport, supportedMp4Mime, consultationClipsForGame, analyzeLocalMp4ForGame, applyLocalAnalysisForGame, ignoreLocalAnalysisForGame, localAnalysisSectionHtml, runNvidiaPocForGame, applyNvidiaForGame, ignoreNvidiaForGame, nvidiaPocSectionHtml, runTrackingPocForGame, assignTrackingIdentityForGame, trackingPocSectionHtml, toggleMySelectionForGame, saveNamedSelectionForGame, deleteNamedSelectionForGame, playConsultationSequence, videoSectionHtml, sessionSectionHtml, renderClipList, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame };

@@ -5,7 +5,7 @@
 // so desregista o SW, apaga caches "muse-andebol-*" e navega com query
 // unica na mesma origem (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.73.0";
+  var TARGET = "v8.74.0";
   var GUARD = "hm-update-guard";
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
@@ -30,12 +30,14 @@
   }
   function recordingGame(g) {
     // Registo iniciado ou jogo preparado (ambos planteis >=7, 0 eventos,
-    // relogio a zero) dispensa onboarding/update. Casca vazia nao dispensa Google.
+    // relogio a zero) dispensa onboarding. Para update, qualquer jogo
+    // activo por terminar bloqueia, mesmo casca/preparacao incompleta.
     return !!(g && !g.finished &&
       ((Array.isArray(g.events) && g.events.length > 0) ||
        g.clockStart || Number(g.clockElapsed) > 0 || preparedGame(g)));
   }
-  function activeGame() {
+  function unfinishedGame(g) { return !!(g && !g.finished); }
+  function activeGameForOnboarding() {
     try {
       var raw = localStorage.getItem("muse_andebol_v2");
       if (!raw) return false;
@@ -43,8 +45,22 @@
       if (em && em.activeGame) return recordingGame(em.activeGame);
       var activeId = em && ((em.settings && em.settings.activeGameId) || em.activeGameId);
       if (!activeId || !em || !Array.isArray(em.games)) return false;
+      return recordingGame(em.games.find(function (x) { return x && x.id === activeId; }));
+    } catch (e) { return false; }
+  }
+  function activeGame() {
+    try {
+      var raw = localStorage.getItem("muse_andebol_v2");
+      if (!raw) return false;
+      var em = JSON.parse(raw);
+      if (em && em.activeGame) return unfinishedGame(em.activeGame);
+      // Emergencia sem activeGame: no momento da gravacao nao havia jogo
+      // activo por terminar; settings.activeGameId pode estar obsoleto.
+      if (em && em.schema === "handball_muse_emergency") return false;
+      var activeId = em && ((em.settings && em.settings.activeGameId) || em.activeGameId);
+      if (!activeId || !em || !Array.isArray(em.games)) return false;
       var g = em.games.find(function (x) { return x && x.id === activeId; });
-      return recordingGame(g);
+      return unfinishedGame(g);
     } catch (e) { return false; }
   }
   function footerVersion() {
@@ -77,7 +93,7 @@
         if (overlay) overlay.hidden = true;
         if (document.body) document.body.classList.remove("hm-locked");
       };
-      if (activeGame() || googleComplete()) { open(); return; }
+      if (activeGameForOnboarding() || googleComplete()) { open(); return; }
       if (overlay) overlay.hidden = false;
       var google = document.getElementById("localLockView-google");
       var title = document.getElementById("localLockTitle");
@@ -88,11 +104,20 @@
       if (document.body) document.body.classList.add("hm-locked");
     } catch (e) {
       var fallback = document.getElementById("localLockOverlay");
-      if (fallback && !activeGame()) fallback.hidden = false;
+      if (fallback && !activeGameForOnboarding()) fallback.hidden = false;
     }
   })();
   var navigating = false;
+  function deferForActiveGame(target) {
+    var btn = document.getElementById("updateBtn");
+    if (btn) btn.textContent = "Actualização " + target +
+      " disponível após o jogo (mantém os jogos)";
+  }
   function cleanNavigate(target) {
+    // Prioridade 3: verificar antes de tocar em SW/cache, outra vez
+    // depois das operacoes assincronas e no instante de navegar. Se um
+    // jogo ficar activo entretanto, a actualizacao fica adiada.
+    if (activeGame()) { deferForActiveGame(target); return; }
     // Offline nunca desregistar SW nem apagar cache: a copia guardada e a
     // unica forma de abrir a app e os jogos continuam locais.
     if (navigator && navigator.onLine === false) {
@@ -112,6 +137,7 @@
     } catch (e) {}
     var go = function () {
       if (navigating) return;
+      if (activeGame()) { deferForActiveGame(target); return; }
       navigating = true;
       location.replace(location.pathname + "?atualizar=" + Date.now() + location.hash);
     };
@@ -126,13 +152,20 @@
     try {
       if (window.caches)
         jobs.push(caches.keys().then(function (keys) {
+          // Manter a cache da versao JS carregada: se um jogo ficar
+          // activo e a navegacao for cancelada, os modulos lazy da
+          // pagina actual continuam disponiveis offline.
+          var keep = "muse-andebol-" + footerVersion();
           return Promise.all(keys.filter(function (k) {
-            return k.indexOf("muse-andebol-") === 0;
+            return k.indexOf("muse-andebol-") === 0 && k !== keep;
           }).map(function (k) { return caches.delete(k); }));
         }).catch(function () {}));
     } catch (e) {}
-    Promise.all(jobs).then(go, go);
-    setTimeout(go, 3000); // nunca ficar preso a espera do SW/cache
+    Promise.all(jobs).then(function () {
+      if (activeGame()) { deferForActiveGame(target); return; }
+      go();
+    }, go);
+    setTimeout(go, 3000); // nunca ficar preso a espera do SW/cache; go() reverifica jogo activo
   }
   function maybeUpdate(target) {
     if (!target || target === TARGET && footerIsJs() && footerVersion() === TARGET) {
@@ -140,8 +173,7 @@
       return;
     }
     if (activeGame()) {
-      var btn = document.getElementById("updateBtn");
-      if (btn) btn.textContent = "Actualização " + target + " disponível após o jogo (mantém os jogos)";
+      deferForActiveGame(target);
       return; // nunca recarregar a meio de jogo activo
     }
     cleanNavigate(target);

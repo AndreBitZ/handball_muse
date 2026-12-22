@@ -98,7 +98,8 @@ function postgameCounts(posjogo) {
   games.forEach(g => {
     if (!g || typeof g !== "object") return;
     out.posjogoCortes += Array.isArray(g.clips) ? g.clips.length : countObj(g.clips);
-    out.posjogoSelecoes += (g.currentSelection ? 1 : 0) +
+    out.posjogoSelecoes += (Array.isArray(g.selections) ? g.selections.length : 0) +
+      (g.currentSelection ? 1 : 0) +
       (Array.isArray(g.savedSelections) ? g.savedSelections.length : 0);
     out.posjogoCortesApagados += countObj(g.deletedClips);
     out.posjogoSelecoesApagadas += countObj(g.deletedSelections);
@@ -272,6 +273,51 @@ export function assessSyncSafety(input) {
       summaryText(remote) + " contra " + summaryText(known) + "; encolheu em " +
       knownShrink.join(", ") +
       "). Substituir maior por menor só com confirmação forte e backup antes de gravar.");
+
+  // Prioridade 3: mesma revisao nao e prova de mesmo conteudo. Dois
+  // aparelhos podem publicar a revisao N e o ultimo manifesto/central
+  // ganhar. Comparar checksums, contagens nucleares e escritor com o
+  // resumo conhecido; divergencia e conflito visivel, nunca adopcao
+  // silenciosa. FAP so compara quando os dois lados o tem resolvido;
+  // equipas fica fora porque o resumo local pode nao ser o catalogo.
+  if (known && knownRevision > 0 && remote.revision === knownRevision) {
+    const differences = [];
+    ["checksum", "manifestChecksum", "fapChecksum", "posjogoChecksum"].forEach(k => {
+      if (known[k] && remote[k] && known[k] !== remote[k]) differences.push(k);
+    });
+    ["games", "realGames", "testGames", "events", "realEvents", "atletas",
+      "treinos", "deletedGames", "deletedAtletas", "deletedTreinos",
+      "posjogoJogos", "posjogoCortes", "posjogoSelecoes",
+      "posjogoCortesApagados", "posjogoSelecoesApagadas"].forEach(k => {
+      if (known[k] !== undefined && remote[k] !== undefined &&
+          Number(known[k] || 0) !== Number(remote[k] || 0))
+        differences.push(k + " " + Number(known[k] || 0) + "→" + Number(remote[k] || 0));
+    });
+    if (known.fapEscaloes > 0 && remote.fapEscaloes > 0) {
+      ["fapEscaloes", "fapEquipas", "fapAtletas", "fapCalendario", "fapBoletins"].forEach(k => {
+        if (Number(known[k] || 0) !== Number(remote[k] || 0))
+          differences.push(k + " " + Number(known[k] || 0) + "→" + Number(remote[k] || 0));
+      });
+    }
+    const knownWriter = known.lastWriter, remoteWriter = remote.lastWriter;
+    if (knownWriter && remoteWriter &&
+        (knownWriter.deviceId !== remoteWriter.deviceId ||
+         Number(knownWriter.revision || 0) !== Number(remoteWriter.revision || 0)))
+      differences.push("escritor");
+    if (differences.length) {
+      conflict = {
+        knownRevision, remoteRevision: remote.revision, writer: remoteWriter,
+        localPending: !!o.localPending, sameRevision: true, differences
+      };
+      strong.push("Conflito visível na mesma revisão " + remote.revision +
+        ": o conteúdo da Drive difere do que este aparelho conhecia (" +
+        differences.join(", ") + "). " + writerText(remoteWriter) + ". " +
+        (o.localPending
+          ? "Este aparelho também tem alterações por enviar. "
+          : "Mesmo sem alterações locais, substituir a base conhecida exige confirmação. ") +
+        "A fusão é por evento sem duplicar, mas só avança com confirmação forte manual; sincronização automática fica parada.");
+    }
+  }
 
   // Conflito visivel: outro aparelho escreveu depois da revisao conhecida
   // e este aparelho tambem tem alteracoes por enviar.

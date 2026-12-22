@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.73.0";
+import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.74.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -11,6 +11,7 @@ const partSec = (...args) => callModule("partSec", ...args);
 const render = (...args) => callModule("render", ...args);
 const renderTimers = (...args) => callModule("renderTimers", ...args);
 const save = (...args) => callModule("save", ...args);
+const flushLocalSave = (...args) => callModule("flushLocalSave", ...args);
 const setupTabs = (...args) => callModule("setupTabs", ...args);
 const renderTabs = (...args) => callModule("renderTabs", ...args);
 const loadDeferredData = (...args) => callModule("loadDeferredData", ...args);
@@ -84,33 +85,98 @@ try{ const u=new URL(location.href);
   if(u.searchParams.has("atualizar")){ u.searchParams.delete("atualizar");
     history.replaceState(null,"",u.pathname+(u.search||"")+u.hash); }
 }catch(e){}
+function hasActiveUnfinishedGame(){
+  try{
+    const em=JSON.parse(localStorage.getItem("muse_andebol_v2")||"null");
+    if(em&&em.activeGame&&!em.activeGame.finished)return true;
+  }catch(e){}
+  const activeId=ctx.store&&ctx.store.activeGameId;
+  if(activeId){
+    const active=(ctx.store.games||[]).find(g=>g&&g.id===activeId);
+    if(active&&!active.finished)return true;
+  }
+  return !!(ctx.game&&!ctx.game.finished&&ctx.store&&ctx.store.current===ctx.game.id&&activeId===ctx.game.id);
+}
+async function confirmLocalSaveForUpdate(){
+  try{return await flushLocalSave();}catch(e){return false;}
+}
 if("serviceWorker" in navigator){
-  let swReloaded=false, swRegistration=null, lastSwCheck=0;
+  let swReloaded=false, swRegistration=null, lastSwCheck=0, swUpdatePending=false, swControllerChanged=false;
   const swError=()=>showBootStatus(
     "⚠ Sem ligação ou cache incompleta para verificar actualizações. A app continua com a cópia guardada e os dados locais intactos.",
     "Tentar outra vez",()=>{lastSwCheck=0;checkSwUpdate();});
+  const activateWaitingSw=async()=>{
+    const waiting=swRegistration&&swRegistration.waiting;
+    if(!waiting)return false;
+    if(hasActiveUnfinishedGame()){
+      swUpdatePending=true;
+      const btn=$("updateBtn");
+      if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
+      return false;
+    }
+    if(!await confirmLocalSaveForUpdate()){
+      swUpdatePending=true;
+      showBootStatus("⚠ Actualização adiada: a gravação local ainda não foi confirmada pelo IndexedDB. Os jogos ficam intactos.");
+      return false;
+    }
+    if(hasActiveUnfinishedGame()){swUpdatePending=true;return false;}
+    swUpdatePending=false;
+    waiting.postMessage({type:"HM_SKIP_WAITING"});
+    return true;
+  };
+  ctx._activateWaitingSw=activateWaitingSw;
+  const watchRegistration=reg=>{
+    swRegistration=reg;
+    if(reg.waiting)activateWaitingSw();
+    reg.addEventListener("updatefound",()=>{
+      const installing=reg.installing;
+      if(!installing)return;
+      installing.addEventListener("statechange",()=>{
+        if(installing.state==="installed"&&navigator.serviceWorker.controller)
+          activateWaitingSw();
+      });
+    });
+    return reg;
+  };
   const checkSwUpdate=()=>{ const now=Date.now();
     if(now-lastSwCheck<60000)return;
     lastSwCheck=now;
     if(!swRegistration){
       navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
-        .then(reg=>{swRegistration=reg;return reg.update();})
-        .then(hideBootStatus).catch(swError);
+        .then(watchRegistration).then(reg=>reg.update())
+        .then(()=>activateWaitingSw()).then(hideBootStatus).catch(swError);
       return;
     }
-    swRegistration.update().then(hideBootStatus).catch(swError); };
-  navigator.serviceWorker.addEventListener("controllerchange",()=>{
+    swRegistration.update().then(()=>activateWaitingSw())
+      .then(hideBootStatus).catch(swError); };
+  navigator.serviceWorker.addEventListener("controllerchange",async()=>{
     // Nunca recarregar a meio de jogo activo; sem jogo, uma vez por pagina.
     // Sem guarda em sessionStorage: ela podia bloquear a segunda entrega
     // quando a primeira recarga ainda apanhava a versao antiga no Pages.
-    if(swReloaded||(ctx.game&&!ctx.game.finished))return;
+    if(swReloaded)return;
+    if(hasActiveUnfinishedGame()){swUpdatePending=true;swControllerChanged=true;return;}
+    if(!await confirmLocalSaveForUpdate()){swUpdatePending=true;swControllerChanged=true;return;}
+    if(hasActiveUnfinishedGame()){swUpdatePending=true;swControllerChanged=true;return;}
     swReloaded=true; location.reload();
   });
+  setInterval(()=>{
+    if(swUpdatePending&&!hasActiveUnfinishedGame()){
+      if(swRegistration&&swRegistration.waiting)activateWaitingSw();
+      else if(swControllerChanged&&navigator.serviceWorker.controller&&!swReloaded){
+        confirmLocalSaveForUpdate().then(ok=>{
+          if(ok&&!hasActiveUnfinishedGame()&&!swReloaded){
+            swReloaded=true;location.reload();
+          }
+        });
+      }
+    }
+  },5000);
   // URL canonico sem query + updateViaCache none: a verificacao ignora a
   // cache HTTP. Retomar a app suspensa no iOS nao recarrega a pagina, por
   // isso voltar a verificar ao ficar visivel/pageshow/focus/online.
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
-    .then(reg=>{ swRegistration=reg; lastSwCheck=Date.now(); return reg.update(); })
+    .then(reg=>{ watchRegistration(reg); lastSwCheck=Date.now(); return reg.update(); })
+    .then(()=>activateWaitingSw())
     .catch(swError);
   document.addEventListener("visibilitychange",()=>{
     if(document.visibilityState==="visible")checkSwUpdate(); });
@@ -122,7 +188,23 @@ $("updateBtn").onclick = async () => {
   const btn=$("updateBtn");
   const restore=()=>{if(btn){btn.disabled=false;
     btn.textContent="Actualizar app (limpa a cache, mantém os jogos)";}};
-  if(btn){btn.disabled=true;btn.textContent="A verificar ligação…";}
+  if(hasActiveUnfinishedGame()){
+    if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
+    showBootStatus("⚠ Actualização adiada: há um jogo activo por terminar. Nada foi limpo nem recarregado.");
+    return;
+  }
+  if(btn){btn.disabled=true;btn.textContent="A confirmar gravação local…";}
+  if(!await confirmLocalSaveForUpdate()){
+    restore();
+    showBootStatus("⚠ Actualização adiada: o IndexedDB ainda não confirmou a gravação local. Nada foi limpo nem recarregado.");
+    return;
+  }
+  if(hasActiveUnfinishedGame()){
+    restore();
+    if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
+    return;
+  }
+  if(btn)btn.textContent="A verificar ligação…";
   try{
     // Nunca apagar SW/cache offline: sem rede, a copia guardada e a unica
     // forma de abrir a app. Primeiro provar que o HTML novo responde.
@@ -135,6 +217,11 @@ $("updateBtn").onclick = async () => {
       "Tentar outra vez",()=>$("updateBtn").onclick());
     return;
   }
+  if(hasActiveUnfinishedGame()){
+    restore();
+    if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
+    return;
+  }
   if(btn)btn.textContent="A actualizar…";
   try{
     if("serviceWorker" in navigator){
@@ -144,10 +231,17 @@ $("updateBtn").onclick = async () => {
     if(window.caches){
       // So caches da app: fotos FPA ficam, dados locais nunca sao tocados.
       const keys = await caches.keys();
-      await Promise.all(keys.filter(k=>k.startsWith("muse-andebol-"))
+      await Promise.all(keys.filter(k=>k.startsWith("muse-andebol-")&&
+        k!=="muse-andebol-"+ASSET_VERSION)
         .map(k => caches.delete(k)));
     }
   }catch(e){}
+  if(hasActiveUnfinishedGame()){
+    restore();
+    if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
+    showBootStatus("⚠ Um jogo ficou activo durante a actualização: a navegação foi cancelada e os dados locais ficaram intactos.");
+    return;
+  }
   // Navegacao nova com query unica: reload simples podia ser servido pela
   // cache HTTP/CDN com o HTML antigo. Mesmo caminho/origem, por isso
   // localStorage e IndexedDB (jogos) ficam intactos.

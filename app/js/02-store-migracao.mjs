@@ -1,11 +1,11 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.73.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.73.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.73.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.73.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.73.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.73.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.74.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.74.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.74.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.74.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.74.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.74.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -253,6 +253,11 @@ ctx.idbPromise=null; ctx.idbEntityStatus="por verificar";
 ctx.storageStatus="IndexedDB por verificar"; ctx.quotaStatus=null;
 ctx._persistedSignatures=null; ctx._persistQueue=Promise.resolve();
 ctx._persistPending=null; ctx._deferredDataPromise=null; ctx._deferredLoaded=false;
+// Prioridade 3 auditoria: "guardado" so depois da transaccao IndexedDB
+// confirmar. Geracoes impedem uma escrita antiga de marcar alteracoes
+// mais novas como guardadas; emergencia local e estado distinto.
+ctx._saveGeneration=0; ctx._persistedGeneration=0; ctx._saveState="por verificar";
+ctx._saveEmergencyOk=false;
 // Maquina de estados do arranque: a store preliminar (emergencia/legado/
 // vazia) NUNCA e autoritativa nem persistivel como integral. So depois de
 // adoptStore() do nucleo IndexedDB (ou migracao legada completa/vazio
@@ -452,38 +457,102 @@ function buildPersistPlan(full){
   if(ctx._deferredLoaded&&diff.fap)plan.fap=ctx.store.fap||null;
   return plan;
 }
-function queuePersist(full){
+function setSaveStatus(state,generation,emergencyOk){
+  if(generation!==undefined&&generation<ctx._saveGeneration)return;
+  ctx._saveState=state;
+  if(emergencyOk!==undefined)ctx._saveEmergencyOk=!!emergencyOk;
+  const el=document.getElementById("savedAt");
+  if(!el)return;
+  const quota=ctx.quotaStatus&&(ctx.quotaStatus.level==="aviso"||ctx.quotaStatus.level==="critico")
+    ?" · ⚠ armazenamento quase cheio":"";
+  if(state==="a-guardar")el.textContent="a guardar…";
+  else if(state==="guardado")el.textContent="✓ guardado "+
+    new Date().toLocaleTimeString("pt-PT")+quota;
+  else if(state==="emergencia")el.textContent=
+    "⚠ só emergência local — IndexedDB não confirmou"+quota;
+  else if(state==="falhou")el.textContent=
+    "⚠ não guardado — IndexedDB e emergência falharam"+quota;
+}
+function queuePersist(full,generation,emergencyOk){
+  const gen=Number.isFinite(Number(generation))?Number(generation):ctx._saveGeneration;
   if(!ctx._coreAdopted){
     ctx.storageStatus="a carregar dados do aparelho; persistencia adiada sem gravar base parcial";
+    setSaveStatus(emergencyOk?"emergencia":"falhou",gen,emergencyOk);
     return Promise.resolve(false);
   }
   // Coalesce toques rapidos: se ainda nao comecou, o plano pendente e
   // substituido pelo estado mais recente; nunca perde o ultimo evento.
-  if(ctx._persistPending){ctx._persistPending.full=ctx._persistPending.full||!!full;return ctx._persistQueue;}
-  const job={full:!!full}; ctx._persistPending=job;
+  // Todos os chamadores da mesma janela recebem o resultado da geracao
+  // mais recente incluida nesse plano.
+  if(ctx._persistPending){
+    ctx._persistPending.full=ctx._persistPending.full||!!full;
+    ctx._persistPending.generation=Math.max(ctx._persistPending.generation,gen);
+    ctx._persistPending.emergencyOk=ctx._persistPending.emergencyOk||!!emergencyOk;
+    return ctx._persistPending.promise;
+  }
+  const job={full:!!full,generation:gen,emergencyOk:!!emergencyOk,promise:null,resolve:null};
+  job.promise=new Promise(resolve=>{job.resolve=resolve;});
+  ctx._persistPending=job;
   ctx._persistQueue=ctx._persistQueue.then(async()=>{
-    // Cede um tick para juntar toques seguidos sem bloquear o registo.
-    await new Promise(r=>setTimeout(r,0));
-    const useFull=job.full; ctx._persistPending=null;
-    const plan=buildPersistPlan(useFull);
+    let ok=false;
     try{
-      await idbWritePlan(plan);
-      ctx._persistedSignatures=plan.signatures;
-      ctx.idbEntityStatus="entidades IndexedDB (fonte principal)";
-      ctx.storageStatus="IndexedDB incremental";
-    }catch(e){
-      if(e&&(e.name==="QuotaExceededError"||/quota/i.test(String(e.message||e)))){
-        evictOptionalCaches();
-        try{await idbWritePlan(plan);ctx._persistedSignatures=plan.signatures;
-          ctx.storageStatus="quota recuperada apos limpar caches opcionais";}
-        catch(e2){ctx.storageStatus="IndexedDB sem espaco; emergencia local guardada";writeEmergency();}
-      }else{
-        ctx.storageStatus="IndexedDB indisponivel/bloqueado; emergencia local guardada, base integral nao substituida";writeEmergency();
+      // Cede um tick para juntar toques seguidos sem bloquear o registo.
+      await new Promise(r=>setTimeout(r,0));
+      const useFull=job.full, useGeneration=job.generation;
+      if(ctx._persistPending===job)ctx._persistPending=null;
+      const plan=buildPersistPlan(useFull);
+      try{
+        await idbWritePlan(plan);
+        ok=true;
+        ctx._persistedSignatures=plan.signatures;
+        ctx._persistedGeneration=Math.max(ctx._persistedGeneration,useGeneration);
+        ctx.idbEntityStatus="entidades IndexedDB (fonte principal)";
+        ctx.storageStatus="IndexedDB incremental";
+      }catch(e){
+        if(e&&(e.name==="QuotaExceededError"||/quota/i.test(String(e.message||e)))){
+          evictOptionalCaches();
+          try{await idbWritePlan(plan);ok=true;ctx._persistedSignatures=plan.signatures;
+            ctx._persistedGeneration=Math.max(ctx._persistedGeneration,useGeneration);
+            ctx.storageStatus="quota recuperada apos limpar caches opcionais";}
+          catch(e2){ctx.storageStatus="IndexedDB sem espaco; emergencia local guardada";
+            job.emergencyOk=writeEmergency()||job.emergencyOk;}
+        }else{
+          ctx.storageStatus="IndexedDB indisponivel/bloqueado; emergencia local guardada, base integral nao substituida";
+          job.emergencyOk=writeEmergency()||job.emergencyOk;
+        }
+        refreshQuotaStatus();
       }
-      refreshQuotaStatus();
+      if(ok){
+        if(useGeneration>=ctx._saveGeneration)setSaveStatus("guardado",useGeneration,true);
+      }else if(useGeneration>=ctx._saveGeneration){
+        setSaveStatus(job.emergencyOk?"emergencia":"falhou",useGeneration,job.emergencyOk);
+      }
+    }catch(e){
+      ctx.storageStatus="persistencia local falhou; base integral nao substituida";
+      if(job.generation>=ctx._saveGeneration)
+        setSaveStatus(job.emergencyOk?"emergencia":"falhou",job.generation,job.emergencyOk);
+    }finally{
+      if(ctx._persistPending===job)ctx._persistPending=null;
+      job.resolve(ok);
     }
-  }).catch(()=>{});
-  return ctx._persistQueue;
+  }).catch(()=>{job.resolve(false);});
+  return job.promise;
+}
+async function flushLocalSave(){
+  if(!ctx._coreAdopted)return false;
+  let guard=0;
+  while(guard++<20){
+    const pending=ctx._persistPending;
+    if(pending){await pending.promise;continue;}
+    await ctx._persistQueue;
+    if(ctx._persistPending)continue;
+    if(ctx._persistedGeneration>=ctx._saveGeneration)
+      return ctx._saveState==="guardado"||ctx._persistedGeneration>0;
+    const ok=await queuePersist(false,ctx._saveGeneration,ctx._saveEmergencyOk);
+    if(ok)return true;
+    return false;
+  }
+  return false;
 }
 async function idbMirror(){return queuePersist(true);}
 async function idbReadEntities(includeDeferred){
@@ -702,12 +771,10 @@ const save = (opts) => {
   }
   ctx.store.localRevision=(Number(ctx.store.localRevision)||0)+1;
   ctx.store.storageVersion=2;
-  writeEmergency();
-  queuePersist(full);
-  const el=document.getElementById("savedAt");
-  if(el)el.textContent="✓ guardado "+new Date().toLocaleTimeString("pt-PT")+
-    (ctx.quotaStatus&&(ctx.quotaStatus.level==="aviso"||ctx.quotaStatus.level==="critico")
-      ?" · ⚠ armazenamento quase cheio":"");
+  const generation=++ctx._saveGeneration;
+  const emergencyOk=writeEmergency();
+  setSaveStatus("a-guardar",generation,emergencyOk);
+  queuePersist(full,generation,emergencyOk);
   if(!ctx.applyingRemote&&typeof ctx.scheduleDriveSync==="function")scheduleDriveSync();
   return true;
 };
@@ -806,5 +873,5 @@ function deleteAthleteWithTombstone(cipa){
   if(fotoApagar)clearPhotoCacheUrls([fotoApagar]).catch(()=>{});
   ctx.store.pendingDriveSync=true; save(); return true;
 }
-export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone });
-export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone };
+export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, flushLocalSave, setSaveStatus, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone });
+export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, flushLocalSave, setSaveStatus, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone };

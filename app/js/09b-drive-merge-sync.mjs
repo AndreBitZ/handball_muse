@@ -1,12 +1,12 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.73.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.73.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.73.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.73.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.73.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.73.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.73.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.74.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.74.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.74.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.74.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.74.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.74.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.74.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -239,8 +239,12 @@ function assertSyncSafety(remote,manual){
   }
   if(assessment.conflict)
     ctx.driveConfig.lastConflict=HandballDeviceSafety.writerText(assessment.conflict.writer)+
-      "; revisão Drive "+assessment.conflict.remoteRevision+" > conhecida "+
-      assessment.conflict.knownRevision+(assessment.conflict.localPending?
+      (assessment.conflict.sameRevision
+        ? "; mesma revisão "+assessment.conflict.remoteRevision+
+          " com conteúdo diferente ("+(assessment.conflict.differences||[]).join(", ")+")"
+        : "; revisão Drive "+assessment.conflict.remoteRevision+" > conhecida "+
+          assessment.conflict.knownRevision)+
+      (assessment.conflict.localPending?
         "; alterações locais por enviar":"; sem alterações locais");
   if(assessment.blockers.length){
     saveDriveConfig();
@@ -344,12 +348,13 @@ function summaryReadBackMatches(back,expected){
     a.fapChecksum===b.fapChecksum&&a.posjogoChecksum===b.posjogoChecksum&&
     SUMMARY_COUNT_KEYS.every(k=>a[k]===b[k]);
 }
-function finalDatabaseSummary(revision,checksum){
+function finalDatabaseSummary(revision,checksum,manifestChecksum){
   return HandballDeviceSafety.databaseSummary({
     games:syncGames(),atletas:ctx.store.atletas||{},treinos:ctx.store.treinos||[],
     equipas:ctx.store.equipas||[],fap:ctx.store.fap||null,posjogo:ctx.store.posjogo||null,
     deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{},
-    deletedTreinos:ctx.store.deletedTreinos||{},revision,checksum:checksum||null});
+    deletedTreinos:ctx.store.deletedTreinos||{},revision,checksum:checksum||null,
+    manifestChecksum:manifestChecksum||null});
 }
 function assertPostMergeNoUnexpectedShrink(remote,safety,manual){
   if(!remote)return null;
@@ -757,7 +762,7 @@ function derivedKeyOf(g){
     h1=Math.imul(h1^(h1>>>16),2246822507)^Math.imul(h2^(h2>>>13),3266489909);
     h2=Math.imul(h2^(h2>>>16),2246822507)^Math.imul(h1^(h1>>>13),3266489909);
     return (h2>>>0).toString(16).padStart(8,"0")+(h1>>>0).toString(16).padStart(8,"0"); };
-  return "v2:"+text.length+":"+hash(0)+":"+hash(0x9e3779b9);
+  return "v3-sem-cipa:"+text.length+":"+hash(0)+":"+hash(0x9e3779b9);
 }
 async function verifyUploadedText(saved,expectedText,label){
   if(!saved||!saved.id)throw new Error("Leitura de volta: "+label+" sem id devolvido pela Drive.");
@@ -1238,7 +1243,7 @@ async function planFragmentedDrive(revision,previousManifest,repairKeys,reuseEnt
   diff.unchanged.forEach(f=>{ if(repair.has(f.key)&&!f.reused) toWrite.push(f); });
   return {built,diff,toWrite,repair};
 }
-async function writeFragmentedDrive(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan){
+async function writeFragmentedDrive(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan,assertBeforeManifest){
   let built,diff,toWrite,repair;
   // Defesa em profundidade: mesmo com plano errado, o Mac nunca grava
   // fragmento fora de posjogo/meta.
@@ -1289,6 +1294,10 @@ async function writeFragmentedDrive(revision,previousManifest,manifestFile,datab
     const manifest=await HandballFragments.buildManifest(built.fragments,revision,previousManifest,
       new Date().toISOString(),currentWriter(revision));
     assertNoLocalCredentials(manifest,"manifesto");
+    // Prioridade 3: reler identidade canonica imediatamente antes de
+    // publicar o manifesto. Fragmentos imutaveis ja gravados nao sao
+    // referenciados se outro aparelho ganhou a corrida entretanto.
+    if(typeof assertBeforeManifest==="function")await assertBeforeManifest();
     const savedManifest=await uploadDriveFile(HandballFragments.MANIFEST_NAME,JSON.stringify(manifest),
       "application/json",manifestFile||null,databaseFolderId,
       {appProperties:{hmRevision:String(revision)}});
@@ -1302,7 +1311,7 @@ async function writeFragmentedDrive(revision,previousManifest,manifestFile,datab
        !manifestBack.lastWriter||manifestBack.lastWriter.deviceId!==ctx.driveConfig.localDeviceId)
       throw new Error("Leitura de volta do manifesto não bate (revisão/checksum/escritor). Não declarar sincronizado; inspecciona a base em só leitura.");
     return {changed:toWrite.length,unchanged:built.fragments.length-toWrite.length,
-      removed:diff.removed.length,manifest:manifestBack,readBack:true};
+      removed:diff.removed.length,manifest:manifestBack,manifestFile:savedManifest,readBack:true};
   }catch(e){
     const pending=remaining.size ? [...remaining]
       : [{key:"manifesto",path:["00 - Base de Dados",HandballFragments.MANIFEST_NAME],checksum:null}];
@@ -1400,30 +1409,85 @@ function postgameUnchangedVsRemote(remote){
     prefsUpdatedAt:src.prefsUpdatedAt||null});
   return canon(prefsOf(ctx.store))===canon(prefsOf(remote));
 }
-// Guarda de concorrencia: reler revisoes (metadados) antes de gravar.
-// Drive nao tem compare-and-swap, por isso a janela final e pequena mas
-// nao zero; o que ela impede e o ultimo-ganha silencioso detectavel.
-async function assertRemoteUnchanged(databaseFolderId,expectedRevision,ownRevision){
-  const ids=ctx.driveConfig.fileIds||{};
-  const [central,manifest]=await Promise.all([
-    ids[databaseFolderId+"/"+DRIVE_DATABASE_NAME]
-      ? driveFileMetadata(ids[databaseFolderId+"/"+DRIVE_DATABASE_NAME])
-      : findDriveFile(DRIVE_DATABASE_NAME,databaseFolderId),
-    ids[databaseFolderId+"/"+HandballFragments.MANIFEST_NAME]
-      ? driveFileMetadata(ids[databaseFolderId+"/"+HandballFragments.MANIFEST_NAME])
-      : findDriveFile(HandballFragments.MANIFEST_NAME,databaseFolderId)]);
+// Guarda de concorrencia: reler identidade canonica antes de gravar e
+// imediatamente antes de publicar manifesto/central. Drive nao tem
+// compare-and-swap, por isso a janela final e pequena mas nao zero; o
+// que ela impede e o ultimo-ganha silencioso detectavel, incluindo
+// mesma revisao com ficheiro/conteudo/escritor diferente.
+function canonicalSnapshot(prefetched,remote,previousManifest){
+  const central=prefetched&&prefetched[DRIVE_DATABASE_NAME]||null;
+  const manifest=prefetched&&prefetched[HandballFragments.MANIFEST_NAME]||null;
+  const fap=prefetched&&prefetched[DRIVE_FAP_NAME]||null;
+  return {
+    centralId:central&&central.id||null,centralModified:central&&central.modifiedTime||null,
+    manifestId:manifest&&manifest.id||null,manifestModified:manifest&&manifest.modifiedTime||null,
+    fapId:fap&&fap.id||null,fapModified:fap&&fap.modifiedTime||null,
+    manifestChecksum:previousManifest&&previousManifest.checksum||null,
+    manifestRevision:previousManifest&&Number(previousManifest.revision)||null,
+    manifestWriter:previousManifest&&previousManifest.lastWriter&&
+      previousManifest.lastWriter.deviceId||null,
+    remoteChecksum:remote&&remote.checksum||null,
+    remoteWriter:remote&&remote.lastWriter&&remote.lastWriter.deviceId||null,
+    centralRevisionMeta:central&&central.appProperties?Number(central.appProperties.hmRevision)||null:null,
+    manifestRevisionMeta:manifest&&manifest.appProperties?Number(manifest.appProperties.hmRevision)||null:null,
+    fapRevisionMeta:fap&&fap.appProperties?Number(fap.appProperties.hmRevision)||null:null
+  };
+}
+async function assertRemoteUnchanged(databaseFolderId,expectedRevision,ownRevision,snapshot){
+  const found=await findDriveFiles(
+    [DRIVE_DATABASE_NAME,HandballFragments.MANIFEST_NAME,DRIVE_FAP_NAME],databaseFolderId);
+  const central=found[DRIVE_DATABASE_NAME]||null;
+  const manifest=found[HandballFragments.MANIFEST_NAME]||null;
+  const fap=found[DRIVE_FAP_NAME]||null;
   const revOf=f=>f&&f.appProperties?Number(f.appProperties.hmRevision):NaN;
   const seen=[revOf(central),revOf(manifest)].filter(Number.isFinite);
   const newest=seen.length?Math.max(...seen):null;
-  // Metadados appProperties mais antigos que o conteudo lido sao stale
-  // (escritor externo actualizou ficheiros sem actualizar hmRevision):
-  // nao sao concorrencia. So revisao de metadados MAIOR que a lida bloqueia;
-  // a escrita desta sync repara os metadados.
-  if(newest!==null && newest>expectedRevision && newest!==ownRevision)
-    throw new Error("Outro aparelho sincronizou entretanto (revisão "+newest+" na Drive, esta tentativa partiu da "+expectedRevision+"). Nada foi gravado nesta tentativa; sincroniza outra vez para fundir.");
+  const conflict=detail=>{
+    const err=new Error("Conflito Drive detectado antes de gravar: "+detail+
+      " Esta tentativa partiu da revisão "+expectedRevision+
+      "; nada foi publicado nesta tentativa. Sincroniza outra vez para fundir/rever.");
+    err.code="drive-concurrent-write";
+    return err;
+  };
+  const initiallySeenRevision=snapshot?Math.max(
+    Number(snapshot.manifestRevision)||0,Number(snapshot.centralRevisionMeta)||0,
+    Number(snapshot.manifestRevisionMeta)||0):0;
+  if(newest!==null && newest>expectedRevision && newest!==ownRevision &&
+     newest!==initiallySeenRevision)
+    throw conflict("outro aparelho sincronizou entretanto (revisão "+newest+" na Drive).");
   if(expectedRevision===0 && (central||manifest) && newest===null)
-    throw new Error("Outro aparelho criou a base entretanto. Nada foi gravado nesta tentativa; sincroniza outra vez para fundir.");
-  return {staleMetadata:newest!==null&&newest<expectedRevision,metadataRevision:newest};
+    throw conflict("outro aparelho criou a base entretanto.");
+  if(snapshot){
+    const ownManifest=ownRevision>expectedRevision&&revOf(manifest)===ownRevision;
+    const checks=[
+      ["central",snapshot.centralId,central&&central.id,snapshot.centralModified,central&&central.modifiedTime,false],
+      ["manifesto",snapshot.manifestId,manifest&&manifest.id,snapshot.manifestModified,manifest&&manifest.modifiedTime,ownManifest],
+      ["FAP separado",snapshot.fapId,fap&&fap.id,snapshot.fapModified,fap&&fap.modifiedTime,false]
+    ];
+    for(const [label,beforeId,nowId,beforeModified,nowModified,ownWrite] of checks){
+      if(ownWrite)continue;
+      if(beforeId&&nowId!==beforeId)
+        throw conflict(label+" mudou de ficheiro entretanto.");
+      if(!beforeId&&nowId&&expectedRevision>0&&label!=="FAP separado")
+        throw conflict(label+" apareceu entretanto.");
+      if(beforeModified&&nowModified&&beforeModified!==nowModified)
+        throw conflict(label+" foi modificado entretanto, mesmo sem subir a revisão.");
+    }
+    if(snapshot.manifestChecksum&&manifest&&!ownManifest){
+      const current=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
+        encodeURIComponent(manifest.id)+"?alt=media");
+      await HandballFragments.validateManifest(current);
+      const writer=current.lastWriter&&current.lastWriter.deviceId||null;
+      if(current.checksum!==snapshot.manifestChecksum||
+         Number(current.revision)!==Number(snapshot.manifestRevision)||
+         (snapshot.manifestWriter&&writer!==snapshot.manifestWriter))
+        throw conflict("manifesto tem checksum/escritor diferente na mesma revisão "+
+          snapshot.manifestRevision+".");
+    }else if(snapshot.manifestChecksum&&!manifest){
+      throw conflict("manifesto desapareceu entretanto.");
+    }
+  }
+  return {staleMetadata:newest!==null&&newest<expectedRevision,metadataRevision:newest,found};
 }
 async function rotateBackups(backupFolderId){
   const q="'"+backupFolderId+"' in parents and trashed = false";
@@ -1602,7 +1666,7 @@ async function syncDriveDatabase(manual,opts){
       [DRIVE_DATABASE_NAME,HandballFragments.MANIFEST_NAME,DRIVE_FAP_NAME],databaseFolderId):{};
     let existing=prefetched[DRIVE_DATABASE_NAME]||null;
     const existingFapFile=prefetched[DRIVE_FAP_NAME]||null;
-    let revision=1, previousManifest=null, manifestFile=null, fragmentNote="", remote=null;
+    let revision=1, previousManifest=null, manifestFile=null, fragmentNote="", remote=null, manifestValid=false;
     let reusedFapEntry=null, reusedFapSeparate=null;
     try{
       progress(25,"a ler manifesto/fragmentos");
@@ -1610,6 +1674,7 @@ async function syncDriveDatabase(manual,opts){
         ? await readFragmentedRemote(databaseFolderId,existing,prefetched)
         : {remote:null,manifest:null,manifestFile:null,source:null};
       previousManifest=fragRead.manifest; manifestFile=fragRead.manifestFile;
+      manifestValid=!!previousManifest;
       remote=fragRead.remote;
       if(remote&&remote._reusedFragmentEntries&&remote._reusedFragmentEntries.fap){
         reusedFapEntry=remote._reusedFragmentEntries.fap;
@@ -1619,7 +1684,7 @@ async function syncDriveDatabase(manual,opts){
       if(fragRead.source==="fragmentos")
         fragmentNote+=" Base lida dos fragmentos (manifesto revisão "+previousManifest.revision+").";
     }catch(e){
-      previousManifest=e.manifest||null; manifestFile=e.manifestFile||null;
+      previousManifest=e.manifest||null; manifestFile=e.manifestFile||null; manifestValid=false;
       if(!existing)
         throw new Error("Manifesto/fragmentos inválidos ("+(e.message||e)+") e sem base central para cair. Sincronização parada, nada foi sobrescrito.");
       fragmentNote=" ⚠ Manifesto/fragmentos inválidos ("+(e.message||e)+"); usada a base central antiga.";
@@ -1656,6 +1721,8 @@ async function syncDriveDatabase(manual,opts){
     syncRemoteSeen=remote;
     if(remote&&previousManifest&&Number(remote.revision)===Number(previousManifest.revision))
       remote.manifestChecksum=previousManifest.checksum;
+    const canonicalSeen=canonicalSnapshot(prefetched,remote,previousManifest);
+    if(!manifestValid){canonicalSeen.manifestChecksum=null;canonicalSeen.manifestWriter=null;}
     // Seguranca antes de fundir/gravar/criar pastas: papel, primeira
     // ligacao ligada a inspeccao, base vazia/paralela, revisao a regredir,
     // base mais pequena, apagamentos que encolhem e conflito visivel.
@@ -1788,10 +1855,10 @@ async function syncDriveDatabase(manual,opts){
        // mesmo sem manifesto alinhado ou com fragmentada desligada.
        (deviceRole()==="postgame"&&remote&&postgameUnchanged&&
         (!plan||!plan.toWrite.length))));
-    let saved=manifestFile||existing||null;
+    let saved=manifestFile||existing||null, publishedManifestChecksum=null;
     if(noDelta&&!opts.forceCentralMirror){
       await assertRemoteUnchanged(databaseFolderId,expectedRevision,
-        (previousManifest&&previousManifest.revision)||expectedRevision);
+        (previousManifest&&previousManifest.revision)||expectedRevision,canonicalSeen);
       revision=expectedRevision;
       fragmentNote+=" Fragmentada: 0 fragmento(s) gravado(s), "+
         (plan?plan.built.fragments.length:0)+
@@ -1802,6 +1869,7 @@ async function syncDriveDatabase(manual,opts){
           const parsed=JSON.parse(payload);
           await assertCompleteDatabase(parsed,"espelho central");
           await verifyDatabaseChecksum(parsed,"base preparada para gravar");
+          await assertRemoteUnchanged(databaseFolderId,expectedRevision,revision,canonicalSeen);
           saved=await uploadDriveFile(DRIVE_DATABASE_NAME,payload,"application/json",existing||null,databaseFolderId,
             {appProperties:{hmRevision:String(revision)}});
           ctx.driveConfig.databaseFileId=saved.id;
@@ -1816,7 +1884,7 @@ async function syncDriveDatabase(manual,opts){
     }else{
       progress(75,"a preparar gravação");
       await assertRemoteUnchanged(databaseFolderId,expectedRevision,
-        (previousManifest&&previousManifest.revision)||expectedRevision);
+        (previousManifest&&previousManifest.revision)||expectedRevision,canonicalSeen);
       mark("concorrencia");
       // FAP separado: so se o fragmento FAP mudou e nao foi reutilizado lazy.
       ctx.store._fapSeparateSaved=!!reusedFapEntry;
@@ -1835,10 +1903,14 @@ async function syncDriveDatabase(manual,opts){
             updatedAt:new Date().toISOString(),fap:ctx.store.fap};
           assertNoLocalCredentials(fapDoc,"ficheiro FAP separado");
           const fapText=JSON.stringify(fapDoc);
+          await assertRemoteUnchanged(databaseFolderId,expectedRevision,expectedRevision,canonicalSeen);
           const savedFap=await uploadDriveFile(DRIVE_FAP_NAME,fapText,
             "application/json",existingFapFile||null,databaseFolderId,
             {appProperties:{hmFapChecksum:fapChecksum,hmRevision:String(revision)}});
           await verifyUploadedText(savedFap,fapText,"ficheiro FAP separado");
+          canonicalSeen.fapId=savedFap.id;
+          const fapMeta=await driveFileMetadata(savedFap.id).catch(()=>null);
+          if(fapMeta)canonicalSeen.fapModified=fapMeta.modifiedTime||canonicalSeen.fapModified;
           fragmentNote+=" FAP separado gravado e relido com checksum.";
         }
         ctx.store._fapSeparateSaved=true;
@@ -1850,8 +1922,19 @@ async function syncDriveDatabase(manual,opts){
       if(fragmented&&plan){
         progress(80,"a gravar fragmentos alterados");
         try{
-          const fw=await writeFragmentedDrive(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan);
+          const fw=await writeFragmentedDrive(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan,
+            ()=>assertRemoteUnchanged(databaseFolderId,expectedRevision,expectedRevision,canonicalSeen));
           fragmentedOk=true;
+          publishedManifestChecksum=fw.manifest&&fw.manifest.checksum||null;
+          if(fw.manifestFile&&fw.manifestFile.id){
+            canonicalSeen.manifestId=fw.manifestFile.id;
+            canonicalSeen.manifestChecksum=publishedManifestChecksum;
+            canonicalSeen.manifestRevision=revision;
+            canonicalSeen.manifestWriter=ctx.driveConfig.localDeviceId;
+            const manifestMeta=await driveFileMetadata(fw.manifestFile.id).catch(()=>null);
+            if(manifestMeta)canonicalSeen.manifestModified=
+              manifestMeta.modifiedTime||canonicalSeen.manifestModified;
+          }
           ctx.driveConfig.pendingFragments=[];
           // Reparacao de fragmento proibido nao e apagada pelo Mac:
           // fica pendente para o iPad reparar.
@@ -1863,6 +1946,7 @@ async function syncDriveDatabase(manual,opts){
             fw.unchanged+" reutilizado(s), manifesto na revisão "+revision+".";
           saved=manifestFile||saved;
         }catch(e){
+          if(e&&(e.code==="drive-concurrent-write"||e.code==="drive-duplicate"))throw e;
           ctx.driveConfig.pendingFragments=e.pendingFragments||
             HandballFragments.pendingEntries(null,revision,e);
           saveDriveConfig();
@@ -1886,6 +1970,8 @@ async function syncDriveDatabase(manual,opts){
           const parsed=JSON.parse(payload);
           await assertCompleteDatabase(parsed,"espelho central");
           await verifyDatabaseChecksum(parsed,"base preparada para gravar");
+          await assertRemoteUnchanged(databaseFolderId,expectedRevision,
+            fragmentedOk?revision:expectedRevision,canonicalSeen);
           saved=await uploadDriveFile(DRIVE_DATABASE_NAME,payload,"application/json",existing||null,databaseFolderId,
             {appProperties:{hmRevision:String(revision)}});
           ctx.driveConfig.databaseFileId=saved.id;
@@ -1901,8 +1987,9 @@ async function syncDriveDatabase(manual,opts){
     }
     ctx.driveConfig.lastRevision=revision;
     {
-      const finalSummary=finalDatabaseSummary(revision,
-        (previousManifest&&revision===expectedRevision)?previousManifest.checksum:null);
+      const finalSummary=finalDatabaseSummary(revision,null,
+        publishedManifestChecksum||
+        ((previousManifest&&revision===expectedRevision)?previousManifest.checksum:null));
       const finalWriter=noDelta&&safety.summary&&safety.summary.lastWriter
         ? safety.summary.lastWriter : currentWriter(revision);
       recordKnownBase(finalSummary,finalWriter);
@@ -2163,27 +2250,25 @@ $("restoreLocalBtn").onclick=driveAction(async()=>{
   if(!raw)raw=localStorage.getItem("muse_andebol_backup_local");
   if(!raw) throw new Error("Ainda não há cópia local anterior a uma fusão neste aparelho.");
   const parsed=JSON.parse(raw);
-  restoreStore(parsed.store||parsed,"a cópia local anterior à fusão");
+  await restoreStore(parsed.store||parsed,"a cópia local anterior à fusão");
 });
 $("importDatabaseBtn").onclick=()=>$("importDatabaseFile").click();
 $("importDatabaseFile").onchange=e=>{
   const f=e.target.files[0]; if(!f) return;
-  f.text().then(txt=>{
+  f.text().then(async txt=>{
     const data=JSON.parse(txt);
-    if(data.schema==="handball_muse_local_backup") restoreStore(data.store,"o backup local importado");
-    else if(data.schema==="handball_muse_database")
-      restoreStore({games:data.games,current:data.current,atletas:data.atletas||{},equipas:data.equipas||[],
-        deletedGames:data.deletedGames||{},deletedAtletas:data.deletedAtletas||{},
-        treinos:data.treinos||[],deletedTreinos:data.deletedTreinos||{},fap:data.fap||null,
-        photosSenior:data.photosSenior===undefined?ctx.store.photosSenior!==false:data.photosSenior!==false,
-        photosYouth:data.photosYouth===undefined?!!ctx.store.photosYouth:!!data.photosYouth,
-        dashboardTiles:data.dashboardTiles,posicoesZerozero:data.posicoesZerozero||null,
-        fastModeDefault:data.fastModeDefault===undefined?!!ctx.store.fastModeDefault:!!data.fastModeDefault,
-        focusModeEnabled:data.focusModeEnabled===undefined?!!ctx.store.focusModeEnabled:!!data.focusModeEnabled,
-        prefsUpdatedAt:data.prefsUpdatedAt||ctx.store.prefsUpdatedAt||null,
-        deviceId:ctx.store.deviceId,pendingDriveSync:true},"a base de dados importada");
-    else throw new Error("formato");
-  }).catch(()=>mostrarMensagem("Ficheiro de base/backup não reconhecido. Nada foi alterado."));
+    if(data.schema==="handball_muse_local_backup"){
+      if(Number(data.version||1)>1)throw new Error("backup local de versão mais nova ("+data.version+"); actualiza a app primeiro");
+      await restoreStore(data.store,"o backup local importado");
+    }else if(data.schema==="handball_muse_database"){
+      // Objecto completo: restoreStore valida e preserva posjogo,
+      // preferencias, FAP, treinos e tombstones sem reconstruir parcial.
+      await restoreStore(data,"a base de dados importada");
+    }else throw new Error("formato desconhecido");
+  }).catch(err=>mostrarMensagem("Ficheiro de base/backup recusado: "+
+    (err&&err.message?err.message:"formato não reconhecido")+
+    " Nada foi alterado."))
+  .finally(()=>{e.target.value="";});
 };
 renderDrive(); renderPreflight();
 $("importBtn").onclick = () => $("importFile").click();

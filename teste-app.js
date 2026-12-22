@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.73.0 JS", d.body.textContent.includes("v8.73.0 (JS)"));
+  check("rodapé v8.74.0 JS", d.body.textContent.includes("v8.74.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -443,7 +443,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.73.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.74.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1906,7 +1906,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.73.0")&&idx.includes("app.css?v=v8.73.0")&&
+      idx.includes("main.mjs?v=v8.74.0")&&idx.includes("app.css?v=v8.74.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1923,17 +1923,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.73.0')&&vig.includes('TARGET = "v8.73.0"')&&
+      idx.includes('js/atualizar.js?v=v8.74.0')&&vig.includes('TARGET = "v8.74.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.73.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.73.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.74.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.74.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.73.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.74.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2218,7 +2218,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       tcCss.includes(".teamCollective{overflow-x:clip}")&&
       (1040-44-36-16)/2>460&&(390-16-28-22)/2>150);
 
-    // v8.73.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
+    // v8.74.0: mapas Equipas acumuladas e por jogo, todas as dimensoes.
     const teamMapText=()=>d.getElementById("teamMapsBox").textContent;
     const teamMapClick=(sel,val)=>{
       const b=[...d.querySelectorAll(sel)].find(x=>Object.values(x.dataset).includes(val));
@@ -2590,6 +2590,82 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !d.getElementById("localLockStatus") && !d.getElementById("localLockCurrentPin") &&
       !d.getElementById("localLockIdle") && !d.getElementById("localLockDisableBtn"));
   }catch(e){ fail.push("excepção sync guard: "+(e.stack||e.message)); }
+
+  // Prioridade 3 auditoria: guardado/update/derivados/restore funcionais.
+  try{
+    w.__ctx._coreAdopted=true; w.__ctx._deferredLoaded=true;
+    w.__ctx.save();
+    const savingText=d.getElementById("savedAt").textContent;
+    const flushed=await w.__ctx.flushLocalSave();
+    check("P3 guardado a guardar antes IndexedDB e confirmado depois",
+      savingText.includes("a guardar")&&flushed===true&&
+      d.getElementById("savedAt").textContent.includes("✓ guardado")&&
+      w.__ctx._saveState==="guardado"&&
+      w.__ctx._persistedGeneration>=w.__ctx._saveGeneration);
+    const cipaGame={id:"p3-cipa",date:"2026-12-20",season:"2026-27",escalao:"Sénior Feminino",
+      teamName:"Equipa A",oppName:"Equipa B",competition:"Campeonato",jornada:"J01",name:"Equipa A x Equipa B",
+      rosters:{MinhaEquipa:[[11,"Jogadora Um","999999"],[12,"Guarda Um","888888"]],
+        "Adversário":[[10,"Jogadora Tres","777777"]]},
+      events:[{id:"e1",t:60,parte:1,equipa:"MinhaEquipa",numero:11,jogadora:"Jogadora Um",cipa:"999999",
+        resultado:"Roubo Sofrido",situacao:"Igualdade",contraparteEquipa:"Adversário",
+        contraparteNumero:10,contraparteJogadora:"Jogadora Tres",contraparteCipa:"777777",
+        lineups:{MinhaEquipa:["999999","888888"],"Adversário":["777777"]}}],
+      minutesByCipa:{"999999":1800},minutesByCourt:{MinhaEquipa:{"999999":1800},"Adversário":{"777777":1200}},
+      onCourt:["999999"],onCourtByTeam:{MinhaEquipa:["999999"],"Adversário":["777777"]},
+      lineupStints:[{equipa:"MinhaEquipa",jogadoras:["999999"],inicio:0,fim:60}],
+      focusPlayer:{equipa:"MinhaEquipa",numero:11,nome:"Jogadora Um",cipa:"999999",
+        fotoUrl:"https://si.fpa.pt/blob/obj_anexo/FOTO_CIPA/999999"},
+      videoLocal:{name:"local.mp4"}};
+    const derivedJson=w.__ctx.jsonContent(cipaGame);
+    const derivedCsv=w.__ctx.csvContent(cipaGame);
+    const parsedDerived=JSON.parse(derivedJson);
+    check("P3 derivado jogo.json sem CIPA estrutural",
+      !derivedJson.includes("999999")&&!derivedJson.includes("888888")&&
+      !derivedJson.includes("777777")&&!/"[^"]*cipa[^"]*"\s*:/i.test(derivedJson)&&
+      parsedDerived.rosters.MinhaEquipa[0].join("|")==="11|Jogadora Um"&&
+      parsedDerived.minutesByJogadora["Jogadora Um"]===1800&&
+      parsedDerived.onCourt[0]==="Jogadora Um"&&
+      parsedDerived.events[0].lineups.MinhaEquipa[0]==="Jogadora Um");
+    check("P3 derivado eventos.csv sem CIPA",
+      !derivedCsv.includes("999999")&&!derivedCsv.includes("777777")&&
+      !/(^|,)cipa(,|$)/im.test(derivedCsv)&&derivedCsv.includes("Jogadora Um"));
+    let restoreDupError="";
+    try{w.__ctx.validateRestoreStore({games:[
+      {id:"g",events:[]},{id:"g",events:[]}]},"backup duplicado");}
+    catch(e){restoreDupError=e.message;}
+    const restoreValidated=w.__ctx.validateRestoreStore({
+      schema:"handball_muse_database",version:2,revision:44,
+      games:[{id:"g-pos",events:[{id:"e",resultado:"Golo"}]}],
+      atletas:{},treinos:[],posjogo:{version:1,games:{"g-pos":{
+        videoUrl:"https://youtu.be/abc",
+        clips:{c1:{id:"c1",startSeconds:10,endSeconds:20,status:"confirmado"}},
+        selections:[{id:"s1",name:"Minha selecção",clipIds:["c1"]},
+          {id:"s2",name:"Outra",clipIds:["c1"]}]}}},
+      goalZoneEnabled:true,playEnabled:true,voiceEnabled:true},"base importada");
+    check("P3 restore valida duplicados e preserva posjogo/preferencias",
+      restoreDupError.includes("jogo duplicado")&&
+      restoreValidated.summary.posjogoCortes===1&&
+      restoreValidated.summary.posjogoSelecoes===2&&
+      Object.keys(restoreValidated.store.posjogo.games["g-pos"].clips).length===1&&
+      restoreValidated.store.goalZoneEnabled===true&&
+      restoreValidated.store.playEnabled===true&&
+      restoreValidated.store.voiceEnabled===true);
+    const p3Active={id:"p3-activo",name:"Activo",date:"2026-12-20",events:[],finished:false,
+      rosters:{MinhaEquipa:[], "Adversário":[]}};
+    w.__ctx.store.games.push(p3Active);
+    const previousActive=w.__ctx.store.activeGameId;
+    w.__ctx.store.activeGameId="p3-activo";
+    let restoreActiveError="";
+    try{await w.__ctx.restoreStore({games:[]},"backup com jogo activo");}
+    catch(e){restoreActiveError=e.message;}
+    click(d.getElementById("updateBtn"));
+    await new Promise(r=>setTimeout(r,30));
+    check("P3 restore/update bloqueados com jogo activo",
+      restoreActiveError.includes("jogo activo")&&
+      d.getElementById("updateBtn").textContent.includes("após o jogo"));
+    w.__ctx.store.activeGameId=previousActive;
+    w.__ctx.store.games=w.__ctx.store.games.filter(g=>g.id!=="p3-activo");
+  }catch(e){ fail.push("excepção prioridade3: "+(e.stack||e.message)); }
 clearTimeout(testWatchdog);
 const shownOk=testFilter?ok.filter(x=>x.toLowerCase().includes(testFilter)):ok;
 const shownFail=testFilter?fail.filter(x=>x.toLowerCase().includes(testFilter)):fail;

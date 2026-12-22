@@ -81,8 +81,19 @@ w.fetch = async (url, options = {}) => {
     const q = decodeURIComponent(u);
     if (q.includes("name = '00 - Base de Dados'"))
       data = { files: [{ id: "folder-db", name: "00 - Base de Dados", mimeType: "application/vnd.google-apps.folder" }] };
-    else if (q.includes("handball_muse_base_dados.json") && q.includes("folder-db"))
-      data = { files: [{ id: "db1", name: "handball_muse_base_dados.json" }] };
+    else if (q.includes("folder-db")) {
+      const names=[...q.matchAll(/name = '([^']+)'/g)].map(m=>m[1]);
+      const files=[];
+      names.forEach(name=>{
+        if(name==="handball_muse_base_dados.json")
+          files.push({ id: "db1", name, modifiedTime:"2026-12-14T12:00:00.000Z" });
+        else {
+          const hit=[...uploadedById.keys()].find(id=>id.includes(name));
+          if(hit)files.push({ id:hit, name, modifiedTime:"2026-12-14T12:00:00.000Z", appProperties:{hmRevision:"8"} });
+        }
+      });
+      data = { files };
+    }
     else data = { files: [] };
   } else if (u.includes("/drive/v3/files?fields=")) {
     const meta = JSON.parse(body); data = { id: "folder-" + meta.name, name: meta.name, mimeType: meta.mimeType };
@@ -115,7 +126,8 @@ w.fetch = async (url, options = {}) => {
   const inspectUploads = calls.filter(c => c.url.includes("/upload/")).length;
   await w.__ctx.confirmInspectedBase();
   d.getElementById("driveSyncBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
-  await new Promise(r => setTimeout(r, 700));
+  for(let i=0;i<60&&w.__ctx.store.pendingDriveSync;i++)
+    await new Promise(r => setTimeout(r, 100));
   const saved = w.__ctx.store;
   const dbUpload = [...calls].reverse().find(c => c.url.includes("/upload/drive/v3/files/db1"));
   const checks = [
@@ -149,7 +161,8 @@ w.fetch = async (url, options = {}) => {
     ["interface explicita de modulos", !!(w.__ctx.modules&&w.__ctx.modules["09b-drive-merge-sync.mjs"].includes("syncDriveDatabase"))]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
-  await new Promise(r => setTimeout(r, 700));
+  for(let i=0;i<60&&!calls.some(c=>c.body.includes("indice_jogos.json"));i++)
+    await new Promise(r => setTimeout(r, 100));
   const uploads = calls.filter(c => c.url.includes("/upload/drive/v3/files"));
   checks.push(
     ["eventos.csv guardado na pasta do jogo", uploads.some(c => c.body.includes("eventos.csv"))],

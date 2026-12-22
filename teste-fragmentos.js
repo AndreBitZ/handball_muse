@@ -14,12 +14,12 @@ class FakeDrive {
     this.failUploadName = null; this.onUpload=null; this.inFlight=0; this.maxInFlight=0;
     this.root = this.add({ name: "handballmuse", mimeType: FOLDER, parents: [] });
   }
-  add(o) { const id = "f" + (++this.seq); const f = { id, ...o }; this.files.set(id, f); return f; }
+  add(o) { const id = "f" + (++this.seq); const f = { id, modifiedTime:new Date(Date.UTC(2026,11,16,0,0,this.seq)).toISOString(), ...o }; this.files.set(id, f); return f; }
   byName(name) { return [...this.files.values()].filter(f => f.name === name); }
   find(name, parentId) {
-    return [...this.files.values()].filter(f => f.name === name && f.parents.includes(parentId));
+    return [...this.files.values()].filter(f => !f.trashed && f.name === name && f.parents.includes(parentId));
   }
-  pub(f) { return { id: f.id, name: f.name, mimeType: f.mimeType, appProperties: f.appProperties }; }
+  pub(f) { return { id: f.id, name: f.name, mimeType: f.mimeType, modifiedTime:f.modifiedTime, appProperties: f.appProperties }; }
   resp(data, ok = true) {
     return { ok, status: ok ? 200 : 500,
       text: async () => typeof data === "string" ? data : JSON.stringify(data) };
@@ -53,6 +53,7 @@ class FakeDrive {
       if (patchId && this.files.has(patchId)) {
         const f = this.files.get(patchId);
         f.name = meta.name; f.content = content;
+        f.modifiedTime=new Date(Date.UTC(2026,11,16,1,0,++this.seq)).toISOString();
         if (meta.appProperties) f.appProperties = meta.appProperties;
         return this.resp(this.pub(f));
       }
@@ -316,7 +317,11 @@ const setFragmented = (dev, on) => {
   // H: restore antigo central continua (formato pre-fragmentos)
   const oldCentralStore = { games: [game("g-antigo", "Sénior Feminino", "J01", "Equipa Z")],
     current: "g-antigo", atletas: {}, deletedGames: { "apagado-antigo": "2026-11-01T00:00:00.000Z" } };
-  const restored = devNovo.ctx.restoreStore(JSON.parse(JSON.stringify(oldCentralStore)), "a base antiga");
+  const restorePromise = devNovo.ctx.restoreStore(JSON.parse(JSON.stringify(oldCentralStore)), "a base antiga");
+  await new Promise(r=>setTimeout(r,20));
+  devNovo.d.querySelector(".appConfirmCard .primary").dispatchEvent(
+    new devNovo.w.MouseEvent("click",{bubbles:true}));
+  const restored = await restorePromise;
   check("restore antigo central continua a funcionar",
     restored === true && devNovo.ctx.store.games.some(g => g.id === "g-antigo") &&
     !!devNovo.ctx.store.deletedGames["apagado-antigo"]);
@@ -401,7 +406,7 @@ const setFragmented = (dev, on) => {
   let concErr="";
   try{ await dev.ctx.syncDriveDatabase(true,{forceBackup:true}); }catch(e){ concErr=String(e.message||e); }
   check("etapa4 concorrencia aborta sem ultimo-ganha silencioso",
-    concErr.includes("Outro aparelho sincronizou") &&
+    /conflito drive|outro aparelho sincronizou/i.test(concErr) &&
     drive.contentOf("handball_muse_base_dados.json").revision===centralBeforeN.revision);
   const cFix=drive.byName("handball_muse_base_dados.json")[0];
   cFix.appProperties={hmRevision:String(centralBeforeN.revision)};
@@ -831,6 +836,65 @@ const setFragmented = (dev, on) => {
       !upsMig2.includes("handball_muse_base_dados.json") &&
       !upsMig2.includes("handball_muse_manifesto.json"));
     check("prioridade1 central-only sem erros JS", mac4.errors.length === 0 && ipad4.errors.length === 0);
+  }
+  // P3: derivados sem CIPA, duplicados alarme, mesma revisao alterada.
+  {
+    const driveP3 = new FakeDrive();
+    const devP3 = makeDevice(driveP3, seedStore(), {});
+    await devP3.ctx.syncDriveDatabase(true);
+    await devP3.ctx.flushDerivedGames().catch(()=>{});
+    const derivedJson = driveP3.byName("jogo.json").map(f=>f.content).join("\n");
+    const derivedCsv = driveP3.byName("eventos.csv").map(f=>f.content).join("\n");
+    check("P3 derivados Drive jogo.json/eventos.csv sem CIPA",
+      derivedJson.length>0 && derivedCsv.length>0 &&
+      !derivedJson.includes("111111") && !derivedCsv.includes("111111") &&
+      !/"[^"]*cipa[^"]*"\s*:/i.test(derivedJson) &&
+      !/(^|,)cipa(,|$)/im.test(derivedCsv));
+    const manifestFileP3 = driveP3.byName("handball_muse_manifesto.json")[0];
+    const duplicateManifest = driveP3.add({name:manifestFileP3.name,
+      mimeType:"application/json",parents:[...manifestFileP3.parents],
+      content:manifestFileP3.content,appProperties:{...manifestFileP3.appProperties}});
+    mark = driveP3.calls.length;
+    let duplicateErr="";
+    try{await devP3.ctx.syncDriveDatabase(true);}catch(e){duplicateErr=String(e.message||e);}
+    check("P3 manifesto duplicado alarme e zero uploads",
+      duplicateErr.includes("Duplicado na Drive") &&
+      duplicateErr.includes("não escolhe o mais recente") &&
+      driveP3.uploadsSince(mark).length===0);
+    duplicateManifest.trashed=true;
+    const duplicateFolder = driveP3.add({name:"00 - Base de Dados",mimeType:FOLDER,
+      parents:[driveP3.root.id]});
+    mark = driveP3.calls.length;
+    duplicateErr="";
+    try{await devP3.ctx.syncDriveDatabase(true);}catch(e){duplicateErr=String(e.message||e);}
+    check("P3 pasta base duplicada alarme e zero uploads",
+      duplicateErr.includes("Duplicado na Drive") &&
+      duplicateErr.includes("pastas") &&
+      driveP3.uploadsSince(mark).length===0);
+    duplicateFolder.trashed=true;
+    const manifestBeforeP3 = driveP3.contentOf("handball_muse_manifesto.json");
+    devP3.ctx.store.games.find(g=>g.id==="g1").events.push({
+      id:"p3-e",t:120,parte:1,equipa:"MinhaEquipa",numero:11,
+      jogadora:"Jogadora Um",resultado:"Golo",tipo:"7m",situacao:"Igualdade"});
+    devP3.ctx.store.pendingDriveSync=true;
+    driveP3.onUpload=(name,d)=>{
+      if(name.startsWith("handball_muse_base_dados_2")){
+        const mf=d.byName("handball_muse_manifesto.json")[0];
+        mf.modifiedTime="2026-12-22T13:00:00.000Z";
+        d.onUpload=null;
+      }
+    };
+    let sameRevisionErr="";
+    try{await devP3.ctx.syncDriveDatabase(true,{forceBackup:true});}
+    catch(e){sameRevisionErr=String(e.message||e);}
+    check("P3 mesma revisao manifesto modificado durante sync aborta",
+      sameRevisionErr.includes("Conflito Drive") &&
+      sameRevisionErr.includes("mesmo sem subir a revisão") &&
+      driveP3.contentOf("handball_muse_manifesto.json").revision===manifestBeforeP3.revision);
+    await devP3.ctx.syncDriveDatabase(true);
+    check("P3 sync seguinte apos conflito mesma revisao conclui",
+      driveP3.contentOf("handball_muse_manifesto.json").revision===manifestBeforeP3.revision+1 &&
+      devP3.errors.length===0);
   }
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
     devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&
