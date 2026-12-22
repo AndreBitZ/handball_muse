@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.78.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.78.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.78.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.79.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.79.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.79.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.79.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -426,7 +426,7 @@ function renderPlayers(){
 }
 function renderSystems(){
   const row = (elId, label, current, set) => {
-    $(elId).innerHTML = `<span class="hint" style="align-self:center;min-width:110px">${label}</span>` +
+    $(elId).innerHTML = `<span class="hint" style="align-self:center;min-width:110px">${escHtml(label)}</span>` +
       SISTEMAS.map(sy=>`<button class="sit ${current===sy?"sel":""}" data-sy="${sy}">${sy}</button>`).join("");
     $(elId).querySelectorAll(".sit").forEach(b=>b.onclick=()=>{ set(b.dataset.sy); save(); renderSystems(); });
   };
@@ -439,7 +439,7 @@ function renderPlayPicker(){
   const plays=(ctx.store.plays||[]).filter(Boolean);
   el.innerHTML=`<p class="hint" style="margin:12px 0 4px">Jogada ofensiva (opcional, fica registada nos eventos até mudares)</p>
     <div class="row"><button class="sit ${!ctx.game.currentPlay?"sel":""}" data-play="">Sem jogada</button>
-    ${plays.map(pl=>`<button class="sit ${ctx.game.currentPlay===pl?"sel":""}" data-play="${pl}">${pl}</button>`).join("")}</div>
+    ${plays.map(pl=>`<button class="sit ${ctx.game.currentPlay===pl?"sel":""}" data-play="${escHtml(pl)}">${escHtml(pl)}</button>`).join("")}</div>
     ${plays.length?"":'<p class="hint">Sem jogadas definidas. Edita a lista em Mais → Definições.</p>'}`;
   el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{ctx.game.currentPlay=b.dataset.play||null;save();renderPlayPicker();});
 }

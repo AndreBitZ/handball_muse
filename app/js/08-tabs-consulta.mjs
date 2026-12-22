@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.78.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.78.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.78.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.78.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.79.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.79.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.79.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.79.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.79.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -384,7 +384,7 @@ function renderCreateTab(){
   const vaziosPorTerminar=emptyUnfinishedGames();
   const baseVazia=!ctx.store.games.length && !Object.keys(ctx.store.atletas||{}).length &&
     !(ctx.store.fap && ctx.store.fap.escaloes && Object.keys(ctx.store.fap.escaloes).length);
-  const crest=(name,escalao,logoOverride)=>{const url=safeHttpUrl(logoOverride||logoEquipaUrl(name,escalao));
+  const crest=(name,escalao,logoOverride)=>{const url=safeImageUrl(logoOverride||logoEquipaUrl(name,escalao));
     const ini=semAcentos(name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
     return url?`<span class="crest"><img src="${escHtml(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-img-fallback></span>`
       :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};

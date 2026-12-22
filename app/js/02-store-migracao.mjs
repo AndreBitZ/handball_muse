@@ -1,11 +1,11 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.78.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.78.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.78.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.78.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.78.0";
+import { ctx, registerModule, callModule, normalizeEscalao } from "./contexto.mjs?v=v8.79.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.79.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.79.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.79.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.79.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.79.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -33,14 +33,18 @@ function classifyGame(g){
   normalizeGameKeys(g);
   // P0 dados: grafia unica de TESTE em toda a app (legado isTest incluido).
   g.teste=!!(g.teste||g.isTest); delete g.isTest;
-  const sub18 = /sub18/i.test((g.homeName||"")+" "+(g.name||""));
+  const nameHint=(g.homeName||"")+" "+(g.oppName||"")+" "+(g.name||"")+" "+(g.competition||"");
+  const sub18 = /sub[\s-]*18/i.test(nameHint);
   const seasonRaw = String(g.season || seasonOf(g.date)).trim().replace("/","-");
   const sm = seasonRaw.match(/(20\d{2})\s*-\s*(\d{2}|20\d{2})/);
   g.season = sm ? sm[1]+"-"+String(sm[2]).slice(-2) : seasonOf(g.date);
-  const escRaw = semAcentos(g.escalao || (sub18 ? "Sub18 Feminino" : "Sénior Feminino")).toLowerCase();
-  g.escalao = escRaw.includes("sub18") ? (escRaw.includes("masc")?"Sub18 Masculino":"Sub18 Feminino") :
-    escRaw.includes("sub16") ? (escRaw.includes("masc")?"Sub16 Masculino":"Sub16 Feminino") :
-    escRaw.includes("masc") ? "Sénior Masculino" : "Sénior Feminino";
+  // Escalão em falta/desconhecido nunca cai para sénior: só o nome
+  // explícito Sub18 infere; o resto fica visível como desconhecido e
+  // fora dos universos sénior/Sub18 até ser corrigido.
+  let escInput = String(g.escalao || "").trim();
+  if(escInput==="Escalão desconhecido")escInput="";
+  if(!escInput&&sub18)escInput=/masc/i.test(nameHint)?"Sub18 Masculino":"Sub18 Feminino";
+  g.escalao = normalizeEscalao(escInput) || "Escalão desconhecido";
   g.teamName = (g.teamName || ctx.store?.minhaEquipa || "A minha equipa").trim();
   g.oppName = (g.oppName||"Adversário").trim();
   g.competition = (g.competition || "Campeonato").trim();
@@ -124,11 +128,25 @@ function classifyGame(g){
   if(!g.reconciliacao||typeof g.reconciliacao!=="object"||Array.isArray(g.reconciliacao))
     g.reconciliacao={decisoes:[],original:null};
   if(!Array.isArray(g.reconciliacao.decisoes))g.reconciliacao.decisoes=[];
+  // Fronteira de importação: campos numéricos vindos de Drive/backup são
+  // coagidos uma vez aqui, para nunca entrarem crus em innerHTML.
+  const numOrNull=v=>typeof v==="number"?(Number.isFinite(v)?v:null):v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
+  ["MinhaEquipa","Adversário"].forEach(team=>{
+    g.rosters[team]=(g.rosters[team]||[]).map(pl=>Array.isArray(pl)?
+      [numOrNull(pl[0]),pl[1],pl[2]]:pl);});
+  (g.events||[]).forEach(e=>{if(!e||typeof e!=="object")return;
+    e.numero=numOrNull(e.numero);e.parte=Number(e.parte)===2?2:1;
+    if(e.contraparteNumero!=null)e.contraparteNumero=numOrNull(e.contraparteNumero);
+    if(e.t!=null)e.t=numOrNull(e.t);});
+  if(g.focusPlayer)g.focusPlayer.numero=numOrNull(g.focusPlayer.numero);
+  (g.avaliacoesDefensivas||[]).forEach(a=>{if(!a||typeof a!=="object")return;
+    a.numero=numOrNull(a.numero);
+    ["ajuda","recuo","duelo","bloco"].forEach(k=>{if(a[k]!=null)a[k]=numOrNull(a[k]);});});
   return g;
 }
 function validateGame(g){
   classifyGame(g); const issues=[];
-  if(!g.season || !g.escalao || !g.teamName || !g.competition) issues.push("classificação incompleta");
+  if(!g.season || !g.escalao || g.escalao==="Escalão desconhecido" || !g.teamName || !g.competition) issues.push("classificação incompleta");
   if(!g.jornada) issues.push("jornada em falta");
   if(!g.fpaGameId) issues.push("ID FPA do jogo em falta");
   [["MinhaEquipa",g.teamName],["Adversário",g.oppName]].forEach(([key,team])=>{
@@ -335,9 +353,8 @@ async function idbQueryIndex(storeName,indexName,value){
   return rows;
 }
 function evictOptionalCaches(){
-  ["muse_andebol_agg_cache_v1","muse_andebol_agg_cache_v2","muse_andebol_agg_cache_v3","muse_andebol_agg_cache_v4","muse_andebol_agg_cache_v5","muse_andebol_fragment_cache_v1"]
-    .forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
-  try{Object.keys(localStorage).filter(k=>k.startsWith("muse_andebol_tracking_"))
+  try{Object.keys(localStorage).filter(k=>k.startsWith("muse_andebol_agg_cache_")||
+    k==="muse_andebol_fragment_cache_v1"||k.startsWith("muse_andebol_tracking_"))
     .forEach(k=>localStorage.removeItem(k));}catch(e){}
   if(window.caches)caches.delete("fotos-fpa").catch(()=>{});
 }

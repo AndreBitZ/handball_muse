@@ -57,7 +57,7 @@
       er.warnings.forEach(function(m){r.warnings.push("jogo.eventos["+i+"] "+m);});
       if(e&&e.id){if(ids[e.id])r.errors.push("jogo: evento duplicado "+e.id);ids[e.id]=1;}
     });
-    if(!g.season||!g.escalao)r.warnings.push("jogo: classificacao epoca/escalao incompleta");
+    if(!g.season||!g.escalao||g.escalao==="Escalão desconhecido")r.warnings.push("jogo: classificacao epoca/escalao incompleta");
     return finish(r);
   }
   function validateAthlete(a,cipaKey){

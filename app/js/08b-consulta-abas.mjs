@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.78.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.78.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.78.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.79.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.79.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.79.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.79.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -106,7 +106,7 @@ function renderGamesTab(){
     <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>!g.teste).length}</b><span>jogos na base</span></div>
     <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>terminados</span></div>
     <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos</span></div></div></div>
-    <details class="detailBox"><summary>Estado da base</summary><p class="hint">Consulta da base sincronizada da Drive. Última sincronização: ${ctx.driveConfig.lastSync||"ainda não confirmada"}${ctx.store.pendingDriveSync?" · alterações por enviar":""}.</p></details>
+    <details class="detailBox"><summary>Estado da base</summary><p class="hint">Consulta da base sincronizada da Drive. Última sincronização: ${escHtml(ctx.driveConfig.lastSync||"ainda não confirmada")}${ctx.store.pendingDriveSync?" · alterações por enviar":""}.</p></details>
     <div id="emptyGamesWarning"></div>
     ${filterHtml("games")}
     <div class="filters"><input id="gamesSearch" type="search" placeholder="Pesquisar por equipa, jornada ou data (ex.: J07, 2026-12)" style="flex:1;font-size:16px;padding:12px"></div>
@@ -131,7 +131,7 @@ function renderGamesTab(){
       ? `<p class="hint" role="status">Pesquisa em <b>todas as épocas, escalões e campeonatos</b> (${filtered.length} resultado(s)); os filtros acima estão ignorados enquanto pesquisares. Apaga a pesquisa para voltar aos filtros.</p>`
       : "";
     const games=[...vazios,...filtered.filter(g=>!vazios.some(v=>v.id===g.id))];
-    const crest=(name,escalao)=>{const url=safeHttpUrl(logoEquipaUrl(name,escalao));
+    const crest=(name,escalao)=>{const url=safeImageUrl(logoEquipaUrl(name,escalao));
       const ini=semAcentos(name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
       return url?`<span class="crest"><img src="${escHtml(url)}" alt="" referrerpolicy="no-referrer" data-img-fallback></span>`
         :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};
@@ -345,7 +345,7 @@ function renderPlayersTab(){
        <td>${gr.pontosGR==null?"—":gr.pontosGR.toFixed(1).replace(".",",")}</td><td>${ratingHtml(gr.rating,gr.ratingKnown)}</td><td>${Math.floor(gr.minutes||0)}'</td><td>${gr.confidencePct}% ${escHtml(gr.confidenceLabel)}</td></tr>`).join("");
     const plist=Object.values(agg.players).sort(compareRatingRows);
     const teams=[...new Set(plist.flatMap(pl=>pl.teams&&pl.teams.length?pl.teams:[pl.team]))].sort();
-    const teamOpts=sel=>teams.map(t=>`<option ${t===sel?"selected":""}>${t}</option>`).join("");
+    const teamOpts=sel=>teams.map(t=>`<option value="${escHtml(t)}" ${t===sel?"selected":""}>${escHtml(t)}</option>`).join("");
     const opts=(sel,team)=>plist.filter(pl=>!team||(pl.teams||[pl.team]).includes(team)).map(pl=>`<option value="${escHtml(pl.key)}" ${pl.key===sel?"selected":""}>${pl.numero} ${escHtml(pl.name)}${pl.season?" · "+escHtml(pl.season):""}</option>`).join("");
     $("playersAgg").innerHTML=games.length?`<h3>Comparar atletas</h3>
       <div class="row"><select id="cmpTeamA" style="flex:1;font-size:16px;padding:12px">${teamOpts(plist[0]&&plist[0].team)}</select>

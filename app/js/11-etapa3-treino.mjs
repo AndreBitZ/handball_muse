@@ -1,7 +1,7 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.78.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.79.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.79.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
@@ -133,7 +133,7 @@ function renderTrainingSessions(){
         const a=p[2]&&ctx.store.atletas?ctx.store.atletas[p[2]]:null;
         const obj=a&&((a.objectivoGolos?"golos "+a.objectivoGolos:"")+(a.objectivoGolos&&a.objectivoRating?" · ":"")+(a.objectivoRating?"rating "+String(a.objectivoRating).replace(".",","):""));
         return `<tr><td><input type="checkbox" data-training-present="${escHtml(key)}" ${row.presente?"checked":""} aria-label="Presente ${escHtml(p[1])}"></td>
-        <td><b>${p[0]}</b> ${escHtml(semAcentos(p[1]))}</td><td>${escHtml(obj||"—")}</td>
+        <td><b>${escHtml(p[0])}</b> ${escHtml(semAcentos(p[1]))}</td><td>${escHtml(obj||"—")}</td>
         <td><input type="number" min="1" max="10" step="1" value="${row.carga}" data-training-rpe="${escHtml(key)}" style="width:72px;font-size:16px;padding:8px"></td>
         <td><input type="number" min="0" max="300" value="${row.duracaoMin}" data-training-min="${escHtml(key)}" style="width:82px;font-size:16px;padding:8px"></td>
         <td data-training-load="${escHtml(key)}">${row.presente?Math.round(row.carga*row.duracaoMin):0}</td></tr>`;
@@ -146,7 +146,7 @@ function renderTrainingSessions(){
       const pres=(s.presencas||[]).filter(p=>p.presente);
       const load=pres.reduce((n,p)=>n+trainingLoadOf(p),0);
       const avg=pres.length?pres.reduce((n,p)=>n+(Number(p.carga)||0),0)/pres.length:0;
-      return `<div class="gameRow"><span><b>${escHtml(s.date)}</b> · ${escHtml(s.focus||"sem foco")} · ${s.durationMin}' · ${pres.length}/${(s.presencas||[]).length} presentes · RPE médio ${avg?avg.toFixed(1).replace(".",","):"—"} · carga ${load}</span>
+      return `<div class="gameRow"><span><b>${escHtml(s.date)}</b> · ${escHtml(s.focus||"sem foco")} · ${escHtml(s.durationMin)}' · ${pres.length}/${(s.presencas||[]).length} presentes · RPE médio ${avg?avg.toFixed(1).replace(".",","):"—"} · carga ${load}</span>
       <button data-delete-training="${escHtml(s.id)}" style="color:var(--adv);font-weight:800">Apagar</button></div>`;
     }).join(""):'<p class="hint">Sem sessões neste filtro.</p>'}
   </section>`;

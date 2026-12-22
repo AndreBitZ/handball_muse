@@ -1,8 +1,8 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01-utils-xg.mjs?v=v8.78.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.78.0";
+import { APP_VERSION, SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01-utils-xg.mjs?v=v8.79.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.79.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -33,7 +33,17 @@ export function hashGame(g) {
   let h = 0x811c9dc5;
   const mix = s => { s = String(s ?? ""); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } h ^= 0x2f; h = Math.imul(h, 0x01000193); };
   mix(g && g.id); mix(g && g.teamName); mix(g && g.oppName); mix(g && g.season); mix(g && g.escalao);
+  mix(g && g.competition); mix(g && g.date); mix(g && g.jornada); mix(g && g.gr); mix(g && g.grAdv);
   mix(g && g.finished ? 1 : 0); mix(g && g.teste ? 1 : 0);
+  // Plantéis fazem parte da identidade dos agregados (número/nome/CIPA e
+  // GR por plantel): mudar plantel invalida a cache mesmo sem tocar eventos.
+  for (const team of ["MinhaEquipa","Adversário"]) {
+    mix("plantel:"+team);
+    for (const pl of ((g && g.rosters && g.rosters[team]) || [])) {
+      if (Array.isArray(pl)) pl.forEach(mix);
+      else { mix(pl && pl.numero); mix(pl && pl.nome); mix(pl && pl.cipa); mix(pl && pl.posicao); }
+    }
+  }
   for (const e of (g && g.events) || []) {
     mix(e.id); mix(e.t); mix(e.parte); mix(e.equipa); mix(e.numero); mix(e.jogadora); mix(e.cipa);
     mix(e.resultado); mix(e.tipo); mix(e.zona); mix(e.situacao); mix(e.sistemaDefensivo);
@@ -356,7 +366,7 @@ export function aggregateGames(inputGames, options={}) {
 // Cache derivada: memoria + storage local opcional. Nunca entra no store
 // nem sincroniza para a Drive; apagar a cache nao perde dados nenhuns.
 export function createAggregateCache(storage, maxEntries) {
-  const KEY = "muse_andebol_agg_cache_v6"; // v6: cobertura parcial de minutos/rating
+  const KEY = "muse_andebol_agg_cache_v7_"+APP_VERSION; // versão na chave: fórmula nova nunca serve cache velha
   let mem = {};
   try { if (storage) mem = JSON.parse(storage.getItem(KEY) || "{}") || {}; } catch (e) { mem = {}; }
   const persist = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* cache cheia: segue em memoria */ } };

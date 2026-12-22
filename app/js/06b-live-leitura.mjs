@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.78.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.78.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.78.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.78.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.78.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.78.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.79.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.79.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.79.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.79.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.79.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.79.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.79.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -1180,7 +1180,7 @@ function plusMinusHtml(game,opts={}){
           <td>${pmRate(c.goalsAgainstPer60)}</td><td>${escHtml(c.sampleLabel)}</td></tr>`).join("")}</table></div>`
         :'<p class="hint">Sem sete exacto registado ainda.</p>';
       return `<section class="card pmTeam ${tone}"><div class="pmTeamHead"><div><small>${team==="MinhaEquipa"?"A minha equipa":"Adversário"}</small>
-        <h2>${escHtml(label)}</h2></div><span>${data.combos.length} combinação(ões) exacta(s) · ${h.eligible} com amostra mínima</span></div>
+        <h2>${escHtml(label)}</h2></div><span>${data.combos.length} combinação(ões) exacta(s) · ${h.eligible} com amostra mínima · sete exacto ${st.coverage.teams[team].exactSevenPct==null?"—":Math.round(st.coverage.teams[team].exactSevenPct*100)+"% do tempo coberto"} · remates atribuídos ${st.coverage.teams[team].shotsAttributedExact}/${st.coverage.teams[team].shots}${st.coverage.teams[team].shotsConflict?" · "+st.coverage.teams[team].shotsConflict+" conflito(s) snapshot/stint":""}</span></div>
         ${h.provisional?'<p class="warn">Nenhum sete atingiu 5 minutos e 10 posses: os quatro destaques abaixo são provisórios e podem ser ruído.</p>':""}
         <div class="pmDecisionGrid">
           <article class="pmDecisionCard good"><small>Decisão colectiva</small>
@@ -1198,10 +1198,10 @@ function plusMinusHtml(game,opts={}){
           </article>
         </div>
         <div class="pmHighlights">
-          ${pmHighlight("Sete que marcou mais golos",h.mostScored,c=>c.goalsFor+" golos marcados",tone)}
-          ${pmHighlight("Sete que marcou menos golos",h.leastScored,c=>c.goalsFor+" golos marcados",tone)}
-          ${pmHighlight("Sete que sofreu menos golos",h.leastConceded,c=>c.goalsAgainst+" golos sofridos",tone)}
-          ${pmHighlight("Sete que sofreu mais golos",h.mostConceded,c=>c.goalsAgainst+" golos sofridos",tone)}
+          ${pmHighlight("Sete que marcou mais golos/60",h.mostScored,c=>c.goalsFor+" golos marcados",tone)}
+          ${pmHighlight("Sete que marcou menos golos/60",h.leastScored,c=>c.goalsFor+" golos marcados",tone)}
+          ${pmHighlight("Sete que sofreu menos golos/60",h.leastConceded,c=>c.goalsAgainst+" golos sofridos",tone)}
+          ${pmHighlight("Sete que sofreu mais golos/60",h.mostConceded,c=>c.goalsAgainst+" golos sofridos",tone)}
         </div>
         <h3>Todos os setes exactos</h3>
         <div class="pmComboList">${data.combos.map(c=>`<article class="pmCombo ${tone}">
@@ -1227,7 +1227,7 @@ function plusMinusHtml(game,opts={}){
         :'<p class="hint">Sem minutos em campo registados.</p>';
       const dec=st.decision.individual[team];
       return `<section class="card pmTeam ${tone}"><div class="pmTeamHead"><div><small>Individual</small>
-        <h2>${escHtml(label)}</h2></div><span>ordenado por Plus/Minus por 60</span></div>
+        <h2>${escHtml(label)}</h2></div><span>amostra mínima primeiro, depois evidência encolhida pela amostra</span></div>
         <div class="pmDecisionGrid">
           <article class="pmDecisionCard good"><small>Cruzamento com rating</small>
             <h3>Impacto confirma</h3>
@@ -1264,7 +1264,7 @@ function plusMinusHtml(game,opts={}){
         <span><b>Vantagem repetida</b> positivo em golos e xG, pelo menos 5 minutos e 2 períodos.</span>
         <span><b>Sofre sem criar</b> negativo em golos e xG, criação por 60 abaixo do concedido.</span>
         <span><b>Confirma / contradiz</b> cruza Plus/Minus e xG por 60 com rating, contribuição/60 e confiança.</span>
-        <span><b>Amostra curta</b> menos de 3 minutos ou 6 posses não decide rotação.</span>
+        <span><b>Amostra curta</b> menos de 5 minutos ou 10 posses não decide rotação.</span>
       </div>
       <p class="hint">Confiança Plus/Minus combina minutos e posses. Situação numérica fora da igualdade é assinalada quando domina a amostra. Isto ordena perguntas de rotação; não prova causalidade — colegas, adversário, GR, exclusões e marcador continuam dentro do número.</p></section>`;
 }
@@ -1498,7 +1498,7 @@ function renderTestRepair(){
 }
 
 function wizardHint(texto){
-  $("wizardHint").innerHTML='<span class="warn">'+texto+'</span> '+
+  $("wizardHint").innerHTML='<span class="warn">'+escHtml(texto)+'</span> '+
     '<button id="wizardCancel" style="padding:10px;font-weight:800">Cancelar 7m guiado</button>';
   $("wizardCancel").onclick=()=>{ cancelarWizard(); render(); guidedLiveScroll("#liveRostersCard"); };
 }

@@ -129,7 +129,7 @@ export function validateTracking(input, game) {
       const idConf = p.identityConfidence == null ? null : clamp01(p.identityConfidence);
       if (p.numero != null || p.cipa != null) {
         if (idConf != null && idConf >= IDENTITY_MIN_CONFIDENCE) {
-          if (p.numero != null) out.numero = p.numero;
+          if (p.numero != null && num(p.numero) != null) out.numero = num(p.numero);
           if (p.cipa != null) out.cipa = String(p.cipa);
           out.identityConfidence = idConf; out.identityVerified = true;
         } else { identityStripped++; out.identityVerified = false; }

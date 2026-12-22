@@ -2,7 +2,7 @@
 // Plus/Minus colectivo (sete exacto) e individual. O historico de sete
 // em campo nasce em lineupStints; jogos antigos sem esse historico ficam
 // assinalados como sem cobertura, nunca reconstruidos por adivinhacao.
-import { semAcentos, xgOf, isAnnulledEvent } from "./01-utils-xg.mjs?v=v8.78.0";
+import { semAcentos, xgOf, isAnnulledEvent } from "./01-utils-xg.mjs?v=v8.79.0";
 
 const TEAMS=["MinhaEquipa","Adversário"];
 const SHOTS=["Golo","Defesa","Fora / Poste"];
@@ -241,8 +241,28 @@ function plusMinusStats(game,options){
   const coverageStart=g.plusMinusCoverageStart!=null?clampSec(g.plusMinusCoverageStart):
     (stints.length?Math.min(...stints.map(s=>s.inicio)):null);
   const partial=coverageStart!=null&&coverageStart>0;
+  const coverageTeams={};
+  TEAMS.forEach(team=>{
+    const intervals=stints.filter(s=>s.equipa===team).map(s=>({
+      start:Math.max(coverageStart||0,s.inicio),end:Math.min(now,s.fim==null?now:s.fim),
+      exact:s.jogadoras.length===7})).filter(x=>x.end>x.start).sort((a,b)=>a.start-b.start);
+    let exactSeconds=0,nonExactSeconds=0,coveredSeconds=0,curStart=null,curEnd=null;
+    intervals.forEach(x=>{if(x.exact)exactSeconds+=x.end-x.start;else nonExactSeconds+=x.end-x.start;
+      if(curStart==null){curStart=x.start;curEnd=x.end;}
+      else if(x.start<=curEnd)curEnd=Math.max(curEnd,x.end);
+      else{coveredSeconds+=curEnd-curStart;curStart=x.start;curEnd=x.end;}});
+    if(curStart!=null)coveredSeconds+=curEnd-curStart;
+    const windowSeconds=coverageStart==null?0:Math.max(0,now-coverageStart);
+    coverageTeams[team]={windowSeconds,coveredSeconds,exactSevenSeconds:exactSeconds,
+      nonExactSeconds,gapSeconds:Math.max(0,windowSeconds-coveredSeconds),
+      exactSevenPct:windowSeconds?exactSeconds/windowSeconds:null,
+      shots:0,shotsAttributedExact:0,shotsSnapshot:0,shotsStint:0,
+      shotsConflict:0,shotsUnattributed:0,possessions:0,
+      possessionsAttributedExact:0,possessionsUnattributed:0};
+  });
   const coverage={available:stints.length>0,partial,startSec:coverageStart,
     stints:stints.length,exactSevenStints:stints.filter(s=>s.jogadoras.length===7).length,
+    teams:coverageTeams,
     minRankMinutes:MIN_RANK_SEC/60,minRankPossessions:MIN_RANK_POSSESSIONS,
     note:!stints.length?"Sem histórico de sete em campo neste jogo: Plus/Minus não é inventado a partir do plantel actual."
       :partial?"Cobertura parcial: o histórico de sete em campo começa aos "+Math.floor(coverageStart/60)+"'"+String(coverageStart%60).padStart(2,"0")+". O período anterior não entra."
@@ -277,24 +297,39 @@ function plusMinusStats(game,options){
     s.jogadoras.forEach(k=>{const row=indByKey[s.equipa+"|"+k];if(row)row.seconds+=dur;});
   });
 
-  const comboFor=(team,players)=>{
+  const comboFor=(team,players,createSnapshot=false)=>{
     if(!players||players.length!==7)return null;
-    return collective[team].combos.find(c=>c.key===sortedKeys(players).join("|"))||null;
+    const key=sortedKeys(players).join("|");
+    let combo=collective[team].combos.find(c=>c.key===key)||null;
+    if(!combo&&createSnapshot){
+      combo={key,equipa:team,jogadoras:sortedKeys(players),
+        players:sortedKeys(players).map(k=>idx[team].get(k)||{key:k,numero:"",nome:k}),
+        stints:0,snapshotOnly:true,...emptyLine()};
+      collective[team].combos.push(combo);
+    }
+    return combo;
   };
   const playersForEvent=(team,e)=>{
     const snap=e&&e.lineups&&Array.isArray(e.lineups[team])?sortedKeys(e.lineups[team])
       .filter(k=>idx[team].has(k)):null;
-    if(snap&&snap.length)return snap;
     const stint=stintAt(stints,team,e&&e.t);
-    return stint?stint.jogadoras:[];
+    const stintPlayers=stint?stint.jogadoras:[];
+    if(snap&&snap.length)return {players:snap,source:"snapshot",
+      conflict:stintPlayers.length>0&&!sameSet(snap,stintPlayers)};
+    return {players:stintPlayers,source:stintPlayers.length?"stint":"none",conflict:false};
   };
 
   events.filter(e=>SHOTS.includes(e.resultado)).forEach(e=>{
     const rawXg=xgOf(e), knownXg=rawXg!=null, xg=rawXg||0;
     TEAMS.forEach(team=>{
-      const players=playersForEvent(team,e);
+      const attribution=playersForEvent(team,e),players=attribution.players;
+      const cov=coverageTeams[team];cov.shots++;
+      if(players.length===7)cov.shotsAttributedExact++;else cov.shotsUnattributed++;
+      if(attribution.source==="snapshot")cov.shotsSnapshot++;
+      if(attribution.source==="stint")cov.shotsStint++;
+      if(attribution.conflict)cov.shotsConflict++;
       const own=e.equipa===team;
-      const combo=comboFor(team,players);
+      const combo=comboFor(team,players,attribution.source==="snapshot");
       if(combo){
         if(own){combo.shotsFor++;if(knownXg){combo.xgFor+=xg;combo.xgShotsFor++;}else combo.xgUnknownFor++;if(e.resultado==="Golo")combo.goalsFor++;}
         else{combo.shotsAgainst++;if(knownXg){combo.xgAgainst+=xg;combo.xgShotsAgainst++;}else combo.xgUnknownAgainst++;if(e.resultado==="Golo")combo.goalsAgainst++;}
@@ -313,6 +348,8 @@ function plusMinusStats(game,options){
     TEAMS.forEach(team=>{
       const stint=stintAt(stints,team,p.inicio);
       const players=stint?stint.jogadoras:[];
+      const cov=coverageTeams[team];cov.possessions++;
+      if(players.length===7)cov.possessionsAttributedExact++;else cov.possessionsUnattributed++;
       const own=p.equipa===team;
       const combo=comboFor(team,players);
       if(combo){if(own)combo.possessionsFor++;else combo.possessionsAgainst++;}
@@ -327,16 +364,17 @@ function plusMinusStats(game,options){
       row.sampleOk=row.seconds>=MIN_RANK_SEC&&(row.possessionsFor+row.possessionsAgainst)>=MIN_RANK_POSSESSIONS;
       row.sampleLabel=row.sampleOk?"amostra mínima (5 min + 10 posses)":"amostra pequena — ruído";
     });
-    collective[team].combos.sort((a,b)=>
-      (b.plusMinusPer60??-999)-(a.plusMinusPer60??-999)||b.seconds-a.seconds);
+    collective[team].combos.sort((a,b)=>Number(b.sampleOk)-Number(a.sampleOk)||
+      b.evidenceScore-a.evidenceScore||b.seconds-a.seconds);
     const eligible=collective[team].combos.filter(c=>c.sampleOk);
     const pool=eligible.length?eligible:collective[team].combos;
     const pick=(sortFn)=>pool.length?[...pool].sort(sortFn)[0]:null;
+    const rate=(c,k)=>c[k]==null?-999:c[k];
     collective[team].highlights={
-      mostScored:pick((a,b)=>b.goalsFor-a.goalsFor||(b.goalsForPer60||0)-(a.goalsForPer60||0)||b.seconds-a.seconds),
-      leastScored:pick((a,b)=>a.goalsFor-b.goalsFor||(a.goalsForPer60||0)-(b.goalsForPer60||0)||b.seconds-a.seconds),
-      leastConceded:pick((a,b)=>a.goalsAgainst-b.goalsAgainst||(a.goalsAgainstPer60||0)-(b.goalsAgainstPer60||0)||b.seconds-a.seconds),
-      mostConceded:pick((a,b)=>b.goalsAgainst-a.goalsAgainst||(b.goalsAgainstPer60||0)-(a.goalsAgainstPer60||0)||b.seconds-a.seconds),
+      mostScored:pick((a,b)=>rate(b,"goalsForPer60")-rate(a,"goalsForPer60")||b.goalsFor-a.goalsFor||b.seconds-a.seconds),
+      leastScored:pick((a,b)=>rate(a,"goalsForPer60")-rate(b,"goalsForPer60")||a.goalsFor-b.goalsFor||b.seconds-a.seconds),
+      leastConceded:pick((a,b)=>rate(a,"goalsAgainstPer60")-rate(b,"goalsAgainstPer60")||a.goalsAgainst-b.goalsAgainst||b.seconds-a.seconds),
+      mostConceded:pick((a,b)=>rate(b,"goalsAgainstPer60")-rate(a,"goalsAgainstPer60")||b.goalsAgainst-a.goalsAgainst||b.seconds-a.seconds),
       eligible:eligible.length,provisional:!eligible.length&&pool.length>0
     };
     collective[team].combos.forEach(classifyCombo);
@@ -364,10 +402,12 @@ function plusMinusStats(game,options){
         row.contributionPer60=supplied.contributionPer60!=null?supplied.contributionPer60:
           supplied.deltaPer60!=null?supplied.deltaPer60:row.contributionPer60;
       }
+      row.sampleOk=row.seconds>=MIN_RANK_SEC&&(row.possessionsFor+row.possessionsAgainst)>=MIN_RANK_POSSESSIONS;
+      row.sampleLabel=row.sampleOk?"amostra mínima (5 min + 10 posses)":"amostra pequena — ruído";
       classifyIndividual(row);
     });
-    individual[team].sort((a,b)=>(b.plusMinusPer60??-999)-(a.plusMinusPer60??-999)||
-      b.plusMinus-a.plusMinus||b.seconds-a.seconds);
+    individual[team].sort((a,b)=>Number(b.sampleOk)-Number(a.sampleOk)||
+      b.evidenceScore-a.evidenceScore||b.plusMinus-a.plusMinus||b.seconds-a.seconds);
   });
   const decision={collective:{},individual:{}};
   TEAMS.forEach(team=>{

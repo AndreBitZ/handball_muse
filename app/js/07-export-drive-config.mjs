@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.78.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.78.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.78.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.78.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.79.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.79.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.79.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.79.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.79.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -581,7 +581,7 @@ function videoSectionHtml(g){
   <div class="row"><label style="flex:1">Início 1.ª parte no vídeo<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[1]?fmtClock(meta.videoOffsets[1]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label>
   <label style="flex:1">Início 2.ª parte no vídeo<input id="videoOffset2Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[2]?fmtClock(meta.videoOffsets[2]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label></div>
   <p class="row">${canEdit?'<button id="videoSaveBtn" class="primary" style="flex:1;padding:14px">Guardar vídeo, offsets e margens</button>':""}
-  ${meta.videoUrl?`<a href="${escHtml(meta.videoUrl)}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
+  ${sanitizeVideoUrl(meta.videoUrl)?`<a href="${escHtml(sanitizeVideoUrl(meta.videoUrl))}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
 
   <div class="videoCard"><h4>2 · Calibração por lances conhecidos</h4>
   <p class="hint">Escolhe 2–3 eventos que reconheces no vídeo em cada parte e indica o segundo do vídeo onde acontecem. A app calcula a mediana do offset e o desvio de cada ponto; aplicar não inventa a parte sem pontos.</p>
