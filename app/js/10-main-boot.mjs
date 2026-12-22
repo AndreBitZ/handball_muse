@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.75.0";
+import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.76.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -17,6 +17,7 @@ const renderTabs = (...args) => callModule("renderTabs", ...args);
 const loadDeferredData = (...args) => callModule("loadDeferredData", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const renderGames = (...args) => callModule("renderGames", ...args);
+const mostrarMensagem = (...args) => callModule("mostrarMensagem", ...args);
 // Registo de modulos: ctx.modules (contexto.mjs), exposto como HandballModules na ponte de main.mjs.
 // handball_muse modulo 10-main-boot.js - Arranque: relogio visual, service worker e armazenamento persistente.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
@@ -52,10 +53,10 @@ setInterval(() => {
     if(now-ctx.lastClockSave>=5000){ctx.lastClockSave=now;save();}
     const last=ctx.game.events.length?ctx.game.events[ctx.game.events.length-1].t:0;
     const idle=clockSec()-last;
-    const el=$("alerts");
-    if(el&&idle>180&&!ctx.game._idleWarned){ctx.game._idleWarned=true;
-      el.innerHTML='<div class="dashCard" style="border-color:#b45309"><b>Sem registo há '+Math.floor(idle/60)+' min</b><p class="hint">Relógio a correr e nenhum evento. Confirma se estás a registar.</p></div>'+el.innerHTML;}
-    if(idle<=180)ctx.game._idleWarned=false;
+    if(idle>180){ctx._idleAlert={title:"Sem registo há "+Math.floor(idle/60)+" min",
+      text:"Relógio a correr e nenhum evento. Confirma se estás a registar."};
+      if(!ctx.game._idleWarned){ctx.game._idleWarned=true;mostrarMensagem(ctx._idleAlert.title+". "+ctx._idleAlert.text);}}
+    if(idle<=180){ctx.game._idleWarned=false;ctx._idleAlert=null;}
   }
   const courtSelections=ctx.game&&ctx.game.onCourtByTeam&&typeof ctx.game.onCourtByTeam==="object"
     ?ctx.game.onCourtByTeam:{MinhaEquipa:(ctx.game&&ctx.game.onCourt)||[],"Adversário":[]};

@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.75.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.75.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.75.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.75.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.75.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.75.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.75.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.76.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.76.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.76.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.76.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.76.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.76.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.76.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -825,17 +825,23 @@ function renderTargets(){
       return `<article class="liveTargetCard ${t.ok?"ok":"risk"}"><div><b>${escHtml(t.label)}</b><span>alvo ${t.target}${escHtml(t.unit)}</span></div><strong>${t.value}${escHtml(t.unit)}</strong><div class="liveMiniTrack ${t.ok?"gr":"away"}"><i style="width:${pct}%"></i></div><small>${escHtml(t.status)}</small></article>`;
     }).join("")}</div>`
     :'<p class="hint">Sem alvos definidos. Edita abaixo antes do jogo; ficam guardados neste jogo e sincronizam com ele.</p>';
+  const dirtyTargets={};
+  document.querySelectorAll("#targetEditor [data-target]").forEach(el=>{
+    if(el.dataset.dirty==="1"&&el.dataset.dirtyGameId===String(ctx.game.id))dirtyTargets[el.dataset.target]=el.value;});
   $("targetEditor").innerHTML=HandballDecision.targetDefs.map(d=>
     `<label style="display:block;margin:8px 0">${escHtml(d.label)} (${escHtml(d.unit)})
      <input data-target="${d.key}" type="number" step="any" min="0" inputmode="decimal"
-      value="${ctx.game.targets&&ctx.game.targets[d.key]!=null?escHtml(ctx.game.targets[d.key]):""}" style="width:110px;font-size:16px;padding:10px"></label>`).join("");
+      value="${dirtyTargets[d.key]!=null?escHtml(dirtyTargets[d.key]):(ctx.game.targets&&ctx.game.targets[d.key]!=null?escHtml(ctx.game.targets[d.key]):"")}"${dirtyTargets[d.key]!=null?' data-dirty="1" data-dirty-game-id="'+escHtml(ctx.game.id)+'"':""} style="width:110px;font-size:16px;padding:10px"></label>`).join("");
+  document.querySelectorAll("#targetEditor [data-target]").forEach(el=>{
+    el.addEventListener("input",()=>{el.dataset.dirty="1";el.dataset.dirtyGameId=String(ctx.game.id);});});
 }
 function renderAlerts(){
   renderTargets();
   const out=HandballDecision.alerts(ctx.game);
-  $("alerts").innerHTML=out.length?out.map(a=>
+  const idle=ctx._idleAlert?`<div class="dashCard" style="border-color:#b45309"><b>${escHtml(ctx._idleAlert.title)}</b><p class="hint">${escHtml(ctx._idleAlert.text)}</p></div>`:"";
+  $("alerts").innerHTML=idle+(out.length?out.map(a=>
     `<p class="alert ${a.sev>=3?"red":a.sev===2?"amber":"green"}">${escHtml(a.text)}</p>`).join("")
-    :'<p class="hint">Nenhum limiar cruzado com amostra suficiente.</p>';
+    :'<p class="hint">Nenhum limiar cruzado com amostra suficiente.</p>');
 }
 function renderDefSystems(){
   const dataFor=equipaQueRemata=>{

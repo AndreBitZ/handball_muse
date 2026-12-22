@@ -2093,7 +2093,7 @@ body.hm-locked{overflow:hidden}
   .athleteGradeGrid,.athleteRankGrid,.athleteClipGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* v8.75.0 Prioridade 4: cabecalho Ao vivo compacto, plantéis densos sem
+/* v8.76.0 Prioridade 4: cabecalho Ao vivo compacto, plantéis densos sem
    perder toque/leitura, foco e contraste. */
 :root{--hm-focus:#92400e;--hm-accent:#b45309;--hm-muted:#475569}
 @media (prefers-color-scheme:dark){
@@ -2177,4 +2177,20 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 }
 @media (prefers-color-scheme:dark) and (prefers-contrast:more){
   :root{--hm-muted:#dbeafe;--hm-border-strong:#93c5fd;--hm-focus:#fde68a}
+}
+
+/* v8.76: remates da auditoria visual — ordem do cabecalho, contraste e toque. */
+#liveViewNav{order:3}
+#driveBtn,#xgChip,#savedAt{order:2}
+.liveRoster>header{position:static;padding:0;background:none;border:0;box-shadow:none}
+.livePlayerActions button{min-width:48px}
+.livePlayerCard.subTarget .livePlayerActions button:first-child{background:#b45309;border-color:#b45309}
+@media (prefers-color-scheme:dark){
+  :root{--hm-ok-bg:#15803d}
+  .res.golo,.res.golo.sel,#lastEvent,.livePlayerActions button.sel{background:var(--hm-ok-bg);border-color:var(--hm-ok-bg)}
+  .shotZoneCell[fill="var(--hm-surface-3)"],.officialGoal rect[fill="var(--border)"]{fill:#cbd5e1}
+}
+@media (forced-colors:active){
+  .player.sel,.res.sel,.livePlayerCard.sel .livePlayerMain,#liveViewNav button.sel{outline:3px solid Highlight;forced-color-adjust:none}
+  button:focus-visible,[tabindex]:focus-visible{outline:3px solid Highlight}
 }

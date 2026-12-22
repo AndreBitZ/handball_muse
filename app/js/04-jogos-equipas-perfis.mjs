@@ -1,11 +1,11 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.75.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.75.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.75.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.75.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.75.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.75.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.76.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.76.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.76.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.76.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.76.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.76.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -53,13 +53,19 @@ function renderGames(){
     `<p class="hint"><b>Antes do apito:</b> 1) confirmar plantéis e números do ${escHtml(oppLabel())} no boletim, ` +
     `2) escolher as GR em campo das duas equipas, 3) confirmar os sistemas defensivos das duas equipas, ` +
     `4) iPad carregado e app aberta, 5) carregar <b>Iniciar</b> no apito inicial.</p>`;
-  $("season").value = ctx.game.season; $("escalao").value = ctx.game.escalao;
-  $("teamName").value = ctx.game.teamName; $("competition").value = ctx.game.competition;
-  $("jornada").value = ctx.game.jornada; $("gameDate").value = ctx.game.date; $("fpaGame").value = ctx.game.fpaGame;
-  $("oppName").value = ctx.game.oppName;
-  $("homeName").value = ctx.game.homeName || "MinhaEquipa";
-  $("rosterLus").value = ctx.game.rosters.MinhaEquipa.map(p=>p[0]+" "+p[1]).join("\n");
-  $("rosterAdv").value = ctx.game.rosters["Adversário"].map(p=>p[0]+" "+p[1]).join("\n");
+  // Edicao nao guardada nao morre num render; trocar de jogo forca valores novos.
+  const gameFields={season:ctx.game.season,escalao:ctx.game.escalao,teamName:ctx.game.teamName,
+    competition:ctx.game.competition,jornada:ctx.game.jornada,gameDate:ctx.game.date,fpaGame:ctx.game.fpaGame,
+    oppName:ctx.game.oppName,homeName:ctx.game.homeName||"MinhaEquipa",
+    rosterLus:ctx.game.rosters.MinhaEquipa.map(p=>p[0]+" "+p[1]).join("\n"),
+    rosterAdv:ctx.game.rosters["Adversário"].map(p=>p[0]+" "+p[1]).join("\n")};
+  Object.entries(gameFields).forEach(([id,value])=>{
+    const el=$(id); if(!el)return;
+    if(!el.dataset.dirtyBound){el.dataset.dirtyBound="1";
+      el.addEventListener("input",()=>{el.dataset.dirty="1";el.dataset.dirtyGameId=String(ctx.game&&ctx.game.id||"");});}
+    if(el.dataset.dirty==="1"&&el.dataset.dirtyGameId===String(ctx.game.id))return;
+    el.value=value; delete el.dataset.dirty; delete el.dataset.dirtyGameId;
+  });
 }
 function renderTimers(){
   const act = activeExclusions();
