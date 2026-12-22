@@ -2,10 +2,10 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.72.0";
-import { escHtml, resultLabel, ZONES } from "./01-utils-xg.mjs?v=v8.72.0";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.72.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.72.0";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.73.0";
+import { escHtml, resultLabel, ZONES } from "./01-utils-xg.mjs?v=v8.73.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.73.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.73.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -50,18 +50,18 @@ function zoneGrid(side) {
 // dimensao; mostra SO a fatia seleccionada, sem scroll por todas.
 function temporalSliceHtml(g, gr) {
   if (!gr) return '<p class="hint">Sem dados registados para esta dimensão (não inventado).</p>';
-  const side = (name, s) => `<div><p class="hint"><b>${escHtml(name)}</b> · ${s.goals}/${s.shots} golos/remates · xG total ${fmt2(s.xg)} (n=${s.shots}) · ${s.perdas} perdas</p>${zoneGrid(s)}</div>`;
+  const side = (name, s) => `<div><p class="hint"><b>${escHtml(name)}</b> · ${s.goals}/${s.shots} golos/remates · xG total ${fmt2(s.xg)} (n=${s.xgShots}) · ${s.perdas} perdas</p>${zoneGrid(s)}</div>`;
   return `<h4>${escHtml(gr.label)} · n=${gr.n} remate(s)</h4>
     ${gr.n ? "" : '<p class="hint">Sem remates registados nesta fatia (não inventado).</p>'}
     <div class="mapsGrid">${side(g.teamName, gr.MinhaEquipa)}${side(g.oppName, gr["Adversário"])}</div>`;
 }
 function fallbackOptions(groups, dim){
-  groups=groups||[]; const blank=(key,label)=>({key,label,n:0,MinhaEquipa:{shots:0,goals:0,xg:0,perdas:0,zones:{}},"Adversário":{shots:0,goals:0,xg:0,perdas:0,zones:{}}});
+  groups=groups||[]; const blank=(key,label)=>({key,label,n:0,MinhaEquipa:{shots:0,goals:0,xg:0,xgShots:0,perdas:0,zones:{}},"Adversário":{shots:0,goals:0,xg:0,xgShots:0,perdas:0,zones:{}}});
   let slices=groups;
   if(dim==="bloco"){const m=new Map(groups.map(g=>[g.key,g]));slices=Array.from({length:12},(_,b)=>m.get(String(b))||blank(String(b),(b*5)+"-"+(b*5+5)+"'"));}
   if(dim==="parte"){const m=new Map(groups.map(g=>[g.key,g]));slices=[1,2].map(x=>m.get(String(x))||blank(String(x),x+".ª parte"));}
   const todos=blank("__todos","Todos");
-  for(const gr of slices){todos.n+=gr.n||0;for(const side of ["MinhaEquipa","Adversário"]){const t=todos[side],x=gr[side]||{};t.shots+=x.shots||0;t.goals+=x.goals||0;t.xg+=x.xg||0;t.perdas+=x.perdas||0;
+  for(const gr of slices){todos.n+=gr.n||0;for(const side of ["MinhaEquipa","Adversário"]){const t=todos[side],x=gr[side]||{};t.shots+=x.shots||0;t.goals+=x.goals||0;t.xg+=x.xg||0;t.xgShots+=x.xgShots||0;t.perdas+=x.perdas||0;
     for(const [z,zz] of Object.entries(x.zones||{})){const q=t.zones[z]=t.zones[z]||{shots:0,goals:0};q.shots+=zz.shots||0;q.goals+=zz.goals||0;}}}
   return [todos,...slices];
 }

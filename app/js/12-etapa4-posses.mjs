@@ -3,7 +3,7 @@
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
 // 7m ganho+exclusao+remate 7m e uma posse, Bloco Feito/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
+import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01-utils-xg.mjs?v=v8.73.0";
   var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido","Bloco Sofrido":"Bloco sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
@@ -14,7 +14,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
   function teamName(g,key){ return key==="MinhaEquipa" ? (g.teamName||"A minha equipa") : (g.oppName||"Adversário"); }
   function fmtTime(t){ t=Math.max(0,Math.round(t||0)); return String(Math.floor(t/60)).padStart(2,"0")+":"+String(t%60).padStart(2,"0"); }
   function isSheets(e){ return e.fonte==="Sheets" || e.origem==="sheets"; }
-  function isAnnulled(e){ return !!(e&&(e.anulado||String(e.resultado||"").includes("anulado"))); }
+  function isAnnulled(e){ return isAnnulledEvent(e); }
   function hasTime(e){ return e&&e.t!=null&&isFinite(Number(e.t)); }
   function outcomeOf(p){
     var last=p.events[p.events.length-1];
@@ -31,13 +31,10 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
   function paceOf(g){
     var out={}; TEAMS.forEach(function(k){out[k]={paceSimples:0,paceCompleto:0};});
     (g.events||[]).forEach(function(e){
-      var o=out[e.equipa]; if(!o||isAnnulled(e)) return;
-      var pair=pairInfo(e);
-      // PACE simples canonico do par: conta uma vez na equipa que sofreu
-      // (remate bloqueado ou perda por roubo), registe quem registar.
-      if(pair) out[pair.victimTeam].paceSimples++;
-      else if(SHOTS.indexOf(e.resultado)>=0 || LOSSES.indexOf(e.resultado)>=0) o.paceSimples++;
-      if(ADMIN.indexOf(e.resultado)<0) o.paceCompleto++;
+      if(!out[e.equipa]||isAnnulled(e)) return;
+      var owner=paceTeamOfEvent(e);
+      if(isPaceSimpleEvent(e)) out[owner].paceSimples++;
+      if(isPaceCompleteEvent(e)) out[owner].paceCompleto++;
     });
     return out;
   }
@@ -98,12 +95,12 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
         return ((a.e.parte||(Number(a.e.t)>=1800?2:1))-(b.e.parte||(Number(b.e.t)>=1800?2:1)))||
           (Number(a.e.t)-Number(b.e.t))||(a.i-b.i);});
     var possessions=[],current=null,used=[],meta={admin:0,transitions:0,timeouts:0,exclusions:0};
-    function open(e){
-      current={id:possessions.length+1,equipa:e.equipa,equipaNome:teamName(g,e.equipa),
+    function open(e,team){
+      current={id:possessions.length+1,equipa:team||e.equipa,equipaNome:teamName(g,team||e.equipa),
         parte:hasTime(e)?(e.parte||(Number(e.t)>=1800?2:1)):null,
         inicio:hasTime(e)?Number(e.t):null,fim:hasTime(e)?Number(e.t):null,
         semTempo:!hasTime(e),events:[],adminEvents:0,adminEventObjects:[],transitionEvent:null,
-        remates:0,golos:0,perdas:0,xg:0,terminal:false,pendingSeven:false,
+        remates:0,rematesComXg:0,golos:0,perdas:0,blocosSofridos:0,xg:0,terminal:false,pendingSeven:false,
         ressaltoDesconhecido:false,closedBy:null,desfecho:null,transitionOutcome:null};
     }
     function close(reason){
@@ -129,12 +126,25 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
       if(TRANSITION.indexOf(e.resultado)>=0){
         meta.transitions++;
         // Bloco/Roubo Feito e registado pela equipa que defende: fecha a
-        // posse adversaria como transicao, nunca abre posse da defensora.
-        if(current && parte!=null && parte===current.parte && e.equipa!==current.equipa){
-          current.transitionOutcome=e.resultado==="Bloco"?"Bloco sofrido (transição)":"Roubo feito pelo adversário (transição)";
-          current.transitionEvent=e;
-          current.terminal=true; close("transicao-defensiva");
-        } else if(current && parte!=null && parte!==current.parte){ close("fim-parte"); }
+        // posse da vitima como transicao, nunca abre posse da defensora.
+        // Sem posse aberta (ex.: roubo logo apos outro desfecho), a vitima
+        // tinha a bola: cria-se a posse derivada so com este desfecho,
+        // para perdas/blocos reconciliarem com o nucleo estatistico.
+        var pair=pairInfo(e);
+        var victim=(pair&&pair.victim&&pair.victim.equipa)||
+          (e.equipa==="MinhaEquipa"?"Adversário":"MinhaEquipa");
+        if(current && parte!=null && parte!==current.parte) close("fim-parte");
+        if(current && current.equipa!==victim) close("mudanca-equipa");
+        if(!current){
+          // Transicao isolada sem vitima identificada nao fabrica posse.
+          if(!(pair&&pair.victim&&pair.victim.identified)) return;
+          open(e,victim);
+        }
+        current.transitionOutcome=e.resultado==="Bloco"?"Bloco sofrido (transição)":"Roubo feito pelo adversário (transição)";
+        if(e.resultado==="Roubo Feito")current.perdas++;
+        if(e.resultado==="Bloco")current.blocosSofridos++;
+        current.transitionEvent=e;
+        current.terminal=true; close("transicao-defensiva");
         return;
       }
       used.push(e);
@@ -147,9 +157,10 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
       if(prev && SHOTS.indexOf(prev.resultado)>=0 && prev.resultado!=="Golo" && !current.pendingSeven)
         current.ressaltoDesconhecido=true;
       current.events.push(e);
-      if(SHOTS.indexOf(e.resultado)>=0) current.remates++;
+      if(SHOTS.indexOf(e.resultado)>=0){current.remates++;if(xgOf(e)!=null)current.rematesComXg++;}
       if(e.resultado==="Golo") current.golos++;
-      if(LOSSES.indexOf(e.resultado)>=0) current.perdas++;
+      if(isLossEventForTeam(e,current.equipa)) current.perdas++;
+      if(e.resultado==="Bloco Sofrido") current.blocosSofridos++;
       current.xg+=xgOf(e)||0;
       if(e.resultado==="7m"){ current.pendingSeven=true; return; }
       if(current.pendingSeven && e.tipo==="7m" && SHOTS.indexOf(e.resultado)>=0){
@@ -172,13 +183,13 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
     });
     return {events:used,possessions:possessions,meta:meta};
   }
-  function emptyStats(){return {posses:0,possesComTempo:0,possesSemTempo:0,golos:0,xg:0,remates:0,rematesComXg:0,duracao:0,duracaoRegistada:0,perdas:0,desfechos:{},possesTerminais:0,ressaltoDesconhecido:0,paceSimples:0,paceCompleto:0};}
+  function emptyStats(){return {posses:0,possesComTempo:0,possesSemTempo:0,golos:0,xg:0,remates:0,rematesComXg:0,duracao:0,duracaoRegistada:0,perdas:0,blocosSofridos:0,desfechos:{},possesTerminais:0,ressaltoDesconhecido:0,paceSimples:0,paceCompleto:0};}
   function possessionStats(g){
     g=g||{}; var built=buildPossessions(g),pace=paceOf(g),out={};
     TEAMS.forEach(function(k){out[k]=emptyStats();out[k].paceSimples=pace[k].paceSimples;out[k].paceCompleto=pace[k].paceCompleto;});
     built.possessions.forEach(function(p){
       var o=out[p.equipa]; o.posses++;o.golos+=p.golos;o.xg+=p.xg;o.remates+=p.remates;
-      o.perdas+=p.perdas;
+      o.perdas+=p.perdas;o.blocosSofridos+=p.blocosSofridos||0;
       if(p.semTempo)o.possesSemTempo++;
       else{o.possesComTempo++;o.duracao+=p.janelaEstimada||0;o.duracaoRegistada+=p.duracaoRegistada||0;}
       if(p.terminal)o.possesTerminais++; if(p.ressaltoDesconhecido)o.ressaltoDesconhecido++;
@@ -192,7 +203,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
       o.duracaoRegistadaMedia=o.possesComTempo?o.duracaoRegistada/o.possesComTempo:null;});
     out.possessions=built.possessions;
     out.coverage=coverageOf(g,built.events,built.possessions,built.meta);
-    out.reconciliacao="PACE simples = remates + perdas sem remate. PACE completo = todos os registos excepto Time-out, exclusões e desqualificação (inclui Falta Sofrida, 7m ganho, Bloco/Bloco Sofrido e Roubo Feito/Sofrido). Posses ligadas = ataques derivados; usa posses para eficiência e PACE simples/PACE completo para volume/ritmo. Não somar os três. Eventos anulados na reconciliação não contam em posses nem em PACE simples/PACE completo; eventos sem tempo contam no volume e ficam assinalados, sem tempo inventado.";
+    out.reconciliacao="PACE simples = remates + perdas sem remate + blocos sofridos. PACE completo = todos os registos excepto Time-out, exclusões e desqualificação (inclui Falta Sofrida, 7m ganho, Bloco/Bloco Sofrido e Roubo Feito/Sofrido); o par conta uma vez na equipa que sofreu nos dois PACE. Posses ligadas = ataques derivados; usa posses para eficiência e PACE simples/PACE completo para volume/ritmo. Não somar os três. Eventos anulados na reconciliação não contam em posses nem em PACE simples/PACE completo; eventos sem tempo contam no volume e ficam assinalados, sem tempo inventado.";
     return out;
   }
   function coverageText(c){
@@ -201,7 +212,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
     return "Cobertura "+c.nivel+" ("+c.percentagem+"% = "+c.verificacoesConhecidas+"/"+c.verificacoesPossiveis+" verificações): "+
       c.eventosUsados+"/"+c.eventosTotal+" eventos ofensivos usados, "+c.administrativosExcluidos+" administrativo(s) fora das posses ("+
       c.timeoutsExcluidos+" Time-out, "+c.exclusoesExcluidas+" exclusões/desqualificações), "+c.transicoes+" transição(ões) defensiva(s), "+
-      c.possesComDesfechoTerminal+"/"+c.posses+" posses com desfecho terminal, xG em "+c.rematesComXg+"/"+c.remates+
+      c.possesComDesfechoTerminal+"/"+c.posses+" posses com desfecho terminal, xG em "+c.rematesComXg+"/"+c.xgShots+
       " remates, jogadora em "+c.eventosComJogadora+"/"+c.eventosUsados+", situação em "+c.eventosComSituacao+"/"+c.eventosUsados+
       ", tempo exacto em "+c.eventosTempoExacto+"/"+c.eventosUsados+
       (c.eventosTempoBloco?(", tempo por bloco Sheets em "+c.eventosTempoBloco+"/"+c.eventosUsados):"")+
@@ -243,7 +254,7 @@ import { escHtml, xgOf, pairInfo } from "./01-utils-xg.mjs?v=v8.72.0";
     var list=st.possessions.map(function(p){
       return "<div class=\"gameRow\"><span>#"+p.id+" · "+(p.semTempo?"parte/tempo desconhecidos":p.parte+".ª parte · "+fmtTime(p.inicio)+"–"+fmtTime(p.fim))+
       " · <b>"+escHtml(p.equipaNome)+"</b> · "+escHtml(p.desfecho)+"</span><span>"+p.remates+" rem. · "+p.perdas+
-      " perd. · xG total "+f2(p.xg)+" (n="+p.remates+") · janela "+(p.janelaEstimada==null?"desconhecida":Math.round(p.janelaEstimada)+"s")+" · confiança "+p.confianca+
+      " perd. · xG total "+f2(p.xg)+" (n="+p.rematesComXg+" com xG) · janela "+(p.janelaEstimada==null?"desconhecida":Math.round(p.janelaEstimada)+"s")+" · confiança "+p.confianca+
       (p.adminEvents?" · "+p.adminEvents+" administrativo(s) na sequência":"")+
       (p.ressaltoDesconhecido?" · ressalto desconhecido":"")+"</span></div>";}).join("");
     return "<section class=\"possSection\" aria-label=\"Posses, PACE simples e PACE completo\">"+

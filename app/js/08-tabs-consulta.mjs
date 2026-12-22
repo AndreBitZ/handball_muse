@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.72.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.72.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.72.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.72.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.72.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.73.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.73.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.73.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.73.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.73.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -197,16 +197,23 @@ async function garantirFapCompleto(){
 // Fase 4: agregados em cache derivada local (hash dos eventos invalida).
 // A cache nunca entra no store nem sincroniza para a Drive.
 let aggCache=null;
-function aggregateEvents(games){
-  games=games.filter(g=>!g.teste);
+function aggregateEvents(games,options={}){
+  games=(games||[]).filter(Boolean);
   games.forEach(g=>classifyGame(g));
   if(!aggCache){ try{ aggCache=HandballFase4.createAggregateCache(window.localStorage); }
     catch(e){ aggCache=HandballFase4.createAggregateCache(null); } }
-  const {agg}=aggCache.get(games);
-  // Revive players.games como Set (forma que o resto da app espera),
-  // em copia para nao mutar a cache.
+  const {agg}=aggCache.get(games,options);
+  // Revive players.games como Set e aliases inequivocos perdidos no JSON
+  // da cache, em copia para nao mutar a cache.
   const players={}; Object.entries(agg.players).forEach(([k,p])=>players[k]={...p,games:new Set(p.games)});
-  return {teams:agg.teams,players,goalkeepers:agg.goalkeepers};
+  const teams={}; Object.entries(agg.teams).forEach(([k,t])=>teams[k]={...t});
+  const alias=(obj,key,value)=>{if(key&&!Object.prototype.hasOwnProperty.call(obj,key))
+    Object.defineProperty(obj,key,{value,enumerable:false,configurable:true});};
+  const teamNames={};Object.values(teams).forEach(t=>teamNames[t.name]=(teamNames[t.name]||0)+1);
+  Object.values(teams).forEach(t=>{if(teamNames[t.name]===1)alias(teams,t.name,t);});
+  const cipaCounts={};Object.values(players).forEach(p=>{if(p.cipa)cipaCounts[p.cipa]=(cipaCounts[p.cipa]||0)+1;});
+  Object.values(players).forEach(p=>{if(p.cipa&&cipaCounts[p.cipa]===1)alias(players,p.cipa,p);});
+  return {teams,players,goalkeepers:agg.goalkeepers,scope:agg.scope};
 }
 function filterValues(prefix){
   return {season:$(prefix+"Season").value,escalao:$(prefix+"Escalao").value,
@@ -239,8 +246,9 @@ function filterHtml(prefix,current){
   </div>`;
 }
 function scoreOf(g){
-  return [g.events.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo").length,
-          g.events.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length];
+  const evs=(g.events||[]).filter(e=>!isAnnulledEvent(e));
+  return [evs.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo").length,
+          evs.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length];
 }
 function renderSettingsTab(){
   const preserved=captureFormState($("panel-definicoes"));
@@ -383,7 +391,7 @@ function renderCreateTab(){
   const lastAgg=last?aggregateEvents([last]):null;
   const lastTeams=lastAgg?Object.values(lastAgg.teams):[];
   const formGames=last?finished.filter(g=>g.escalao===last.escalao&&g.teamName===last.teamName).slice(0,5):[];
-  const formDots=formGames.map(g=>{const s=scoreOf(g);const r=s[0]>s[1]?"V":s[0]<s[1]?"E":"D";
+  const formDots=formGames.map(g=>{const s=scoreOf(g);const r=s[0]>s[1]?"V":s[0]<s[1]?"D":"E";
     return `<span class="formPill form${r}" title="${escHtml(g.date)} ${escHtml(g.oppName)} ${s.join("–")}">${r}</span>`;}).join("");
   const weekendCandidates=[ctx.store.minhaEquipa,...finished.map(g=>g.teamName),...jogosReais.map(g=>g.teamName)].filter(Boolean);
   const fapTemCalendario=!!(ctx.store.fap&&ctx.store.fap.escaloes&&
@@ -420,7 +428,7 @@ function renderCreateTab(){
       <div class="coachTeam">${crest(last.teamName,last.escalao)}<b>${escHtml(last.teamName)}</b></div>
       <div class="coachScore"><b>${scoreOf(last)[0]}–${scoreOf(last)[1]}</b>
         <span>${escHtml(last.date)}${last.jornada?" · "+escHtml(last.jornada):""} · ${escHtml(last.escalao)}</span>
-        ${lastTeams.length===2?`<span>xG ${lastTeams[0].xg.toFixed(2).replace(".",",")} (n=${lastTeams[0].shots}) · ${lastTeams[1].xg.toFixed(2).replace(".",",")} (n=${lastTeams[1].shots})</span>`:""}
+        ${lastTeams.length===2?`<span>xG ${lastTeams[0].xg.toFixed(2).replace(".",",")} (n=${lastTeams[0].xgShots} com xG) · ${lastTeams[1].xg.toFixed(2).replace(".",",")} (n=${lastTeams[1].xgShots} com xG)</span>`:""}
       </div>
       <div class="coachTeam">${crest(last.oppName,last.escalao)}<b>${escHtml(last.oppName)}</b></div>
     </div>
@@ -553,7 +561,7 @@ function renderCreateTab(){
       const g=created.game;
       const prior=ctx.store.games.filter(x=>x.id!==g.id&&x.season===season&&normalizeEscalao(x.escalao)===esc&&x.finished&&!x.teste);
       const agg=Object.values(aggregateEvents(prior).teams).find(t=>HandballIdentity.sameTeamIdentity(t.name,away));
-      g.preGameSnapshot=agg?`Resumo ${away} antes do jogo: ${agg.games} jogo(s), ${agg.goals} golos marcados, ${agg.conceded} sofridos, xG ${agg.xg.toFixed(2).replace(".",",")}, ${agg.perdas+agg.roubos} perdas/roubos sofridos.`:
+      g.preGameSnapshot=agg?`Resumo ${away} antes do jogo: ${agg.games} jogo(s), ${agg.goals} golos marcados, ${agg.conceded} sofridos, xG ${agg.xg.toFixed(2).replace(".",",")}, ${agg.perdas+agg.roubos} perdas sem remate.`:
         `Sem jogos terminados de ${away} nesta época/escalão na base.`;
       save();render();
     }

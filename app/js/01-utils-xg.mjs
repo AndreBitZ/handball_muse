@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.72.0";
+export const APP_VERSION="v8.73.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 // Bloco/Roubo sao eventos a pares num so registo: a jogadora principal
@@ -68,22 +68,23 @@ export const ratingOfPoints = pts => Math.max(4,Math.min(10,6.5+((pts??100)-100)
 // contribuicao/60 mede ritmo; rating ajustado encolhe esse ritmo para
 // 6,5 com um prior de 30 minutos equivalentes. Assim jogar muito nao
 // inflaciona por si so, poucos minutos nao criam um 10 nem um 4 por
-// ruido, e a confianca cresce com a exposicao real. Sem minutos
-// registados usa-se exposicao estimada por eventos/enfrentados, sempre
-// assinalada como estimada e com confianca menor.
+// ruido, e a confianca cresce com a exposicao real. Prioridade 2 da
+// auditoria (22 Dec 2026): sem minutos registados nao se inventa
+// exposicao a partir de eventos/enfrentados. Ficam os pontos absolutos;
+// rating fica neutro 6,5, confianca 0 e ratingKnown=false.
 export const RATING_MODEL = Object.freeze({ base:6.5, pointsPerRating:18,
   priorMinutes:30, min:4, max:10 });
 export function ratingBreakdown({delta=0,minutes=0,events=0,games=0,faced=0,priorMinutes=RATING_MODEL.priorMinutes}={}){
   const d=Number(delta)||0, m=Math.max(0,Number(minutes)||0);
   const ev=Math.max(0,Number(events)||0), fc=Math.max(0,Number(faced)||0);
   const minutesKnown=m>0;
-  const exposure=minutesKnown?m:Math.min(60,Math.max(ev*3,fc*2));
+  const exposure=minutesKnown?m:0;
   const confidence=exposure/(exposure+priorMinutes);
   const deltaPer60=minutesKnown?d*60/m:null;
   const adjustedDelta60=exposure?d*60/(exposure+priorMinutes):0;
   return {
     delta:d, minutes:m, minutesKnown, exposureMinutes:exposure,
-    exposureEstimated:!minutesKnown&&exposure>0,
+    exposureEstimated:false, ratingKnown:minutesKnown,
     confidence, confidencePct:Math.round(100*confidence),
     confidenceLabel:!exposure?"sem amostra":confidence>=0.75?"alta":confidence>=0.5?"média":"baixa",
     absolutePoints:100+d,
@@ -95,13 +96,21 @@ export function ratingBreakdown({delta=0,minutes=0,events=0,games=0,faced=0,prio
     rawRatingPer60:deltaPer60==null?null:ratingOfPoints(100+deltaPer60)
   };
 }
-export const goalkeeperRatingBreakdown = ({xgFaced=0,conceded=0,faced=0,minutes=0,games=0}={}) => {
-  const delta=10*((Number(xgFaced)||0)-(Number(conceded)||0));
+export const goalkeeperRatingBreakdown = ({xgFaced=0,conceded=0,concededKnownXg=null,
+  faced=0,xgShots=null,minutes=0,games=0}={}) => {
+  // Delta GR so compara xG conhecido com golos sofridos nesses mesmos
+  // remates. Um golo sem tipo/xG conta na eficacia (faced), mas nao pode
+  // valer -10 pontos como se o xG fosse zero.
+  const knownShots=xgShots==null?Number(faced)||0:Math.max(0,Number(xgShots)||0);
+  const knownConceded=concededKnownXg==null?Number(conceded)||0:
+    Math.max(0,Number(concededKnownXg)||0);
+  const delta=10*((Number(xgFaced)||0)-knownConceded);
   return {...ratingBreakdown({delta,minutes,faced,games,priorMinutes:60}),
-    pontosGR:faced?100+delta:null, deltaGR:delta};
+    pontosGR:knownShots?100+delta:null, deltaGR:delta,
+    xgShots:knownShots, concededKnownXg:knownConceded};
 };
 export const RATING_FORMULA_PT =
-  "Pontos absolutos = 100 + soma dos pontos dos eventos. Contribuição/60 = pontos dos eventos × 60 / minutos em campo. Rating ajustado = 6,5 + [pontos dos eventos × 60 / (minutos + 30)] / 18, limitado a 4–10. Os 30 minutos são um prior: com poucos minutos o rating fica perto de 6,5 e a confiança é baixa; com mais tempo, aproxima-se do ritmo real/60. Sem minutos registados, a exposição é estimada pelos eventos e assinalada. GR: delta = 10 × (xG enfrentado − golos sofridos) e prior de 60 minutos, porque poucos remates enquadrados são mais voláteis; Pontos GR = 100 + delta.";
+  "Pontos absolutos = 100 + soma dos pontos dos eventos. Contribuição/60 = pontos dos eventos × 60 / minutos em campo. Rating ajustado = 6,5 + [pontos dos eventos × 60 / (minutos + 30)] / 18, limitado a 4–10. Os 30 minutos são um prior: com poucos minutos o rating fica perto de 6,5 e a confiança é baixa; com mais tempo, aproxima-se do ritmo real/60. Sem minutos registados não há rating nem confiança inventados: ficam os pontos absolutos, rating neutro 6,5 e confiança 0%. GR: delta = 10 × (xG enfrentado conhecido − golos sofridos nesses remates com xG) e prior de 60 minutos, porque poucos remates enquadrados são mais voláteis; Pontos GR = 100 + delta. Eficácia GR usa todos os Golo/Defesa enfrentados.";
 export const ZONES = [
   ["Ponta Esq","Ponta","Esq",10,10,100,80],["Penetração Esq","Penetração","Esq",120,10,115,80],
   ["Penetração Centro","Penetração","Centro",245,10,110,80],["Penetração Dir","Penetração","Dir",365,10,115,80],
@@ -263,6 +272,46 @@ export function xgOf(ev){
   if(ev.tipo && ev.tipo.startsWith("CA")) return XG["CA"];
   return XG[ev.tipo+" "+ev.zona] ?? XG[ev.tipo] ?? null;
 }
+
+// Nucleo estatistico unico (prioridade 2, 22 Dec 2026). Todas as vistas
+// usam estes predicados: anulado tem duas representacoes historicas e
+// nenhuma entra em marcador, xG, perdas, GR, posses, PACE ou rating.
+export const isAnnulledEvent = ev => !!ev &&
+  (ev.anulado===true || String(ev.resultado||"").toLowerCase().includes("anulado"));
+export const isStatisticalEvent = ev => !!ev && !isAnnulledEvent(ev);
+export const isShotEvent = ev => isStatisticalEvent(ev) &&
+  SHOT_RESULTS.includes(ev.resultado);
+export const knownXgOf = ev => isShotEvent(ev) ? xgOf(ev) : null;
+export const hasKnownXg = ev => knownXgOf(ev)!=null;
+export const LOSS_RESULTS = Object.freeze(["Perda Bola","Falha Técnica","Roubo Sofrido"]);
+export const isLossEventForTeam = (ev,team) => {
+  if(!isStatisticalEvent(ev))return false;
+  const pair=pairInfo(ev);
+  if(pair)return pair.kind==="roubo" && pair.victimTeam===team;
+  return ev.equipa===team && ["Perda Bola","Falha Técnica"].includes(ev.resultado);
+};
+export const isBlockedShotForTeam = (ev,team) => {
+  if(!isStatisticalEvent(ev))return false;
+  const pair=pairInfo(ev);
+  return !!pair && pair.kind==="bloco" && pair.victimTeam===team;
+};
+// PACE simples = remates + perdas sem remate + blocos sofridos (tentativa
+// bloqueada). O par conta uma vez, na equipa que sofreu, registe quem
+// registar. PACE completo = todos os registos estatisticos excepto
+// Time-out/exclusao/desqualificacao, com o mesmo dono do par: a equipa
+// que sofreu. Assim completo >= simples e Ao vivo/terminado/posses batem.
+export const paceTeamOfEvent = ev => {
+  if(!isStatisticalEvent(ev))return null;
+  const pair=pairInfo(ev);
+  return pair ? pair.victimTeam : ev.equipa;
+};
+export const isPaceSimpleEvent = ev => isStatisticalEvent(ev) &&
+  (SHOT_RESULTS.includes(ev.resultado) ||
+   ["Perda Bola","Falha Técnica"].includes(ev.resultado) || !!pairInfo(ev));
+export const isPaceCompleteEvent = ev => isStatisticalEvent(ev) &&
+  !["Time-out","Exclusão 2'","Desqualificação"].includes(ev.resultado);
+export const STATISTICAL_CONVENTIONS_PT =
+  "Anulados fora de todas as leituras estatísticas. xG total soma só remates com xG conhecido e o n é esse número; xG/remate divide por remates com xG. Perdas sem remate = Perda Bola + Falha Técnica + Roubo Sofrido canónico. PACE simples = remates + perdas sem remate + blocos sofridos. PACE completo = todos os registos excepto Time-out, exclusão e desqualificação. Bloco/Roubo contam uma vez na equipa que sofreu nos dois PACE.";
 
 // Feedback nao bloqueante: mensagens e confirmacoes dentro da app, texto
 // sempre via textContent (sem innerHTML de dados importados). Confirmacoes

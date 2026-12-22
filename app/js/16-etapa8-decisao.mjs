@@ -1,42 +1,45 @@
 // Etapa 8: leitura de decisao. Modulo puro: alertas simetricos, alvos
 // pre-jogo e relatorio texto completo. Sem dados embebidos; nomes vem do jogo.
-import { SHOT_RESULTS, SITUACOES, escHtml, pairInfo, xgOf } from "./01-utils-xg.mjs?v=v8.72.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.72.0";
+import { SHOT_RESULTS, SITUACOES, escHtml, pairInfo, xgOf, isAnnulledEvent, isLossEventForTeam } from "./01-utils-xg.mjs?v=v8.73.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.73.0";
 const TEAMS=["MinhaEquipa","Adversário"], LOSSES=["Perda Bola","Falha Técnica","Roubo Sofrido"];
 const nameOf=(g,k)=>k==="MinhaEquipa"?(g.teamName||"A minha equipa"):(g.oppName||"Adversário");
 const other=k=>k==="MinhaEquipa"?"Adversário":"MinhaEquipa";
 const pct=(a,b)=>b?Math.round(100*a/b):0, f2=x=>Number(x||0).toFixed(2).replace(".",",");
 function stats(g,k){
- const ev=(g.events||[]).filter(e=>e.equipa===k), shots=ev.filter(e=>SHOT_RESULTS.includes(e.resultado));
- const pairLoss=e=>{const pair=pairInfo(e);return pair&&pair.kind==="roubo"&&pair.victim.equipa===k;};
- const lossesList=(g.events||[]).filter(e=>(e.equipa===k&&["Perda Bola","Falha Técnica"].includes(e.resultado))||pairLoss(e));
+ const all=(g.events||[]).filter(e=>!isAnnulledEvent(e));
+ const ev=all.filter(e=>e.equipa===k), shots=ev.filter(e=>SHOT_RESULTS.includes(e.resultado));
+ const lossesList=all.filter(e=>isLossEventForTeam(e,k));
  const goals=shots.filter(e=>e.resultado==="Golo").length;
  const scorers={}; ev.filter(e=>e.resultado==="Golo"&&e.jogadora).forEach(e=>{const key=(e.numero??"")+" "+e.jogadora;scorers[key]=(scorers[key]||0)+1;});
  const ranked=Object.entries(scorers).sort((a,b)=>b[1]-a[1]);
- const faced=(g.events||[]).filter(e=>e.equipa!==k&&["Golo","Defesa"].includes(e.resultado));
+ const faced=all.filter(e=>e.equipa!==k&&["Golo","Defesa"].includes(e.resultado));
  const saves=faced.filter(e=>e.resultado==="Defesa").length, conceded=faced.filter(e=>e.resultado==="Golo").length;
  const xgFaced=faced.reduce((a,e)=>a+(xgOf(e)||0),0);
+ const xgShots=shots.filter(e=>xgOf(e)!=null).length;
+ const grXgShots=faced.filter(e=>xgOf(e)!=null).length;
+ const concededKnownXg=faced.filter(e=>e.resultado==="Golo"&&xgOf(e)!=null).length;
  const part=g.part||1;
- return {goals,shots:shots.length,eff:shots.length?goals/shots.length:0,xg:shots.reduce((a,e)=>a+(xgOf(e)||0),0),
+ return {goals,shots:shots.length,xgShots,xgUnknown:shots.length-xgShots,eff:shots.length?goals/shots.length:0,xg:shots.reduce((a,e)=>a+(xgOf(e)||0),0),
   losses:lossesList.length,
   lossesPart:lossesList.filter(e=>(e.parte||1)===part).length,
   excl:ev.filter(e=>["Exclusão 2'","Desqualificação"].includes(e.resultado)).length,
   seteWon:ev.filter(e=>e.resultado==="7m").length,
-  seteConc:(g.events||[]).filter(e=>e.equipa!==k&&e.resultado==="7m").length,
+  seteConc:all.filter(e=>e.equipa!==k&&e.resultado==="7m").length,
   timeouts:ev.filter(e=>e.resultado==="Time-out").length,
   timeoutsPart:ev.filter(e=>e.resultado==="Time-out"&&(e.parte||1)===part).length,
   top1:ranked[0]||null,top2:ranked.slice(0,2).reduce((a,x)=>a+x[1],0),
   trio:ranked.slice(0,3).reduce((a,x)=>a+x[1],0),ranked,
-  blocosFeitos:(g.events||[]).filter(e=>pairInfo(e)?.kind==="bloco"&&pairInfo(e).maker.equipa===k).length,
-  blocosSofridos:(g.events||[]).filter(e=>pairInfo(e)?.kind==="bloco"&&pairInfo(e).victim.equipa===k).length,
-  roubosFeitos:(g.events||[]).filter(e=>pairInfo(e)?.kind==="roubo"&&pairInfo(e).maker.equipa===k).length,
-  roubosSofridos:(g.events||[]).filter(e=>pairInfo(e)?.kind==="roubo"&&pairInfo(e).victim.equipa===k).length,
+  blocosFeitos:all.filter(e=>pairInfo(e)?.kind==="bloco"&&pairInfo(e).maker.equipa===k).length,
+  blocosSofridos:all.filter(e=>pairInfo(e)?.kind==="bloco"&&pairInfo(e).victim.equipa===k).length,
+  roubosFeitos:all.filter(e=>pairInfo(e)?.kind==="roubo"&&pairInfo(e).maker.equipa===k).length,
+  roubosSofridos:all.filter(e=>pairInfo(e)?.kind==="roubo"&&pairInfo(e).victim.equipa===k).length,
   gr:{faced:faced.length,saves,conceded,eff:faced.length?saves/faced.length:0,
-      pontos:faced.length?100+10*(xgFaced-conceded):null,xgFaced}};
+      pontos:grXgShots?100+10*(xgFaced-concededKnownXg):null,xgFaced,xgShots:grXgShots,concededKnownXg}};
 }
 function activeExclusions(g){
  const now=Math.max(0,...(g.events||[]).map(e=>e.t||0));
- return Object.fromEntries(TEAMS.map(k=>[k,(g.events||[]).filter(e=>e.equipa===k&&e.resultado==="Exclusão 2'"&&(e.parte||1)===(g.part||1)&&now-(e.t||0)<120).length]));
+ return Object.fromEntries(TEAMS.map(k=>[k,(g.events||[]).filter(e=>!isAnnulledEvent(e)&&e.equipa===k&&e.resultado==="Exclusão 2'"&&(e.parte||1)===(g.part||1)&&now-(e.t||0)<120).length]));
 }
 export function decisionAlerts(g){
  g=g||{}; const S=Object.fromEntries(TEAMS.map(k=>[k,stats(g,k)]));
@@ -55,7 +58,7 @@ export function decisionAlerts(g){
   if(s.gr.faced>=10&&s.gr.pontos>=108)add(mine?1:3,mine?"forca":"ameaca",`GR ${n} forte: Pontos GR ${f2(s.gr.pontos)}, ${s.gr.saves}/${s.gr.faced} defesas (n=${s.gr.faced}). ${mine?"Manter desenho defensivo.":"Mudar zona/ritmo do remate, evitar repetição."}`);
   const used=s.timeouts,left=Math.max(0,3-used);
   if(used>=2)add(left===0?3:2,"timeout",`Time-outs ${n}: ${used} usados, ${left} restantes no total registado${s.timeoutsPart>=2?" e 2 nesta parte":""}. Confirmar com mesa se algum não foi registado.`);
-  const byPlayer={};(g.events||[]).filter(e=>e.equipa===k&&e.resultado==="Exclusão 2'"&&e.jogadora)
+  const byPlayer={};(g.events||[]).filter(e=>!isAnnulledEvent(e)&&e.equipa===k&&e.resultado==="Exclusão 2'"&&e.jogadora)
    .forEach(e=>{const key=(e.numero??"")+" "+e.jogadora;byPlayer[key]=(byPlayer[key]||0)+1;});
   Object.entries(byPlayer).filter(([,v])=>v>=2).forEach(([player,v])=>add(mine?3:2,mine?"ameaca":"oportunidade",
    `${player} (${n}) com ${v} exclusões: próxima pode desqualificar. ${mine?"Proteger/trocar na defesa.":"Atacar o seu lado com critério."}`));
@@ -66,8 +69,8 @@ export function decisionAlerts(g){
  if(L.shots+A.shots>=20&&Math.abs(L.xg-A.xg)>=1.5){
   const mineAhead=L.xg>A.xg;
   add(2,mineAhead?"oportunidade":"ameaca",mineAhead?
-   `Estrutura a favor: xG total ${f2(L.xg)} (n=${L.shots}) contra ${f2(A.xg)} (n=${A.shots}). Não desmontar o plano por finalização.`
-   :`Estrutura contra: xG total ${f2(L.xg)} (n=${L.shots}) contra ${f2(A.xg)} (n=${A.shots}). Mudar sistema/criação, não só finalização.`);
+   `Estrutura a favor: xG total ${f2(L.xg)} (n=${L.xgShots} com xG) contra ${f2(A.xg)} (n=${A.xgShots} com xG). Não desmontar o plano por finalização.`
+   :`Estrutura contra: xG total ${f2(L.xg)} (n=${L.xgShots} com xG) contra ${f2(A.xg)} (n=${A.xgShots} com xG). Mudar sistema/criação, não só finalização.`);
  }
  const pL=poss.MinhaEquipa,pA=poss["Adversário"];
  if(pL.posses>=10&&pA.posses>=10&&Math.abs(pL.golosPorPosse-pA.golosPorPosse)>=0.18){
@@ -76,7 +79,7 @@ export function decisionAlerts(g){
  }
  const elapsed=Math.max(0,...(g.events||[]).map(e=>e.t||0));
  if(elapsed>=600){
-  const pace=(pL.paceSimples+pA.paceSimples)/(elapsed/600),recent=(g.events||[]).filter(e=>(e.t||0)>=elapsed-600&&
+  const pace=(pL.paceSimples+pA.paceSimples)/(elapsed/600),recent=(g.events||[]).filter(e=>!isAnnulledEvent(e)&&(e.t||0)>=elapsed-600&&
    (SHOT_RESULTS.includes(e.resultado)||["Perda Bola","Falha Técnica"].includes(e.resultado)||pairInfo(e))).length;
   if(recent>=pace*1.35&&recent>=18)add(1,"ritmo",`Ritmo a subir: ${recent} acções PACE simples nos últimos 10 min contra média de ${f2(pace)}/10 min. Decidir se interessa acelerar ou travar.`);
   if(recent<=pace*0.65&&pace>=12)add(1,"ritmo",`Ritmo a cair: ${recent} acções PACE simples nos últimos 10 min contra média de ${f2(pace)}/10 min.`);
@@ -106,16 +109,18 @@ export function targetProgress(g){
 function grIndividualText(g){
  const rows=[];
  TEAMS.forEach(k=>{const field=k==="MinhaEquipa"?"gr":"grAdv";
-  [...new Set((g.events||[]).map(e=>e[field]).filter(Boolean))].forEach(gr=>{
-   const faced=g.events.filter(e=>e.equipa!==k&&e[field]===gr&&["Golo","Defesa"].includes(e.resultado));
+  [...new Set((g.events||[]).filter(e=>!isAnnulledEvent(e)).map(e=>e[field]).filter(Boolean))].forEach(gr=>{
+   const faced=g.events.filter(e=>!isAnnulledEvent(e)&&e.equipa!==k&&e[field]===gr&&["Golo","Defesa"].includes(e.resultado));
    if(!faced.length)return;const saves=faced.filter(e=>e.resultado==="Defesa").length;
    const conceded=faced.filter(e=>e.resultado==="Golo").length;
    const xg=faced.reduce((a,e)=>a+(xgOf(e)||0),0);
-   rows.push(`- ${nameOf(g,k)} · ${gr}: ${saves}/${faced.length} defesas (${pct(saves,faced.length)}%), Pontos GR ${f2(100+10*(xg-conceded))}, xG sofrido total ${f2(xg)} (n=${faced.length}).`);});});
+   const xgShots=faced.filter(e=>xgOf(e)!=null).length;
+   const concededKnown=faced.filter(e=>e.resultado==="Golo"&&xgOf(e)!=null).length;
+   rows.push(`- ${nameOf(g,k)} · ${gr}: ${saves}/${faced.length} defesas (${pct(saves,faced.length)}%), Pontos GR ${xgShots?f2(100+10*(xg-concededKnown)):"— sem xG"}, xG sofrido total ${f2(xg)} (n=${xgShots} com xG; ${conceded} sofridos em ${faced.length} enfrentados).`);});});
  return rows.length?rows:["- Sem GR individual identificada nos eventos; não inventado."];
 }
 function criticalMoments(g){
- const ev=[...(g.events||[])].sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t);
+ const ev=[...(g.events||[])].filter(e=>!isAnnulledEvent(e)).sort((a,b)=>(a.parte||1)-(b.parte||1)||a.t-b.t);
  let gl=0,ga=0,leadChanges=0,lastLeader=0,best={team:null,n:0},runTeam=null,run=0;
  ev.filter(e=>e.resultado==="Golo").forEach(e=>{if(e.equipa==="MinhaEquipa")gl++;else ga++;
   const leader=Math.sign(gl-ga);if(leader&&lastLeader&&leader!==lastLeader)leadChanges++;if(leader)lastLeader=leader;
@@ -145,10 +150,10 @@ export function gameReportText(g,agg,fapLines=[]){
   `Melhor bloco: ${m.bestBlock.i*5}-${m.bestBlock.i*5+5} (${m.bestBlock.b[0]}-${m.bestBlock.b[1]}). Pior bloco: ${m.worst.i*5}-${m.worst.i*5+5} (${m.worst.b[0]}-${m.worst.b[1]}).`,"",
   "DADOS OBTIDOS (APP) — CONFRONTO"];
  TEAMS.forEach(k=>{const s=k==="MinhaEquipa"?L:A,o=p[k];
-  lines.push(`${nameOf(g,k)}: ${s.goals} golos, ${s.shots} remates (${pct(s.goals,s.shots)}%), xG total ${f2(s.xg)} (n=${s.shots}), ${s.losses} perdas sem remate, trio ${s.trio}/${s.goals} golos, ${s.excl} exclusões/desqualificações, 7m ganhos ${s.seteWon}, 7m concedidos ${s.seteConc}, time-outs registados ${s.timeouts}.`);
+  lines.push(`${nameOf(g,k)}: ${s.goals} golos, ${s.shots} remates (${pct(s.goals,s.shots)}%), xG total ${f2(s.xg)} (n=${s.xgShots} com xG), ${s.losses} perdas sem remate, trio ${s.trio}/${s.goals} golos, ${s.excl} exclusões/desqualificações, 7m ganhos ${s.seteWon}, 7m concedidos ${s.seteConc}, time-outs registados ${s.timeouts}.`);
   lines.push(`  Posses: ${o.posses}, ${f2(o.golosPorPosse)} golos/posse, xG/posse ${f2(o.xgPorPosse)} (n=${o.rematesComXg}), ${f2(o.rematesPorPosse)} remates/posse, ${f2(o.perdasPorPosse)} perdas/posse, PACE simples ${o.paceSimples}, PACE completo ${o.paceCompleto}.`);});
  lines.push(HandballPossessions.coverageText(p.coverage),p.reconciliacao,"","SITUAÇÃO NUMÉRICA (golos/remates)");
- SITUACOES.forEach(sit=>{const cell=k=>{const sh=g.events.filter(e=>e.equipa===k&&e.situacao===sit&&SHOT_RESULTS.includes(e.resultado));
+ SITUACOES.forEach(sit=>{const cell=k=>{const sh=g.events.filter(e=>!isAnnulledEvent(e)&&e.equipa===k&&e.situacao===sit&&SHOT_RESULTS.includes(e.resultado));
    return `${sh.filter(e=>e.resultado==="Golo").length}/${sh.length}`;};
   lines.push(`- ${sit}: ${nameOf(g,"MinhaEquipa")} ${cell("MinhaEquipa")} · ${nameOf(g,"Adversário")} ${cell("Adversário")}`);});
  lines.push("","BLOCOS DE 5 MINUTOS (golos)");
@@ -160,10 +165,10 @@ export function gameReportText(g,agg,fapLines=[]){
   ["- Sem alvos definidos para este jogo."]));
  if(agg&&agg.players){lines.push("","JOGADORAS (dados obtidos)");
   Object.values(agg.players).sort((a,b)=>b.rating-a.rating||b.confidence-a.confidence).forEach(pl=>lines.push(
-   `- ${pl.team} ${pl.numero} ${pl.name}: ${pl.goals}G/${pl.shots} rem., xG total ${f2(pl.xg)} (n=${pl.shots}), ${pl.perdas} perdas, ${f2(pl.pts)} pts/jogo, rating ${f2(pl.rating)}`));}
+   `- ${pl.team} ${pl.numero} ${pl.name}: ${pl.goals}G/${pl.shots} rem., xG total ${f2(pl.xg)} (n=${pl.xgShots} com xG), ${pl.perdas} perdas sem remate, ${f2(pl.ptsAbsolute)} pontos absolutos, rating ${pl.ratingKnown?f2(pl.rating):"6,50 neutro sem minutos"}`));}
  const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
  lines.push("","ZONAS DE REMATE (golos/remates)");
- TEAMS.forEach(k=>lines.push(`${nameOf(g,k)}: `+zones.map(z=>{const match=e=>e.equipa===k&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")));
+ TEAMS.forEach(k=>lines.push(`${nameOf(g,k)}: `+zones.map(z=>{const match=e=>!isAnnulledEvent(e)&&e.equipa===k&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")));
   return `${z} ${g.events.filter(e=>match(e)&&e.resultado==="Golo").length}/${g.events.filter(e=>match(e)&&SHOT_RESULTS.includes(e.resultado)).length}`;}).join(" · ")));
  lines.push("","DADOS FAP (OFICIAL) — SEPARADOS",
   ...(fapLines.length?fapLines:["Sem dados FAP carregados para este jogo/escalão na base. Não misturar com dados obtidos."]));

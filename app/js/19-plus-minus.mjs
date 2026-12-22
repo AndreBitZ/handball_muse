@@ -2,18 +2,19 @@
 // Plus/Minus colectivo (sete exacto) e individual. O historico de sete
 // em campo nasce em lineupStints; jogos antigos sem esse historico ficam
 // assinalados como sem cobertura, nunca reconstruidos por adivinhacao.
-import { semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.72.0";
+import { semAcentos, xgOf, isAnnulledEvent } from "./01-utils-xg.mjs?v=v8.73.0";
 
 const TEAMS=["MinhaEquipa","Adversário"];
 const SHOTS=["Golo","Defesa","Fora / Poste"];
-const MIN_RANK_SEC=180;
+const MIN_RANK_SEC=300;
+const MIN_RANK_POSSESSIONS=10;
 const clampSec=v=>Math.max(0,Math.min(3600,Math.round(Number(v)||0)));
 const courtKey=pl=>String(pl&&pl[2]||pl&&pl[1]||"");
 const shortName=n=>{const w=semAcentos(String(n||"")).split(/\s+/).filter(Boolean);
   return w.length>1?w[0]+" "+w[w.length-1]:(w[0]||"");};
 const sameSet=(a,b)=>a.length===b.length&&a.every((x,i)=>x===b[i]);
 const sortedKeys=a=>[...new Set((Array.isArray(a)?a:[]).map(String).filter(Boolean))].sort();
-const isAnnulled=e=>!!e&&(e.anulado||String(e.resultado||"").includes("anulado"));
+const isAnnulled=isAnnulledEvent;
 const hasTime=e=>e&&e.t!=null&&isFinite(Number(e.t));
 
 function rosterIndex(game){
@@ -97,6 +98,7 @@ function stintAt(stints,team,t){
 function emptyLine(){
   return {seconds:0,minutes:0,goalsFor:0,goalsAgainst:0,plusMinus:0,
     xgFor:0,xgAgainst:0,xgPlusMinus:0,shotsFor:0,shotsAgainst:0,
+    xgShotsFor:0,xgShotsAgainst:0,xgUnknownFor:0,xgUnknownAgainst:0,xgCoverage:null,
     possessionsFor:0,possessionsAgainst:0,possessionDiff:0,situations:{},
     goalsForPer60:null,goalsAgainstPer60:null,plusMinusPer60:null,
     xgForPer60:null,xgAgainstPer60:null,xgPlusMinusPer60:null,
@@ -108,12 +110,13 @@ function emptyLine(){
     decisionReason:"Sem minutos de sete registados.",decisionTone:"neutral",
     contextWarning:""};
 }
-function addSituation(row,e,own,xg){
+function addSituation(row,e,own,xg,knownXg=true){
   const sit=e.situacao||"Situação desconhecida";
   const sr=row.situations[sit]=row.situations[sit]||{situacao:sit,goalsFor:0,goalsAgainst:0,
-    plusMinus:0,xgFor:0,xgAgainst:0,xgPlusMinus:0,shotsFor:0,shotsAgainst:0};
-  if(own){sr.shotsFor++;sr.xgFor+=xg;if(e.resultado==="Golo")sr.goalsFor++;}
-  else{sr.shotsAgainst++;sr.xgAgainst+=xg;if(e.resultado==="Golo")sr.goalsAgainst++;}
+    plusMinus:0,xgFor:0,xgAgainst:0,xgPlusMinus:0,shotsFor:0,shotsAgainst:0,
+    xgShotsFor:0,xgShotsAgainst:0};
+  if(own){sr.shotsFor++;if(knownXg){sr.xgFor+=xg;sr.xgShotsFor++;}if(e.resultado==="Golo")sr.goalsFor++;}
+  else{sr.shotsAgainst++;if(knownXg){sr.xgAgainst+=xg;sr.xgShotsAgainst++;}if(e.resultado==="Golo")sr.goalsAgainst++;}
   sr.plusMinus=sr.goalsFor-sr.goalsAgainst;
   sr.xgPlusMinus=sr.xgFor-sr.xgAgainst;
   return sr;
@@ -131,6 +134,9 @@ function finishLine(o){
   o.possessionsAgainstPer60=rate(o.possessionsAgainst);
   o.xgForPerPossession=o.possessionsFor>0?o.xgFor/o.possessionsFor:null;
   o.xgAgainstPerPossession=o.possessionsAgainst>0?o.xgAgainst/o.possessionsAgainst:null;
+  const xgShots=(o.xgShotsFor||0)+(o.xgShotsAgainst||0);
+  const allShots=(o.shotsFor||0)+(o.shotsAgainst||0);
+  o.xgCoverage=allShots?xgShots/allShots:null;
   o.finishingFor=o.goalsFor-o.xgFor;
   o.finishingAgainst=o.goalsAgainst-o.xgAgainst;
   const poss=o.possessionsFor+o.possessionsAgainst;
@@ -158,9 +164,9 @@ function classifyCombo(c){
   const poss=c.possessionsFor+c.possessionsAgainst;
   const set=(code,label,reason,tone)=>{c.decisionCode=code;c.decisionLabel=label;
     c.decisionReason=reason;c.decisionTone=tone;return c;};
-  if(c.seconds<MIN_RANK_SEC||poss<6)
+  if(c.seconds<MIN_RANK_SEC||poss<MIN_RANK_POSSESSIONS)
     return set("amostra-curta","Amostra curta — não decidir",
-      "Menos de 3 minutos ou de 6 posses: a taxa pode ser ruído.","warn");
+      "Menos de 5 minutos ou de 10 posses: a taxa pode ser ruído.","warn");
   const repeated=c.stints>=2&&c.seconds>=300;
   if(repeated&&c.plusMinus>0&&c.xgPlusMinus>0.25&&c.plusMinusPer60>0&&c.xgPlusMinusPer60>0)
     return set("vantagem-repetida","Vantagem repetida",
@@ -188,7 +194,7 @@ function classifyIndividual(r){
   const poss=r.possessionsFor+r.possessionsAgainst;
   const set=(code,label,reason,tone)=>{r.decisionCode=code;r.decisionLabel=label;
     r.decisionReason=reason;r.decisionTone=tone;return r;};
-  if(r.seconds<MIN_RANK_SEC||poss<6||r.pmConfidencePct<25)
+  if(r.seconds<MIN_RANK_SEC||poss<MIN_RANK_POSSESSIONS||r.pmConfidencePct<25)
     return set("amostra-curta","Amostra curta — não decidir",
       "Poucos minutos/posses: Plus/Minus ainda é ruído.","warn");
   const collectiveGood=r.plusMinusPer60>0&&r.xgPlusMinusPer60>0;
@@ -237,7 +243,7 @@ function plusMinusStats(game,options){
   const partial=coverageStart!=null&&coverageStart>0;
   const coverage={available:stints.length>0,partial,startSec:coverageStart,
     stints:stints.length,exactSevenStints:stints.filter(s=>s.jogadoras.length===7).length,
-    minRankMinutes:MIN_RANK_SEC/60,
+    minRankMinutes:MIN_RANK_SEC/60,minRankPossessions:MIN_RANK_POSSESSIONS,
     note:!stints.length?"Sem histórico de sete em campo neste jogo: Plus/Minus não é inventado a partir do plantel actual."
       :partial?"Cobertura parcial: o histórico de sete em campo começa aos "+Math.floor(coverageStart/60)+"'"+String(coverageStart%60).padStart(2,"0")+". O período anterior não entra."
       :"Histórico de sete em campo desde o início do registo."};
@@ -284,21 +290,21 @@ function plusMinusStats(game,options){
   };
 
   events.filter(e=>SHOTS.includes(e.resultado)).forEach(e=>{
-    const xg=xgOf(e)||0;
+    const rawXg=xgOf(e), knownXg=rawXg!=null, xg=rawXg||0;
     TEAMS.forEach(team=>{
       const players=playersForEvent(team,e);
       const own=e.equipa===team;
       const combo=comboFor(team,players);
       if(combo){
-        if(own){combo.shotsFor++;combo.xgFor+=xg;if(e.resultado==="Golo")combo.goalsFor++;}
-        else{combo.shotsAgainst++;combo.xgAgainst+=xg;if(e.resultado==="Golo")combo.goalsAgainst++;}
-        addSituation(combo,e,own,xg);
+        if(own){combo.shotsFor++;if(knownXg){combo.xgFor+=xg;combo.xgShotsFor++;}else combo.xgUnknownFor++;if(e.resultado==="Golo")combo.goalsFor++;}
+        else{combo.shotsAgainst++;if(knownXg){combo.xgAgainst+=xg;combo.xgShotsAgainst++;}else combo.xgUnknownAgainst++;if(e.resultado==="Golo")combo.goalsAgainst++;}
+        addSituation(combo,e,own,xg,knownXg);
       }
       players.forEach(k=>{
         const row=indByKey[team+"|"+k];if(!row)return;
-        if(own){row.shotsFor++;row.xgFor+=xg;if(e.resultado==="Golo")row.goalsFor++;}
-        else{row.shotsAgainst++;row.xgAgainst+=xg;if(e.resultado==="Golo")row.goalsAgainst++;}
-        addSituation(row,e,own,xg);
+        if(own){row.shotsFor++;if(knownXg){row.xgFor+=xg;row.xgShotsFor++;}else row.xgUnknownFor++;if(e.resultado==="Golo")row.goalsFor++;}
+        else{row.shotsAgainst++;if(knownXg){row.xgAgainst+=xg;row.xgShotsAgainst++;}else row.xgUnknownAgainst++;if(e.resultado==="Golo")row.goalsAgainst++;}
+        addSituation(row,e,own,xg,knownXg);
       });
     });
   });
@@ -318,8 +324,8 @@ function plusMinusStats(game,options){
   TEAMS.forEach(team=>{
     collective[team].combos.forEach(row=>{
       finishLine(row);
-      row.sampleOk=row.seconds>=MIN_RANK_SEC;
-      row.sampleLabel=row.sampleOk?"amostra mínima":"amostra pequena — ruído";
+      row.sampleOk=row.seconds>=MIN_RANK_SEC&&(row.possessionsFor+row.possessionsAgainst)>=MIN_RANK_POSSESSIONS;
+      row.sampleLabel=row.sampleOk?"amostra mínima (5 min + 10 posses)":"amostra pequena — ruído";
     });
     collective[team].combos.sort((a,b)=>
       (b.plusMinusPer60??-999)-(a.plusMinusPer60??-999)||b.seconds-a.seconds);
@@ -378,7 +384,7 @@ function plusMinusStats(game,options){
     };
   });
 
-  return {coverage,collective,individual,decision,nowSec:now,minRankSec:MIN_RANK_SEC};
+  return {coverage,collective,individual,decision,nowSec:now,minRankSec:MIN_RANK_SEC,minRankPossessions:MIN_RANK_POSSESSIONS};
 }
 function signed(v,digits){
   if(v==null||!isFinite(Number(v)))return "—";
@@ -391,7 +397,7 @@ function plusMinusText(game,options){
   const names={MinhaEquipa:(game&&game.teamName)||"A minha equipa",
     "Adversário":(game&&game.oppName)||"Adversário"};
   const lines=["Plus/Minus — "+st.coverage.note,
-    "Amostra mínima para destaques do sete: "+st.coverage.minRankMinutes+" minutos; abaixo disso é ruído. Plus/Minus não prova causalidade: depende de colegas, adversário, GR, minutos e situação numérica."];
+    "Amostra mínima para destaques do sete: "+st.coverage.minRankMinutes+" minutos e "+st.coverage.minRankPossessions+" posses; abaixo disso é ruído e qualquer destaque é provisório. xG Plus/Minus soma só remates com xG conhecido. Plus/Minus não prova causalidade: depende de colegas, adversário, GR, minutos e situação numérica."];
   TEAMS.forEach(team=>{
     const h=st.collective[team].highlights;
     const fmt=(label,c,metric)=>c?label+": "+c.players.map(p=>p.numero+" "+p.nome).join(", ")+
@@ -415,7 +421,7 @@ function plusMinusText(game,options){
   return lines.join("\n");
 }
 export const HandballPlusMinus=Object.freeze({
-  TEAMS:Object.freeze(TEAMS.slice()),MIN_RANK_SEC,courtKey,shortName,
+  TEAMS:Object.freeze(TEAMS.slice()),MIN_RANK_SEC,MIN_RANK_POSSESSIONS,courtKey,shortName,
   sanitizeStints,syncLineupStints,closeLineupStints,lineupSnapshot,
   plusMinusStats,plusMinusText,signed,classifyCombo,classifyIndividual
 });

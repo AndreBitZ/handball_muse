@@ -4,9 +4,9 @@
 // A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
 // nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
 // apenas metadados; o iPad consulta timestamps e estados.
-import { pairInfo, resultLabel, semAcentos, xgOf } from "./01-utils-xg.mjs?v=v8.72.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.72.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.72.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01-utils-xg.mjs?v=v8.73.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.73.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.73.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -15,7 +15,7 @@ const ADMIN = ["Time-out", "Exclusão 2'", "Desqualificação"];
 const TERMINAL = ["Golo", "Perda Bola", "Falha Técnica", "Roubo Sofrido", "Bloco Sofrido"];
 const otherTeam = team => team === "MinhaEquipa" ? "Adversário" : "MinhaEquipa";
 const hasTime = e => e && e.t != null && Number.isFinite(Number(e.t));
-const isAnnulled = e => !!e && (e.anulado || String(e.resultado || "").includes("anulado"));
+const isAnnulled = isAnnulledEvent;
 const isSheets = e => e && (e.fonte === "Sheets" || e.origem === "sheets");
 const partOf = e => Number(e && e.parte) === 2 || (!e?.parte && Number(e?.t) >= 1800) ? 2 : 1;
 const cleanName = v => semAcentos(String(v || ""));

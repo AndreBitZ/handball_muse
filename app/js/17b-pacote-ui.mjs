@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.72.0";
-import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.72.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.72.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.73.0";
+import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.73.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.73.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -144,7 +144,7 @@ function renderFocusPanel() {
       <option value="">Sem jogadora focada — registo normal das duas equipas</option>
       ${opts.map(o => `<option value="${escHtml(o.value)}" ${o.value === current ? "selected" : ""}>${escHtml(o.label)}</option>`).join("")}
     </select></div>
-    ${f && s ? `<p class="warn">Foco activo: ${escHtml(f.equipa === "MinhaEquipa" ? ctx.game.teamName : ctx.game.oppName)} nº${f.numero} ${escHtml(f.nome)} · ${s.goals} golos · ${s.shots} remates · xG total ${String(s.xg).replace(".", ",")} (n=${s.shots}) · ${s.losses} perdas · ${s.blocks} blocos · ${s.steals} roubos feitos · ${s.exclusions} exclusoes. Resultado + mapa continuam a gravar no jogo principal.</p>` : ""}`;
+    ${f && s ? `<p class="warn">Foco activo: ${escHtml(f.equipa === "MinhaEquipa" ? ctx.game.teamName : ctx.game.oppName)} nº${f.numero} ${escHtml(f.nome)} · ${s.goals} golos · ${s.shots} remates · xG total ${String(s.xg).replace(".", ",")} (n=${s.xgShots}) · ${s.losses} perdas · ${s.blocks} blocos · ${s.steals} roubos feitos · ${s.exclusions} exclusoes. Resultado + mapa continuam a gravar no jogo principal.</p>` : ""}`;
   const sel = $("focusPlayerSel");
   if (sel) sel.onchange = () => {
     const found = opts.find(o => o.value === sel.value);

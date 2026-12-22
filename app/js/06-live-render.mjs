@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.72.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.72.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.72.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.72.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.73.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.73.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.73.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.73.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -499,32 +499,30 @@ function renderCourt(){
     finishShot(b.dataset.tipo, null); });
 }
 function teamStats(team){
-  const evs = ctx.game.events.filter(e => e.equipa===team);
-  const pairs = ctx.game.events.map(pairInfo).filter(Boolean);
-  const shots = evs.filter(e => SHOT_RESULTS.includes(e.resultado));
-  const goals = evs.filter(e => e.resultado==="Golo").length;
-  const xg = shots.reduce((a,e)=>a+(xgOf(e)||0),0);
-  const perdas = evs.filter(e => ["Perda Bola","Falha Técnica"].includes(e.resultado)).length;
-  const roubos = pairs.filter(p=>p.kind==="roubo"&&p.victimTeam===team).length;
-  const blocosFeitos = pairs.filter(p=>p.kind==="bloco"&&p.makerTeam===team).length;
-  const blocosSofridos = pairs.filter(p=>p.kind==="bloco"&&p.victimTeam===team).length;
-  const roubosFeitos = pairs.filter(p=>p.kind==="roubo"&&p.makerTeam===team).length;
-  const roubosSofridos = roubos;
-  const faltas = evs.filter(e => e.resultado==="Falta Sofrida").length;
-  const seteTent = shots.filter(e=>e.tipo==="7m").length;
-  const seteGolos = shots.filter(e=>e.tipo==="7m"&&e.resultado==="Golo").length;
-  const paceSimples = shots.length + evs.filter(e =>
-    ["Perda Bola","Falha Técnica"].includes(e.resultado)).length +
-    pairs.filter(p=>p.victimTeam===team).length;
-  // PACE completo: todos os registos validos excepto Time-out/exclusoes/
-  // desqualificacao. Evento anulado na reconciliacao nao conta em nenhum
-  // PACE; evento sem tempo conta no volume (tempo desconhecido, nao zero).
-  const paceCompleto = evs.filter(e =>
-    !["Time-out","Exclusão 2'","Desqualificação"].includes(e.resultado) &&
-    !String(e.resultado||"").includes("anulado")).length;
-  return {goals, shots:shots.length, efic:shots.length?Math.round(100*goals/shots.length)+"%":"—",
-          xg:+xg.toFixed(2), perdas, roubos, blocosFeitos, blocosSofridos, roubosFeitos, roubosSofridos, faltas, sete:seteTent+" / "+seteGolos,
-          paceSimples, paceCompleto, paragens:paceCompleto-paceSimples};
+  const all=(ctx.game.events||[]).filter(e=>!isAnnulledEvent(e));
+  const evs=all.filter(e=>e.equipa===team);
+  const pairs=all.map(pairInfo).filter(Boolean);
+  const shots=evs.filter(e=>SHOT_RESULTS.includes(e.resultado));
+  const goals=shots.filter(e=>e.resultado==="Golo").length;
+  const xgShots=shots.filter(e=>xgOf(e)!=null).length;
+  const xg=shots.reduce((a,e)=>a+(xgOf(e)||0),0);
+  const perdas=evs.filter(e=>["Perda Bola","Falha Técnica"].includes(e.resultado)).length;
+  const roubos=pairs.filter(p=>p.kind==="roubo"&&p.victimTeam===team).length;
+  const blocosFeitos=pairs.filter(p=>p.kind==="bloco"&&p.makerTeam===team).length;
+  const blocosSofridos=pairs.filter(p=>p.kind==="bloco"&&p.victimTeam===team).length;
+  const roubosFeitos=pairs.filter(p=>p.kind==="roubo"&&p.makerTeam===team).length;
+  const roubosSofridos=roubos;
+  const perdasSemRemate=all.filter(e=>isLossEventForTeam(e,team)).length;
+  const faltas=evs.filter(e=>e.resultado==="Falta Sofrida").length;
+  const seteTent=shots.filter(e=>e.tipo==="7m").length;
+  const seteGolos=shots.filter(e=>e.tipo==="7m"&&e.resultado==="Golo").length;
+  const paceSimples=all.filter(e=>isPaceSimpleEvent(e)&&paceTeamOfEvent(e)===team).length;
+  const paceCompleto=all.filter(e=>isPaceCompleteEvent(e)&&paceTeamOfEvent(e)===team).length;
+  return {goals,shots:shots.length,xgShots,xgUnknown:shots.length-xgShots,
+    efic:shots.length?Math.round(100*goals/shots.length)+"%":"—",
+    xg:+xg.toFixed(2),perdas,roubos,perdasSemRemate,blocosFeitos,blocosSofridos,
+    roubosFeitos,roubosSofridos,faltas,sete:seteTent+" / "+seteGolos,
+    paceSimples,paceCompleto,paragens:paceCompleto-paceSimples};
 }
 function confrontoTable(rows, L, A){
   return `<table><tr><th></th><th>${escHtml(homeLabel())}</th><th>${escHtml(oppLabel())}</th><th>Diferença</th></tr>` +
