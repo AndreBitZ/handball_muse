@@ -1,11 +1,11 @@
 // handball_muse modulo 04-jogos-equipas-perfis.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.76.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.76.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.76.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.76.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.76.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.76.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.77.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.77.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.77.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.77.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.77.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.77.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -158,7 +158,13 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
   let renderAthleteMaps=null;
   const sections=escSet.map(esc=>{
     const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===esc&&g.events.some(e=>e.cipa===cipa||e.contraparteCipa===cipa));
-    const agg=aggregateEvents(games); const p=agg.players[cipa];
+    const agg=aggregateEvents(games);
+    const pRows=Object.values(agg.players||{}).filter(row=>String(row.cipa||"")===String(cipa));
+    const p=pRows.length?pRows.reduce((acc,row)=>{
+      ["goals","shots","xg","xgShots","perdas","faltas","sete","excl","blocosFeitos","blocosSofridos","roubosFeitos","roubosSofridos","minutes","ptsDelta"].forEach(k=>acc[k]=(acc[k]||0)+(row[k]||0));
+      (row.games||[]).forEach(id=>acc.games.add(id));return acc;
+    },{games:new Set()}):null;
+    if(p){const rb=p.minutes?{rating:Math.max(4,Math.min(10,6.5+((p.ptsDelta*60/(p.minutes+30))/18)))}:{rating:null};p.rating=rb.rating;}
     const hist=games.sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(g=>{
       const ev=g.events.filter(e=>!isAnnulledEvent(e)&&e.cipa===cipa);
       const golos=ev.filter(e=>e.resultado==="Golo").length;
@@ -170,7 +176,7 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       `<h3>${escHtml(esc)} — acumulado (todas as épocas)</h3>`+(p?`<details class="detailBox"><summary>Tabela acumulada completa</summary><div class="tableWrap"><table>
       <tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG/rem.</th><th>Perdas</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th><th>Rating</th></tr>
       <tr><td>${p.games.size}</td><td>${p.goals}</td><td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
-      <td>${p.xgShots?(p.xg/p.xgShots).toFixed(3).replace(".",","):"—"}</td><td>${p.perdas}</td><td>${p.blocosFeitos||0}/${p.blocosSofridos||0}</td><td>${p.roubosFeitos||0}/${p.roubosSofridos||0}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.rating)}</td></tr></table></div></details>
+      <td>${p.xgShots?(p.xg/p.xgShots).toFixed(3).replace(".",","):"—"}</td><td>${p.perdas}</td><td>${p.blocosFeitos||0}/${p.blocosSofridos||0}</td><td>${p.roubosFeitos||0}/${p.roubosSofridos||0}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${p.rating==null?"— sem minutos":ratingHtml(p.rating)}</td></tr></table></div></details>
       <h3>Histórico de jogos</h3>${hist||'<p class="hint">Sem jogos registados.</p>'}`:'<p class="hint">Sem eventos registados neste escalão.</p>');
   }).join("");
   const equipasHist=[...new Map(insc.map(i=>[i.epoca+"|"+i.escalao+"|"+i.equipa,i])).values()]
@@ -216,11 +222,29 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         (["Golo","Defesa"].includes(e.resultado)&&(grNameEarly(e.gr)||grNameEarly(e.grAdv))))||
         minutosAtletaJogo(g,cipa,a.nomeCurto)>0)
         .sort((x,y)=>String(x.date).localeCompare(String(y.date)));
+      // Rankings/percentis: uma so competicao dentro de epoca+escalao.
+      // KPIs do perfil continuam epoca+escalao (todas as competicoes) e
+      // dizem-no; ranking nunca mistura liga/taca nem se apresenta como
+      // oficial da competicao, porque so ve atletas registadas na app.
+      const competitionKey=v=>semAcentos(String(v||"")).toLowerCase().trim();
+      const competitionScores=new Map();
+      games.forEach(g=>{const key=competitionKey(g.competition);
+        const o=competitionScores.get(key)||{key,label:g.competition||"Competição não registada",score:0,last:""};
+        o.score+=1+Math.min(2,minutosAtletaJogo(g,cipa,a.nomeCurto)/3600);
+        if(String(g.date||"")>o.last)o.last=String(g.date||"");competitionScores.set(key,o);});
+      const backCompetition=backTeam&&competitionScores.get(competitionKey(backTeam.competition));
+      const competitionSel=backCompetition||[...competitionScores.values()]
+        .sort((x,y)=>y.score-x.score||String(y.last).localeCompare(String(x.last)))[0]||
+        {key:"",label:"Competição não registada"};
+      const rankingGames=scopeGames.filter(g=>competitionKey(g.competition)===competitionSel.key);
+      const athleteRankingGames=games.filter(g=>competitionKey(g.competition)===competitionSel.key);
       const aggAll=aggregateEvents(scopeGames);
+      const aggRank=aggregateEvents(rankingGames);
       const blank={goals:0,shots:0,xg:0,xgShots:0,perdas:0,faltas:0,sete:0,seteShots:0,seteGoals:0,excl:0,
         blocosFeitos:0,blocosSofridos:0,roubosFeitos:0,roubosSofridos:0,minutes:0,gamesCount:games.length,
         rating:6.5,ptsAbsolute:100,deltaPer60:null,confidencePct:0,confidenceLabel:"sem amostra",exposureEstimated:false,ratingKnown:false};
       const pl=aggAll.players[cipa]||blank;
+      const plRank=aggRank.players[cipa]||{...blank,gamesCount:athleteRankingGames.length};
       const teamName=(inscSel&&inscSel.equipa)||pl.team||(backTeam&&backTeam.team)||"";
       const position=posEf.posicao||"";
       const positionOf=row=>{
@@ -230,76 +254,98 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         return ctx.HandballZerozero?ctx.HandballZerozero.effectivePosition(ath,ctx.store.posicoesZerozero,row.cipa,escSel,
           {nome:row.name,numero:row.numero,equipa:row.team||ins.equipa}).posicao:(ath.posicao||"");
       };
-      const allPlayers=Object.values(aggAll.players).filter(row=>row.cipa&&!(ctx.store.deletedAtletas||{})[row.cipa]);
+      const allPlayers=Object.values(aggRank.players).filter(row=>row.cipa&&!(ctx.store.deletedAtletas||{})[row.cipa]);
+      const positionKnown=allPlayers.filter(row=>positionOf(row)).length;
+      const positionCoverage=allPlayers.length?positionKnown/allPlayers.length:0;
       const teamPlayers=allPlayers.filter(row=>(row.teams&&row.teams.length?row.teams:[row.team]).some(t=>HandballIdentity.sameTeamIdentity(t,teamName)));
       const positionPlayers=position?allPlayers.filter(row=>positionOf(row)===position):[];
-      const rankOf=(rows,value,eligible,desc=true)=>{
+      const rankOf=(rows,value,eligible,desc=true,isCurrent=null)=>{
         const pool=rows.filter(eligible);
-        const current=pool.find(row=>String(row.cipa)===String(cipa));
-        if(!current)return {rank:null,total:pool.length};
-        const sorted=pool.slice().sort((x,y)=>(desc?value(y)-value(x):value(x)-value(y))||String(x.name).localeCompare(String(y.name),"pt"));
-        return {rank:sorted.findIndex(row=>String(row.cipa)===String(cipa))+1,total:pool.length};
+        const current=pool.find(isCurrent||(row=>String(row.cipa)===String(cipa)));
+        if(!current||pool.length<SAMPLE_RULES.rankingPoolMin)
+          return {rank:null,total:pool.length,poolTotal:rows.length,currentEligible:!!current};
+        const currentValue=value(current);
+        const rank=1+pool.filter(row=>desc?value(row)>currentValue:value(row)<currentValue).length;
+        return {rank,total:pool.length,poolTotal:rows.length,currentEligible:true,
+          tied:pool.filter(row=>value(row)===currentValue).length};
       };
-      const rankText=(r,need)=>r.rank?`${r.rank}.º de ${r.total} elegíveis com CIPA`:`sem ranking · ${need} · universo com CIPA`;
-      const ratingEligible=row=>row.minutes>=30;
+      const rankText=(r,need)=>!r?"sem ranking":r.reason?`sem ranking · ${r.reason}`:r.rank?`${r.rank}.º${r.tied>1?" (empatado)":""} de ${r.total} elegíveis registadas na app`:
+        r.total<SAMPLE_RULES.rankingPoolMin?`sem ranking · universo elegível ${r.total}/${SAMPLE_RULES.rankingPoolMin}`:
+        `sem ranking · ${need}`;
+      const ratingEligible=row=>row.ratingKnown!==false&&row.minutes>=SAMPLE_RULES.rankingMinutes;
       const teamRatingRank=rankOf(teamPlayers,row=>row.rating,ratingEligible);
-      const posRatingRank=rankOf(positionPlayers,row=>row.rating,ratingEligible);
+      let posRatingRank=rankOf(positionPlayers,row=>row.rating,ratingEligible);
       const teamGoalsRank=rankOf(teamPlayers,row=>row.goals,ratingEligible);
-      const posGoalsRank=rankOf(positionPlayers,row=>row.goals,ratingEligible);
+      let posGoalsRank=rankOf(positionPlayers,row=>row.goals,ratingEligible);
+      if(position&&positionCoverage<0.6){
+        const reason=`posição conhecida em ${positionKnown}/${allPlayers.length} registadas`;
+        posRatingRank={...posRatingRank,rank:null,reason};
+        posGoalsRank={...posGoalsRank,rank:null,reason};
+      }
       const eff=pl.shots?Math.round(100*pl.goals/pl.shots):null;
       // Plus/Minus de todas para percentil de impacto, so com sete real.
       const pmByCipa={};let pmCovered=0;
-      scopeGames.forEach(g=>{const pm=HandballPlusMinus.plusMinusStats(g,{nowSec:3600,possessions:HandballPossessions.stats(g).possessions});
+      rankingGames.forEach(g=>{const pm=HandballPlusMinus.plusMinusStats(g,{nowSec:3600,possessions:HandballPossessions.stats(g).possessions});
         if(!pm.coverage.available)return;pmCovered++;
         ["MinhaEquipa","Adversário"].forEach(team=>(pm.individual[team]||[]).forEach(row=>{
           if(!row.cipa)return;const o=pmByCipa[row.cipa]=pmByCipa[row.cipa]||{sec:0,gf:0,ga:0,xgf:0,xga:0};
           o.sec+=row.seconds;o.gf+=row.goalsFor;o.ga+=row.goalsAgainst;o.xgf+=row.xgFor;o.xga+=row.xgAgainst;}));});
       const pm=pmByCipa[cipa]||null;
       const pmPer60=pm&&pm.sec?(pm.gf-pm.ga)*3600/pm.sec:null;
-      const barPool=positionPlayers.length>=3?positionPlayers:teamPlayers;
-      const barUniverse=positionPlayers.length>=3?`posição ${position}`:"equipa";
-      const percentile=(rows,value,eligible,desc=true)=>{
-        const pool=rows.filter(row=>eligible(row)&&Number.isFinite(value(row)));
-        const current=pool.find(row=>String(row.cipa)===String(cipa));
-        if(!current||pool.length<2)return null;
-        const v=value(current);
-        const below=pool.filter(row=>desc?value(row)<v:value(row)>v).length;
-        const equal=pool.filter(row=>value(row)===v).length;
-        return Math.round(100*(below+(equal-1)/2)/Math.max(1,pool.length-1));
+      const percentile=(value,eligible,desc=true)=>{
+        const candidates=[
+          ...(position&&positionCoverage>=0.6?[{rows:positionPlayers,label:`posição registada ${position}`}]:[]),
+          {rows:teamPlayers,label:"equipa"}];
+        let best=null;
+        for(const cand of candidates){
+          const pool=cand.rows.filter(row=>eligible(row)&&Number.isFinite(value(row)));
+          const current=pool.find(row=>String(row.cipa)===String(cipa));
+          const info={score:null,total:pool.length,universe:cand.label,currentEligible:!!current};
+          if(!best||info.total>best.total)best=info;
+          if(!current||pool.length<SAMPLE_RULES.percentilePoolMin)continue;
+          const v=value(current);
+          const below=pool.filter(row=>desc?value(row)<v:value(row)>v).length;
+          const equal=pool.filter(row=>value(row)===v).length;
+          return {...info,score:Math.round(100*(below+(equal-1)/2)/Math.max(1,pool.length-1))};
+        }
+        return best||{score:null,total:0,universe:"equipa",currentEligible:false};
       };
       const per60=(row,n)=>row.minutes?n*60/row.minutes:null;
-      const gradeBar=(label,raw,score,detail)=>{
-        const pctScore=score==null?null:Math.max(0,Math.min(100,score));
+      const gradeBar=(label,raw,result,detail)=>{
+        const pctScore=result&&result.score!=null?Math.max(0,Math.min(100,result.score)):null;
+        const universe=result?result.universe:"equipa";
+        const total=result?result.total:0;
         return `<article class="athleteGrade"><div><span>${escHtml(label)}</span><b>${escHtml(raw)}</b></div>
           <div class="athleteGradeTrack" role="img" aria-label="${escHtml(label)} ${escHtml(raw)}${pctScore==null?", sem percentil":", percentil "+pctScore}">
           ${pctScore==null?"":`<i style="width:${pctScore}%"></i>`}</div>
-          <small>${pctScore==null?"sem percentil · amostra insuficiente":`percentil ${pctScore} · ${escHtml(barUniverse)}`} · ${escHtml(detail)}</small></article>`;
+          <small>${pctScore==null?`sem percentil · universo elegível ${total}/${SAMPLE_RULES.percentilePoolMin} (${escHtml(universe)})`:`percentil ${pctScore} · ${escHtml(universe)} · n=${total} elegíveis`} · ${escHtml(detail)}</small></article>`;
       };
+      const rankEff=plRank.shots?Math.round(100*plRank.goals/plRank.shots):null;
       const grades=[
-        gradeBar("Finalização",eff==null?"—":eff+"%",
-          percentile(barPool,row=>row.shots?row.goals/row.shots:null,row=>row.shots>=10),
-          `${pl.goals}/${pl.shots} remates · mínimo 10`),
-        gradeBar("Criação xG/60",pl.minutes?fmtPt(pl.xg*60/pl.minutes):"—",
-          percentile(barPool,row=>per60(row,row.xg),ratingEligible),
-          `xG total ${fmtPt(pl.xg)} (n=${pl.xgShots}) · ${Math.round(pl.minutes)} min`),
-        gradeBar("Segurança perdas/60",pl.minutes?fmtPt(pl.perdas*60/pl.minutes,1):"—",
-          percentile(barPool,row=>per60(row,row.perdas),ratingEligible,false),
-          `${pl.perdas} perdas · menos é melhor`),
-        gradeBar("Defesa roubos+blocos/60",pl.minutes?fmtPt(((pl.roubosFeitos||0)+(pl.blocosFeitos||0))*60/pl.minutes,1):"—",
-          percentile(barPool,row=>per60(row,(row.roubosFeitos||0)+(row.blocosFeitos||0)),ratingEligible),
-          `${pl.roubosFeitos||0} roubos feitos · ${pl.blocosFeitos||0} blocos feitos`),
-        gradeBar("Disciplina exclusões/60",pl.minutes?fmtPt(pl.excl*60/pl.minutes,1):"—",
-          percentile(barPool,row=>per60(row,row.excl),ratingEligible,false),
-          `${pl.excl} exclusões/desqualificações · menos é melhor`),
+        gradeBar("Finalização",rankEff==null?"—":rankEff+"%",
+          percentile(row=>row.shots?row.goals/row.shots:null,row=>row.shots>=SAMPLE_RULES.finishingShots),
+          `${plRank.goals}/${plRank.shots} remates na competição · mínimo ${SAMPLE_RULES.finishingShots}`),
+        gradeBar("Criação xG/60",plRank.minutes?fmtPt(plRank.xg*60/plRank.minutes):"—",
+          percentile(row=>per60(row,row.xg),ratingEligible),
+          `xG total ${fmtPt(plRank.xg)} (n=${plRank.xgShots}) · ${Math.round(plRank.minutes)} min na competição`),
+        gradeBar("Segurança perdas/60",plRank.minutes?fmtPt(plRank.perdas*60/plRank.minutes,1):"—",
+          percentile(row=>per60(row,row.perdas),ratingEligible,false),
+          `${plRank.perdas} perdas · mínimo ${SAMPLE_RULES.rankingMinutes} min · menos é melhor`),
+        gradeBar("Defesa roubos+blocos/60",plRank.minutes?fmtPt(((plRank.roubosFeitos||0)+(plRank.blocosFeitos||0))*60/plRank.minutes,1):"—",
+          percentile(row=>per60(row,(row.roubosFeitos||0)+(row.blocosFeitos||0)),ratingEligible),
+          `${plRank.roubosFeitos||0} roubos feitos · ${plRank.blocosFeitos||0} blocos feitos`),
+        gradeBar("Disciplina exclusões/60",plRank.minutes?fmtPt(plRank.excl*60/plRank.minutes,1):"—",
+          percentile(row=>per60(row,row.excl),ratingEligible,false),
+          `${plRank.excl} exclusões/desqualificações · menos é melhor`),
         gradeBar("Impacto Plus/Minus/60",pmPer60==null?"sem cobertura":HandballPlusMinus.signed(pmPer60,1),
-          percentile(barPool,row=>{const o=pmByCipa[row.cipa];return o&&o.sec>=1800?(o.gf-o.ga)*3600/o.sec:null;},
-            row=>{const o=pmByCipa[row.cipa];return !!(o&&o.sec>=1800);}),
-          pm?`${pm.gf}–${pm.ga} golos · ${Math.floor(pm.sec/60)} min com sete`:"sem histórico de sete")
+          percentile(row=>{const o=pmByCipa[row.cipa];return o&&o.sec>=SAMPLE_RULES.plusMinusSeconds?(o.gf-o.ga)*3600/o.sec:null;},
+            row=>{const o=pmByCipa[row.cipa];return !!(o&&o.sec>=SAMPLE_RULES.plusMinusSeconds);}),
+          pm?`${pm.gf}–${pm.ga} golos · ${Math.floor(pm.sec/60)} min com sete · cobertura ${pmCovered}/${rankingGames.length} jogos · mínimo ${SAMPLE_RULES.plusMinusSeconds/60} min`:"sem histórico de sete")
       ].join("");
       const gameRows=games.map(g=>{
         const gp=aggregateEvents([g]).players[cipa];
         const mins=minutosAtletaJogo(g,cipa,a.nomeCurto)/60;
-        return {g,rating:gp?gp.rating:6.5,minutes:mins,goals:gp?gp.goals:0,shots:gp?gp.shots:0};
+        return {g,rating:gp&&mins>0?gp.rating:null,minutes:mins,goals:gp?gp.goals:0,shots:gp?gp.shots:0};
       });
       const chart=(()=>{
         if(!gameRows.length)return '<p class="hint">Sem jogos registados para gráfico.</p>';
@@ -308,25 +354,36 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         const x=i=>gameRows.length===1?L+iw/2:L+iw*i/(gameRows.length-1);
         const yRating=v=>T+ih*(10-Math.max(4,Math.min(10,v)))/6;
         const bw=Math.max(10,Math.min(42,iw/Math.max(1,gameRows.length)*0.48));
-        const points=gameRows.map((r,i)=>`${x(i).toFixed(1)},${yRating(r.rating).toFixed(1)}`).join(" ");
+        const segments=[];let segment=[];
+        gameRows.forEach((r,i)=>{if(r.rating==null){if(segment.length>1)segments.push(segment);segment=[];}
+          else segment.push(`${x(i).toFixed(1)},${yRating(r.rating).toFixed(1)}`);});
+        if(segment.length>1)segments.push(segment);
         return `<div class="athleteChartWrap"><svg class="athleteChart" viewBox="0 0 ${W} ${H}" role="img"
           aria-label="Rating ajustado e minutos por jogo">
           ${[4,6,8,10].map(v=>`<line x1="${L}" x2="${W-R}" y1="${yRating(v)}" y2="${yRating(v)}" class="athleteChartGrid"/><text x="6" y="${yRating(v)+4}">${v}</text>`).join("")}
           ${gameRows.map((r,i)=>{const bh=ih*r.minutes/maxMin;return `<rect x="${(x(i)-bw/2).toFixed(1)}" y="${(T+ih-bh).toFixed(1)}" width="${bw}" height="${bh.toFixed(1)}" rx="5" class="athleteChartMinutes"><title>${escHtml(r.g.date)} · ${Math.round(r.minutes)} min</title></rect>`;}).join("")}
-          <polyline points="${points}" class="athleteChartLine"/>
-          ${gameRows.map((r,i)=>`<circle cx="${x(i)}" cy="${yRating(r.rating)}" r="6" class="athleteChartPoint"><title>${escHtml(r.g.date)} · rating ${fmtPt(r.rating,1)} · ${Math.round(r.minutes)} min · ${r.goals}/${r.shots}</title></circle>
-            <text x="${x(i)}" y="${Math.max(14,yRating(r.rating)-11)}" text-anchor="middle" class="athleteChartValue">${fmtPt(r.rating,1)}</text>
+          ${segments.map(points=>`<polyline points="${points.join(" ")}" class="athleteChartLine"/>`).join("")}
+          ${gameRows.map((r,i)=>r.rating==null?`<text x="${x(i)}" y="${T+14}" text-anchor="middle" class="athleteChartValue">sem min</text>`:`<circle cx="${x(i)}" cy="${yRating(r.rating)}" r="6" class="athleteChartPoint"><title>${escHtml(r.g.date)} · rating ${fmtPt(r.rating,1)} · ${Math.round(r.minutes)} min · ${r.goals}/${r.shots}</title></circle>
+            <text x="${x(i)}" y="${Math.max(14,yRating(r.rating)-11)}" text-anchor="middle" class="athleteChartValue">${fmtPt(r.rating,1)}</text>`).join("")}
+          ${gameRows.map((r,i)=>`
             <text x="${x(i)}" y="${H-18}" text-anchor="middle">${escHtml(String(r.g.date||"").slice(5))}</text>
             <text x="${x(i)}" y="${H-4}" text-anchor="middle" class="athleteChartMin">${Math.round(r.minutes)}'</text>`).join("")}
-        </svg><p class="hint">Linha: rating ajustado por jogo. Barras: minutos jogados. Sem minutos registados, rating fica neutro 6,5, confiança 0% e a barra fica a zero.</p></div>`;
+        </svg><p class="hint">Linha: rating ajustado por jogo. Barras: minutos jogados. Sem minutos registados não há ponto de rating nem linha a inventar leitura; barra fica a zero.</p></div>`;
       })();
       const grRows=Object.values(aggAll.goalkeepers||{}).filter(row=>!row.cipa||!(ctx.store.deletedAtletas||{})[row.cipa]);
       const gr=grRows.find(row=>String(row.cipa||"")===String(cipa)||
         (HandballIdentity.sameTeamIdentity(row.team,teamName)&&grNameEarly(row.name)))||null;
       const isGr=position==="GR"||!!gr;
-      const grTeamRank=gr?rankOf(grRows.filter(row=>HandballIdentity.sameTeamIdentity(row.team,teamName)),
-        row=>row.rating,row=>row.faced>=10):null;
-      const grPosRank=gr?rankOf(grRows,row=>row.rating,row=>row.faced>=10):null;
+      const grRankAll=Object.values(aggRank.goalkeepers||{}).filter(row=>!row.cipa||!(ctx.store.deletedAtletas||{})[row.cipa]);
+      const grUnidentified=grRankAll.filter(row=>row.identified===false||row.name==="GR não identificada").length;
+      const grRankRows=grRankAll.filter(row=>row.identified!==false&&row.name!=="GR não identificada");
+      const grCurrent=row=>String(row.cipa||"")===String(cipa)||
+        (HandballIdentity.sameTeamIdentity(row.team,teamName)&&grNameEarly(row.name));
+      const grRankCurrent=grRankRows.find(grCurrent)||null;
+      const grEligible=row=>row.ratingKnown!==false&&(row.minutes||0)>0&&row.faced>=SAMPLE_RULES.goalkeeperFaced;
+      const grTeamRank=gr?rankOf(grRankRows.filter(row=>HandballIdentity.sameTeamIdentity(row.team,teamName)),
+        row=>row.rating,grEligible,true,grCurrent):null;
+      const grPosRank=gr?rankOf(grRankRows,row=>row.rating,grEligible,true,grCurrent):null;
       const grHtml=isGr?`<section class="athleteSection athleteGrSection">
         <div class="athleteSectionHead"><div><span>Guarda-redes</span><h3>Leitura GR própria</h3></div>
         <strong>${gr&&gr.faced?Math.round(100*gr.saves/gr.faced)+"%":"—"}</strong></div>
@@ -337,8 +394,8 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
              ["Rating GR",fmtPt(gr.rating,1),`confiança ${gr.confidencePct}%`],
              ["Contribuição/60",gr.deltaPer60==null?"— sem minutos":fmtPt(gr.deltaPer60,1),`${Math.round(gr.minutes||0)} min`],
              ["Pontos GR",fmtPt(gr.ptsAbsolute??gr.absolutePoints,1),"100 + delta GR"],
-             ["Ranking GR equipa",rankText(grTeamRank,"mínimo 10 enfrentados"),`${gr.faced} enfrentados`],
-             ["Ranking GR posição",rankText(grPosRank,"mínimo 10 enfrentados"),"todas as GR do escalão/época"]]
+             ["Ranking GR equipa",rankText(grTeamRank,`mínimo ${SAMPLE_RULES.goalkeeperFaced} enfrentados e minutos`),`${grRankCurrent?grRankCurrent.faced:0} enfrentados na competição · mínimo ${SAMPLE_RULES.goalkeeperFaced} enfrentados e minutos · ${competitionSel.label}`],
+             ["Ranking GR posição",rankText(grPosRank,`mínimo ${SAMPLE_RULES.goalkeeperFaced} enfrentados e minutos`),`GR registadas na app nesta competição${grUnidentified?` · ${grUnidentified} linha(s) não identificada(s) fora do denominador`:""}`]]
              .map(([label,value,detail])=>`<article class="athleteKpi"><span>${escHtml(label)}</span><b>${escHtml(value)}</b><small>${escHtml(detail)}</small></article>`).join("")}
         </div>`:'<p class="hint">Posição GR sem remates enquadrados atribuídos nos dados obtidos; nada inventado.</p>'}
       </section>`:"";
@@ -397,10 +454,12 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       };
       const mapCourt=(side,grMode)=>HandballCourt.shotZoneMapSvg(Object.fromEntries(MAP_ZONES.map(z=>{
         const row=side.zones[z]||{shots:0,goals:0,saves:0,xg:0,xgShots:0};
-        const made=grMode?row.saves:row.goals,rate=row.shots?made/row.shots:0;
-        return [z,{value:made+"/"+row.shots,bg:row.shots?`hsl(${Math.round(rate*125)} 72% 72%)`:"var(--hm-surface-3)",
+        const made=grMode?row.saves:row.goals;
+        const style=zoneRateStyle(made,row.shots,{priorRate:grMode?0.35:0.5});
+        return [z,{value:made+"/"+row.shots,bg:style.bg,
           title:z+": "+made+(grMode?" defesas":" golos")+" em "+row.shots+" remates · "+
-            (row.shots?Math.round(100*made/row.shots)+"%":"—")+" · xG "+fmtPt(row.xg)+" (n="+row.xgShots+")"}];
+            (row.shots?Math.round(100*made/row.shots)+"%":"—")+" · "+style.sample+
+            " · cor encolhida pela amostra · xG "+fmtPt(row.xg)+" (n="+row.xgShots+")"}];
       })));
       renderAthleteMaps=()=>{
         const box=document.getElementById("athleteMapsBox");if(!box)return;
@@ -489,6 +548,13 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         }).join("")}</div>${clips.length>12?`<p class="hint">Mostrados 12 de ${clips.length} cortes; lista completa na aba Vídeo de cada jogo.</p>`:""}`
         :'<p class="hint">Sem cortes guardados desta atleta. Gerar/rever cortes no Mac, na aba Vídeo do jogo terminado.</p>'}
       </section>`;
+      const fapKey=fapEscalaoKey(escSel);
+      const fapEsc=fapKey&&fapData().escaloes?fapData().escaloes[fapKey]:null;
+      const fapSeason=fapEsc?fapCollectionSeason(fapData(),fapEsc):"";
+      const fapCoverage=fapEsc&&fapSeason===seasonSel?
+        `${(fapEsc.equipas||[]).length} equipas · ${(fapEsc.equipas||[]).reduce((n,t)=>n+(t.plantel||[]).length,0)} atletas em plantéis acumulados · ${(fapEsc.jogos||[]).length} jogos/boletins recolhidos`:
+        "sem colecção FAP desta época/escalão";
+      const coverageHtml=`<p class="hint"><b>Cobertura do ranking (Dados obtidos):</b> ${escHtml(competitionSel.label)} · ${escHtml(escSel)} · ${escHtml(seasonSel)} · ${rankingGames.length} jogo(s) registado(s) na competição de ${scopeGames.length} na época/escalão · atleta em ${athleteRankingGames.length} · ${allPlayers.length} atletas com CIPA registadas na app · posição conhecida em ${positionKnown}/${allPlayers.length}. <b>Dados FAP separados:</b> ${escHtml(fapCoverage)}; FAP não entra no ranking/percentil e posição FAP não existe na colecção.</p>`;
       return `<section class="athleteSection athleteOverview">
         <div class="athleteSectionHead"><div><span>Dados obtidos · app</span><h3>Resumo premium</h3></div>
         <strong>${fmtPt(pl.rating,1)}</strong></div>
@@ -512,12 +578,13 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
             .map(([label,value,detail])=>`<article class="athleteKpi"><span>${escHtml(label)}</span><b>${escHtml(value)}</b><small>${escHtml(detail)}</small></article>`).join("")}
         </div>
         <div class="athleteRankGrid">
-          <article><span>Ranking rating · equipa</span><b>${escHtml(rankText(teamRatingRank,"mínimo 30 min"))}</b><small>${Math.round(pl.minutes)} min · denominador ${teamRatingRank.total} elegíveis</small></article>
-          <article><span>Ranking rating · posição</span><b>${escHtml(position?rankText(posRatingRank,"mínimo 30 min"):"posição por definir")}</b><small>${escHtml(position||"sem posição")} · denominador ${posRatingRank.total} elegíveis</small></article>
-          <article><span>Ranking golos · equipa</span><b>${escHtml(rankText(teamGoalsRank,"mínimo 30 min"))}</b><small>${pl.goals} golos · denominador ${teamGoalsRank.total} elegíveis</small></article>
-          <article><span>Ranking golos · posição</span><b>${escHtml(position?rankText(posGoalsRank,"mínimo 30 min"):"posição por definir")}</b><small>${pl.goals} golos · denominador ${posGoalsRank.total} elegíveis</small></article>
+          <article><span>Ranking rating · equipa</span><b>${escHtml(rankText(teamRatingRank,`mínimo ${SAMPLE_RULES.rankingMinutes} min`))}</b><small>${Math.round(plRank.minutes)} min na competição · denominador ${teamRatingRank.total} elegíveis de ${teamRatingRank.poolTotal} registadas</small></article>
+          <article><span>Ranking rating · posição registada</span><b>${escHtml(position?rankText(posRatingRank,`mínimo ${SAMPLE_RULES.rankingMinutes} min`):"sem ranking · posição por definir")}</b><small>${escHtml(position||"sem posição")} · denominador ${posRatingRank.total} elegíveis de ${posRatingRank.poolTotal} registadas</small></article>
+          <article><span>Ranking golos · equipa</span><b>${escHtml(rankText(teamGoalsRank,`mínimo ${SAMPLE_RULES.rankingMinutes} min`))}</b><small>${plRank.goals} golos na competição · denominador ${teamGoalsRank.total} elegíveis de ${teamGoalsRank.poolTotal} registadas</small></article>
+          <article><span>Ranking golos · posição registada</span><b>${escHtml(position?rankText(posGoalsRank,`mínimo ${SAMPLE_RULES.rankingMinutes} min`):"sem ranking · posição por definir")}</b><small>${plRank.goals} golos na competição · denominador ${posGoalsRank.total} elegíveis de ${posGoalsRank.poolTotal} registadas</small></article>
         </div>
-        <p class="hint">Ranking só com amostra mínima e denominador visível. Percentis das barras usam ${escHtml(barUniverse)} quando há pelo menos 3 atletas; não são atributos físicos nem papel táctico inventado.</p>
+        ${coverageHtml}
+        <p class="hint">KPIs acima: época/escalão, todas as competições. Rankings e percentis: só ${escHtml(competitionSel.label)}, mínimo ${SAMPLE_RULES.rankingMinutes} min e ${SAMPLE_RULES.rankingPoolMin} elegíveis para ranking; percentil exige ${SAMPLE_RULES.percentilePoolMin} elegíveis. Posição é a registada na app (manual/zerozero), não ranking oficial da competição. Sem amostra séria, o valor bruto fica visível e o ranking/percentil não é inventado.</p>
         ${objectivo.golos?`<p class="hint">Objectivo golos ${escHtml(seasonSel)}: ${pl.goals}/${escHtml(objectivo.golos)}</p><div class="athleteObjective"><i style="width:${Math.min(100,Math.round(100*pl.goals/objectivo.golos))}%"></i></div>`:""}
         ${objectivo.rating?`<p class="hint">Objectivo rating ${escHtml(seasonSel)}: ${fmtPt(pl.rating,1)} / ${escHtml(String(objectivo.rating).replace(".",","))}</p><div class="athleteObjective rating"><i style="width:${Math.min(100,Math.round(100*pl.rating/objectivo.rating))}%"></i></div>`:""}
         <details class="detailBox"><summary>Como é calculado o rating</summary><p class="hint">${escHtml(RATING_FORMULA_PT)}</p></details>
@@ -528,7 +595,7 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       <section class="athleteSection"><div class="athleteSectionHead"><div><span>Forma</span><h3>Rating e minutos por jogo</h3></div></div>${chart}</section>
       <section class="athleteSection athleteMapsSection"><div class="athleteSectionHead"><div><span>Dados obtidos · filtros</span><h3>Mapas — acumuladas e por jogo</h3></div>
         <strong>${games.length}</strong></div>
-        <p class="hint">Ataque${isGr?" e GR":""} filtrados por bloco, parte, sistema, situação e tipo. Denominadores são remates da fatia.</p>
+        <p class="hint">Ataque${isGr?" e GR":""} filtrados por bloco, parte, sistema, situação e tipo. Denominadores são remates da fatia; cor encolhida pela amostra, 1/1 não parece 18/20.</p>
         <div id="athleteMapsBox" aria-live="polite"></div></section>
       ${clipsHtml}`;
     })()}
@@ -542,10 +609,28 @@ function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       const fapSeason=escF?fapCollectionSeason(fapData(),escF):"";
       if(!escF||fapSeason!==seasonSel)
         return "Sem dados FAP recolhidos para "+escHtml(seasonSel)+
-          (fapSeason?" (a coleccao FAP guardada e de "+escHtml(fapSeason)+", nao e apresentada como desta epoca). ":". ");
-      const pl=(escF.equipas||[]).flatMap(t=>(t.plantel||[]).map(x=>({...x,equipa:t.nome}))).find(x=>String(x.cipa)===String(cipa));
-      return pl?`Golos oficiais FAP em ${escHtml(seasonSel)}: <b>${escHtml(pl.golosFAP??0)}</b> (${escHtml(pl.equipa)} nº ${escHtml(pl.numero)}). `:
-        "Sem registo FAP desta atleta neste escalão/época. ";})()}Os números acima são dados obtidos na app, só de ${escHtml(escSel)} · ${escHtml(seasonSel)}.</p>
+          (fapSeason?" (a colecção FAP guardada é de "+escHtml(fapSeason)+", não é apresentada como desta época). ":". ");
+      const entries=(escF.equipas||[]).flatMap(t=>(t.plantel||[]).map(x=>({...x,equipa:t.nome})));
+      const mine=entries.filter(x=>String(x.cipa)===String(cipa));
+      const scope=[escF.competicao,escF.fase,escF.zona].filter(Boolean).join(" · ")||"prova recolhida";
+      const updated=fapData().actualizado||escF.actualizado||"data por registar";
+      const bulletins=(escF.jogos||[]).length;
+      if(!mine.length)return `Sem registo FAP desta atleta em ${escHtml(scope)} · actualizado ${escHtml(updated)} · ${bulletins} jogos/boletins recolhidos. `;
+      const known=mine.filter(x=>x.golosFAP!=null);
+      if(!known.length)return `Golos FAP por recolher (${mine.map(x=>escHtml(x.equipa)+" nº "+escHtml(x.numero)).join(" · ")}) · ${escHtml(scope)} · actualizado ${escHtml(updated)} · ${bulletins} jogos/boletins. `;
+      const goals=known.reduce((n,x)=>n+(Number(x.golosFAP)||0),0);
+      const gamesFap=mine.reduce((n,x)=>n+(Number(x.jogosFAP)||0),0);
+      const byCipa=new Map();
+      entries.filter(x=>x.golosFAP!=null).forEach(x=>{const o=byCipa.get(String(x.cipa))||{goals:0,teams:new Set()};
+        o.goals+=Number(x.golosFAP)||0;o.teams.add(x.equipa);byCipa.set(String(x.cipa),o);});
+      const zoneRank=1+[...byCipa.values()].filter(x=>x.goals>goals).length;
+      const teamPools=mine.map(m=>{
+        const pool=(escF.equipas.find(t=>t.nome===m.equipa)?.plantel||[]).filter(x=>x.golosFAP!=null);
+        const rank=1+pool.filter(x=>(Number(x.golosFAP)||0)>(Number(m.golosFAP)||0)).length;
+        return `${m.equipa}: ${rank}.º de ${pool.length}`;}).join(" · ");
+      return `Golos oficiais FAP: <b>${goals}</b> em ${gamesFap} presença(s) em boletim (${mine.map(x=>escHtml(x.equipa)+" nº "+escHtml(x.numero)).join(" · ")}). `+
+        `Ranking FAP golos · equipa ${escHtml(teamPools)} · zona recolhida ${zoneRank}.º de ${byCipa.size} atletas com golos conhecidos. `+
+        `${escHtml(scope)} · actualizado ${escHtml(updated)} · ${bulletins} jogos/boletins recolhidos; plantel acumulado de boletins, não plantel inscrito nem competição nacional completa. `;})()}Os números acima são dados obtidos na app, só de ${escHtml(escSel)} · ${escHtml(seasonSel)}; ranking obtido e ranking FAP nunca se misturam.</p>
     <div id="perfilHistEquipas" hidden><h3>Equipas onde jogou</h3>${equipasHist||'<p class="hint">Sem inscrições registadas.</p>'}</div>
   </div>`;
   const arb=$("athleteReportBtn"); if(arb)arb.onclick=()=>abrirRelatorios("",(inscSel&&inscSel.equipa)||(backTeam&&backTeam.team)||"",escSel,(inscSel&&inscSel.epoca)||seasonSel);
@@ -769,13 +854,12 @@ function abrirPerfilEquipa(teamName,season,escalao,competition){
     Object.fromEntries(TEAM_MAP_ZONES.map(z=>{
       const row=side.zones[z]||{shots:0,goals:0,saves:0,xg:0,xgShots:0};
       const made=grMode?(row.saves||0):row.goals;
-      const eff=row.shots?made/row.shots:0;
-      return [z,{value:made+"/"+row.shots,
-        bg:row.shots?`hsl(${Math.round(eff*125)} 72% 72%)`:"var(--hm-surface-3)",
+      const style=zoneRateStyle(made,row.shots,{priorRate:grMode?0.35:0.5});
+      return [z,{value:made+"/"+row.shots,bg:style.bg,
         title:grMode?z+": "+made+" defesas em "+row.shots+" remates enquadrados enfrentados · "+
-            pct(made,row.shots)+" · xG enfrentado "+fmtPt(row.xg)+" (n="+row.xgShots+")"
+            pct(made,row.shots)+" · "+style.sample+" · cor encolhida pela amostra · xG enfrentado "+fmtPt(row.xg)+" (n="+row.xgShots+")"
           :z+": "+row.goals+" golos em "+row.shots+" remates · "+
-            pct(row.goals,row.shots)+" · xG "+fmtPt(row.xg)+" (n="+row.xgShots+")"}];
+            pct(row.goals,row.shots)+" · "+style.sample+" · cor encolhida pela amostra · xG "+fmtPt(row.xg)+" (n="+row.xgShots+")"}];
     })));
   const teamMapRanking=(side,tone,grMode)=>{
     const rows=Object.entries(side.zones)
@@ -1150,9 +1234,7 @@ function finishedIndividualHtml(g,agg,pmByPlayer){
         exposureEstimated:false,ratingKnown:false,xgShots:0,goalsPer60:null,shotsPer60:null,xgPer60:null,perdasPer60:null});
     });
   });
-  const rows=[...rowsByKey.values()].sort((a,b)=>
-    (b.rating-a.rating)||((b.confidence||0)-(a.confidence||0))||
-    ((b.ptsAbsolute||100)-(a.ptsAbsolute||100))||((b.minutes||0)-(a.minutes||0)));
+  const rows=[...rowsByKey.values()].sort(compareRatingRows);
   const hasMinutesData=rows.some(pl=>(pl.minutes||0)>0)||
     ["MinhaEquipa","Adversário"].some(side=>
       Object.values((g.minutesByCourt||{})[side]||{}).some(v=>Number(v)>0))||
@@ -1177,7 +1259,7 @@ function finishedIndividualHtml(g,agg,pmByPlayer){
       <span><b>${rows.length}</b><small>atletas</small></span>
       <span><b>${hasMinutesData?Math.round(totalMinutes)+" min":"sem registo"}</b><small>minutos-jogadora somados</small></span>
       <span><b>${topMinutes&&hasMinutesData?escHtml(topMinutes.numero+" "+topMinutes.name):"—"}</b><small>mais minutos${topMinutes&&hasMinutesData?" · "+finishedMinutesLabel(topMinutes,true):""}</small></span>
-      <span><b>${topRating?fmtPt(topRating.rating||6.5,1):"—"}</b><small>melhor rating${topRating?" · "+escHtml(topRating.numero+" "+topRating.name):""}</small></span>
+      <span><b>${topRating&&topRating.ratingKnown!==false&&(topRating.minutes||0)>0?fmtPt(topRating.rating||6.5,1):"—"}</b><small>${topRating&&topRating.ratingKnown!==false&&(topRating.minutes||0)>0?"melhor rating com minutos · "+escHtml(topRating.numero+" "+topRating.name):"sem rating com minutos"}</small></span>
     </div></section>`;
   if(!rows.length)return {html:hero+'<div class="liveEmptyVisual"><b>Sem estatística individual</b><span>Sem plantel, minutos nem eventos de jogadora neste jogo.</span></div>',
     rows,hasMinutesData,pmOf};
@@ -1229,7 +1311,7 @@ function finishedIndividualHtml(g,agg,pmByPlayer){
     </article>`;
   }).join("");
   const goalkeepers=Object.values(agg.goalkeepers||{}).sort((a,b)=>
-    (b.rating-a.rating)||((b.minutes||0)-(a.minutes||0)));
+    compareGoalkeeperRows(a,b));
   const grHtml=goalkeepers.length?`<section class="finishedGrSection">
     <div class="tcSectionHead"><div><span class="tcEyebrow">Guarda-redes</span>
     <h3>GR — minutos, defesas e rating próprio</h3></div>
@@ -1308,8 +1390,8 @@ function abrirJogo(id,backCipa){
       const shotMapHtml=(teamKey,teamName)=>{
         const zc=z=>g.events.filter(e=>!isAnnulledEvent(e)&&e.equipa===teamKey&&SHOT_RESULTS.includes(e.resultado)&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")))).length;
         const zg=z=>g.events.filter(e=>!isAnnulledEvent(e)&&e.equipa===teamKey&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")))).length;
-        return `<div><h3>Mapa de remates ${escHtml(teamName)} (golos/remates)</h3>${HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=zc(z),gl=zg(z);const eff=n?gl/n:0;
-          return [z,{value:gl+"/"+n,bg:n?`hsl(${Math.round(eff*120)} 70% 72%)`:"var(--border)",title:z+": "+gl+" golos em "+n+" remates"}];})))}</div>`;};
+        return `<div><h3>Mapa de remates ${escHtml(teamName)} (golos/remates)</h3>${HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=zc(z),gl=zg(z);const style=zoneRateStyle(gl,n);
+          return [z,{value:gl+"/"+n,bg:style.bg,title:z+": "+gl+" golos em "+n+" remates · "+style.sample+" · cor encolhida pela amostra"}];})))}</div>`;};
       const goalHeatHtml=(teamKey,teamName)=>{
         const oppKey=teamKey==="MinhaEquipa"?"Adversário":"MinhaEquipa";
         const faced=g.events.filter(e=>!isAnnulledEvent(e)&&e.equipa===oppKey&&["Golo","Defesa"].includes(e.resultado));
@@ -1318,8 +1400,8 @@ function abrirJogo(id,backCipa){
         return `<div><h3>Baliza ${escHtml(teamName)} — golos sofridos / defesas por zona</h3>
           ${withZone.length?HandballCourt.goalSvg(Object.fromEntries(gz.map(z=>{const gl=withZone.filter(e=>e.zonaBaliza===z&&e.resultado==="Golo").length;
             const df=withZone.filter(e=>e.zonaBaliza===z&&e.resultado==="Defesa").length;
-            const bg=(gl+df)?`hsl(${Math.round((df/(gl+df))*120)} 70% 72%)`:"var(--border)";
-            return [z,{value:gl+"/"+df,bg,title:z+": "+gl+" golos sofridos / "+df+" defesas"}];})))
+            const style=zoneRateStyle(df,gl+df,{priorRate:0.35});
+            return [z,{value:gl+"/"+df,bg:style.bg,title:z+": "+gl+" golos sofridos / "+df+" defesas · "+style.sample+" · cor encolhida pela amostra"}];})))
           :'<p class="hint">Sem zona da baliza registada neste jogo.</p>'}
           <p class="hint">Zona da baliza em ${withZone.length} de ${faced.length} remates enquadrados sofridos${faced.length-withZone.length?" · "+(faced.length-withZone.length)+" sem zona registada (dados antigos ou saltado, não inventado)":""}.</p></div>`;};
       const playSummaryHtml=()=>{

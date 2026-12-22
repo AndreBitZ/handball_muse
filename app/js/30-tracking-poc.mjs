@@ -7,7 +7,7 @@
 // e as zonas do campo fora do enquadramento declarado ficam NAO OBSERVADAS.
 // Identidade so entra depois, manualmente, por assignManualIdentity.
 // Sem DOM, sem rede e sem upload: frames nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.76.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.77.0";
 
 export const TRACKING_POC_LIMITS = Object.freeze({
   maxDurationSeconds: 60,

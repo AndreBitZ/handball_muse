@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.76.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.76.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.76.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.76.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.76.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.76.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.76.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.77.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.77.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.77.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.77.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.77.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.77.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.77.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -423,7 +423,7 @@ function renderIndex(){
     Object.assign(v,ratingBreakdown({delta:v.pts-100,minutes:v.minutos,events:v.eventos,games:1}));
     v.ptsAbsolute=v.absolutePoints;
   });
-  const sorted = Object.entries(idx).sort((a,b)=>b[1].rating-a[1].rating||b[1].confidence-a[1].confidence||b[1].ptsAbsolute-a[1].ptsAbsolute).slice(0,5);
+  const sorted = Object.entries(idx).sort((a,b)=>compareRatingRows(a[1],b[1])).slice(0,5);
   if(!sorted.length){$("indexTable").innerHTML='<div class="liveEmptyVisual"><b>Sem índice ainda</b><span>Sem eventos de jogadora registados.</span></div>';return;}
   const maxDelta=Math.max(1,...sorted.map(([,v])=>Math.abs(v.pts-100)));
   const exact="<table><tr><th>Jogadora</th><th>Rating ajustado</th><th>Min.</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Confiança</th><th>Perdas</th></tr>" +
@@ -510,7 +510,7 @@ function bindIndividualTabs(){
 }
 function renderIndividual(){
   const m = playerStats();
-  const allRows = Object.entries(m).sort((a,b)=>b[1].rating-a[1].rating||b[1].confidence-a[1].confidence||b[1].ptsAbsolute-a[1].ptsAbsolute);
+  const allRows = Object.entries(m).sort((a,b)=>compareRatingRows(a[1],b[1]));
   if(!["geral","MinhaEquipa","Adversário"].includes(ctx.indTeamTab))ctx.indTeamTab="geral";
   const rows = ctx.indTeamTab==="geral" ? allRows : allRows.filter(([,v])=>v.equipa===ctx.indTeamTab);
   const indTabs=`<div class="liveIndividualTabs" role="tablist" aria-label="Estatística individual por equipa">`+
@@ -968,12 +968,12 @@ function liveMapCourt(side,grMode){
     const row=side.zones[z]||{shots:0,goals:0,saves:0,xg:0,xgShots:0};
     const made=grMode?(row.saves||0):row.goals;
     const eff=row.shots?made/row.shots:0;
-    return [z,{value:made+"/"+row.shots,
-      bg:row.shots?`hsl(${Math.round(eff*125)} 72% 72%)`:"var(--hm-surface-3)",
+    const style=zoneRateStyle(made,row.shots,{priorRate:grMode?0.35:0.5});
+    return [z,{value:made+"/"+row.shots,bg:style.bg,
       title:grMode?z+": "+made+" defesas em "+row.shots+" remates enquadrados enfrentados · "+
-          (row.shots?Math.round(100*eff)+"%":"—")+" · xG enfrentado "+fmt2(row.xg)+" (n="+row.xgShots+")"
+          (row.shots?Math.round(100*eff)+"%":"—")+" · "+style.sample+" · cor encolhida pela amostra · xG enfrentado "+fmt2(row.xg)+" (n="+row.xgShots+")"
         :z+": "+row.goals+" golos em "+row.shots+" remates · "+
-          (row.shots?Math.round(100*eff)+"%":"—")+" · xG "+fmt2(row.xg)+" (n="+row.xgShots+")"}];
+          (row.shots?Math.round(100*eff)+"%":"—")+" · "+style.sample+" · cor encolhida pela amostra · xG "+fmt2(row.xg)+" (n="+row.xgShots+")"}];
   })));
 }
 function liveMapRanking(side,tone){
@@ -1077,7 +1077,7 @@ function renderLiveMaps(){
         <span><b>${fmt2(side.xg)}</b><small>xG enfrentado (n=${side.xgShots})</small></span></div>
       <div class="liveMapCourt">${liveMapCourt(side,true)}</div>
       ${unknown?`<p class="hint">Tipo/zona não registado: <b>${unknown}</b> remate(s) enquadrado(s) fora do campo.</p>`:""}
-      <p class="hint">Células: defesas/enfrentados · cor = eficácia da GR. Golo do atacante é golo sofrido; remate defendido é defesa. Fora/poste não entra.</p>
+      <p class="hint">Células: defesas/enfrentados · cor = eficácia da GR encolhida pela amostra (1/1 não parece 18/20). Golo do atacante é golo sofrido; remate defendido é defesa. Fora/poste não entra.</p>
     </article>`;
   };
   grBox.innerHTML=`<p class="hint">Mesma fatia dos mapas acima: <b>${escHtml(selected.label)}</b>. Se a GR mudou, o mapa junta as GR usadas nessa fatia; a ficha individual separa cada GR.</p>

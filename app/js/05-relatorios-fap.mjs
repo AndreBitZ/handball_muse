@@ -1,12 +1,12 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.76.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.76.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.76.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.76.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.76.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.76.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.76.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.77.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.77.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.77.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.77.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.77.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.77.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.77.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function fapEscalaoData(escalao,season){
@@ -395,7 +395,7 @@ function treinoVisual(escalaoArg,seasonArg){
   if((A.xg||0)<(B.xg||0))focus.push(["Criação xG","xG total "+fmtXgRel(A.xg,A.xgShots)+" contra "+fmtXgRel(B.xg,B.xgShots)+". Treino: penetração, pivot, contra-ataque 1ª/2ª vaga."]);
   if((A.conceded||0)>25)focus.push(["Defesa","Sofreste "+A.conceded+". Treino: bloco central, ajuda ao pivot, transição defensiva."]);
   if(!focus.length)focus.push(["Manter nível","Último jogo controlado nos indicadores principais. Treino: ritmo, contra-ataque e finalização."]);
-  const players=Object.values(agg.players).sort((a,b)=>b.rating-a.rating||b.confidence-a.confidence||b.ptsAbsolute-a.ptsAbsolute).slice(0,8);
+  const players=Object.values(agg.players).sort(compareRatingRows).slice(0,8);
   $("perfilOverlay").innerHTML=`<div class="relVisual">
     ${reportHeaderHtml("Dados obtidos · app","Foco da semana de treino",
       g.date+" · "+g.escalao+" · último jogo registado",g.teamName,g.oppName,g.escalao,scoreOf(g).join(" – "))}
@@ -438,8 +438,8 @@ function scoutingVisual(){
         pl=>[[pl.goals,"golos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.xgShots),"xG total"],[fmtRel(pl.rating,1),"rating ajustado"],[fmtMinutesRel(pl),"minutos jogados"],[pl.deltaPer60==null?"—":fmtRel(pl.deltaPer60,1),"contribuição/60"],[pl.confidencePct+"%","confiança"],[pl.perdas,"perdas"],[(pl.roubosFeitos||0)+"/"+(pl.roubosSofridos||0),"roubos F/S"],[(pl.blocosFeitos||0)+"/"+(pl.blocosSofridos||0),"blocos F/S"],[pl.games.size,"jogos"]],true),
       t&&t.goals?"Top 5 = "+Math.round(100*totalGoals/t.goals)+"% dos golos registados da equipa.":"")}
     ${reportSectionHtml("Dados obtidos · app","De onde marca",
-      HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=oppGoalsByZone(z);return [z,{value:String(n),bg:n?"hsl("+Math.max(0,120-n*12)+" 70% 72%)":"var(--border)",title:z+": "+n+" golos"}];}))),
-      "Golos registados por zona; amostra pequena não é sentença.")}
+      HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=oppGoalsByZone(z);const style=zoneRateStyle(n,Math.max(n,10),{priorRate:0.5});return [z,{value:String(n),bg:n?style.bg:"var(--border)",title:z+": "+n+" golos registados · contagem, não eficácia; cor só intensidade encolhida, sem denominador de remates nesta leitura"}];}))),
+      "Golos registados por zona; contagem sem denominador de remates, amostra pequena não é sentença.")}
     ${reportSectionHtml("Dados FAP · oficial","Ameaças oficiais",
       reportPlayersHtml(fapThreats,()=>fapTeam?fapTeam.nome:team,esc,season,
         pl=>[[pl.golosFAP!=null?pl.golosFAP:"—","golos FAP"],[pl.jogosFAP!=null?pl.jogosFAP:"—","jogos FAP"]],true))}
@@ -507,7 +507,7 @@ function relatorioVisual(tipo){
       g.date+" · "+(g.jornada||"")+" · "+g.escalao+" · "+(g.competition||""),
       g.teamName,g.oppName,g.escalao,scoreOf(g).join(" – "));
     const byTeam=[g.teamName,g.oppName].map(team=>reportSectionHtml("Dados obtidos · app","Jogadoras · "+team,
-      reportPlayersHtml(Object.values(agg.players).filter(pl=>sameTeam(pl.team,team)).sort((a,b)=>b.rating-a.rating||b.confidence-a.confidence||b.ptsAbsolute-a.ptsAbsolute),
+      reportPlayersHtml(Object.values(agg.players).filter(pl=>sameTeam(pl.team,team)).sort(compareRatingRows),
         ()=>team,g.escalao,g.season,
         pl=>[[pl.goals,"golos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.xgShots),"xG total"],
               [pl.perdas,"perdas sem remate"],[(pl.blocosFeitos||0)+"/"+(pl.blocosSofridos||0),"blocos F/S"],[(pl.roubosFeitos||0)+"/"+(pl.roubosSofridos||0),"roubos F/S"],[fmtRel(pl.rating,1),"rating ajustado"],[fmtMinutesRel(pl),"minutos jogados"],[pl.deltaPer60==null?"—":fmtRel(pl.deltaPer60,1),"contribuição/60"],[pl.confidencePct+"%","confiança"]],true),

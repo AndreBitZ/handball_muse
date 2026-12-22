@@ -1,7 +1,7 @@
 // Etapa 8: leitura de decisao. Modulo puro: alertas simetricos, alvos
 // pre-jogo e relatorio texto completo. Sem dados embebidos; nomes vem do jogo.
-import { SHOT_RESULTS, SITUACOES, escHtml, pairInfo, xgOf, isAnnulledEvent, isLossEventForTeam } from "./01-utils-xg.mjs?v=v8.76.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.76.0";
+import { SHOT_RESULTS, SITUACOES, escHtml, pairInfo, xgOf, isAnnulledEvent, isLossEventForTeam, compareRatingRows } from "./01-utils-xg.mjs?v=v8.77.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.77.0";
 const TEAMS=["MinhaEquipa","Adversário"], LOSSES=["Perda Bola","Falha Técnica","Roubo Sofrido"];
 const nameOf=(g,k)=>k==="MinhaEquipa"?(g.teamName||"A minha equipa"):(g.oppName||"Adversário");
 const other=k=>k==="MinhaEquipa"?"Adversário":"MinhaEquipa";
@@ -164,7 +164,7 @@ export function gameReportText(g,agg,fapLines=[]){
   `- ${t.label} ${t.target}${t.unit}: ${t.value}${t.unit} — ${t.ok?"cumprido":"não cumprido"} (${t.status}).`):
   ["- Sem alvos definidos para este jogo."]));
  if(agg&&agg.players){lines.push("","JOGADORAS (dados obtidos)");
-  Object.values(agg.players).sort((a,b)=>b.rating-a.rating||b.confidence-a.confidence).forEach(pl=>lines.push(
+  Object.values(agg.players).sort(compareRatingRows).forEach(pl=>lines.push(
    `- ${pl.team} ${pl.numero} ${pl.name}: ${pl.goals}G/${pl.shots} rem., xG total ${f2(pl.xg)} (n=${pl.xgShots} com xG), ${pl.perdas} perdas sem remate, ${f2(pl.ptsAbsolute)} pontos absolutos, rating ${pl.ratingKnown?f2(pl.rating):"6,50 neutro sem minutos"}`));}
  const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
  lines.push("","ZONAS DE REMATE (golos/remates)");

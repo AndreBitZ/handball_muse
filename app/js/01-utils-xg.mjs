@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.76.0";
+export const APP_VERSION="v8.77.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 // Bloco/Roubo sao eventos a pares num so registo: a jogadora principal
@@ -111,6 +111,67 @@ export const goalkeeperRatingBreakdown = ({xgFaced=0,conceded=0,concededKnownXg=
 };
 export const RATING_FORMULA_PT =
   "Pontos absolutos = 100 + soma dos pontos dos eventos. Contribuição/60 = pontos dos eventos × 60 / minutos em campo. Rating ajustado = 6,5 + [pontos dos eventos × 60 / (minutos + 30)] / 18, limitado a 4–10. Os 30 minutos são um prior: com poucos minutos o rating fica perto de 6,5 e a confiança é baixa; com mais tempo, aproxima-se do ritmo real/60. Sem minutos registados não há rating nem confiança inventados: ficam os pontos absolutos, rating neutro 6,5 e confiança 0%. GR: delta = 10 × (xG enfrentado conhecido − golos sofridos nesses remates com xG) e prior de 60 minutos, porque poucos remates enquadrados são mais voláteis; Pontos GR = 100 + delta. Eficácia GR usa todos os Golo/Defesa enfrentados.";
+// Prioridade 5 da auditoria (22 Dec 2026): ranking/percentil nao ganha
+// autoridade com meia hora nem com duas atletas. Os limiares sao de
+// leitura, nao apagam dados: valores brutos continuam visiveis e o
+// cartao diz exactamente o que falta. Universo de ranking e sempre
+// epoca+escalao+competicao; posicao e a registada na app, nunca um
+// ranking oficial da competicao.
+export const SAMPLE_RULES = Object.freeze({
+  rankingMinutes:120, rankingPoolMin:5,
+  percentileMinutes:120, percentilePoolMin:10,
+  finishingShots:20, plusMinusSeconds:3600,
+  goalkeeperFaced:30, mapSmallSample:5, mapShortSample:10
+});
+export const sampleLabel = n => {
+  const v=Math.max(0,Number(n)||0);
+  return v===0?"sem amostra":v<SAMPLE_RULES.mapSmallSample?"amostra muito pequena":
+    v<SAMPLE_RULES.mapShortSample?"amostra curta":"amostra utilizável";
+};
+// Cor de zona encolhida pela amostra: 1/1 nao pode parecer 18/20.
+// Taxa ajustada com prior fraco e saturacao crescente com n; o valor
+// bruto made/n continua no mapa e no title.
+export function zoneRateStyle(made,total,{priorRate=0.5,priorWeight=4}={}){
+  const n=Math.max(0,Number(total)||0), m=Math.max(0,Math.min(n,Number(made)||0));
+  if(!n)return {bg:"var(--hm-surface-3)",rate:null,adjustedRate:null,confidence:0,
+    sample:"sem amostra",small:true};
+  const rate=m/n;
+  const adjustedRate=(m+priorRate*priorWeight)/(n+priorWeight);
+  const confidence=n/(n+10);
+  const hue=Math.round(adjustedRate*125);
+  const saturation=Math.round(18+54*confidence);
+  const lightness=Math.round(86-14*confidence);
+  return {bg:`hsl(${hue} ${saturation}% ${lightness}%)`,rate,adjustedRate,confidence,
+    sample:sampleLabel(n),small:n<SAMPLE_RULES.mapShortSample};
+}
+const ratingKnownRow = row => !!row && row.ratingKnown!==false &&
+  (Number(row.minutes??row.minutos)||0)>0;
+const rowPoints = row => Number(row&&(row.ptsAbsolute??row.absolutePoints??row.pts))||100;
+const rowName = row => String(row&&(row.name||row.nome||"")||"");
+// Sem minutos, rating neutro 6,5 e ausencia de leitura: nunca fica acima
+// de quem jogou mal com minutos reais. Dentro de cada grupo manda rating,
+// confianca e pontos; sem leitura manda volume absoluto, assinalado.
+export function compareRatingRows(a,b){
+  const ka=ratingKnownRow(a), kb=ratingKnownRow(b);
+  if(ka!==kb)return ka?-1:1;
+  if(ka){
+    return (Number(b.rating)||0)-(Number(a.rating)||0)||
+      (Number(b.confidence)||0)-(Number(a.confidence)||0)||
+      rowPoints(b)-rowPoints(a)||rowName(a).localeCompare(rowName(b),"pt");
+  }
+  return rowPoints(b)-rowPoints(a)||
+    (Number(b.events??b.eventos)||0)-(Number(a.events??a.eventos)||0)||
+    rowName(a).localeCompare(rowName(b),"pt");
+}
+export function compareGoalkeeperRows(a,b){
+  const ka=ratingKnownRow(a), kb=ratingKnownRow(b);
+  if(ka!==kb)return ka?-1:1;
+  if(ka)return (Number(b.rating)||0)-(Number(a.rating)||0)||
+    (Number(b.confidence)||0)-(Number(a.confidence)||0)||
+    (Number(b.faced)||0)-(Number(a.faced)||0)||rowName(a).localeCompare(rowName(b),"pt");
+  return (Number(b.faced)||0)-(Number(a.faced)||0)||
+    (Number(b.saves)||0)-(Number(a.saves)||0)||rowName(a).localeCompare(rowName(b),"pt");
+}
 export const ZONES = [
   ["Ponta Esq","Ponta","Esq",10,10,100,80],["Penetração Esq","Penetração","Esq",120,10,115,80],
   ["Penetração Centro","Penetração","Centro",245,10,110,80],["Penetração Dir","Penetração","Dir",365,10,115,80],

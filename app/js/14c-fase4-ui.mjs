@@ -2,10 +2,10 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.76.0";
-import { escHtml, resultLabel, ZONES } from "./01-utils-xg.mjs?v=v8.76.0";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.76.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.76.0";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.77.0";
+import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.77.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.77.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.77.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -41,9 +41,9 @@ const fmt2 = v => (Math.round(v * 100) / 100).toFixed(2).replace(".", ",");
 function zoneGrid(side) {
   return HandballCourt.shotZoneMapSvg(Object.fromEntries(ZONE_LABELS.map(z => {
     const zz = side.zones[z] || { shots: 0, goals: 0 };
-    const bg = zz.shots ? `hsl(${Math.round(zz.goals / zz.shots * 120)} 70% 72%)` : "var(--border)";
-    return [z, { value: zz.goals + "/" + zz.shots, bg,
-      title: z + ": " + zz.goals + " golos em " + zz.shots + " remates" }];
+    const style = zoneRateStyle(zz.goals, zz.shots);
+    return [z, { value: zz.goals + "/" + zz.shots, bg: style.bg,
+      title: z + ": " + zz.goals + " golos em " + zz.shots + " remates · " + style.sample + " · cor encolhida pela amostra" }];
   })));
 }
 // Subfiltros (v8.15.0): segunda linha de botoes com os valores da
