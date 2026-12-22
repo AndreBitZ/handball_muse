@@ -2,10 +2,10 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.77.0";
-import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.77.0";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.77.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.77.0";
+import { ctx, registerModule, callModule, ASSET_VERSION } from "./contexto.mjs?v=v8.78.0";
+import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.78.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.78.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.78.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -51,7 +51,7 @@ function zoneGrid(side) {
 function temporalSliceHtml(g, gr) {
   if (!gr) return '<p class="hint">Sem dados registados para esta dimensão (não inventado).</p>';
   const side = (name, s) => `<div><p class="hint"><b>${escHtml(name)}</b> · ${s.goals}/${s.shots} golos/remates · xG total ${fmt2(s.xg)} (n=${s.xgShots}) · ${s.perdas} perdas</p>${zoneGrid(s)}</div>`;
-  return `<h4>${escHtml(gr.label)} · n=${gr.n} remate(s)</h4>
+  return `<h4>${escHtml(gr.label)} · n=${gr.n} remate(s)</h4><p class="hint">Cor encolhida pela amostra: cor pálida = amostra pequena; valor é golos/remates bruto.</p>
     ${gr.n ? "" : '<p class="hint">Sem remates registados nesta fatia (não inventado).</p>'}
     <div class="mapsGrid">${side(g.teamName, gr.MinhaEquipa)}${side(g.oppName, gr["Adversário"])}</div>`;
 }

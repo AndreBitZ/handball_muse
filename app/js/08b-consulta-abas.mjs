@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.77.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.77.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.77.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.77.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.78.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.78.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.78.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -337,12 +337,12 @@ function renderPlayersTab(){
        <td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
        <td>${escHtml(HandballIdentity.positionLabel(p.cipa&&ctx.store.atletas[p.cipa],ctx.store.posicoesZerozero,p.cipa,filterValues('players').escalao,{nome:p.name,numero:p.numero,equipa:p.team}))}</td>
        <td>${p.xgShots?(p.xg/p.xgShots).toFixed(3).replace(".",","):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
-       <td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.rating)}</td>
+       <td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.rating,p.ratingKnown)}</td>
        <td>${Math.floor(p.minutes||0)}'</td><td>${p.ptsAbsolute.toFixed(1).replace(".",",")}</td><td>${p.deltaPer60==null?"—":p.deltaPer60.toFixed(1).replace(".",",")}</td><td>${p.confidencePct}% ${escHtml(p.confidenceLabel)}</td></tr>`).join("");
     const grs=Object.values(agg.goalkeepers).sort(compareGoalkeeperRows).map(gr=>
       `<tr><td>${escHtml(gr.team)} · ${escHtml(gr.name)}</td><td>${gr.saves}</td><td>${gr.conceded}</td>
        <td>${gr.faced?Math.round(100*gr.saves/gr.faced)+"%":"—"}</td>
-       <td>${gr.pontosGR==null?"—":gr.pontosGR.toFixed(1).replace(".",",")}</td><td>${ratingHtml(gr.rating)}</td><td>${Math.floor(gr.minutes||0)}'</td><td>${gr.confidencePct}% ${escHtml(gr.confidenceLabel)}</td></tr>`).join("");
+       <td>${gr.pontosGR==null?"—":gr.pontosGR.toFixed(1).replace(".",",")}</td><td>${ratingHtml(gr.rating,gr.ratingKnown)}</td><td>${Math.floor(gr.minutes||0)}'</td><td>${gr.confidencePct}% ${escHtml(gr.confidenceLabel)}</td></tr>`).join("");
     const plist=Object.values(agg.players).sort(compareRatingRows);
     const teams=[...new Set(plist.flatMap(pl=>pl.teams&&pl.teams.length?pl.teams:[pl.team]))].sort();
     const teamOpts=sel=>teams.map(t=>`<option ${t===sel?"selected":""}>${t}</option>`).join("");
@@ -367,9 +367,9 @@ function renderPlayersTab(){
       const escCmp=filterValues("players").escalao;
       const pos=pl=>HandballIdentity.positionLabel(pl.cipa&&ctx.store.atletas[pl.cipa],ctx.store.posicoesZerozero,pl.cipa,escCmp,{nome:pl.name,numero:pl.numero,equipa:pl.team});
       $("cmpResult").innerHTML=`<div class="row" style="align-items:center;margin:10px 0">
-        <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name,false,escCmp)}<b>${escHtml(A.name)}</b><br><span class="hint">${escHtml(pos(A))} · ${escHtml(A.season||"")} · ${escHtml(A.escalao||"")}</span><br>${ratingHtml(A.rating)}</div>
+        <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name,false,escCmp)}<b>${escHtml(A.name)}</b><br><span class="hint">${escHtml(pos(A))} · ${escHtml(A.season||"")} · ${escHtml(A.escalao||"")}</span><br>${ratingHtml(A.rating,A.ratingKnown)}</div>
         <b>VS</b>
-        <div style="flex:1;text-align:center">${fotoHtml(B.cipa,B.name,false,escCmp)}<b>${escHtml(B.name)}</b><br><span class="hint">${escHtml(pos(B))} · ${escHtml(B.season||"")} · ${escHtml(B.escalao||"")}</span><br>${ratingHtml(B.rating)}</div></div>`
+        <div style="flex:1;text-align:center">${fotoHtml(B.cipa,B.name,false,escCmp)}<b>${escHtml(B.name)}</b><br><span class="hint">${escHtml(pos(B))} · ${escHtml(B.season||"")} · ${escHtml(B.escalao||"")}</span><br>${ratingHtml(B.rating,B.ratingKnown)}</div></div>`
         +vsBarHtml("Golos",A.goals,B.goals)+vsBarHtml("Remates",A.shots,B.shots)
         +vsBarHtml("xG",Math.round(A.xg*100)/100,Math.round(B.xg*100)/100)
         +vsBarHtml("Perdas sem remate",A.perdas,B.perdas)+vsBarHtml("Faltas sofridas",A.faltas,B.faltas)

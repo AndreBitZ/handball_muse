@@ -1,8 +1,8 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01-utils-xg.mjs?v=v8.77.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.77.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01-utils-xg.mjs?v=v8.78.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.78.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -113,7 +113,7 @@ export function aggregateGames(inputGames, options={}) {
   };
   const blankPlayer = (key,cipa,name,team,numero,g) => ({ key, cipa:cipa||"", name:name||"", team,
     teams:team?[team]:[], numero:numero??null, season:g.season||"", escalao:g.escalao||"", scope:scopeOf(g),
-    games:[], events:0, goals:0, shots:0, savesAgainst:0, foraPoste:0, xg:0, xgShots:0, xgUnknown:0,
+    games:[], eventGames:[], minuteGames:[], events:0, goals:0, shots:0, savesAgainst:0, foraPoste:0, xg:0, xgShots:0, xgUnknown:0,
     perdas:0, perdasSemRemate:0, perdaBola:0, falhaTecnica:0, faltas:0, sete:0, seteShots:0, seteGoals:0,
     excl:0, exclusoes:0, desqualificacoes:0, blocosFeitos:0, blocosSofridos:0,
     roubosFeitos:0, roubosSofridos:0, pts:100, ptsDelta:0, minutesSec:0, ...dims() });
@@ -191,6 +191,7 @@ export function aggregateGames(inputGames, options={}) {
       if(e.jogadora){
         const key=playerKey(g,e.cipa,e.jogadora,teamName,e.numero);
         const p=ensurePlayer(key,e.cipa,e.jogadora,teamName,e.numero,g);
+        if(g.id&&!p.eventGames.includes(g.id))p.eventGames.push(g.id);
         const exclKey=g.id+"|"+key; exclByPlayer[exclKey]=exclByPlayer[exclKey]||0;
         p.ptsDelta+=pointsOf(e,exclByPlayer[exclKey]);
         if(e.resultado==="Exclusão 2'"){exclByPlayer[exclKey]++;p.excl++;p.exclusoes++;}
@@ -216,6 +217,7 @@ export function aggregateGames(inputGames, options={}) {
         const c=pair.counterpart, cTeamName=c.equipa==="MinhaEquipa"?g.teamName:g.oppName;
         const cKey=playerKey(g,c.cipa,c.jogadora,cTeamName,c.numero);
         const cp=ensurePlayer(cKey,c.cipa,c.jogadora,cTeamName,c.numero,g);
+        if(g.id&&!cp.eventGames.includes(g.id))cp.eventGames.push(g.id);
         cp.events++; cp.ptsDelta+=pairPoints(pair.kind,pair.counterpartRole);
         if(pair.kind==="bloco")cp[pair.counterpartRole==="fez"?"blocosFeitos":"blocosSofridos"]++;
         else{cp[pair.counterpartRole==="fez"?"roubosFeitos":"roubosSofridos"]++;
@@ -262,6 +264,7 @@ export function aggregateGames(inputGames, options={}) {
       if(!p&&rp)p=ensurePlayer(playerKey(g,rp[2],rp[1],teamName,rp[0]),rp[2],rp[1],teamName,rp[0],g);
       if(!p)return;
       if(!p.games.includes(g.id))p.games.push(g.id);
+      if(g.id&&!p.minuteGames.includes(g.id))p.minuteGames.push(g.id);
       p.minutesSec+=sec;
       ensureTeam(g,teamName).playerMinutesSec+=sec;
     };
@@ -279,10 +282,14 @@ export function aggregateGames(inputGames, options={}) {
   }
   for(const p of Object.values(players)){
     p.gamesCount=p.games.length;
+    p.gamesWithEvents=(p.eventGames||[]).length;
+    p.gamesWithMinutes=(p.minuteGames||[]).filter(id=>(p.eventGames||[]).includes(id)).length;
+    p.minutesCoverage=p.gamesWithEvents?p.gamesWithMinutes/p.gamesWithEvents:1;
     p.minutes=p.minutesSec/60;
     p.perdasSemRemate=p.perdas;
     const rb=ratingBreakdown({delta:p.ptsDelta,minutes:p.minutes,events:p.events,games:p.gamesCount});
     Object.assign(p,rb);
+    p.ratingPartial=p.minutes>0&&p.minutesCoverage<1;
     p.pts=p.pointsPerGame; p.ptsPerGame=p.pointsPerGame;
     p.ptsAbsolute=rb.absolutePoints;
     p.ratingPer10=p.minutes>=5?p.rating:null;
@@ -296,12 +303,16 @@ export function aggregateGames(inputGames, options={}) {
   for(const gr of Object.values(goalkeepers)){
     const match=Object.values(players).find(p=>p.scope===gr.scope&&p.teams.includes(gr.team)&&
       ((gr.cipa&&p.cipa===gr.cipa)||gr.name===p.name||gr.name===p.numero+" "+p.name));
-    if(match){gr.minutesSec=match.minutesSec;if(!gr.cipa)gr.cipa=match.cipa;if(gr.numero==null)gr.numero=match.numero;}
+    if(match){gr.minutesSec=match.minutesSec;if(!gr.cipa)gr.cipa=match.cipa;if(gr.numero==null)gr.numero=match.numero;
+      gr.gamesWithEvents=gr.games.length;
+      gr.gamesWithMinutes=(match.minuteGames||[]).filter(id=>gr.games.includes(id)).length;
+      gr.minutesCoverage=gr.gamesWithEvents?gr.gamesWithMinutes/gr.gamesWithEvents:1;}
     gr.gamesCount=gr.games.length; gr.minutes=gr.minutesSec/60;
     const rb=goalkeeperRatingBreakdown({xgFaced:gr.xgFaced,conceded:gr.conceded,
       concededKnownXg:gr.concededKnownXg,xgShots:gr.xgShots,
       faced:gr.faced,minutes:gr.minutes,games:gr.gamesCount});
     Object.assign(gr,rb);
+    gr.ratingPartial=gr.minutes>0&&(gr.minutesCoverage??1)<1;
     gr.efficacy=gr.faced?gr.saves/gr.faced:null;
     gr.savesPer60=gr.minutes?gr.saves*60/gr.minutes:null;
     gr.facedPer60=gr.minutes?gr.faced*60/gr.minutes:null;
@@ -345,7 +356,7 @@ export function aggregateGames(inputGames, options={}) {
 // Cache derivada: memoria + storage local opcional. Nunca entra no store
 // nem sincroniza para a Drive; apagar a cache nao perde dados nenhuns.
 export function createAggregateCache(storage, maxEntries) {
-  const KEY = "muse_andebol_agg_cache_v5"; // v5: nucleo unico, denominadores xG, ambitos
+  const KEY = "muse_andebol_agg_cache_v6"; // v6: cobertura parcial de minutos/rating
   let mem = {};
   try { if (storage) mem = JSON.parse(storage.getItem(KEY) || "{}") || {}; } catch (e) { mem = {}; }
   const persist = () => { try { if (storage) storage.setItem(KEY, JSON.stringify(mem)); } catch (e) { /* cache cheia: segue em memoria */ } };

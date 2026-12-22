@@ -88,7 +88,7 @@ export function shotZoneMapSvg(cells = {}) {
       <text class="shotZoneLabel" x="${x+1.9}" y="${y+3.25}">${esc(l2)}</text></g>`;
   }).join("");
   const special = ["CA","7m","BA"].filter(z => cells[z]).map(z =>
-    `<span class="chip" title="${esc(cells[z].title || z)}">${esc(z)} ${esc(cells[z].value ?? "0/0")}</span>`).join(" ");
+    `<span class="chip" title="${esc(cells[z].title || z)}" style="background:${esc(cells[z].bg || "var(--border)")}">${esc(z)} ${esc(cells[z].value ?? "0/0")}</span>`).join(" ");
   return `<div class="shotZoneMap">${halfCourtSvg(rects, "Mapa de remates em meio campo oficial de andebol")}
     ${special ? `<p class="row" style="margin:6px 0 0">${special}</p>` : ""}</div>`;
 }

@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.77.0";
+export const APP_VERSION="v8.78.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 // Bloco/Roubo sao eventos a pares num so registo: a jogadora principal
@@ -146,15 +146,16 @@ export function zoneRateStyle(made,total,{priorRate=0.5,priorWeight=4}={}){
 }
 const ratingKnownRow = row => !!row && row.ratingKnown!==false &&
   (Number(row.minutes??row.minutos)||0)>0;
+const ratingTier = row => !ratingKnownRow(row)?2:row.ratingPartial?1:0;
 const rowPoints = row => Number(row&&(row.ptsAbsolute??row.absolutePoints??row.pts))||100;
 const rowName = row => String(row&&(row.name||row.nome||"")||"");
 // Sem minutos, rating neutro 6,5 e ausencia de leitura: nunca fica acima
 // de quem jogou mal com minutos reais. Dentro de cada grupo manda rating,
 // confianca e pontos; sem leitura manda volume absoluto, assinalado.
 export function compareRatingRows(a,b){
-  const ka=ratingKnownRow(a), kb=ratingKnownRow(b);
-  if(ka!==kb)return ka?-1:1;
-  if(ka){
+  const ta=ratingTier(a), tb=ratingTier(b);
+  if(ta!==tb)return ta-tb;
+  if(ta<2){
     return (Number(b.rating)||0)-(Number(a.rating)||0)||
       (Number(b.confidence)||0)-(Number(a.confidence)||0)||
       rowPoints(b)-rowPoints(a)||rowName(a).localeCompare(rowName(b),"pt");
@@ -164,9 +165,9 @@ export function compareRatingRows(a,b){
     rowName(a).localeCompare(rowName(b),"pt");
 }
 export function compareGoalkeeperRows(a,b){
-  const ka=ratingKnownRow(a), kb=ratingKnownRow(b);
-  if(ka!==kb)return ka?-1:1;
-  if(ka)return (Number(b.rating)||0)-(Number(a.rating)||0)||
+  const ta=ratingTier(a), tb=ratingTier(b);
+  if(ta!==tb)return ta-tb;
+  if(ta<2)return (Number(b.rating)||0)-(Number(a.rating)||0)||
     (Number(b.confidence)||0)-(Number(a.confidence)||0)||
     (Number(b.faced)||0)-(Number(a.faced)||0)||rowName(a).localeCompare(rowName(b),"pt");
   return (Number(b.faced)||0)-(Number(a.faced)||0)||

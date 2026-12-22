@@ -1,11 +1,11 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.77.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.77.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.77.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.77.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.77.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.77.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.78.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.78.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.78.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.78.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.78.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.78.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -335,7 +335,7 @@ async function idbQueryIndex(storeName,indexName,value){
   return rows;
 }
 function evictOptionalCaches(){
-  ["muse_andebol_agg_cache_v1","muse_andebol_agg_cache_v2","muse_andebol_agg_cache_v3","muse_andebol_agg_cache_v4","muse_andebol_fragment_cache_v1"]
+  ["muse_andebol_agg_cache_v1","muse_andebol_agg_cache_v2","muse_andebol_agg_cache_v3","muse_andebol_agg_cache_v4","muse_andebol_agg_cache_v5","muse_andebol_fragment_cache_v1"]
     .forEach(k=>{try{localStorage.removeItem(k);}catch(e){}});
   try{Object.keys(localStorage).filter(k=>k.startsWith("muse_andebol_tracking_"))
     .forEach(k=>localStorage.removeItem(k));}catch(e){}
