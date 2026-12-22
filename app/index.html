@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.74.0">
-<link rel="icon" href="icon.svg?v=v8.74.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.75.0">
+<link rel="icon" href="icon.svg?v=v8.75.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.74.0">
+<link rel="stylesheet" href="css/app.css?v=v8.75.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -54,9 +54,9 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.74.0"></script>
+<script src="js/atualizar.js?v=v8.75.0"></script>
 <div id="flash"></div>
-<div id="perfilOverlay" class="perfilOverlay" hidden></div>
+<div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
   <div class="score" style="display:none"><span class="lus" id="scoreLus">0</span> – <span class="adv" id="scoreAdv">0</span></div>
   <div id="clock" style="display:none">00:00</div>
@@ -82,23 +82,23 @@
   <span id="savedAt"></span>
 </header>
 <nav id="tabNav" aria-label="Navegação principal">
-  <button class="tabBtn" data-tab="inicio">Hoje</button>
-  <button class="tabBtn" data-tab="live">Ao vivo</button>
-  <button class="tabBtn" data-tab="jogos">Jogos</button>
-  <button class="tabBtn" data-tab="equipas">Equipas</button>
-  <button class="tabBtn" data-tab="mais">Mais</button>
+  <button class="tabBtn" id="tab-inicio" data-tab="inicio">Hoje</button>
+  <button class="tabBtn" id="tab-live" data-tab="live">Ao vivo</button>
+  <button class="tabBtn" id="tab-jogos" data-tab="jogos">Jogos</button>
+  <button class="tabBtn" id="tab-equipas" data-tab="equipas">Equipas</button>
+  <button class="tabBtn" id="tab-mais" data-tab="mais">Mais</button>
 </nav>
 <div id="bootStatus" role="alert" aria-live="polite" hidden style="margin:10px;padding:12px;border:2px solid #b45309;border-radius:12px;font-weight:700"></div>
 <div id="liveLockBar">Modo Ao vivo bloqueado — foco no registo. As outras abas desbloqueiam no Fim do jogo.</div>
-<section class="tabPanel" id="panel-inicio" hidden></section>
-<section class="tabPanel" id="panel-relatorios" hidden></section>
-<section class="tabPanel" id="panel-definicoes" hidden></section>
-<section class="tabPanel" id="panel-jogos" hidden></section>
-<section class="tabPanel" id="panel-equipas" hidden></section>
-<section class="tabPanel" id="panel-jogadoras" hidden></section>
-<section class="tabPanel" id="panel-mais" hidden></section>
-<section class="tabPanel" id="panel-treino" hidden></section>
-<main id="panel-live" hidden>
+<section class="tabPanel" id="panel-inicio" aria-label="Hoje" hidden></section>
+<section class="tabPanel" id="panel-relatorios" aria-label="Relatórios" hidden></section>
+<section class="tabPanel" id="panel-definicoes" aria-label="Definições" hidden></section>
+<section class="tabPanel" id="panel-jogos" aria-label="Jogos" hidden></section>
+<section class="tabPanel" id="panel-equipas" aria-label="Equipas" hidden></section>
+<section class="tabPanel" id="panel-jogadoras" aria-label="Atletas" hidden></section>
+<section class="tabPanel" id="panel-mais" aria-label="Mais" hidden></section>
+<section class="tabPanel" id="panel-treino" aria-label="Treino e foco" hidden></section>
+<main id="panel-live" aria-label="Ao vivo" hidden>
   <div id="liveViewRecolha" class="liveView" data-live-panel="recolha">
   <div class="liveTopRow">
   <section class="card liveGameCard">
@@ -163,7 +163,7 @@
   <section class="card" id="courtCard">
     <h2>3 · Onde foi o remate</h2>
     <div class="shotMapLayout">
-      <svg viewBox="-12 -12 624 644" id="court" aria-label="Meio campo oficial de andebol, mapa de remate"></svg>
+      <svg viewBox="-12 -12 624 644" id="court" role="group" aria-label="Meio campo oficial de andebol, mapa de remate. Zonas focáveis por teclado."></svg>
       <div id="specialShots" class="specialShotsSide" aria-label="Remates especiais"></div>
     </div>
     <div id="playPicker"></div>
@@ -336,8 +336,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.74.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.75.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.74.0"></script>
+<script type="module" src="js/main.mjs?v=v8.75.0"></script>
 </body>
 </html>

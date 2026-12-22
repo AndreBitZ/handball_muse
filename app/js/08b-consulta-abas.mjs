@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.74.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.74.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.74.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.74.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.75.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.75.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.75.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.75.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -535,6 +535,7 @@ function setTab(tab){
     showRenderError(tab,e,()=>setTab(requestedTab));
     return;
   }
+  if(tab==="live"&&ctx._liveRenderDirty&&typeof ctx.render==="function")ctx.render();
   if(!sameTab)window.scrollTo({top:0,behavior:"smooth"});
 }
 function renderTabs(){
@@ -543,7 +544,7 @@ function renderTabs(){
   document.querySelectorAll(".tabBtn").forEach(btn=>{
     const tab=btn.dataset.tab;
     btn.classList.toggle("sel",tab===mainTab);
-    btn.setAttribute("aria-current",tab===mainTab?"page":"false");
+    if(tab===mainTab)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");
     btn.disabled=locked?tab!=="live":tab==="live";
     btn.textContent=({inicio:"Hoje",live:"Ao vivo",jogos:"Jogos",equipas:"Equipas",mais:"Mais"}[tab]||tab)+
       ((locked&&tab!=="live")||(!locked&&tab==="live")?" 🔒":"");

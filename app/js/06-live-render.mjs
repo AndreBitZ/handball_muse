@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.74.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.74.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.74.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.74.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.75.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.75.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.75.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.75.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -118,6 +118,12 @@ function seleccionarGR(team,pl){
   return true;
 }
 function renderPlayers(){
+  const _focusEl=document.activeElement;
+  const _focusSel=_focusEl&&_focusEl.closest&&_focusEl.closest("#liveRosters,#situacao")
+    ? ["data-select-team","data-select-player","data-court","data-gr-team","data-gr-select","data-s"]
+      .filter(a=>_focusEl.getAttribute(a)!=null)
+      .map(a=>`[${a}="${String(_focusEl.getAttribute(a)).replace(/"/g,'\\"')}"]`).join("")
+    : "";
   // Scouting focado e registo rapido so se activam/desactivam nas
   // Definicoes. O Ao vivo apenas respeita a preferencia guardada.
   if(!ctx.game.finished)ctx.game.fastMode=!!ctx.store.fastModeDefault;
@@ -410,6 +416,10 @@ function renderPlayers(){
       });
     }
   }
+  if(_focusSel&&_focusEl&&!_focusEl.isConnected){
+    const next=document.querySelector(_focusSel);
+    if(next&&typeof next.focus==="function")next.focus({preventScroll:true});
+  }
   $("selPlayer").textContent = ctx.game.player
     ? "· " + (ctx.game.team==="MinhaEquipa"?homeLabel():oppLabel()) + " nº" + ctx.game.player[0] + " " + nomeCurto(ctx.game.player[1])
     : "· escolhe a jogadora";
@@ -486,12 +496,16 @@ function renderCourt(){
   $("court").innerHTML = `<rect class="courtSurface" x="0" y="0" width="600" height="600"></rect>` + ZONES.map(z => {
     const zona = z[2];
     const label = z[0];
-    return `<rect class="zone" x="${z[3]}" y="${z[4]}" width="${z[5]}" height="${z[6]}" rx="10" data-tipo="${z[1]}" data-zona="${zona}"></rect>
-     <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}">${label}</text>`; }).join("")
+    return `<rect class="zone" x="${z[3]}" y="${z[4]}" width="${z[5]}" height="${z[6]}" rx="10" data-tipo="${z[1]}" data-zona="${zona}" role="button" tabindex="0" aria-label="Remate ${label}"></rect>
+     <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}" aria-hidden="true">${label}</text>`; }).join("")
     + `<g transform="scale(30)">${HandballCourt.halfCourtLinesSvg()}</g>`;
-  document.querySelectorAll(".zone").forEach(r => r.onclick = () => {
-    if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
-    finishShot(r.dataset.tipo, r.dataset.zona); });
+  document.querySelectorAll(".zone").forEach(r => {
+    const pick=() => {
+      if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
+      finishShot(r.dataset.tipo, r.dataset.zona); };
+    r.onclick=pick;
+    r.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};
+  });
   const specialLabel={"CA 1ª":"CA1","CA 2ª":"CA2","CA 3ª":"CA3","7m":"7m","BA":"BA"};
   $("specialShots").innerHTML = SPECIAL.map(s => `<button class="res" data-tipo="${s}" title="${s}" aria-label="${s}">${specialLabel[s]||s}</button>`).join("");
   document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {

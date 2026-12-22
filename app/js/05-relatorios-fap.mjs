@@ -1,12 +1,12 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.74.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.74.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.74.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.74.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.74.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.74.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.74.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.75.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.75.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.75.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.75.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.75.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.75.0";
+import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.75.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function fapEscalaoData(escalao,season){
@@ -187,7 +187,7 @@ function reportHeaderHtml(kicker,title,subtitle,teamA,teamB,escalao,score=""){
     <div class="relHeroTeam">${reportLogoHtml(teamA,escalao)}<b>${escHtml(teamA||"")}</b></div>
     ${score?`<div class="relHeroScore">${escHtml(score)}</div>`:'<div class="relHeroVs">VS</div>'}
     ${teamB?`<div class="relHeroTeam">${reportLogoHtml(teamB,escalao)}<b>${escHtml(teamB)}</b></div>`:""}
-    </div><div class="relHeroText"><span>${escHtml(kicker)}</span><h2>${escHtml(title)}</h2><p>${escHtml(subtitle)}</p></div></header>`;
+    </div><div class="relHeroText"><span>${escHtml(kicker)}</span><h2 id="perfilTitulo">${escHtml(title)}</h2><p>${escHtml(subtitle)}</p></div></header>`;
 }
 function reportActionsHtml(){
   return `<p class="row noPrint relActions"><button class="primary" data-action="print">Imprimir / guardar PDF</button>
@@ -410,7 +410,7 @@ function treinoVisual(escalaoArg,seasonArg){
       "Foto FPA quando existe e está autorizada nas definições; posição com origem visível.")}
     ${fapHistoricoHtml(g.teamName,g.escalao,g.season)}${fapHistoricoHtml(g.oppName,g.escalao,g.season)}
     ${reportActionsHtml()}</div>`;
-  $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
+  if(typeof ctx.abrirOverlayPerfil==="function")ctx.abrirOverlayPerfil();else{$("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;}
 }
 function scoutingVisual(){
   const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(ctx.store.games.filter(g=>g.finished&&!g.teste));
@@ -445,7 +445,7 @@ function scoutingVisual(){
         pl=>[[pl.golosFAP!=null?pl.golosFAP:"—","golos FAP"],[pl.jogosFAP!=null?pl.jogosFAP:"—","jogos FAP"]],true))}
     ${fapHistoricoHtml(team,esc,season)}
     ${reportActionsHtml()}</div>`;
-  $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
+  if(typeof ctx.abrirOverlayPerfil==="function")ctx.abrirOverlayPerfil();else{$("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;}
 }
 function semanaVisual(){
   const games=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
@@ -473,7 +473,7 @@ function semanaVisual(){
     ${sections||'<p class="relEmpty">Sem jogos terminados.</p>'}
     <p class="relSource">Fotos Sub18 respeitam a definição de privacidade: desligadas por defeito. Posições mostram origem manual, FAP ou zerozero.</p>
     ${reportActionsHtml()}</div>`;
-  $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
+  if(typeof ctx.abrirOverlayPerfil==="function")ctx.abrirOverlayPerfil();else{$("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;}
 }
 function teamReportCardHtml(t,alt){
   if(!t)return "";
@@ -540,7 +540,7 @@ function relatorioVisual(tipo){
   $("perfilOverlay").innerHTML=`<div class="relVisual">${header}${body}${fap}
     <p class="relSource">Gerado pela handball_muse a partir da base sincronizada · ${new Date().toLocaleString("pt-PT")} · Dados obtidos e Dados FAP separados.</p>
     ${reportActionsHtml()}</div>`;
-  $("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;
+  if(typeof ctx.abrirOverlayPerfil==="function")ctx.abrirOverlayPerfil();else{$("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;}
 }
 export const api = registerModule("05-relatorios-fap.mjs", { relatorioTexto, renderReportsTab, fapData, logoEquipaUrl, logoMinhaEquipaHtml, fapEscalaoHtml, fapHistoricoHtml, treinoVisual, scoutingVisual, semanaVisual, relatorioVisual });
 export { relatorioTexto, renderReportsTab, fapData, logoEquipaUrl, logoMinhaEquipaHtml, fapEscalaoHtml, fapHistoricoHtml, treinoVisual, scoutingVisual, semanaVisual, relatorioVisual };

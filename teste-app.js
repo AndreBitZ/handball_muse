@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.74.0 JS", d.body.textContent.includes("v8.74.0 (JS)"));
+  check("rodapé v8.75.0 JS", d.body.textContent.includes("v8.75.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -158,7 +158,10 @@ try {
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Penetração" && r.dataset.zona === "Centro"));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); click(btn("Defesa"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Ponta" && r.dataset.zona === "Esq"));
-  const scorers = d.getElementById("grGeneral").textContent+" "+d.getElementById("grIndividual").textContent;
+  click(d.querySelector('#liveViewNav [data-live-view="geral"]'));
+  const grGeralTxt=d.getElementById("grGeneral").textContent;
+  click(d.querySelector('#liveViewNav [data-live-view="individual"]'));
+  const scorers = grGeralTxt+" "+d.getElementById("grIndividual").textContent;
   check("estatística individual GR adversária", scorers.includes("18 Guarda Dois"));
   check("eficácia GR adversária 50%", scorers.includes("50%"));
   check("Pontos GR individual presente", scorers.includes("Pontos GR"));
@@ -167,24 +170,33 @@ try {
   check("estatística individual completa", d.getElementById("individual").textContent.includes("Jogadora Um"));
   click([...d.querySelectorAll("[data-ind]")].find(r => r.textContent.includes("Jogadora Um")));
   check("ficha individual por tipo", d.getElementById("individualDetail").textContent.includes("Penetração"));
+  click(d.querySelector('#liveViewNav [data-live-view="recolha"]'));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); click(btn("Golo"));
   click([...d.querySelectorAll("#specialShots button")].find(b => b.dataset.tipo === "CA 1ª" && b.textContent.trim() === "CA1"));
   check("golo CA conta no marcador", d.getElementById("scoreLus").textContent === "2");
+  click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
   check("golo CA na timeline", d.getElementById("timeline").textContent.includes("CA 1ª"));
   check("timeline atribui golo sofrido e zona a GR adversaria",
     d.getElementById("timeline").textContent.includes("GR adversária 18 Guarda Dois: golo sofrido")&&
     d.getElementById("timeline").textContent.includes("zona Penetração Centro"));
+  click(d.querySelector('#liveViewNav [data-live-view="geral"]'));
+  const grGeralZona=d.getElementById("grGeneral").textContent;
+  click(d.querySelector('#liveViewNav [data-live-view="individual"]'));
   check("geral e individual GR por zona enfrentada defesa golo xG",
-    d.getElementById("grGeneral").textContent.includes("Penetração Centro")&&
+    grGeralZona.includes("Penetração Centro")&&
     d.getElementById("grIndividual").textContent.includes("Ponta Esq")&&
     d.getElementById("grIndividual").textContent.includes("Golos sofridos")&&
     d.getElementById("grIndividual").textContent.includes("xG enfrentado"));
+  click(d.querySelector('#liveViewNav [data-live-view="recolha"]'));
   click(d.querySelector('[data-gr-team="Adversário"][data-gr-select="10"]'));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); click(btn("Defesa"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Ponta" && r.dataset.zona === "Dir"));
+  click(d.querySelector('#liveViewNav [data-live-view="individual"]'));
+  const grTrocaTxt=d.getElementById("grIndividual").textContent;
+  click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
   check("troca GR atribui defesa seguinte a nova GR sem reescrever anterior",
-    d.getElementById("grIndividual").textContent.includes("18 Guarda Dois")&&
-    d.getElementById("grIndividual").textContent.includes("10 Jogadora Tres")&&
+    grTrocaTxt.includes("18 Guarda Dois")&&
+    grTrocaTxt.includes("10 Jogadora Tres")&&
     d.getElementById("timeline").textContent.includes("GR adversária 10 Jogadora Tres: defesa"));
   click(d.querySelector('#liveViewNav [data-live-view="geral"]'));
   check("aba Estatistica Geral abre e recolha esconde com marcador relogio visiveis",
@@ -273,15 +285,21 @@ try {
     !!d.querySelector("#events [data-edit-event]"));
   click(d.querySelector('#liveViewTimeline [data-live-view="recolha"]'));
   check("voltar a recolha claro",!d.getElementById("liveViewRecolha").hidden&&d.getElementById("liveViewTimeline").hidden);
-  check("geral individual timeline premium visual-first com tabelas exactas recolhidas",
-    !!d.querySelector("#summary .liveHero")&&!!d.querySelector("#summary .liveKpiGrid")&&
+  click(d.querySelector('#liveViewNav [data-live-view="geral"]'));
+  const premiumGeral=!!d.querySelector("#summary .liveHero")&&!!d.querySelector("#summary .liveKpiGrid")&&
     !!d.querySelector("#efficacy .liveDimGrid")&&!!d.querySelector("#blocks .liveBlocksChart")&&
-    !!d.querySelector("#grGeneral .liveGrVisual")&&!!d.querySelector("#scorers .liveScorerGrid")&&
+    !!d.querySelector("#grGeneral .liveGrVisual")&&d.querySelectorAll("#liveViewGeral details.liveExact").length>=3;
+  click(d.querySelector('#liveViewNav [data-live-view="individual"]'));
+  const premiumIndividual=!!d.querySelector("#scorers .liveScorerGrid")&&
     !!d.querySelector("#indexTable .liveIndexList")&&!!d.querySelector("#individual .livePlayerStatCard")&&
-    !!d.querySelector("#grIndividual .liveGrVisual")&&!!d.querySelector("#timeline .liveTimelineHero")&&
+    !!d.querySelector("#grIndividual .liveGrVisual");
+  click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
+  const premiumTimeline=!!d.querySelector("#timeline .liveTimelineHero")&&
     !!d.querySelector("#timeline .liveTimelineEvent")&&!!d.querySelector("#liveReplay .liveReplayHero")&&
-    !!d.querySelector("#events .liveEventCard")&&
-    d.querySelectorAll(".liveStatsView details.liveExact").length>=8);
+    !!d.querySelector("#events .liveEventCard");
+  click(d.querySelector('#liveViewNav [data-live-view="recolha"]'));
+  check("geral individual timeline premium visual-first com tabelas exactas recolhidas",
+    premiumGeral&&premiumIndividual&&premiumTimeline);
   check("recolha sem virar campo e mapa contido legivel",
     !d.getElementById("flipBtn")&&!d.getElementById("flipHint")&&
     !d.body.textContent.includes("Virar o campo")&&
@@ -293,6 +311,7 @@ try {
     equipa:i%2?"Adversário":"MinhaEquipa",numero:40+i,jogadora:"Extra "+i,
     resultado:i<4?"Golo":"Perda Bola",tipo:i<4?"Penetração":null,zona:i<4?"Centro":null,situacao:"Igualdade"});
   w.__ctx.render();
+  click(d.querySelector('#liveViewNav [data-live-view="individual"]'));
   check("indice pontos mostra apenas 5 melhores",
     d.querySelectorAll("#indexTable .liveIndexRow").length===5&&
     d.getElementById("indexTable").textContent.includes("5 melhores"));
@@ -443,7 +462,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.74.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.75.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1450,6 +1469,7 @@ try {
     saved5().events.at(-1).tipo==="7m" && saved5().events.at(-1).situacao==="Igualdade");
   // Edicao geral: primeiro golo BA passa a adversario, Defesa 9m Centro, 42:15.
   const firstId=saved5().events[0].id;
+  c5(d5.querySelector('#liveViewNav [data-live-view="timeline"]'));
   c5([...d5.querySelectorAll("[data-edit-event]")].at(-1));
   check("editor de evento abre com campos gerais", !!d5.getElementById("eventEditor"));
   d5.getElementById("editEquipa").value="Adversário";
@@ -1467,6 +1487,7 @@ try {
     edited.situacao==="Inferioridade" && edited.t===2535 && edited.parte===2 &&
     !!edited.editadoEm && edited.edicoes.length===1 && edited.edicoes[0].antes.resultado==="Golo");
   check("marcador recalcula após edição", d5.getElementById("scoreLus").textContent==="1");
+  c5(d5.querySelector('#liveViewNav [data-live-view="recolha"]'));
   // Relogio: reabrir com clockStart antigo congela no batimento, em pausa.
   const dom6=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
     runScripts:"dangerously",pretendToBeVisual:true,
@@ -1906,7 +1927,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.74.0")&&idx.includes("app.css?v=v8.74.0")&&
+      idx.includes("main.mjs?v=v8.75.0")&&idx.includes("app.css?v=v8.75.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1923,17 +1944,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.74.0')&&vig.includes('TARGET = "v8.74.0"')&&
+      idx.includes('js/atualizar.js?v=v8.75.0')&&vig.includes('TARGET = "v8.75.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.74.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.74.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.75.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.75.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.74.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.75.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2038,7 +2059,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       w.__ctx.currentTab==="inicio"&&d.getElementById("panel-live").hidden&&
       d.querySelector('[data-tab="live"]').disabled&&!w.__ctx.store.activeGameId);
     check("HTML inicial Ao vivo escondido antes do JS provar jogo activo",
-      fs.readFileSync(APP_DIR+"index.html","utf8").includes('<main id="panel-live" hidden>'));
+      fs.readFileSync(APP_DIR+"index.html","utf8").includes('<main id="panel-live" aria-label="Ao vivo" hidden>'));
     check("sem checklist prova sabado domingo no Hoje",
       !d.getElementById("panel-inicio").textContent.includes("Prova antes do jogo")&&
       !d.getElementById("panel-inicio").textContent.includes("checklist sábado/domingo"));
@@ -2262,7 +2283,18 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       clips:{clipMaria:{id:"clipMaria",gameId:"lus7-0",status:"confirmado",supported:true,
         startSeconds:55,endSeconds:70,label:"Golo Ponta Esq",result:"Golo",type:"Ponta",zone:"Esq",
         situation:"Igualdade",teamName:"Lusitano FC",athlete:{cipa:"9002",numero:11,nome:"Maria Silva"}}}}}};
+    athleteBtn.focus();
     athleteBtn.dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
+    check("P4 perfil dialogo foco dentro tabs historico teclado",
+      d.getElementById("perfilOverlay").getAttribute("role")==="dialog"&&
+      d.getElementById("perfilOverlay").getAttribute("aria-modal")==="true"&&
+      d.getElementById("perfilOverlay").getAttribute("aria-labelledby")==="perfilTitulo"&&
+      d.getElementById("perfilTitulo").textContent.includes("Maria Silva")&&
+      d.getElementById("perfilOverlay").contains(d.activeElement)&&
+      d.getElementById("perfilTabJogos").getAttribute("aria-pressed")==="true"&&
+      d.getElementById("perfilTabEquipas").getAttribute("aria-pressed")==="false"&&
+      [...d.querySelectorAll("#perfilOverlay [data-action]")].every(el=>
+        el.tagName==="BUTTON"||(el.getAttribute("role")==="button"&&el.getAttribute("tabindex")==="0")));
     check("clique atleta abre individual nao colectiva",
       d.getElementById("perfilOverlay").textContent.includes("Maria Silva")&&
       d.getElementById("perfilOverlay").textContent.includes("Rating ajustado")&&d.getElementById("perfilOverlay").textContent.includes("Como é calculado o rating")&&
@@ -2298,6 +2330,10 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !!d.querySelector("#perfilOverlay .athleteZoneMap .shotZoneMap svg.officialCourt")&&
       fs.readFileSync("app/css/app.css","utf8").includes(".athleteZoneMap{width:min(520px,100%)")&&
       fs.readFileSync("app/css/app.css","utf8").includes(".athleteZoneMap{width:min(440px,100%)"));
+    d.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
+    check("P4 perfil Escape fecha e devolve foco a atleta",
+      d.getElementById("perfilOverlay").hidden&&d.activeElement===d.querySelector('.tabBtn.sel'));
+    w.__ctx.abrirPerfilJogadora("9002",{team:"Lusitano FC",season:seasonNow,escalao:"Sénior Feminino"},"Sénior Feminino");
     const backTeamBtn=d.querySelector('#perfilOverlay [data-action="perfil-equipa"]');
     backTeamBtn.dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
     check("retroceder atleta volta colectivas equipa",
@@ -2666,6 +2702,80 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     w.__ctx.store.activeGameId=previousActive;
     w.__ctx.store.games=w.__ctx.store.games.filter(g=>g.id!=="p3-activo");
   }catch(e){ fail.push("excepção prioridade3: "+(e.stack||e.message)); }
+
+  // Prioridade 4: render so da vista visivel, nos/tempo sinteticos,
+  // teclado no campo, foco preservado e listas longas com tecto.
+  try{
+    const p4Prev={game:w.__ctx.game,games:w.__ctx.store.games,active:w.__ctx.store.activeGameId,
+      current:w.__ctx.store.current,tab:w.__ctx.currentTab,view:w.__ctx.liveView};
+    const p4Roster=prefix=>Array.from({length:16},(_,i)=>[i+1,prefix+" Jogadora "+(i+1)]);
+    const p4Game={id:"p4-perf",season:"2026/27",escalao:"Sénior Feminino",teamName:"Equipa A",oppName:"Equipa B",
+      date:"2026-12-22",part:1,clockElapsed:0,clockStart:null,team:"MinhaEquipa",player:p4Roster("Casa")[1],
+      situacao:"Igualdade",defLus:"6-0",defAdv:"6-0",
+      rosters:{MinhaEquipa:p4Roster("Casa"),"Adversário":p4Roster("Fora")},
+      onCourtByTeam:{MinhaEquipa:p4Roster("Casa").slice(0,7).map(x=>x[1]),
+        "Adversário":p4Roster("Fora").slice(0,7).map(x=>x[1])},
+      onCourt:p4Roster("Casa").slice(0,7).map(x=>x[1]),
+      minutesByCourt:{MinhaEquipa:{},"Adversário":{}},minutesByCipa:{},
+      gr:"1 Casa Jogadora 1",grAdv:"1 Fora Jogadora 1",events:[],finished:false,targets:{}};
+    const p4Results=["Golo","Defesa","Fora / Poste","Perda Bola","Falta Sofrida"];
+    for(let i=0;i<200;i++){const home=i%2===0;p4Game.events.push({id:"p4-"+i,t:i*15,parte:i<100?1:2,
+      equipa:home?"MinhaEquipa":"Adversário",numero:2+(i%14),
+      jogadora:(home?"Casa":"Fora")+" Jogadora "+(2+(i%14)),resultado:p4Results[i%5],
+      tipo:i%5<3?"Penetração":null,zona:i%5<3?"Centro":null,situacao:"Igualdade",
+      gr:p4Game.gr,grAdv:p4Game.grAdv,
+      lineups:{MinhaEquipa:p4Game.onCourtByTeam.MinhaEquipa,"Adversário":p4Game.onCourtByTeam["Adversário"]}});}
+    w.__ctx.store.games=[p4Game];w.__ctx.store.current=p4Game.id;
+    w.__ctx.store.activeGameId=p4Game.id;w.__ctx.game=p4Game;
+    w.__ctx.currentTab="live";w.__ctx.liveView="recolha";w.__ctx._liveViewGameId=null;
+    ["summary","individual","liveMaps","livePlusMinus","timeline","events"].forEach(id=>{
+      d.getElementById(id).innerHTML='<span data-p4-sentinel="1">sentinela</span>';});
+    w.__ctx.render();
+    const p4Nodes=d.getElementById("panel-live").querySelectorAll("*").length;
+    const p4HiddenNodes=[...d.querySelectorAll("[data-live-panel][hidden]")]
+      .reduce((n,el)=>n+el.querySelectorAll("*").length,0);
+    const p4Times=[];
+    for(let i=0;i<5;i++){const a=performance.now();w.__ctx.render();p4Times.push(performance.now()-a);}
+    p4Times.sort((a,b)=>a-b);
+    const p4Median=p4Times[2];
+    console.log("P4 PERF recolha 200 eventos 16+16 medianaMs="+p4Median.toFixed(2)+
+      " nos="+p4Nodes+" nosEscondidos="+p4HiddenNodes);
+    check("P4 render recolha nao constroi vistas escondidas nos tempo",
+      !d.querySelector("[data-p4-sentinel]")&&
+      d.getElementById("summary").innerHTML===""&&d.getElementById("individual").innerHTML===""&&
+      d.getElementById("timeline").innerHTML===""&&p4Nodes<1500&&p4HiddenNodes<150&&p4Median<80&&
+      d.getElementById("scoreLus").textContent==="20");
+    const p4PlayerBtn=d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="2"]');
+    p4PlayerBtn.focus();w.__ctx.render();
+    check("P4 foco plantel preservado apos render",
+      d.activeElement&&d.activeElement.dataset.selectTeam==="MinhaEquipa"&&
+      d.activeElement.dataset.selectPlayer==="2");
+    w.__ctx.pendingResult="Golo";
+    const p4Zone=[...d.querySelectorAll("#court rect.zone")]
+      .find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro");
+    const p4EventsBefore=p4Game.events.length;
+    p4Zone.focus();
+    p4Zone.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+    check("P4 campo teclado Enter regista zona focavel",
+      p4Zone.getAttribute("role")==="button"&&p4Zone.getAttribute("tabindex")==="0"&&
+      p4Zone.getAttribute("aria-label").includes("Penetração Centro")&&
+      p4Game.events.length===p4EventsBefore+1);
+    click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
+    check("P4 timeline eventos tecto 80 mostrar mais",
+      d.querySelectorAll("#events .liveEventCard").length===80&&
+      d.querySelectorAll("#timeline .liveTimelineEvent").length===80&&
+      !!d.getElementById("liveEventsMore")&&!!d.getElementById("liveTimelineMore"));
+    const p4Css=fs.readFileSync("app/css/app.css","utf8");
+    check("P4 cabecalho compacto portrait landscape contraste foco",
+      p4Css.includes("@media (orientation:landscape) and (min-width:900px)")&&
+      p4Css.includes("@media (orientation:portrait) and (min-width:700px) and (max-width:1024px)")&&
+      p4Css.includes("#liveViewNav{grid-template-columns:repeat(7,minmax(0,1fr))}")&&
+      p4Css.includes("--hm-focus:#92400e")&&p4Css.includes(".livePlayerMain{min-height:104px}")&&
+      p4Css.includes(".livePlayerActions button{min-height:44px"));
+    w.__ctx.game=p4Prev.game;w.__ctx.store.games=p4Prev.games;
+    w.__ctx.store.activeGameId=p4Prev.active;w.__ctx.store.current=p4Prev.current;
+    w.__ctx.currentTab=p4Prev.tab;w.__ctx.liveView=p4Prev.view;w.__ctx._liveViewGameId=null;
+  }catch(e){ fail.push("excepção prioridade4: "+(e.stack||e.message)); }
 clearTimeout(testWatchdog);
 const shownOk=testFilter?ok.filter(x=>x.toLowerCase().includes(testFilter)):ok;
 const shownFail=testFilter?fail.filter(x=>x.toLowerCase().includes(testFilter)):fail;
