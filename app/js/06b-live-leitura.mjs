@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.92.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.92.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.92.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.92.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.92.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.92.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.92.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.93.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.93.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.93.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.93.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.93.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.93.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.93.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -1277,7 +1277,7 @@ function renderPlusMinus(){
   box.querySelectorAll("[data-pm-tab]").forEach(b=>b.onclick=()=>{
     ctx.plusMinusTab=b.dataset.pmTab;renderPlusMinus();});
 }
-ctx.liveView="recolha";
+// liveView nasce "recolha" no estado central (etapa 3).
 // Prioridade 4: cada vista Ao vivo constroi-se so quando esta visivel.
 // Contentores dinamicos das vistas escondidas sao limpos para nao manter
 // milhares de nos mortos no DOM; a estrutura/botoes estaticos ficam.
@@ -1303,7 +1303,7 @@ function renderLivePanel(view){
 }
 function setLiveView(view,scroll,opts){
   if(!["recolha","geral","individual","mapas","plusminus","timeline"].includes(view))view="recolha";
-  ctx.liveView=view;
+  ctx.dispatch({type:ctx.centralActionTypes.LIVE_VIEW_CHANGED,payload:{view}});
   document.querySelectorAll("[data-live-panel]").forEach(el=>{el.hidden=el.dataset.livePanel!==view;});
   document.querySelectorAll("#liveViewNav [data-live-view]").forEach(b=>{
     const active=b.dataset.liveView===view;
@@ -1388,17 +1388,21 @@ function render(){
   if(ctx._liveViewGameId!==ctx.game.id){ctx._liveViewGameId=ctx.game.id;ctx.liveView="recolha";ctx.liveReplayIndex=0;ctx.liveEventsLimit=80;ctx.liveTimelineLimit=80;}
   const focus=captureLiveFocus();
   setLiveView(ctx.liveView||"recolha",false,{skipRender:true});
-  renderTabs(); renderLiveHeader(); renderGames();
+  renderTabs();
   const liveVisible=ctx.currentTab==="live"||
     (ctx.store.activeGameId===ctx.game.id&&!ctx.game.finished);
   if(!liveVisible){
-    // Outra aba visivel: nao construir Ao vivo escondido. Fica marcado
-    // para construir uma vez ao entrar em Ao vivo (setTab).
-    ctx._liveRenderDirty=true;
+    // Etapa 3: outra aba visivel nao constroi os paineis Ao vivo
+    // escondidos. Cabecalho/selector sao chrome partilhado leve e ficam
+    // actuais; a vista fica suja no scheduler e constroi uma vez ao
+    // entrar em Ao vivo (flushVisibleRender no setTab).
+    renderLiveHeader(); renderGames();
+    ctx.requestRender("live");
     restoreLiveFocus(focus);
     return;
   }
   ctx._liveRenderDirty=false;
+  renderLiveHeader(); renderGames();
   renderTestRepair(); renderClockPartButtons(); renderWizardButton(); renderTimers();
   if(ctx.liveView==="recolha"){
     renderPlayers(); renderSystems(); renderResults(); renderCourt();
@@ -1803,5 +1807,7 @@ $("saveRosters").onclick = () => {
   if(lus.length) ctx.game.rosters.MinhaEquipa = lus;
   if(adv.length) ctx.game.rosters["Adversário"] = adv;
   ctx.game.player = null; save(); render(); mostrarMensagem("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
+// Etapa 3: Ao vivo e uma vista do scheduler central.
+ctx.registerViewRenderer("live",render);
 export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderPlusMinus, plusMinusHtml, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderLivePanel, renderLiveHeader, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton });
 export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderPlusMinus, plusMinusHtml, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderLivePanel, renderLiveHeader, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton };

@@ -57,7 +57,7 @@ for (const [name, max] of Object.entries(budgets)) {
 // posses, agregados e Plus/Minus não podem voltar a importar interface,
 // contexto global, DOM, storage ou rede. A apresentação importa o núcleo;
 // nunca o contrário.
-const pureFiles = ["00b-versao.mjs", "01a-nucleo-estatistico.mjs",
+const pureFiles = ["00b-versao.mjs", "00c-estado-central.mjs", "01a-nucleo-estatistico.mjs",
   "12-etapa4-posses.mjs", "14-fase4-core.mjs", "19-plus-minus.mjs"];
 const pureForbidden = /\b(document|localStorage|sessionStorage|navigator|caches)\b|fetch\s*\(|01-utils-xg|contexto\.mjs/;
 for (const name of pureFiles) {
@@ -66,4 +66,21 @@ for (const name of pureFiles) {
     throw new Error(`${name} atravessou a fronteira do núcleo puro`);
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado`);
+// Arquitectura etapa 3: estado central e a fonte unica; navegacao e
+// render passam por accoes nomeadas/scheduler, nao por escrita directa
+// da aba nem desenho de vistas escondidas no setTab.
+{
+  const contexto = fs.readFileSync(path.join(root, "app/js/contexto.mjs"), "utf8");
+  const abas = fs.readFileSync(path.join(root, "app/js/08b-consulta-abas.mjs"), "utf8");
+  const live = fs.readFileSync(path.join(root, "app/js/06b-live-leitura.mjs"), "utf8");
+  if (!contexto.includes("createCentralState") || !contexto.includes("createRenderScheduler") ||
+      !contexto.includes("centralAccessor"))
+    throw new Error("contexto.mjs sem estado central/scheduler da etapa 3");
+  if (!abas.includes("TAB_CHANGED") || !abas.includes("ctx.requestRender(tab)") ||
+      !abas.includes("flushVisibleRender"))
+    throw new Error("08b sem accao de navegacao/render visivel da etapa 3");
+  if (!live.includes("LIVE_VIEW_CHANGED") || !live.includes('ctx.requestRender("live")'))
+    throw new Error("06b sem accao live-view/render visivel da etapa 3");
+}
+
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3`);

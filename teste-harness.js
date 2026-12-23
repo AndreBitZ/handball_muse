@@ -13,6 +13,7 @@ function inlineModules() {
     .replace(/^export\s+/gm, "");
   const wrap = f => "(()=>{\n" + strip(read(f)) + "\n})();";
   const parts = [
+    strip(read("00c-estado-central.mjs")),
     strip(read("contexto.mjs")),
     "ctx.lazyLoaded={relatorios:true,treino:true,leitura:true,posjogo:true}; window.__ctx=ctx;",
     "const HandballContracts=(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\nreturn HandballContracts;})();",

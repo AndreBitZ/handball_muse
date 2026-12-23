@@ -7,8 +7,8 @@
 // chamado por botao no Mac) e cortes confirmados servem so para medir
 // erro/correcções evitadas. Sem DOM, sem rede, sem upload, sem API: o
 // video, os frames e o audio nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.92.0";
-import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.92.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.93.0";
+import { HandballClipReview } from "./25-revisao-cortes.mjs?v=v8.93.0";
 
 export const LOCAL_ANALYSIS_SCOPES = Object.freeze([
   { key: "ativos", label: "Activos (por rever + confirmados p/ medir)" },

@@ -1,21 +1,90 @@
 // handball_muse contexto.mjs - interface explicita partilhada entre modulos.
-// Fase 2 completa: estado mutavel e funcoes registadas vivem aqui, importados
-// por cada modulo. Nao ha globais partilhados; a unica ponte global e a dos
-// handlers inline em main.mjs (abrirJogo/abrirPerfil*/fecharPerfil/filterValues).
+// Arquitectura etapa 3: dominio/navegacao/sessao vivem no estado central
+// (00c-estado-central.mjs) e mudam por accoes nomeadas. Os acessores
+// ctx.store/game/currentTab/liveView/... sao compatibilidade para os
+// modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
+// Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.93.0";
+
+const centralState = HandballCentralState.createCentralState();
+const renderScheduler = HandballCentralState.createRenderScheduler({
+  getVisibleView: () => centralState.getState().navigation.currentTab
+});
+const ACTIONS = HandballCentralState.ACTION_TYPES;
+
+export function getCentralState() { return centralState.getState(); }
+export function dispatchCentral(action) { return centralState.dispatch(action); }
+export function subscribeCentral(listener) { return centralState.subscribe(listener); }
+export function registerViewRenderer(view, renderer) {
+  return renderScheduler.register(view, renderer);
+}
+export function requestRender(view, ...args) {
+  return renderScheduler.request(view, ...args);
+}
+export function flushVisibleRender(...args) {
+  return renderScheduler.flushVisible(...args);
+}
+
 export const ctx = {
   modules: {},
   lazyLoaded: {},
-  // estado mutavel (antes globais classicos)
-  store: null, game: null, contractReport: null,
+  contractReport: null,
   applyingRemote: false, localChangeCounter: 0,
-  pendingResult: null, wakeLock: null, wizard: null, pendingShot: null,
+  wakeLock: null,
   idbPromise: null, idbEntityStatus: "por verificar",
-  lastAddAt: 0, lastAddKey: "", indSel: null, tlFilter: "Todos",
+  lastAddAt: 0, lastAddKey: "",
   driveConfig: {}, driveToken: null, driveTokenExpiry: 0,
   driveSyncPromise: null, driveSyncTimer: null,
-  currentTab: "inicio", selectedGameId: null, lastMinuteTick: 0,
-  trainingDraft: null, voiceRecognition: null, voicePending: null
+  lastMinuteTick: 0,
+  voiceRecognition: null,
+  centralState,
+  centralActionTypes: ACTIONS,
+  dispatch: dispatchCentral,
+  getCentralState,
+  subscribeCentral,
+  registerViewRenderer,
+  requestRender,
+  flushVisibleRender,
+  renderScheduler
 };
+
+// Acessor de compatibilidade: escrita = accao nomeada (sem accao quando
+// o valor nao muda, para renders repetidos nao encherem o historico).
+function centralAccessor(slice, key, type, payloadKey) {
+  return {
+    enumerable: true,
+    configurable: true,
+    get: () => centralState.getState()[slice][key],
+    set: value => {
+      if (Object.is(centralState.getState()[slice][key], value)) return;
+      centralState.dispatch({ type, payload: { [payloadKey]: value } });
+    }
+  };
+}
+Object.defineProperties(ctx, {
+  store: centralAccessor("domain", "store", ACTIONS.STORE_REPLACED, "store"),
+  game: centralAccessor("domain", "game", ACTIONS.GAME_SELECTED, "game"),
+  currentTab: centralAccessor("navigation", "currentTab", ACTIONS.TAB_CHANGED, "tab"),
+  liveView: centralAccessor("navigation", "liveView", ACTIONS.LIVE_VIEW_CHANGED, "view"),
+  selectedGameId: centralAccessor("navigation", "selectedGameId", ACTIONS.GAME_OPENED, "gameId"),
+  pendingResult: centralAccessor("session", "pendingResult", ACTIONS.PENDING_RESULT_CHANGED, "value"),
+  wizard: centralAccessor("session", "wizard", ACTIONS.WIZARD_CHANGED, "value"),
+  pendingShot: centralAccessor("session", "pendingShot", ACTIONS.PENDING_SHOT_CHANGED, "value"),
+  indSel: centralAccessor("session", "indSel", ACTIONS.INDIVIDUAL_SELECTION_CHANGED, "value"),
+  tlFilter: centralAccessor("session", "tlFilter", ACTIONS.TIMELINE_FILTER_CHANGED, "value"),
+  trainingDraft: centralAccessor("session", "trainingDraft", ACTIONS.TRAINING_DRAFT_CHANGED, "value"),
+  voicePending: centralAccessor("session", "voicePending", ACTIONS.VOICE_PENDING_CHANGED, "value"),
+  // Compatibilidade: _liveRenderDirty e a marca "live suja" do scheduler.
+  _liveRenderDirty: {
+    enumerable: true,
+    configurable: true,
+    get: () => renderScheduler.isDirty("live"),
+    set: value => {
+      if (value) renderScheduler.markDirty("live");
+      else renderScheduler.clearDirty("live");
+    }
+  }
+});
 export function registerModule(name, api) {
   ctx.modules[name] = Object.freeze(Object.keys(api));
   Object.assign(ctx, api);
@@ -116,7 +185,7 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.92.0";
+export const ASSET_VERSION = "v8.93.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],

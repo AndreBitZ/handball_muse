@@ -7,10 +7,11 @@ import fs from "node:fs";
 import {
   HandballStats, XG, xgOf, ratingBreakdown, goalkeeperRatingBreakdown,
   pointsOf, pairInfo, isPaceSimpleEvent, isPaceCompleteEvent
-} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.92.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.92.0";
-import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.92.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.92.0";
+} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.93.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.93.0";
+import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.93.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.93.0";
+import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.93.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -99,9 +100,26 @@ ok("Plus/Minus puro recusa inventar sete sem cobertura", () => {
   assert.match(text, /Plus\/Minus|sem cobertura|sete/i);
 });
 
+ok("estado central puro: accoes nomeadas e render so visivel", () => {
+  const central = HandballCentralState.createCentralState();
+  central.dispatch({ type: "navigation/tab-changed", payload: { tab: "equipas" } });
+  assert.equal(central.getState().navigation.currentTab, "equipas");
+  assert.throws(() => central.dispatch({ type: "qualquer/coisa" }));
+  let visible = "inicio", renders = 0;
+  const scheduler = HandballCentralState.createRenderScheduler({ getVisibleView: () => visible });
+  scheduler.register("equipas", () => { renders++; });
+  assert.equal(scheduler.request("equipas"), false);
+  assert.equal(renders, 0);
+  visible = "equipas";
+  assert.equal(scheduler.flushVisible(), true);
+  assert.equal(scheduler.flushVisible(), false);
+  assert.equal(renders, 1);
+});
+
 ok("fronteira pura: sem browser/storage/rede/interface", () => {
   const files = [
     "app/js/00b-versao.mjs",
+    "app/js/00c-estado-central.mjs",
     "app/js/01a-nucleo-estatistico.mjs",
     "app/js/12-etapa4-posses.mjs",
     "app/js/14-fase4-core.mjs",

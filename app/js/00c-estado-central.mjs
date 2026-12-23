@@ -1,0 +1,175 @@
+// @ts-check
+// handball_muse modulo 00c-estado-central.mjs
+// Arquitectura etapa 3: fonte unica de verdade para as fatias nucleares
+// (dominio, navegacao e sessao), alteradas por accoes nomeadas. Modulo
+// puro: sem DOM, storage, rede ou interface. Os objectos de dominio
+// (store/game) continuam mutaveis por dentro nesta etapa; o que fica
+// centralizado e a sua identidade/substituicao e todo o estado de
+// navegacao/sessao. Credenciais, tokens e handles do browser ficam fora.
+
+export const CENTRAL_ACTION_TYPES = Object.freeze({
+  STORE_REPLACED: "domain/store-replaced",
+  GAME_SELECTED: "domain/game-selected",
+  TAB_CHANGED: "navigation/tab-changed",
+  LIVE_VIEW_CHANGED: "navigation/live-view-changed",
+  GAME_OPENED: "navigation/game-opened",
+  PENDING_RESULT_CHANGED: "session/pending-result-changed",
+  WIZARD_CHANGED: "session/wizard-changed",
+  PENDING_SHOT_CHANGED: "session/pending-shot-changed",
+  INDIVIDUAL_SELECTION_CHANGED: "session/individual-selection-changed",
+  TIMELINE_FILTER_CHANGED: "session/timeline-filter-changed",
+  TRAINING_DRAFT_CHANGED: "session/training-draft-changed",
+  VOICE_PENDING_CHANGED: "session/voice-pending-changed"
+});
+
+const KNOWN_ACTIONS = new Set(Object.values(CENTRAL_ACTION_TYPES));
+const MAX_ACTION_HISTORY = 100;
+
+function initialSlices(initial = {}) {
+  const domain = initial.domain || {};
+  const navigation = initial.navigation || {};
+  const session = initial.session || {};
+  return {
+    domain: {
+      store: domain.store ?? null,
+      game: domain.game ?? null
+    },
+    navigation: {
+      currentTab: navigation.currentTab || "inicio",
+      liveView: navigation.liveView || "recolha",
+      selectedGameId: navigation.selectedGameId ?? null
+    },
+    session: {
+      pendingResult: session.pendingResult ?? null,
+      wizard: session.wizard ?? null,
+      pendingShot: session.pendingShot ?? null,
+      indSel: session.indSel ?? null,
+      tlFilter: session.tlFilter || "Todos",
+      trainingDraft: session.trainingDraft ?? null,
+      voicePending: session.voicePending ?? null
+    }
+  };
+}
+
+function reduce(state, action) {
+  const p = action.payload || {};
+  switch (action.type) {
+    case CENTRAL_ACTION_TYPES.STORE_REPLACED:
+      return { ...state, domain: { ...state.domain, store: p.store ?? null } };
+    case CENTRAL_ACTION_TYPES.GAME_SELECTED:
+      return { ...state, domain: { ...state.domain, game: p.game ?? null } };
+    case CENTRAL_ACTION_TYPES.TAB_CHANGED:
+      return { ...state, navigation: { ...state.navigation, currentTab: p.tab } };
+    case CENTRAL_ACTION_TYPES.LIVE_VIEW_CHANGED:
+      return { ...state, navigation: { ...state.navigation, liveView: p.view } };
+    case CENTRAL_ACTION_TYPES.GAME_OPENED:
+      return { ...state, navigation: { ...state.navigation, selectedGameId: p.gameId ?? null } };
+    case CENTRAL_ACTION_TYPES.PENDING_RESULT_CHANGED:
+      return { ...state, session: { ...state.session, pendingResult: p.value ?? null } };
+    case CENTRAL_ACTION_TYPES.WIZARD_CHANGED:
+      return { ...state, session: { ...state.session, wizard: p.value ?? null } };
+    case CENTRAL_ACTION_TYPES.PENDING_SHOT_CHANGED:
+      return { ...state, session: { ...state.session, pendingShot: p.value ?? null } };
+    case CENTRAL_ACTION_TYPES.INDIVIDUAL_SELECTION_CHANGED:
+      return { ...state, session: { ...state.session, indSel: p.value ?? null } };
+    case CENTRAL_ACTION_TYPES.TIMELINE_FILTER_CHANGED:
+      return { ...state, session: { ...state.session, tlFilter: p.value || "Todos" } };
+    case CENTRAL_ACTION_TYPES.TRAINING_DRAFT_CHANGED:
+      return { ...state, session: { ...state.session, trainingDraft: p.value ?? null } };
+    case CENTRAL_ACTION_TYPES.VOICE_PENDING_CHANGED:
+      return { ...state, session: { ...state.session, voicePending: p.value ?? null } };
+    default:
+      return state;
+  }
+}
+
+export function createCentralState(initial) {
+  let state = initialSlices(initial);
+  let sequence = 0;
+  const listeners = new Set();
+  const history = [];
+
+  function getState() { return state; }
+
+  function dispatch(action) {
+    if (!action || typeof action.type !== "string" || !KNOWN_ACTIONS.has(action.type))
+      throw new Error("Accao central desconhecida: " + String(action && action.type));
+    const previous = state;
+    state = reduce(state, action);
+    sequence += 1;
+    // Historico so com metadados: nunca payloads (dados, credenciais).
+    history.push(Object.freeze({ sequence, type: action.type }));
+    if (history.length > MAX_ACTION_HISTORY) history.shift();
+    const event = Object.freeze({ action: Object.freeze({ type: action.type }), previous, state, sequence });
+    for (const listener of [...listeners]) listener(event);
+    return state;
+  }
+
+  function subscribe(listener) {
+    if (typeof listener !== "function") throw new Error("Subscritor central invalido");
+    listeners.add(listener);
+    return () => listeners.delete(listener);
+  }
+
+  return Object.freeze({
+    getState,
+    dispatch,
+    subscribe,
+    actionHistory: () => [...history]
+  });
+}
+
+// Render so da vista visivel: vistas escondidas ficam marcadas sujas e
+// constroem uma unica vez quando passam a visiveis (flushVisible).
+// Sincrono de proposito: o registo ao vivo nao pode esperar por frames.
+export function createRenderScheduler({ getVisibleView }) {
+  if (typeof getVisibleView !== "function")
+    throw new Error("Render scheduler sem getVisibleView");
+  const renderers = new Map();
+  const dirty = new Set();
+  let rendering = null;
+
+  function register(view, renderer) {
+    if (!view || typeof renderer !== "function")
+      throw new Error("Renderer de vista invalido: " + String(view));
+    renderers.set(view, renderer);
+    return () => { if (renderers.get(view) === renderer) renderers.delete(view); };
+  }
+
+  function request(view, ...args) {
+    if (view !== getVisibleView()) {
+      dirty.add(view);
+      return false;
+    }
+    const renderer = renderers.get(view);
+    if (!renderer) { dirty.add(view); return false; }
+    dirty.delete(view);
+    if (rendering === view) return true; // reentrada: ja esta a construir
+    rendering = view;
+    try { renderer(...args); }
+    finally { rendering = null; }
+    return true;
+  }
+
+  function flushVisible(...args) {
+    const view = getVisibleView();
+    if (!dirty.has(view)) return false;
+    return request(view, ...args);
+  }
+
+  return Object.freeze({
+    register,
+    request,
+    flushVisible,
+    markDirty: view => { dirty.add(view); },
+    isDirty: view => dirty.has(view),
+    dirtyViews: () => [...dirty],
+    clearDirty: view => { dirty.delete(view); }
+  });
+}
+
+export const HandballCentralState = Object.freeze({
+  ACTION_TYPES: CENTRAL_ACTION_TYPES,
+  createCentralState,
+  createRenderScheduler
+});

@@ -2,38 +2,39 @@
 // com interfaces explicitas via contexto.mjs. Relatorios/FAP e treino sao
 // lazy: so carregam quando abertos (aba, perfil, pagina de jogo, relatorio).
 // Pos-jogo 24-30 tambem lazy: so ao abrir Video; nao pesa arranque iPad.
-import { ctx, ensureLazy, normalizeEscalao } from "./contexto.mjs?v=v8.92.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.92.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.92.0";
-import { HandballStats } from "./01a-nucleo-estatistico.mjs?v=v8.92.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.92.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.92.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.92.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.92.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.92.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.92.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.92.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.92.0";
-import { HandballAccessGate } from "./21-bloqueio-local.mjs?v=v8.92.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.92.0";
-import "./02-store-migracao.mjs?v=v8.92.0";
-import "./03-live-core.mjs?v=v8.92.0";
-import "./04-jogos-equipas-perfis.mjs?v=v8.92.0";
-import "./06-live-render.mjs?v=v8.92.0";
-import "./06b-live-leitura.mjs?v=v8.92.0";
-import "./07-export-drive-config.mjs?v=v8.92.0";
-import "./08-tabs-consulta.mjs?v=v8.92.0";
-import "./08b-consulta-abas.mjs?v=v8.92.0";
-import "./09-drive.mjs?v=v8.92.0";
-import "./09b-drive-merge-sync.mjs?v=v8.92.0";
-import "./09c-nvidia-definicoes.mjs?v=v8.92.0";
-import "./23-onboarding-google.mjs?v=v8.92.0";
-import "./11b-etapa3-voz.mjs?v=v8.92.0";
-import "./17b-pacote-ui.mjs?v=v8.92.0";
-import "./10-main-boot.mjs?v=v8.92.0";
+import { ctx, ensureLazy, normalizeEscalao } from "./contexto.mjs?v=v8.93.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.93.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.93.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.93.0";
+import { HandballStats } from "./01a-nucleo-estatistico.mjs?v=v8.93.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.93.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.93.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.93.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.93.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.93.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.93.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.93.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.93.0";
+import { HandballAccessGate } from "./21-bloqueio-local.mjs?v=v8.93.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.93.0";
+import "./02-store-migracao.mjs?v=v8.93.0";
+import "./03-live-core.mjs?v=v8.93.0";
+import "./04-jogos-equipas-perfis.mjs?v=v8.93.0";
+import "./06-live-render.mjs?v=v8.93.0";
+import "./06b-live-leitura.mjs?v=v8.93.0";
+import "./07-export-drive-config.mjs?v=v8.93.0";
+import "./08-tabs-consulta.mjs?v=v8.93.0";
+import "./08b-consulta-abas.mjs?v=v8.93.0";
+import "./09-drive.mjs?v=v8.93.0";
+import "./09b-drive-merge-sync.mjs?v=v8.93.0";
+import "./09c-nvidia-definicoes.mjs?v=v8.93.0";
+import "./23-onboarding-google.mjs?v=v8.93.0";
+import "./11b-etapa3-voz.mjs?v=v8.93.0";
+import "./17b-pacote-ui.mjs?v=v8.93.0";
+import "./10-main-boot.mjs?v=v8.93.0";
 
 export const EAGER_MODULES = Object.freeze([
-  "contexto.mjs","00-contratos-dados.mjs","00b-versao.mjs","01a-nucleo-estatistico.mjs","01-utils-xg.mjs","01b-campo-oficial.mjs","12-etapa4-posses.mjs",
+  "contexto.mjs","00-contratos-dados.mjs","00b-versao.mjs","00c-estado-central.mjs","01a-nucleo-estatistico.mjs","01-utils-xg.mjs","01b-campo-oficial.mjs","12-etapa4-posses.mjs",
   "02-store-migracao.mjs","03-live-core.mjs","04-jogos-equipas-perfis.mjs",
   "06-live-render.mjs","06b-live-leitura.mjs","07-export-drive-config.mjs",
   "02b-armazenamento-local.mjs","08-tabs-consulta.mjs","08b-consulta-abas.mjs","09-drive.mjs",
@@ -49,6 +50,8 @@ export const LAZY_MODULE_FILES = Object.freeze({
   fase5: "15-fase5-core.mjs"
 });
 ctx.modules["00-contratos-dados.mjs"]=Object.freeze(["HandballContracts"]);
+ctx.modules["00c-estado-central.mjs"]=Object.freeze(["HandballCentralState"]);
+ctx.HandballCentralState = HandballCentralState;
 ctx.modules["01b-campo-oficial.mjs"]=Object.freeze(["HandballCourt"]);
 ctx.modules["00b-versao.mjs"]=Object.freeze(["APP_VERSION"]);
 ctx.modules["01a-nucleo-estatistico.mjs"]=Object.freeze(["HandballStats","xgOf","ratingBreakdown","pointsOf"]);

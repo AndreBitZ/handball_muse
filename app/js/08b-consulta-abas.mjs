@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.92.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.92.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.92.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.92.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.93.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.93.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.93.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.93.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -498,7 +498,10 @@ function setTab(tab){
   if(isLiveLocked()&&tab!=="live") tab="live";
   if(tab==="live"&&!isLiveLocked()) tab="inicio";
   const sameTab=ctx.currentTab===tab;
-  ctx.currentTab=tab; ctx.store.uiTab=tab;
+  // Etapa 3: navegacao muda por accao nomeada no estado central;
+  // uiTab na store e so a copia persistida dessa mesma verdade.
+  ctx.dispatch({type:ctx.centralActionTypes.TAB_CHANGED,payload:{tab}});
+  ctx.store.uiTab=tab;
   renderTabs();
   // Diferidos: render ja com o nucleo; quando FAP/treinos adoptarem,
   // redesenhar a mesma aba preservando formulario/pesquisa/filtros.
@@ -524,23 +527,16 @@ function setTab(tab){
       });
     return;
   }
-  const draw=()=>{
-    if(tab==="inicio")renderCreateTab();
-    if(tab==="relatorios")renderReportsTab();
-    if(tab==="definicoes")renderSettingsTab();
-    if(tab==="jogos")renderGamesTab();
-    if(tab==="equipas")renderTeamsTab();
-    if(tab==="jogadoras")renderPlayersTab();
-    if(tab==="mais")renderMaisTab();
-    if(tab==="treino")renderTreinoTab();
-  };
+  // Etapa 3: so a aba visivel constroi; as outras ficam sujas no
+  // scheduler e constroem uma vez quando forem abertas.
+  const draw=()=>{ ctx.requestRender(tab); };
   try{
     if(sameTab)redrawPreserving(tab,draw); else draw();
   }catch(e){
     showRenderError(tab,e,()=>setTab(requestedTab));
     return;
   }
-  if(tab==="live"&&ctx._liveRenderDirty&&typeof ctx.render==="function")ctx.render();
+  if(tab==="live")ctx.flushVisibleRender();
   if(!sameTab)window.scrollTo({top:0,behavior:"smooth"});
 }
 function renderTabs(){
@@ -592,20 +588,21 @@ function setupTabs(){
   const lazyNeeds=ctx.currentTab==="relatorios"?["relatorios"]:
     ctx.currentTab==="treino"?["relatorios","treino"]:[];
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
-  const drawInitial=()=>{
-    if(ctx.currentTab==="mais")renderMaisTab();
-    if(ctx.currentTab==="treino")renderTreinoTab();
-    if(ctx.currentTab==="jogadoras")renderPlayersTab();
-    if(ctx.currentTab==="relatorios")renderReportsTab();
-    if(ctx.currentTab==="definicoes")renderSettingsTab();
-    if(ctx.currentTab==="jogos")renderGamesTab();
-    if(ctx.currentTab==="equipas")renderTeamsTab();
-  };
+  const drawInitial=()=>{ ctx.requestRender(ctx.currentTab); };
   if(pending)pending.then(drawInitial).catch(e=>{
     try{ if(ctx.currentTab==="treino")renderTreinoTab(); }
     catch(renderErr){ showRenderError(ctx.currentTab,renderErr,()=>setTab(ctx.currentTab)); return; }
     showLazyError(ctx.currentTab,e,()=>setTab(ctx.currentTab));
   }); else { try{drawInitial();}catch(e){showRenderError(ctx.currentTab,e,()=>setTab(ctx.currentTab));} }
 }
+// Etapa 3: registo dos renderers por vista no scheduler central.
+ctx.registerViewRenderer("inicio",renderCreateTab);
+ctx.registerViewRenderer("relatorios",renderReportsTab);
+ctx.registerViewRenderer("definicoes",renderSettingsTab);
+ctx.registerViewRenderer("jogos",renderGamesTab);
+ctx.registerViewRenderer("equipas",renderTeamsTab);
+ctx.registerViewRenderer("jogadoras",renderPlayersTab);
+ctx.registerViewRenderer("mais",renderMaisTab);
+ctx.registerViewRenderer("treino",renderTreinoTab);
 export const api = registerModule("08b-consulta-abas.mjs", { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving, showLazyError, showRenderError });
 export { renderGamesTab, renderTeamsTab, renderPlayersTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving, showLazyError, showRenderError };
