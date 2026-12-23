@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.85.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.85.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.85.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.85.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.85.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.86.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.86.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.86.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.86.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.86.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -253,11 +253,13 @@ function scoreOf(g){
 function renderSettingsTab(){
   const preserved=captureFormState($("panel-definicoes"));
   const card=$("driveCard");
+  const nvidiaCard=$("nvidiaSettingsCard");
   $("panel-definicoes").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Definições</span>
-    <h2>Está tudo seguro e ligado?</h2><p>Drive primeiro. O resto fica recolhido até precisares.</p>
+    <h2>Está tudo seguro e ligado?</h2><p>API Nvidia e Drive primeiro. O resto fica recolhido até precisares.</p>
     <div class="heroStats"><div class="heroStat"><b>${realGames().length}</b><span>jogos reais</span></div>
     <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos guardados</span></div>
     <div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas na base</span></div></div></div>
+    <div id="settingsNvidiaSlot"></div>
     <div id="settingsDriveSlot"></div>
     <h3>Registo ao vivo</h3>
     <p class="hint"><label><input type="checkbox" id="focusModeEnabled" ${ctx.store.focusModeEnabled?"checked":""}>
@@ -286,6 +288,7 @@ function renderSettingsTab(){
     <h3>Diagnóstico</h3>
     <p class="hint">Versão ${APP_VERSION} · ${realGames().length} jogo(s) real(is) · ${emptyUnfinishedGames().length} vazio(s) por terminar · ${ctx.store.games.length} no total · ${ctx.store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(ctx.store.atletas||{}).length} atletas · contratos de dados v1 (jogo/evento/atleta/treino, origem e confiança) · armazenamento: IndexedDB por entidades como fonte principal, gravação incremental, localStorage só definições/emergência do jogo activo, rollback antigo intacto e Drive como base canónica.</p></details>
     </section>`;
+  if(nvidiaCard)$("settingsNvidiaSlot").appendChild(nvidiaCard);
   if(card)$("settingsDriveSlot").appendChild(card);
   const snapRaw=localStorage.getItem("muse_andebol_snapshot_antes_migracao");
   let snap=null; try{snap=snapRaw?JSON.parse(snapRaw):null;}catch(e){}

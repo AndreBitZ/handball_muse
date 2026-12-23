@@ -1,12 +1,12 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.85.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.85.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.85.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.85.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.85.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.85.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.85.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.86.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.86.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.86.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.86.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.86.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.86.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.86.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -2167,21 +2167,79 @@ if(inspectBtn)inspectBtn.onclick=driveAction(async()=>{
 });
 const confirmBaseBtn=$("driveConfirmBaseBtn");
 if(confirmBaseBtn)confirmBaseBtn.onclick=driveAction(confirmInspectedBase);
+const nvidiaKeyStatus=text=>{const el=$("nvidiaApiKeyStatus");if(el)el.textContent=text;};
 const nvidiaSaveBtn=$("nvidiaSaveBtn");
 if(nvidiaSaveBtn)nvidiaSaveBtn.onclick=()=>{
+  if(deviceRole()!=="postgame"){
+    mostrarMensagem("A chave Nvidia só se guarda no Mac em Pós-jogo, nas Definições.");
+    return;
+  }
   const input=$("nvidiaApiKey"); const value=input?input.value.trim():"";
-  if(value.length<12){mostrarMensagem("Chave Nvidia incompleta. Cola a chave só neste campo, nunca na conversa.");return;}
+  if(value.length<12){
+    nvidiaKeyStatus("Chave Nvidia incompleta. Cola a chave completa só neste campo, nunca na conversa.");
+    mostrarMensagem("Chave Nvidia incompleta. Cola a chave só neste campo, nunca na conversa.");
+    if(input)input.focus();
+    return;
+  }
   ctx.driveConfig.nvidiaApiKey=value; if(input)input.value="";
   saveDriveConfig(); renderDrive();
-  mostrarMensagem("Chave Nvidia guardada só neste aparelho, valor oculto. Não sincroniza para a Drive nem entra em backups/exports.");
+  nvidiaKeyStatus("Chave guardada só neste Mac, valor oculto. Carrega Testar chave guardada para confirmar.");
+  mostrarMensagem("Chave Nvidia guardada só neste Mac, valor oculto. Não sincroniza para a Drive nem entra em backups/exports.");
+};
+const nvidiaTestBtn=$("nvidiaTestBtn");
+if(nvidiaTestBtn)nvidiaTestBtn.onclick=async()=>{
+  if(deviceRole()!=="postgame"){
+    mostrarMensagem("A chave Nvidia só se testa no Mac em Pós-jogo, nas Definições.");
+    return;
+  }
+  const input=$("nvidiaApiKey");
+  if(input&&input.value.trim()){
+    nvidiaKeyStatus("Chave nova por guardar. Guarda primeiro; o teste usa a guardada.");
+    mostrarMensagem("Guarda primeiro a chave nova; o teste usa a chave guardada.");
+    input.focus();
+    return;
+  }
+  const key=String(ctx.driveConfig.nvidiaApiKey||"").trim();
+  if(!key){
+    renderDrive();
+    nvidiaKeyStatus("Sem chave guardada neste Mac.");
+    return;
+  }
+  nvidiaTestBtn.disabled=true;
+  nvidiaKeyStatus("A testar a chave guardada na Nvidia, sem enviar frames…");
+  try{
+    await ensureLazy(["posjogo"]);
+    const api=ctx.HandballNvidiaPoc;
+    if(!api||typeof api.testNvidiaApiKey!=="function")
+      throw new Error("módulo Nvidia indisponível");
+    const result=await api.testNvidiaApiKey(key);
+    renderDrive();
+    nvidiaKeyStatus(result.message);
+    mostrarMensagem(result.message);
+  }catch(error){
+    const text="Teste inconclusivo: "+
+      String((error&&error.message)||error||"sem resposta")+
+      " A chave continua guardada só neste Mac.";
+    renderDrive();
+    nvidiaKeyStatus(text);
+    mostrarMensagem(text);
+  }
 };
 const nvidiaClearBtn=$("nvidiaClearBtn");
-if(nvidiaClearBtn)nvidiaClearBtn.onclick=()=>{
-  if(!ctx.driveConfig.nvidiaApiKey){mostrarMensagem("A chave Nvidia já não está configurada neste aparelho.");return;}
-  if(!confirm("Apagar a chave Nvidia guardada neste aparelho?"))return;
-  if(!confirm("Confirmar outra vez: apagar a chave Nvidia deste aparelho?"))return;
-  ctx.driveConfig.nvidiaApiKey=""; saveDriveConfig(); renderDrive();
-  mostrarMensagem("Chave Nvidia apagada deste aparelho.");
+if(nvidiaClearBtn)nvidiaClearBtn.onclick=async()=>{
+  if(!String(ctx.driveConfig.nvidiaApiKey||"").trim()){
+    renderDrive();
+    nvidiaKeyStatus("A chave Nvidia já não está configurada neste Mac.");
+    mostrarMensagem("A chave Nvidia já não está configurada neste Mac.");
+    return;
+  }
+  if(!await confirmarNaApp("Remover a chave Nvidia guardada neste Mac? O POC fica desligado até colares outra nas Definições."))return;
+  ctx.driveConfig.nvidiaApiKey="";
+  const input=$("nvidiaApiKey"); if(input)input.value="";
+  const consent=$("nvidiaConsent"); if(consent)consent.checked=false;
+  saveDriveConfig(); renderDrive();
+  nvidiaKeyStatus("Chave removida deste Mac. POC Nvidia desligado.");
+  mostrarMensagem("Chave Nvidia removida deste Mac.");
 };
 $("driveSaveConfigBtn").onclick = driveAction(async () => {
   readDriveConfigFromInputs();

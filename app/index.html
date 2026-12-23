@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.85.0">
-<link rel="icon" href="icon.svg?v=v8.85.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.86.0">
+<link rel="icon" href="icon.svg?v=v8.86.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.85.0">
+<link rel="stylesheet" href="css/app.css?v=v8.86.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -56,7 +56,7 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.85.0"></script>
+<script src="js/atualizar.js?v=v8.86.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
@@ -222,9 +222,20 @@
       <p class="hint" id="driveApiKeyState">Google API key: por verificar</p>
       <input id="driveApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key nova (só para substituir)">
       <p class="row"><button id="driveClearClientIdBtn">Apagar Client ID guardado</button><button id="driveClearApiKeyBtn">Apagar API key guardada</button></p>
-      <p class="hint" id="nvidiaApiKeyState">API Nvidia (opcional; entrada principal em Vídeo → Avançado; só neste Mac): por configurar</p>
-      <input id="nvidiaApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar chave Nvidia (só neste aparelho, valor nunca mostrado)">
-      <p class="row"><button id="nvidiaSaveBtn">Guardar chave Nvidia neste aparelho</button><button id="nvidiaClearBtn">Apagar chave Nvidia guardada</button></p>
+      <section class="card nvidiaSettingsCard" id="nvidiaSettingsCard" aria-labelledby="nvidiaSettingsTitle">
+        <h3 id="nvidiaSettingsTitle">API Nvidia — só neste Mac</h3>
+        <p class="hint">É aqui, nas <b>Definições</b>, que metes a chave: cola-a no campo, carrega <b>Guardar chave neste Mac</b> e depois <b>Testar chave guardada</b>. Fica mascarada e guardada só neste Mac. Nunca a metas na conversa, em fotografia, na Drive, em backups, exports ou sincronização. O POC continua em <b>Vídeo → Avançado</b> e exige consentimento explícito em cada execução.</p>
+        <p class="hint" id="nvidiaApiKeyState"><b>API Nvidia: por configurar neste Mac.</b></p>
+        <label>Chave API Nvidia
+          <input id="nvidiaApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar a chave Nvidia aqui">
+        </label>
+        <p class="row">
+          <button type="button" id="nvidiaSaveBtn" class="primary">Guardar chave neste Mac</button>
+          <button type="button" id="nvidiaTestBtn" disabled>Testar chave guardada</button>
+          <button type="button" id="nvidiaClearBtn" disabled>Remover chave</button>
+        </p>
+        <p class="hint" id="nvidiaApiKeyStatus" role="status">Testar só pergunta à Nvidia se a chave é aceite; não envia frames nem vídeo.</p>
+      </section>
       <p class="hint">Credenciais Google e Nvidia ficam só neste aparelho, mascaradas, e nunca entram na Drive, em backups, exports ou fotografias. Não coles chaves na conversa.</p>
       <p class="row">
         <button id="driveSaveConfigBtn">Guardar configuração</button>
@@ -339,8 +350,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.85.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.86.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.85.0"></script>
+<script type="module" src="js/main.mjs?v=v8.86.0"></script>
 </body>
 </html>

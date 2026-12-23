@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.85.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.85.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.85.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.85.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.85.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.86.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.86.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.86.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.86.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.86.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -30,6 +30,7 @@ const fmtClock = (...args) => callModule("fmtClock", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
+const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 function download(name, content, type){
@@ -690,7 +691,7 @@ function videoSectionHtml(g){
 
   ${panel("avancado","Avançado")}
   <p class="hint">Opcional. Não é preciso para ligar vídeo, criar, rever, exportar ou ver cortes.</p>
-  ${HandballVideoTabs.nvidiaKeyCardHtml(nvidiaKeyConfigured(),canEdit)}
+  ${HandballVideoTabs.nvidiaKeyStatusHtml(nvidiaKeyConfigured(),canEdit)}
   ${localAnalysisSectionHtml(g,meta,canEdit)}
   ${nvidiaPocSectionHtml(g,meta,canEdit)}
   ${trackingPocSectionHtml(g,meta,canEdit)}</div>
@@ -1878,7 +1879,7 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
       " Tempo total Nvidia "+analysisDecimal(last.totalProcessingSeconds)+
       " vs local "+analysisDecimal(last.localProcessingSeconds)+".":"")+
     (last.verdict?" Veredicto: "+escHtml(last.verdict):""):"";
-  return `<div class="videoCard localAnalysisCard"><h4>POC Nvidia opcional — frames seleccionados</h4>
+  return `<div class="videoCard localAnalysisCard" id="nvidiaPocCard"><h4>POC Nvidia opcional — frames seleccionados</h4>
   <p class="hint">${canEdit?
     "Opcional e desligado sem chave: envia só frames JPEG seleccionados do MP4 deste Mac para a Nvidia, <b>apenas com o teu consentimento explícito em cada execução</b>, sem nomes nem vídeo inteiro. A chave fica mascarada só neste Mac e nunca sincroniza. As respostas são sugestões; <b>nunca aplica sozinha</b>."
     :"O POC Nvidia faz-se só no Mac, com consentimento por execução. Aqui vês resumo e sugestões sincronizadas como metadados; chave e frames nunca vêm para este aparelho."}
@@ -1897,8 +1898,8 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
   </div>
   <p class="hint" id="nvidiaPlanStatus">Plano actual: ${plan.items.length} corte(s) (${plan.confirmedIndependent} confirmado(s) independente(s) para medição, mínimo ${plan.minimumConfirmed}; ${plan.proposed} proposto(s)), até ${plan.estimatedFrames} frame(s) JPEG de ${HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth}px, ${plan.estimatedRequests} pedido(s). Limites duros: ${HandballNvidiaPoc.NVIDIA_LIMITS.maxFrames} frames e ${Math.round(HandballNvidiaPoc.NVIDIA_LIMITS.maxTotalBytes/1048576)} MB por execução. ${escHtml(plan.warnings.join(" "))}</p>
   <p class="hint">${nvidiaKeyConfigured()?
-    "Chave Nvidia configurada neste Mac (valor oculto)."
-    :"Sem chave Nvidia neste Mac: mete-a no cartão API Nvidia no topo desta aba Avançado. Sem chave, este POC fica desligado e o núcleo local continua."}</p>
+    "Chave Nvidia configurada nas Definições deste Mac (valor oculto)."
+    :"Sem chave Nvidia neste Mac: mete-a em Mais → Definições → API Nvidia. Sem chave, este POC fica desligado e o núcleo local continua."}</p>
   <label class="videoConfirm"><input id="nvidiaConsent" type="checkbox"> Consinto enviar os frames seleccionados deste MP4 para a Nvidia nesta execução. Sei que saem do Mac para um serviço externo, sem nomes nem vídeo inteiro, mas com atletas visíveis e <b>podem incluir menores</b>; só consinto se tiver autorização para isso. Retenção e uso pela Nvidia regem-se pela minha conta e pelos termos/privacidade do serviço — a app não garante apagamento nem prazo de retenção. Pode ter custo/limites na minha conta.</label>
   <p class="row"><button id="nvidiaRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC Nvidia com consentimento</button>
   <button id="nvidiaCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
@@ -1987,7 +1988,7 @@ async function runNvidiaPocForGame(g,rerender){
   if(nvidiaPocState&&nvidiaPocState.running){
     mostrarMensagem("Já há um POC Nvidia a correr. Cancela ou espera.");return null;}
   if(!nvidiaKeyConfigured()){
-    mostrarMensagem("Sem chave Nvidia neste Mac o POC fica desligado. Mete a chave em Vídeo → Avançado → API Nvidia; o núcleo local continua disponível.");return null;}
+    mostrarMensagem("Sem chave Nvidia neste Mac o POC fica desligado. Mete a chave em Mais → Definições → API Nvidia; o núcleo local continua disponível.");return null;}
   const consentEl=$("nvidiaConsent");
   if(!consentEl||!consentEl.checked){
     mostrarMensagem("Sem consentimento explícito não envio frames para a Nvidia. Marca a caixa de consentimento desta execução.");return null;}
@@ -3386,15 +3387,16 @@ function readVideoMarginsFromForm(){
 }
 function bindVideoSection(g,rerender){
   const videoRoot=document.querySelector('[data-game-section="video"]');
-  HandballVideoTabs.bindVideoWorkTabs(videoRoot,g.id);
-  HandballVideoTabs.bindNvidiaKeyCard(videoRoot,{
-    getKey:()=>ctx.driveConfig&&ctx.driveConfig.nvidiaApiKey,
-    setKey:value=>{ctx.driveConfig.nvidiaApiKey=value;},
-    saveConfig:saveDriveConfig,renderDrive,
-    message:mostrarMensagem,
-    confirm:text=>confirmarNaApp(text),
-    testKey:key=>HandballNvidiaPoc.testNvidiaApiKey(key)
-  });
+  const goNvidiaSettings=()=>{
+    setTab("definicoes");
+    const card=$("nvidiaSettingsCard"),input=$("nvidiaApiKey");
+    if(card)card.scrollIntoView({behavior:"smooth",block:"start"});
+    if(input&&!input.disabled)input.focus({preventScroll:true});
+  };
+  HandballVideoTabs.bindVideoWorkTabs(videoRoot,g.id,
+    {goSettings:goNvidiaSettings});
+  if(videoRoot)videoRoot.querySelectorAll("[data-nvidia-settings-go]")
+    .forEach(button=>button.onclick=goNvidiaSettings);
   const exp=$("sessionExportBtn");
   if(exp)exp.onclick=()=>download(sessionFileName(g),sessionContent(g),"application/json");
   clipReviewRerender=rerender;

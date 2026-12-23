@@ -1,10 +1,10 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.85.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.85.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.85.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.85.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.85.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.86.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.86.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.86.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.86.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.86.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -79,10 +79,26 @@ function renderDeviceSecurity(){
     confirmBtn.disabled=!(pending&&pending.fingerprint&&!confirmed);
     confirmBtn.textContent=confirmed?"Base já confirmada":"Confirmar base inspeccionada";
   }
+  const nvidiaConfigured=!!String(ctx.driveConfig.nvidiaApiKey||"").trim();
+  const nvidiaIsMac=role==="postgame";
   const nvidiaState=$("nvidiaApiKeyState");
-  if(nvidiaState)nvidiaState.textContent="API Nvidia (opcional; Vídeo → Avançado; só neste Mac): "+
-    (ctx.driveConfig.nvidiaApiKey?"configurada neste aparelho (valor oculto)":"por configurar");
-  const nvidiaInput=$("nvidiaApiKey"); if(nvidiaInput)nvidiaInput.value="";
+  if(nvidiaState)nvidiaState.textContent=nvidiaConfigured
+    ? "API Nvidia: chave configurada neste Mac (valor oculto)."
+    : nvidiaIsMac
+      ? "API Nvidia: por configurar neste Mac."
+      : "API Nvidia: só se configura no Mac em Pós-jogo; neste aparelho não se guarda a chave.";
+  const nvidiaInput=$("nvidiaApiKey");
+  if(nvidiaInput){
+    nvidiaInput.disabled=!nvidiaIsMac;
+    nvidiaInput.placeholder=nvidiaConfigured
+      ? "Colar chave nova só para substituir" : "Colar a chave Nvidia aqui";
+  }
+  const nvidiaSaveBtn=$("nvidiaSaveBtn");
+  if(nvidiaSaveBtn)nvidiaSaveBtn.disabled=!nvidiaIsMac;
+  const nvidiaTestBtn=$("nvidiaTestBtn");
+  if(nvidiaTestBtn)nvidiaTestBtn.disabled=!nvidiaIsMac||!nvidiaConfigured;
+  const nvidiaClearBtn=$("nvidiaClearBtn");
+  if(nvidiaClearBtn)nvidiaClearBtn.disabled=!nvidiaConfigured;
 }
 function renderDrive(){
   // Etapa 6: credenciais nunca repostas visiveis. Campos nascem vazios;

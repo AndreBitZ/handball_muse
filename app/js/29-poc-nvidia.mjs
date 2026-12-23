@@ -8,8 +8,8 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.85.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.85.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.86.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.86.0";
 
 export const NVIDIA_ENDPOINT =
   "https://integrate.api.nvidia.com/v1/chat/completions";
@@ -272,7 +272,7 @@ export async function testNvidiaApiKey(apiKey, options = {}) {
   const key = String(apiKey || "").trim();
   if (key.length < 12)
     return { ok: false, kind: "chave", status: 0,
-      message: "Chave Nvidia incompleta neste Mac. Cola a chave completa em Vídeo → Avançado → API Nvidia e guarda." };
+      message: "Chave Nvidia incompleta neste Mac. Cola a chave completa em Mais → Definições → API Nvidia e guarda." };
   const fetchImpl = options.fetchImpl ||
     (typeof fetch === "function" ? fetch : null);
   if (!fetchImpl)
@@ -296,7 +296,7 @@ export async function testNvidiaApiKey(apiKey, options = {}) {
         message: "Chave Nvidia aceite neste Mac. Não foram enviados frames. Correr o POC continua a exigir consentimento em cada execução." };
     if (status === 401 || status === 403)
       return { ok: false, kind: "chave", status,
-        message: "Nvidia recusou a chave guardada (HTTP " + status + "). Substitui-a em Vídeo → Avançado → API Nvidia; o núcleo local continua disponível." };
+        message: "Nvidia recusou a chave guardada (HTTP " + status + "). Substitui-a em Mais → Definições → API Nvidia; o núcleo local continua disponível." };
     if (status === 429)
       return { ok: true, kind: "limite", status,
         message: "Chave Nvidia aceite, mas a conta atingiu o limite de pedidos (HTTP 429). Tenta o POC mais tarde." };
@@ -324,8 +324,8 @@ export async function runNvidiaPoc(options = {}) {
   if (!apiKey)
     return { ok: false, blocked: "sem-chave", requests: 0,
       error: "Sem chave Nvidia neste Mac o POC fica desligado. " +
-        "Guarda a chave em Definições → Google Drive (só neste " +
-        "aparelho); o núcleo local não precisa dela." };
+        "Guarda a chave em Mais → Definições → API Nvidia (só neste " +
+        "Mac); o núcleo local não precisa dela." };
   const items = (options.items || []).slice(0, NVIDIA_LIMITS.maxClips);
   const fetchImpl = options.fetchImpl ||
     (typeof fetch === "function" ? fetch : null);
