@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.80.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.80.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.80.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.80.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.80.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.81.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.81.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.81.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.81.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.81.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -607,7 +607,7 @@ function videoSectionHtml(g){
   <p class="hint" id="videoLocalStatus">${hasLocalVideo(g)?"MP4 seleccionado neste Mac: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para consulta local dos cortes."
     :(mp4?"Referência sincronizada: "+escHtml(mp4.name)+mp4Size+mp4Duration+" — o ficheiro está no Mac, não neste aparelho."
     :"Sem referência MP4 local.")}</p>
-  <video id="localVideoPlayer" controls playsinline preload="metadata" style="width:100%;max-height:60vh;background:#000;border-radius:12px;${hasLocalVideo(g)?"":"display:none"}"></video>
+  <div style="position:relative"><video id="localVideoPlayer" controls playsinline preload="metadata" style="width:100%;max-height:60vh;background:#000;border-radius:12px;display:block;${hasLocalVideo(g)?"":"display:none"}"></video><canvas id="trackingOverlay" hidden style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas></div>
   <p class="hint" id="localPlaylistStatus">Playlist MP4 parada. No iPad, cada evento abre o YouTube no timestamp calculado.</p>
   ${hasLocalVideo(g)?'<p class="row"><button id="localPlaylistPrev" style="flex:1;padding:12px">Evento anterior</button><button id="localPlaylistNext" style="flex:1;padding:12px">Evento seguinte</button><button id="localPlaylistStop" style="flex:1;padding:12px">Parar</button></p>':""}
   </div>
@@ -2162,6 +2162,7 @@ function bindNvidiaSection(g,rerender){
 // MP4 nunca saem do Mac. Sem promessa de posicoes completas: a camara segue
 // a bola com pan/zoom e nao ha calibracao do campo.
 let trackingPocState=null; // {gameId,running,controller,status}
+let trackingOverlayOn=false;
 function trackingIdentityText(identity){
   if(!identity)return "Anónimo — por identificar manualmente";
   const person=((identity.numero??"")+" "+(identity.nome||"")).trim();
@@ -2235,8 +2236,10 @@ function trackingTrackRows(g,meta,canEdit){
       <span class="clipStatusBadge">${track.manualIdentity?"Manual":"Anónimo"}</span>
       <span class="clipStatusBadge">${usable?"Utilizável":"Curto/não utilizável"}</span>
       ${duplicate?'<span class="clipStatusBadge">Aviso: atleta duplicada noutro trilho</span>':""}
+      ${track.colorSuggestion?'<span class="clipStatusBadge">Cor: grupo '+track.colorSuggestion.group+' · sugestão '+analysisPercent(track.colorSuggestion.confidence)+' · corrigível</span>':""}
+      ${track.estimatedPointCount?'<span class="clipStatusBadge">'+track.estimatedPointCount+' ponto(s) estimado(s)</span>':""}
       <small>${fmtClock(track.startSecond)}–${fmtClock(track.endSecond)} no vídeo · ${track.pointCount}/${track.expectedPoints} pontos · continuidade ${analysisPercent(track.continuity)} · ${track.gaps} falha(s) · ${track.suspectedSwaps} troca(s) suspeita(s)</small>
-      <small>Sectores da imagem: ${escHtml(track.sectors.join(", ")||"—")} · força média ${analysisPercent(track.meanStrength)} · coordenadas só da imagem, sem posição completa no campo.</small>
+      <small>Sectores da imagem: ${escHtml(track.sectors.join(", ")||"—")} · força média ${analysisPercent(track.meanStrength)} · ponto dos pés = centro inferior da caixa · coordenadas só da imagem, sem posição completa no campo.</small>
       <small>${escHtml(trackingIdentityText(track.manualIdentity))} · ${escHtml(reviewLabels[reviewStatus])}${duplicate?" · duplicada pode ser fragmentação e não conta duas vezes para precisão/recall":""}</small>${actions}</span></div>`;
   }).join("");
 }
@@ -2334,6 +2337,8 @@ function trackingPocSectionHtml(g,meta,canEdit){
     <progress id="trackingProgress" max="1" value="0"></progress>
     <span id="trackingStatus" class="hint">${escHtml(trackingPocState&&trackingPocState.gameId===g.id?trackingPocState.status||"A correr POC…":"A correr POC…")}</span>
   </div>`:""}
+  ${last?'<p class="hint" id="trackingCache">Fonte do último POC: '+escHtml(last.sourceFingerprint?last.sourceFingerprint.name:"não registada (execução antiga)")+' · algoritmo '+escHtml(last.algorithmVersion||"antigo")+(last.cacheKey?' · cache '+escHtml(last.cacheKey):' · sem chave de cache')+'. Mesma fonte/definições reutilizam com confirmação; diferente corre de novo.</p>':""}
+  ${canEdit&&last&&hasLocalVideo(g)?'<p class="row"><button type="button" id="trackingOverlayBtn" style="flex:1;padding:12px">'+(trackingOverlayOn?"Esconder trilhos no vídeo":"Mostrar trilhos no vídeo")+'</button></p><p class="hint">Anotação sobre o MP4 local: caixa, ponto dos pés, rótulo anónimo e confiança; tracejado amarelo = ponto estimado, não observado. Grupo de cor é sugestão corrigível, não equipa.</p>':""}
   <div id="trackingTracks">${trackingTrackRows(g,meta,canEdit)}</div>
   <p class="hint">Limites frios: movimento não é pessoa identificada; atletas juntas podem fundir-se, pan/zoom pode partir trilhos e trocas são apenas suspeitas por proximidade/cruzamento. Zonas não observadas nunca viram zero nem posição inventada.</p>
   </div>`;
@@ -2392,7 +2397,7 @@ async function sampleTrackingFrames(g,plan,hooks){
         if(previous){
           const detected=HandballTrackingPoc.detectMotionBlobs(
             previous,gray,canvas.width,canvas.height,
-            {sensitivity:plan.settings.sensitivity});
+            {sensitivity:plan.settings.sensitivity,colorData:image});
           frames.push({t:second,...detected});
         }
         previous=gray;
@@ -2427,7 +2432,17 @@ async function runTrackingPocForGame(g,rerender){
   const metaBefore=postgameMeta(g);
   const plan=HandballTrackingPoc.buildTrackingPlan({...settings,consent:true,
     videoDurationSeconds:metaBefore.localMp4&&metaBefore.localMp4.durationSeconds});
+  const entry=localVideoFiles.get(g.id);
+  const source=entry&&entry.file?{name:entry.file.name,size:entry.file.size,
+    lastModified:entry.file.lastModified||null,
+    durationSeconds:metaBefore.localMp4&&metaBefore.localMp4.durationSeconds}:null;
+  const cacheKey=HandballTrackingPoc.trackingCacheKey(source,settings);
   const previous=HandballPostgameSync.normalizeTrackingPoc(metaBefore.trackingPoc);
+  const cached=cacheKey?previous.runs.find(run=>run.cacheKey===cacheKey):null;
+  if(cached&&await confirmarNaApp("Já há POC guardado para esta fonte, definições e algoritmo ("+cacheKey+"). Reutilizar sem correr de novo? Cancelar corre outra vez.","Reutilizar")){
+    mostrarMensagem("POC reutilizado da cache: "+cached.tracks.length+" trilho(s). Nada foi recalculado nem sobrescrito.");
+    return {run:cached,cached:true};
+  }
   writePostgameVideo(g,{trackingPoc:{...previous,settings,
     updatedAt:new Date().toISOString()}});
   save({touchGame:false});
@@ -2461,6 +2476,8 @@ async function runTrackingPocForGame(g,rerender){
       imageSectorsWithMotion:tracked.imageSectorsWithMotion,
       imageSectorsWithoutMotion:tracked.imageSectorsWithoutMotion,
       verdict:tracked.verdict,warnings,startedAt,finishedAt,
+      algorithmVersion:tracked.algorithmVersion,cacheKey,
+      sourceFingerprint:HandballTrackingPoc.trackingSourceFingerprint(source),
       updatedAt:finishedAt,deviceRole:"postgame"
     });
     const current=HandballPostgameSync.normalizeTrackingPoc(
@@ -2504,6 +2521,33 @@ function assignTrackingIdentityForGame(g,trackId,identity){
     updatedAt:result.run.updatedAt}});
   return result;
 }
+function drawTrackingOverlay(g){
+  const player=$("localVideoPlayer"),canvas=$("trackingOverlay");
+  if(!player||!canvas)return;
+  canvas.hidden=!trackingOverlayOn;
+  if(!trackingOverlayOn)return;
+  const meta=postgameMeta(g),poc=HandballPostgameSync.normalizeTrackingPoc(meta.trackingPoc);
+  const run=poc.runs[poc.runs.length-1]; if(!run)return;
+  const w=player.clientWidth,h=player.clientHeight; if(!w||!h)return;
+  const dpr=window.devicePixelRatio||1;
+  canvas.width=Math.round(w*dpr);canvas.height=Math.round(h*dpr);
+  const ctx2=canvas.getContext("2d"); if(!ctx2)return; ctx2.scale(dpr,dpr);
+  const vw=player.videoWidth||16,vh=player.videoHeight||9;
+  const scale=Math.min(w/vw,h/vh),rw=vw*scale,rh=vh*scale,ox=(w-rw)/2,oy=(h-rh)/2;
+  ctx2.clearRect(0,0,w,h);ctx2.font="700 12px system-ui";ctx2.lineWidth=2;
+  HandballTrackingPoc.trackingAnnotationsAt(run,player.currentTime||0).forEach(a=>{
+    const x=ox+(a.x-a.width/2)*rw,y=oy+(a.y-a.height/2)*rh;
+    ctx2.strokeStyle=a.estimated?"#facc15":a.colorGroup===2?"#fb923c":"#38bdf8";
+    ctx2.setLineDash(a.estimated?[5,4]:[]);
+    ctx2.strokeRect(x,y,a.width*rw,a.height*rh);
+    const fx=ox+a.footX*rw,fy=oy+a.footY*rh;
+    ctx2.beginPath();ctx2.moveTo(fx-6,fy);ctx2.lineTo(fx+6,fy);
+    ctx2.moveTo(fx,fy-6);ctx2.lineTo(fx,fy+6);ctx2.stroke();ctx2.setLineDash([]);
+    const label=a.label+" "+Math.round(a.confidence*100)+"%"+(a.estimated?" est.":"");
+    ctx2.fillStyle="rgba(0,0,0,.72)";ctx2.fillRect(x,Math.max(0,y-18),ctx2.measureText(label).width+8,16);
+    ctx2.fillStyle="#fff";ctx2.fillText(label,x+4,Math.max(12,y-6));
+  });
+}
 function bindTrackingPocSection(g,rerender){
   if(deviceRole()!=="postgame")return;
   const runBtn=$("trackingRunBtn");
@@ -2513,6 +2557,15 @@ function bindTrackingPocSection(g,rerender){
     if(trackingPocState&&trackingPocState.controller)
       trackingPocState.controller.abort();
     setTrackingProgress(0,"A cancelar POC de tracking…");};
+  const overlayBtn=$("trackingOverlayBtn");
+  if(overlayBtn)overlayBtn.onclick=()=>{trackingOverlayOn=!trackingOverlayOn;
+    const player=$("localVideoPlayer");
+    if(trackingOverlayOn&&player)player.scrollIntoView({behavior:"smooth",block:"center"});
+    rerender();};
+  const player=$("localVideoPlayer");
+  if(player&&trackingOverlayOn){player.addEventListener("timeupdate",()=>drawTrackingOverlay(g));
+    player.addEventListener("seeked",()=>drawTrackingOverlay(g));
+    requestAnimationFrame(()=>drawTrackingOverlay(g));}
   document.querySelectorAll("[data-tracking-preview]").forEach(btn=>{
     btn.onclick=()=>seekLocalVideo(g,Number(btn.dataset.trackingPreview));});
   document.querySelectorAll("[data-tracking-assign]").forEach(btn=>{

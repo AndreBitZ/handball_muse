@@ -1,10 +1,10 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.80.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.80.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.80.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.80.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.80.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.81.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.81.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.81.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.81.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.81.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;

@@ -7,7 +7,7 @@
 // e as zonas do campo fora do enquadramento declarado ficam NAO OBSERVADAS.
 // Identidade so entra depois, manualmente, por assignManualIdentity.
 // Sem DOM, sem rede e sem upload: frames nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.80.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.81.0";
 
 export const TRACKING_POC_LIMITS = Object.freeze({
   maxDurationSeconds: 60,
@@ -27,8 +27,14 @@ export const TRACKING_POC_LIMITS = Object.freeze({
   minTrackContinuity: 0.6,
   minReviewedTracks: 4,
   minExpectedTracks: 4,
-  minReviewCoverage: 0.5
+  minReviewCoverage: 0.5,
+  // Interpolacao so fecha falhas curtas e fica marcada estimada; falhas
+  // maiores continuam nao observadas, nunca trajectoria inventada.
+  maxInterpolatedGapSamples: 2
 });
+// Versao do algoritmo entra na chave de cache: mudar deteccao/associacao
+// invalida resultados antigos em vez de os reutilizar em silencio.
+export const TRACKING_ALGORITHM_VERSION = "motion-blob-v2";
 
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const num = v => (v === null || v === undefined || v === "" ||
@@ -37,6 +43,50 @@ const clamp01 = v => Math.max(0, Math.min(1, Number(v) || 0));
 const round2 = v => Math.round(v * 100) / 100;
 const round3 = v => Math.round(v * 1000) / 1000;
 const clone = v => JSON.parse(JSON.stringify(v));
+const cleanColor = raw => {
+  if (!isObj(raw)) return null;
+  const r = num(raw.r), g = num(raw.g), b = num(raw.b);
+  if (r === null || g === null || b === null) return null;
+  const byte = v => Math.max(0, Math.min(255, Math.round(v)));
+  return { r: byte(r), g: byte(g), b: byte(b) };
+};
+const colorDistance = (a, b) => Math.hypot(a.r - b.r, a.g - b.g, a.b - b.b);
+const median = values => {
+  const list = values.filter(v => Number.isFinite(v)).sort((a, b) => a - b);
+  return list.length ? list[Math.floor(list.length / 2)] : null;
+};
+// Impressao da fonte + definicoes + algoritmo. Nao e hash criptografico do
+// MP4 inteiro (caro num jogo completo): nome/tamanho/modificacao/duracao
+// bastam para nao reutilizar trilhos de outro ficheiro ou de outras
+// definicoes sem avisar. Sem fonte identificavel nao ha chave nem cache.
+export function trackingSourceFingerprint(source) {
+  if (!isObj(source) || !source.name) return null;
+  const name = String(source.name).split(/[\\/]/).pop().slice(0, 180);
+  if (!name) return null;
+  return { name,
+    size: num(source.size) === null ? null : Math.max(0, Math.round(source.size)),
+    lastModified: num(source.lastModified),
+    durationSeconds: num(source.durationSeconds) === null ? null
+      : Math.max(0, Math.round(source.durationSeconds)) };
+}
+export function trackingCacheKey(source, options = {}) {
+  const fingerprint = trackingSourceFingerprint(source);
+  if (!fingerprint || fingerprint.size === null) return null;
+  const settings = HandballPostgameSync.normalizeTrackingPocSettings(options);
+  const raw = [TRACKING_ALGORITHM_VERSION, fingerprint.name, fingerprint.size,
+    fingerprint.lastModified ?? "", fingerprint.durationSeconds ?? "",
+    settings.startSeconds, settings.durationSeconds,
+    settings.sampleIntervalSeconds, settings.sensitivity,
+    settings.visibleCourtZones.join(","), settings.visibleCourtZonesEnd.join(",")
+  ].join("|");
+  let h1 = 0x811c9dc5, h2 = 0x01000193;
+  for (let i = 0; i < raw.length; i++) {
+    h1 = Math.imul(h1 ^ raw.charCodeAt(i), 0x01000193) >>> 0;
+    h2 = Math.imul(h2 + raw.charCodeAt(i), 0x85ebca6b) >>> 0;
+  }
+  return "trk-" + h1.toString(16).padStart(8, "0") +
+    h2.toString(16).padStart(8, "0");
+}
 
 export function imageSector(x, y) {
   const col = Math.min(TRACKING_POC_LIMITS.imageColumns - 1,
@@ -146,11 +196,21 @@ export function detectMotionBlobs(previous, current, width, height, options = {}
     visited[start] = 1;
     let area = 0, weightedX = 0, weightedY = 0, weight = 0;
     let minX = w, maxX = 0, minY = h, maxY = 0, strengthSum = 0;
+    let colorR = 0, colorG = 0, colorB = 0, colorWeight = 0;
+    const colorData = options.colorData &&
+      options.colorData.length >= w * h * 4 ? options.colorData : null;
     while (stack.length) {
       const index = stack.pop();
       const x = index % w, y = Math.floor(index / w);
       const strength = diffs[index];
       area++; strengthSum += strength;
+      if (colorData) {
+        const ci = index * 4;
+        colorR += (Number(colorData[ci]) || 0) * strength;
+        colorG += (Number(colorData[ci + 1]) || 0) * strength;
+        colorB += (Number(colorData[ci + 2]) || 0) * strength;
+        colorWeight += strength;
+      }
       weightedX += x * strength; weightedY += y * strength; weight += strength;
       if (x < minX) minX = x;
       if (x > maxX) maxX = x;
@@ -173,13 +233,23 @@ export function detectMotionBlobs(previous, current, width, height, options = {}
     const cx = weight > 0 ? weightedX / weight : (minX + maxX) / 2;
     const cy = weight > 0 ? weightedY / weight : (minY + maxY) / 2;
     const x = clamp01((cx + 0.5) / w), y = clamp01((cy + 0.5) / h);
+    const detWidth = (maxX - minX + 1) / w;
+    const detHeight = (maxY - minY + 1) / h;
+    // Ponto dos pes: centro inferior da caixa. E a referencia de posicao na
+    // imagem; o centroide continua a servir a associacao entre frames.
+    const footX = x, footY = clamp01(y + detHeight / 2);
     detections.push({
       x: round3(x), y: round3(y),
-      width: round3((maxX - minX + 1) / w),
-      height: round3((maxY - minY + 1) / h),
+      width: round3(detWidth), height: round3(detHeight),
+      footX: round3(footX), footY: round3(footY),
+      footSector: imageSector(footX, footY),
       areaRatio: round3(area / (w * h)),
       strength: round3(clamp01((strengthSum / area) * 2.2)),
-      sector: imageSector(x, y)
+      sector: imageSector(x, y),
+      // Cor media dos pixels em movimento: sugestao de grupo, nunca equipa.
+      color: colorWeight > 0 ? cleanColor({ r: colorR / colorWeight,
+        g: colorG / colorWeight, b: colorB / colorWeight }) : null,
+      observed: true, estimated: false
     });
   }
   // Diferenca de frames marca sobretudo as arestas dianteira/traseira do
@@ -216,6 +286,16 @@ export function detectMotionBlobs(previous, current, width, height, options = {}
     target.areaRatio = round3(totalArea);
     target.strength = round3(Math.max(target.strength, detection.strength));
     target.sector = imageSector(target.x, target.y);
+    target.footX = target.x;
+    target.footY = round3(clamp01(target.y + target.height / 2));
+    target.footSector = imageSector(target.footX, target.footY);
+    if (target.color && detection.color) {
+      const wa = Math.max(0.0001, target.areaRatio - detection.areaRatio);
+      target.color = cleanColor({
+        r: (target.color.r * wa + detection.color.r * detection.areaRatio) / totalArea,
+        g: (target.color.g * wa + detection.color.g * detection.areaRatio) / totalArea,
+        b: (target.color.b * wa + detection.color.b * detection.areaRatio) / totalArea });
+    } else if (detection.color) target.color = detection.color;
   });
   merged.sort((a, b) => b.areaRatio - a.areaRatio || b.strength - a.strength);
   return {
@@ -232,15 +312,101 @@ function normalizeDetection(raw) {
   const x = num(raw.x), y = num(raw.y);
   if (x === null || y === null) return null;
   const cx = clamp01(x), cy = clamp01(y);
+  const width = clamp01(num(raw.width) ?? 0.04);
+  const height = clamp01(num(raw.height) ?? 0.08);
+  const footX = clamp01(num(raw.footX) ?? cx);
+  const footY = clamp01(num(raw.footY) ?? (cy + height / 2));
   return {
     x: round3(cx), y: round3(cy),
-    width: round3(clamp01(num(raw.width) ?? 0.04)),
-    height: round3(clamp01(num(raw.height) ?? 0.08)),
+    width: round3(width), height: round3(height),
+    footX: round3(footX), footY: round3(footY),
+    footSector: /^[A-D][1-3]$/.test(String(raw.footSector || ""))
+      ? String(raw.footSector) : imageSector(footX, footY),
     areaRatio: round3(clamp01(num(raw.areaRatio) ?? 0.01)),
     strength: round3(clamp01(num(raw.strength) ?? 0.5)),
     sector: /^[A-D][1-3]$/.test(String(raw.sector || ""))
-      ? String(raw.sector) : imageSector(cx, cy)
+      ? String(raw.sector) : imageSector(cx, cy),
+    color: cleanColor(raw.color),
+    observed: raw.estimated !== true, estimated: raw.estimated === true
   };
+}
+
+// Sugestao de grupo por cor da camisola: dois grupos anonimos (1/2), sem
+// dizer qual e a minha equipa nem quem e a atleta. So sugere com pelo
+// menos 4 trilhos utilizaveis com cor, 2 por grupo e separacao clara;
+// caso contrario nao sugere nada. Identidade/equipa continuam manuais e
+// corrigem a sugestao.
+export function suggestColorGroups(tracks) {
+  const usable = (Array.isArray(tracks) ? tracks : []).filter(t =>
+    t && cleanColor(t.color) && (t.pointCount || 0) >=
+      TRACKING_POC_LIMITS.minTrackPoints &&
+    ((t.endSecond ?? 0) - (t.startSecond ?? 0)) >=
+      TRACKING_POC_LIMITS.minTrackSeconds &&
+    (t.continuity ?? 0) >= TRACKING_POC_LIMITS.minTrackContinuity);
+  if (usable.length < 4) return { suggested: 0, separation: null, confidence: null };
+  let seedA = usable[0], seedB = usable[1], best = -1;
+  usable.forEach(a => usable.forEach(b => {
+    const d = colorDistance(a.color, b.color);
+    if (d > best) { best = d; seedA = a; seedB = b; }
+  }));
+  if (best < 45) return { suggested: 0, separation: round2(best), confidence: null };
+  let centerA = { ...seedA.color }, centerB = { ...seedB.color }, groups = [];
+  for (let iteration = 0; iteration < 12; iteration++) {
+    groups = usable.map(track => colorDistance(track.color, centerA) <=
+      colorDistance(track.color, centerB) ? 1 : 2);
+    const next = [1, 2].map(group => {
+      const members = usable.filter((_, i) => groups[i] === group);
+      if (!members.length) return group === 1 ? centerA : centerB;
+      return cleanColor({ r: median(members.map(t => t.color.r)),
+        g: median(members.map(t => t.color.g)),
+        b: median(members.map(t => t.color.b)) });
+    });
+    if (JSON.stringify(next) === JSON.stringify([centerA, centerB])) break;
+    [centerA, centerB] = next;
+  }
+  const counts = [1, 2].map(group => groups.filter(g => g === group).length);
+  const separation = colorDistance(centerA, centerB);
+  if (counts[0] < 2 || counts[1] < 2 || separation < 45)
+    return { suggested: 0, separation: round2(separation), confidence: null };
+  const dispersion = usable.reduce((sum, track, i) => sum +
+    colorDistance(track.color, groups[i] === 1 ? centerA : centerB), 0) / usable.length;
+  const confidence = round3(clamp01(0.35 + separation / 220 - dispersion / 160));
+  usable.forEach((track, i) => {
+    track.colorSuggestion = { group: groups[i], confidence,
+      source: "cor-camisola-sugestao" };
+  });
+  return { suggested: usable.length, separation: round2(separation), confidence };
+}
+
+// Anotacoes para desenhar sobre o video local num segundo dado: caixa,
+// ponto dos pes, rotulo anonimo e confianca (forca do ponto x continuidade
+// do trilho). Ponto estimado vai marcado; sem ponto perto, nao desenha.
+export function trackingAnnotationsAt(run, second, intervalSeconds) {
+  const t = num(second);
+  if (t === null || !isObj(run)) return [];
+  const tolerance = Math.max(0.05, (num(intervalSeconds) ??
+    num(run.sampleIntervalSeconds) ?? 0.5) * 0.75);
+  return (Array.isArray(run.tracks) ? run.tracks : []).flatMap(track => {
+    const points = Array.isArray(track.points) ? track.points : [];
+    let bestPoint = null, bestDelta = Infinity;
+    points.forEach(point => {
+      const delta = Math.abs((num(point.t) ?? Infinity) - t);
+      if (delta < bestDelta) { bestDelta = delta; bestPoint = point; }
+    });
+    if (!bestPoint || bestDelta > tolerance) return [];
+    const confidence = round3(clamp01((num(bestPoint.strength) ?? 0.5) *
+      (num(track.continuity) ?? 0.5) * (bestPoint.estimated ? 0.6 : 1)));
+    return [{ trackId: track.id, label: track.label || track.id,
+      x: bestPoint.x, y: bestPoint.y,
+      width: num(bestPoint.width) ?? 0.04, height: num(bestPoint.height) ?? 0.08,
+      footX: num(bestPoint.footX) ?? bestPoint.x,
+      footY: num(bestPoint.footY) ?? clamp01(bestPoint.y + 0.04),
+      estimated: bestPoint.estimated === true,
+      observed: bestPoint.estimated !== true,
+      confidence,
+      colorGroup: track.colorSuggestion ? track.colorSuggestion.group : null,
+      manualIdentity: track.manualIdentity || null }];
+  });
 }
 
 // Associa deteccoes anonimas entre frames. Trocas de identidade sao apenas
@@ -354,14 +520,52 @@ export function trackDetections(rawFrames, options = {}) {
     const first = track.points[0], last = track.points[track.points.length - 1];
     const expectedPoints = Math.max(1,
       Math.floor((last.t - first.t) / interval) + 1);
+    // Falha curta (ate 2 amostras) fecha com pontos ESTIMADOS marcados;
+    // nao contam como observados nem sobem continuidade. Falha maior fica
+    // nao observada.
+    const displayPoints = [];
+    track.points.forEach((point, index) => {
+      if (index > 0) {
+        const prev = track.points[index - 1];
+        const missing = Math.round((point.t - prev.t) / interval) - 1;
+        if (missing >= 1 &&
+            missing <= TRACKING_POC_LIMITS.maxInterpolatedGapSamples) {
+          for (let k = 1; k <= missing; k++) {
+            const ratio = k / (missing + 1);
+            const x = round3(prev.x + (point.x - prev.x) * ratio);
+            const y = round3(prev.y + (point.y - prev.y) * ratio);
+            const width = round3((prev.width + point.width) / 2);
+            const height = round3((prev.height + point.height) / 2);
+            const footX = x, footY = round3(clamp01(y + height / 2));
+            displayPoints.push({ t: round2(prev.t + interval * k), x, y,
+              width, height, footX, footY, footSector: imageSector(footX, footY),
+              sector: imageSector(x, y),
+              strength: round3(Math.min(prev.strength, point.strength) * 0.6),
+              color: null, observed: false, estimated: true });
+          }
+        }
+      }
+      displayPoints.push(point);
+    });
+    const colors = track.points.map(point => point.color).filter(Boolean);
     return {
       id: track.id, label: track.label,
       startSecond: first.t, endSecond: last.t,
-      points: track.points.slice(0, 241).map(point => ({
+      points: displayPoints.slice(0, 241).map(point => ({
         t: point.t, x: point.x, y: point.y,
-        sector: point.sector, strength: point.strength
+        width: point.width, height: point.height,
+        footX: point.footX, footY: point.footY, footSector: point.footSector,
+        sector: point.sector, strength: point.strength,
+        color: point.color || null,
+        observed: point.estimated !== true, estimated: point.estimated === true
       })),
-      pointCount: track.points.length, expectedPoints,
+      pointCount: track.points.length,
+      observedPointCount: track.points.length,
+      estimatedPointCount: displayPoints.length - track.points.length,
+      color: colors.length ? cleanColor({ r: median(colors.map(c => c.r)),
+        g: median(colors.map(c => c.g)), b: median(colors.map(c => c.b)) }) : null,
+      colorSuggestion: null,
+      expectedPoints,
       continuity: round3(clamp01(track.points.length / expectedPoints)),
       gaps: track.gaps, suspectedSwaps: track.suspectedSwaps,
       meanStrength: round3(track.points.reduce((n, p) => n + p.strength, 0) /
@@ -372,6 +576,7 @@ export function trackDetections(rawFrames, options = {}) {
   }).sort((a, b) => b.pointCount - a.pointCount ||
     a.startSecond - b.startSecond || a.id.localeCompare(b.id))
     .slice(0, TRACKING_POC_LIMITS.maxTracks);
+  const colorGroups = suggestColorGroups(finished);
   const detections = frames.reduce((n, f) => n + f.detections.length, 0);
   const framesWithDetections = frames.filter(f => f.detections.length).length;
   const sectorsWithMotion = [...new Set(frames.flatMap(f =>
@@ -424,7 +629,12 @@ export function trackDetections(rawFrames, options = {}) {
     observedCourtZoneCoverage: round3(
       observedCourtZones.length / HandballPostgameSync.TRACKING_COURT_ZONES.length),
     imageSectorMotionCoverage: round3(sectorsWithMotion.length / allImageSectors().length),
-    manuallyIdentifiedTracks: 0
+    manuallyIdentifiedTracks: 0,
+    observedPoints: finished.reduce((n, t) => n + t.observedPointCount, 0),
+    estimatedPoints: finished.reduce((n, t) => n + t.estimatedPointCount, 0),
+    colorSuggestedTracks: colorGroups.suggested,
+    colorGroupSeparation: colorGroups.separation,
+    colorGroupConfidence: colorGroups.confidence
   };
   const warnings = [];
   if (metrics.cameraMotionMean !== null && metrics.cameraMotionMean >= 0.35)
@@ -442,6 +652,17 @@ export function trackDetections(rawFrames, options = {}) {
   if (zoneDeclarationUncertain)
     warnings.push("Pan/zoom detectado e zonas declaradas não batem início/fim: " +
       "zonas do campo incertas neste troço, não leitura posicional fiável.");
+  if (metrics.estimatedPoints)
+    warnings.push(metrics.estimatedPoints + " ponto(s) estimado(s) por " +
+      "interpolação curta (máx. " +
+      TRACKING_POC_LIMITS.maxInterpolatedGapSamples +
+      " amostras): marcados estimados, não contam como observados. " +
+      "Falhas maiores ficam não observadas.");
+  if (colorGroups.suggested)
+    warnings.push("Grupo por cor da camisola é só sugestão corrigível " +
+      "(grupos 1/2, confiança " +
+      Math.round((colorGroups.confidence || 0) * 100) +
+      "%): não diz qual é a tua equipa nem identifica atletas.");
   if (usableTracks.length < TRACKING_POC_LIMITS.minUsableTracks)
     warnings.push("Só " + usableTracks.length + " trilho(s) utilizável(is) " +
       "(mínimo " + TRACKING_POC_LIMITS.minUsableTracks + " com " +
@@ -452,6 +673,7 @@ export function trackDetections(rawFrames, options = {}) {
       TRACKING_POC_LIMITS.maxTracks + "; trocas suspeitas contam todos os trilhos.");
   const verdict = trackingVerdict(metrics, { ...settings, durationSeconds: duration });
   return {
+    algorithmVersion: TRACKING_ALGORITHM_VERSION,
     tracks: finished, metrics, groundTruth: null,
     visibleCourtZones: settings.visibleCourtZones,
     visibleCourtZonesEnd: settings.visibleCourtZonesEnd,
@@ -631,7 +853,9 @@ export function trackingPocSummary(metadata) {
 }
 
 export const HandballTrackingPoc = Object.freeze({
-  TRACKING_POC_LIMITS, imageSector, allImageSectors,
+  TRACKING_POC_LIMITS, TRACKING_ALGORITHM_VERSION,
+  imageSector, allImageSectors, trackingSourceFingerprint, trackingCacheKey,
+  suggestColorGroups, trackingAnnotationsAt,
   buildTrackingPlan, detectMotionBlobs, trackDetections,
   trackingVerdict, evaluateTrackingRun, assignManualIdentity,
   reviewManualTrack, setManualGroundTruth, trackingPocSummary
