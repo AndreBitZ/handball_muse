@@ -1,10 +1,10 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.89.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.89.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.89.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.89.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.89.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.90.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.90.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.90.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.90.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.90.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -88,11 +88,19 @@ function renderDeviceSecurity(){
         .includes(new URL(document.referrer||"").origin);
   }catch(e){return false;}})();
   ctx.nvidiaBridgeMode=nvidiaBridge;
+  const nvidiaSafariHttps=location.protocol==="https:" &&
+    /Safari\//.test(navigator.userAgent) &&
+    !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)\//.test(navigator.userAgent);
+  const nvidiaOpensBridge=nvidiaIsMac&&!nvidiaBridge&&
+    (nvidiaSafariHttps||!nvidiaConfigured);
+  ctx.nvidiaOpensBridge=nvidiaOpensBridge;
   const nvidiaState=$("nvidiaApiKeyState");
   if(nvidiaState)nvidiaState.textContent=nvidiaBridge
     ? "Ponte local Nvidia activa nesta janela. Sem codigo: carrega Testar via ajudante local. Mantem o Terminal aberto."
+    : nvidiaOpensBridge
+    ? "Fora da ponte: um clique em Abrir ponte e testar Nvidia abre a ponte ja activa e o teste comeca la dentro. Se nao abrir, corre o ajudante no Terminal e cola a chave escondida."
     : nvidiaConfigured
-    ? "Ajudante local Nvidia: codigo guardado neste Mac. No Safari abre a ponte local; mantem o Terminal aberto."
+    ? "Ajudante local Nvidia: codigo guardado neste Mac. Carrega Testar via ajudante local; mantem o Terminal aberto."
     : nvidiaIsMac
       ? "Ajudante local Nvidia: por iniciar neste Mac. Corre o comando, cola a chave no Terminal e abre a ponte local."
       : "API Nvidia: só no Mac em Pós-jogo, com ajudante local; neste aparelho nao ha chave nem codigo.";
@@ -115,7 +123,15 @@ function renderDeviceSecurity(){
   const nvidiaSaveBtn=$("nvidiaSaveBtn");
   if(nvidiaSaveBtn)nvidiaSaveBtn.disabled=!nvidiaIsMac;
   const nvidiaTestBtn=$("nvidiaTestBtn");
-  if(nvidiaTestBtn)nvidiaTestBtn.disabled=!nvidiaIsMac||(!nvidiaConfigured&&!nvidiaBridge);
+  if(nvidiaTestBtn){
+    // Um clique sempre disponivel no Mac: dentro testa; fora abre a
+    // ponte activa e o teste arranca la dentro, sem chamada directa.
+    nvidiaTestBtn.disabled=!nvidiaIsMac||!!ctx._nvidiaTestRunning;
+    nvidiaTestBtn.textContent=ctx._nvidiaTestRunning
+      ? "A testar Nvidia…"
+      : nvidiaOpensBridge ? "Abrir ponte e testar Nvidia"
+      : "Testar via ajudante local";
+  }
   const nvidiaClearBtn=$("nvidiaClearBtn");
   if(nvidiaClearBtn)nvidiaClearBtn.disabled=!nvidiaConfigured;
 }

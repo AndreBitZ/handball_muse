@@ -8,8 +8,8 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.89.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.89.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.90.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.90.0";
 
 // A Nvidia nao devolve cabecalhos CORS para a origem da app. Alem disso,
 // o Safari bloqueia como mixed content uma pagina HTTPS a chamar
@@ -20,6 +20,7 @@ import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.89.0";
 // codigo. Em ambos os casos a chave vive so na memoria do ajudante.
 export const NVIDIA_LOCAL_BASE = "http://127.0.0.1:8765";
 export const NVIDIA_BRIDGE_URL = NVIDIA_LOCAL_BASE + "/";
+export const NVIDIA_BRIDGE_TEST_URL = NVIDIA_BRIDGE_URL + "#test=1";
 export const NVIDIA_HEALTH_ENDPOINT = NVIDIA_LOCAL_BASE + "/health";
 export const NVIDIA_ENDPOINT = NVIDIA_LOCAL_BASE + "/chat";
 export const NVIDIA_TEST_ENDPOINT = NVIDIA_LOCAL_BASE + "/test";
@@ -364,12 +365,26 @@ function isSafariHttps(options = {}) {
     !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)\//.test(ua);
 }
 
+// UX de um clique: fora da ponte, Safari/HTTPS (ou browser sem codigo)
+// nunca tenta a chamada directa que o Safari bloqueia. A accao e abrir a
+// ponte ja activa com ?test=1; dentro dela o teste arranca sozinho. Com
+// codigo noutro browser, o teste directo continua disponivel.
+export function nvidiaTestAction(pairCode, options = {}) {
+  const bridge = typeof options.bridgeRequest === "function" ||
+    isNvidiaBridgeMode(options);
+  const pair = String(pairCode || "").trim().toUpperCase();
+  if (bridge) return { action: "direct", bridge: true, url: "" };
+  if (isSafariHttps(options) || pair.length < 6)
+    return { action: "bridge", bridge: false, url: NVIDIA_BRIDGE_TEST_URL };
+  return { action: "direct", bridge: false, url: "" };
+}
+
 export function nvidiaHelperUnavailableMessage(options = {}) {
   if (isSafariHttps(options))
-    return "O Safari bloqueou a chamada directa da app HTTPS para " +
-      "http://127.0.0.1 (mixed content). Nao e a chave nem o codigo. " +
-      "Carrega Abrir ponte local Nvidia: a app reabre dentro da ponte " +
-      "do ajudante e ai o teste funciona sem codigo. Mantem o Terminal aberto.";
+    return "No Safari o teste faz-se dentro da ponte local. Carrega " +
+      "Abrir ponte e testar Nvidia: a ponte abre e o teste comeca la " +
+      "dentro, sem codigo. Se a ponte nao abrir, corre o ajudante no " +
+      "Terminal, cola a chave escondida e carrega outra vez.";
   return "Ajudante local Nvidia nao respondeu em 127.0.0.1:8765. " +
     "Confirma no Terminal: 1/3 ajudante activo, 2/3 chave colada e Enter, " +
     "3/3 chave pronta. Mantem a janela aberta; isto nao testa nem expoe a chave.";
@@ -432,11 +447,14 @@ export function classifyNvidiaError(status, message) {
 // por isso nao serve para validar.
 export async function testNvidiaApiKey(pairCode, options = {}) {
   const pair = String(pairCode || "").trim().toUpperCase();
-  const viaBridge = typeof options.bridgeRequest === "function" ||
-    isNvidiaBridgeMode(options);
-  if (!viaBridge && pair.length < 6)
-    return { ok: false, kind: "emparelhamento", status: 0,
-      message: "Falta o codigo do ajudante local. No Safari carrega Abrir ponte local Nvidia e testa dentro da ponte, sem codigo; a chave mete-se escondida no Terminal." };
+  const action = nvidiaTestAction(pair, options);
+  const viaBridge = action.bridge;
+  if (action.action === "bridge")
+    return { ok: false, kind: "abrir-ponte", status: 0,
+      action: "bridge", url: action.url,
+      message: "A abrir a ponte local Nvidia; o teste comeca " +
+        "automaticamente la dentro. Mantem o Terminal aberto. Se a " +
+        "ponte nao abrir, corre o ajudante e carrega outra vez." };
   try {
     const result = await helperRequest("/test",
       { model: options.model || NVIDIA_DEFAULT_MODEL }, pair,
@@ -456,7 +474,7 @@ export async function testNvidiaApiKey(pairCode, options = {}) {
         message: "Ajudante activo, mas o Terminal ainda esta a espera da chave. Cola a chave escondida no Terminal e prime Enter; depois testa outra vez." };
     if (status === 401 && payload && payload.kind === "emparelhamento")
       return { ok: false, kind: "emparelhamento", status,
-        message: "Codigo de emparelhamento errado. No Safari usa Abrir ponte local Nvidia, sem codigo; a chave Nvidia nao foi testada." };
+        message: "Codigo de emparelhamento errado. Carrega Abrir ponte e testar Nvidia, sem codigo; a chave Nvidia nao foi testada." };
     if (upstream === 401 || upstream === 403)
       return { ok: false, kind: "chave", status: upstream,
         message: "Nvidia recusou a chave do ajudante local (HTTP " + upstream + "). Fecha o ajudante, corre outra vez e cola a chave completa escondida no Terminal." };
@@ -487,12 +505,14 @@ export async function runNvidiaPoc(options = {}) {
         "Nvidia. O núcleo local continua disponível." };
   const pairCode = String(options.pairCode || options.apiKey || "")
     .trim().toUpperCase();
-  const viaBridge = typeof options.bridgeRequest === "function" ||
-    isNvidiaBridgeMode(options);
-  if (!viaBridge && pairCode.length < 6)
-    return { ok: false, blocked: "sem-ajudante", requests: 0,
-      error: "Sem ponte local nem codigo o POC fica desligado. " +
-        "No Safari abre a ponte local Nvidia; o núcleo local não precisa dele." };
+  const action = nvidiaTestAction(pairCode, options);
+  const viaBridge = action.bridge;
+  if (action.action === "bridge")
+    return { ok: false, blocked: "abrir-ponte", requests: 0,
+      action: "bridge", url: action.url,
+      error: "O POC faz-se dentro da ponte local. Carrega Abrir ponte " +
+        "e testar Nvidia nas Definicoes; depois volta ao Video dentro " +
+        "da ponte. O nucleo local nao precisa dele." };
   const items = (options.items || []).slice(0, NVIDIA_LIMITS.maxClips);
   const suggestions = {}, evaluations = [], failures = [];
   let requests = 0, framesSent = 0, bytesSent = 0;
@@ -534,7 +554,7 @@ export async function runNvidiaPoc(options = {}) {
         const classified = result.status === 401 && payload &&
             payload.kind === "emparelhamento"
           ? { kind: "emparelhamento", stop: true, message:
-              "Codigo de emparelhamento errado. No Safari usa a ponte local, sem codigo." }
+              "Codigo de emparelhamento errado. Usa a ponte local, sem codigo." }
           : classifyNvidiaError(result.status, detail);
         failures.push({ clipId: entry.item.clipId, ...classified });
         if (classified.stop) break;
@@ -734,11 +754,13 @@ export const ignoreNvidiaSuggestions =
   HandballLocalAnalysis.ignoreLocalAnalysisSuggestions;
 
 export const HandballNvidiaPoc = Object.freeze({
-  NVIDIA_LOCAL_BASE, NVIDIA_BRIDGE_URL, NVIDIA_BRIDGE_ORIGINS,
+  NVIDIA_LOCAL_BASE, NVIDIA_BRIDGE_URL, NVIDIA_BRIDGE_TEST_URL,
+  NVIDIA_BRIDGE_ORIGINS,
   NVIDIA_HEALTH_ENDPOINT, NVIDIA_ENDPOINT, NVIDIA_TEST_ENDPOINT,
   NVIDIA_MODELS_ENDPOINT, NVIDIA_DEFAULT_MODEL, NVIDIA_LIMITS,
   NVIDIA_MIN_COMPARABLE_CONFIRMED, nvidiaBridgeOrigin,
-  isNvidiaBridgeMode, nvidiaHelperUnavailableMessage, probeNvidiaHelper,
+  isNvidiaBridgeMode, nvidiaTestAction, nvidiaHelperUnavailableMessage,
+  probeNvidiaHelper,
   buildNvidiaPlan, buildNvidiaRequest, parseNvidiaResponse,
   classifyNvidiaError, testNvidiaApiKey, runNvidiaPoc, compareNvidiaVsLocal,
   nvidiaPocSummary, applyNvidiaSuggestions, ignoreNvidiaSuggestions

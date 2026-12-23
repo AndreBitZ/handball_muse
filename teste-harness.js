@@ -44,7 +44,8 @@ function inlineModules() {
     wrap("06-live-render.mjs"), wrap("06b-live-leitura.mjs"),
     wrap("07-export-drive-config.mjs"), wrap("08-tabs-consulta.mjs"),
     wrap("08b-consulta-abas.mjs"), wrap("09-drive.mjs"),
-    wrap("09b-drive-merge-sync.mjs"), wrap("23-onboarding-google.mjs"), wrap("11-etapa3-treino.mjs"),
+    wrap("09b-drive-merge-sync.mjs"), wrap("09c-nvidia-definicoes.mjs"),
+    wrap("23-onboarding-google.mjs"), wrap("11-etapa3-treino.mjs"),
     wrap("11b-etapa3-voz.mjs"), wrap("17b-pacote-ui.mjs"), wrap("14c-fase4-ui.mjs"), wrap("15b-fase5-ui.mjs"), wrap("10-main-boot.mjs"),
     strip(read("main.mjs")),
     // Harness: simula nucleo ja adoptado (boot real assincrono e provado

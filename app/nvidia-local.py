@@ -23,6 +23,7 @@ import threading
 import urllib.error
 import urllib.request
 import webbrowser
+from urllib.parse import parse_qs, urlparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 HOST = "127.0.0.1"
@@ -107,13 +108,18 @@ Volta ao Terminal, cola a chave escondida e prime Enter. Mantém esta janela abe
   var bar = document.getElementById("bar");
   var text = document.getElementById("text");
   var allowed = {"/health":1, "/test":1, "/chat":1};
+  if(location.hash.indexOf("test=1") >= 0 &&
+     frame.src.indexOf("hmNvidiaAutoTest=1") < 0){
+    frame.src += (frame.src.indexOf("?") >= 0 ? "&" : "?") +
+      "hmNvidiaAutoTest=1";
+  }
 
   function setState(state){
     var active = state === "active";
     bar.className = active ? "active" : "";
     text.innerHTML = active
       ? "<b>Ponte local Nvidia activa.</b> A chave está só na memória do Terminal. " +
-        "Na app: Mais → Definições → API Nvidia → Testar via ajudante local. Mantém esta janela aberta."
+        "O teste comeca automaticamente nas Definicoes. Mantém esta janela aberta."
       : "<b>Ajudante Nvidia activo — à espera da chave.</b> " +
         "Volta ao Terminal, cola a chave escondida e prime Enter. Mantém esta janela aberta.";
   }
@@ -198,8 +204,9 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def send_bridge(self, head=False):
-        body = BRIDGE_HTML.encode("utf-8")
+    def send_bridge(self, head=False, auto_test=False):
+        app_url = APP_URL + ("&hmNvidiaAutoTest=1" if auto_test else "")
+        body = BRIDGE_HTML.replace(APP_URL, app_url).encode("utf-8")
         self.send_response(200)
         self.send_header("Content-Type", "text/html; charset=utf-8")
         self.send_header("Content-Length", str(len(body)))
@@ -219,8 +226,10 @@ class Handler(BaseHTTPRequestHandler):
     def do_HEAD(self):
         if not self.valid_host():
             self.send_response(403); self.end_headers(); return
-        if self.path in ("/", "/ponte", "/health"):
-            self.send_bridge(head=True)
+        parsed = urlparse(self.path)
+        if parsed.path in ("/", "/ponte", "/health"):
+            self.send_bridge(head=True,
+                             auto_test=parse_qs(parsed.query).get("test") == ["1"])
         else:
             self.send_response(404); self.end_headers()
 
@@ -251,10 +260,11 @@ class Handler(BaseHTTPRequestHandler):
         if not self.valid_host():
             self.send_json(403, {"error": "host nao autorizado"})
             return
-        if self.path in ("/", "/ponte"):
-            self.send_bridge()
+        parsed = urlparse(self.path)
+        if parsed.path in ("/", "/ponte"):
+            self.send_bridge(auto_test=parse_qs(parsed.query).get("test") == ["1"])
             return
-        if self.path != "/health":
+        if parsed.path != "/health":
             self.send_json(404, {"error": "nao encontrado"})
             return
         state = helper_state()

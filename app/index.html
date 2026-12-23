@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.89.0">
-<link rel="icon" href="icon.svg?v=v8.89.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.90.0">
+<link rel="icon" href="icon.svg?v=v8.90.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.89.0">
+<link rel="stylesheet" href="css/app.css?v=v8.90.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -56,7 +56,7 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.89.0"></script>
+<script src="js/atualizar.js?v=v8.90.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
@@ -224,12 +224,12 @@
       <p class="row"><button id="driveClearClientIdBtn">Apagar Client ID guardado</button><button id="driveClearApiKeyBtn">Apagar API key guardada</button></p>
       <section class="card nvidiaSettingsCard" id="nvidiaSettingsCard" aria-labelledby="nvidiaSettingsTitle">
         <h3 id="nvidiaSettingsTitle">API Nvidia — só neste Mac</h3>
-        <p class="hint"><b>Safari:</b> a app HTTPS não consegue chamar directamente <code>http://127.0.0.1</code> — o Safari bloqueia como mixed content, mesmo com o ajudante activo. A solução é a <b>ponte local</b> do ajudante: ela reabre a app dentro de <code>127.0.0.1</code> e reencaminha só o teste/POC. A chave fica escondida no Terminal, só na memória.</p>
+        <p class="hint"><b>Safari, um clique:</b> carrega <b>Abrir ponte e testar Nvidia</b>. A ponte local já activa abre e o teste começa automaticamente lá dentro, sem código. A chave fica escondida no Terminal, só na memória.</p>
         <ol class="hint" id="nvidiaHelperSteps">
           <li><b>1/4 Correr:</b> carrega <b>Descarregar ajudante (.py)</b>, abre o <b>Terminal</b>, carrega <b>Copiar comando do Terminal</b>, cola e prime <b>Enter</b>. Não abras o .py com duplo clique; não precisas de permissões nem chmod.</li>
           <li><b>2/4 Chave:</b> quando o Terminal disser <b>Terminal a espera da chave</b>, cola a chave Nvidia e prime <b>Enter</b>. Não aparece no ecrã.</li>
           <li><b>3/4 Ponte:</b> o ajudante abre a ponte local. Se não abrir, carrega <b>Abrir ponte local Nvidia</b>. A faixa no topo diz se está à espera da chave ou activa.</li>
-          <li><b>4/4 Testar:</b> dentro da ponte, volta a <b>Mais → Definições → API Nvidia</b> e carrega <b>Testar via ajudante local</b>. No Safari não precisas de código.</li>
+          <li><b>4/4 Testar:</b> carrega <b>Abrir ponte e testar Nvidia</b>. A ponte abre nas Definições e o teste começa sozinho; dentro da ponte, o mesmo botão testa outra vez. No Safari não precisas de código.</li>
         </ol>
         <p class="hint">Comando exacto: <code id="nvidiaHelperCommand">python3 "$(ls -t ~/Downloads/handball-muse-nvidia-local*.py 2>/dev/null | head -n 1)"</code><br>Se descarregares mais do que uma vez e o Safari criar nomes como <code>handball-muse-nvidia-local (1).py</code>, este comando escolhe automaticamente o ficheiro .py mais recente em Downloads. Mantém o Terminal aberto enquanto usas a Nvidia.</p>
         <p class="hint">O que isto dá: um modelo de visão lê frames seleccionados e sugere janelas de corte. Não identifica atletas, não faz tracking e nunca aplica sozinho. Modelo actual: <code>nvidia/nemotron-3-nano-omni-30b-a3b-reasoning</code>. No plano gratuito de prototipagem, a Nvidia indica até 40 pedidos/minuto na maioria dos modelos e sem facturação por token; o limite pessoal está na tua conta. É serviço de teste, não produção.</p>
@@ -239,14 +239,14 @@
           <input id="nvidiaApiKey" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="Ex.: A-B-2345">
         </label>
         <p class="row">
-          <a id="nvidiaHelperDownload" class="button primary" href="nvidia-local.py?v=v8.89.0" download="handball-muse-nvidia-local.py">Descarregar ajudante (.py)</a>
+          <a id="nvidiaHelperDownload" class="button primary" href="nvidia-local.py?v=v8.90.0" download="handball-muse-nvidia-local.py">Descarregar ajudante (.py)</a>
           <button type="button" id="nvidiaCopyCommandBtn">Copiar comando do Terminal</button>
           <a id="nvidiaBridgeBtn" class="button primary" href="http://127.0.0.1:8765/" target="_blank" rel="noopener">Abrir ponte local Nvidia</a>
           <button type="button" id="nvidiaSaveBtn">Guardar código neste Mac</button>
-          <button type="button" id="nvidiaTestBtn" disabled>Testar via ajudante local</button>
+          <button type="button" id="nvidiaTestBtn">Abrir ponte e testar Nvidia</button>
           <button type="button" id="nvidiaClearBtn" disabled>Esquecer código</button>
         </p>
-        <p class="hint" id="nvidiaApiKeyStatus" role="status">Estado: por iniciar. Corre o ajudante, cola a chave no Terminal e abre a ponte local. Testar faz um pedido mínimo de texto; não envia frames nem vídeo. A chave nunca entra nesta página.</p>
+        <p class="hint" id="nvidiaApiKeyStatus" role="status">Estado: por iniciar. Corre o ajudante, cola a chave no Terminal e carrega Abrir ponte e testar Nvidia. Testar faz um pedido mínimo de texto; não envia frames nem vídeo. A chave nunca entra nesta página.</p>
       </section>
       <p class="hint">Credenciais Google e Nvidia ficam só neste aparelho, mascaradas, e nunca entram na Drive, em backups, exports ou fotografias. Não coles chaves na conversa.</p>
       <p class="row">
@@ -362,8 +362,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.89.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.90.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.89.0"></script>
+<script type="module" src="js/main.mjs?v=v8.90.0"></script>
 </body>
 </html>

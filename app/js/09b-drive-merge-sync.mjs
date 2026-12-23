@@ -1,12 +1,12 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.89.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.89.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.89.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.89.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.89.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.89.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.89.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.90.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.90.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.90.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.90.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.90.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.90.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.90.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -2167,98 +2167,6 @@ if(inspectBtn)inspectBtn.onclick=driveAction(async()=>{
 });
 const confirmBaseBtn=$("driveConfirmBaseBtn");
 if(confirmBaseBtn)confirmBaseBtn.onclick=driveAction(confirmInspectedBase);
-const nvidiaKeyStatus=text=>{const el=$("nvidiaApiKeyStatus");if(el)el.textContent=text;};
-const nvidiaCopyCommandBtn=$("nvidiaCopyCommandBtn");
-if(nvidiaCopyCommandBtn)nvidiaCopyCommandBtn.onclick=async()=>{
-  const commandEl=$("nvidiaHelperCommand");
-  const command=commandEl?commandEl.textContent.trim():"";
-  try{
-    if(!navigator.clipboard||!command)throw new Error("sem clipboard");
-    await navigator.clipboard.writeText(command);
-    nvidiaKeyStatus("Comando copiado. Abre o Terminal, cola e prime Enter.");
-    mostrarMensagem("Comando copiado. Abre o Terminal, cola e prime Enter.");
-  }catch(error){
-    if(commandEl){
-      const range=document.createRange();range.selectNodeContents(commandEl);
-      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
-    }
-    nvidiaKeyStatus("Nao foi possivel copiar automaticamente; o comando ficou seleccionado para copiares.");
-    mostrarMensagem("O comando ficou seleccionado. Copia, cola no Terminal e prime Enter.");
-  }
-};
-const nvidiaSaveBtn=$("nvidiaSaveBtn");
-if(nvidiaSaveBtn)nvidiaSaveBtn.onclick=()=>{
-  if(deviceRole()!=="postgame"){
-    mostrarMensagem("O ajudante local Nvidia só se emparelha no Mac em Pós-jogo, nas Definições.");
-    return;
-  }
-  const input=$("nvidiaApiKey");
-  const value=input?input.value.trim().toUpperCase():"";
-  if(value.length<6||value.length>24){
-    nvidiaKeyStatus("Codigo incompleto. Copia o codigo do ajudante; a chave mete-se escondida no Terminal dele.");
-    mostrarMensagem("Codigo incompleto. A chave Nvidia nao entra nesta pagina.");
-    if(input)input.focus();
-    return;
-  }
-  ctx.driveConfig.nvidiaLocalPair=value;
-  delete ctx.driveConfig.nvidiaApiKey;
-  if(input)input.value="";
-  saveDriveConfig(); renderDrive();
-  nvidiaKeyStatus("Codigo guardado so neste Mac. Carrega Testar via ajudante local.");
-  mostrarMensagem("Ajudante local emparelhado neste Mac. A chave continua so na memoria do ajudante.");
-};
-const nvidiaTestBtn=$("nvidiaTestBtn");
-if(nvidiaTestBtn)nvidiaTestBtn.onclick=async()=>{
-  if(deviceRole()!=="postgame"){
-    mostrarMensagem("O ajudante local Nvidia só se testa no Mac em Pós-jogo, nas Definições.");
-    return;
-  }
-  const input=$("nvidiaApiKey"),bridge=!!ctx.nvidiaBridgeMode;
-  if(!bridge&&input&&input.value.trim()){
-    nvidiaKeyStatus("Codigo novo por guardar. Guarda primeiro; o teste usa o codigo guardado.");
-    mostrarMensagem("Guarda primeiro o codigo novo.");input.focus();return;
-  }
-  const pair=String(ctx.driveConfig.nvidiaLocalPair||"").trim();
-  if(!pair&&!bridge){
-    renderDrive();
-    nvidiaKeyStatus("Sem ponte nem codigo. Corre o ajudante e abre a ponte local.");
-    return;
-  }
-  nvidiaTestBtn.disabled=true;
-  nvidiaKeyStatus("A testar chave e modelo, sem enviar frames…");
-  try{
-    await ensureLazy(["posjogo"]);
-    const api=ctx.HandballNvidiaPoc;
-    if(!api||typeof api.testNvidiaApiKey!=="function")
-      throw new Error("modulo Nvidia indisponivel");
-    const result=await api.testNvidiaApiKey(pair);
-    renderDrive();
-    nvidiaKeyStatus(result.message);
-    mostrarMensagem(result.message);
-  }catch(error){
-    const text=bridge?"Ponte sem resposta. Mantem o Terminal em 3/3 e recarrega a ponte.":"Safari bloqueia 127.0.0.1 directo. Abre a ponte local e testa la, sem codigo.";
-    renderDrive();
-    nvidiaKeyStatus(text);
-    mostrarMensagem(text);
-  }
-};
-const nvidiaClearBtn=$("nvidiaClearBtn");
-if(nvidiaClearBtn)nvidiaClearBtn.onclick=async()=>{
-  if(!String(ctx.driveConfig.nvidiaLocalPair||"").trim()){
-    renderDrive();
-    nvidiaKeyStatus("Sem codigo guardado neste Mac.");
-    mostrarMensagem("Sem codigo guardado neste Mac.");
-    return;
-  }
-  if(!await confirmarNaApp("Esquecer o codigo neste Mac? O POC desliga ate emparelhar outra vez. Fecha o ajudante para apagar a chave."))return;
-  delete ctx.driveConfig.nvidiaLocalPair;
-  delete ctx.driveConfig.nvidiaApiKey;
-  const input=$("nvidiaApiKey"); if(input)input.value="";
-  const consent=$("nvidiaConsent"); if(consent)consent.checked=false;
-  saveDriveConfig(); renderDrive();
-  nvidiaKeyStatus("Codigo esquecido. Fecha o ajudante para apagar a chave.");
-  mostrarMensagem("Codigo esquecido neste Mac.");
-};
 $("driveSaveConfigBtn").onclick = driveAction(async () => {
   readDriveConfigFromInputs();
   mostrarMensagem("Configuração Google guardada neste aparelho.");
