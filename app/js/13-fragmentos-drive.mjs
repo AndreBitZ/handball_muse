@@ -20,12 +20,12 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.90.0";
-export const FRAGMENT_SCHEMA = "handball_muse_fragmento";
-export const MANIFEST_SCHEMA = "handball_muse_manifesto";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.91.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.91.0";
+export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
+export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
-export const FRAGMENT_VERSION = 1;
-const REQUIRED_KINDS = ["atletas", "fap", "treinos", "meta"];
+export const FRAGMENT_VERSION = HandballContracts.SYNC_VERSION;
 
 // JSON canonico: chaves ordenadas recursivamente, para o checksum nao
 // depender da ordem de insercao dos campos.
@@ -361,34 +361,13 @@ export async function buildManifest(fragments, revision, previousManifest, updat
   return manifest;
 }
 
-const HEX64 = /^[0-9a-f]{64}$/;
 
 export async function validateManifest(manifest) {
   const fail = msg => { throw new Error("Manifesto invalido: " + msg + " Nada foi sobrescrito."); };
-  if (!manifest || manifest.schema !== MANIFEST_SCHEMA) fail("schema nao reconhecido.");
-  if ((Number(manifest.version) || 0) > FRAGMENT_VERSION)
-    fail("versao mais nova (" + manifest.version + "). Actualiza a app antes de sincronizar.");
-  if (!Number.isInteger(manifest.revision) || manifest.revision < 1) fail("revisao invalida.");
-  if (!Array.isArray(manifest.fragments) || !manifest.fragments.length) fail("sem fragmentos.");
-  const keys = new Set(), kinds = {}, paths = new Set();
-  manifest.fragments.forEach(e => {
-    if (!e || !e.key || !e.kind || !Array.isArray(e.path) || !e.path.length ||
-        e.path.some(p => typeof p !== "string" || !p) || !HEX64.test(e.checksum || ""))
-      fail("entrada invalida (" + (e && e.key) + ").");
-    if (keys.has(e.key)) fail("chave duplicada (" + e.key + ").");
-    keys.add(e.key); kinds[e.kind] = (kinds[e.kind] || 0) + 1;
-    const pathKey=e.path.join("/");
-    if (paths.has(pathKey)) fail("caminho duplicado (" + pathKey + ").");
-    paths.add(pathKey);
-    if (e.kind === "jogo" && e.key !== "jogo:" + e.key.slice(5)) fail("chave de jogo invalida.");
-  });
-  REQUIRED_KINDS.forEach(k => {
-    if (kinds[k] !== 1) fail("fragmento obrigatorio " + k + " em falta ou duplicado.");
-  });
-  // posjogo e opcional na leitura (manifestos antigos nao o tem) mas
-  // nunca duplicado.
-  if ((kinds.posjogo || 0) > 1) fail("fragmento posjogo duplicado.");
-  if (!HEX64.test(manifest.checksum || "")) fail("sem checksum.");
+  // Arquitectura etapa 1: forma do manifesto valida-se no contrato unico;
+  // aqui fica apenas a prova criptografica (checksum assincrono).
+  const report = HandballContracts.validateSyncManifest(manifest);
+  if (!report.ok) fail(report.errors[0].replace(/^manifesto:\s*/, "") + ".");
   const calc = await sha256Hex(canonicalJson(manifest.lastWriter
     ? { revision: manifest.revision, fragments: manifest.fragments, lastWriter: manifest.lastWriter }
     : { revision: manifest.revision, fragments: manifest.fragments }));
@@ -432,18 +411,14 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     }
     const frag = get(entry.key);
     if (!frag) throw new Error("Fragmento em falta: " + entry.key + ". Nada foi sobrescrito.");
-    if (frag.schema !== FRAGMENT_SCHEMA || frag.kind !== entry.kind || frag.key !== entry.key)
-      throw new Error("Fragmento nao corresponde ao manifesto: " + entry.key + ". Nada foi sobrescrito.");
-    if ((Number(frag.version) || 0) > FRAGMENT_VERSION)
-      throw new Error("Fragmento de versao mais nova: " + entry.key + ". Actualiza a app; nada foi sobrescrito.");
+    const fragmentReport = HandballContracts.validateSyncFragment(frag, entry);
+    if (!fragmentReport.ok)
+      throw new Error(fragmentReport.errors[0] + ". Nada foi sobrescrito.");
     const calc = await fragmentChecksum(frag.kind, frag.key, frag.data);
     if (calc !== entry.checksum || frag.checksum !== entry.checksum)
       throw new Error("Checksum nao bate no fragmento " + entry.key + ". Nada foi sobrescrito.");
     if (entry.kind === "jogo") {
-      const g = frag.data && frag.data.game;
-      if (!g || g.id !== entry.key.slice(5) || !Array.isArray(g.events))
-        throw new Error("Fragmento de jogo invalido: " + entry.key + ". Nada foi sobrescrito.");
-      games.push(clone(g));
+      games.push(clone(frag.data.game));
     } else {
       byKind[entry.kind] = frag.data || {};
     }

@@ -1,10 +1,36 @@
+// @ts-check
 // handball_muse modulo 00-contratos-dados.mjs
-// Fase 1 da arquitectura por camadas: contratos de dados versionados.
-// ES module sem dependencias: valida e migra jogo/evento/atleta/
-// treino de forma aditiva e nao destrutiva. Nunca apaga campos desconhecidos;
-// schema futuro (> suportado) fica intacto para rollback/leitura antiga.
+// Arquitectura etapa 1: contratos de dados versionados e validacao unica.
+// ES module sem dependencias: valida e migra jogo/evento/atleta/treino e
+// valida estruturalmente store/base, sync (manifesto/fragmento) e video
+// (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
+// desconhecidos; schema futuro (> suportado) fica intacto para rollback.
+// Checksums continuam no modulo de fragmentos (operacao assincrona); este
+// modulo decide apenas se a forma dos dados e aceitavel.
+//
+// @typedef {{ok:boolean,errors:string[],warnings:string[],counts?:Object,schemaVersion?:number}} ValidationReport
+// @typedef {{id?:string,equipa?:string,resultado?:string,t?:number,parte?:number,numero?:number|string|null,jogadora?:string,cipa?:string,situacao?:string,schemaVersion?:number,origem?:string,confiancaScore?:number}} HandballEvent
+// @typedef {{id:string,date?:string,season?:string,escalao?:string,teamName?:string,oppName?:string,events?:HandballEvent[],rosters?:Object,schemaVersion?:number,origem?:string,confiancaScore?:number}} HandballGame
+// @typedef {{cipa?:string,nomeCurto?:string,inscricoes?:Object[],anoNascimento?:string|number,schemaVersion?:number,origem?:string,confiancaScore?:number}} HandballAthlete
+// @typedef {{id:string,date?:string,presencas?:Object[],schemaVersion?:number,origem?:string,confiancaScore?:number}} HandballTraining
+// @typedef {{id?:string,startSeconds?:number,endSeconds?:number,status?:string,updatedAt?:string}} VideoClip
+// @typedef {{videoUrl?:string,videoOffsets?:Object,clips?:Object<string,VideoClip>|VideoClip[],selections?:Object[],updatedAt?:string}} VideoGameMetadata
+// @typedef {{version?:number,games?:Object<string,VideoGameMetadata>,deletedGames?:Object,marginPatterns?:Object}} PostgameMetadata
+// @typedef {{key:string,kind:string,path:string[],checksum:string,bytes?:number,revision?:number}} SyncManifestEntry
+// @typedef {{schema:string,version:number,revision:number,fragments:SyncManifestEntry[],checksum:string,updatedAt?:string,lastWriter?:Object}} SyncManifest
+// @typedef {{schema:string,version:number,kind:string,key:string,checksum:string,data:Object}} SyncFragment
+// @typedef {{games?:HandballGame[],atletas?:Object<string,HandballAthlete>,treinos?:HandballTraining[],posjogo?:PostgameMetadata|null,fap?:Object|null,schemaVersion?:number}} HandballStore
   var SCHEMA_VERSION=1;
-  var ENTITIES=["jogo","evento","atleta","treino"];
+  var ENTITIES=["jogo","evento","atleta","treino","store","sync","video"];
+  var DATABASE_SCHEMA="handball_muse_database";
+  var DATABASE_VERSION=2;
+  var STORAGE_VERSION=2;
+  var SYNC_MANIFEST_SCHEMA="handball_muse_manifesto";
+  var SYNC_FRAGMENT_SCHEMA="handball_muse_fragmento";
+  var SYNC_VERSION=1;
+  var POSTGAME_VERSION=1;
+  var SYNC_REQUIRED_KINDS=["atletas","fap","treinos","meta"];
+  var HEX64=/^[0-9a-f]{64}$/;
   var RESULTADOS=["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
   var SITUACOES=["Igualdade","Superioridade","Inferioridade","7x6"];
   var ORIGENS=["app","drive","fap","sheets","manual","teste","importado","desconhecida"];
@@ -82,6 +108,183 @@
       if(p.duracaoMin!==undefined&&(!isNum(Number(p.duracaoMin))||Number(p.duracaoMin)<0))
         r.errors.push("treino.presencas["+i+"]: duracao invalida");
     });
+    return finish(r);
+  }
+
+  function mergeReport(target,source,prefix){
+    source.errors.forEach(function(m){target.errors.push(prefix?prefix+" "+m:m);});
+    source.warnings.forEach(function(m){target.warnings.push(prefix?prefix+" "+m:m);});
+  }
+  function validateVideoClip(clip,label){
+    var r=report(),where=label||"corte";
+    if(!isObj(clip)){r.errors.push(where+": nao e objecto");return finish(r);}
+    ["startSeconds","endSeconds","videoEventSecond"].forEach(function(k){
+      if(clip[k]!==undefined&&clip[k]!==null&&(!isNum(Number(clip[k]))||Number(clip[k])<0))
+        r.errors.push(where+": "+k+" invalido");
+    });
+    if(isNum(Number(clip.startSeconds))&&isNum(Number(clip.endSeconds))&&
+       clip.startSeconds!=null&&clip.endSeconds!=null&&Number(clip.endSeconds)<Number(clip.startSeconds))
+      r.errors.push(where+": fim antes do inicio");
+    if(clip.status!==undefined&&typeof clip.status!=="string")
+      r.errors.push(where+": estado invalido");
+    return finish(r);
+  }
+  function validateVideoGameMetadata(meta,label){
+    var r=report(),where=label||"video";
+    if(!isObj(meta)){r.errors.push(where+": nao e objecto");return finish(r);}
+    if(meta.videoUrl!==undefined&&meta.videoUrl!==null&&typeof meta.videoUrl!=="string")
+      r.errors.push(where+": videoUrl invalido");
+    if(meta.videoOffsets!==undefined&&!isObj(meta.videoOffsets))
+      r.errors.push(where+": offsets invalidos");
+    Object.entries(isObj(meta.videoOffsets)?meta.videoOffsets:{}).forEach(function(pair){
+      if(pair[1]!==undefined&&pair[1]!==null&&(!isNum(Number(pair[1]))||Number(pair[1])<0))
+        r.errors.push(where+": offset "+pair[0]+" invalido");
+    });
+    if(meta.clips!==undefined&&!Array.isArray(meta.clips)&&!isObj(meta.clips))
+      r.errors.push(where+": cortes invalidos");
+    var clips=Array.isArray(meta.clips)?meta.clips:Object.values(isObj(meta.clips)?meta.clips:{});
+    clips.forEach(function(clip,i){mergeReport(r,validateVideoClip(clip,where+".cortes["+i+"]"));});
+    ["deletedClips","deletedSelections","deletedCalibrationPoints","fieldVersions","margins"].forEach(function(k){
+      if(meta[k]!==undefined&&meta[k]!==null&&!isObj(meta[k]))r.errors.push(where+": "+k+" invalido");
+    });
+    ["calibrationPoints","exports","selections"].forEach(function(k){
+      if(meta[k]!==undefined&&meta[k]!==null&&!Array.isArray(meta[k]))r.errors.push(where+": "+k+" invalido");
+    });
+    if(meta.localMp4!==undefined&&meta.localMp4!==null&&!isObj(meta.localMp4))
+      r.errors.push(where+": referencia MP4 invalida");
+    return finish(r);
+  }
+  function validatePostgameMetadata(input){
+    var r=report();
+    if(input===undefined||input===null)return finish(r);
+    if(!isObj(input)){r.errors.push("posjogo: nao e objecto");return finish(r);}
+    if(input.version!==undefined&&(!isNum(Number(input.version))||Number(input.version)<0))
+      r.errors.push("posjogo: versao invalida");
+    else if(Number(input.version||POSTGAME_VERSION)>POSTGAME_VERSION)
+      r.warnings.push("posjogo: schema futuro v"+input.version+" preservado sem truncar");
+    if(input.games!==undefined&&!isObj(input.games))r.errors.push("posjogo: jogos invalidos");
+    Object.entries(isObj(input.games)?input.games:{}).forEach(function(pair){
+      mergeReport(r,validateVideoGameMetadata(pair[1],"posjogo.jogos."+pair[0]));
+    });
+    if(input.deletedGames!==undefined&&!isObj(input.deletedGames))
+      r.errors.push("posjogo: deletedGames invalido");
+    if(input.marginPatterns!==undefined&&input.marginPatterns!==null&&!isObj(input.marginPatterns))
+      r.errors.push("posjogo: marginPatterns invalido");
+    return finish(r);
+  }
+  function validateSyncManifest(manifest){
+    var r=report();
+    if(!isObj(manifest)){r.errors.push("manifesto: nao e objecto");return finish(r);}
+    if(manifest.schema!==SYNC_MANIFEST_SCHEMA)r.errors.push("manifesto: schema nao reconhecido");
+    if(Number(manifest.version||0)>SYNC_VERSION)
+      r.errors.push("manifesto: versao mais nova ("+manifest.version+")");
+    if(!Number.isInteger(manifest.revision)||manifest.revision<1)
+      r.errors.push("manifesto: revisao invalida");
+    if(!Array.isArray(manifest.fragments)||!manifest.fragments.length)
+      r.errors.push("manifesto: sem fragmentos");
+    var keys={},kinds={},paths={};
+    (Array.isArray(manifest.fragments)?manifest.fragments:[]).forEach(function(e,i){
+      var where="manifesto.fragmentos["+i+"]";
+      if(!isObj(e)||!e.key||!e.kind||!Array.isArray(e.path)||!e.path.length||
+         e.path.some(function(x){return typeof x!=="string"||!x;})||!HEX64.test(e.checksum||"")){
+        r.errors.push(where+": entrada invalida ("+(e&&e.key)+")");return;
+      }
+      if(keys[e.key])r.errors.push("manifesto: chave duplicada ("+e.key+")");
+      keys[e.key]=1;kinds[e.kind]=(kinds[e.kind]||0)+1;
+      var pathKey=e.path.join("/");
+      if(paths[pathKey])r.errors.push("manifesto: caminho duplicado ("+pathKey+")");
+      paths[pathKey]=1;
+      if(e.bytes!==undefined&&(!isNum(Number(e.bytes))||Number(e.bytes)<0))
+        r.errors.push(where+": bytes invalidos");
+      if(e.revision!==undefined&&(!Number.isInteger(e.revision)||e.revision<1))
+        r.errors.push(where+": revisao invalida");
+    });
+    SYNC_REQUIRED_KINDS.forEach(function(k){
+      if(kinds[k]!==1)r.errors.push("manifesto: fragmento obrigatorio "+k+" em falta ou duplicado");
+    });
+    if((kinds.posjogo||0)>1)r.errors.push("manifesto: fragmento posjogo duplicado");
+    if(!HEX64.test(manifest.checksum||""))r.errors.push("manifesto: sem checksum");
+    return finish(r);
+  }
+  function validateSyncFragment(fragment,entry){
+    var r=report();
+    if(!isObj(fragment)){r.errors.push("fragmento: nao e objecto");return finish(r);}
+    if(fragment.schema!==SYNC_FRAGMENT_SCHEMA)r.errors.push("fragmento: schema nao reconhecido");
+    if(Number(fragment.version||0)>SYNC_VERSION)
+      r.errors.push("fragmento: versao mais nova ("+fragment.version+")");
+    if(!fragment.kind||!fragment.key)r.errors.push("fragmento: kind/key em falta");
+    if(!HEX64.test(fragment.checksum||""))r.errors.push("fragmento: sem checksum");
+    if(!isObj(fragment.data))r.errors.push("fragmento: data invalido");
+    if(entry){
+      if(fragment.kind!==entry.kind||fragment.key!==entry.key)
+        r.errors.push("fragmento: nao corresponde ao manifesto ("+entry.key+")");
+      if(fragment.checksum!==entry.checksum)
+        r.errors.push("fragmento: checksum difere do manifesto ("+entry.key+")");
+    }
+    if(fragment.kind==="jogo"){
+      var g=isObj(fragment.data)?fragment.data.game:null;
+      if(!isObj(g)||String(g.id||"")!==String(fragment.key||"").slice(5)||!Array.isArray(g.events))
+        r.errors.push("fragmento: jogo invalido ("+fragment.key+")");
+      else mergeReport(r,validateGame(g),"fragmento.jogo");
+    }
+    if(fragment.kind==="posjogo"&&isObj(fragment.data))
+      mergeReport(r,validatePostgameMetadata(fragment.data.posjogo));
+    return finish(r);
+  }
+  function validateDatabaseEnvelope(input){
+    var r=report();
+    if(!isObj(input)){r.errors.push("base: nao e objecto");return finish(r);}
+    if(input.schema&&input.schema!==DATABASE_SCHEMA)
+      r.errors.push("base: schema desconhecida ("+input.schema+")");
+    if(Number(input.version||1)>DATABASE_VERSION)
+      r.errors.push("base: versao mais nova ("+input.version+")");
+    if(Number(input.storageVersion||0)>STORAGE_VERSION)
+      r.errors.push("base: storageVersion mais nova ("+input.storageVersion+")");
+    if(Number(input.schemaVersion||0)>SCHEMA_VERSION)
+      r.errors.push("base: schemaVersion mais nova ("+input.schemaVersion+")");
+    return finish(r);
+  }
+  function validateStore(store,options){
+    var r=report(),opts=isObj(options)?options:{};
+    if(!isObj(store)){r.errors.push("store: nao e objecto");return finish(r);}
+    if(opts.envelope)mergeReport(r,validateDatabaseEnvelope(store));
+    if(store.games!==undefined&&!Array.isArray(store.games))r.errors.push("store: games nao e lista");
+    if(opts.requireGames&&!Array.isArray(store.games))r.errors.push("store: sem lista de jogos reconhecida");
+    var gameIds={};
+    (Array.isArray(store.games)?store.games:[]).forEach(function(g,i){
+      if(!isObj(g)||!String(g.id||"")){r.errors.push("store.jogos["+i+"]: jogo invalido");return;}
+      if(gameIds[String(g.id)])r.errors.push("store: jogo duplicado ("+g.id+")");
+      gameIds[String(g.id)]=1;
+      if(opts.requireEvents&&!Array.isArray(g.events))
+        r.errors.push("store.jogo "+g.id+": sem lista de eventos");
+      if(opts.requireEventResult)(Array.isArray(g.events)?g.events:[]).forEach(function(e,j){
+        if(!isObj(e)||!String(e.resultado||""))
+          r.errors.push("store.jogo "+g.id+".eventos["+j+"]: evento invalido");
+      });
+      mergeReport(r,validateGame(g),"store.jogos["+i+"]");
+    });
+    ["atletas","deletedGames","deletedAtletas","deletedTreinos"].forEach(function(k){
+      if(store[k]!==undefined&&!isObj(store[k]))r.errors.push("store: "+k+" invalido");
+    });
+    Object.entries(isObj(store.atletas)?store.atletas:{}).forEach(function(pair){
+      mergeReport(r,validateAthlete(pair[1],pair[0]),"store.atletas."+pair[0]);
+    });
+    ["treinos","equipas","plays","dashboardTiles"].forEach(function(k){
+      if(store[k]!==undefined&&!Array.isArray(store[k]))r.errors.push("store: "+k+" invalido");
+    });
+    (Array.isArray(store.treinos)?store.treinos:[]).forEach(function(t,i){
+      if(opts.requireTrainingPresences&&(!isObj(t)||!t.id||!Array.isArray(t.presencas)))
+        r.errors.push("store.treinos["+i+"]: sessao de treino invalida");
+      mergeReport(r,validateTraining(t),"store.treinos["+i+"]");
+    });
+    if(store.fap!==undefined&&store.fap!==null&&!isObj(store.fap))
+      r.errors.push("store: bloco FAP invalido");
+    mergeReport(r,validatePostgameMetadata(store.posjogo));
+    r.counts={jogos:Array.isArray(store.games)?store.games.length:0,
+      eventos:(Array.isArray(store.games)?store.games:[]).reduce(function(n,g){return n+((g&&g.events&&g.events.length)||0);},0),
+      atletas:Object.keys(isObj(store.atletas)?store.atletas:{}).length,
+      treinos:Array.isArray(store.treinos)?store.treinos.length:0,
+      posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length};
     return finish(r);
   }
   function eventConfidence(e){
@@ -162,9 +365,11 @@
       tr.errors.forEach(function(m){r.errors.push("treinos["+i+"] "+m);});
       tr.warnings.forEach(function(m){r.warnings.push("treinos["+i+"] "+m);});
     });
+    mergeReport(r,validatePostgameMetadata(store.posjogo));
     r.counts={jogos:store.games.length,
       eventos:store.games.reduce(function(n,g){return n+((g.events||[]).length);},0),
-      atletas:Object.keys(store.atletas).length,treinos:store.treinos.length};
+      atletas:Object.keys(store.atletas).length,treinos:store.treinos.length,
+      posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length};
     r.schemaVersion=SCHEMA_VERSION;
     return finish(r);
   }
@@ -248,8 +453,20 @@ export const HandballContracts=Object.freeze({
     SCHEMA_VERSION:SCHEMA_VERSION,ENTITIES:Object.freeze(ENTITIES.slice()),
     RESULTADOS:Object.freeze(RESULTADOS.slice()),SITUACOES:Object.freeze(SITUACOES.slice()),
     ORIGENS:Object.freeze(ORIGENS.slice()),IDB_SCHEMA:IDB_SCHEMA,
+    DATABASE_SCHEMA:DATABASE_SCHEMA,DATABASE_VERSION:DATABASE_VERSION,
+    STORAGE_VERSION:STORAGE_VERSION,SYNC_MANIFEST_SCHEMA:SYNC_MANIFEST_SCHEMA,
+    SYNC_FRAGMENT_SCHEMA:SYNC_FRAGMENT_SCHEMA,SYNC_VERSION:SYNC_VERSION,
+    POSTGAME_VERSION:POSTGAME_VERSION,
+    SYNC_REQUIRED_KINDS:Object.freeze(SYNC_REQUIRED_KINDS.slice()),
     validateEvent:validateEvent,validateGame:validateGame,
     validateAthlete:validateAthlete,validateTraining:validateTraining,
+    validateVideoClip:validateVideoClip,
+    validateVideoGameMetadata:validateVideoGameMetadata,
+    validatePostgameMetadata:validatePostgameMetadata,
+    validateSyncManifest:validateSyncManifest,
+    validateSyncFragment:validateSyncFragment,
+    validateDatabaseEnvelope:validateDatabaseEnvelope,
+    validateStore:validateStore,
     migrateEvent:migrateEvent,migrateGame:migrateGame,
     migrateAthlete:migrateAthlete,migrateTraining:migrateTraining,
     migrateStore:migrateStore,projectEntities:projectEntities,

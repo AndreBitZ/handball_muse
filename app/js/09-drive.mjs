@@ -1,10 +1,11 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.90.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.90.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.90.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.90.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.90.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.91.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.91.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.91.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.91.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.91.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.91.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -255,68 +256,14 @@ function validateRestoreStore(input,label){
   let store;
   try{store=JSON.parse(JSON.stringify(input));}
   catch(e){throw restoreValidationError(label+" não é JSON válido/serializável.");}
-  if(store.schema&&store.schema!=="handball_muse_database")
-    throw restoreValidationError("schema desconhecida ("+store.schema+").");
-  if(Number(store.version||1)>2)
-    throw restoreValidationError("versão de base mais nova ("+store.version+"); actualiza a app primeiro.");
-  if(Number(store.storageVersion||0)>2)
-    throw restoreValidationError("storageVersion mais nova ("+store.storageVersion+"); actualiza a app primeiro.");
-  if(Number(store.schemaVersion||0)>1)
-    throw restoreValidationError("schemaVersion mais nova ("+store.schemaVersion+"); actualiza a app primeiro.");
-  if(!Array.isArray(store.games))
-    throw restoreValidationError("backup sem lista de jogos reconhecida.");
-  const gameIds=new Set();
-  store.games.forEach((g,index)=>{
-    if(!g||typeof g!=="object"||Array.isArray(g)||!String(g.id||""))
-      throw restoreValidationError("jogo inválido na posição "+(index+1)+".");
-    if(gameIds.has(String(g.id)))
-      throw restoreValidationError("jogo duplicado ("+g.id+").");
-    gameIds.add(String(g.id));
-    if(!Array.isArray(g.events))
-      throw restoreValidationError("jogo "+g.id+" sem lista de eventos.");
-    const eventIds=new Set();
-    g.events.forEach((e,eventIndex)=>{
-      if(!e||typeof e!=="object"||Array.isArray(e)||!String(e.resultado||""))
-        throw restoreValidationError("evento inválido no jogo "+g.id+" posição "+(eventIndex+1)+".");
-      if(e.id){
-        if(eventIds.has(String(e.id)))
-          throw restoreValidationError("evento duplicado ("+e.id+") no jogo "+g.id+".");
-        eventIds.add(String(e.id));
-      }
-    });
-    if(g.rosters!==undefined&&(!g.rosters||typeof g.rosters!=="object"||Array.isArray(g.rosters)))
-      throw restoreValidationError("plantéis inválidos no jogo "+g.id+".");
-  });
-  const objectField=(name)=>{
-    if(store[name]!==undefined&&(!store[name]||typeof store[name]!=="object"||Array.isArray(store[name])))
-      throw restoreValidationError(name+" inválido.");
-  };
-  ["atletas","deletedGames","deletedAtletas","deletedTreinos"].forEach(objectField);
-  ["treinos","equipas","plays","dashboardTiles"].forEach(name=>{
-    if(store[name]!==undefined&&!Array.isArray(store[name]))
-      throw restoreValidationError(name+" inválido.");
-  });
-  (store.treinos||[]).forEach(t=>{
-    if(!t||typeof t!=="object"||!t.id||!Array.isArray(t.presencas))
-      throw restoreValidationError("sessão de treino inválida.");
-  });
-  if(store.fap!==undefined&&store.fap!==null&&
-     (typeof store.fap!=="object"||Array.isArray(store.fap)))
-    throw restoreValidationError("bloco FAP inválido.");
-  if(store.posjogo!==undefined&&store.posjogo!==null){
-    if(typeof store.posjogo!=="object"||Array.isArray(store.posjogo))
-      throw restoreValidationError("metadados pós-jogo inválidos.");
-    if(store.posjogo.games!==undefined&&
-       (!store.posjogo.games||typeof store.posjogo.games!=="object"||Array.isArray(store.posjogo.games)))
-      throw restoreValidationError("metadados pós-jogo por jogo inválidos.");
-    Object.entries(store.posjogo.games||{}).forEach(([gameId,meta])=>{
-      if(!meta||typeof meta!=="object"||Array.isArray(meta))
-        throw restoreValidationError("metadados pós-jogo inválidos no jogo "+gameId+".");
-      if(meta.clips!==undefined&&!Array.isArray(meta.clips)&&
-         (typeof meta.clips!=="object"||meta.clips===null))
-        throw restoreValidationError("cortes pós-jogo inválidos no jogo "+gameId+".");
-    });
-  }
+  // Arquitectura etapa 1: envelope, jogos/eventos/atletas/treinos e
+  // pos-jogo/video validam-se no contrato unico. O restauro continua
+  // estrito (jogos/eventos/presencas obrigatorios) e nada muda antes
+  // de a validacao passar.
+  const report=HandballContracts.validateStore(store,{
+    envelope:true,requireGames:true,requireEvents:true,
+    requireEventResult:true,requireTrainingPresences:true});
+  if(!report.ok)throw restoreValidationError(report.errors[0]+".");
   // Base canonica importada: retirar metadados de publicacao, preservar
   // TODO o resto (posjogo, preferencias, FAP, treinos, tombstones).
   const revision=Number(store.revision)||0;
