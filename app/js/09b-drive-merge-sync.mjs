@@ -1,12 +1,12 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.88.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.88.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.88.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.88.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.88.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.88.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.88.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.89.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.89.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.89.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.89.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.89.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.89.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.89.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -2139,7 +2139,7 @@ const clearCred=(field,label)=>{ if(!ctx.driveConfig[field]){mostrarMensagem(lab
 const clearClientBtn=$("driveClearClientIdBtn"); if(clearClientBtn)clearClientBtn.onclick=()=>clearCred("clientId","o Client ID");
 const clearKeyBtn=$("driveClearApiKeyBtn"); if(clearKeyBtn)clearKeyBtn.onclick=()=>clearCred("apiKey","a API key");
 
-// Etapa 1: papel do aparelho, inspeccao so-leitura, confirmacao e Nvidia local.
+// Etapa 1: papel, inspeccao, confirmacao e Nvidia.
 const roleSaveBtn=$("deviceRoleSaveBtn");
 if(roleSaveBtn)roleSaveBtn.onclick=()=>{
   const role=HandballDeviceSafety.normalizeDeviceRole($("deviceRoleSelect").value);
@@ -2213,21 +2213,19 @@ if(nvidiaTestBtn)nvidiaTestBtn.onclick=async()=>{
     mostrarMensagem("O ajudante local Nvidia só se testa no Mac em Pós-jogo, nas Definições.");
     return;
   }
-  const input=$("nvidiaApiKey");
-  if(input&&input.value.trim()){
+  const input=$("nvidiaApiKey"),bridge=!!ctx.nvidiaBridgeMode;
+  if(!bridge&&input&&input.value.trim()){
     nvidiaKeyStatus("Codigo novo por guardar. Guarda primeiro; o teste usa o codigo guardado.");
-    mostrarMensagem("Guarda primeiro o codigo novo.");
-    input.focus();
-    return;
+    mostrarMensagem("Guarda primeiro o codigo novo.");input.focus();return;
   }
   const pair=String(ctx.driveConfig.nvidiaLocalPair||"").trim();
-  if(!pair){
+  if(!pair&&!bridge){
     renderDrive();
-    nvidiaKeyStatus("Sem codigo guardado. Corre o ajudante local e mete o codigo que ele mostrar.");
+    nvidiaKeyStatus("Sem ponte nem codigo. Corre o ajudante e abre a ponte local.");
     return;
   }
   nvidiaTestBtn.disabled=true;
-  nvidiaKeyStatus("A testar chave e modelo via ajudante local, sem enviar frames…");
+  nvidiaKeyStatus("A testar chave e modelo, sem enviar frames…");
   try{
     await ensureLazy(["posjogo"]);
     const api=ctx.HandballNvidiaPoc;
@@ -2238,7 +2236,7 @@ if(nvidiaTestBtn)nvidiaTestBtn.onclick=async()=>{
     nvidiaKeyStatus(result.message);
     mostrarMensagem(result.message);
   }catch(error){
-    const text="Ajudante local nao respondeu. Corre-o outra vez e confirma o codigo.";
+    const text=bridge?"Ponte sem resposta. Mantem o Terminal em 3/3 e recarrega a ponte.":"Safari bloqueia 127.0.0.1 directo. Abre a ponte local e testa la, sem codigo.";
     renderDrive();
     nvidiaKeyStatus(text);
     mostrarMensagem(text);

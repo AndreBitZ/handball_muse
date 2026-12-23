@@ -8,16 +8,25 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.88.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.88.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.89.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.89.0";
 
-// A Nvidia nao devolve cabecalhos CORS para a origem da app: o Safari
-// bloqueia o preflight e o pedido directo nunca valida a chave. A app fala
-// apenas com o ajudante local do Mac; a chave vive so na memoria dele.
+// A Nvidia nao devolve cabecalhos CORS para a origem da app. Alem disso,
+// o Safari bloqueia como mixed content uma pagina HTTPS a chamar
+// http://127.0.0.1, mesmo com o ajudante activo e CSP a permitir. A via
+// Safari e a ponte local: o ajudante serve http://127.0.0.1:8765/, mostra
+// esta app HTTPS num iframe e reencaminha /health, /test e /chat por
+// postMessage validado. Chrome/Firefox podem usar o pedido directo com
+// codigo. Em ambos os casos a chave vive so na memoria do ajudante.
 export const NVIDIA_LOCAL_BASE = "http://127.0.0.1:8765";
+export const NVIDIA_BRIDGE_URL = NVIDIA_LOCAL_BASE + "/";
+export const NVIDIA_HEALTH_ENDPOINT = NVIDIA_LOCAL_BASE + "/health";
 export const NVIDIA_ENDPOINT = NVIDIA_LOCAL_BASE + "/chat";
 export const NVIDIA_TEST_ENDPOINT = NVIDIA_LOCAL_BASE + "/test";
 export const NVIDIA_MODELS_ENDPOINT = NVIDIA_TEST_ENDPOINT;
+export const NVIDIA_BRIDGE_ORIGINS = Object.freeze([
+  "http://127.0.0.1:8765", "http://localhost:8765"
+]);
 export const NVIDIA_DEFAULT_MODEL =
   "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
 export const NVIDIA_MIN_COMPARABLE_CONFIRMED = 5;
@@ -243,8 +252,157 @@ export function parseNvidiaResponse(payload, item, options = {}) {
   return { ok: true, evaluation, suggestion, tokens };
 }
 
+export function nvidiaBridgeOrigin(env = {}) {
+  const win = env.window || (typeof window !== "undefined" ? window : null);
+  const doc = env.document || (typeof document !== "undefined" ? document : null);
+  const loc = env.location || (win && win.location) ||
+    (typeof location !== "undefined" ? location : null);
+  if (!win || !doc || !loc || !win.parent || win.parent === win) return "";
+  let params;
+  try { params = new URLSearchParams(loc.search || ""); }
+  catch (e) { return ""; }
+  if (params.get("hmNvidiaBridge") !== "1") return "";
+  let referrerOrigin = "";
+  try { referrerOrigin = new URL(doc.referrer || "").origin; }
+  catch (e) { return ""; }
+  return NVIDIA_BRIDGE_ORIGINS.includes(referrerOrigin) ? referrerOrigin : "";
+}
+
+export function isNvidiaBridgeMode(env = {}) {
+  return !!nvidiaBridgeOrigin(env);
+}
+
+function bridgeRequest(path, payload, options = {}) {
+  if (typeof options.bridgeRequest === "function")
+    return options.bridgeRequest(path, payload, options);
+  const win = options.window || (typeof window !== "undefined" ? window : null);
+  const origin = options.bridgeOrigin || nvidiaBridgeOrigin(options);
+  if (!win || !win.parent || win.parent === win || !origin)
+    return Promise.reject(new Error("ponte local indisponivel"));
+  const timeoutMs = Math.max(1000, Math.min(90000,
+    Number(options.timeoutMs) || 60000));
+  const id = "hm-nvidia-" + Date.now().toString(36) + "-" +
+    Math.random().toString(36).slice(2, 10);
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const finish = (fn, value) => {
+      if (done) return;
+      done = true;
+      clearTimeout(timer);
+      win.removeEventListener("message", onMessage);
+      if (options.signal) options.signal.removeEventListener("abort", onAbort);
+      fn(value);
+    };
+    const onAbort = () => finish(reject, new Error("cancelado"));
+    const onMessage = event => {
+      if (!event || event.origin !== origin || event.source !== win.parent) return;
+      const data = event.data || {};
+      if (data.type !== "hm-nvidia-bridge-response" || data.id !== id) return;
+      finish(resolve, {
+        status: Number(data.status) || 0,
+        payload: isObj(data.payload) ? data.payload : null,
+        viaBridge: true
+      });
+    };
+    const timer = setTimeout(() =>
+      finish(reject, new Error("ponte local sem resposta")), timeoutMs);
+    win.addEventListener("message", onMessage);
+    if (options.signal) {
+      if (options.signal.aborted) { onAbort(); return; }
+      options.signal.addEventListener("abort", onAbort, { once: true });
+    }
+    win.parent.postMessage({
+      type: "hm-nvidia-bridge-request", id, path,
+      payload: isObj(payload) ? payload : {}
+    }, origin);
+  });
+}
+
+async function helperRequest(path, payload, pair, options = {}) {
+  const viaBridge = typeof options.bridgeRequest === "function" ||
+    isNvidiaBridgeMode(options);
+  if (viaBridge) return bridgeRequest(path, payload, options);
+  const fetchImpl = options.fetchImpl ||
+    (typeof fetch === "function" ? fetch : null);
+  if (!fetchImpl) throw new Error("sem fetch");
+  const timeoutMs = Math.max(1000, Math.min(90000,
+    Number(options.timeoutMs) || 60000));
+  const controller = typeof AbortController === "function"
+    ? new AbortController() : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  const onAbort = () => { if (controller) controller.abort(); };
+  if (options.signal && controller)
+    options.signal.addEventListener("abort", onAbort, { once: true });
+  try {
+    const response = await fetchImpl(NVIDIA_LOCAL_BASE + path, {
+      method: path === "/health" ? "GET" : "POST",
+      headers: path === "/health"
+        ? { "Accept": "application/json" }
+        : { "Content-Type": "application/json", "Accept": "application/json",
+            "X-HM-Pair": pair },
+      body: path === "/health" ? undefined : JSON.stringify(payload || {}),
+      signal: controller ? controller.signal : options.signal
+    });
+    let parsed = null;
+    try { parsed = await response.json(); } catch (e) { parsed = null; }
+    return { status: Number(response && response.status) || 0,
+      payload: parsed, viaBridge: false };
+  } finally {
+    if (timer) clearTimeout(timer);
+    if (options.signal && controller)
+      options.signal.removeEventListener("abort", onAbort);
+  }
+}
+
+function isSafariHttps(options = {}) {
+  const ua = String(options.userAgent ||
+    (typeof navigator !== "undefined" ? navigator.userAgent : ""));
+  const protocol = String(options.locationProtocol ||
+    (typeof location !== "undefined" ? location.protocol : ""));
+  return protocol === "https:" && /Safari\//.test(ua) &&
+    !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)\//.test(ua);
+}
+
+export function nvidiaHelperUnavailableMessage(options = {}) {
+  if (isSafariHttps(options))
+    return "O Safari bloqueou a chamada directa da app HTTPS para " +
+      "http://127.0.0.1 (mixed content). Nao e a chave nem o codigo. " +
+      "Carrega Abrir ponte local Nvidia: a app reabre dentro da ponte " +
+      "do ajudante e ai o teste funciona sem codigo. Mantem o Terminal aberto.";
+  return "Ajudante local Nvidia nao respondeu em 127.0.0.1:8765. " +
+    "Confirma no Terminal: 1/3 ajudante activo, 2/3 chave colada e Enter, " +
+    "3/3 chave pronta. Mantem a janela aberta; isto nao testa nem expoe a chave.";
+}
+
+export async function probeNvidiaHelper(options = {}) {
+  try {
+    const result = await helperRequest("/health", {}, "", {
+      ...options, timeoutMs: options.timeoutMs || 4000
+    });
+    const payload = result.payload || {};
+    if (result.status === 200 && payload.helper === "handball-muse-nvidia-local")
+      return { ok: true, state: payload.state || "active",
+        keyReady: payload.keyReady !== false && payload.state !== "waiting_key",
+        viaBridge: !!result.viaBridge,
+        message: payload.state === "waiting_key"
+          ? "Ajudante activo, mas o Terminal ainda esta a espera da chave. Cola a chave escondida e prime Enter."
+          : "Ponte local Nvidia activa e chave pronta no Terminal." };
+    return { ok: false, state: "erro", keyReady: false,
+      viaBridge: !!result.viaBridge,
+      message: "A porta 8765 respondeu, mas nao confirmou o ajudante handball_muse." };
+  } catch (error) {
+    return { ok: false, state: "sem-resposta", keyReady: false,
+      viaBridge: false, message: nvidiaHelperUnavailableMessage(options) };
+  }
+}
+
 export function classifyNvidiaError(status, message) {
   const text = String(message || "").slice(0, 180);
+  if (status === 409)
+    return { kind: "waiting_key", stop: true, message:
+      "Ajudante activo, mas o Terminal ainda esta a espera da chave. " +
+      "Cola a chave escondida no Terminal e prime Enter; depois testa outra vez." };
   if (status === 401 || status === 403)
     return { kind: "chave", stop: true, message:
       "Nvidia recusou a chave (HTTP " + status + "). Confirma a chave " +
@@ -264,49 +422,41 @@ export function classifyNvidiaError(status, message) {
     return { kind: "pedido", stop: false, message:
       "Nvidia recusou o pedido (HTTP " + status + "). " + text };
   return { kind: "rede", stop: true, message:
-    "Ajudante local Nvidia nao respondeu neste Mac. Confirma que a janela " +
-    "do ajudante continua aberta e o codigo esta certo. " + text +
+    nvidiaHelperUnavailableMessage() + (text ? " " + text : "") +
     " O núcleo local continua disponível." };
 }
 
-// Teste real sem frames: a app chama o ajudante local com o codigo de
-// emparelhamento; ele faz um pedido minimo de texto a Nvidia. /v1/models
-// e publico e aceita ate chave invalida, por isso nao serve para validar.
+// Teste real sem frames: no Safari vai pela ponte local; noutros
+// browsers vai directo com codigo. O ajudante faz um pedido minimo de
+// texto a Nvidia. /v1/models e publico e aceita ate chave invalida,
+// por isso nao serve para validar.
 export async function testNvidiaApiKey(pairCode, options = {}) {
   const pair = String(pairCode || "").trim().toUpperCase();
-  if (pair.length < 6)
+  const viaBridge = typeof options.bridgeRequest === "function" ||
+    isNvidiaBridgeMode(options);
+  if (!viaBridge && pair.length < 6)
     return { ok: false, kind: "emparelhamento", status: 0,
-      message: "Falta o codigo do ajudante local. Descarrega e corre o ajudante em Mais → Definições → API Nvidia; a chave mete-se escondida no Terminal dele." };
-  const fetchImpl = options.fetchImpl ||
-    (typeof fetch === "function" ? fetch : null);
-  if (!fetchImpl)
-    return { ok: false, kind: "rede", status: 0,
-      message: "Este browser nao chamou o ajudante local Nvidia." };
-  const timeoutMs = Math.max(1000, Math.min(60000,
-    Number(options.timeoutMs) || 50000));
-  const controller = typeof AbortController === "function"
-    ? new AbortController() : null;
-  const timer = controller
-    ? setTimeout(() => controller.abort(), timeoutMs) : null;
+      message: "Falta o codigo do ajudante local. No Safari carrega Abrir ponte local Nvidia e testa dentro da ponte, sem codigo; a chave mete-se escondida no Terminal." };
   try {
-    const response = await fetchImpl(NVIDIA_TEST_ENDPOINT, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "X-HM-Pair": pair },
-      body: JSON.stringify({ model: options.model || NVIDIA_DEFAULT_MODEL }),
-      signal: controller ? controller.signal : undefined
-    });
-    const status = Number(response && response.status) || 0;
-    let payload = null;
-    try { payload = await response.json(); } catch (e) { payload = null; }
+    const result = await helperRequest("/test",
+      { model: options.model || NVIDIA_DEFAULT_MODEL }, pair,
+      { ...options, timeoutMs: options.timeoutMs || 50000 });
+    const status = result.status;
+    const payload = result.payload;
     const upstream = Number(payload && payload.status) || status;
     if (payload && payload.ok)
       return { ok: true, kind: "aceite", status: upstream,
+        viaBridge: !!result.viaBridge,
         message: "Chave e modelo Nvidia aceites (" +
           (payload.model || NVIDIA_DEFAULT_MODEL) +
           "). Teste de texto minimo, sem frames. A chave ficou so no ajudante local deste Mac." };
-    if (status === 401)
+    if (status === 409 || (payload && payload.kind === "waiting_key"))
+      return { ok: false, kind: "waiting_key", status: 409,
+        viaBridge: !!result.viaBridge,
+        message: "Ajudante activo, mas o Terminal ainda esta a espera da chave. Cola a chave escondida no Terminal e prime Enter; depois testa outra vez." };
+    if (status === 401 && payload && payload.kind === "emparelhamento")
       return { ok: false, kind: "emparelhamento", status,
-        message: "Codigo de emparelhamento errado. Copia o codigo actual da janela do ajudante local; a chave Nvidia nao foi testada." };
+        message: "Codigo de emparelhamento errado. No Safari usa Abrir ponte local Nvidia, sem codigo; a chave Nvidia nao foi testada." };
     if (upstream === 401 || upstream === 403)
       return { ok: false, kind: "chave", status: upstream,
         message: "Nvidia recusou a chave do ajudante local (HTTP " + upstream + "). Fecha o ajudante, corre outra vez e cola a chave completa escondida no Terminal." };
@@ -320,9 +470,9 @@ export async function testNvidiaApiKey(pairCode, options = {}) {
       message: "Teste Nvidia inconclusivo: ajudante local respondeu, Nvidia HTTP " + (upstream || "?") + ". Nao prova chave errada." };
   } catch (error) {
     return { ok: false, kind: "ajudante", status: 0,
-      message: "Ajudante local Nvidia nao respondeu em 127.0.0.1. Corre-o outra vez no Mac, mantem a janela aberta e confirma o codigo. Isto nao testa nem expoe a chave." };
-  } finally {
-    if (timer) clearTimeout(timer);
+      message: viaBridge
+        ? "A ponte local Nvidia nao respondeu. Confirma que o Terminal continua aberto em 3/3 chave pronta e recarrega a ponte; isto nao testa nem expoe a chave."
+        : nvidiaHelperUnavailableMessage(options) };
   }
 }
 
@@ -337,17 +487,13 @@ export async function runNvidiaPoc(options = {}) {
         "Nvidia. O núcleo local continua disponível." };
   const pairCode = String(options.pairCode || options.apiKey || "")
     .trim().toUpperCase();
-  if (pairCode.length < 6)
+  const viaBridge = typeof options.bridgeRequest === "function" ||
+    isNvidiaBridgeMode(options);
+  if (!viaBridge && pairCode.length < 6)
     return { ok: false, blocked: "sem-ajudante", requests: 0,
-      error: "Sem ajudante local Nvidia emparelhado o POC fica desligado. " +
-        "Corre o ajudante em Mais → Definições → API Nvidia e mete o codigo; " +
-        "o núcleo local não precisa dele." };
+      error: "Sem ponte local nem codigo o POC fica desligado. " +
+        "No Safari abre a ponte local Nvidia; o núcleo local não precisa dele." };
   const items = (options.items || []).slice(0, NVIDIA_LIMITS.maxClips);
-  const fetchImpl = options.fetchImpl ||
-    (typeof fetch === "function" ? fetch : null);
-  if (!fetchImpl)
-    return { ok: false, blocked: "sem-fetch", requests: 0,
-      error: "Este browser não faz pedidos à Nvidia; núcleo local intacto." };
   const suggestions = {}, evaluations = [], failures = [];
   let requests = 0, framesSent = 0, bytesSent = 0;
   const tokens = { prompt: 0, completion: 0, total: 0 };
@@ -374,33 +520,22 @@ export async function runNvidiaPoc(options = {}) {
           "restantes cortes não enviados." });
       break;
     }
-    const controller = typeof AbortController === "function"
-      ? new AbortController() : null;
-    const timer = controller ? setTimeout(() => controller.abort(),
-      NVIDIA_LIMITS.timeoutMs) : null;
-    const onAbort = () => { if (controller) controller.abort(); };
-    if (options.signal && controller)
-      options.signal.addEventListener("abort", onAbort, { once: true });
     try {
       requests++;
       framesSent += frames.length;
       bytesSent += frameBytes;
-      const response = await fetchImpl(NVIDIA_ENDPOINT, {
-        method: "POST",
-        headers: {
-          "X-HM-Pair": pairCode,
-          "Content-Type": "application/json",
-          "Accept": "application/json"
-        },
-        body: requestBody,
-        signal: controller ? controller.signal : options.signal
-      });
-      let payload = null;
-      try { payload = await response.json(); } catch (e) { payload = null; }
-      if (!response.ok) {
-        const detail = payload && (payload.detail ||
+      const result = await helperRequest("/chat",
+        JSON.parse(requestBody), pairCode,
+        { ...options, timeoutMs: NVIDIA_LIMITS.timeoutMs });
+      const payload = result.payload;
+      if (result.status < 200 || result.status >= 300) {
+        const detail = payload && (payload.message || payload.detail ||
           (payload.error && (payload.error.message || payload.error))) || "";
-        const classified = classifyNvidiaError(response.status, detail);
+        const classified = result.status === 401 && payload &&
+            payload.kind === "emparelhamento"
+          ? { kind: "emparelhamento", stop: true, message:
+              "Codigo de emparelhamento errado. No Safari usa a ponte local, sem codigo." }
+          : classifyNvidiaError(result.status, detail);
         failures.push({ clipId: entry.item.clipId, ...classified });
         if (classified.stop) break;
         continue;
@@ -426,9 +561,6 @@ export async function runNvidiaPoc(options = {}) {
       failures.push({ clipId: entry.item.clipId, ...classified });
       if (classified.stop) break;
     } finally {
-      if (timer) clearTimeout(timer);
-      if (options.signal && controller)
-        options.signal.removeEventListener("abort", onAbort);
       if (typeof options.onProgress === "function")
         options.onProgress(requests, items.length);
     }
@@ -602,9 +734,11 @@ export const ignoreNvidiaSuggestions =
   HandballLocalAnalysis.ignoreLocalAnalysisSuggestions;
 
 export const HandballNvidiaPoc = Object.freeze({
-  NVIDIA_LOCAL_BASE, NVIDIA_ENDPOINT, NVIDIA_TEST_ENDPOINT,
+  NVIDIA_LOCAL_BASE, NVIDIA_BRIDGE_URL, NVIDIA_BRIDGE_ORIGINS,
+  NVIDIA_HEALTH_ENDPOINT, NVIDIA_ENDPOINT, NVIDIA_TEST_ENDPOINT,
   NVIDIA_MODELS_ENDPOINT, NVIDIA_DEFAULT_MODEL, NVIDIA_LIMITS,
-  NVIDIA_MIN_COMPARABLE_CONFIRMED,
+  NVIDIA_MIN_COMPARABLE_CONFIRMED, nvidiaBridgeOrigin,
+  isNvidiaBridgeMode, nvidiaHelperUnavailableMessage, probeNvidiaHelper,
   buildNvidiaPlan, buildNvidiaRequest, parseNvidiaResponse,
   classifyNvidiaError, testNvidiaApiKey, runNvidiaPoc, compareNvidiaVsLocal,
   nvidiaPocSummary, applyNvidiaSuggestions, ignoreNvidiaSuggestions

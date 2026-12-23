@@ -2,7 +2,7 @@
 // Video por abas de trabalho; a chave Nvidia vive nas Definicoes.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.88.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.89.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },
@@ -133,8 +133,8 @@ export function nvidiaKeyStatusHtml(configured, canEdit) {
   return `<div class="videoCard nvidiaKeyCard" id="nvidiaKeyCard">
     <h4>API Nvidia — estado</h4>
     <p class="hint" id="nvidiaVideoKeyState"><b>${configured
-      ? "Ajudante local emparelhado neste Mac."
-      : "Ajudante local por emparelhar neste Mac."}</b></p>
+      ? "Ponte local activa ou ajudante emparelhado neste Mac."
+      : "Ajudante local por iniciar neste Mac."}</b></p>
     <p class="hint">O campo da chave está nas <b>Definições</b>, não aqui.
     O POC continua nesta aba Avançado e exige consentimento explícito em cada execução.</p>
     <p class="row"><button type="button" class="primary" data-nvidia-settings-go>
@@ -171,7 +171,7 @@ export function videoNextByTab(state) {
       :!canEdit?["Ver os cortes","Abre um corte ou a Minha selecção.","exportar","Ver cortes","videoStepVer"]
       :["Exportar ou ver","Exporta MP4 dos confirmados ou vê as sequências.","exportar","Exportar / ver","videoStepExportar"],
     avancado:!canEdit?["Avançado só no Mac","Análise local, Nvidia e tracking fazem-se no Mac. A chave Nvidia nunca vem para este aparelho.","","",""]
-      :!nvidiaConfigured?["Emparelhar ajudante Nvidia nas Definições","Corre o ajudante local em Mais → Definições → API Nvidia, mete o código e volta ao POC nesta aba.","definicoes","Ir para Definições","nvidiaApiKey"]
+      :!nvidiaConfigured?["Abrir ponte local Nvidia nas Definições","Corre o ajudante, cola a chave no Terminal e abre a ponte local. No Safari o POC faz-se dentro da ponte, sem código.","definicoes","Ir para Definições","nvidiaBridgeBtn"]
       :!hasLocalVideo?["Seleccionar o MP4","Análise local, Nvidia e tracking precisam do MP4 nesta sessão do Mac.","video","Ir para Vídeo","videoStepFonte"]
       :!savedCount?["Criar cortes primeiro","O avançado trabalha sobre cortes já criados.","cortes","Ir para Cortes","videoStepCortes"]
       :confirmed<5?["Confirmar cortes primeiro","Para medir Nvidia contra o local são precisos pelo menos 5 confirmados independentes.","rever","Ir para Rever","videoStepRever"]

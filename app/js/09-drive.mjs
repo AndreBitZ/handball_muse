@@ -1,10 +1,10 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.88.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.88.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.88.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.88.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.88.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.89.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.89.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.89.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.89.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.89.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -81,11 +81,20 @@ function renderDeviceSecurity(){
   }
   const nvidiaConfigured=!!String(ctx.driveConfig.nvidiaLocalPair||"").trim();
   const nvidiaIsMac=role==="postgame";
+  const nvidiaBridge=(()=>{try{
+    return window.parent!==window &&
+      new URLSearchParams(location.search).get("hmNvidiaBridge")==="1" &&
+      ["http://127.0.0.1:8765","http://localhost:8765"]
+        .includes(new URL(document.referrer||"").origin);
+  }catch(e){return false;}})();
+  ctx.nvidiaBridgeMode=nvidiaBridge;
   const nvidiaState=$("nvidiaApiKeyState");
-  if(nvidiaState)nvidiaState.textContent=nvidiaConfigured
-    ? "Ajudante local Nvidia: codigo guardado neste Mac. Mantem a janela do ajudante aberta."
+  if(nvidiaState)nvidiaState.textContent=nvidiaBridge
+    ? "Ponte local Nvidia activa nesta janela. Sem codigo: carrega Testar via ajudante local. Mantem o Terminal aberto."
+    : nvidiaConfigured
+    ? "Ajudante local Nvidia: codigo guardado neste Mac. No Safari abre a ponte local; mantem o Terminal aberto."
     : nvidiaIsMac
-      ? "Ajudante local Nvidia: por emparelhar neste Mac."
+      ? "Ajudante local Nvidia: por iniciar neste Mac. Corre o comando, cola a chave no Terminal e abre a ponte local."
       : "API Nvidia: só no Mac em Pós-jogo, com ajudante local; neste aparelho nao ha chave nem codigo.";
   const nvidiaInput=$("nvidiaApiKey");
   if(nvidiaInput){
@@ -95,10 +104,18 @@ function renderDeviceSecurity(){
   }
   const nvidiaCopyCommandBtn=$("nvidiaCopyCommandBtn");
   if(nvidiaCopyCommandBtn)nvidiaCopyCommandBtn.disabled=!nvidiaIsMac;
+  const nvidiaBridgeBtn=$("nvidiaBridgeBtn");
+  if(nvidiaBridgeBtn){
+    nvidiaBridgeBtn.setAttribute("aria-disabled",String(!nvidiaIsMac||nvidiaBridge));
+    nvidiaBridgeBtn.textContent=nvidiaBridge
+      ? "Ponte local activa nesta janela" : "Abrir ponte local Nvidia";
+    nvidiaBridgeBtn.style.pointerEvents=(!nvidiaIsMac||nvidiaBridge)?"none":"";
+    nvidiaBridgeBtn.style.opacity=(!nvidiaIsMac||nvidiaBridge)?".55":"";
+  }
   const nvidiaSaveBtn=$("nvidiaSaveBtn");
   if(nvidiaSaveBtn)nvidiaSaveBtn.disabled=!nvidiaIsMac;
   const nvidiaTestBtn=$("nvidiaTestBtn");
-  if(nvidiaTestBtn)nvidiaTestBtn.disabled=!nvidiaIsMac||!nvidiaConfigured;
+  if(nvidiaTestBtn)nvidiaTestBtn.disabled=!nvidiaIsMac||(!nvidiaConfigured&&!nvidiaBridge);
   const nvidiaClearBtn=$("nvidiaClearBtn");
   if(nvidiaClearBtn)nvidiaClearBtn.disabled=!nvidiaConfigured;
 }
