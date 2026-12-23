@@ -4,12 +4,13 @@
 // sincronizar e depois abrir directamente no Hoje (sem PIN/login
 // local). Aparelho configurado nao repete Google; retoma no passo em falta. Credenciais mascaradas e
 // locais; campo vazio mantem valor guardado, nunca reposto.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.81.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.81.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.82.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.82.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);
 let busy = false;
+let pickerAbort = null;
 
 function state() {
   return HandballDeviceSafety.googleOnboardingState(ctx.driveConfig || {});
@@ -29,7 +30,7 @@ function stepRows(s) {
   return [
     ["Dados Google e papel", s.credentials && s.role, s.step === "credentials"],
     ["Ligar conta Google", connected || s.folder || s.confirmed || s.synced, s.step === "folder" && !connected],
-    ["Escolher pasta handballmuse existente", s.folder, s.step === "folder" && connected],
+    ["Procurar pasta handballmuse existente (3B)", s.folder, s.step === "folder" && connected],
     ["Inspeccionar base Drive — só leitura", s.inspected && !s.inspectionBlocked || s.confirmed || s.synced, s.step === "inspect"],
     ["Confirmar base inspeccionada", s.confirmed, s.step === "confirm"],
     ["Sincronizar agora", s.synced, s.step === "sync"]
@@ -73,6 +74,11 @@ export function renderGoogleOnboarding() {
   disable("onboardingInspectBtn", !(s.credentials && s.role && s.folder));
   disable("onboardingConfirmBtn", !(s.inspected && !s.inspectionBlocked && !s.confirmed));
   disable("onboardingSyncBtn", !s.confirmed);
+  const cancelPicker = el("onboardingCancelPickerBtn");
+  if (cancelPicker) {
+    cancelPicker.hidden = !pickerAbort;
+    cancelPicker.disabled = !pickerAbort;
+  }
   const shells = typeof ctx.shellSyncBlock === "function" ? ctx.shellSyncBlock() : [];
   const shellWarning = el("onboardingShellWarning"), shellBtn = el("onboardingDeleteShellsBtn");
   if (shellWarning) {
@@ -90,8 +96,8 @@ export function renderGoogleOnboarding() {
     if (s.complete) setStatus("Google configurado e sincronizado. A abrir no Hoje.");
     else if (s.step === "credentials") setStatus("Cola Client ID e API key, escolhe o papel e guarda. Valores já guardados não precisam de ser colados outra vez.");
     else if (s.step === "folder") setStatus(connected
-      ? "Conta ligada. Escolhe a pasta handballmuse existente, nunca uma nova."
-      : "Dados guardados. Liga a conta Google e escolhe a pasta handballmuse existente.");
+      ? "Conta ligada. Carrega primeiro 3B · Procurar pasta existente autorizada; nunca uma pasta nova."
+      : "Dados guardados. Liga a conta Google e carrega primeiro o botão 3B.");
     else if (s.step === "inspect") setStatus(s.inspectionBlocked
       ? "Inspecção com bloqueios: base vazia/paralela ou pasta/conta errada. Corrige e inspecciona outra vez; nada foi gravado."
       : "Pasta escolhida. Inspecciona a base em só leitura; nada é gravado.");
@@ -136,20 +142,21 @@ function saveCredentialsAndRole() {
   renderGoogleOnboarding();
   setMessage("Dados Google e papel guardados só neste aparelho. Agora liga a conta Google.");
 }
-async function run(label, fn, after) {
+async function run(label, fn, after, onError) {
   if (busy) return;
   busy = true; renderGoogleOnboarding(); setStatus(label);
   try {
     const result = await fn();
-    busy = false;
+    busy = false; pickerAbort = null;
     renderGoogleOnboarding();
     if (after) after(result);
     else if (!state().complete) setMessage("");
   } catch (e) {
-    busy = false; clearCredentialInputs(); renderGoogleOnboarding();
+    busy = false; pickerAbort = null; clearCredentialInputs(); renderGoogleOnboarding();
     const msg = typeof ctx.translateDriveError === "function"
       ? ctx.translateDriveError(e) : (e.message || String(e));
-    setMessage(msg, true); setStatus("Passo não concluído. Nada foi apagado nem gravado; segue a instrução acima e tenta outra vez.");
+    setMessage(msg, true); setStatus("Passo não concluído e app desbloqueada. Nada foi apagado nem gravado; segue a instrução acima e tenta outra vez.");
+    if (onError) onError(e);
   }
 }
 function afterSync() {
@@ -177,13 +184,23 @@ export function initGoogleOnboarding() {
   bind("onboardingConnectBtn", () => run("A ligar conta Google…", async () => {
     saveCredentialsAndRole();
     await call("driveAccessToken", true);
-    setMessage("Conta Google ligada. Agora escolhe a pasta handballmuse existente.");
+    setMessage("Conta Google ligada. Agora carrega primeiro 3B · Procurar pasta existente autorizada.");
   }));
+  bind("onboardingCancelPickerBtn", () => {
+    if (pickerAbort) pickerAbort.abort();
+  });
   bind("onboardingFolderBtn", () => run("A abrir o selector da pasta handballmuse…", async () => {
     saveCredentialsAndRole();
-    await call("chooseDriveFolder", msg => setStatus(msg));
+    pickerAbort = typeof AbortController !== "undefined" ? new AbortController() : null;
+    renderGoogleOnboarding();
+    await call("chooseDriveFolder", msg => setStatus(msg),
+      pickerAbort ? { signal: pickerAbort.signal } : {});
     renderGoogleOnboarding();
     setMessage("Pasta handballmuse escolhida. Agora carrega 4 · Inspeccionar base Drive — só leitura.");
+  }, null, () => {
+    const find = el("onboardingFindFolderBtn");
+    if (find && !find.disabled && typeof find.focus === "function")
+      find.focus({ preventScroll: true });
   }));
   bind("onboardingFindFolderBtn", () => run("A procurar pasta handballmuse já autorizada, só leitura…", async () => {
     saveCredentialsAndRole();

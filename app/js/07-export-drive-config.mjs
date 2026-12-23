@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.81.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.81.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.81.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.81.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.81.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.82.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.82.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.82.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.82.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.82.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {

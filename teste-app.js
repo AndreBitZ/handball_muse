@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.81.0 JS", d.body.textContent.includes("v8.81.0 (JS)"));
+  check("rodapé v8.82.0 JS", d.body.textContent.includes("v8.82.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -462,7 +462,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.81.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.82.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1935,7 +1935,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.81.0")&&idx.includes("app.css?v=v8.81.0")&&
+      idx.includes("main.mjs?v=v8.82.0")&&idx.includes("app.css?v=v8.82.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1952,17 +1952,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.81.0')&&vig.includes('TARGET = "v8.81.0"')&&
+      idx.includes('js/atualizar.js?v=v8.82.0')&&vig.includes('TARGET = "v8.82.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.81.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.81.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.82.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.82.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.81.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.82.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2610,10 +2610,14 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !d.getElementById("onboardingConnectBtn").disabled &&
       !d.getElementById("onboardingFolderBtn").disabled &&
       d.getElementById("onboardingInspectBtn").disabled);
-    check("onboarding passo3B fallback visivel e referrer compativel API key",
+    check("onboarding 3B caminho principal antes selector e referrer compativel API key",
       !!d.getElementById("onboardingFindFolderBtn")&&
       !d.getElementById("onboardingFindFolderBtn").disabled&&
+      d.getElementById("onboardingFindFolderBtn").classList.contains("primary")&&
+      (d.getElementById("onboardingFindFolderBtn").compareDocumentPosition(
+        d.getElementById("onboardingFolderBtn"))&4)!==0&&
       d.querySelector('meta[name="referrer"]').content==="strict-origin-when-cross-origin"&&
+      lockOverlay.textContent.includes("Começa pelo 3B")&&
       lockOverlay.textContent.includes("sem criar pasta nova"));
     // Picker/fallback simulados: cancelar nao e silencioso; procura
     // autorizada so adopta uma pasta com base valida e nunca cria.
@@ -2623,7 +2627,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         firstConnection:{status:"read-only-pending"},pendingInspection:null});
       w.__ctx.driveToken="token-teste";w.__ctx.driveTokenClientId=cfg.clientId;
       w.__ctx.driveTokenExpiry=Date.now()+3600000;
-      let pickerCallback=null,pickerOrigin="",pickerAction="cancel";
+      let pickerCallback=null,pickerOrigin="",pickerAction="cancel",pickerHidden=0;
       w.gapi={load:()=>{}};
       w.google={picker:{ViewId:{DOCS:"docs"},Action:{LOADED:"loaded",CANCEL:"cancel",PICKED:"picked"},
         DocsView:class{setIncludeFolders(){return this}setSelectFolderEnabled(){return this}
@@ -2632,13 +2636,41 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
           setDeveloperKey(){return this}setOAuthToken(){return this}addView(){return this}
           setOrigin(v){pickerOrigin=v;return this}
           setCallback(fn){pickerCallback=fn;return this}
-          build(){return{setVisible(){pickerCallback({action:"loaded"});
+          build(){return{setVisible(v){if(v===false){pickerHidden++;return;}
+            if(pickerAction==="hang")return;
+            pickerCallback({action:"loaded"});
+            if(pickerAction==="loaded-hang")return;
             if(pickerAction==="cancel")pickerCallback({action:"cancel"});
             else pickerCallback({action:"picked",docs:[pickerAction]});}}}}}};
       let cancelMsg="";
       try{await w.__ctx.chooseDriveFolder(()=>{});}catch(e){cancelMsg=e.message;}
       check("picker cancelado erro visivel com fallback 3B sem adoptar pasta",
         cancelMsg.includes("3B")&&cfg.folderChosen===false&&pickerOrigin===w.location.origin);
+      pickerAction="hang";pickerHidden=0;
+      let hangMsg="";const hangStart=Date.now();
+      try{await w.__ctx.chooseDriveFolder(()=>{},{watchdogMs:25,loadedWatchdogMs:25});}
+      catch(e){hangMsg=e.message;}
+      check("picker pendurado sem loaded watchdog curto desbloqueia erro visivel 3B repetir",
+        hangMsg.includes("desbloqueado")&&hangMsg.includes("3B")&&
+        hangMsg.includes("repete o passo 3")&&cfg.folderChosen===false&&
+        pickerHidden===1&&Date.now()-hangStart<1000);
+      pickerAction="loaded-hang";pickerHidden=0;
+      let loadedHangMsg="";
+      try{await w.__ctx.chooseDriveFolder(()=>{},{watchdogMs:25,loadedWatchdogMs:25});}
+      catch(e){loadedHangMsg=e.message;}
+      check("picker pendurado apos loaded watchdog desbloqueia sem prender UI",
+        loadedHangMsg.includes("deixou de responder")&&loadedHangMsg.includes("desbloqueado")&&
+        loadedHangMsg.includes("3B")&&cfg.folderChosen===false&&pickerHidden===1);
+      pickerAction="hang";pickerHidden=0;
+      const pickerAbort=new w.AbortController();
+      const pickerPending=w.__ctx.chooseDriveFolder(()=>{},{signal:pickerAbort.signal,
+        watchdogMs:5000,loadedWatchdogMs:5000});
+      await new Promise(r=>setTimeout(r,20));
+      pickerAbort.abort();
+      let abortMsg="";try{await pickerPending;}catch(e){abortMsg=e.message;}
+      check("picker cancelar desbloqueia erro visivel 3B repetir",
+        abortMsg.includes("cancelado")&&abortMsg.includes("desbloqueada")&&
+        abortMsg.includes("3B")&&cfg.folderChosen===false&&pickerHidden===1);
       pickerAction={id:"errada",name:"outra",mimeType:"application/vnd.google-apps.folder"};
       let wrongMsg="";try{await w.__ctx.chooseDriveFolder(()=>{});}catch(e){wrongMsg=e.message;}
       check("picker pasta errada nao adopta nem cria paralela",
@@ -2671,7 +2703,29 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       let noneMsg="";try{await w.__ctx.findAuthorizedDriveFolder(()=>{});}catch(e){noneMsg=e.message;}
       check("fallback 3B sem autorizada explica drive.file sem criar",
         noneMsg.includes("drive.file")&&noneMsg.includes("nada foi criado")&&driveWrites===0);
-      w.fetch=oldFetch;delete w.google;delete w.gapi;
+      w.fetch=oldFetch;
+      const realChooseDriveFolder=w.__ctx.chooseDriveFolder;
+      w.__ctx.chooseDriveFolder=(status,opts)=>new Promise((resolve,reject)=>{
+        status("Selector Google aberto simulado pendurado.");
+        opts.signal.addEventListener("abort",()=>reject(new Error(
+          "Selector Google cancelado. A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.")),{once:true});
+      });
+      click(d.getElementById("onboardingFolderBtn"));
+      await waitFor(()=>!d.getElementById("onboardingCancelPickerBtn").hidden&&
+        !d.getElementById("onboardingCancelPickerBtn").disabled&&
+        d.getElementById("onboardingFindFolderBtn").disabled);
+      check("onboarding picker pendurado mostra cancelar activo sem prender UI",
+        d.getElementById("onboardingStatus").textContent.includes("pendurado"));
+      click(d.getElementById("onboardingCancelPickerBtn"));
+      await waitFor(()=>!d.getElementById("onboardingFindFolderBtn").disabled&&
+        !d.getElementById("onboardingFolderBtn").disabled&&
+        d.getElementById("onboardingCancelPickerBtn").hidden);
+      check("onboarding cancelar picker erro visivel botoes 3B e 3 repetiveis",
+        d.getElementById("localLockMessage").textContent.includes("desbloqueada")&&
+        d.getElementById("localLockMessage").textContent.includes("3B")&&
+        d.getElementById("onboardingStatus").textContent.includes("app desbloqueada"));
+      w.__ctx.chooseDriveFolder=realChooseDriveFolder;
+      delete w.google;delete w.gapi;
       w.__ctx.driveToken=null;w.__ctx.driveTokenExpiry=0;
     }
     Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",folderName:"handballmuse",
