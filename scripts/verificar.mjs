@@ -40,15 +40,15 @@ for (const file of walk(path.join(root, "app/js"))) {
     if (pattern.test(text)) throw new Error(`Padrão proibido ${pattern} em ${path.relative(root, file)}`);
 }
 
-// Tectos actuais arredondados: partir módulos gigantes é trabalho próprio;
-// o CI impede que cresçam sem decisão explícita.
-const budgets = {
-  "07-export-drive-config.mjs": 221100,
-  "09b-drive-merge-sync.mjs": 139500,
-  "22-posjogo-sync.mjs": 109500,
-  "06b-live-leitura.mjs": 135500,
-  "04-jogos-equipas-perfis.mjs": 129500
-};
+// Etapa 4: modulos de dominio pequenos. Tecto geral 60 KB por modulo de
+// ecra/dominio; 22-posjogo-sync e contrato puro unico (excepcao nomeada).
+const budgets = { "22-posjogo-sync.mjs": 109500 };
+for (const file of walk(path.join(root, "app/js"))) {
+  const name = path.basename(file);
+  if (name === "22-posjogo-sync.mjs" || name === "atualizar.js") continue;
+  const size = fs.statSync(file).size;
+  if (size > 60000) throw new Error(`${name} tem ${size} bytes, acima do tecto etapa4 60000; partir por dominio`);
+}
 for (const [name, max] of Object.entries(budgets)) {
   const size = fs.statSync(path.join(root, "app/js", name)).size;
   if (size > max) throw new Error(`${name} tem ${size} bytes, acima do tecto ${max}; partir módulo ou rever tecto conscientemente`);
@@ -71,8 +71,8 @@ for (const name of pureFiles) {
 // da aba nem desenho de vistas escondidas no setTab.
 {
   const contexto = fs.readFileSync(path.join(root, "app/js/contexto.mjs"), "utf8");
-  const abas = fs.readFileSync(path.join(root, "app/js/08b-consulta-abas.mjs"), "utf8");
-  const live = fs.readFileSync(path.join(root, "app/js/06b-live-leitura.mjs"), "utf8");
+  const abas = fs.readFileSync(path.join(root, "app/js/08g-navegacao.mjs"), "utf8");
+  const live = fs.readFileSync(path.join(root, "app/js/06g-live-render.mjs"), "utf8");
   if (!contexto.includes("createCentralState") || !contexto.includes("createRenderScheduler") ||
       !contexto.includes("centralAccessor"))
     throw new Error("contexto.mjs sem estado central/scheduler da etapa 3");
@@ -83,4 +83,27 @@ for (const name of pureFiles) {
     throw new Error("06b sem accao live-view/render visivel da etapa 3");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3`);
+// Arquitectura etapa 4: dominios Ao vivo/Equipas/Perfil/Video/Drive/
+// Definicoes, registo congelado por dominio e entradas historicas pequenas.
+{
+  const contexto = fs.readFileSync(path.join(root, "app/js/contexto.mjs"), "utf8");
+  if (contexto.includes("Object.assign(ctx, api)") ||
+      !contexto.includes("ctx.domains[dom][name] = frozen") ||
+      !contexto.includes('"ao-vivo": {}'))
+    throw new Error("contexto.mjs sem registo por dominio da etapa 4");
+  const entries = ["04-jogos-equipas-perfis.mjs","06b-live-leitura.mjs","07-export-drive-config.mjs",
+    "08-tabs-consulta.mjs","08b-consulta-abas.mjs","09b-drive-merge-sync.mjs"];
+  for (const name of entries) {
+    const size = fs.statSync(path.join(root, "app/js", name)).size;
+    if (size > 6000) throw new Error(`${name} deixou de ser entrada pequena (${size} bytes)`);
+  }
+  const sw = fs.readFileSync(path.join(root, "app/sw.js"), "utf8");
+  const main = fs.readFileSync(path.join(root, "app/js/main.mjs"), "utf8");
+  for (const name of ["04b-perfil-atleta.mjs","06g-live-render.mjs","07i-video-revisao-bind.mjs",
+      "08c-definicoes.mjs","09h-drive-sync.mjs"]) {
+    if (!sw.includes(name) || !main.includes(name))
+      throw new Error(`${name} fora do precache/EAGER da etapa 4`);
+  }
+}
+
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4`);

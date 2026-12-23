@@ -158,7 +158,7 @@ w.fetch = async (url, options = {}) => {
     ["treinos fundem local e remoto sem misturar escaloes", saved.treinos.some(t=>t.id==="treino-local"&&t.escalao==="Sénior Feminino") && saved.treinos.some(t=>t.id==="treino-remoto"&&t.escalao==="Sub18 Feminino")],
     ["treino apagado nao regressa no merge", !saved.treinos.some(t=>t.id==="treino-apagado") && !!saved.deletedTreinos["treino-apagado"]],
     ["payload Drive inclui treinos e carga", !!dbUpload && dbUpload.body.includes('"treinos"') && dbUpload.body.includes('"cargaTotal":490')],
-    ["interface explicita de modulos", !!(w.__ctx.modules&&w.__ctx.modules["09b-drive-merge-sync.mjs"].includes("syncDriveDatabase"))]
+    ["interface explicita de modulos", !!(w.__ctx.modules&&w.__ctx.modules["09h-drive-sync.mjs"].includes("syncDriveDatabase")&&!!w.__ctx.domains.drive["09h-drive-sync.mjs"])]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   for(let i=0;i<60&&!calls.some(c=>c.body.includes("indice_jogos.json"));i++)

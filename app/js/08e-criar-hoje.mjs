@@ -1,0 +1,257 @@
+// handball_muse dominio equipas: 08e-criar-hoje.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
+// Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.94.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.94.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.94.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.94.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.94.0";
+// Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
+const $ = (...args) => callModule("$", ...args);
+const classifyGame = (...args) => callModule("classifyGame", ...args);
+const download = (...args) => callModule("download", ...args);
+const emptyUnfinishedGames = (...args) => callModule("emptyUnfinishedGames", ...args);
+const deleteEmptyGame = (...args) => callModule("deleteEmptyGame", ...args);
+const newGame = (...args) => callModule("newGame", ...args);
+const nomeCurto = (...args) => callModule("nomeCurto", ...args);
+const pointsOf = (...args) => callModule("pointsOf", ...args);
+const realGames = (...args) => callModule("realGames", ...args);
+const render = (...args) => callModule("render", ...args);
+const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderTabs = (...args) => callModule("renderTabs", ...args);
+const renderVoicePanel = (...args) => callModule("renderVoicePanel", ...args);
+const restoreStore = (...args) => callModule("restoreStore", ...args);
+const save = (...args) => callModule("save", ...args);
+const setTab = (...args) => callModule("setTab", ...args);
+const dashboardHtml = (...args) => callModule("dashboardHtml", ...args);
+// logoEquipaUrl vive no modulo lazy de relatorios: Hoje nao pode crashar
+// nem esperar por ele. Fallback local no FAP ja adoptado/cache do fim de
+// semana; sem logo, iniciais. Escalao normalizado (Senior -> Sénior).
+const logoEquipaUrl = (name, escalao) => {
+  const esc = normalizeEscalao(escalao);
+  const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
+  if (fromLazy) return fromLazy;
+  const key = fapKeyForEscalao(esc);
+  const escFap = key && ctx.store && ctx.store.fap && ctx.store.fap.escaloes
+    ? ctx.store.fap.escaloes[key] : null;
+  const match = escFap ? HandballIdentity.matchTeamIdentity(name, escFap.equipas || []).match : null;
+  if (match && match.logoUrl) return match.logoUrl;
+  const created = (ctx.store && ctx.store.equipas || []).find(t =>
+    normalizeEscalao(t.escalao) === esc && HandballIdentity.sameTeamIdentity(t.name, name) &&
+    (t.logoUrl || t.logo));
+  return created ? (created.logoUrl || created.logo) : null;
+};
+const localIsoDate = (d = new Date()) => {
+  const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset());
+  return x.toISOString().slice(0, 10);
+};
+const bindDashboard = (...args) => callModule("bindDashboard", ...args);
+// handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, fapCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirFapCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.94.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.94.0";
+// __HM_BODY__
+export function renderCreateTab(){
+  const preserved=captureFormState($("panel-inicio"));
+  const existingDriveCard=$("driveCard");
+  if(existingDriveCard)existingDriveCard.remove();
+  const teams=teamCatalog();
+  const namesFor=(season,esc)=>[...new Set(teams.filter(t=>normalizeEscalao(t.escalao)===normalizeEscalao(esc)&&(!t.season||t.season===season)).map(t=>t.name))].sort();
+  const compsForEsc=esc=>[...new Set(ctx.store.games.filter(g=>normalizeEscalao(g.escalao)===normalizeEscalao(esc)).map(g=>g.competition).filter(Boolean)
+    .concat(((ctx.store.fap&&ctx.store.fap.escaloes||{})[fapKeyForEscalao(esc)]?.competicao||[])))];
+  const names=namesFor(seasonOf(localIsoDate()),"Sénior Feminino");
+  const finished=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const last=finished[0];
+  const jogosReais=realGames();
+  const vaziosPorTerminar=emptyUnfinishedGames();
+  const baseVazia=!ctx.store.games.length && !Object.keys(ctx.store.atletas||{}).length &&
+    !(ctx.store.fap && ctx.store.fap.escaloes && Object.keys(ctx.store.fap.escaloes).length);
+  const crest=(name,escalao,logoOverride)=>{const url=safeImageUrl(logoOverride||logoEquipaUrl(name,escalao));
+    const ini=semAcentos(name||"?").split(/\s+/).filter(Boolean).slice(0,2).map(x=>x[0]).join("").toUpperCase()||"?";
+    return url?`<span class="crest"><img src="${escHtml(url)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" data-img-fallback></span>`
+      :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};
+  const lastAgg=last?aggregateEvents([last]):null;
+  const lastTeams=lastAgg?Object.values(lastAgg.teams):[];
+  const formGames=last?finished.filter(g=>g.escalao===last.escalao&&g.teamName===last.teamName).slice(0,5):[];
+  const formDots=formGames.map(g=>{const s=scoreOf(g);const r=s[0]>s[1]?"V":s[0]<s[1]?"D":"E";
+    return `<span class="formPill form${r}" title="${escHtml(g.date)} ${escHtml(g.oppName)} ${s.join("–")}">${r}</span>`;}).join("");
+  const weekendCandidates=[ctx.store.minhaEquipa,...finished.map(g=>g.teamName),...jogosReais.map(g=>g.teamName)].filter(Boolean);
+  const fapTemCalendario=!!(ctx.store.fap&&ctx.store.fap.escaloes&&
+    Object.values(ctx.store.fap.escaloes).some(e=>(e.calendario||[]).length));
+  if(fapTemCalendario)weekendCacheWrite(ctx.store.fap);
+  const weekendSource=fapTemCalendario?ctx.store.fap:(weekendCacheRead()||ctx.store.fap);
+  let fimSemana=HandballPriority.weekendFixtures(weekendSource,weekendCandidates,new Date());
+  fimSemana.jogos=(fimSemana.jogos||[]).map(j=>({...j,
+    escalao:normalizeEscalao(j.escalao,j.escalaoKey)}));
+  const weekendDiag=fimSemana.diagnostico||{};
+  let weekendFallback=false;
+  if(!fimSemana.jogos.length&&weekendDiag.calendarioNaJanela>0){
+    fimSemana=HandballPriority.weekendFixtures(weekendSource,null,new Date());
+    fimSemana.jogos=(fimSemana.jogos||[]).map(j=>({...j,
+      escalao:normalizeEscalao(j.escalao,j.escalaoKey)}));weekendFallback=true;
+  }
+  const fmtData=d=>{const x=new Date(d+"T12:00:00");return x.toLocaleDateString("pt-PT",{weekday:"long",day:"numeric",month:"long"});};
+  const weekendHtml=`<section class="card coachCard"><p class="sectionLead">Jogos do fim de semana</p>
+    <p class="sectionQuestion">${escHtml(fmtData(fimSemana.janela.sabado))} e ${escHtml(fmtData(fimSemana.janela.domingo))}</p>
+    ${fimSemana.jogos.length?fimSemana.jogos.map((j,i)=>`<article class="coachLast" style="margin:10px 0">
+      <div class="coachTeam">${crest(j.casa,j.escalao,j.casaLogo)}<b>${escHtml(j.casa)}</b></div>
+      <div class="coachScore"><b>${j.realizado?escHtml(j.golosCasa)+"–"+escHtml(j.golosFora):escHtml(j.hora||"hora por confirmar")}</b>
+      <span>${escHtml(fmtData(j.data))} · ${escHtml(j.escalao)}${j.jornada?" · "+escHtml(j.jornada):""}</span>
+      <span>${escHtml(j.competicao||"")}${j.recinto?" · "+escHtml(j.recinto):""}</span>
+      ${j.realizado?"":`<button class="primary" data-weekend-prepare="${i}">Preparar jogo</button>
+      <button data-weekend-test="${i}" style="margin-top:6px;font-weight:800;border:2px dashed #b45309">Criar TESTE com estas equipas</button>`}</div>
+      <div class="coachTeam">${crest(j.fora,j.escalao,j.foraLogo)}<b>${escHtml(j.fora)}</b></div></article>`).join("")
+      :`<div class="coachEmpty"><b>${weekendDiag.semCalendario?"Calendário FAP futuro ainda não está neste aparelho.":"Sem jogos FAP deste fim de semana na base."}</b><span>Toca Sincronizar Drive uma vez para receber a revisão mais recente com calendário sénior e Sub18. Se a sincronização parar, a mensagem diz a causa; nada é apagado. À segunda-feira esta secção passa automaticamente para o fim de semana seguinte.</span><button class="primary" id="weekendSyncBtn">Sincronizar agora com a Drive</button></div>`}
+    ${weekendFallback?`<p class="hint">⚠ A minha equipa guardada (${escHtml(ctx.store.minhaEquipa||"por definir")}) não casou com o calendário; a mostrar todos os jogos FAP do fim de semana para não esconder jogos. Confirma A minha equipa em Definições.</p>`:""}
+    ${!fapTemCalendario&&!fimSemana.jogos.length&&!ctx._deferredLoaded&&!ctx._deferredError?`<p class="hint">A carregar calendário FAP em segundo plano… os jogos do fim de semana aparecem aqui sem bloquear o Hoje.</p>`:""}
+    ${ctx._deferredError&&!ctx._deferredLoaded?`<p class="hint">⚠ FAP/treinos ainda não carregaram do IndexedDB (demorou/bloqueado). O núcleo está visível, nada foi apagado nem tratado como vazio. <button id="deferredRetryHoje">Tentar outra vez</button></p>`:""}
+    <p class="hint">Diagnóstico neste aparelho: calendário FAP ${weekendDiag.totalCalendario||0} jogo(s), ${weekendDiag.calendarioNaJanela||0} nesta janela (${escHtml(fimSemana.janela.sabado)} a ${escHtml(fimSemana.janela.domingo)}), ${weekendDiag.futuros||0} futuro(s)${weekendDiag.equipaUsada?", equipa casada: "+escHtml(weekendDiag.equipaUsada):""}. Última sincronização confirmada: ${escHtml(ctx.driveConfig.lastSync||"ainda não confirmada")}${ctx.store.pendingDriveSync?" · alterações locais por enviar":""}${ctx.driveConfig.lastSyncAttempt?". Última tentativa: "+escHtml(ctx.driveConfig.lastSyncAttempt):""}${ctx.driveConfig.lastRemoteRevision?"; revisão Drive vista: "+escHtml(ctx.driveConfig.lastRemoteRevision)+", calendário remoto: "+escHtml(ctx.driveConfig.lastRemoteCalendarCount??"?")+" jogo(s)":""}${ctx.driveConfig.lastSyncError?". ⚠ Última tentativa parou: "+escHtml(ctx.driveConfig.lastSyncError):""}. Fonte: calendário FAP guardado na Drive, sénior e Sub18 separados. À segunda-feira muda automaticamente para o próximo fim de semana.</p></section>`;
+  const coachPanel=last?`<div class="coachLast">
+      <div class="coachTeam">${crest(last.teamName,last.escalao)}<b>${escHtml(last.teamName)}</b></div>
+      <div class="coachScore"><b>${scoreOf(last)[0]}–${scoreOf(last)[1]}</b>
+        <span>${escHtml(last.date)}${last.jornada?" · "+escHtml(last.jornada):""} · ${escHtml(last.escalao)}</span>
+        ${lastTeams.length===2?`<span>xG ${lastTeams[0].xg.toFixed(2).replace(".",",")} (n=${lastTeams[0].xgShots} com xG) · ${lastTeams[1].xg.toFixed(2).replace(".",",")} (n=${lastTeams[1].xgShots} com xG)</span>`:""}
+      </div>
+      <div class="coachTeam">${crest(last.oppName,last.escalao)}<b>${escHtml(last.oppName)}</b></div>
+    </div>
+    <div class="coachMeta"><span>Forma ${escHtml(last.teamName)} · ${escHtml(last.escalao)}</span><span class="formPills">${formDots}</span>
+    <span class="syncPill ${ctx.store.pendingDriveSync?"syncPending":"syncOk"}">${ctx.store.pendingDriveSync?"Drive por enviar":"Drive em dia"}</span></div>`
+    :`<div class="coachEmpty"><b>Sem jogo terminado ainda.</b><span>Sincroniza a Drive ou cria o primeiro jogo abaixo.</span></div>`;
+  $("panel-inicio").innerHTML=`
+  ${vaziosPorTerminar.length?`<section class="card" style="border:2px solid #b45309"><h2>⚠ ${vaziosPorTerminar.length} jogo(s) vazio(s) por terminar</h2>
+    <p>Cascas com 0 eventos, listadas aqui mesmo para não ficarem escondidas por filtros. ${jogosReais.length?"Não bloqueiam a sincronização neste aparelho e ficam fora da base/fragmentos até serem apagadas.":"Numa primeira sincronização sem jogos reais, apaga-as antes de sincronizar."} Jogos com eventos e jogos TESTE apagados não contam aqui.</p>
+    ${vaziosPorTerminar.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button data-delete-empty-hoje="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}
+    <p class="row"><button class="primary" id="emptyGamesBtn" style="flex:1;padding:14px">Ir a Jogos</button></p>
+  </section>`:""}
+  ${baseVazia?`<section class="card" style="border:2px solid #b45309"><h2>Base vazia neste aparelho</h2>
+    <p><b>Sincroniza com a Drive antes de criar o jogo</b> para carregar equipas, plantéis e dados FAP,
+    ou escreve as equipas e os plantéis à mão ao criar o jogo. A app não traz dados de equipa nenhuma embutidos:
+    só tem o que estiver neste aparelho ou vier da Drive.</p>
+    <p class="row"><button class="primary" id="emptySyncBtn" style="flex:1;padding:14px">Ir sincronizar com a Drive</button></p>
+  </section>`:""}
+  <section class="card coachCard"><div class="screenHero coachHero"><span class="screenEyebrow">Hoje · Painel do treinador</span>
+    <h2>O que decide o próximo passo?</h2><p>Último jogo, forma e estado da base numa leitura. Depois, criar o jogo.</p>
+    ${coachPanel}
+    <div class="heroStats"><div class="heroStat"><b>${finished.length}</b><span>jogos terminados</span></div>
+    <div class="heroStat"><b>${jogosReais.length}</b><span>jogos reais na base</span></div>
+    <div class="heroStat"><b>${ctx.store.pendingDriveSync?"Por enviar":"Em dia"}</b><span>sincronização Drive</span></div></div></div>
+    ${dashboardHtml()}</section>
+  ${weekendHtml}
+  <section class="card"><p class="sectionLead">Próximo jogo</p><p class="sectionQuestion">Quem joga, em que escalão e jornada?</p>
+    <div class="filters">
+      <input id="createSeason" value="${seasonOf(localIsoDate())}" placeholder="Época">
+      <select id="createEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option><option>Sub16 Feminino</option><option>Sénior Masculino</option><option>Sub18 Masculino</option><option>Sub16 Masculino</option></select>
+      <input id="createCompetition" list="createCompetitionList" placeholder="Campeonato"><datalist id="createCompetitionList">${compsForEsc("Sénior Feminino").map(c=>`<option value="${escHtml(c)}">`).join("")}</datalist>
+      <input id="createJornada" placeholder="Jornada">
+      <input id="createDate" type="date" value="${localIsoDate()}">
+      <input id="createFpa" placeholder="Jogo FPA: número / ID">
+    </div>
+    <div class="filters" style="margin-top:8px">
+      <input id="createHome" list="createTeamList" value="${escHtml(ctx.store.minhaEquipa||"")}" placeholder="A minha equipa"><datalist id="createTeamList">${names.map(n=>`<option value="${escHtml(n)}">`).join("")}</datalist>
+      <input id="createAway" list="createTeamList" placeholder="Adversário">
+    </div>
+    <details class="detailBox"><summary>Equipa nova que ainda não existe</summary><div class="filters">
+      <input id="createNewTeam" placeholder="Nova equipa, se não existir">
+      <button id="createTeamBtn">Criar equipa na base</button></div></details>
+    <div id="createRosterPreview" class="hint" style="margin:10px 0"></div>
+    <button id="createGameBtn" class="primary" style="width:100%;padding:18px;font-size:18px">Criar jogo e abrir Ao vivo</button>
+    <button id="createTestGameBtn" style="width:100%;padding:14px;margin-top:8px;font-weight:800;border:2px dashed #b45309">Criar TESTE com estas equipas e plantéis</button>
+  </section>`;
+  if(existingDriveCard){const slot=document.createElement("div");slot.style.display="none";slot.appendChild(existingDriveCard);document.body.appendChild(slot);}
+  const preview=()=>{
+    const season=$("createSeason").value,esc=normalizeEscalao($("createEscalao").value);
+    const home=$("createHome").value.trim(),away=$("createAway").value.trim();
+    const rh=rosterForTeam(home,season,esc),ra=rosterForTeam(away,season,esc);
+    $("createRosterPreview").innerHTML=
+      `<b>${escHtml(home)}:</b> ${rh.length} atleta(s) na base · <b>${escHtml(away)}:</b> ${ra.length} atleta(s) na base.`+
+      (rh.length&&ra.length?" Plantéis serão carregados por CIPA.":" Plantel em falta será editável no Ao vivo antes do apito.");
+  };
+  const refreshLists=()=>{const season=$("createSeason").value,esc=normalizeEscalao($("createEscalao").value);
+    $("createTeamList").innerHTML=namesFor(season,esc).map(n=>`<option value="${escHtml(n)}">`).join("");
+    $("createCompetitionList").innerHTML=compsForEsc(esc).map(c=>`<option value="${escHtml(c)}">`).join("");};
+  ["createSeason","createEscalao","createHome","createAway"].forEach(id=>$(id).onchange=()=>{refreshLists();preview();});
+  refreshLists(); preview();
+  bindDashboard();
+  const wsb=$("weekendSyncBtn"); if(wsb)wsb.onclick=async()=>{wsb.disabled=true;wsb.textContent="A sincronizar com a Drive…";
+    try{await callModule("syncDriveDatabase",true);renderCreateTab();}
+    catch(e){renderCreateTab();
+      mostrarMensagem("Sincronização parada: "+(e.message||e)+"\nNada foi apagado. O diagnóstico no Hoje mostra a revisão/calendário vistos na Drive e a causa.");}};
+  const drh=$("deferredRetryHoje"); if(drh)drh.onclick=async()=>{drh.disabled=true;drh.textContent="A tentar…";
+    const ok=typeof ctx.loadDeferredData==="function"?await ctx.loadDeferredData():false;
+    if(ok)renderCreateTab(); else {drh.disabled=false;drh.textContent="Tentar outra vez";
+      mostrarMensagem("FAP/treinos continuam sem carregar do IndexedDB. Nada foi apagado; fecha outras abas da app e tenta outra vez.");}};
+  document.querySelectorAll("[data-weekend-prepare]").forEach(btn=>btn.onclick=()=>{
+    const j=fimSemana.jogos[Number(btn.dataset.weekendPrepare)]; if(!j)return;
+    const mineHome=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa);
+    $("createEscalao").value=normalizeEscalao(j.escalao,j.escalaoKey); $("createCompetition").value=j.competicao||"Campeonato";
+    $("createJornada").value=j.jornada||""; $("createDate").value=j.data;
+    $("createFpa").value=[j.jogoNum,j.id].filter(Boolean).join(" / ");
+    $("createHome").value=mineHome?j.casa:j.fora; $("createAway").value=mineHome?j.fora:j.casa;
+    $("createGameBtn").dataset.preparadoFimSemana="1";
+    refreshLists(); preview();
+    $("createGameBtn").scrollIntoView({behavior:"smooth",block:"center"});
+    mostrarMensagem("Jogo preparado no formulário abaixo. Confirma equipas e plantéis antes de criar; nenhum plantel foi inventado.");
+  });
+  document.querySelectorAll("[data-weekend-test]").forEach(btn=>btn.onclick=async()=>{
+    const j=fimSemana.jogos[Number(btn.dataset.weekendTest)];if(!j)return;
+    btn.disabled=true;btn.textContent="A carregar plantéis…";
+    if(!fapCompletoDisponivel())await garantirFapCompleto();
+    const mineHome=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa);
+    const mineAway=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.fora);
+    const home=mineAway?j.fora:j.casa,away=mineAway?j.casa:j.fora;
+    const created=criarJogoComEquipas({season:seasonOf(j.data),escalao:normalizeEscalao(j.escalao,j.escalaoKey),
+      home,away,competition:j.competicao||"Campeonato",jornada:j.jornada||"",date:j.data,
+      fpaGame:[j.jogoNum,j.id].filter(Boolean).join(" / "),
+      fixtureHome:j.casa,fixtureAway:j.fora,fixtureHora:j.hora||"",fixtureRecinto:j.recinto||""},true);
+    if(!created){btn.disabled=false;btn.textContent="Criar TESTE com estas equipas";
+      return mostrarMensagem("Não foi possível criar o TESTE com estas equipas. Sincroniza com a Drive e tenta outra vez.");}
+    mostrarMensagem("TESTE criado com "+home+" ("+created.rosterHome.length+" jogadoras) x "+away+
+      " ("+created.rosterAway.length+" jogadoras). Não conta para estatísticas.");
+  });
+  const egb=$("emptyGamesBtn"); if(egb)egb.onclick=()=>setTab("jogos");
+  document.querySelectorAll("[data-delete-empty-hoje]").forEach(btn=>btn.onclick=async()=>{
+    if(await deleteEmptyGame(btn.dataset.deleteEmptyHoje)){renderCreateTab();renderTabs();}});
+  const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
+    const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};
+  $("createTeamBtn").onclick=()=>{
+    const name=$("createNewTeam").value.trim(); if(!name)return mostrarMensagem("Escreve o nome da nova equipa.");
+    ctx.store.equipas=ctx.store.equipas||[];
+    const rec={id:slugId(name),name,season:$("createSeason").value,escalao:normalizeEscalao($("createEscalao").value),
+      competition:$("createCompetition").value};
+    if(!ctx.store.equipas.some(t=>t.id===rec.id&&t.season===rec.season&&t.escalao===rec.escalao))
+      ctx.store.equipas.push(rec);
+    save(); renderCreateTab(); renderTabs();
+    mostrarMensagem("Equipa criada na base local e marcada para sincronizar com a Drive: "+name);
+  };
+  const criarDoFormulario=async(teste)=>{
+    const season=$("createSeason").value,esc=normalizeEscalao($("createEscalao").value);
+    const home=$("createHome").value.trim(),away=$("createAway").value.trim();
+    if(!home||!away)return mostrarMensagem("Escreve as duas equipas, ou sincroniza com a Drive para as carregar.");
+    if(HandballIdentity.sameTeamIdentity(home,away))return mostrarMensagem("As duas equipas têm de ser diferentes.");
+    if($("createGameBtn").dataset.preparadoFimSemana&&!fapCompletoDisponivel()&&
+      (!rosterForTeam(home,season,esc).length||!rosterForTeam(away,season,esc).length))
+      await garantirFapCompleto();
+    const jornada=($("createJornada").value.match(/\d+/)||[""])[0];
+    const created=criarJogoComEquipas({season,escalao:esc,home,away,
+      competition:$("createCompetition").value.trim()||"Campeonato",
+      jornada:jornada?"J"+String(+jornada).padStart(2,"0"):"",
+      date:$("createDate").value||localIsoDate(),fpaGame:$("createFpa").value.trim()},teste);
+    if(!created)return mostrarMensagem("Não foi possível criar o jogo com estas equipas.");
+    if(teste)mostrarMensagem("TESTE criado com "+home+" ("+created.rosterHome.length+" jogadoras) x "+away+
+      " ("+created.rosterAway.length+" jogadoras). Não conta para estatísticas.");
+    else{
+      const g=created.game;
+      const prior=ctx.store.games.filter(x=>x.id!==g.id&&x.season===season&&normalizeEscalao(x.escalao)===esc&&x.finished&&!x.teste);
+      const agg=Object.values(aggregateEvents(prior).teams).find(t=>HandballIdentity.sameTeamIdentity(t.name,away));
+      g.preGameSnapshot=agg?`Resumo ${away} antes do jogo: ${agg.games} jogo(s), ${agg.goals} golos marcados, ${agg.conceded} sofridos, xG ${agg.xg.toFixed(2).replace(".",",")}, ${agg.perdas+agg.roubos} perdas sem remate.`:
+        `Sem jogos terminados de ${away} nesta época/escalão na base.`;
+      save();render();
+    }
+  };
+  $("createGameBtn").onclick=()=>criarDoFormulario(false);
+  $("createTestGameBtn").onclick=()=>criarDoFormulario(true);
+  if(preserved&&Object.keys(preserved.fields||{}).length){
+    restoreFormState($("panel-inicio"),preserved);
+    ["createSeason","createEscalao","createHome","createAway"].forEach(id=>{
+      const el=$(id); if(el&&preserved.fields[id])el.dispatchEvent(new Event("change",{bubbles:true}));});
+  }
+}
+export const api = registerModule("08e-criar-hoje.mjs", { renderCreateTab }, "equipas");

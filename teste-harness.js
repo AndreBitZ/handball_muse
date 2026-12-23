@@ -12,6 +12,39 @@ function inlineModules() {
     .replace(/^export\s*\{[^}]*\}(?:\s*from\s*"[^"]+")?;\s*$/gm, "")
     .replace(/^export\s+/gm, "");
   const wrap = f => "(()=>{\n" + strip(read(f)) + "\n})();";
+  // Etapa 4: submodulos de dominio partilham ambito lexical no harness
+  // (imports entre irmaos sao live bindings ESM na app real).
+  const wrapDomain = files => {
+    const chunks = files.map((f, idx) => {
+      let raw = read(f);
+      if (idx > 0) {
+        const marker = raw.indexOf("// __HM_BODY__");
+        if (marker >= 0) raw = raw.slice(marker);
+      }
+      return strip(raw).replace(/^const api = registerModule/gm, "registerModule");
+    });
+    const declared = new Set();
+    chunks.forEach(c => c.split("\n").forEach(line => {
+      const m = line.match(/^(?:async function|function|const|let|var|class)\s+([A-Za-z_$][\w$]*)/);
+      if (m && !line.includes("callModule(")) declared.add(m[1]);
+    }));
+    const seenHeader = new Set();
+    const cleaned = chunks.map((c, chunkIndex) => {
+    return c.split("\n").filter((line, i) => {
+      const proxy = line.match(/^const\s+([A-Za-z_$][\w$]*)\s*=.*callModule\(/);
+      if (proxy && declared.has(proxy[1])) return false;
+      if (i < 70) {
+        const decl = line.match(/^(?:const|let)\s+([A-Za-z_$][\w$]*)\s*=/);
+        if (decl) {
+          if (seenHeader.has(decl[1])) return false;
+          seenHeader.add(decl[1]);
+        }
+      }
+      return true;
+    }).join("\n");
+  });
+    return "(()=>{\n" + cleaned.join("\n") + "\n})();";
+  };
   const parts = [
     strip(read("00c-estado-central.mjs")),
     strip(read("contexto.mjs")),
@@ -43,11 +76,11 @@ function inlineModules() {
     "const HandballLocalStorage=(()=>{\n"+strip(read("02b-armazenamento-local.mjs"))+"\nreturn HandballLocalStorage;})();",
     "const HandballAccessGate=(()=>{\n"+strip(read("21-bloqueio-local.mjs"))+"\nreturn HandballAccessGate;})();",
     wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),
-    wrap("04-jogos-equipas-perfis.mjs"), wrap("05-relatorios-fap.mjs"),
-    wrap("06-live-render.mjs"), wrap("06b-live-leitura.mjs"),
-    wrap("07-export-drive-config.mjs"), wrap("08-tabs-consulta.mjs"),
-    wrap("08b-consulta-abas.mjs"), wrap("09-drive.mjs"),
-    wrap("09b-drive-merge-sync.mjs"), wrap("09c-nvidia-definicoes.mjs"),
+    wrapDomain(["04a-jogos.mjs","04b-perfil-atleta.mjs","04c-perfil-equipa.mjs","04d-jogo-terminado.mjs"]), wrap("05-relatorios-fap.mjs"),
+    wrap("06-live-render.mjs"), wrapDomain(["06c-live-resumo.mjs","06d-live-individual.mjs","06e-live-eventos.mjs","06f-live-mapas-plusminus.mjs","06g-live-render.mjs"]),
+    wrapDomain(["07a-exportacao.mjs","07b-drive-config.mjs","07c-video-base-cortes.mjs","07d-video-exportacao.mjs","07e-video-analise-local.mjs","07f-video-nvidia.mjs","07g-video-tracking.mjs","07h-video-consulta.mjs","07i-video-revisao-bind.mjs"]), wrapDomain(["08a-equipas-catalogo.mjs","08c-definicoes.mjs","08e-criar-hoje.mjs"]),
+    wrapDomain(["08f-consulta-jogos-equipas.mjs","08g-navegacao.mjs"]), wrap("09-drive.mjs"),
+    wrapDomain(["09d-drive-inspeccao.mjs","09e-drive-merge.mjs","09f-drive-derivados.mjs","09g-drive-fragmentos.mjs","09h-drive-sync.mjs","09i-drive-definicoes.mjs"]), wrap("09c-nvidia-definicoes.mjs"),
     wrap("23-onboarding-google.mjs"), wrap("11-etapa3-treino.mjs"),
     wrap("11b-etapa3-voz.mjs"), wrap("17b-pacote-ui.mjs"), wrap("14c-fase4-ui.mjs"), wrap("15b-fase5-ui.mjs"), wrap("10-main-boot.mjs"),
     strip(read("main.mjs")),

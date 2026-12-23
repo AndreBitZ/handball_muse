@@ -7,11 +7,11 @@ import fs from "node:fs";
 import {
   HandballStats, XG, xgOf, ratingBreakdown, goalkeeperRatingBreakdown,
   pointsOf, pairInfo, isPaceSimpleEvent, isPaceCompleteEvent
-} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.93.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.93.0";
-import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.93.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.93.0";
-import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.93.0";
+} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.94.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.94.0";
+import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.94.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.94.0";
+import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.94.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };

@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.93.0 JS", d.body.textContent.includes("v8.93.0 (JS)"));
+  check("rodapé v8.94.0 JS", d.body.textContent.includes("v8.94.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -462,7 +462,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.93.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.94.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2032,7 +2032,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.93.0")&&idx.includes("app.css?v=v8.93.0")&&
+      idx.includes("main.mjs?v=v8.94.0")&&idx.includes("app.css?v=v8.94.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2049,20 +2049,20 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.93.0')&&vig.includes('TARGET = "v8.93.0"')&&
+      idx.includes('js/atualizar.js?v=v8.94.0')&&vig.includes('TARGET = "v8.94.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.93.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.93.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.94.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.94.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.93.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.94.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
-    const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
+    const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06c-live-resumo.mjs","js/06d-live-individual.mjs","js/06e-live-eventos.mjs","js/06f-live-mapas-plusminus.mjs","js/06g-live-render.mjs","js/07a-exportacao.mjs","js/07b-drive-config.mjs","js/07c-video-base-cortes.mjs","js/07d-video-exportacao.mjs","js/07e-video-analise-local.mjs","js/07f-video-nvidia.mjs","js/07g-video-tracking.mjs","js/07h-video-consulta.mjs","js/07i-video-revisao-bind.mjs","js/08a-equipas-catalogo.mjs","js/08c-definicoes.mjs","js/08e-criar-hoje.mjs","js/09-drive.mjs","js/09d-drive-inspeccao.mjs","js/09e-drive-merge.mjs","js/09f-drive-derivados.mjs","js/09g-drive-fragmentos.mjs","js/09h-drive-sync.mjs","js/09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
     check("auditoria v8.27 CSP imagens so FPA e fotos cache limitada",
       idx.includes("img-src 'self' data: blob: https://*.fpa.pt")&&
       !idx.includes("img-src https:")&&sw.includes("keys.length - 320")&&
@@ -2179,10 +2179,10 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("await loadDeferredData()")&&
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("requestIdleCallback")&&
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("bootSkeleton")&&
-      fs.readFileSync(APP_DIR+"js/08-tabs-consulta.mjs","utf8").includes("hm_weekend_cache_v1")&&
+      fs.readFileSync(APP_DIR+"js/08c-definicoes.mjs","utf8").includes("hm_weekend_cache_v1")&&
       fs.readFileSync(APP_DIR+"sw.js","utf8").includes("Cache-first exacto por versao"));
     check("sync timeout dados aparelho e boot nao fica a carregar",
-      fs.readFileSync(APP_DIR+"js/09b-drive-merge-sync.mjs","utf8").includes("Dados do aparelho demoraram demasiado")&&
+      ["09d-drive-inspeccao.mjs","09e-drive-merge.mjs","09f-drive-derivados.mjs","09g-drive-fragmentos.mjs","09h-drive-sync.mjs","09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+"js/"+f,"utf8")).join("\n").includes("Dados do aparelho demoraram demasiado")&&
       fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8").includes("Dados locais estão a demorar")&&
       fs.readFileSync(APP_DIR+"js/02-store-migracao.mjs","utf8").includes("IndexedDB demorou/bloqueado"));
 
@@ -2252,7 +2252,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       d.getElementById("panel-inicio").textContent.includes("CJ A. GARRETT")&&
       d.getElementById("panel-inicio").textContent.includes("calendário FAP 2 jogo(s)")&&
       (w.localStorage.getItem("hm_weekend_cache_v1")||"").includes("ESTARREJA AC"));
-    const syncSrc=fs.readFileSync(APP_DIR+"js/09b-drive-merge-sync.mjs","utf8");
+    const syncSrc=["09d-drive-inspeccao.mjs","09e-drive-merge.mjs","09f-drive-derivados.mjs","09g-drive-fragmentos.mjs","09h-drive-sync.mjs","09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+"js/"+f,"utf8")).join("\n");
     check("sync FAP sem calendario ou revisao nova nao fica lazy e redesenha",
       syncSrc.includes("localFapNeedsRemote(manifest.revision)")&&
       syncSrc.includes("Calendário FAP não foi adoptado")&&

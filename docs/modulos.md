@@ -3,6 +3,23 @@
 A app deixou de ser um único ficheiro. `app/index.html` guarda só a estrutura
 HTML; o CSS vive em `app/css/app.css` e o JavaScript em `app/js/*.js`.
 
+## Arquitectura etapa 4 — módulos de domínio pequenos
+
+Os módulos gigantes de ecrã foram partidos sem mudar comportamento:
+Ao vivo `06c`–`06g`, Equipas/Perfil `04a`–`04d` + `08a/08e/08f`,
+Vídeo `07c`–`07i`, Drive `07a` + `09d`–`09h`, Definições
+`07b`/`08c`/`08g`/`09i`/`09c`. Os ficheiros históricos
+(`04-jogos-equipas-perfis.mjs`, `06b-live-leitura.mjs`,
+`07-export-drive-config.mjs`, `08-tabs-consulta.mjs`,
+`08b-consulta-abas.mjs`, `09b-drive-merge-sync.mjs`) são só entradas
+pequenas que importam os submódulos na ordem original e registam a API
+pública histórica. Submódulos importam directamente dos irmãos
+(live bindings ESM); APIs registadas vivem congeladas em
+`ctx.domains[dominio][modulo]` e `callModule` resolve pelo registo,
+sem copiar funções para `ctx`. Tecto de 60 KB por módulo de
+ecrã/domínio em `scripts/verificar.mjs` (excepção nomeada:
+`22-posjogo-sync.mjs`, contrato puro único).
+
 ## Ordem de carregamento (determinística)
 
 Scripts clássicos, carregados por esta ordem em `index.html`, partilhando o

@@ -4,7 +4,7 @@
 // ctx.store/game/currentTab/liveView/... sao compatibilidade para os
 // modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
 // Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.93.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.94.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -27,6 +27,8 @@ export function flushVisibleRender(...args) {
 
 export const ctx = {
   modules: {},
+  // Etapa 4: APIs vivem em dominios congelados, nao copiadas para ctx.
+  domains: { "ao-vivo": {}, equipas: {}, perfil: {}, video: {}, drive: {}, definicoes: {}, nucleo: {} },
   lazyLoaded: {},
   contractReport: null,
   applyingRemote: false, localChangeCounter: 0,
@@ -85,19 +87,61 @@ Object.defineProperties(ctx, {
     }
   }
 });
-export function registerModule(name, api) {
+// Etapa 4: modulos de dominio pequenos (Ao vivo, Equipas, Perfil, Video,
+// Drive, Definicoes). Cada API fica congelada em ctx.domains[dominio][modulo];
+// callModule resolve pelo indice explicito. ctx.<funcao> e apenas um acessor
+// de compatibilidade que le do registo (nunca uma copia/global cruzado) e
+// cuja escrita regista override explicito (seam de testes).
+const MODULE_DOMAINS = {
+  "02-store-migracao.mjs": "nucleo", "03-live-core.mjs": "ao-vivo",
+  "05-relatorios-fap.mjs": "equipas", "06-live-render.mjs": "ao-vivo",
+  "09-drive.mjs": "drive", "09c-nvidia-definicoes.mjs": "definicoes",
+  "10-main-boot.mjs": "nucleo", "11-etapa3-treino.mjs": "equipas",
+  "11b-etapa3-voz.mjs": "ao-vivo", "14c-fase4-ui.mjs": "ao-vivo",
+  "15b-fase5-ui.mjs": "ao-vivo", "17b-pacote-ui.mjs": "equipas",
+  "21-bloqueio-local.mjs": "definicoes", "23-onboarding-google.mjs": "definicoes",
+  "24-cortes-automaticos.mjs": "video", "25-revisao-cortes.mjs": "video",
+  "26-exportacao-cortes.mjs": "video", "27-consulta-cortes.mjs": "video",
+  "28-analise-local-mp4.mjs": "video", "29-poc-nvidia.mjs": "video",
+  "30-tracking-poc.mjs": "video", "31-video-abas-nvidia.mjs": "video"
+};
+const apiIndex = new Map();
+export function domainOfModule(name, domain) {
+  return domain || MODULE_DOMAINS[name] || "nucleo";
+}
+export function registerModule(name, api, domain) {
+  const dom = domainOfModule(name, domain);
+  if (!ctx.domains[dom]) ctx.domains[dom] = {};
+  const frozen = Object.freeze({ ...api });
+  ctx.domains[dom][name] = frozen;
   ctx.modules[name] = Object.freeze(Object.keys(api));
-  Object.assign(ctx, api);
-  return Object.freeze(api);
+  for (const key of Object.keys(api)) {
+    apiIndex.set(key, { domain: dom, module: name });
+    if (!Object.prototype.hasOwnProperty.call(ctx, key)) {
+      Object.defineProperty(ctx, key, {
+        enumerable: true, configurable: true,
+        get: () => {
+          const ref = apiIndex.get(key);
+          return ref ? ctx.domains[ref.domain][ref.module][key] : undefined;
+        },
+        set: value => registerModule("override:" + key, { [key]: value }, dom)
+      });
+    }
+  }
+  return frozen;
+}
+export function moduleApi(name) {
+  const ref = apiIndex.get(name);
+  return ref ? ctx.domains[ref.domain][ref.module][name] : undefined;
 }
 export function callModule(name, ...args) {
-  const fn = ctx[name];
+  const fn = moduleApi(name);
   if (typeof fn !== "function") throw new Error("Modulo nao carregado: " + name);
   return fn(...args);
 }
 export function tryCallModule(name, fallback, ...args) {
   try {
-    const fn = ctx[name];
+    const fn = moduleApi(name);
     return typeof fn === "function" ? fn(...args) : fallback;
   } catch (e) { return fallback; }
 }
@@ -185,7 +229,7 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.93.0";
+export const ASSET_VERSION = "v8.94.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],
@@ -227,8 +271,7 @@ const LAZY_LOADERS = Object.fromEntries(Object.entries(LAZY_FILES).map(([name, f
       mods.forEach((mod, i) => {
         const [file, api] = POSJOGO_APIS[i];
         if (!mod || !mod[api]) throw new Error("Modulo pos-jogo sem API: " + file);
-        ctx[api] = mod[api];
-        ctx.modules[file] = Object.freeze([api]);
+        registerModule(file, { [api]: mod[api] }, "video");
       });
       return;
     }
