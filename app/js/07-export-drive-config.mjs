@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.83.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.83.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.83.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.83.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.83.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.84.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.84.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.84.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.84.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.84.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -561,30 +561,49 @@ function videoSectionHtml(g){
   const clipPlayers=[...new Set(savedClips.flatMap(c=>[c.athlete&&c.athlete.nome,c.counterpart&&c.counterpart.nome]).filter(Boolean))].sort();
   const categoryChips=HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(cat=>
     `<span class="automaticClipCount"><b>${clipSummary.byCategory[cat.key]||0}</b> ${escHtml(cat.label)}</span>`).join("");
+  const hasFonte=!!meta.videoUrl||!!mp4||hasLocalVideo(g);
+  const offsetsOk=!!(meta.videoOffsetDefined&&meta.videoOffsetDefined[1]&&meta.videoOffsetDefined[2]);
+  const nextStep=!canEdit
+    ?(savedClips.length?["Ver os cortes","Abre um corte ou a Minha selecção.","videoStepVer","Ver cortes"]
+      :["Esperar pelo Mac","Os cortes aparecem após gerar e sincronizar no Mac.","",""])
+    :!hasFonte?["Ligar o vídeo","Cola o YouTube ou selecciona o MP4.","videoStepFonte","Ligar vídeo"]
+    :(meta.videoUrl&&!offsetsOk)?["Indicar o início das partes","Escreve onde começa cada parte no vídeo e guarda.","videoStepFonte","Indicar tempos"]
+    :!savedClips.length?["Criar os cortes","Cria cortes dos lances registados.","videoStepCortes","Criar cortes"]
+    :reviewSummary.proposed?["Rever "+reviewSummary.proposed+" corte(s)","Confirma, corrige ou rejeita.","videoStepRever","Rever cortes"]
+    :reviewSummary.confirmed?["Exportar ou ver","Exporta MP4 ou vê os confirmados.","videoStepExportar","Exportar / ver"]
+    :["Ver os cortes","Abre os cortes deste jogo.","videoStepVer","Ver cortes"];
+  const stepState=[hasFonte,!!savedClips.length,!!savedClips.length&&!reviewSummary.proposed,
+    !!(meta.exports&&meta.exports.length)||!!reviewSummary.confirmed];
+  const nowStep=stepState.findIndex(x=>!x);
+  const stepsHtml=["1 · Vídeo","2 · Cortes","3 · Rever","4 · Exportar / ver"].map((label,i)=>
+    `<li class="${stepState[i]?"done":i===nowStep?"now":""}">${stepState[i]?"✓ ":""}${label}</li>`).join("");
   return `<section class="videoPostgame" aria-label="Vídeo pós-jogo">
-  <div class="videoHero"><div><span class="screenEyebrow">Etapa 10 · pós-jogo</span><h3>Vídeo do jogo</h3>
-  <p>YouTube não listado para entregar e consultar no iPad por timestamps e sequências; MP4 local só no Mac para exportar cortes e analisar movimento/áudio localmente. A app gera os cortes automáticos primeiro; tu confirmas e corriges depois no Mac. <b>O vídeo nunca fica na Drive.</b></p></div>
-  <span class="videoRoleBadge">${canEdit?"Mac · rever/exportar":"iPad · consultar/seleccionar"}</span></div>
+  <div class="videoHero"><div><h3>Vídeo do jogo</h3>
+  <p>${canEdit?"Liga o vídeo, cria os cortes, revê e exporta.":"Vê os cortes e monta a tua selecção."} <b>O vídeo nunca fica na Drive.</b></p></div>
+  <span class="videoRoleBadge">${canEdit?"Mac":"iPad · consultar"}</span></div>
+  <ol class="videoSteps" aria-label="Progresso do vídeo">${stepsHtml}</ol>
+  <div class="videoNext"><div><small>Próximo passo</small><b>${escHtml(nextStep[0])}</b><p>${escHtml(nextStep[1])}</p></div>
+  ${nextStep[2]?`<button type="button" class="primary" data-video-goto="${nextStep[2]}">${escHtml(nextStep[3])}</button>`:""}</div>
   <div class="videoKpis">
     <span><b>${meta.videoUrl?"Ligado":"Por ligar"}</b><small>YouTube${meta.playlistId?" + playlist":""}</small></span>
-    <span><b>${fmtClock(meta.videoOffsets[1])} / ${fmtClock(meta.videoOffsets[2])}</b><small>início 1.ª / 2.ª parte</small></span>
-    <span><b>${summary.totalPoints}</b><small>ponto(s) de calibração</small></span>
-    <span><b>${reviewSummary.proposed} / ${reviewSummary.confirmed} / ${reviewSummary.rejected}</b><small>por rever / confirmados / rejeitados</small></span>
+    <span><b>${hasLocalVideo(g)?"Pronto":mp4?"No Mac":"Por ligar"}</b><small>MP4</small></span>
+    <span><b>${savedClips.length}</b><small>cortes criados</small></span>
+    <span><b>${reviewSummary.proposed}</b><small>por rever</small></span>
   </div>
   ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: confirma privacidade reforçada antes de guardar o link. Não listado não é segredo: quem recebe o link pode reencaminhá-lo. MP4 local não sai do Mac.</p>':""}
-  ${canEdit?"":'<p class="hint"><b>Consulta neste aparelho:</b> abre os timestamps YouTube abaixo e vê o estado de cada corte. Link, offsets, calibração, margens, MP4, cortes e revisão fazem-se no Mac em Pós-jogo e chegam por sincronização de metadados. A Minha selecção e as listas guardadas da etapa 7 sincronizam nos dois sentidos como metadados, sem MP4 neste aparelho.</p>'}
-  <div class="videoCard"><h4>1 · YouTube não listado</h4>
-  <p class="hint">Cola o vídeo ou vídeo dentro da playlist não listada. A app guarda ID do vídeo/playlist e timestamps; não consegue verificar a privacidade no YouTube.</p>
+  ${canEdit?"":'<p class="hint">Neste aparelho só vês cortes. Ligar vídeo, criar e rever faz-se no Mac.</p>'}
+  <div class="videoCard" id="videoStepFonte"><h4 tabindex="-1">Vídeo YouTube — para ver no iPad</h4>
+  <p class="hint">Cola o link não listado e indica onde começa cada parte. Depois carrega em Guardar.</p>
   <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
   ${canEdit?`<label class="videoConfirm"><input id="videoPrivacyConfirm" type="checkbox" ${meta.privacyConfirmedAt?"checked":""}> Confirmo que este vídeo/playlist está <b>não listado</b> (não público nem privado).</label>`:
     `<p class="hint">${meta.privacyConfirmedAt?"Privacidade não listada confirmada no Mac.":"Privacidade ainda por confirmar no Mac."}</p>`}
   <div class="row"><label style="flex:1">Início 1.ª parte no vídeo<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[1]?fmtClock(meta.videoOffsets[1]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label>
   <label style="flex:1">Início 2.ª parte no vídeo<input id="videoOffset2Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[2]?fmtClock(meta.videoOffsets[2]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label></div>
-  <p class="row">${canEdit?'<button id="videoSaveBtn" class="primary" style="flex:1;padding:14px">Guardar vídeo, offsets e margens</button>':""}
+  <p class="row">${canEdit?'<button id="videoSaveBtn" class="primary" style="flex:1;padding:14px">Guardar vídeo e tempos</button>':""}
   ${sanitizeVideoUrl(meta.videoUrl)?`<a href="${escHtml(sanitizeVideoUrl(meta.videoUrl))}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
 
-  <div class="videoCard"><h4>2 · Calibração por lances conhecidos</h4>
-  <p class="hint">Escolhe 2–3 eventos que reconheces no vídeo em cada parte e indica o segundo do vídeo onde acontecem. A app calcula a mediana do offset e o desvio de cada ponto; aplicar não inventa a parte sem pontos.</p>
+  <details class="videoCard"><summary>Calibração por lances conhecidos (opcional)</summary>
+  <p class="hint">Só se os tempos estiverem desalinhados: marca 2–3 lances conhecidos em cada parte.</p>
   <div class="videoCalibrationSummary">
     <span><b>1.ª parte</b> ${summary.byPart[1].points} ponto(s)${summary.byPart[1].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[1].offset))+" · erro máx. "+summary.byPart[1].maxErrorSeconds+"s"}</span>
     <span><b>2.ª parte</b> ${summary.byPart[2].points} ponto(s)${summary.byPart[2].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[2].offset))+" · erro máx. "+summary.byPart[2].maxErrorSeconds+"s"}</span>
@@ -594,14 +613,14 @@ function videoSectionHtml(g){
   <input id="calibrationVideoSecond" placeholder="Vídeo mm:ss" style="flex:1;min-width:110px;font-size:16px;padding:12px"></div>
   <p class="row"><button id="calibrationAddBtn" style="flex:1;padding:12px">Adicionar ponto conhecido</button>
   <button id="calibrationApplyBtn" class="primary" style="flex:1;padding:12px" ${summary.totalPoints?"":"disabled"}>Aplicar calibração aos offsets</button></p>`:""}
-  </div>
+  </details>
 
-  <div class="videoCard"><h4>3 · Margens por tipo de evento</h4>
-  <p class="hint">Cada timestamp abre antes do evento e a janela termina depois, conforme o tipo. Estas margens alimentam os cortes automáticos gerados abaixo.</p>
-  <div class="videoMargins">${marginRows}</div></div>
+  <details class="videoCard"><summary>Margens dos cortes (opcional)</summary>
+  <p class="hint">Segundos antes e depois de cada lance. Guardam-se com o botão Guardar vídeo e tempos.</p>
+  <div class="videoMargins">${marginRows}</div></details>
 
-  <div class="videoCard"><h4>4 · MP4 local no Mac</h4>
-  <p class="hint">Selecciona o MP4 apenas no Mac. Sincroniza-se só a referência (nome, tamanho e duração) para o iPad saber que existe; o ficheiro, o caminho e o object URL nunca vão para a Drive.</p>
+  <div class="videoCard"><h4>Vídeo MP4 — só neste Mac</h4>
+  <p class="hint">Necessário para exportar cortes. O ficheiro fica neste Mac, nunca vai para a Drive.</p>
   ${canEdit?`<p class="row"><label class="videoFilePick">Seleccionar MP4 local (sem upload)<input id="videoLocalFile" type="file" accept="video/mp4,.mp4" hidden></label>
   ${mp4?'<button id="videoLocalRemoveBtn" style="flex:1;padding:12px">Remover referência MP4</button>':""}</p>`:""}
   <p class="hint" id="videoLocalStatus">${hasLocalVideo(g)?"MP4 seleccionado neste Mac: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para consulta local dos cortes."
@@ -612,23 +631,23 @@ function videoSectionHtml(g){
   ${hasLocalVideo(g)?'<p class="row"><button id="localPlaylistPrev" style="flex:1;padding:12px">Evento anterior</button><button id="localPlaylistNext" style="flex:1;padding:12px">Evento seguinte</button><button id="localPlaylistStop" style="flex:1;padding:12px">Parar</button></p>':""}
   </div>
 
-  <div class="videoCard"><h4>5 · Cortes automáticos</h4>
-  <p class="hint">O Mac gera posses, ataques, defesas, golos, fora/poste, faltas sofridas, time-outs, perdas, roubos, blocos, 7m, exclusões, contra-ataques e situações a partir dos eventos, offsets/calibração e margens. Cada corte nasce <b>por rever</b>; a identificação manual só entra depois, na revisão. Regenerar actualiza os propostos e nunca pisa confirmados, rejeitados ou corrigidos à mão.</p>
+  <div class="videoCard" id="videoStepCortes"><h4 tabindex="-1">Cortes automáticos</h4>
+  <p class="hint">Um toque cria cortes de todos os lances registados. Depois revês e confirmas.</p>
   <div class="automaticClipCounts">${categoryChips}</div>
   <p class="hint" id="automaticClipsStatus">${savedClips.length?
-    savedClips.length+" corte(s) guardado(s): "+reviewSummary.proposed+" por rever, "+reviewSummary.confirmed+" confirmado(s), "+reviewSummary.rejected+" rejeitado(s)."+(healthSummary.reviewedStale||healthSummary.reviewedOrphan?" Revistos obsoletos: "+healthSummary.reviewedStale+"; revistos órfãos: "+healthSummary.reviewedOrphan+" — ficam visíveis com motivo e nunca são apagados nem pisados ao regenerar.":"")+(clipsStale?" Eventos ou configuração de vídeo mudaram desde a geração: regenera no Mac para actualizar os propostos; os revistos ficam intactos e marcados obsoleto/órfão quando aplicável.":"")
-    :"Ainda sem cortes guardados. Prévia dos eventos actuais: "+preview.summary.total+" corte(s), "+preview.summary.possessions+" posse(s)."+(canEdit?" Gera no Mac para guardar, rever e sincronizar.":" Gera no Mac e sincroniza para aparecerem aqui.")}
+    savedClips.length+" corte(s): "+reviewSummary.proposed+" por rever, "+reviewSummary.confirmed+" confirmado(s), "+reviewSummary.rejected+" rejeitado(s)."+(clipsStale?" Algo mudou: regenera para actualizar os por rever; os revistos ficam intactos.":"")
+    :"Ainda sem cortes. Vão nascer "+preview.summary.total+" corte(s) dos lances registados."}
   ${preview.summary.skippedNoTime?" "+preview.summary.skippedNoTime+" evento(s) sem tempo ficaram fora, sem tempo inventado.":""}
   ${preview.warnings.length?" "+escHtml(preview.warnings.join(" ")):""}</p>
   ${canEdit?`<p class="row"><button id="automaticClipsGenerateBtn" class="primary" style="flex:1;padding:14px">${savedClips.length?"Regenerar cortes automáticos":"Gerar cortes automáticos"}</button></p>`:""}
   </div>
 
-  <details class="videoCard" ${canEdit?"open":""}><summary><h4 style="display:inline">6 · Revisão dos cortes</h4></summary>
+  <details class="videoCard" id="videoStepRever" ${canEdit&&reviewSummary.proposed?"open":""}><summary>Revisão dos cortes${reviewSummary.proposed?" — "+reviewSummary.proposed+" por rever":""}</summary>
   <p class="hint" id="clipReviewStatus">${canEdit?
-    "Confirma em lote os cortes certos, corrige início, fim, atleta e tipo onde for preciso e rejeita os errados. Guardar uma correcção confirma o corte e alimenta os padrões de margem."
-    :"Estados sincronizados do Mac: por rever, confirmado ou rejeitado. Rejeitados ficam escondidos na vista activa e só aparecem no filtro Rejeitados."}
+    "Confirma os certos. Corrige ou rejeita os errados."
+    :"Estados vindos do Mac: por rever, confirmado ou rejeitado."}
   Revisão: ${reviewSummary.reviewed}/${reviewSummary.total} (${reviewSummary.reviewedPercent}%) · ${reviewSummary.corrected} corrigido(s) à mão.</p>
-  ${healthSummary.stale||healthSummary.orphan?`<p class="warn" id="clipHealthStatus">${healthSummary.stale} corte(s) obsoleto(s) e ${healthSummary.orphan} órfão(s) face aos eventos/offsets actuais (${healthSummary.reviewedStale} revisto(s) obsoleto(s), ${healthSummary.reviewedOrphan} revisto(s) órfão(s)). Usa os filtros Obsoletos/Órfãos, confirma o motivo em cada cartão e corrige, rejeita ou mantém — regenerar não os apaga nem pisa.</p>`:'<p class="hint" id="clipHealthStatus">Sem cortes obsoletos nem órfãos face aos eventos e offsets actuais.</p>'}
+  ${healthSummary.stale||healthSummary.orphan?`<p class="warn" id="clipHealthStatus">${healthSummary.stale} obsoleto(s) e ${healthSummary.orphan} órfão(s): vê o motivo em cada cartão (filtros Obsoletos/Órfãos). Regenerar não os apaga.</p>`:'<p class="hint" id="clipHealthStatus">Cortes alinhados com os lances e tempos actuais.</p>'}
   ${marginPatternsHtml()}
   ${canEdit?`<p class="row"><button id="marginPatternsApplyBtn" style="flex:1;padding:12px">Aplicar padrões às margens deste jogo</button></p>
   <div class="clipBatchBar">
@@ -662,11 +681,13 @@ function videoSectionHtml(g){
   </div>
   <div id="clipList" style="margin-top:8px"></div></details>
   ${exportSectionHtml(g,meta,canEdit,clipSummary)}
-  ${canEdit?`<details class="videoCard"><summary><h4 style="display:inline">8 · Consulta iPad — timestamps e sequências</h4></summary>${consultationSectionHtml(g,meta,canEdit)}</details>`
-    :consultationSectionHtml(g,meta,canEdit)}
+  <div id="videoStepVer">${canEdit?`<details class="videoCard"><summary>Ver cortes — Consulta iPad, timestamps e sequências</summary>${consultationSectionHtml(g,meta,canEdit)}</details>`
+    :consultationSectionHtml(g,meta,canEdit)}</div>
+  <details class="videoAdvanced"><summary>Avançado — análise automática (opcional)</summary>
+  <p class="hint">Não é preciso para o fluxo normal.</p>
   ${localAnalysisSectionHtml(g,meta,canEdit)}
   ${nvidiaPocSectionHtml(g,meta,canEdit)}
-  ${trackingPocSectionHtml(g,meta,canEdit)}
+  ${trackingPocSectionHtml(g,meta,canEdit)}</details>
   </section>`;
 }
 
@@ -721,9 +742,9 @@ function exportSectionHtml(g,meta,canEdit,clipSummary){
     (last.trainingFile?" · "+escHtml(last.trainingFile):"")+
     (last.files&&last.files.length?" · "+last.files.length+" ficheiro(s)":"")+"."):"";
   const running=!!(clipExportState&&clipExportState.running&&clipExportState.gameId===g.id);
-  return `<div class="videoCard"><h4>7 · Exportação dos cortes</h4>
+  return `<div class="videoCard" id="videoStepExportar"><h4 tabindex="-1">Exportação dos cortes</h4>
   <p class="hint">${canEdit?
-    "Exporta cortes MP4 individuais ou a lista completa de treino a partir do MP4 local deste Mac. A gravação é em tempo real, um ficheiro de cada vez, com progresso e cancelamento. Nomes sem acentos. O vídeo nunca vai para a Drive; sincronizam-se só o registo da exportação e os timestamps."
+    "Cria ficheiros MP4 dos cortes confirmados. Demora o tempo dos cortes; mantém esta aba aberta."
     :"A exportação MP4 faz-se no Mac a partir do MP4 local. Aqui no iPad recebes os timestamps sincronizados, abres cada corte no YouTube acima e podes descarregar a lista de timestamps."}
   ${lastText}</p>
   <div class="row">
@@ -736,7 +757,7 @@ function exportSectionHtml(g,meta,canEdit,clipSummary){
   ${canEdit?`<p class="hint" id="clipExportRoute">Motor neste browser: ${escHtml(exportCapabilities().label)}. Mantém esta aba visível durante a gravação.</p>
   <p class="hint" id="clipExportSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para exportar."
-    :"Selecciona o MP4 local no passo 4 nesta sessão para exportar. A referência sincronizada não chega: o browser não guarda o ficheiro entre sessões."}</p>
+    :"Selecciona primeiro o MP4 acima, nesta sessão, para exportar."}</p>
   <p class="row"><button id="clipExportIndividualBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar cortes MP4 individuais</button>
   <button id="clipExportTrainingBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar lista completa de treino</button>
   <button id="clipExportCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar exportação</button></p>`:""}
@@ -1274,7 +1295,7 @@ function localAnalysisSectionHtml(g,meta,canEdit){
     (last.processingSeconds!=null?" · "+analysisDecimal(last.processingSeconds)+" de processamento":"")+"."):"";
   const warnings=last&&last.warnings&&last.warnings.length?
     '<p class="warn">'+escHtml(last.warnings.join(" "))+"</p>":"";
-  return `<div class="videoCard localAnalysisCard"><h4>9 · Análise local MP4 — movimento, áudio e marcador</h4>
+  return `<div class="videoCard localAnalysisCard"><h4>Análise local MP4 — movimento, áudio e marcador</h4>
   <p class="hint">${canEdit?
     "Analisa o MP4 seleccionado neste Mac, sem upload e sem API: movimento por zonas, paragens, áudio/buzina candidata e, se definires a zona, alteração do marcador. Propõe ajustes de início/fim; <b>nunca aplica sozinha</b>. Cortes confirmados servem só para medir erro e correcções evitadas."
     :"A análise local faz-se no Mac a partir do MP4. Aqui no iPad vês o resumo, a medição e as sugestões sincronizadas como metadados; frames, áudio e MP4 não vêm para este aparelho."}
@@ -1851,7 +1872,7 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
       " Tempo total Nvidia "+analysisDecimal(last.totalProcessingSeconds)+
       " vs local "+analysisDecimal(last.localProcessingSeconds)+".":"")+
     (last.verdict?" Veredicto: "+escHtml(last.verdict):""):"";
-  return `<div class="videoCard localAnalysisCard"><h4>10 · POC Nvidia opcional — frames seleccionados</h4>
+  return `<div class="videoCard localAnalysisCard"><h4>POC Nvidia opcional — frames seleccionados</h4>
   <p class="hint">${canEdit?
     "Opcional e desligado sem chave: envia só frames JPEG seleccionados do MP4 deste Mac para a Nvidia, <b>apenas com o teu consentimento explícito em cada execução</b>, sem nomes nem vídeo inteiro. A chave fica mascarada só neste Mac e nunca sincroniza. As respostas são sugestões; <b>nunca aplica sozinha</b>."
     :"O POC Nvidia faz-se só no Mac, com consentimento por execução. Aqui vês resumo e sugestões sincronizadas como metadados; chave e frames nunca vêm para este aparelho."}
@@ -2290,7 +2311,7 @@ function trackingPocSectionHtml(g,meta,canEdit){
     (last.imageSectorsWithoutMotion.join(", ")||"nenhum")+"."):"";
   const warnings=last&&last.warnings&&last.warnings.length?
     '<p class="warn">'+escHtml(last.warnings.join(" "))+"</p>":"";
-  return `<div class="videoCard localAnalysisCard"><h4>11 · POC tracking anónimo parcial — investigação</h4>
+  return `<div class="videoCard localAnalysisCard"><h4>POC tracking anónimo parcial — investigação</h4>
   <p class="hint">${canEdit?
     "Corre só um <b>troço curto explícito</b> do MP4 local neste Mac, sem upload e sem API. Detecta movimento e cria trilhos <b>anónimos</b> em coordenadas da imagem; tu identificas manualmente depois. <b>Sem posições completas do campo</b>: a câmara segue a bola com pan/zoom e não há calibração."
     :"O POC de tracking faz-se só no Mac sobre o MP4 local. Aqui no iPad vês o resumo sincronizado: trilhos anónimos, identidade manual já atribuída, métricas e zonas não observadas. Frames e MP4 não vêm para este aparelho."}
@@ -2690,7 +2711,7 @@ function consultationSectionHtml(g,meta,canEdit){
       <button type="button" data-consult-saved-delete="${escHtml(selection.id)}">Apagar</button></span></div>`;
   }).join("");
   return `<div class="videoCard clipConsultCard"><div class="clipConsultHead">
-  <div><h4>8 · Consulta iPad — timestamps e sequências</h4>
+  <div><h4>Ver cortes — Consulta iPad, timestamps e sequências</h4>
   <p class="hint">${canEdit?
     "A mesma consulta do iPad, para conferir listas e selecções sincronizadas. O MP4 continua só para exportação/análise neste Mac."
     :"Abre cada corte no timestamp YouTube ou reproduz a lista filtrada em sequência, sem MP4 neste aparelho. Junta cortes à Minha selecção e guarda listas; sincronizam para o Mac como metadados."}
@@ -3358,6 +3379,11 @@ function readVideoMarginsFromForm(){
   return HandballPostgameSync.normalizeVideoMargins(margins);
 }
 function bindVideoSection(g,rerender){
+  document.querySelectorAll("[data-video-goto]").forEach(btn=>btn.onclick=()=>{
+    const el=$(btn.dataset.videoGoto); if(!el)return;
+    if(el.tagName==="DETAILS")el.open=true;
+    el.scrollIntoView({behavior:"smooth",block:"start"});
+    const h=el.querySelector("h4,summary"); if(h)h.focus({preventScroll:true});});
   const exp=$("sessionExportBtn");
   if(exp)exp.onclick=()=>download(sessionFileName(g),sessionContent(g),"application/json");
   clipReviewRerender=rerender;

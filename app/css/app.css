@@ -314,7 +314,7 @@
      ============================================================ */
   :root{
     color-scheme:light;
-    --hm-bg:#eef2f7;--hm-surface:#ffffff;--hm-surface-2:#f6f8fc;
+    --hm-bg:#eef2f7;--hm-surface:#ffffff;--surface:#ffffff;--hm-surface-muted:#eef2f7;--hm-surface-2:#f6f8fc;
     --hm-surface-3:#e8eef7;--hm-text:#14213d;--hm-muted:#5b6b82;
     --hm-border:#d5deea;--hm-border-strong:#b9c7da;
     --hm-primary:#1d4ed8;--hm-primary-strong:#1e40af;--hm-primary-soft:#dbeafe;
@@ -343,7 +343,7 @@
   @media (prefers-color-scheme:dark){
     :root{
       color-scheme:dark;
-      --hm-bg:#0b1220;--hm-surface:#14213a;--hm-surface-2:#182845;
+      --hm-bg:#0b1220;--hm-surface:#14213a;--surface:#14213a;--hm-surface-muted:#101c31;--hm-surface-2:#182845;
       --hm-surface-3:#20345a;--hm-text:#eef2f9;--hm-muted:#a9b9d1;
       --hm-border:#2b3d61;--hm-border-strong:#405a86;
       --hm-primary:#2563eb;--hm-primary-strong:#1d4ed8;--hm-primary-soft:#1e3a8a;
@@ -926,14 +926,32 @@
     .loadingState::before,.loadingState::after{display:none}
   }
 
-/* v8.24 feedback nao bloqueante */
+/* Feedback e confirmacoes: sempre opacos e legiveis (nunca transparentes) */
 .appFeedback{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1090;width:min(680px,calc(100vw - 24px));pointer-events:none}
-.appToast{pointer-events:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:14px 16px;border-radius:16px;background:var(--surface);color:var(--text);border:1px solid var(--border);box-shadow:0 18px 48px rgba(0,0,0,.28);white-space:pre-line;line-height:1.35}
-.appToast.erro{border-color:#dc2626}.appToast button{min-height:44px;flex:0 0 auto}
-.appConfirmOverlay{position:fixed;inset:0;z-index:1100;background:rgba(0,0,0,.55);display:grid;place-items:center;padding:18px}
-.appConfirmCard{width:min(560px,100%);background:var(--surface);color:var(--text);border:1px solid var(--border);border-radius:20px;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.35)}
-.appConfirmCard p{white-space:pre-line;line-height:1.45}.appConfirmCard button{min-height:48px;flex:1}
+.appToast{pointer-events:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:16px;background-color:#ffffff;background-color:var(--card,#ffffff);color:#14213d;color:var(--text,#14213d);border:2px solid var(--hm-border-strong,#94a3b8);box-shadow:0 18px 48px rgba(0,0,0,.4);white-space:pre-line;line-height:1.45;font-size:16px;font-weight:700}
+.appToast.erro{border-color:#b91c1c;border-left:8px solid #b91c1c}
+.appToast button{min-height:48px;flex:0 0 auto;background-color:var(--card,#ffffff);color:var(--text,#14213d)}
+.appConfirmOverlay{position:fixed;inset:0;z-index:1100;background:rgba(2,6,23,.78);display:grid;place-items:center;padding:18px}
+.appConfirmCard{width:min(560px,100%);background-color:#ffffff;background-color:var(--card,#ffffff);color:#14213d;color:var(--text,#14213d);border:2px solid var(--hm-border-strong,#94a3b8);border-radius:20px;padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.appConfirmCard p{margin:0 0 18px;white-space:pre-line;line-height:1.5;font-size:17px;font-weight:750}
+.appConfirmCard button{min-height:52px;flex:1;font-size:16px}
+.appConfirmCard button:focus-visible,.appToast button:focus-visible{outline:4px solid var(--hm-focus,#f59e0b);outline-offset:2px}
+.perfilOverlay{background:rgba(2,6,23,.78)}
+.perfilCard{background-color:var(--card,#ffffff);color:var(--text,#14213d)}
 @media print{.appFeedback,.appConfirmOverlay{display:none!important}}
+/* Video guiado: proximo passo unico + progresso simples */
+.videoNext{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px;border:2px solid var(--hm-primary);border-radius:var(--hm-radius-xl);background:var(--hm-primary-soft);color:var(--hm-text)}
+.videoNext small{display:block;font-weight:950;text-transform:uppercase;letter-spacing:.07em;color:var(--hm-primary-strong)}
+.videoNext b{display:block;font-size:clamp(20px,3vw,28px);line-height:1.15;margin:3px 0}
+.videoNext p{margin:0;color:var(--hm-text);font-weight:700}
+.videoNext button{min-height:56px;padding:14px 22px;font-size:17px}
+.videoSteps{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0;padding:0;list-style:none}
+.videoSteps li{padding:11px 8px;text-align:center;border:1px solid var(--hm-border);border-radius:14px;background:var(--hm-surface);color:var(--hm-muted);font-weight:900}
+.videoSteps li.done{color:var(--hm-ok-strong);border-color:var(--hm-ok)}
+.videoSteps li.now{color:#fff;background:var(--hm-primary);border-color:var(--hm-primary)}
+.videoCard>summary,.videoAdvanced>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-size:19px;font-weight:900}
+.videoAdvanced{display:grid;gap:14px}
+@media(max-width:700px){.videoSteps{grid-template-columns:repeat(2,minmax(0,1fr))}.videoNext button{width:100%}}
 
   /* Replay por eventos contido: campo legivel sem ocupar o ecra todo */
   .replayBox{max-width:760px;margin:0 auto}
@@ -2095,7 +2113,7 @@ body.hm-locked{overflow:hidden}
   .athleteGradeGrid,.athleteRankGrid,.athleteClipGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* v8.83.0 Prioridade 4: cabecalho Ao vivo compacto, plantéis densos sem
+/* v8.84.0 Prioridade 4: cabecalho Ao vivo compacto, plantéis densos sem
    perder toque/leitura, foco e contraste. */
 :root{--hm-focus:#92400e;--hm-accent:#b45309;--hm-muted:#475569}
 @media (prefers-color-scheme:dark){

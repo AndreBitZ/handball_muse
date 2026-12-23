@@ -1,7 +1,7 @@
 // handball_muse modulo 01-utils-xg.mjs - Constantes, utilidades e tabela xGolo.
 // ES module do nucleo. Exports explicitos; globais de compatibilidade
 // apenas para os modulos classicos ainda nao convertidos.
-export const APP_VERSION="v8.83.0";
+export const APP_VERSION="v8.84.0";
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
 export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
 // Bloco/Roubo sao eventos a pares num so registo: a jogadora principal
@@ -410,13 +410,19 @@ export function confirmarNaApp(message,confirmLabel){
     const overlay=document.createElement("div"); overlay.className="appConfirmOverlay";
     overlay.setAttribute("role","dialog"); overlay.setAttribute("aria-modal","true");
     const card=document.createElement("div"); card.className="appConfirmCard";
-    const txt=document.createElement("p"); txt.textContent=String(message??"");
+    const txt=document.createElement("p"); txt.id="appConfirmText";
+    txt.textContent=String(message??"");
+    overlay.setAttribute("aria-describedby","appConfirmText");
+    const previousFocus=document.activeElement;
     const row=document.createElement("div"); row.className="row";
     const cancel=document.createElement("button"); cancel.type="button"; cancel.textContent="Cancelar";
     const ok=document.createElement("button"); ok.type="button"; ok.className="primary";
     ok.textContent=confirmLabel||"Confirmar";
-    const done=value=>{document.removeEventListener("keydown",onKey);overlay.remove();resolve(value);};
-    const onKey=e=>{if(e.key==="Escape")done(false);};
+    const done=value=>{document.removeEventListener("keydown",onKey);overlay.remove();
+      if(previousFocus&&previousFocus.focus)previousFocus.focus();resolve(value);};
+    const onKey=e=>{if(e.key==="Escape")done(false);
+      if(e.key==="Tab"){const f=[cancel,ok],i=f.indexOf(document.activeElement);
+        e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus();}};
     cancel.onclick=()=>done(false); ok.onclick=()=>done(true);
     overlay.onclick=e=>{if(e.target===overlay)done(false);};
     document.addEventListener("keydown",onKey);

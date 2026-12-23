@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.83.0 JS", d.body.textContent.includes("v8.83.0 (JS)"));
+  check("rodapé v8.84.0 JS", d.body.textContent.includes("v8.84.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -462,7 +462,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.83.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.84.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -732,6 +732,14 @@ try {
     d.querySelector('[data-game-section="video"]').textContent.includes("Cortes automáticos") &&
     d.querySelector('[data-game-section="video"]').textContent.includes("Revisão dos cortes") &&
     d.querySelector('[data-game-section="eventos"]').textContent.includes("Sem servidor próprio não há tempo real seguro"));
+  check("video guiado proximo passo unico avancado e opcionais recolhidos",
+    d.querySelector(".videoNext").textContent.includes("Próximo passo") &&
+    !!d.querySelector("[data-video-goto]") &&
+    d.querySelectorAll(".videoSteps li").length===4 &&
+    !d.querySelector(".videoAdvanced").open &&
+    d.querySelector(".videoAdvanced").textContent.includes("Análise local MP4") &&
+    [...d.querySelectorAll('[data-game-section="video"] details')].some(x=>x.textContent.includes("Calibração por lances conhecidos")&&!x.open) &&
+    [...d.querySelectorAll('[data-game-section="video"] details')].some(x=>x.textContent.includes("Margens dos cortes")&&!x.open));
   d.getElementById("videoUrlInput").value="https://youtu.be/abc123?list=PL123456789";
   d.getElementById("videoPrivacyConfirm").checked=true;
   d.getElementById("videoOffset1Input").value="12:30";
@@ -747,7 +755,7 @@ try {
     savedVideo.videoOffsetSeconds===750 && savedVideo.videoOffsets[2]===4200 &&
     savedMeta.margins.remate.before===9 && savedMeta.margins.remate.after===4 &&
     w.__ctx.videoUrlAt(savedVideo,{parte:2,t:1860,resultado:"Golo",tipo:"Penetração"}).includes("t=4251") &&
-    d.getElementById("automaticClipsStatus").textContent.includes("Prévia dos eventos actuais"));
+    d.getElementById("automaticClipsStatus").textContent.includes("Vão nascer"));
   // Prioridade 3: offset em branco recusado (nao vira zero) e trocar de
   // playlist desmarca a confirmacao de privacidade.
   d.getElementById("videoOffset2Input").value="";
@@ -881,7 +889,7 @@ try {
     !!d.getElementById("clipExportScope"));
 
   check("etapa7 iPad consulta premium filtros completos sem MP4",
-    d.querySelector('[data-game-section="video"]').textContent.includes("Consulta iPad — timestamps e sequências") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("Ver cortes — Consulta iPad, timestamps e sequências") &&
     !!d.getElementById("clipConsultCategory") && !!d.getElementById("clipConsultAthlete") &&
     !!d.getElementById("clipConsultZone") && !!d.getElementById("clipConsultSituation") &&
     !!d.getElementById("clipConsultSystem") && !!d.getElementById("clipConsultSeven") &&
@@ -982,7 +990,7 @@ try {
     d.getElementById("clipExportCancelBtn").disabled &&
     d.getElementById("clipExportPlan").textContent.includes("gravação em tempo real") &&
     d.getElementById("clipExportRoute").textContent.includes("Motor neste browser") &&
-    d.getElementById("clipExportSource").textContent.includes("Selecciona o MP4 local"));
+    d.getElementById("clipExportSource").textContent.includes("Selecciona primeiro o MP4"));
   click(d.getElementById("clipExportIndividualBtn"));
   check("etapa6 exportar sem MP4 seleccionado erro claro sem gravar registo",
     (w.__ctx.store.posjogo.games[sessGame.id].exports||[]).length===0);
@@ -1937,7 +1945,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.83.0")&&idx.includes("app.css?v=v8.83.0")&&
+      idx.includes("main.mjs?v=v8.84.0")&&idx.includes("app.css?v=v8.84.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1954,17 +1962,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.83.0')&&vig.includes('TARGET = "v8.83.0"')&&
+      idx.includes('js/atualizar.js?v=v8.84.0')&&vig.includes('TARGET = "v8.84.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.83.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.83.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.84.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.84.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.83.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.84.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2046,6 +2054,12 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     check("feedback nao bloqueante toast e confirmacao na app",
       cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
+    check("popups opacos legiveis backdrop forte variaveis definidas",
+      cssRel.includes("--surface:#ffffff")&&cssRel.includes("--hm-surface-muted:#eef2f7")&&
+      cssRel.includes(".appConfirmCard{width:min(560px,100%);background-color:#ffffff;background-color:var(--card,#ffffff)")&&
+      cssRel.includes(".appToast{")&&cssRel.includes("background-color:var(--card,#ffffff)")&&
+      cssRel.includes("background:rgba(2,6,23,.78)")&&
+      !cssRel.includes("background:var(--surface);color:var(--text)"));
     // Regressao v8.32.0: actualizacao/arranque com activeGameId e uiTab
     // antigos de jogo terminado nunca abre Ao vivo desbloqueado.
     const gTerminado=w.__ctx.store.games.find(g=>g.finished&&g.events.length);
