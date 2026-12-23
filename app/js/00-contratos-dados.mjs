@@ -117,6 +117,10 @@
   }
   function migrateAthlete(a,cipaKey){
     if(!isObj(a)||future(a))return a;
+    // Fonte externa removida: posicao so manual/FAP. Legado marcado
+    // zerozero sai; manual (mesmo escolhido a partir de sugestao) fica.
+    if(a.posicaoOrigem==="zerozero"){delete a.posicao;delete a.posicaoOrigem;delete a.posicaoEditadaEm;}
+    delete a.posicaoZerozero;
     if(a.schemaVersion===undefined)a.schemaVersion=SCHEMA_VERSION;
     if(!a.cipa&&cipaKey)a.cipa=String(cipaKey);
     if(!a.origem)a.origem=(a.fotoUrl||(a.inscricoes&&a.inscricoes.length))?"fap":"manual";
@@ -139,6 +143,7 @@
     if(!isObj(store)){r.errors.push("store: nao e objecto");return finish(r);}
     if(future(store)){r.warnings.push("store: schema futuro preservado sem migrar");return finish(r);}
     if(store.schemaVersion===undefined)store.schemaVersion=SCHEMA_VERSION;
+    delete store.posicoesZerozero;
     if(!Array.isArray(store.games))store.games=[];
     if(!isObj(store.atletas))store.atletas={};
     if(!Array.isArray(store.treinos))store.treinos=[];
@@ -192,7 +197,7 @@
       deletedTreinos:s.deletedTreinos||{},deletedAtletas:s.deletedAtletas||{},photosSenior:s.photosSenior!==false,photosYouth:!!s.photosYouth,minhaEquipa:s.minhaEquipa||"",
       pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",localRevision:Number(s.localRevision)||0,storageVersion:Number(s.storageVersion)||0,appVersion:s.appVersion||"",prefsUpdatedAt:s.prefsUpdatedAt||null,uiTab:s.uiTab||null,
       equipas:s.equipas||[],plays:s.plays||[],
-      fastModeDefault:!!s.fastModeDefault,focusModeEnabled:!!s.focusModeEnabled,goalZoneEnabled:!!s.goalZoneEnabled,dashboardTiles:s.dashboardTiles||[],posicoesZerozero:s.posicoesZerozero||null,
+      fastModeDefault:!!s.fastModeDefault,focusModeEnabled:!!s.focusModeEnabled,goalZoneEnabled:!!s.goalZoneEnabled,dashboardTiles:s.dashboardTiles||[],
       playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,
       updatedAt:new Date().toISOString()};
     return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta,fap:s.fap||null};
@@ -220,7 +225,7 @@
     var m=entities.meta||{};
     ["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas","photosSenior","photosYouth","minhaEquipa",
      "pendingDriveSync","deviceId","equipas","plays","fastModeDefault","localRevision","storageVersion","appVersion","prefsUpdatedAt","uiTab",
-     "goalZoneEnabled","focusModeEnabled","playEnabled","voiceEnabled","dashboardTiles","posicoesZerozero","posjogo"].forEach(function(k){
+     "goalZoneEnabled","focusModeEnabled","playEnabled","voiceEnabled","dashboardTiles","posjogo"].forEach(function(k){
        if(m[k]!==undefined)s[k]=clone(m[k]);
      });
     if(entities.fap!==undefined)s.fap=clone(entities.fap);

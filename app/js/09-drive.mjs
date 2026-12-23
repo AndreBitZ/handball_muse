@@ -1,10 +1,10 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.82.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.82.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.82.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.82.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.82.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.83.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.83.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.83.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.83.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.83.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -163,13 +163,19 @@ function localBackupContent(){
   const fapCompleto=!fap||!!fap.escaloes||
     (!fap.ref&&(Object.keys(fap.equipas||{}).length>0||
       Object.keys(fap.atletas||{}).length>0));
-  HandballDeviceSafety.assertNoCredentials(ctx.store,
+  const backupStore=JSON.parse(JSON.stringify(ctx.store));
+  delete backupStore.posicoesZerozero;
+  Object.values(backupStore.atletas||{}).forEach(a=>{
+    if(a&&a.posicaoOrigem==="zerozero"){delete a.posicao;delete a.posicaoOrigem;delete a.posicaoEditadaEm;}
+    if(a)delete a.posicaoZerozero;
+  });
+  HandballDeviceSafety.assertNoCredentials(backupStore,
     [ctx.driveConfig.clientId,ctx.driveConfig.apiKey,ctx.driveConfig.nvidiaApiKey],"backup local");
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
     exportedAt:new Date().toISOString(),appVersion:APP_VERSION,
     _meta:{fapCompleto,
       aviso:fapCompleto?"":"FAP nao resolvido neste aparelho (so referencia/lazy): este backup nao contem o bloco FAP completo. Sincroniza/abre os dados FAP e volta a exportar."},
-    store:ctx.store},null,2);
+    store:backupStore},null,2);
 }
 async function snapshotBeforeRestore(){
   const payload=JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store});
@@ -266,6 +272,11 @@ function validateRestoreStore(input,label){
   ["schema","version","fonteCanonica","nota","estrutura","revision","checksum",
    "fapChecksum","posjogoChecksum","manifestChecksum","updatedAt","lastWriter"]
     .forEach(k=>delete store[k]);
+  delete store.posicoesZerozero;
+  Object.values(store.atletas||{}).forEach(a=>{
+    if(a&&a.posicaoOrigem==="zerozero"){delete a.posicao;delete a.posicaoOrigem;delete a.posicaoEditadaEm;}
+    if(a)delete a.posicaoZerozero;
+  });
   store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
     deletedGames:store.deletedGames||{},deletedAtletas:store.deletedAtletas||{}});
   const summary=HandballDeviceSafety.databaseSummary({...store,revision});
@@ -399,7 +410,7 @@ function translateDriveError(e){
   if(/picker|selector google|pasta handballmuse|pasta.*autorizada|base válida/i.test(msg))
     return msg;
   if(/api key|developer key|referer|referrer|http referrer/i.test(msg))
-    return "API key Google recusada para este site. Confirma restrição de website andrebitz.github.io/* e Google Picker API activa, ou usa o botão 3B. Detalhe: "+msg;
+    return "API key Google recusada para este site. Confirma restrição de website andrebitz.github.io/* e Google Picker API activa, ou usa Ligar e sincronizar. Detalhe: "+msg;
   if(/popup|interrompido/i.test(msg))
     return "Login Google interrompido ou janela fechada. Tenta outra vez sem fechar a janela de autorização. Detalhe: "+msg;
   return msg;
@@ -514,7 +525,7 @@ function adoptDriveFolder(doc,sourceLabel){
   ctx.driveConfig.database=true;
   saveDriveConfig(); renderDrive();
   const msg="Pasta handballmuse existente "+(sourceLabel||"escolhida")+
-    ". Nada foi sincronizado nem gravado: carrega Inspeccionar base Drive — só leitura e confirma jogos/eventos/revisão antes de sincronizar.";
+    ". Nada foi sincronizado nem gravado: carrega Ligar e sincronizar; a app inspecciona jogos/eventos/revisão antes de gravar.";
   driveStatus(msg); mostrarMensagem(msg);
   return {folderId:doc.id,folderName:ctx.driveConfig.folderName,source:sourceLabel||"picker"};
 }
@@ -524,31 +535,31 @@ function pickerFailure(message,code){
 async function loadGooglePicker(onStatus,opts){
   const status=typeof onStatus==="function"?onStatus:()=>{};
   const timeoutMs=Math.max(10,Number(opts&&opts.watchdogMs)||8000);
-  status("A carregar o selector de pastas Google… Se não responder, usa o botão 3B.");
+  status("A carregar o selector de pastas Google… Se não responder, cancela e volta a Ligar e sincronizar.");
   await loadScriptOnce("https://apis.google.com/js/api.js",timeoutMs);
   if(!window.gapi||typeof gapi.load!=="function")
-    throw pickerFailure("Selector Google não carregou (gapi indisponível). A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.","picker-nao-carregou");
+    throw pickerFailure("Selector Google não carregou (gapi indisponível). A app foi desbloqueada: carrega Ligar e sincronizar para procurar a pasta autorizada, ou Escolher pasta manualmente; nada foi gravado.","picker-nao-carregou");
   if(!(window.google&&google.picker&&google.picker.PickerBuilder)){
     await new Promise((resolve,reject)=>{
       let settled=false;
       const done=(fn,v)=>{if(!settled){settled=true;clearTimeout(timer);fn(v);}};
       const timer=setTimeout(()=>done(reject,pickerFailure(
-        "Selector Google não respondeu em "+Math.round(timeoutMs/1000)+" segundos e foi desbloqueado. Carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.","picker-timeout")),timeoutMs);
+        "Selector Google não respondeu em "+Math.round(timeoutMs/1000)+" segundos e foi desbloqueado. Volta a Ligar e sincronizar para procurar a pasta autorizada, ou carrega Escolher pasta manualmente; nada foi gravado.","picker-timeout")),timeoutMs);
       try{
         gapi.load("picker",{
           callback:()=>done(resolve),
           onerror:()=>done(reject,pickerFailure(
-            "Google recusou carregar o Picker. A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3. Nada foi gravado.","picker-erro")),
+            "Google recusou carregar o Picker. A app foi desbloqueada: carrega Ligar e sincronizar para procurar a pasta autorizada, ou Escolher pasta manualmente. Nada foi gravado.","picker-erro")),
           timeout:timeoutMs,
           ontimeout:()=>done(reject,pickerFailure(
-            "Selector Google não respondeu em "+Math.round(timeoutMs/1000)+" segundos e foi desbloqueado. Carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.","picker-timeout"))
+            "Selector Google não respondeu em "+Math.round(timeoutMs/1000)+" segundos e foi desbloqueado. Volta a Ligar e sincronizar para procurar a pasta autorizada, ou carrega Escolher pasta manualmente; nada foi gravado.","picker-timeout"))
         });
       }catch(e){done(reject,pickerFailure(
-        "Selector Google não abriu: "+(e.message||e)+". A app foi desbloqueada: carrega 3B ou repete o passo 3; nada foi gravado.","picker-erro"));}
+        "Selector Google não abriu: "+(e.message||e)+". A app foi desbloqueada: carrega Ligar e sincronizar ou Escolher pasta manualmente; nada foi gravado.","picker-erro"));}
     });
   }
   if(!(window.google&&google.picker&&google.picker.PickerBuilder))
-    throw pickerFailure("Selector Google carregou sem Picker. A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.","picker-nao-carregou");
+    throw pickerFailure("Selector Google carregou sem Picker. A app foi desbloqueada: carrega Ligar e sincronizar para procurar a pasta autorizada, ou Escolher pasta manualmente; nada foi gravado.","picker-nao-carregou");
 }
 async function chooseDriveFolder(onStatus,opts){
   const status=typeof onStatus==="function"?onStatus:(msg=>driveStatus(msg));
@@ -556,15 +567,15 @@ async function chooseDriveFolder(onStatus,opts){
   const watchdogMs=Math.max(10,Number(opts&&opts.watchdogMs)||8000);
   const loadedWatchdogMs=Math.max(10,Number(opts&&opts.loadedWatchdogMs)||15000);
   const cancelled=()=>pickerFailure(
-    "Selector Google cancelado. A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.","picker-cancelado");
+    "Selector Google cancelado. A app foi desbloqueada: carrega Ligar e sincronizar para procurar a pasta autorizada, ou Escolher pasta manualmente; nada foi gravado.","picker-cancelado");
   const throwIfCancelled=()=>{if(signal&&signal.aborted)throw cancelled();};
   throwIfCancelled();
-  status("A ligar à conta Google para escolher a pasta… Podes cancelar e usar o botão 3B.");
+  status("A ligar à conta Google para escolher a pasta… Podes cancelar e voltar a Ligar e sincronizar.");
   const token=await driveAccessToken(false);
   throwIfCancelled();
   await loadGooglePicker(status,{watchdogMs});
   throwIfCancelled();
-  status("Selector Google a abrir… Se não aparecer em poucos segundos, a app desbloqueia sozinha; também podes cancelar e usar o botão 3B.");
+  status("Selector Google a abrir… Se não aparecer em poucos segundos, a app desbloqueia sozinha; também podes cancelar e voltar a Ligar e sincronizar.");
   return await new Promise((resolve,reject)=>{
     let settled=false,loaded=false,picker=null,timer=null;
     const cleanup=()=>{
@@ -588,7 +599,7 @@ async function chooseDriveFolder(onStatus,opts){
     // Watchdog curto nas duas fases: Safari pode nunca chamar o callback,
     // mesmo depois de LOADED (fechar o selector sem CANCEL/PICKED).
     armWatchdog(watchdogMs,
-      "O selector Google não apareceu em "+Math.round(watchdogMs/1000)+" segundos e foi desbloqueado. Carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.",
+      "O selector Google não apareceu em "+Math.round(watchdogMs/1000)+" segundos e foi desbloqueado. Volta a Ligar e sincronizar para procurar a pasta autorizada, ou carrega Escolher pasta manualmente; nada foi gravado.",
       "picker-nao-apareceu");
     try{
       const view=new google.picker.DocsView(google.picker.ViewId.DOCS)
@@ -609,20 +620,20 @@ async function chooseDriveFolder(onStatus,opts){
           if(action===google.picker.Action.LOADED){
             loaded=true;
             armWatchdog(loadedWatchdogMs,
-              "O selector Google deixou de responder e foi desbloqueado. Carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.",
+              "O selector Google deixou de responder e foi desbloqueado. Volta a Ligar e sincronizar para procurar a pasta autorizada, ou carrega Escolher pasta manualmente; nada foi gravado.",
               "picker-sem-resposta");
-            status("Selector Google aberto. Escolhe a pasta handballmuse existente; se não aparecer ou bloquear, carrega Cancelar selector e usa o botão 3B.");
+            status("Selector Google aberto. Escolhe a pasta handballmuse existente; se não aparecer ou bloquear, carrega Cancelar selector e volta a Ligar e sincronizar.");
             return;
           }
           if(action===google.picker.Action.CANCEL){
             done(reject,pickerFailure(
-              "Selector Google fechado sem escolher pasta. A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.","picker-cancelado"));
+              "Selector Google fechado sem escolher pasta. A app foi desbloqueada: carrega Ligar e sincronizar para procurar a pasta autorizada, ou Escolher pasta manualmente; nada foi gravado.","picker-cancelado"));
             return;
           }
           if(action!==google.picker.Action.PICKED)return;
           const doc=data.docs&&data.docs[0];
           if(!doc){done(reject,pickerFailure(
-            "Selector Google terminou sem pasta. A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.","picker-sem-pasta"));return;}
+            "Selector Google terminou sem pasta. A app foi desbloqueada: carrega Ligar e sincronizar para procurar a pasta autorizada, ou Escolher pasta manualmente; nada foi gravado.","picker-sem-pasta"));return;}
           try{done(resolve,adoptDriveFolder(doc,"escolhida no selector Google"));}
           catch(e){done(reject,e);}
         });
@@ -635,7 +646,7 @@ async function chooseDriveFolder(onStatus,opts){
       if(settled)hidePicker();
     }catch(e){
       done(reject,pickerFailure("Selector Google não abriu: "+(e.message||e)+
-        ". A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.","picker-erro"),true);
+        ". A app foi desbloqueada: carrega Ligar e sincronizar para procurar a pasta autorizada, ou Escolher pasta manualmente; nada foi gravado.","picker-erro"),true);
     }
   });
 }
@@ -656,7 +667,7 @@ async function findAuthorizedDriveFolder(onStatus){
     "name = 'handballmuse' and mimeType = 'application/vnd.google-apps.folder' and trashed = false",20);
   if(!folders.length)
     throw pickerFailure("Não encontrei nenhuma pasta handballmuse já autorizada para esta app nesta conta Google. "+
-      "Com o âmbito drive.file a app só vê pastas criadas/autorizadas por ela. Confirma que ligaste a mesma conta Google do iPad e tenta o selector do passo 3; nada foi criado nem gravado.","pasta-nao-autorizada");
+      "Com o âmbito drive.file a app só vê pastas criadas/autorizadas por ela. Confirma que ligaste a mesma conta Google do iPad e carrega Escolher pasta manualmente; nada foi criado nem gravado.","pasta-nao-autorizada");
   const checked=[];
   for(const folder of folders){
     status("A verificar só de leitura uma pasta handballmuse encontrada…");
@@ -684,10 +695,10 @@ async function findAuthorizedDriveFolder(onStatus){
   }
   if(valid.length>1)
     throw pickerFailure("Encontrei "+valid.length+" pastas handballmuse autorizadas com base válida. "+
-      "Não escolhi nenhuma para não ligar à base errada. Usa o selector do passo 3 e escolhe a pasta certa; nada foi gravado.","pasta-ambigua");
+      "Não escolhi nenhuma para não ligar à base errada. Carrega Escolher pasta manualmente e escolhe a pasta certa; nada foi gravado.","pasta-ambigua");
   throw pickerFailure("Encontrei "+checked.length+" pasta(s) handballmuse autorizada(s), mas nenhuma com base válida ("+
     checked.map(x=>x.detail).join("; ")+"). Não adoptei nenhuma nem criei pasta nova. "+
-    "Confirma a conta Google do iPad e usa o selector do passo 3.","pasta-sem-base");
+    "Confirma a conta Google do iPad e carrega Escolher pasta manualmente.","pasta-sem-base");
 }
 const driveQueryEscape = v => String(v).replace(/\\/g,"\\\\").replace(/'/g,"\\'");
 function purgeCachedDriveId(id){

@@ -20,7 +20,7 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.82.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.83.0";
 export const FRAGMENT_SCHEMA = "handball_muse_fragmento";
 export const MANIFEST_SCHEMA = "handball_muse_manifesto";
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -181,6 +181,8 @@ export function mergeAthlete(local,remote){
     .sort((x,y)=>String(x.posicaoEditadaEm||"").localeCompare(String(y.posicaoEditadaEm||""))).pop();
   if(manual){ out.posicao=manual.posicao||""; out.posicaoOrigem="manual";
     out.posicaoEditadaEm=manual.posicaoEditadaEm||out.posicaoEditadaEm; }
+  else if(out.posicaoOrigem==="zerozero"){delete out.posicao;delete out.posicaoOrigem;delete out.posicaoEditadaEm;}
+  delete out.posicaoZerozero;
   // Objectivos por epoca: uniao, o atleta mais recente vence conflitos.
   if(local.objectivos||remote.objectivos)
     out.objectivos=Object.assign({},clone(older.objectivos||{}),clone(newer.objectivos||{}));
@@ -194,6 +196,8 @@ function sanitizeAtletas(atletas, deletedAtletas) {
     const copy = Object.assign({}, a);
     // Igual ao payload central: data de nascimento completa nunca entra na
     // copia de trabalho sincronizada, so o ano.
+    if(copy.posicaoOrigem==="zerozero"){delete copy.posicao;delete copy.posicaoOrigem;delete copy.posicaoEditadaEm;}
+    delete copy.posicaoZerozero;
     if (copy.dataNascimento) {
       copy.anoNascimento = copy.anoNascimento || String(copy.dataNascimento).slice(0, 4);
       delete copy.dataNascimento;
@@ -266,7 +270,6 @@ export async function buildFragments(store, revision, opts) {
         deletedGames: clone(store.deletedGames || {}),
         deletedTreinos: clone(store.deletedTreinos || {}),
         deletedAtletas: clone(store.deletedAtletas || {}),
-        posicoesZerozero: clone(store.posicoesZerozero || null),
         prefs: {
           fastModeDefault: !!store.fastModeDefault,
           focusModeEnabled: !!store.focusModeEnabled,
@@ -487,7 +490,6 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     voiceEnabled: prefs.voiceEnabled === true, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,
     dashboardTiles: clone(Array.isArray(prefs.dashboardTiles)?prefs.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
-    posicoesZerozero: clone(meta.posicoesZerozero || null),
     treinos, deletedTreinos, deletedAtletas, games, deletedGames, posjogo,
     _fapIncomplete: !!reusedEntries.fap,
     _reusedFragmentEntries: reusedEntries

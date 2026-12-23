@@ -248,3 +248,22 @@ Bundle lazy `posjogo` reúne os módulos 24–30 e só é importado ao abrir a
 aba Vídeo de um jogo terminado. O módulo 22 permanece no núcleo porque
 store, sincronização e apagamentos precisam de normalizar/limpar os
 metadados pós-jogo sem carregar cortes, exportação, análise ou POCs.
+
+## v8.83.0 — onboarding único e posições manual/FAP
+
+Primeiro acesso sem pontos manuais 1–6: **Ligar e sincronizar** reutiliza
+credenciais já guardadas (recolhidas e mascaradas), liga a conta, procura
+só leitura a pasta `handballmuse` existente autorizada, inspecciona jogos/
+eventos/revisão e sincroniza. Confirmação automática só sem bloqueios nem
+confirmações fortes; risco pára com resumo e botão explícito de confirmação;
+falha de pasta mostra **Escolher pasta manualmente** e continua o mesmo fluxo.
+Nunca cria pasta paralela. Definições mantêm ferramentas avançadas de
+recuperação sem numeração.
+
+A obtenção e os dados sincronizados da fonte externa de posições foram
+removidos. `18-identidade-posicoes.mjs` trata identidade e posição apenas
+manual/FAP: manual manda (incluindo vazio manual), FAP conhecida só preenche
+vazio e posição genérica sem lado não inventa lado. Migração, restore,
+merge, fragmentos e espelho central apagam/ignoram o bloco legado e não o
+voltam a gravar; fragmentos/backups antigos continuam legíveis, sem apagar
+fisicamente cópias antigas da Drive.

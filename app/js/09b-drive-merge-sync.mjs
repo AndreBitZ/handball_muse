@@ -1,12 +1,12 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.82.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.82.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.82.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.82.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.82.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.82.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.82.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.83.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.83.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.83.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.83.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.83.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.83.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.83.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -175,7 +175,9 @@ async function inspectDriveBaseReadOnlyInner(){
     assessment.warnings.map(x=>"<div>⚠ "+escHtmlSafe(x)+"</div>").join("")+
     (assessment.blockers.length
       ?"<div><b>Não confirmes esta base.</b> Corrige pasta/conta/papel e inspecciona outra vez.</div>"
-      :"<div>Se jogos/eventos/revisão batem com o iPad, carrega <b>Confirmar base inspeccionada</b>. Depois, Sincronizar agora volta a verificar a mesma revisão/checksum antes de gravar.</div>");
+      :(assessment.strongConfirmations.length
+        ?"<div><b>Há confirmação forte a decidir.</b> No primeiro acesso, lê o resumo e confirma explicitamente; nada foi gravado.</div>"
+        :"<div><b>Sem bloqueios nem confirmações fortes.</b> No primeiro acesso a app confirma e sincroniza automaticamente; a sincronização volta a verificar revisão/checksum antes de gravar.</div>"));
   if(el)el.innerHTML=html;
   driveStatus("Inspecção só leitura concluída: "+(remote?HandballDeviceSafety.summaryText(summary):"base não encontrada")+
     ". Nada foi gravado na Drive.");
@@ -184,7 +186,7 @@ async function inspectDriveBaseReadOnlyInner(){
 function escHtmlSafe(v){
   return String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 }
-async function confirmInspectedBase(){
+async function confirmInspectedBase(opts){
   const pending=ctx.driveConfig.pendingInspection;
   if(!pending||!pending.fingerprint)
     throw new Error("Inspecciona primeiro a base da Drive (só leitura). Nada foi gravado.");
@@ -204,18 +206,21 @@ async function confirmInspectedBase(){
     "Drive: "+HandballDeviceSafety.summaryText(summary)+"\n"+
     HandballDeviceSafety.writerText(summary.lastWriter)+"\n\n"+
     "Confirmar não grava nada. A sincronização seguinte volta a ler a Drive e só grava se revisão/checksum/contagens forem exactamente estas, com backup antes de gravar.";
-  if(!confirm(msg))return false;
-  if((pending.strongConfirmations||[]).length&&
+  const confirmedInFlow=!!(opts&&opts.confirmedInFlow);
+  if(!confirmedInFlow&&!confirm(msg))return false;
+  if(!confirmedInFlow&&(pending.strongConfirmations||[]).length&&
      !confirm("Confirmação forte outra vez:\n\n"+pending.strongConfirmations.join("\n\n")+
        "\n\nTens a certeza que esta é a base certa?"))return false;
   ctx.driveConfig.firstConnection={status:"confirmed",confirmedAt:new Date().toLocaleString("pt-PT"),
     folderId:pending.folderId,fingerprint:pending.fingerprint,revision:summary.revision,
     configGeneration:Number(ctx.driveConfig.configGeneration||0),
+    confirmationMode:confirmedInFlow?(opts.automatic?"automatica-segura":"confirmada-no-fluxo"):"manual",
     context:inspectionContextNow(pending.source),summary};
   recordKnownBase(summary,summary.lastWriter);
   saveDriveConfig(); renderDrive();
   mostrarMensagem("Base inspeccionada confirmada ("+HandballDeviceSafety.summaryText(summary)+
-    "). Ainda nada foi gravado. Agora carrega Sincronizar agora; a app volta a verificar revisão/checksum e faz backup antes de gravar.");
+    (confirmedInFlow?"). A sincronizar a seguir; a app volta a verificar revisão/checksum e faz backup antes de gravar.":
+      "). Ainda nada foi gravado. Agora carrega Sincronizar agora; a app volta a verificar revisão/checksum e faz backup antes de gravar."));
   return true;
 }
 // Avaliacao antes de fundir/gravar. Bloqueios param sempre; confirmacoes
@@ -317,7 +322,7 @@ function enforcePostgameScope(remote){
   ctx.store.deletedTreinos=clone(remote.deletedTreinos||{});
   ctx.store.deletedAtletas=clone(remote.deletedAtletas||{});
   ctx.store.minhaEquipa=remote.minhaEquipa||"";
-  ctx.store.posicoesZerozero=clone(remote.posicoesZerozero||null);
+  delete ctx.store.posicoesZerozero;
   // FAP e do iPad/recolha: copia local mais rica nao volta pelo Mac.
   // So se mantem o FAP local completo quando a Drive so tem a referencia
   // lazy desse mesmo bloco (checksum igual), para o espelho nao sair
@@ -517,6 +522,8 @@ function mergeDriveDatabase(remote){
   if(fotosApagadas.length)clearPhotoCacheUrls(fotosApagadas).catch(()=>{});
   Object.keys(deletedAtletas).forEach(k=>delete atletas[k]);
   Object.values(atletas).forEach(a=>{
+    if(a.posicaoOrigem==="zerozero"){delete a.posicao;delete a.posicaoOrigem;delete a.posicaoEditadaEm;}
+    delete a.posicaoZerozero;
     if(a.dataNascimento){ a.anoNascimento=a.anoNascimento||String(a.dataNascimento).slice(0,4); delete a.dataNascimento; }
   });
   games.forEach(classifyGame);
@@ -531,7 +538,7 @@ function mergeDriveDatabase(remote){
   ctx.store.equipas=[...equipas.values()];
   ctx.store.atletas = atletas;
   ctx.store.fap = HandballFragments.chooseFap(ctx.store.fap,remote.fap);
-  ctx.store.posicoesZerozero = ctx.HandballZerozero?ctx.HandballZerozero.chooseZerozeroBlock(ctx.store.posicoesZerozero,remote.posicoesZerozero):(ctx.store.posicoesZerozero||remote.posicoesZerozero||null);
+  delete ctx.store.posicoesZerozero;
   // Preferencias com carimbo: vence o mais recente; sem carimbo remoto,
   // nunca regredir a escolha local (desligar explicito fica desligado).
   const localPrefsAt=String(ctx.store.prefsUpdatedAt||""), remotePrefsAt=String(remote.prefsUpdatedAt||"");
@@ -695,6 +702,8 @@ async function driveDatabasePayload(revision){
   Object.entries(ctx.store.atletas||{}).forEach(([cipa,a])=>{
     if((ctx.store.deletedAtletas||{})[cipa])return;
     const copy=Object.assign({},a);
+    if(copy.posicaoOrigem==="zerozero"){delete copy.posicao;delete copy.posicaoOrigem;delete copy.posicaoEditadaEm;}
+    delete copy.posicaoZerozero;
     if(copy.dataNascimento){ copy.anoNascimento=copy.anoNascimento||String(copy.dataNascimento).slice(0,4); delete copy.dataNascimento; }
     atletas[cipa]=copy;
   });
@@ -744,7 +753,6 @@ async function driveDatabasePayload(revision){
     deletedAtletas: ctx.store.deletedAtletas||{},
     photosSenior: ctx.store.photosSenior!==false, photosYouth: !!ctx.store.photosYouth,
     dashboardTiles: Array.isArray(ctx.store.dashboardTiles)?ctx.store.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],
-    posicoesZerozero: ctx.store.posicoesZerozero||null,
     games: payloadGames,
     deletedGames: ctx.store.deletedGames || {}
   };
@@ -1359,7 +1367,6 @@ async function restrictPostgamePlan(plan,previousManifest,remote,repairKeys){
       deletedGames:clone(remote.deletedGames||{}),
       deletedTreinos:clone(remote.deletedTreinos||{}),
       deletedAtletas:clone(remote.deletedAtletas||{}),
-      posicoesZerozero:clone(remote.posicoesZerozero||null),
       prefs:clone(localMeta.prefs||{})};
     const checksum=await HandballFragments.fragmentChecksum("meta","meta",data);
     const prev=prevByKey.get("meta");
@@ -1629,8 +1636,8 @@ async function syncDriveDatabase(manual,opts){
   // confirmado; aparelho novo inspecciona e confirma primeiro.
   if(!deviceRole()||!firstConnectionConfirmed()){
     const msg=!deviceRole()
-      ? "Papel deste aparelho por escolher. Em Definições → Google Drive escolhe Ao vivo (iPad) ou Pós-jogo (Mac), inspecciona a base em só leitura e confirma antes de sincronizar. Nada foi gravado."
-      : "Primeira ligação deste aparelho em só leitura. Em Definições → Google Drive carrega Inspeccionar base Drive — só leitura, confirma jogos/eventos/revisão e depois Confirmar base inspeccionada. Nada foi gravado.";
+      ? "Papel deste aparelho por escolher. No primeiro acesso escolhe Ao vivo (iPad) ou Pós-jogo (Mac) e carrega Ligar e sincronizar. Nada foi gravado."
+      : "Primeira ligação deste aparelho em só leitura. Carrega Ligar e sincronizar: a app inspecciona, mostra jogos/eventos/revisão e só confirma automaticamente sem risco. Nada foi gravado.";
     if(manual){ setTab("definicoes"); $("driveDetails").open=true; renderDrive(); mostrarMensagem(msg); }
     driveStatus(msg);
     return null;
@@ -2044,7 +2051,7 @@ function scheduleDriveSync(){
   if(isLiveLocked() && ctx.game && ctx.game.clockStart) return;
   if(!ctx.driveConfig.lastSync){
     if(document.getElementById("driveStatus"))
-      driveStatus("Primeira sincronização aguarda a tua confirmação manual em Sincronizar agora.");
+      driveStatus("Primeira sincronização aguarda Ligar e sincronizar no primeiro acesso.");
     return;
   }
   if(!ctx.driveToken || Date.now() >= ctx.driveTokenExpiry - 60000 || !navigator.onLine){
@@ -2183,11 +2190,11 @@ $("driveSaveConfigBtn").onclick = driveAction(async () => {
 $("driveConnectBtn").onclick = driveAction(async () => {
   await driveAccessToken(true);
   if(ctx.driveConfig.folderChosen){
-    driveStatus("Conta Google ligada nesta sessão. Nada foi sincronizado: testa e simula antes de Sincronizar agora.");
-    mostrarMensagem("Conta Google ligada. Nada foi sincronizado ainda.\n\nCarrega Testar ligação e Simular sincronização.");
+    driveStatus("Conta Google ligada nesta sessão. Nada foi sincronizado ainda.");
+    mostrarMensagem("Conta Google ligada. Nada foi sincronizado ainda.\n\nCarrega Sincronizar agora quando quiseres.");
   } else {
     driveStatus("Conta Google ligada nesta sessão. Agora escolhe a pasta raiz handballmuse.");
-    mostrarMensagem("Conta Google ligada. Agora carrega Escolher pasta handballmuse.");
+    mostrarMensagem("Conta Google ligada. Volta ao primeiro acesso e carrega Ligar e sincronizar, ou procura a pasta existente aqui.");
   }
 });
 $("driveDatabase").onchange = driveAction(async () => {

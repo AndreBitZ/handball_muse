@@ -5,8 +5,8 @@
 // Este modulo e apenas o gate de onboarding Google e a limpeza do
 // estado PIN antigo. Nunca apaga jogos, configuracao Google, papel
 // do aparelho nem dados Drive. Seguranca Drive/papel vive no modulo 20.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.82.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.82.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.83.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.83.0";
 
 export const LEGACY_LOCK_STORAGE_KEY = "muse_andebol_lock_v1";
 export const LEGACY_LOCK_SESSION_KEY = "hm-local-unlocked-v1";
@@ -123,7 +123,7 @@ function showGoogleGate() {
   if (title) title.textContent = "Configurar Google";
   const intro = el("localLockIntro");
   if (intro) intro.textContent =
-    "Primeiro os dados Google para sincronização. Depois de sincronizar, a app abre directamente no Hoje. Os dados carregam atrás deste ecrã.";
+    "Um só botão: Ligar e sincronizar. A app encontra a pasta, inspecciona em só leitura e abre no Hoje depois de sincronizar.";
   const eyebrow = document.querySelector(".localLockEyebrow");
   if (eyebrow) eyebrow.textContent = "handball_muse · primeiro acesso";
   focusFirstGateField();

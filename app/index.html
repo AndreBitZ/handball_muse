@@ -7,20 +7,21 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.82.0">
-<link rel="icon" href="icon.svg?v=v8.82.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.83.0">
+<link rel="icon" href="icon.svg?v=v8.83.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.82.0">
+<link rel="stylesheet" href="css/app.css?v=v8.83.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
   <section class="localLockCard">
     <p class="localLockEyebrow">handball_muse · primeiro acesso</p>
     <h1 id="localLockTitle">Configurar Google</h1>
-    <p id="localLockIntro" class="localLockIntro">Primeiro os dados Google para sincronização. Depois de sincronizar, a app abre directamente no Hoje. Os dados carregam atrás deste ecrã.</p>
+    <p id="localLockIntro" class="localLockIntro">Liga uma vez e a app trata do resto em segurança. Depois de sincronizar, abre directamente no Hoje.</p>
     <p id="localLockMessage" class="localLockMessage" role="alert" aria-live="polite"></p>
     <div id="localLockView-google">
-      <ol id="onboardingChecklist" class="onboardingChecklist" aria-label="Passos da configuração Google"></ol>
+      <p class="hint"><b>Um só botão:</b> a app liga a conta, encontra a pasta handballmuse existente, inspecciona em só leitura, mostra jogos/eventos/revisão e sincroniza. Se houver risco, pára e pede a tua confirmação; nunca cria pasta paralela.</p>
+      <ol id="onboardingChecklist" class="onboardingChecklist" aria-label="Progresso automático da ligação Google"></ol>
       <p id="onboardingStatus" class="hint" role="status" aria-live="polite"></p>
       <label>Papel deste aparelho
         <select id="onboardingRole">
@@ -32,32 +33,30 @@
       <label>Nome deste aparelho
         <input id="onboardingDeviceName" type="text" autocomplete="off" maxlength="60" placeholder="Ex.: iPad, Mac M3 Pro, telemóvel">
       </label>
-      <p class="hint" id="onboardingClientIdState">Client ID Google: por configurar</p>
-      <label>Client ID Google
-        <input id="onboardingClientId" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar Client ID (valor oculto)">
-      </label>
-      <p class="hint" id="onboardingApiKeyState">API key Google: por configurar</p>
-      <label>API key Google
-        <input id="onboardingApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key (valor oculto)">
-      </label>
-      <p class="hint">Client ID e API key ficam só neste aparelho, mascarados, e nunca são mostrados outra vez. Não os envies na conversa nem em fotografia. Campo vazio mantém o valor já guardado.</p>
-      <button id="onboardingSaveBtn" class="primary localLockMainBtn" type="button">1 · Guardar dados Google e papel</button>
-      <button id="onboardingConnectBtn" class="localLockStepBtn" type="button">2 · Ligar conta Google</button>
-      <button id="onboardingFindFolderBtn" class="primary localLockMainBtn" type="button">3B · Procurar pasta existente autorizada</button>
-      <p class="hint"><b>Começa pelo 3B:</b> procura só de leitura a pasta handballmuse já autorizada, sem criar pasta nova. O selector Google do passo 3 é só alternativa.</p>
-      <button id="onboardingFolderBtn" class="localLockStepBtn" type="button">3 · Selector Google — escolher pasta handballmuse existente</button>
-      <button id="onboardingCancelPickerBtn" class="localLockStepBtn" type="button" hidden>Cancelar selector Google e desbloquear</button>
-      <button id="onboardingInspectBtn" class="localLockStepBtn" type="button">4 · Inspeccionar base Drive — só leitura</button>
+      <details id="onboardingCredentialsDetails">
+        <summary id="onboardingCredentialsSummary">Dados Google por configurar</summary>
+        <p class="hint" id="onboardingClientIdState">Client ID Google: por configurar</p>
+        <label>Client ID Google
+          <input id="onboardingClientId" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar Client ID (valor oculto)">
+        </label>
+        <p class="hint" id="onboardingApiKeyState">API key Google: por configurar</p>
+        <label>API key Google
+          <input id="onboardingApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key (valor oculto)">
+        </label>
+        <p class="hint">Só colas isto uma vez neste aparelho. Fica guardado localmente, mascarado e nunca é mostrado outra vez. Não envies na conversa nem em fotografia. Campo vazio mantém o valor já guardado.</p>
+      </details>
+      <button id="onboardingStartBtn" class="primary localLockMainBtn" type="button">Ligar e sincronizar</button>
       <div id="onboardingInspectResult" class="hint"></div>
-      <button id="onboardingConfirmBtn" class="localLockStepBtn" type="button">5 · Confirmar base inspeccionada</button>
-      <button id="onboardingSyncBtn" class="localLockStepBtn" type="button">6 · Sincronizar agora</button>
+      <button id="onboardingConfirmBtn" class="primary localLockMainBtn" type="button" hidden>Confirmar esta base e sincronizar</button>
+      <button id="onboardingFolderBtn" class="localLockStepBtn" type="button" hidden>Escolher pasta manualmente</button>
+      <button id="onboardingCancelPickerBtn" class="localLockStepBtn" type="button" hidden>Cancelar selector Google e desbloquear</button>
       <div id="onboardingShellWarning" class="hint" hidden></div>
       <button id="onboardingDeleteShellsBtn" class="localLockStepBtn" type="button" hidden>Apagar jogos vazios deste aparelho</button>
-      <p class="hint">A inspecção não grava nada. Base vazia ou paralela fica bloqueada. Depois da sincronização, a app abre directamente no Hoje.</p>
+      <p class="hint">A inspecção não grava nada. Base vazia, paralela, conflito ou encolhimento param o fluxo. Depois da sincronização, a app abre directamente no Hoje.</p>
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.82.0"></script>
+<script src="js/atualizar.js?v=v8.83.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
@@ -196,7 +195,7 @@
         <button id="driveConfirmBaseBtn" class="primary" disabled>Confirmar base inspeccionada</button>
       </p>
       <div id="driveInspectResult" class="hint"></div>
-      <p class="hint"><b>Aparelho novo:</b> o assistente inicial faz esta ordem — dados Google e papel → ligar conta → escolher pasta handballmuse existente → inspeccionar só leitura → confirmar base → sincronizar → abrir no Hoje. Esta secção serve para rever ou substituir a configuração; valores guardados nunca são mostrados. Se a inspecção disser base vazia/não encontrada, pára: é pasta ou conta errada.</p>
+      <p class="hint"><b>Aparelho novo:</b> um só botão, <b>Ligar e sincronizar</b>; a app liga a conta, encontra a pasta existente, inspecciona em só leitura, mostra a segurança e sincroniza, parando se houver risco. Esta secção é só para rever/substituir configuração ou recuperar um erro; valores guardados nunca são mostrados.</p>
       <h3 style="margin:14px 0 6px">A minha equipa</h3>
       <p class="hint">Define a tua equipa actual; os dados antigos ficam guardados e úteis a longo prazo, separados por equipa, época e escalão.</p>
       <p class="row"><input id="minhaEquipaInput" placeholder="Nome da tua equipa" style="flex:2;font-size:16px;padding:10px">
@@ -238,8 +237,8 @@
       <p class="hint" id="driveSyncTimings"></p>
       <p class="hint">Com a fragmentada ligada, a sincronização normal grava só os fragmentos alterados (atletas, FAP, treinos, meta e um por jogo) e depois o manifesto; sem alterações, não reescreve nada. A base central completa fica como espelho diário, manual ou de recuperação se a fragmentada falhar. Desmarcar a opção acima volta ao espelho em cada sincronização. Nunca apaga nada na Drive. ⚠ Actualiza e sincroniza todos os aparelhos que usam esta base: não mistures aparelhos com a fragmentada ligada e desligada. Desligar aqui é uma preferência explícita deste aparelho.</p>
       <p class="row">
-        <button id="driveFindFolderBtn" class="primary">3B · Procurar pasta existente autorizada</button>
-        <button id="driveFolderBtn">3 · Selector Google — escolher pasta handballmuse</button>
+        <button id="driveFindFolderBtn" class="primary">Procurar pasta existente autorizada</button>
+        <button id="driveFolderBtn">Escolher pasta manualmente</button>
         <button id="driveSyncBtn" class="primary">Sincronizar agora</button>
       </p>
       <p class="row">
@@ -340,8 +339,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.82.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.83.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.82.0"></script>
+<script type="module" src="js/main.mjs?v=v8.83.0"></script>
 </body>
 </html>

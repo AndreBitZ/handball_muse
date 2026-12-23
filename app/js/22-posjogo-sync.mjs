@@ -1029,7 +1029,7 @@ function mergeNvidiaPoc(local, remote) {
 }
 
 
-// Etapa 10: POC de tracking anonimo parcial no Mac. Sincronizam-se apenas
+// Etapa 10: POC tracking anonimo no Mac. Sincronizam-se apenas
 // definicoes, execucoes curtas, trilhos anonimos em coordenadas da IMAGEM,
 // metricas, zonas nao observadas e identidade atribuida MANUALMENTE depois.
 // Frames, MP4, caminho local, blob e coordenadas completas do campo nunca
@@ -1101,17 +1101,34 @@ function normalizeTrackingManualReview(raw) {
     status, source: "manual", updatedAt: iso(raw.updatedAt)
   }));
 }
+const cleanTrackingColor = raw => {
+  if (!isObj(raw)) return null;
+  const parts = [raw.r, raw.g, raw.b].map(v => numOrNull(v));
+  if (parts.some(v => v === null)) return null;
+  const [r, g, b] = parts.map(v => Math.max(0, Math.min(255, Math.round(v))));
+  return { r, g, b };
+};
 function normalizeTrackingTrack(raw) {
   if (!isObj(raw) || !raw.id) return null;
   const points = (Array.isArray(raw.points) ? raw.points : [])
     .filter(isObj).slice(0, 241).map(point => {
       const t = numOrNull(point.t), x = cleanRatio(point.x), y = cleanRatio(point.y);
       if (t === null || t < 0 || x === null || y === null) return null;
+      const height = cleanRatio(point.height);
       return withUnknown(point, {
         t: Math.round(t * 100) / 100, x, y,
+        width: cleanRatio(point.width), height,
+        footX: cleanRatio(point.footX) ?? x,
+        footY: cleanRatio(point.footY) ??
+          Math.min(1, y + (height ?? 0.08) / 2),
+        footSector: /^[A-D][1-3]$/.test(String(point.footSector || ""))
+          ? String(point.footSector) : "",
         sector: /^[A-Z][1-9]$/.test(String(point.sector || ""))
           ? String(point.sector) : "",
-        strength: cleanRatio(point.strength)
+        strength: cleanRatio(point.strength),
+        color: cleanTrackingColor(point.color),
+        observed: point.estimated !== true,
+        estimated: point.estimated === true
       });
     }).filter(Boolean);
   const start = cleanSigned(raw.startSecond, 86400);
@@ -1122,7 +1139,19 @@ function normalizeTrackingTrack(raw) {
     startSecond: start === null ? (points[0] ? points[0].t : null) : Math.abs(start),
     endSecond: end === null ? (points.length ? points[points.length - 1].t : null) : Math.abs(end),
     points,
-    pointCount: cleanSecond(raw.pointCount) || points.length,
+    pointCount: cleanSecond(raw.pointCount) ||
+      points.filter(point => !point.estimated).length,
+    observedPointCount: cleanSecond(raw.observedPointCount) ||
+      points.filter(point => !point.estimated).length,
+    estimatedPointCount: cleanSecond(raw.estimatedPointCount) ||
+      points.filter(point => point.estimated).length,
+    color: cleanTrackingColor(raw.color),
+    colorSuggestion: isObj(raw.colorSuggestion) &&
+      raw.colorSuggestion.source === "cor-camisola-sugestao" &&
+      [1, 2].includes(raw.colorSuggestion.group)
+      ? { group: raw.colorSuggestion.group,
+          confidence: cleanRatio(raw.colorSuggestion.confidence),
+          source: "cor-camisola-sugestao" } : null,
     expectedPoints: cleanSecond(raw.expectedPoints) || points.length,
     continuity: cleanRatio(raw.continuity),
     gaps: cleanSecond(raw.gaps) || 0,
@@ -1170,7 +1199,12 @@ function normalizeTrackingMetrics(raw) {
     cameraMotionMean: cleanRatio(raw.cameraMotionMean),
     observedCourtZoneCoverage: cleanRatio(raw.observedCourtZoneCoverage),
     imageSectorMotionCoverage: cleanRatio(raw.imageSectorMotionCoverage),
-    manuallyIdentifiedTracks: count("manuallyIdentifiedTracks")
+    manuallyIdentifiedTracks: count("manuallyIdentifiedTracks"),
+    observedPoints: count("observedPoints"),
+    estimatedPoints: count("estimatedPoints"),
+    colorSuggestedTracks: count("colorSuggestedTracks"),
+    colorGroupSeparation: decimal("colorGroupSeparation"),
+    colorGroupConfidence: cleanRatio(raw.colorGroupConfidence)
   }));
 }
 // Verdade manual do tracking: precisao/recall so existem com revisao do
@@ -1303,6 +1337,16 @@ export function normalizeTrackingPocRun(raw) {
       .filter(key => !observedCourtZones.includes(key)),
     imageSectorsWithMotion: cleanImageSectors(raw.imageSectorsWithMotion),
     imageSectorsWithoutMotion: cleanImageSectors(raw.imageSectorsWithoutMotion),
+    algorithmVersion: cleanToken(raw.algorithmVersion) || null,
+    cacheKey: /^trk-[0-9a-f]{16}$/.test(String(raw.cacheKey || ""))
+      ? String(raw.cacheKey) : null,
+    sourceFingerprint: isObj(raw.sourceFingerprint) &&
+      raw.sourceFingerprint.name ? {
+        name: String(raw.sourceFingerprint.name).split(/[\\/]/).pop().slice(0, 180),
+        size: cleanSecond(raw.sourceFingerprint.size),
+        lastModified: numOrNull(raw.sourceFingerprint.lastModified),
+        durationSeconds: cleanSecond(raw.sourceFingerprint.durationSeconds)
+      } : null,
     verdict: cleanText(raw.verdict, 360),
     warnings: [...new Set((Array.isArray(raw.warnings) ? raw.warnings : [])
       .map(w => cleanText(w, 240)).filter(Boolean))].slice(0, 20),
@@ -2073,7 +2117,7 @@ function fragmentEquivalentToRemote(fragment, remoteStore) {
 // em vez de descartar em silencio.
 export const META_FORBIDDEN_FIELDS = Object.freeze([
   "minhaEquipa", "equipas", "deletedGames", "deletedTreinos",
-  "deletedAtletas", "posicoesZerozero"]);
+  "deletedAtletas"]);
 export function metaForbiddenDiffs(localStore, remoteStore) {
   if (!localStore || !remoteStore) return [];
   const diffs = [];

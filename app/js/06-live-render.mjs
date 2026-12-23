@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.82.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.82.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.82.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.82.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.83.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.83.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.83.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.83.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -134,9 +134,8 @@ function renderPlayers(){
   const positionOf=(team,pl,isGr)=>{
     if(isGr)return "GR em campo";
     const athlete=pl[2]&&ctx.store.atletas?ctx.store.atletas[pl[2]]:null;
-    if(ctx.HandballZerozero&&ctx.HandballZerozero.positionLabel)
-      return ctx.HandballZerozero.positionLabel(athlete,ctx.store.posicoesZerozero,pl[2],ctx.game.escalao,
-        {nome:pl[1],numero:pl[0],equipa:courtLabel(team)});
+    if(ctx.HandballIdentity&&ctx.HandballIdentity.positionLabel)
+      return ctx.HandballIdentity.positionLabel(athlete);
     return athlete&&athlete.posicao?athlete.posicao:"posição por definir";
   };
 

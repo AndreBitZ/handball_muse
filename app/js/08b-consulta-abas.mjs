@@ -1,9 +1,9 @@
 // handball_muse modulo 08b-consulta-abas.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.82.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.82.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.82.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.82.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.83.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.83.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.83.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.83.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -241,10 +241,12 @@ function renderTeamsTab(){
           HandballIdentity.normalizeIdentityText(x.nome)===HandballIdentity.normalizeIdentityText(m.match.nome));
       }
       if(!hit){hit={cipa,numero:pl.numero,nome:pl.nomeCurto||pl.nome||pl.name||"Jogadora",
-        fotoUrl:pl.fotoUrl||"",origens:new Set()};e.roster.push(hit);}
+        fotoUrl:pl.fotoUrl||"",posicao:pl.posicao||"",posicaoFap:pl.posicaoFap||"",origens:new Set()};e.roster.push(hit);}
       if(cipa&&!hit.cipa)hit.cipa=cipa;
       if((pl.numero!=null&&pl.numero!=="")&&(hit.numero==null||hit.numero===""))hit.numero=pl.numero;
       if(pl.fotoUrl&&!hit.fotoUrl)hit.fotoUrl=pl.fotoUrl;
+      if(pl.posicao&&!hit.posicao)hit.posicao=pl.posicao;
+      if(pl.posicaoFap&&!hit.posicaoFap)hit.posicaoFap=pl.posicaoFap;
       if(origin)hit.origens.add(origin);
     };
     Object.values(agg.teams).forEach(t=>{
@@ -294,8 +296,7 @@ function renderTeamsTab(){
       const roster=e.roster.slice().sort((a,b)=>(Number(a.numero)||999)-(Number(b.numero)||999)||String(a.nome).localeCompare(String(b.nome),"pt"));
       const athlete=pl=>pl.cipa&&ctx.store.atletas?ctx.store.atletas[pl.cipa]:null;
       const rosterHtml=roster.length?`<div class="rosterGrid">${roster.map(pl=>{
-        const pos=HandballIdentity.positionLabel(athlete(pl),ctx.store.posicoesZerozero,pl.cipa,f.escalao,
-          {nome:pl.nome,numero:pl.numero,equipa:official||e.name});
+        const pos=HandballIdentity.positionLabel(athlete(pl),{posicaoFap:pl.posicaoFap||pl.posicao});
         const origin=[...pl.origens].join(" + ");
         return `<div class="rosterCard${pl.cipa&&athlete(pl)?" nomeClicavel":""}"${pl.cipa&&athlete(pl)?` data-action="perfil-jogadora" data-cipa="${escHtml(pl.cipa)}" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" role="button" tabindex="0" title="Abrir perfil de ${escHtml(pl.nome)}"`:""}>
           ${fotoHtml(pl.cipa,pl.nome,false,f.escalao,pl.fotoUrl)}<b>${escHtml(pl.numero??"—")}</b>
@@ -335,7 +336,7 @@ function renderPlayersTab(){
     const rows=Object.values(agg.players).sort(compareRatingRows).map(p=>
       `<tr><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(p.cipa)}" data-team="${escHtml(p.team)}" data-season="${escHtml(filterValues('players').season)}" data-escalao="${escHtml(filterValues('players').escalao)}">${fotoHtml(p.cipa,p.name,false,filterValues('players').escalao)}${escHtml(p.team)} · ${p.numero} ${escHtml(p.name)}</span></td><td>${p.games.size}</td><td>${p.goals}</td>
        <td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
-       <td>${escHtml(HandballIdentity.positionLabel(p.cipa&&ctx.store.atletas[p.cipa],ctx.store.posicoesZerozero,p.cipa,filterValues('players').escalao,{nome:p.name,numero:p.numero,equipa:p.team}))}</td>
+       <td>${escHtml(HandballIdentity.positionLabel(p.cipa&&ctx.store.atletas[p.cipa]))}</td>
        <td>${p.xgShots?(p.xg/p.xgShots).toFixed(3).replace(".",","):"—"}</td><td>${p.perdas}</td><td>${p.faltas}</td>
        <td>${p.sete}</td><td>${p.excl}</td><td>${ratingHtml(p.rating,p.ratingKnown)}</td>
        <td>${Math.floor(p.minutes||0)}'</td><td>${p.ptsAbsolute.toFixed(1).replace(".",",")}</td><td>${p.deltaPer60==null?"—":p.deltaPer60.toFixed(1).replace(".",",")}</td><td>${p.confidencePct}% ${escHtml(p.confidenceLabel)}</td></tr>`).join("");
@@ -365,7 +366,7 @@ function renderPlayersTab(){
       const A=agg.players[$("cmpA")&&$("cmpA").value],B=agg.players[$("cmpB")&&$("cmpB").value];
       if(!A||!B||!$("cmpResult"))return;
       const escCmp=filterValues("players").escalao;
-      const pos=pl=>HandballIdentity.positionLabel(pl.cipa&&ctx.store.atletas[pl.cipa],ctx.store.posicoesZerozero,pl.cipa,escCmp,{nome:pl.name,numero:pl.numero,equipa:pl.team});
+      const pos=pl=>HandballIdentity.positionLabel(pl.cipa&&ctx.store.atletas[pl.cipa]);
       $("cmpResult").innerHTML=`<div class="row" style="align-items:center;margin:10px 0">
         <div style="flex:1;text-align:center">${fotoHtml(A.cipa,A.name,false,escCmp)}<b>${escHtml(A.name)}</b><br><span class="hint">${escHtml(pos(A))} · ${escHtml(A.season||"")} · ${escHtml(A.escalao||"")}</span><br>${ratingHtml(A.rating,A.ratingKnown)}</div>
         <b>VS</b>

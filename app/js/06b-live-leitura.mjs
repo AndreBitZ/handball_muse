@@ -1,12 +1,12 @@
 // handball_muse modulo 06b-live-leitura.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.82.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.82.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.82.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.82.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.82.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.82.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.82.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.83.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.83.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.83.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.83.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.83.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.83.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.83.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -1774,11 +1774,6 @@ $("saveRosters").onclick = () => {
       const hit=tm&&tm.match&&HandballIdentity.matchAthleteIdentity(
         {nome:nomeCurto,numero},tm.match.plantel||[]).match;
       if(hit&&hit.cipa)cipa=String(hit.cipa);
-    }
-    if(!cipa){
-      const sug=HandballIdentity.zerozeroSuggestion(ctx.store.posicoesZerozero,null,escalao,
-        {nome:nomeCurto,numero,equipa:teamLabel});
-      if(sug&&sug.cipa)cipa=String(sug.cipa);
     }
     const nomeCompleto=parts[2]||"";
     const dataNascimento=/^\d{4}-\d{2}-\d{2}$/.test(parts[3]||"")?parts[3]:"";

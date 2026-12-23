@@ -1,28 +1,28 @@
 // Testes directos dos ES modules (fase 2 completa), sem JSDOM.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.82.0";
-import { APP_VERSION, pairInfo, pairPoints, pairLabel, resultLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, SAMPLE_RULES, zoneRateStyle, compareRatingRows, compareGoalkeeperRows } from "./app/js/01-utils-xg.mjs?v=v8.82.0";
-import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.82.0";
-import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.82.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.82.0";
-import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.82.0";
-import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.82.0";
-import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.82.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.82.0";
-import { HandballDeviceSafety } from "./app/js/20-seguranca-aparelhos.mjs?v=v8.82.0";
-import { HandballPostgameSync } from "./app/js/22-posjogo-sync.mjs?v=v8.82.0";
-import { HandballAutomaticClips } from "./app/js/24-cortes-automaticos.mjs?v=v8.82.0";
-import { HandballClipReview } from "./app/js/25-revisao-cortes.mjs?v=v8.82.0";
-import { HandballClipExport } from "./app/js/26-exportacao-cortes.mjs?v=v8.82.0";
-import { HandballClipConsultation } from "./app/js/27-consulta-cortes.mjs?v=v8.82.0";
-import { HandballLocalAnalysis } from "./app/js/28-analise-local-mp4.mjs?v=v8.82.0";
-import { HandballNvidiaPoc } from "./app/js/29-poc-nvidia.mjs?v=v8.82.0";
-import { HandballTrackingPoc } from "./app/js/30-tracking-poc.mjs?v=v8.82.0";
-import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.82.0";
-import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.82.0";
+import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.83.0";
+import { APP_VERSION, pairInfo, pairPoints, pairLabel, resultLabel, XG, XG_MODEL, ZONES, ESCALOES, fapEscalaoKey, semAcentos, escHtml, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, SAMPLE_RULES, zoneRateStyle, compareRatingRows, compareGoalkeeperRows } from "./app/js/01-utils-xg.mjs?v=v8.83.0";
+import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.83.0";
+import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.83.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.83.0";
+import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.83.0";
+import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.83.0";
+import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.83.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.83.0";
+import { HandballDeviceSafety } from "./app/js/20-seguranca-aparelhos.mjs?v=v8.83.0";
+import { HandballPostgameSync } from "./app/js/22-posjogo-sync.mjs?v=v8.83.0";
+import { HandballAutomaticClips } from "./app/js/24-cortes-automaticos.mjs?v=v8.83.0";
+import { HandballClipReview } from "./app/js/25-revisao-cortes.mjs?v=v8.83.0";
+import { HandballClipExport } from "./app/js/26-exportacao-cortes.mjs?v=v8.83.0";
+import { HandballClipConsultation } from "./app/js/27-consulta-cortes.mjs?v=v8.83.0";
+import { HandballLocalAnalysis } from "./app/js/28-analise-local-mp4.mjs?v=v8.83.0";
+import { HandballNvidiaPoc } from "./app/js/29-poc-nvidia.mjs?v=v8.83.0";
+import { HandballTrackingPoc } from "./app/js/30-tracking-poc.mjs?v=v8.83.0";
+import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.83.0";
+import { ctx, registerModule, callModule, ensureLazy, LAZY_MODULES } from "./app/js/contexto.mjs?v=v8.83.0";
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.82.0",APP_VERSION==="v8.82.0");
+check("APP_VERSION v8.83.0",APP_VERSION==="v8.83.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -56,11 +56,11 @@ let threw=false; try{callModule("naoExiste");}catch(e){threw=true;}
 check("callModule falha claro sem modulo",threw);
 // Lazy real: relatorios/treino nao estao importados estaticamente em main.mjs,
 // carregam por ensureLazy e registam-se em ctx.
-const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.82.0",import.meta.url),"utf8");
+const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.83.0",import.meta.url),"utf8");
 check("main sem import estatico lazy",
   !mainSrc.includes('05-relatorios-fap.mjs?v=')&&
   !mainSrc.includes('11-etapa3-treino.mjs?v=')&&
-  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.82.0"'));
+  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.83.0"'));
 check("lazy declarados",LAZY_MODULES.join(",")==="relatorios,leitura,treino,posjogo");
 check("lazy por carregar antes de abrir",!ctx.lazyLoaded.relatorios&&typeof ctx.fapData!=="function");
 await ensureLazy(["relatorios","treino"]);
@@ -178,6 +178,46 @@ let threwDup=false;
 const storeDup = fragStore(); storeDup.games.push(storeDup.games[0]);
 try{ await F.buildFragments(storeDup, 8); }catch(e){ threwDup=/duplicado/.test(e.message); }
 check("jogo duplicado recusa buildFragments", threwDup);
+// Remocao fonte externa: bloco antigo legivel, nunca regravado; manual fica.
+{
+  const legacyStore=fragStore();
+  legacyStore.posicoesZerozero={escaloes:{senior:{porCipa:{"111111":{posicaoApp:"Central"}}}}};
+  legacyStore.atletas["111111"].posicao="Pivot";
+  legacyStore.atletas["111111"].posicaoOrigem="manual";
+  legacyStore.atletas["222222"]={cipa:"222222",nomeCurto:"Jogadora Legada",
+    posicao:"Central",posicaoOrigem:"zerozero",posicaoZerozero:"Central"};
+  const builtLegacy=await F.buildFragments(legacyStore,9);
+  const metaLegacy=builtLegacy.fragments.find(f=>f.key==="meta");
+  const atletasLegacy=builtLegacy.fragments.find(f=>f.key==="atletas");
+  check("fragmentos nao regravam bloco legado e manual preservado",
+    !metaLegacy.content.includes("posicoesZerozero")&&
+    atletasLegacy.content.includes('"posicao":"Pivot"')&&
+    atletasLegacy.content.includes('"posicaoOrigem":"manual"')&&
+    !atletasLegacy.content.includes("posicaoZerozero")&&
+    !atletasLegacy.content.includes('"posicaoOrigem":"zerozero"'));
+  const oldFiles=new Map(builtLegacy.fragments.map(f=>[f.path.join("/"),JSON.parse(f.content)]));
+  const oldMetaEntry=builtLegacy.fragments.find(f=>f.key==="meta");
+  const oldMeta=oldFiles.get(oldMetaEntry.path.join("/"));
+  oldMeta.data.posicoesZerozero=legacyStore.posicoesZerozero;
+  const oldMetaChecksum=await F.fragmentChecksum(oldMeta.kind,oldMeta.key,oldMeta.data);
+  oldMeta.checksum=oldMetaChecksum;
+  const oldFragments=builtLegacy.fragments.map(f=>f.key==="meta"
+    ?{...f,checksum:oldMetaChecksum,content:JSON.stringify(oldMeta)}:f);
+  const oldManifest=await F.buildManifest(oldFragments,9);
+  const assembledLegacy=await F.assembleFragments(oldManifest,
+    Object.fromEntries(oldManifest.fragments.map(e=>[e.key,oldFiles.get(e.path.join("/"))])));
+  check("fragmento meta antigo com bloco legado le sem reter",
+    !("posicoesZerozero" in assembledLegacy)&&
+    assembledLegacy.atletas["111111"].posicao==="Pivot"&&
+    !assembledLegacy.atletas["222222"].posicao);
+  const migratedLegacy=JSON.parse(JSON.stringify(legacyStore));
+  HandballContracts.migrateStore(migratedLegacy);
+  check("contratos removem bloco legado preservam manual e FAP",
+    !("posicoesZerozero" in migratedLegacy)&&
+    migratedLegacy.atletas["111111"].posicao==="Pivot"&&
+    !migratedLegacy.atletas["222222"].posicao&&
+    !!migratedLegacy.fap.escaloes);
+}
 check("fila pendentes: entradas persistiveis com chave/caminho/erro",
   (()=>{ const q=F.pendingEntries(diffDelta.changed,6,new Error("rede caiu"),"2026-12-16T11:00:00.000Z");
     return q.length===1 && q[0].key==="jogo:g1" && q[0].error==="rede caiu" && q[0].path.length>3; })());
@@ -233,7 +273,7 @@ const pls=F4.playlists(g4);
 check("fase4 playlists temas",pls.some(p=>p.id==="golos-pivot-sofridos"&&p.events.length===1)&&pls.some(p=>p.id==="perdas-superioridade"));
 const reading=F4.computeGameReading(g4);
 check("fase4 pacote worker",reading.hash===F4.hashGame(g4)&&reading.replay.length===4&&!!reading.temporal.bloco);
-check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.82.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
+check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.83.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
 
 // ---- Fase 5: contrato tracking, leitura, anexo leve, porta POC ----
 const F5=HandballFase5;
@@ -303,13 +343,13 @@ check("fase5 POC aprova anonimo e nomeado com criterios",
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8}).pass&&
   F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.97,identitySwapsPer10Min:0}).pass&&
   !F5.evaluatePoc({sampleFrames:400,temporalCoverage:0.95,visibleDetectionRate:0.95,calibratedFrameRate:1,medianErrorM:0.4,p90ErrorM:0.8,namedIdentity:true,identityRate:0.8,identitySwapsPer10Min:0}).pass);
-const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.82.0",import.meta.url),"utf8");
+const src07=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.83.0",import.meta.url),"utf8");
 check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
   src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&
   src07.includes("sanitizeVideoUrl")&&!src07.includes("uploadDriveFile")&&
   src07.includes("nunca fica na Drive"));
-const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.82.0",import.meta.url),"utf8")+
-  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.82.0",import.meta.url),"utf8");
+const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.83.0",import.meta.url),"utf8")+
+  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.83.0",import.meta.url),"utf8");
 check("fase5 sem dados embebidos nem tracking automatico",
   !src15.match(/Lusitano|Estarreja|Garrett/)&&src15.includes("nunca vídeo"));
 
@@ -526,7 +566,7 @@ check("etapa2 mapa temporal tipo agrupa CA",F4.temporalMaps({events:[
     ratePm.collective.MinhaEquipa.highlights.mostScored.goalsForPer60===12);
   check("fase4 hash muda com plantel sem tocar eventos",
     F4.hashGame(g4)!==F4.hashGame({...g4,rosters:{MinhaEquipa:[[11,"Jogadora Um","111"]],"Adversário":[]}}));
-  const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.82.0",import.meta.url),"utf8");
+  const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.83.0",import.meta.url),"utf8");
   check("escalao desconhecido nao cai para senior",
     src02.includes('"Escalão desconhecido"')&&!src02.includes('sub18 ? "Sub18 Feminino" : "Sénior Feminino"'));
 }
@@ -538,9 +578,9 @@ check("etapa3 FAP so senior/sub18 feminino, outro escalao null",
   fapEscalaoKey("Sénior Feminino")==="senior"&&fapEscalaoKey("Sub18 Feminino")==="sub18"&&
   fapEscalaoKey("Sub16 Feminino")===null&&fapEscalaoKey("Sénior Masculino")===null&&
   fapEscalaoKey("")===null&&ESCALOES.length===6);
-const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.82.0",import.meta.url),"utf8");
-const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.82.0",import.meta.url),"utf8");
-const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.82.0",import.meta.url),"utf8");
+const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.83.0",import.meta.url),"utf8");
+const src08=fs.readFileSync(new URL("./app/js/08-tabs-consulta.mjs?v=v8.83.0",import.meta.url),"utf8");
+const src04=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.83.0",import.meta.url),"utf8");
 check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
   !src05.includes('?"sub18":"senior"')&&src08.includes("fapKeyForEscalao(escalao)")&&
   src08.includes("normalizeEscalao(esc.label||esc.escalao,key)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
@@ -553,7 +593,7 @@ check("auditoria mapa tipo desconhecido visivel e anulado fora",
   auditTemporal.some(g=>g.key==="sem-tipo"&&g.MinhaEquipa.perdas===1)&&
   auditTemporal.every(g=>g.n===0));
 check("etapa3 profundidade so plantel da equipa/escalao",
-  src04.includes("roster.filter(i=>ctx.HandballZerozero.effectivePosition")&&
+  src04.includes("roster.filter(i=>HandballIdentity.effectivePosition")&&
   !src04.includes("Object.values(ctx.store.atletas||{}).filter(a=>a.posicao===pos)"));
 
 // Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
@@ -702,7 +742,7 @@ check("etapa7 escrita incremental menor que integral",meas7.incrementalBytes<mea
 const ent7=HandballContracts.projectEntities(store7);
 check("etapa7 FAP fora da meta pequena",ent7.meta.fap===undefined&&!!ent7.fap.escaloes&&
  HandballContracts.reconstructStore(ent7,{}).fap.escaloes.senior.equipas.length===3);
-const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.82.0",import.meta.url),"utf8");
+const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.83.0",import.meta.url),"utf8");
 check("etapa7 save nao serializa store inteira localStorage",
  !src02.includes('localStorage.setItem("muse_andebol_v2", JSON.stringify(ctx.store))')&&
  src02.includes("emergencySnapshot")&&src02.includes("queuePersist")&&src02.includes("idbBoot"));
@@ -754,8 +794,8 @@ check("etapa8 alvos progresso dentro/fora",HandballDecision.targets(g8).length==
 const rep8=HandballDecision.reportText(g8,{players:{}},["Equipa A FAP linha oficial"]);
 check("etapa8 relatorio completo conclusao posses situacao blocos GR FAP separado",
  ["CONCLUSÃO FRIA","Posses:","Cobertura","SITUAÇÃO NUMÉRICA","BLOCOS DE 5 MINUTOS","GUARDA-REDES INDIVIDUAL","ALVOS PRÉ-JOGO","DADOS FAP (OFICIAL) — SEPARADOS","Equipa A FAP linha oficial"].every(x=>rep8.includes(x)));
-const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.82.0",import.meta.url),"utf8");
-const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.82.0",import.meta.url),"utf8");
+const src06b=fs.readFileSync(new URL("./app/js/06b-live-leitura.mjs?v=v8.83.0",import.meta.url),"utf8");
+const src04b=fs.readFileSync(new URL("./app/js/04-jogos-equipas-perfis.mjs?v=v8.83.0",import.meta.url),"utf8");
 const srcIndex8=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
 check("etapa8 UI alvos posses ao vivo e editar terminado",
  srcIndex8.includes('id="targets"')&&src06b.includes("Posses e eficiência ao vivo")&&
@@ -788,8 +828,8 @@ check("etapa8 UI alvos posses ao vivo e editar terminado",
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Pacote prioritario: reconciliacao, foco, tiles, defesa, video ----
-import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.82.0";
-import { HandballZerozero } from "./app/js/18-posicoes-zerozero.mjs?v=v8.82.0";
+import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.83.0";
+import { HandballIdentity } from "./app/js/18-identidade-posicoes.mjs?v=v8.83.0";
 const HP=HandballPriority;
 check("pacote tiles normaliza defaults e ordem",HP.normalizeDashboardTiles(["forma","x","base","forma"]).join()==="forma,base"&&HP.normalizeDashboardTiles([]).length===4);
 const gRec={id:"gr",teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-12",jornada:"J07",fpaGameId:999,
@@ -832,8 +872,8 @@ check("pacote offset video por parte sem deriva intervalo",
  HP.videoSecond({videoOffsets:{1:600,2:4200}},{parte:2,t:1860},5)===4255&&
  HP.videoSecond({videoOffsetSeconds:600},{parte:2,t:1860},0)===660);
 check("pacote playlist avanca e termina",HP.playlistAdvance([1,2],0).index===1&&HP.playlistAdvance([1,2],1).done);
-const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.82.0",import.meta.url),"utf8");
-const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.82.0",import.meta.url),"utf8");
+const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.83.0",import.meta.url),"utf8");
+const src07v=fs.readFileSync(new URL("./app/js/07-export-drive-config.mjs?v=v8.83.0",import.meta.url),"utf8");
 check("pacote UI foco tiles reconciliacao defesa playlist continua",
  src17.includes("Jogadora focada (scouting)")&&src17.includes("focusModeEnabled")&&src17.includes("Escolher e ordenar tiles")&&
  src17.includes("Reconciliacao oficial")&&src17.includes("Avaliacao defensiva")&&
@@ -895,10 +935,9 @@ check("pacote correccao sem tempo fora bloco/clips/posses",
 }
 console.log(`${n}/${n} testes core OK`);
 
-const zzBlock={actualizado:"2026-12-17T14:30:00Z",escaloes:{senior:{porCipa:{"111":{posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq",recolhidoEm:"2026-12-17"}}},sub18:{porCipa:{"111":{posicaoZerozero:"Central",posicaoApp:"Central"}}}}};
-check("zerozero mapa posicoes e sem lado nao preenche",HandballZerozero.mapZerozeroPosition("Guarda Redes")==="GR"&&HandballZerozero.mapZerozeroPosition("Ponta")===""&&HandballZerozero.mapZerozeroPosition("Lateral")==="");
-check("zerozero so preenche vazia e manual manda",HandballZerozero.effectivePosition({cipa:"111"},zzBlock,"111","Sénior Feminino").posicao==="Ponta Esq"&&HandballZerozero.effectivePosition({cipa:"111",posicao:"Pivot"},zzBlock,"111","Sénior Feminino").posicao==="Pivot");
-check("zerozero nao mistura escalao",HandballZerozero.effectivePosition({cipa:"111"},zzBlock,"111","Sub18 Feminino").posicao==="Central");
+check("posicao manual FAP mapa generico sem lado nao preenche",HandballIdentity.normalizePositionLabel("Guarda Redes")==="GR"&&HandballIdentity.normalizePositionLabel("Ponta")===""&&HandballIdentity.normalizePositionLabel("Lateral")==="");
+check("posicao FAP so preenche vazia e manual manda",HandballIdentity.effectivePosition({cipa:"111"},{posicaoFap:"Ponta Esquerda"}).posicao==="Ponta Esq"&&HandballIdentity.effectivePosition({cipa:"111",posicao:"Pivot",posicaoOrigem:"manual"},{posicaoFap:"Ponta Esquerda"}).posicao==="Pivot");
+check("posicao legado fonte removida nao preenche",HandballIdentity.effectivePosition({cipa:"111",posicao:"Central",posicaoOrigem:"zerozero"}).posicao==="");
 
 // Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
 {
@@ -962,7 +1001,7 @@ check("posses visual xG decimal virgula e n",
 console.log(`${n}/${n} testes core OK`);
 
 // Identidade robusta: nome exacto FAP nao obrigatorio.
-const HI=HandballZerozero;
+const HI=HandballIdentity;
 check("identidade equipas variantes Lusitano Monte Academico Felix Nunalves SPS",
   HI.sameTeamIdentity("Lusitano","LUSITANO FC")&&HI.sameTeamIdentity("Monte","ACD MONTE")&&
   HI.sameTeamIdentity("Academico","ACADÉMICO FC / Ribadouro")&&HI.sameTeamIdentity("S. Felix","CA S. FÉLIX MARINHA")&&
@@ -976,13 +1015,12 @@ check("identidade atleta numero nome e ambiguo",
     [{numero:11,nome:"Maria Silva",cipa:"555"}]).match.cipa==="555"&&
   HI.matchAthleteIdentity({nome:"Maria Silva",numero:11},
     [{numero:11,nome:"Maria Silva",cipa:"1"},{numero:11,nome:"Maria Silva",cipa:"2"}]).ambiguous);
-const zzCriada={actualizado:"2026-12-17",escaloes:{senior:{porCipa:{
-  "555":{cipa:"555",nome:"Maria Silva",numero:11,equipa:"LUSITANO FC",posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq"}}},sub18:{porCipa:{}}}};
-check("posicao atleta criada sem CIPA por equipa numero nome",
-  HI.positionLabel(null,zzCriada,null,"Sénior Feminino",{nome:"Maria Silva",numero:11,equipa:"Lusitano"})==="Ponta Esq (zerozero)");
-check("posicao manual vazia bloqueia sugestao e Sub16 nao herda",
-  HI.effectivePosition({cipa:"555",posicao:"",posicaoOrigem:"manual",posicaoEditadaEm:"2026-12-17"},zzCriada,"555","Sénior Feminino").posicao===""&&
-  HI.effectivePosition({cipa:"555"},zzCriada,"555","Sub16 Feminino").posicao==="");
+check("posicao FAP rotulo origem e manual preservada",
+  HI.positionLabel(null,{posicaoFap:"Ponta Esquerda"})==="Ponta Esq (FAP)"&&
+  HI.positionLabel({posicao:"Pivot",posicaoOrigem:"manual"},{posicaoFap:"Ponta Esquerda"})==="Pivot");
+check("posicao manual vazia bloqueia FAP e sem fonte fica por definir",
+  HI.effectivePosition({cipa:"555",posicao:"",posicaoOrigem:"manual",posicaoEditadaEm:"2026-12-17"},{posicaoFap:"Central"}).posicao===""&&
+  HI.positionLabel({cipa:"555"})==="posição por definir");
 check("reconciliacao ID FPA vence nome variante",
   HP.findFapGame({teamName:"Lusitano",oppName:"Monte",escalao:"Sénior Feminino",fpaGameId:42},
     {escaloes:{senior:{jogos:[{id:42,casa:"LUSITANO FC",fora:"ACD MONTE"}]},sub18:{jogos:[]}}}).score>=140);
@@ -1262,8 +1300,8 @@ console.log(`${n}/${n} testes core OK`);
   const assembled=await HandballFragments.assembleFragments(manifest,byKey);
   check("base montada expoe escritor e checksum manifesto",
     assembled.lastWriter.deviceId==="mac1"&&assembled.manifestChecksum===manifest.checksum);
-  const src09b=fs.readFileSync(new URL("./app/js/09b-drive-merge-sync.mjs?v=v8.82.0",import.meta.url),"utf8");
-  const src09=fs.readFileSync(new URL("./app/js/09-drive.mjs?v=v8.82.0",import.meta.url),"utf8");
+  const src09b=fs.readFileSync(new URL("./app/js/09b-drive-merge-sync.mjs?v=v8.83.0",import.meta.url),"utf8");
+  const src09=fs.readFileSync(new URL("./app/js/09-drive.mjs?v=v8.83.0",import.meta.url),"utf8");
   const srcIndex=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
   check("sync inspeccao so leitura backup forcado leitura volta ligados",
     src09b.includes("inspectDriveBaseReadOnly")&&src09b.includes("assertSyncSafety(remote,manual)")&&
@@ -1282,7 +1320,7 @@ console.log(`${n}/${n} testes core OK`);
 
 // Sem PIN/login local: gate so onboarding Google + limpeza legado.
 {
-  const L = (await import("./app/js/21-bloqueio-local.mjs?v=v8.82.0")).HandballAccessGate;
+  const L = (await import("./app/js/21-bloqueio-local.mjs?v=v8.83.0")).HandballAccessGate;
   const srcLock=fs.readFileSync(new URL("./app/js/21-bloqueio-local.mjs",import.meta.url),"utf8");
   const srcIndexLock=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
   const srcVigLock=fs.readFileSync(new URL("./app/js/atualizar.js",import.meta.url),"utf8");

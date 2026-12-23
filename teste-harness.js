@@ -33,7 +33,7 @@ function inlineModules() {
     "const HandballFase4=(()=>{\n"+strip(read("14-fase4-core.mjs"))+"\nreturn HandballFase4;})(); const ZONE_LABELS=HandballFase4.ZONE_LABELS;",
     "const HandballDecision=(()=>{\n"+strip(read("16-etapa8-decisao.mjs"))+"\nreturn HandballDecision;})();",
     "const HandballPriority=(()=>{\n"+strip(read("17-pacote-prioritario.mjs"))+"\nreturn HandballPriority;})();",
-    "const HandballZerozero=(()=>{\n"+strip(read("18-posicoes-zerozero.mjs"))+"\nreturn HandballZerozero;})(); const HandballIdentity=HandballZerozero;",
+    "const HandballIdentity=(()=>{\n"+strip(read("18-identidade-posicoes.mjs"))+"\nreturn HandballIdentity;})();",
     "const HandballPlusMinus=(()=>{\n"+strip(read("19-plus-minus.mjs"))+"\nreturn HandballPlusMinus;})();",
     "const HandballDeviceSafety=(()=>{\n"+strip(read("20-seguranca-aparelhos.mjs"))+"\nreturn HandballDeviceSafety;})();",
     "const HandballLocalStorage=(()=>{\n"+strip(read("02b-armazenamento-local.mjs"))+"\nreturn HandballLocalStorage;})();",

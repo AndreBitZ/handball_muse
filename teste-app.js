@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.82.0 JS", d.body.textContent.includes("v8.82.0 (JS)"));
+  check("rodapé v8.83.0 JS", d.body.textContent.includes("v8.83.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -462,7 +462,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.82.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.83.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -627,7 +627,7 @@ try {
     d.getElementById("driveConfirmBaseBtn").disabled&&
     d.getElementById("nvidiaApiKey").type==="password"&&
     d.getElementById("deviceSecurityStatus").textContent.includes("Papel:")&&
-    d.getElementById("driveCard").textContent.includes("abrir no Hoje"));
+    d.getElementById("driveCard").textContent.includes("Ligar e sincronizar"));
   w.__ctx.driveConfig.deviceRole="postgame"; w.__ctx.renderDrive();
   check("modo Pos-jogo Mac nao cria jogo ao vivo",
     w.__ctx.criarJogoComEquipas({home:"Equipa A",away:"Equipa B"},false)===null&&
@@ -1793,13 +1793,13 @@ try {
   // Relatorios/posicoes: nomes criados variantes, FAP oficial diferente.
   const fapVar={actualizado:"2026-12-17",fonte:"portal FPA",equipas:{},atletas:{},escaloes:{
     senior:{epoca:"2026-27",escalao:"Sénior Feminino",competicao:"Liga Senior",equipas:[
-      {nome:"LUSITANO FC",logoUrl:"https://si.fpa.pt/lus.png",plantel:[{numero:11,nomeCurto:"Maria Silva",cipa:"555",golosFAP:20,fotoUrl:"https://si.fpa.pt/maria.png"}]},
-      {nome:"ACD MONTE",logoUrl:"https://si.fpa.pt/monte.png",plantel:[{numero:7,nomeCurto:"Ana Costa",cipa:"666",golosFAP:12,fotoUrl:"https://si.fpa.pt/ana.png"},{numero:9,nomeCurto:"Rita Lima",cipa:"777",golosFAP:3,fotoUrl:"https://si.fpa.pt/rita.png"}]}],
+      {nome:"LUSITANO FC",logoUrl:"https://si.fpa.pt/lus.png",plantel:[{numero:11,nomeCurto:"Maria Silva",cipa:"555",posicao:"Ponta Esquerda",golosFAP:20,fotoUrl:"https://si.fpa.pt/maria.png"}]},
+      {nome:"ACD MONTE",logoUrl:"https://si.fpa.pt/monte.png",plantel:[{numero:7,nomeCurto:"Ana Costa",cipa:"666",posicao:"Pivot",golosFAP:12,fotoUrl:"https://si.fpa.pt/ana.png"},{numero:9,nomeCurto:"Rita Lima",cipa:"777",posicao:"Ponta",golosFAP:3,fotoUrl:"https://si.fpa.pt/rita.png"}]}],
       jogos:[{jornada:"J07",data:"2026-12-12",casa:"LUSITANO FC",fora:"ACD MONTE",golosCasa:22,golosFora:19}],
       classificacao:[{posicao:1,equipa:"LUSITANO FC",pontos:21,jogos:7,golosMarcados:22,golosSofridos:19},
                      {posicao:2,equipa:"ACD MONTE",pontos:19,jogos:7,golosMarcados:19,golosSofridos:22}]},
     sub18:{epoca:"2026-27",escalao:"Sub18 Feminino",competicao:"Liga Sub18",equipas:[
-      {nome:"CJ A. GARRETT",logoUrl:"https://si.fpa.pt/garrett.png",plantel:[{numero:4,nomeCurto:"Joana Reis",cipa:"888",golosFAP:9,fotoUrl:"https://si.fpa.pt/joana.png"}]}],
+      {nome:"CJ A. GARRETT",logoUrl:"https://si.fpa.pt/garrett.png",plantel:[{numero:4,nomeCurto:"Joana Reis",cipa:"888",posicao:"Central",golosFAP:9,fotoUrl:"https://si.fpa.pt/joana.png"}]}],
       jogos:[],classificacao:[]}}};
   const zzVar={actualizado:"2026-12-17",escaloes:{senior:{porCipa:{
     "555":{cipa:"555",nome:"Maria Silva",numero:11,equipa:"LUSITANO FC",posicaoZerozero:"Ponta Esquerda",posicaoApp:"Ponta Esq"},
@@ -1822,15 +1822,17 @@ try {
         posicoesZerozero:zzVar,minhaEquipa:"Lusitano",deletedGames:{}}));
     }});
   const w8=dom8.window,d8=w8.document,c8=el=>el.dispatchEvent(new w8.MouseEvent("click",{bubbles:true}));
+  check("migracao remove bloco posicoes legado sem tocar FAP",
+    !("posicoesZerozero" in w8.__ctx.store)&&!!w8.__ctx.store.fap);
   check("plantel criado variante complementa FAP por numero nome CIPA",
     w8.__ctx.rosterForTeam("Lusitano","2026-27","Sénior Feminino").some(p=>p[2]==="555")&&
     w8.__ctx.rosterForTeam("Monte","2026-27","Sénior Feminino").some(p=>p[2]==="666")&&
     w8.__ctx.logoEquipaUrl("Monte","Sénior Feminino").includes("monte.png"));
   c8(d8.querySelector('[data-tab="equipas"]'));
-  check("equipas plantel criado mostra posicao zerozero",
+  check("equipas plantel criado mostra posicao FAP sem bloco legado",
     d8.getElementById("panel-equipas").textContent.includes("Maria Silva")&&
-    d8.getElementById("panel-equipas").textContent.includes("Ponta Esq (zerozero)")&&
-    d8.getElementById("panel-equipas").textContent.includes("Pivot (zerozero)"));
+    d8.getElementById("panel-equipas").textContent.includes("Ponta Esq (FAP)")&&
+    d8.getElementById("panel-equipas").textContent.includes("Pivot (FAP)"));
   c8(d8.querySelector('[data-tab="mais"]'));
   c8(d8.querySelector('[data-mais-tab="relatorios"]'));
   check("relatorios equipas variantes deduplicadas",
@@ -1838,19 +1840,19 @@ try {
   d8.getElementById("reportTeam").value="Monte";
   c8(d8.getElementById("reportTeamBtn"));
   check("relatorio adversario texto FAP variante e posicao",
-    d8.getElementById("reportOut").value.includes("Ana Costa · Pivot (zerozero)")&&
+    d8.getElementById("reportOut").value.includes("Ana Costa · Pivot (FAP)")&&
     d8.getElementById("reportOut").value.includes("ACD MONTE")&&
     d8.getElementById("reportOut").value.includes("12 golos FAP"));
   c8(d8.getElementById("reportTeamVisualBtn"));
   check("relatorio adversario visual nao crasha e mostra posicao FAP",
     d8.getElementById("perfilOverlay").textContent.includes("Ficha de adversário")&&d8.getElementById("perfilOverlay").textContent.includes("Monte")&&
-    d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Pivot (FAP)")&&
     d8.getElementById("perfilOverlay").textContent.includes("ACD MONTE"));
   w8.__ctx.fecharPerfil();
   c8(d8.getElementById("reportScoutBtn"));
   check("scouting variante ameaca posicao e FAP oficial",
     d8.getElementById("perfilOverlay").textContent.includes("Scouting pré-jogo")&&d8.getElementById("perfilOverlay").textContent.includes("Monte")&&
-    d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Pivot (FAP)")&&
     d8.getElementById("perfilOverlay").textContent.includes("12 golos FAP"));
   w8.__ctx.fecharPerfil();
   c8(d8.getElementById("reportGameBtn"));
@@ -1859,24 +1861,24 @@ try {
     d8.getElementById("reportOut").value.includes("ACD MONTE"));
   c8(d8.getElementById("reportGameVisualBtn"));
   check("relatorio jogo visual nao crasha posicoes e FAP duas equipas",
-    d8.getElementById("perfilOverlay").textContent.includes("Ponta Esq (zerozero)")&&
-    d8.getElementById("perfilOverlay").textContent.includes("Pivot (zerozero)")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Ponta Esq (FAP)")&&
+    d8.getElementById("perfilOverlay").textContent.includes("Pivot (FAP)")&&
     d8.getElementById("perfilOverlay").textContent.includes("LUSITANO FC")&&
     d8.getElementById("perfilOverlay").textContent.includes("ACD MONTE"));
   check("relatorio premium cartoes fotos duas equipas posicoes sem tabelas",
     d8.querySelectorAll("#perfilOverlay .relPlayerCard").length>=4&&
     d8.getElementById("perfilOverlay").innerHTML.includes("maria.png")&&
     d8.getElementById("perfilOverlay").innerHTML.includes("ana.png")&&
-    d8.querySelectorAll("#perfilOverlay .relPosition-zerozero").length>=2&&
+    d8.querySelectorAll("#perfilOverlay .relPosition-fap").length>=2&&
     d8.querySelectorAll("#perfilOverlay .relVisual table").length===0&&
     d8.querySelectorAll("#perfilOverlay .relLogoBox img").length>=2);
   const fapMonteHtml=w8.__ctx.fapHistoricoHtml("Monte","Sénior Feminino","2026-27");
-  check("plantel FAP completo foto posicao generica sugestao",
+  check("plantel FAP completo foto posicao generica nao inventa lado",
     fapMonteHtml.includes("Rita Lima")&&fapMonteHtml.includes("rita.png")&&
-    fapMonteHtml.includes("Ponta (zerozero, sem lado)"));
+    fapMonteHtml.includes("posição por definir")&&!fapMonteHtml.toLowerCase().includes("zerozero"));
   const fapSub18Html=w8.__ctx.fapHistoricoHtml("Garrett","Sub18 Feminino","2026-27");
-  check("relatorio Sub18 foto desligada defeito posicao zerozero visivel",
-    !fapSub18Html.includes("joana.png")&&fapSub18Html.includes("Central (zerozero)")&&
+  check("relatorio Sub18 foto desligada defeito posicao FAP visivel",
+    !fapSub18Html.includes("joana.png")&&fapSub18Html.includes("Central (FAP)")&&
     fapSub18Html.includes("relInitials"));
   w8.__ctx.store.photosYouth=true;
   check("relatorio Sub18 foto so apos ligarem definicao",
@@ -1935,7 +1937,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.82.0")&&idx.includes("app.css?v=v8.82.0")&&
+      idx.includes("main.mjs?v=v8.83.0")&&idx.includes("app.css?v=v8.83.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1952,17 +1954,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.82.0')&&vig.includes('TARGET = "v8.82.0"')&&
+      idx.includes('js/atualizar.js?v=v8.83.0')&&vig.includes('TARGET = "v8.83.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.82.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.82.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.83.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.83.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.82.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.83.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2551,8 +2553,9 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       dp.getElementById("onboardingClientId").value==="" &&
       dp.getElementById("onboardingApiKey").value==="" &&
       dp.getElementById("onboardingClientIdState").textContent.includes("configurado") &&
-      dp.getElementById("onboardingConfirmBtn").disabled &&
-      dp.getElementById("onboardingStatus").textContent.includes("bloqueios"));
+      dp.getElementById("onboardingConfirmBtn").hidden &&
+      !dp.getElementById("onboardingCredentialsDetails").open &&
+      dp.getElementById("onboardingStatus").textContent.includes("Dados guardados"));
     const domOnboardingShell=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
       runScripts:"dangerously",pretendToBeVisual:true,
       beforeParse(window){
@@ -2594,31 +2597,112 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !!lockOverlay && !lockOverlay.hidden &&
       !d.getElementById("localLockView-google").hidden &&
       !d.getElementById("localLockView-setup") &&
-      lockOverlay.textContent.includes("Primeiro os dados Google") &&
+      lockOverlay.textContent.includes("Um só botão") &&
       lockOverlay.textContent.includes("abre directamente no Hoje") &&
       !lockOverlay.textContent.includes("Criar PIN"));
     d.getElementById("onboardingRole").value="live";
     d.getElementById("onboardingDeviceName").value="Aparelho teste";
     d.getElementById("onboardingClientId").value="123-abc.apps.googleusercontent.com";
     d.getElementById("onboardingApiKey").value="chave-google-teste-123456";
-    click(d.getElementById("onboardingSaveBtn"));
-    await waitFor(()=>d.getElementById("onboardingClientId").value===""&&d.getElementById("onboardingApiKey").value==="");
-    check("onboarding guardar Google papel mascara limpa campos e avanca ligar pasta",
-      d.getElementById("onboardingClientId").value==="" &&
-      d.getElementById("onboardingApiKey").value==="" &&
-      w.__ctx.driveConfig.deviceRole==="live" &&
-      !d.getElementById("onboardingConnectBtn").disabled &&
-      !d.getElementById("onboardingFolderBtn").disabled &&
-      d.getElementById("onboardingInspectBtn").disabled);
-    check("onboarding 3B caminho principal antes selector e referrer compativel API key",
-      !!d.getElementById("onboardingFindFolderBtn")&&
-      !d.getElementById("onboardingFindFolderBtn").disabled&&
-      d.getElementById("onboardingFindFolderBtn").classList.contains("primary")&&
-      (d.getElementById("onboardingFindFolderBtn").compareDocumentPosition(
-        d.getElementById("onboardingFolderBtn"))&4)!==0&&
-      d.querySelector('meta[name="referrer"]').content==="strict-origin-when-cross-origin"&&
-      lockOverlay.textContent.includes("Começa pelo 3B")&&
-      lockOverlay.textContent.includes("sem criar pasta nova"));
+    const flowCalls=[];
+    const realFlowFns={};
+    ["driveAccessToken","findAuthorizedDriveFolder","inspectDriveBaseReadOnly",
+     "confirmInspectedBase","syncDriveDatabase"].forEach(name=>{
+       realFlowFns[name]=w.__ctx[name];});
+    w.__ctx.driveAccessToken=async force=>{flowCalls.push("token:"+force);return "token";};
+    w.__ctx.findAuthorizedDriveFolder=async()=>{flowCalls.push("pasta");
+      Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",folderName:"handballmuse"});};
+    w.__ctx.inspectDriveBaseReadOnly=async()=>{flowCalls.push("inspeccionar");
+      w.__ctx.driveConfig.pendingInspection={folderId:"pasta1",fingerprint:"segura",
+        blockers:[],strongConfirmations:[]};
+      return{remote:{},summary:{games:10,events:1939,athletes:44,revision:44},
+        assessment:{blockers:[],strongConfirmations:[],warnings:[]}};};
+    w.__ctx.confirmInspectedBase=async opts=>{flowCalls.push(
+      "confirmar:"+opts.confirmedInFlow+":"+opts.automatic);
+      w.__ctx.driveConfig.firstConnection={status:"confirmed"};return true;};
+    w.__ctx.syncDriveDatabase=async manual=>{flowCalls.push("sincronizar:"+manual);
+      w.__ctx.driveConfig.lastSync="23/12/2026";};
+    click(d.getElementById("onboardingStartBtn"));
+    await waitFor(()=>flowCalls.length===5&&lockOverlay.hidden);
+    check("onboarding um botao reutiliza credenciais liga pasta inspecciona confirma sincroniza",
+      flowCalls.join("|")==="token:false|pasta|inspeccionar|confirmar:true:true|sincronizar:true"&&
+      d.getElementById("onboardingClientId").value===""&&
+      d.getElementById("onboardingApiKey").value===""&&
+      w.__ctx.driveConfig.deviceRole==="live"&&lockOverlay.hidden);
+    check("onboarding sem passos numerados nem botoes manuais visiveis",
+      d.getElementById("onboardingStartBtn").textContent.trim()==="Ligar e sincronizar"&&
+      !d.getElementById("onboardingSaveBtn")&&!d.getElementById("onboardingConnectBtn")&&
+      !d.getElementById("onboardingFindFolderBtn")&&!d.getElementById("onboardingInspectBtn")&&
+      !d.getElementById("onboardingSyncBtn")&&
+      d.getElementById("onboardingFolderBtn").hidden&&
+      d.getElementById("onboardingConfirmBtn").hidden&&
+      !lockOverlay.textContent.includes("3B")&&
+      d.querySelector('meta[name="referrer"]').content==="strict-origin-when-cross-origin");
+    // Risco nao sincroniza sozinho: resumo visivel, confirmacao explicita
+    // reinspecciona a mesma base e so depois confirma/sincroniza.
+    flowCalls.length=0;
+    Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",
+      lastSync:null,firstConnection:{status:"read-only-pending"},pendingInspection:null});
+    w.__ctx.inspectDriveBaseReadOnly=async()=>{flowCalls.push("inspeccionar-forte");
+      w.__ctx.driveConfig.pendingInspection={folderId:"pasta1",fingerprint:"forte1",
+        blockers:[],strongConfirmations:["base mais pequena"]};
+      return{remote:{},summary:{games:2,events:100,athletes:10,revision:45},
+        assessment:{blockers:[],strongConfirmations:["base mais pequena"],warnings:[]}};};
+    click(d.getElementById("onboardingStartBtn"));
+    await waitFor(()=>!d.getElementById("onboardingConfirmBtn").hidden);
+    check("onboarding confirmacao forte para sem confirmar nem sincronizar",
+      flowCalls.join("|")==="token:false|inspeccionar-forte"&&
+      d.getElementById("onboardingInspectResult").textContent.includes("base mais pequena")&&
+      d.getElementById("onboardingStatus").textContent.includes("exige a tua decisão"));
+    click(d.getElementById("onboardingConfirmBtn"));
+    await waitFor(()=>flowCalls.includes("sincronizar:true")&&lockOverlay.hidden);
+    check("onboarding confirmacao forte explicita reinspecciona e sincroniza",
+      flowCalls.join("|")==="token:false|inspeccionar-forte|token:false|inspeccionar-forte|confirmar:true:false|sincronizar:true"&&
+      d.getElementById("onboardingConfirmBtn").hidden);
+    // Bloqueio: nunca confirma/sincroniza, erro accionavel e UI livre.
+    flowCalls.length=0;
+    Object.assign(w.__ctx.driveConfig,{lastSync:null,
+      firstConnection:{status:"read-only-pending"},pendingInspection:null});
+    w.__ctx.inspectDriveBaseReadOnly=async()=>{flowCalls.push("inspeccionar-bloqueio");
+      w.__ctx.driveConfig.pendingInspection={folderId:"pasta1",fingerprint:"bloqueio",
+        blockers:["base vazia"],strongConfirmations:[]};
+      return{remote:null,summary:null,
+        assessment:{blockers:["base vazia"],strongConfirmations:[],warnings:[]}};};
+    click(d.getElementById("onboardingStartBtn"));
+    await waitFor(()=>d.getElementById("localLockMessage").textContent.includes("bloqueios de segurança"));
+    check("onboarding bloqueio para sem confirmar nem sincronizar",
+      flowCalls.join("|")==="token:false|inspeccionar-bloqueio"&&
+      d.getElementById("onboardingConfirmBtn").hidden&&
+      !d.getElementById("onboardingStartBtn").disabled&&
+      d.getElementById("localLockMessage").textContent.includes("Corrige pasta, conta ou papel"));
+    // Pasta nao autorizada: alternativa manual aparece so no erro e,
+    // depois de escolhida, continua sozinha ate sincronizar.
+    flowCalls.length=0;
+    Object.assign(w.__ctx.driveConfig,{folderChosen:false,folderId:null,lastSync:null,
+      firstConnection:{status:"read-only-pending"},pendingInspection:null});
+    w.__ctx.findAuthorizedDriveFolder=async()=>{flowCalls.push("procurar-pasta");
+      throw new Error("Nenhuma pasta handballmuse autorizada. Escolhe a pasta manualmente; nada foi criado.");};
+    click(d.getElementById("onboardingStartBtn"));
+    await waitFor(()=>!d.getElementById("onboardingFolderBtn").hidden);
+    check("onboarding pasta nao encontrada mostra manual sem criar paralela",
+      flowCalls.join("|")==="token:false|procurar-pasta"&&
+      d.getElementById("localLockMessage").textContent.includes("nada foi criado")&&
+      !d.getElementById("onboardingStartBtn").disabled);
+    const realChooseForFlow=w.__ctx.chooseDriveFolder;
+    w.__ctx.chooseDriveFolder=async()=>{flowCalls.push("pasta-manual");
+      Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",folderName:"handballmuse"});};
+    w.__ctx.inspectDriveBaseReadOnly=async()=>{flowCalls.push("inspeccionar-manual");
+      w.__ctx.driveConfig.pendingInspection={folderId:"pasta1",fingerprint:"manual-segura",
+        blockers:[],strongConfirmations:[]};
+      return{remote:{},summary:{games:10,events:1939,athletes:44,revision:44},
+        assessment:{blockers:[],strongConfirmations:[],warnings:[]}};};
+    click(d.getElementById("onboardingFolderBtn"));
+    await waitFor(()=>flowCalls.includes("sincronizar:true")&&lockOverlay.hidden);
+    check("onboarding pasta manual continua automaticamente ate sincronizar",
+      flowCalls.join("|")==="token:false|procurar-pasta|token:false|pasta-manual|inspeccionar-manual|confirmar:true:true|sincronizar:true"&&
+      d.getElementById("onboardingFolderBtn").hidden);
+    w.__ctx.chooseDriveFolder=realChooseForFlow;
+    Object.entries(realFlowFns).forEach(([name,fn])=>{w.__ctx[name]=fn;});
     // Picker/fallback simulados: cancelar nao e silencioso; procura
     // autorizada so adopta uma pasta com base valida e nunca cria.
     {
@@ -2644,15 +2728,15 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
             else pickerCallback({action:"picked",docs:[pickerAction]});}}}}}};
       let cancelMsg="";
       try{await w.__ctx.chooseDriveFolder(()=>{});}catch(e){cancelMsg=e.message;}
-      check("picker cancelado erro visivel com fallback 3B sem adoptar pasta",
-        cancelMsg.includes("3B")&&cfg.folderChosen===false&&pickerOrigin===w.location.origin);
+      check("picker cancelado erro visivel accionavel sem adoptar pasta",
+        cancelMsg.includes("Ligar e sincronizar")&&cfg.folderChosen===false&&pickerOrigin===w.location.origin);
       pickerAction="hang";pickerHidden=0;
       let hangMsg="";const hangStart=Date.now();
       try{await w.__ctx.chooseDriveFolder(()=>{},{watchdogMs:25,loadedWatchdogMs:25});}
       catch(e){hangMsg=e.message;}
-      check("picker pendurado sem loaded watchdog curto desbloqueia erro visivel 3B repetir",
-        hangMsg.includes("desbloqueado")&&hangMsg.includes("3B")&&
-        hangMsg.includes("repete o passo 3")&&cfg.folderChosen===false&&
+      check("picker pendurado sem loaded watchdog curto desbloqueia erro accionavel",
+        hangMsg.includes("desbloqueado")&&hangMsg.includes("Ligar e sincronizar")&&
+        hangMsg.includes("Escolher pasta manualmente")&&cfg.folderChosen===false&&
         pickerHidden===1&&Date.now()-hangStart<1000);
       pickerAction="loaded-hang";pickerHidden=0;
       let loadedHangMsg="";
@@ -2660,7 +2744,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       catch(e){loadedHangMsg=e.message;}
       check("picker pendurado apos loaded watchdog desbloqueia sem prender UI",
         loadedHangMsg.includes("deixou de responder")&&loadedHangMsg.includes("desbloqueado")&&
-        loadedHangMsg.includes("3B")&&cfg.folderChosen===false&&pickerHidden===1);
+        loadedHangMsg.includes("Ligar e sincronizar")&&cfg.folderChosen===false&&pickerHidden===1);
       pickerAction="hang";pickerHidden=0;
       const pickerAbort=new w.AbortController();
       const pickerPending=w.__ctx.chooseDriveFolder(()=>{},{signal:pickerAbort.signal,
@@ -2668,9 +2752,9 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       await new Promise(r=>setTimeout(r,20));
       pickerAbort.abort();
       let abortMsg="";try{await pickerPending;}catch(e){abortMsg=e.message;}
-      check("picker cancelar desbloqueia erro visivel 3B repetir",
+      check("picker cancelar desbloqueia erro visivel accionavel",
         abortMsg.includes("cancelado")&&abortMsg.includes("desbloqueada")&&
-        abortMsg.includes("3B")&&cfg.folderChosen===false&&pickerHidden===1);
+        abortMsg.includes("Ligar e sincronizar")&&cfg.folderChosen===false&&pickerHidden===1);
       pickerAction={id:"errada",name:"outra",mimeType:"application/vnd.google-apps.folder"};
       let wrongMsg="";try{await w.__ctx.chooseDriveFolder(()=>{});}catch(e){wrongMsg=e.message;}
       check("picker pasta errada nao adopta nem cria paralela",
@@ -2694,35 +2778,36 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         return{ok:true,status:200,headers:{get:()=>null},
           json:async()=>({files}),text:async()=>JSON.stringify({files})};};
       const found=await w.__ctx.findAuthorizedDriveFolder(()=>{});
-      check("fallback 3B adopta unica handballmuse autorizada com base sem escrever",
+      check("procura autorizada adopta unica handballmuse autorizada com base sem escrever",
         found.folderId==="raiz1"&&cfg.folderChosen===true&&driveWrites===0);
       Object.assign(cfg,{folderChosen:false,folderId:null});
       let ambMsg="";try{await w.__ctx.findAuthorizedDriveFolder(()=>{});}catch(e){ambMsg=e.message;}
-      check("fallback 3B ambiguo nao escolhe base errada",
+      check("procura autorizada ambigua nao escolhe base errada",
         ambMsg.includes("2 pastas")&&cfg.folderChosen===false&&driveWrites===0);
       let noneMsg="";try{await w.__ctx.findAuthorizedDriveFolder(()=>{});}catch(e){noneMsg=e.message;}
-      check("fallback 3B sem autorizada explica drive.file sem criar",
+      check("procura autorizada sem pasta explica drive.file sem criar",
         noneMsg.includes("drive.file")&&noneMsg.includes("nada foi criado")&&driveWrites===0);
       w.fetch=oldFetch;
       const realChooseDriveFolder=w.__ctx.chooseDriveFolder;
       w.__ctx.chooseDriveFolder=(status,opts)=>new Promise((resolve,reject)=>{
         status("Selector Google aberto simulado pendurado.");
         opts.signal.addEventListener("abort",()=>reject(new Error(
-          "Selector Google cancelado. A app foi desbloqueada: carrega 3B · Procurar pasta existente autorizada ou repete o passo 3; nada foi gravado.")),{once:true});
+          "Selector Google cancelado. A app foi desbloqueada: volta a Ligar e sincronizar; nada foi gravado.")),{once:true});
       });
+      d.getElementById("onboardingFolderBtn").hidden=false;
       click(d.getElementById("onboardingFolderBtn"));
       await waitFor(()=>!d.getElementById("onboardingCancelPickerBtn").hidden&&
         !d.getElementById("onboardingCancelPickerBtn").disabled&&
-        d.getElementById("onboardingFindFolderBtn").disabled);
+        d.getElementById("onboardingStartBtn").disabled);
       check("onboarding picker pendurado mostra cancelar activo sem prender UI",
         d.getElementById("onboardingStatus").textContent.includes("pendurado"));
       click(d.getElementById("onboardingCancelPickerBtn"));
-      await waitFor(()=>!d.getElementById("onboardingFindFolderBtn").disabled&&
+      await waitFor(()=>!d.getElementById("onboardingStartBtn").disabled&&
         !d.getElementById("onboardingFolderBtn").disabled&&
         d.getElementById("onboardingCancelPickerBtn").hidden);
-      check("onboarding cancelar picker erro visivel botoes 3B e 3 repetiveis",
+      check("onboarding cancelar picker erro visivel e fluxo repetivel",
         d.getElementById("localLockMessage").textContent.includes("desbloqueada")&&
-        d.getElementById("localLockMessage").textContent.includes("3B")&&
+        d.getElementById("localLockMessage").textContent.includes("Ligar e sincronizar")&&
         d.getElementById("onboardingStatus").textContent.includes("app desbloqueada"));
       w.__ctx.chooseDriveFolder=realChooseDriveFolder;
       delete w.google;delete w.gapi;

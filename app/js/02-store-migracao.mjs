@@ -1,11 +1,11 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, normalizeEscalao } from "./contexto.mjs?v=v8.82.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.82.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.82.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.82.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.82.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.82.0";
+import { ctx, registerModule, callModule, normalizeEscalao } from "./contexto.mjs?v=v8.83.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.83.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.83.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.83.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.83.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.83.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -222,7 +222,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posicoesZerozero:null,posjogo:HandballPostgameSync.emptyPostgameMetadata()};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
 }
 ctx.store.appVersion = APP_VERSION;
 if(!Number.isFinite(Number(ctx.store.localRevision)))ctx.store.localRevision=0;
@@ -233,7 +233,7 @@ if(!ctx.store.deletedAtletas||typeof ctx.store.deletedAtletas!=="object")ctx.sto
 if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
 if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
 if(!Array.isArray(ctx.store.dashboardTiles))ctx.store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
-if(ctx.store.posicoesZerozero===undefined)ctx.store.posicoesZerozero=null;
+delete ctx.store.posicoesZerozero;
 // Etapa 2: metadados pos-jogo separados dos jogos/eventos.
 ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
   deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});

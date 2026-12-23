@@ -5,7 +5,7 @@
 // so desregista o SW, apaga caches "muse-andebol-*" e navega com query
 // unica na mesma origem (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.82.0";
+  var TARGET = "v8.83.0";
   var GUARD = "hm-update-guard";
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
@@ -100,7 +100,7 @@
       var intro = document.getElementById("localLockIntro");
       if (google) google.hidden = false;
       if (title) title.textContent = "Configurar Google";
-      if (intro) intro.textContent = "Primeiro os dados Google para sincronização. Depois de sincronizar, a app abre directamente no Hoje. Os dados carregam atrás deste ecrã.";
+      if (intro) intro.textContent = "Um só botão: Ligar e sincronizar. A app encontra a pasta, inspecciona em só leitura e abre no Hoje depois de sincronizar.";
       if (document.body) document.body.classList.add("hm-locked");
     } catch (e) {
       var fallback = document.getElementById("localLockOverlay");

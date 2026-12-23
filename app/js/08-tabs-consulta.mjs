@@ -1,10 +1,10 @@
 // handball_muse modulo 08-tabs-consulta.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.82.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.82.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.82.0";
-import { HandballIdentity } from "./18-posicoes-zerozero.mjs?v=v8.82.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.82.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.83.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.83.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.83.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.83.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.83.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -123,8 +123,8 @@ function knownGoalkeeper(roster,team,escalao){
     const fapPlayer=fapTeam&&(fapTeam.plantel||[]).find(pl=>
       (p[2]&&String(pl.cipa||"")===String(p[2]))||
       (Number(pl.numero)===Number(p[0])&&HandballIdentity.athleteNameKey(pl.nomeCurto||pl.nome)===HandballIdentity.athleteNameKey(p[1])));
-    const ef=HandballIdentity.effectivePosition(athlete,ctx.store.posicoesZerozero,p[2]||null,esc,
-      {nome:p[1],numero:p[0],equipa:team,posicaoFap:fapPlayer&&(fapPlayer.posicao||fapPlayer.posicaoFap)});
+    const ef=HandballIdentity.effectivePosition(athlete,
+      {posicaoFap:fapPlayer&&(fapPlayer.posicao||fapPlayer.posicaoFap)});
     return ef.posicao==="GR";
   })||null;
 }

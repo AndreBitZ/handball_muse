@@ -235,7 +235,7 @@ export function assessSyncSafety(input) {
 
   const firstConnection = !o.everSynced;
   if (firstConnection && !o.confirmationMatches)
-    blockers.push("Primeira ligação deste aparelho ainda em só-leitura: inspecciona a base da Drive (botão Inspeccionar base Drive — só leitura), confirma jogos/eventos/revisão e só depois sincroniza. Nada foi gravado.");
+    blockers.push("Primeira ligação deste aparelho ainda em só-leitura: carrega Ligar e sincronizar; a app inspecciona jogos/eventos/revisão e só confirma automaticamente sem bloqueios nem confirmações fortes. Nada foi gravado.");
 
   if (!remote) {
     // Sem base na pasta escolhida.
