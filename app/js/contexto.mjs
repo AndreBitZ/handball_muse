@@ -116,7 +116,7 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.84.0";
+export const ASSET_VERSION = "v8.85.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],
@@ -127,7 +127,7 @@ const LAZY_FILES = {
   posjogo: ["./24-cortes-automaticos.mjs", "./25-revisao-cortes.mjs",
     "./26-exportacao-cortes.mjs", "./27-consulta-cortes.mjs",
     "./28-analise-local-mp4.mjs", "./29-poc-nvidia.mjs",
-    "./30-tracking-poc.mjs"]
+    "./30-tracking-poc.mjs", "./31-video-abas-nvidia.mjs"]
 };
 const POSJOGO_APIS = [
   ["24-cortes-automaticos.mjs", "HandballAutomaticClips"],
@@ -136,7 +136,8 @@ const POSJOGO_APIS = [
   ["27-consulta-cortes.mjs", "HandballClipConsultation"],
   ["28-analise-local-mp4.mjs", "HandballLocalAnalysis"],
   ["29-poc-nvidia.mjs", "HandballNvidiaPoc"],
-  ["30-tracking-poc.mjs", "HandballTrackingPoc"]
+  ["30-tracking-poc.mjs", "HandballTrackingPoc"],
+  ["31-video-abas-nvidia.mjs", "HandballVideoTabs"]
 ];
 // Retry automatico: 1a tentativa URL canonica versionada (cache SW exacto);
 // se falhar online (cache incompleta/mista apos actualizacao), 2a tentativa

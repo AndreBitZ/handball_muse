@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.84.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.84.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.84.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.84.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.84.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.85.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.85.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.85.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.85.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.85.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -22,6 +22,7 @@ const HandballClipConsultation = lazyPostgameApi("HandballClipConsultation");
 const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
 const HandballNvidiaPoc = lazyPostgameApi("HandballNvidiaPoc");
 const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
+const HandballVideoTabs = lazyPostgameApi("HandballVideoTabs");
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const driveGamePath = (...args) => callModule("driveGamePath", ...args);
@@ -298,7 +299,7 @@ function assertLocalMp4Identity(g,videoDuration){
   if(sizeDiff>0.01||durationDiff>2)
     throw new Error("O MP4 seleccionado não bate com a referência guardada ("+
       (ref.name||"referência")+" vs "+entry.name+
-      "). Selecciona o MP4 deste jogo ou confirma a substituição da referência no passo 4.");
+      "). Selecciona o MP4 deste jogo ou confirma a substituição da referência na aba Vídeo.");
   return true;
 }
 function postgameMeta(g){
@@ -321,6 +322,9 @@ function seekLocalVideo(g, seconds){
   if(player.src!==entry.url) player.src=entry.url;
   const go=()=>{ try{player.currentTime=Math.max(0,seconds||0); player.play();}catch(e){} };
   if(player.readyState>=1) go(); else player.addEventListener("loadedmetadata",go,{once:true});
+  const root=document.querySelector('[data-game-section="video"]');
+  if(root&&ctx.HandballVideoTabs)
+    HandballVideoTabs.activateVideoWorkTab(root,g.id,"video");
   player.scrollIntoView({behavior:"smooth",block:"center"});
   return true;
 }
@@ -563,27 +567,23 @@ function videoSectionHtml(g){
     `<span class="automaticClipCount"><b>${clipSummary.byCategory[cat.key]||0}</b> ${escHtml(cat.label)}</span>`).join("");
   const hasFonte=!!meta.videoUrl||!!mp4||hasLocalVideo(g);
   const offsetsOk=!!(meta.videoOffsetDefined&&meta.videoOffsetDefined[1]&&meta.videoOffsetDefined[2]);
-  const nextStep=!canEdit
-    ?(savedClips.length?["Ver os cortes","Abre um corte ou a Minha selecção.","videoStepVer","Ver cortes"]
-      :["Esperar pelo Mac","Os cortes aparecem após gerar e sincronizar no Mac.","",""])
-    :!hasFonte?["Ligar o vídeo","Cola o YouTube ou selecciona o MP4.","videoStepFonte","Ligar vídeo"]
-    :(meta.videoUrl&&!offsetsOk)?["Indicar o início das partes","Escreve onde começa cada parte no vídeo e guarda.","videoStepFonte","Indicar tempos"]
-    :!savedClips.length?["Criar os cortes","Cria cortes dos lances registados.","videoStepCortes","Criar cortes"]
-    :reviewSummary.proposed?["Rever "+reviewSummary.proposed+" corte(s)","Confirma, corrige ou rejeita.","videoStepRever","Rever cortes"]
-    :reviewSummary.confirmed?["Exportar ou ver","Exporta MP4 ou vê os confirmados.","videoStepExportar","Exportar / ver"]
-    :["Ver os cortes","Abre os cortes deste jogo.","videoStepVer","Ver cortes"];
-  const stepState=[hasFonte,!!savedClips.length,!!savedClips.length&&!reviewSummary.proposed,
-    !!(meta.exports&&meta.exports.length)||!!reviewSummary.confirmed];
-  const nowStep=stepState.findIndex(x=>!x);
-  const stepsHtml=["1 · Vídeo","2 · Cortes","3 · Rever","4 · Exportar / ver"].map((label,i)=>
-    `<li class="${stepState[i]?"done":i===nowStep?"now":""}">${stepState[i]?"✓ ":""}${label}</li>`).join("");
+  const suggestedTab=!canEdit?(savedClips.length?"exportar":"video")
+    :(!hasFonte||(meta.videoUrl&&!offsetsOk))?"video"
+    :!savedClips.length?"cortes"
+    :reviewSummary.proposed?"rever":"exportar";
+  const activeTab=HandballVideoTabs.initialVideoWorkTab(g.id,suggestedTab);
+  const nextByTab=HandballVideoTabs.videoNextByTab({canEdit,hasFonte,
+    hasLocalVideo:hasLocalVideo(g),offsetsOk,videoUrl:meta.videoUrl,
+    savedClips:savedClips.length,proposed:reviewSummary.proposed,
+    confirmed:reviewSummary.confirmed,clipsStale,
+    nvidiaConfigured:nvidiaKeyConfigured()});
+  const panel=(key,label)=>HandballVideoTabs.videoPanelOpenHtml(key,activeTab,label)+
+    HandballVideoTabs.videoNextBannerHtml(nextByTab[key]);
   return `<section class="videoPostgame" aria-label="Vídeo pós-jogo">
   <div class="videoHero"><div><h3>Vídeo do jogo</h3>
   <p>${canEdit?"Liga o vídeo, cria os cortes, revê e exporta.":"Vê os cortes e monta a tua selecção."} <b>O vídeo nunca fica na Drive.</b></p></div>
   <span class="videoRoleBadge">${canEdit?"Mac":"iPad · consultar"}</span></div>
-  <ol class="videoSteps" aria-label="Progresso do vídeo">${stepsHtml}</ol>
-  <div class="videoNext"><div><small>Próximo passo</small><b>${escHtml(nextStep[0])}</b><p>${escHtml(nextStep[1])}</p></div>
-  ${nextStep[2]?`<button type="button" class="primary" data-video-goto="${nextStep[2]}">${escHtml(nextStep[3])}</button>`:""}</div>
+  ${HandballVideoTabs.videoWorkTabsHtml(activeTab)}
   <div class="videoKpis">
     <span><b>${meta.videoUrl?"Ligado":"Por ligar"}</b><small>YouTube${meta.playlistId?" + playlist":""}</small></span>
     <span><b>${hasLocalVideo(g)?"Pronto":mp4?"No Mac":"Por ligar"}</b><small>MP4</small></span>
@@ -592,6 +592,7 @@ function videoSectionHtml(g){
   </div>
   ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: confirma privacidade reforçada antes de guardar o link. Não listado não é segredo: quem recebe o link pode reencaminhá-lo. MP4 local não sai do Mac.</p>':""}
   ${canEdit?"":'<p class="hint">Neste aparelho só vês cortes. Ligar vídeo, criar e rever faz-se no Mac.</p>'}
+  ${panel("video","Vídeo")}
   <div class="videoCard" id="videoStepFonte"><h4 tabindex="-1">Vídeo YouTube — para ver no iPad</h4>
   <p class="hint">Cola o link não listado e indica onde começa cada parte. Depois carrega em Guardar.</p>
   <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
@@ -629,8 +630,9 @@ function videoSectionHtml(g){
   <div style="position:relative"><video id="localVideoPlayer" controls playsinline preload="metadata" style="width:100%;max-height:60vh;background:#000;border-radius:12px;display:block;${hasLocalVideo(g)?"":"display:none"}"></video><canvas id="trackingOverlay" hidden style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas></div>
   <p class="hint" id="localPlaylistStatus">Playlist MP4 parada. No iPad, cada evento abre o YouTube no timestamp calculado.</p>
   ${hasLocalVideo(g)?'<p class="row"><button id="localPlaylistPrev" style="flex:1;padding:12px">Evento anterior</button><button id="localPlaylistNext" style="flex:1;padding:12px">Evento seguinte</button><button id="localPlaylistStop" style="flex:1;padding:12px">Parar</button></p>':""}
-  </div>
+  </div></div>
 
+  ${panel("cortes","Cortes")}
   <div class="videoCard" id="videoStepCortes"><h4 tabindex="-1">Cortes automáticos</h4>
   <p class="hint">Um toque cria cortes de todos os lances registados. Depois revês e confirmas.</p>
   <div class="automaticClipCounts">${categoryChips}</div>
@@ -640,9 +642,10 @@ function videoSectionHtml(g){
   ${preview.summary.skippedNoTime?" "+preview.summary.skippedNoTime+" evento(s) sem tempo ficaram fora, sem tempo inventado.":""}
   ${preview.warnings.length?" "+escHtml(preview.warnings.join(" ")):""}</p>
   ${canEdit?`<p class="row"><button id="automaticClipsGenerateBtn" class="primary" style="flex:1;padding:14px">${savedClips.length?"Regenerar cortes automáticos":"Gerar cortes automáticos"}</button></p>`:""}
-  </div>
+  </div></div>
 
-  <details class="videoCard" id="videoStepRever" ${canEdit&&reviewSummary.proposed?"open":""}><summary>Revisão dos cortes${reviewSummary.proposed?" — "+reviewSummary.proposed+" por rever":""}</summary>
+  ${panel("rever","Rever")}
+  <div class="videoCard" id="videoStepRever"><h4 tabindex="-1">Revisão dos cortes${reviewSummary.proposed?" — "+reviewSummary.proposed+" por rever":""}</h4>
   <p class="hint" id="clipReviewStatus">${canEdit?
     "Confirma os certos. Corrige ou rejeita os errados."
     :"Estados vindos do Mac: por rever, confirmado ou rejeitado."}
@@ -679,15 +682,18 @@ function videoSectionHtml(g){
     <select id="clipEquipa" style="flex:1"><option value="">As duas equipas</option>${opt("MinhaEquipa",g.teamName)}${opt("Adversário",g.oppName)}</select>
     <select id="clipJogadora" style="flex:1"><option value="">Todas as jogadoras</option>${clipPlayers.map(x=>opt(x)).join("")}</select>
   </div>
-  <div id="clipList" style="margin-top:8px"></div></details>
+  <div id="clipList" style="margin-top:8px"></div></div></div>
+
+  ${panel("exportar","Exportar")}
   ${exportSectionHtml(g,meta,canEdit,clipSummary)}
-  <div id="videoStepVer">${canEdit?`<details class="videoCard"><summary>Ver cortes — Consulta iPad, timestamps e sequências</summary>${consultationSectionHtml(g,meta,canEdit)}</details>`
-    :consultationSectionHtml(g,meta,canEdit)}</div>
-  <details class="videoAdvanced"><summary>Avançado — análise automática (opcional)</summary>
-  <p class="hint">Não é preciso para o fluxo normal.</p>
+  <div id="videoStepVer">${consultationSectionHtml(g,meta,canEdit)}</div></div>
+
+  ${panel("avancado","Avançado")}
+  <p class="hint">Opcional. Não é preciso para ligar vídeo, criar, rever, exportar ou ver cortes.</p>
+  ${HandballVideoTabs.nvidiaKeyCardHtml(nvidiaKeyConfigured(),canEdit)}
   ${localAnalysisSectionHtml(g,meta,canEdit)}
   ${nvidiaPocSectionHtml(g,meta,canEdit)}
-  ${trackingPocSectionHtml(g,meta,canEdit)}</details>
+  ${trackingPocSectionHtml(g,meta,canEdit)}</div>
   </section>`;
 }
 
@@ -745,7 +751,7 @@ function exportSectionHtml(g,meta,canEdit,clipSummary){
   return `<div class="videoCard" id="videoStepExportar"><h4 tabindex="-1">Exportação dos cortes</h4>
   <p class="hint">${canEdit?
     "Cria ficheiros MP4 dos cortes confirmados. Demora o tempo dos cortes; mantém esta aba aberta."
-    :"A exportação MP4 faz-se no Mac a partir do MP4 local. Aqui no iPad recebes os timestamps sincronizados, abres cada corte no YouTube acima e podes descarregar a lista de timestamps."}
+    :"A exportação MP4 faz-se no Mac a partir do MP4 local. Aqui no iPad recebes os timestamps sincronizados, abres cada corte no YouTube e podes descarregar a lista de timestamps."}
   ${lastText}</p>
   <div class="row">
     <select id="clipExportScope" style="flex:1">${HandballClipExport.EXPORT_SCOPES.map(s=>
@@ -757,7 +763,7 @@ function exportSectionHtml(g,meta,canEdit,clipSummary){
   ${canEdit?`<p class="hint" id="clipExportRoute">Motor neste browser: ${escHtml(exportCapabilities().label)}. Mantém esta aba visível durante a gravação.</p>
   <p class="hint" id="clipExportSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para exportar."
-    :"Selecciona primeiro o MP4 acima, nesta sessão, para exportar."}</p>
+    :"Selecciona primeiro o MP4 na aba Vídeo, nesta sessão, para exportar."}</p>
   <p class="row"><button id="clipExportIndividualBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar cortes MP4 individuais</button>
   <button id="clipExportTrainingBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar lista completa de treino</button>
   <button id="clipExportCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar exportação</button></p>`:""}
@@ -956,7 +962,7 @@ async function recordClipSegments(g,segments,options){
         throw HandballClipExport.exportError("fonte-divergente",
           "O MP4 seleccionado não bate com a referência guardada ("+
           (ref.name||"referência")+" vs "+entry.name+"; tamanho/duração diferentes). "+
-          "Selecciona o MP4 deste jogo ou actualiza a referência no passo 4 antes de exportar.");
+          "Selecciona o MP4 deste jogo ou actualiza a referência na aba Vídeo antes de exportar.");
     }
     const srcBps=meta.localMp4&&meta.localMp4.size&&meta.localMp4.durationSeconds
       ?meta.localMp4.size*8/meta.localMp4.durationSeconds:0;
@@ -1124,7 +1130,7 @@ async function exportClipsAction(g,mode,rerender){
   if(clipExportState&&clipExportState.running){
     mostrarMensagem("Já há uma exportação a correr. Cancela ou espera que termine.");return;}
   if(!hasLocalVideo(g)){
-    mostrarMensagem("Selecciona primeiro o MP4 local no passo 4, nesta sessão do Mac. O ficheiro nunca vai para a Drive.");return;}
+    mostrarMensagem("Selecciona primeiro o MP4 local na aba Vídeo, nesta sessão do Mac. O ficheiro nunca vai para a Drive.");return;}
   primeExportAudio();
   const caps=exportCapabilities();
   if(!caps.ok){
@@ -1246,7 +1252,7 @@ function localAnalysisSuggestionRows(g,meta,canEdit){
     .sort((a,b)=>(order[a.status]-order[b.status])||
       a.suggestedStartSeconds-b.suggestedStartSeconds);
   if(!suggestions.length)
-    return '<p class="hint">Ainda sem sugestões de análise local. No Mac, selecciona o MP4 no passo 4, gera cortes e carrega em Analisar MP4 local.</p>';
+    return '<p class="hint">Ainda sem sugestões de análise local. No Mac, selecciona o MP4 na aba Vídeo, gera cortes e carrega em Analisar MP4 local.</p>';
   const statusLabel={proposta:"Sugestão por aplicar",medicao:"Medição (confirmado)",
     aplicada:"Aplicada por ti",ignorada:"Ignorada por ti"};
   return suggestions.slice(0,120).map(suggestion=>{
@@ -1328,7 +1334,7 @@ function localAnalysisSectionHtml(g,meta,canEdit){
   </div>
   <p class="hint" id="localAnalysisSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para analisar localmente."
-    :"Selecciona o MP4 local no passo 4 nesta sessão. A referência sincronizada não chega e o YouTube não dá frames/áudio à app."}</p>
+    :"Selecciona o MP4 local na aba Vídeo nesta sessão. A referência sincronizada não chega e o YouTube não dá frames/áudio à app."}</p>
   <p class="row"><button id="localAnalysisRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Analisar MP4 local</button>
   <button id="localAnalysisCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar análise</button>
   <button id="localAnalysisApplyHighBtn" style="flex:1;padding:12px" ${running||!summary.proposed?"disabled":""}>Aplicar sugestões de confiança alta</button></p>
@@ -1588,7 +1594,7 @@ async function analyzeLocalMp4ForGame(g,rerender){
   if(localAnalysisState&&localAnalysisState.running){
     mostrarMensagem("Já há uma análise local a correr. Cancela ou espera que termine.");return null;}
   if(!hasLocalVideo(g)){
-    mostrarMensagem("Selecciona primeiro o MP4 local no passo 4, nesta sessão do Mac. O YouTube não dá frames/áudio à app e o vídeo nunca vai para a Drive.");return null;}
+    mostrarMensagem("Selecciona primeiro o MP4 local na aba Vídeo, nesta sessão do Mac. O YouTube não dá frames/áudio à app e o vídeo nunca vai para a Drive.");return null;}
   const settings=readLocalAnalysisSettings();
   if(!settings.useMotion&&!settings.useAudio&&!settings.useScoreboard){
     mostrarMensagem("Activa pelo menos movimento, áudio ou marcador para analisar.");return null;}
@@ -1892,7 +1898,7 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
   <p class="hint" id="nvidiaPlanStatus">Plano actual: ${plan.items.length} corte(s) (${plan.confirmedIndependent} confirmado(s) independente(s) para medição, mínimo ${plan.minimumConfirmed}; ${plan.proposed} proposto(s)), até ${plan.estimatedFrames} frame(s) JPEG de ${HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth}px, ${plan.estimatedRequests} pedido(s). Limites duros: ${HandballNvidiaPoc.NVIDIA_LIMITS.maxFrames} frames e ${Math.round(HandballNvidiaPoc.NVIDIA_LIMITS.maxTotalBytes/1048576)} MB por execução. ${escHtml(plan.warnings.join(" "))}</p>
   <p class="hint">${nvidiaKeyConfigured()?
     "Chave Nvidia configurada neste Mac (valor oculto)."
-    :"Sem chave Nvidia neste Mac: guarda-a em Mais → Definições → Google Drive → chave Nvidia. Sem chave, este POC fica desligado e o núcleo local continua."}</p>
+    :"Sem chave Nvidia neste Mac: mete-a no cartão API Nvidia no topo desta aba Avançado. Sem chave, este POC fica desligado e o núcleo local continua."}</p>
   <label class="videoConfirm"><input id="nvidiaConsent" type="checkbox"> Consinto enviar os frames seleccionados deste MP4 para a Nvidia nesta execução. Sei que saem do Mac para um serviço externo, sem nomes nem vídeo inteiro, mas com atletas visíveis e <b>podem incluir menores</b>; só consinto se tiver autorização para isso. Retenção e uso pela Nvidia regem-se pela minha conta e pelos termos/privacidade do serviço — a app não garante apagamento nem prazo de retenção. Pode ter custo/limites na minha conta.</label>
   <p class="row"><button id="nvidiaRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC Nvidia com consentimento</button>
   <button id="nvidiaCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
@@ -1981,12 +1987,12 @@ async function runNvidiaPocForGame(g,rerender){
   if(nvidiaPocState&&nvidiaPocState.running){
     mostrarMensagem("Já há um POC Nvidia a correr. Cancela ou espera.");return null;}
   if(!nvidiaKeyConfigured()){
-    mostrarMensagem("Sem chave Nvidia neste Mac o POC fica desligado. Guarda a chave em Mais → Definições → Google Drive; o núcleo local continua disponível.");return null;}
+    mostrarMensagem("Sem chave Nvidia neste Mac o POC fica desligado. Mete a chave em Vídeo → Avançado → API Nvidia; o núcleo local continua disponível.");return null;}
   const consentEl=$("nvidiaConsent");
   if(!consentEl||!consentEl.checked){
     mostrarMensagem("Sem consentimento explícito não envio frames para a Nvidia. Marca a caixa de consentimento desta execução.");return null;}
   if(!hasLocalVideo(g)){
-    mostrarMensagem("Selecciona primeiro o MP4 local no passo 4, nesta sessão do Mac. O YouTube não dá frames à app.");return null;}
+    mostrarMensagem("Selecciona primeiro o MP4 local na aba Vídeo, nesta sessão do Mac. O YouTube não dá frames à app.");return null;}
   const settings=readNvidiaSettings();
   const metaBefore=postgameMeta(g);
   const plan=HandballNvidiaPoc.buildNvidiaPlan(metaBefore.clips||{},settings);
@@ -2224,7 +2230,7 @@ function trackingTrackRows(g,meta,canEdit){
   const poc=HandballPostgameSync.normalizeTrackingPoc(meta.trackingPoc);
   const run=poc.runs[poc.runs.length-1];
   if(!run||!run.tracks.length)
-    return '<p class="hint">Ainda sem trilhos anónimos. No Mac, selecciona o MP4 no passo 4, declara as zonas visíveis e corre um POC curto explícito.</p>';
+    return '<p class="hint">Ainda sem trilhos anónimos. No Mac, selecciona o MP4 na aba Vídeo, declara as zonas visíveis e corre um POC curto explícito.</p>';
   const identityKey=id=>id&&id.nome?[id.team||"",id.numero??"",
     String(id.nome).normalize("NFD").replace(/[\u0300-\u036f]/g,"")
       .toLowerCase().trim()].join("|"):"";
@@ -2350,7 +2356,7 @@ function trackingPocSectionHtml(g,meta,canEdit){
   <p class="hint">Precisão/recall só com revisão manual dos trilhos e esperados: revê cada trilho como correcto, falso ou fragmentado. Sem isso, sem veredicto de precisão.</p>`:""}
   <p class="hint" id="trackingSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — POC local, sem upload."
-    :"Selecciona o MP4 local no passo 4 nesta sessão. O YouTube não dá frames à app."}</p>
+    :"Selecciona o MP4 local na aba Vídeo nesta sessão. O YouTube não dá frames à app."}</p>
   <label class="videoConfirm"><input id="trackingConsent" type="checkbox"> Quero correr este POC curto de tracking anónimo neste Mac. Sei que é investigação parcial, sem upload, sem identidade automática e sem posições completas do campo.</label>
   <p class="row"><button id="trackingRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC curto de tracking</button>
   <button id="trackingCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
@@ -2448,7 +2454,7 @@ async function runTrackingPocForGame(g,rerender){
   if(!consentEl||!consentEl.checked){
     mostrarMensagem("Sem confirmação explícita o POC de tracking não corre. Marca a caixa do troço curto sem upload.");return null;}
   if(!hasLocalVideo(g)){
-    mostrarMensagem("Selecciona primeiro o MP4 local no passo 4, nesta sessão do Mac. O YouTube não dá frames à app.");return null;}
+    mostrarMensagem("Selecciona primeiro o MP4 local na aba Vídeo, nesta sessão do Mac. O YouTube não dá frames à app.");return null;}
   const settings=readTrackingSettings();
   const metaBefore=postgameMeta(g);
   const plan=HandballTrackingPoc.buildTrackingPlan({...settings,consent:true,
@@ -3379,11 +3385,16 @@ function readVideoMarginsFromForm(){
   return HandballPostgameSync.normalizeVideoMargins(margins);
 }
 function bindVideoSection(g,rerender){
-  document.querySelectorAll("[data-video-goto]").forEach(btn=>btn.onclick=()=>{
-    const el=$(btn.dataset.videoGoto); if(!el)return;
-    if(el.tagName==="DETAILS")el.open=true;
-    el.scrollIntoView({behavior:"smooth",block:"start"});
-    const h=el.querySelector("h4,summary"); if(h)h.focus({preventScroll:true});});
+  const videoRoot=document.querySelector('[data-game-section="video"]');
+  HandballVideoTabs.bindVideoWorkTabs(videoRoot,g.id);
+  HandballVideoTabs.bindNvidiaKeyCard(videoRoot,{
+    getKey:()=>ctx.driveConfig&&ctx.driveConfig.nvidiaApiKey,
+    setKey:value=>{ctx.driveConfig.nvidiaApiKey=value;},
+    saveConfig:saveDriveConfig,renderDrive,
+    message:mostrarMensagem,
+    confirm:text=>confirmarNaApp(text),
+    testKey:key=>HandballNvidiaPoc.testNvidiaApiKey(key)
+  });
   const exp=$("sessionExportBtn");
   if(exp)exp.onclick=()=>download(sessionFileName(g),sessionContent(g),"application/json");
   clipReviewRerender=rerender;

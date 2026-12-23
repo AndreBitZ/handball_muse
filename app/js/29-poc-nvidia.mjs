@@ -8,11 +8,13 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.84.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.84.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.85.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.85.0";
 
 export const NVIDIA_ENDPOINT =
   "https://integrate.api.nvidia.com/v1/chat/completions";
+export const NVIDIA_MODELS_ENDPOINT =
+  "https://integrate.api.nvidia.com/v1/models";
 export const NVIDIA_DEFAULT_MODEL = "meta/llama-3.2-11b-vision-instruct";
 export const NVIDIA_MIN_COMPARABLE_CONFIRMED = 5;
 export const NVIDIA_LIMITS = Object.freeze({
@@ -260,6 +262,53 @@ export function classifyNvidiaError(status, message) {
   return { kind: "rede", stop: false, message:
     "Sem resposta da Nvidia (rede/CORS/timeout). " + text +
     " O núcleo local continua disponível." };
+}
+
+// Teste da chave guardada: GET de modelos, sem frames, sem video, sem
+// nomes. A chave vai apenas no cabecalho para a propria Nvidia, por
+// clique explicito do utilizador. Rede/CORS e inconclusivo, nao prova
+// chave errada; 401/403 prova recusa; 429 prova chave aceite com limite.
+export async function testNvidiaApiKey(apiKey, options = {}) {
+  const key = String(apiKey || "").trim();
+  if (key.length < 12)
+    return { ok: false, kind: "chave", status: 0,
+      message: "Chave Nvidia incompleta neste Mac. Cola a chave completa em Vídeo → Avançado → API Nvidia e guarda." };
+  const fetchImpl = options.fetchImpl ||
+    (typeof fetch === "function" ? fetch : null);
+  if (!fetchImpl)
+    return { ok: false, kind: "rede", status: 0,
+      message: "Teste inconclusivo: este browser não fez o pedido à Nvidia. A chave continua guardada só neste Mac." };
+  const timeoutMs = Math.max(1000, Math.min(30000,
+    Number(options.timeoutMs) || 15000));
+  const controller = typeof AbortController === "function"
+    ? new AbortController() : null;
+  const timer = controller
+    ? setTimeout(() => controller.abort(), timeoutMs) : null;
+  try {
+    const response = await fetchImpl(NVIDIA_MODELS_ENDPOINT, {
+      method: "GET",
+      headers: { Authorization: "Bearer " + key },
+      signal: controller ? controller.signal : undefined
+    });
+    const status = Number(response && response.status) || 0;
+    if (status >= 200 && status < 300)
+      return { ok: true, kind: "aceite", status,
+        message: "Chave Nvidia aceite neste Mac. Não foram enviados frames. Correr o POC continua a exigir consentimento em cada execução." };
+    if (status === 401 || status === 403)
+      return { ok: false, kind: "chave", status,
+        message: "Nvidia recusou a chave guardada (HTTP " + status + "). Substitui-a em Vídeo → Avançado → API Nvidia; o núcleo local continua disponível." };
+    if (status === 429)
+      return { ok: true, kind: "limite", status,
+        message: "Chave Nvidia aceite, mas a conta atingiu o limite de pedidos (HTTP 429). Tenta o POC mais tarde." };
+    return { ok: false, kind: "inconclusivo", status,
+      message: "Teste inconclusivo: Nvidia respondeu HTTP " + (status || "?") +
+        " ao pedido de modelos. Não prova chave errada; a chave continua guardada só neste Mac." };
+  } catch (error) {
+    return { ok: false, kind: "rede", status: 0,
+      message: "Teste inconclusivo: sem resposta da Nvidia (rede/CORS/timeout). Não prova chave errada; a chave continua guardada só neste Mac." };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
 }
 
 // Executa o POC com fetch injectavel (testes usam mock; nunca há chave
@@ -537,9 +586,9 @@ export const ignoreNvidiaSuggestions =
   HandballLocalAnalysis.ignoreLocalAnalysisSuggestions;
 
 export const HandballNvidiaPoc = Object.freeze({
-  NVIDIA_ENDPOINT, NVIDIA_DEFAULT_MODEL, NVIDIA_LIMITS,
+  NVIDIA_ENDPOINT, NVIDIA_MODELS_ENDPOINT, NVIDIA_DEFAULT_MODEL, NVIDIA_LIMITS,
   NVIDIA_MIN_COMPARABLE_CONFIRMED,
   buildNvidiaPlan, buildNvidiaRequest, parseNvidiaResponse,
-  classifyNvidiaError, runNvidiaPoc, compareNvidiaVsLocal,
+  classifyNvidiaError, testNvidiaApiKey, runNvidiaPoc, compareNvidiaVsLocal,
   nvidiaPocSummary, applyNvidiaSuggestions, ignoreNvidiaSuggestions
 });
