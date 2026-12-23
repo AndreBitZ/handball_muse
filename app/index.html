@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.87.0">
-<link rel="icon" href="icon.svg?v=v8.87.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.88.0">
+<link rel="icon" href="icon.svg?v=v8.88.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.87.0">
+<link rel="stylesheet" href="css/app.css?v=v8.88.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -56,7 +56,7 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.87.0"></script>
+<script src="js/atualizar.js?v=v8.88.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
@@ -226,11 +226,13 @@
         <h3 id="nvidiaSettingsTitle">API Nvidia — só neste Mac</h3>
         <p class="hint"><b>O browser não consegue chamar a Nvidia directamente:</b> a Nvidia não autoriza esta origem por CORS, por isso o teste antigo ficava inconclusivo e nem validava a chave. A forma segura é o <b>ajudante local</b>: corre só neste Mac, pede a chave escondida no Terminal, fica com ela apenas na memória e fala com a Nvidia fora do browser.</p>
         <ol class="hint">
-          <li>Descarrega o ajudante local.</li>
-          <li>No Terminal do Mac, corre <code>python3 ~/Downloads/handball-muse-nvidia-local.command</code>.</li>
+          <li>Carrega <b>Descarregar ajudante (.py)</b>. Não abras o ficheiro com duplo clique.</li>
+          <li>Abre a app <b>Terminal</b> no Mac.</li>
+          <li>Carrega <b>Copiar comando do Terminal</b>, cola no Terminal e prime <b>Enter</b>. Não precisas de mudar permissões nem usar chmod.</li>
           <li>Cola a chave Nvidia quando ele pedir — não aparece no ecrã.</li>
           <li>Mete aqui o código que o ajudante mostrar e carrega <b>Testar via ajudante local</b>.</li>
         </ol>
+        <p class="hint">Comando exacto: <code id="nvidiaHelperCommand">python3 "$(ls -t ~/Downloads/handball-muse-nvidia-local*.py 2>/dev/null | head -n 1)"</code><br>Se descarregares mais do que uma vez e o Safari criar nomes como <code>handball-muse-nvidia-local (1).py</code>, este comando escolhe automaticamente o ficheiro .py mais recente em Downloads.</p>
         <p class="hint">O que isto dá: um modelo de visão lê frames seleccionados e sugere janelas de corte. Não identifica atletas, não faz tracking e nunca aplica sozinho. Modelo actual: <code>nvidia/nemotron-3-nano-omni-30b-a3b-reasoning</code>. No plano gratuito de prototipagem, a Nvidia indica até 40 pedidos/minuto na maioria dos modelos e sem facturação por token; o limite pessoal está na tua conta. É serviço de teste, não produção.</p>
         <p class="hint"><b>Privacidade dura:</b> nos termos de teste, a Nvidia pode recolher conteúdo enviado e gerado para melhorar produtos e modelos, e dados pessoais não devem ser enviados salvo permissão expressa do serviço. Não uses frames com menores ou atletas identificáveis sem base e autorização claras; para Sub18, fica pelo método local.</p>
         <p class="hint" id="nvidiaApiKeyState"><b>Ajudante local Nvidia: por emparelhar neste Mac.</b></p>
@@ -238,7 +240,8 @@
           <input id="nvidiaApiKey" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="Ex.: A-B-2345">
         </label>
         <p class="row">
-          <a id="nvidiaHelperDownload" class="button primary" href="nvidia-local.command?v=v8.87.0" download="handball-muse-nvidia-local.command">Descarregar ajudante local Mac</a>
+          <a id="nvidiaHelperDownload" class="button primary" href="nvidia-local.py?v=v8.88.0" download="handball-muse-nvidia-local.py">Descarregar ajudante (.py)</a>
+          <button type="button" id="nvidiaCopyCommandBtn">Copiar comando do Terminal</button>
           <button type="button" id="nvidiaSaveBtn">Guardar código neste Mac</button>
           <button type="button" id="nvidiaTestBtn" disabled>Testar via ajudante local</button>
           <button type="button" id="nvidiaClearBtn" disabled>Esquecer código</button>
@@ -359,8 +362,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.87.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.88.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.87.0"></script>
+<script type="module" src="js/main.mjs?v=v8.88.0"></script>
 </body>
 </html>

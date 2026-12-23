@@ -8,8 +8,8 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.87.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.87.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.88.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.88.0";
 
 // A Nvidia nao devolve cabecalhos CORS para a origem da app: o Safari
 // bloqueia o preflight e o pedido directo nunca valida a chave. A app fala

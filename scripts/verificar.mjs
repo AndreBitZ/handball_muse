@@ -43,8 +43,8 @@ for (const file of walk(path.join(root, "app/js"))) {
 // Tectos actuais arredondados: partir módulos gigantes é trabalho próprio;
 // o CI impede que cresçam sem decisão explícita.
 const budgets = {
-  "07-export-drive-config.mjs": 221000,
-  "09b-drive-merge-sync.mjs": 138500,
+  "07-export-drive-config.mjs": 221100,
+  "09b-drive-merge-sync.mjs": 139500,
   "22-posjogo-sync.mjs": 109500,
   "06b-live-leitura.mjs": 135500,
   "04-jogos-equipas-perfis.mjs": 129500

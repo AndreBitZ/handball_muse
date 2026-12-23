@@ -1,12 +1,12 @@
 // handball_muse modulo 09b-drive-merge-sync.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.87.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.87.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.87.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.87.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.87.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.87.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.87.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.88.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.88.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.88.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.88.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.88.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.88.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.88.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -2168,6 +2168,24 @@ if(inspectBtn)inspectBtn.onclick=driveAction(async()=>{
 const confirmBaseBtn=$("driveConfirmBaseBtn");
 if(confirmBaseBtn)confirmBaseBtn.onclick=driveAction(confirmInspectedBase);
 const nvidiaKeyStatus=text=>{const el=$("nvidiaApiKeyStatus");if(el)el.textContent=text;};
+const nvidiaCopyCommandBtn=$("nvidiaCopyCommandBtn");
+if(nvidiaCopyCommandBtn)nvidiaCopyCommandBtn.onclick=async()=>{
+  const commandEl=$("nvidiaHelperCommand");
+  const command=commandEl?commandEl.textContent.trim():"";
+  try{
+    if(!navigator.clipboard||!command)throw new Error("sem clipboard");
+    await navigator.clipboard.writeText(command);
+    nvidiaKeyStatus("Comando copiado. Abre o Terminal, cola e prime Enter.");
+    mostrarMensagem("Comando copiado. Abre o Terminal, cola e prime Enter.");
+  }catch(error){
+    if(commandEl){
+      const range=document.createRange();range.selectNodeContents(commandEl);
+      const selection=window.getSelection();selection.removeAllRanges();selection.addRange(range);
+    }
+    nvidiaKeyStatus("Nao foi possivel copiar automaticamente; o comando ficou seleccionado para copiares.");
+    mostrarMensagem("O comando ficou seleccionado. Copia, cola no Terminal e prime Enter.");
+  }
+};
 const nvidiaSaveBtn=$("nvidiaSaveBtn");
 if(nvidiaSaveBtn)nvidiaSaveBtn.onclick=()=>{
   if(deviceRole()!=="postgame"){
