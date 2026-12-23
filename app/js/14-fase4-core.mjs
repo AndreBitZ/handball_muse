@@ -1,32 +1,16 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { APP_VERSION, SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01-utils-xg.mjs?v=v8.91.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.91.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.92.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.92.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.92.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
   "Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
 export const zoneOf = zoneOfEvent;
-// Espelho de pointsOf (03-live-core) para o nucleo puro/worker nao depender
-// do registo ao vivo. Se a formula mudar, mudar nos dois sitios.
-export function pointsOf(ev, priorExclusions) {
-  const xg = xgOf(ev);
-  switch (ev.resultado) {
-    case "Golo": return xg == null ? 0 : 10 * (1 - xg) + 1;
-    case "Defesa": case "Fora / Poste": return xg == null ? 0 : 1 - 10 * xg;
-    case "Falha Técnica": case "Perda Bola": return -6;
-    case "Roubo Sofrido": return -8;
-    case "Bloco Sofrido": return -4;
-    case "Bloco": return 4;
-    case "Roubo Feito": return 6;
-    case "Falta Sofrida": return 1;
-    case "7m": return 4;
-    case "Exclusão 2'": return -[3, 4, 6][Math.min(priorExclusions || 0, 2)];
-    case "Desqualificação": return -12;
-    default: return 0;
-  }
-}
+// pointsOf importado do nucleo puro 01a: sem espelho local.
+export { pointsOf };
 // Hash FNV-1a dos campos que afectam agregados: muda evento, muda hash,
 // cache invalida. Nao e seguranca, e deteccao de mudanca.
 export function hashGame(g) {

@@ -11,11 +11,11 @@ const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 const jsFiles = [...walk(path.join(root, "app/js")), path.join(root, "app/sw.js"),
   path.join(root, "teste-core.mjs"), path.join(root, "teste-app.js"),
-  path.join(root, "teste-drive.js"), path.join(root, "teste-fragmentos.js"),
+  path.join(root, "teste-drive.js"), path.join(root, "teste-fragmentos.js"), path.join(root, "teste-nucleo-puro.mjs"),
   path.join(root, "teste-harness.js"), path.join(root, "scripts/verificar.mjs")];
 for (const file of jsFiles) execFileSync(process.execPath, ["--check", file], { stdio: "inherit" });
 
-const versionSource = fs.readFileSync(path.join(root, "app/js/01-utils-xg.mjs"), "utf8");
+const versionSource = fs.readFileSync(path.join(root, "app/js/00b-versao.mjs"), "utf8");
 const version = versionSource.match(/APP_VERSION="(v[^"]+)"/)?.[1];
 if (!version) throw new Error("APP_VERSION não encontrada");
 const versionFiles = [...jsFiles, path.join(root, "app/index.html"),
@@ -53,4 +53,17 @@ for (const [name, max] of Object.entries(budgets)) {
   const size = fs.statSync(path.join(root, "app/js", name)).size;
   if (size > max) throw new Error(`${name} tem ${size} bytes, acima do tecto ${max}; partir módulo ou rever tecto conscientemente`);
 }
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto`);
+// Arquitectura etapa 2: fronteira do núcleo puro. Estatística/xG/rating,
+// posses, agregados e Plus/Minus não podem voltar a importar interface,
+// contexto global, DOM, storage ou rede. A apresentação importa o núcleo;
+// nunca o contrário.
+const pureFiles = ["00b-versao.mjs", "01a-nucleo-estatistico.mjs",
+  "12-etapa4-posses.mjs", "14-fase4-core.mjs", "19-plus-minus.mjs"];
+const pureForbidden = /\b(document|localStorage|sessionStorage|navigator|caches)\b|fetch\s*\(|01-utils-xg|contexto\.mjs/;
+for (const name of pureFiles) {
+  const text = fs.readFileSync(path.join(root, "app/js", name), "utf8");
+  if (pureForbidden.test(text))
+    throw new Error(`${name} atravessou a fronteira do núcleo puro`);
+}
+
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado`);

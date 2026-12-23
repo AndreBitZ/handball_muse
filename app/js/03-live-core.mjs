@@ -1,8 +1,9 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.91.0";
-import { semAcentos, escHtml, xgOf, PAIR_RESULTS, resultLabel , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.91.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.91.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.92.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.92.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.92.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.92.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
@@ -20,24 +21,7 @@ const fmtClock = s => s==null||!isFinite(Number(s)) ? "--:--" : String(Math.floo
 const oppLabel = () => ctx.game.oppName || "Adversário";
 const homeLabel = () => ctx.game.homeName || "MinhaEquipa";
 
-// xgOf vive no nucleo ES 01-utils-xg.mjs (importado por main.mjs).
-function pointsOf(ev, priorExclusions){
-  const xg = xgOf(ev);
-  switch(ev.resultado){
-    case "Golo": return xg==null?0:10*(1-xg)+1;
-    case "Defesa": case "Fora / Poste": return xg==null?0:1-10*xg;
-    case "Falha Técnica": case "Perda Bola": return -6;
-    case "Roubo Sofrido": return -8;
-    case "Bloco Sofrido": return -4;
-    case "Bloco": return 4;
-    case "Roubo Feito": return 6;
-    case "Falta Sofrida": return 1;
-    case "7m": return 4;
-    case "Exclusão 2'": return -[3,4,6][Math.min(priorExclusions,2)];
-    case "Desqualificação": return -12;
-    default: return 0;
-  }
-}
+// pointsOf vive no nucleo puro 01a (fonte unica Ao vivo/agregados).
 // Exclusões activas ao tempo de jogo actual (2 min de tempo de jogo)
 function activeExclusions(){
   const now = clockSec();

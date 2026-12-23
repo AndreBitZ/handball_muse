@@ -3,8 +3,8 @@
 // esse modulo nao crescer. A chave nunca entra nesta pagina: vive so na
 // memoria do ajudante local. Fora da ponte, um clique abre a ponte activa
 // e o teste arranca la dentro; dentro, o mesmo botao testa directamente.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.91.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.91.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.92.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.92.0";
 const $ = (...args) => callModule("$", ...args);
 const deviceRole = (...args) => callModule("deviceRole", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);

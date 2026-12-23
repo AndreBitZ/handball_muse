@@ -20,8 +20,8 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.91.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.91.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.92.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.92.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";

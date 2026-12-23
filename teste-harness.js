@@ -9,13 +9,15 @@ function inlineModules() {
   const read = f => fs.readFileSync(APP_DIR + "js/" + f, "utf8");
   const strip = s => s
     .replace(/^import[^;]+;\s*$/gm, "")
-    .replace(/^export\s*\{[^}]*\};\s*$/gm, "")
+    .replace(/^export\s*\{[^}]*\}(?:\s*from\s*"[^"]+")?;\s*$/gm, "")
     .replace(/^export\s+/gm, "");
   const wrap = f => "(()=>{\n" + strip(read(f)) + "\n})();";
   const parts = [
     strip(read("contexto.mjs")),
     "ctx.lazyLoaded={relatorios:true,treino:true,leitura:true,posjogo:true}; window.__ctx=ctx;",
     "const HandballContracts=(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\nreturn HandballContracts;})();",
+    strip(read("00b-versao.mjs")),
+    strip(read("01a-nucleo-estatistico.mjs")),
     strip(read("01-utils-xg.mjs")),
     "const HandballCourt=(()=>{\n"+strip(read("01b-campo-oficial.mjs"))+"\nreturn HandballCourt;})();",
     "const HandballPossessions=(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\nreturn HandballPossessions;})();",
