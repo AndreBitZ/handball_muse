@@ -916,17 +916,17 @@ function mergeLocalAnalysis(local, remote) {
   });
 }
 
-// Etapa 9: POC Nvidia opcional. Guardam-se so definicoes (modelo,
+// Etapa 9: POC Nvidia. Guardam-se definicoes (modelo,
 // limites, preco opcional), execucoes e sugestoes como metadados. A
-// chave, os frames e o MP4 NUNCA entram aqui nem sincronizam.
+// chave/frames/MP4 nunca sincronizam.
 export function normalizeNvidiaPocSettings(raw) {
   const src = isObj(raw) ? raw : {};
   const model = cleanText(src.model, 120);
   const maxClips = numOrNull(src.maxClips);
   const price = numOrNull(src.pricePerMillionTokensEur);
   return withUnknown(src, {
-    model: /^[A-Za-z0-9._\/-]+$/.test(model)
-      ? model : "meta/llama-3.2-11b-vision-instruct",
+    model: /^[A-Za-z0-9._\/-]+$/.test(model) && !model.includes("llama-3.2-11b")
+      ? model : "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
     maxClips: maxClips === null ? 6
       : Math.max(1, Math.min(12, Math.round(maxClips))),
     pricePerMillionTokensEur: price === null || price <= 0 ? null

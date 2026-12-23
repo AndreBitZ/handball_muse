@@ -8,14 +8,18 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.86.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.86.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.87.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.87.0";
 
-export const NVIDIA_ENDPOINT =
-  "https://integrate.api.nvidia.com/v1/chat/completions";
-export const NVIDIA_MODELS_ENDPOINT =
-  "https://integrate.api.nvidia.com/v1/models";
-export const NVIDIA_DEFAULT_MODEL = "meta/llama-3.2-11b-vision-instruct";
+// A Nvidia nao devolve cabecalhos CORS para a origem da app: o Safari
+// bloqueia o preflight e o pedido directo nunca valida a chave. A app fala
+// apenas com o ajudante local do Mac; a chave vive so na memoria dele.
+export const NVIDIA_LOCAL_BASE = "http://127.0.0.1:8765";
+export const NVIDIA_ENDPOINT = NVIDIA_LOCAL_BASE + "/chat";
+export const NVIDIA_TEST_ENDPOINT = NVIDIA_LOCAL_BASE + "/test";
+export const NVIDIA_MODELS_ENDPOINT = NVIDIA_TEST_ENDPOINT;
+export const NVIDIA_DEFAULT_MODEL =
+  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
 export const NVIDIA_MIN_COMPARABLE_CONFIRMED = 5;
 export const NVIDIA_LIMITS = Object.freeze({
   maxClips: 12,            // cortes por execucao POC
@@ -259,53 +263,64 @@ export function classifyNvidiaError(status, message) {
   if (status)
     return { kind: "pedido", stop: false, message:
       "Nvidia recusou o pedido (HTTP " + status + "). " + text };
-  return { kind: "rede", stop: false, message:
-    "Sem resposta da Nvidia (rede/CORS/timeout). " + text +
+  return { kind: "rede", stop: true, message:
+    "Ajudante local Nvidia nao respondeu neste Mac. Confirma que a janela " +
+    "do ajudante continua aberta e o codigo esta certo. " + text +
     " O núcleo local continua disponível." };
 }
 
-// Teste da chave guardada: GET de modelos, sem frames, sem video, sem
-// nomes. A chave vai apenas no cabecalho para a propria Nvidia, por
-// clique explicito do utilizador. Rede/CORS e inconclusivo, nao prova
-// chave errada; 401/403 prova recusa; 429 prova chave aceite com limite.
-export async function testNvidiaApiKey(apiKey, options = {}) {
-  const key = String(apiKey || "").trim();
-  if (key.length < 12)
-    return { ok: false, kind: "chave", status: 0,
-      message: "Chave Nvidia incompleta neste Mac. Cola a chave completa em Mais → Definições → API Nvidia e guarda." };
+// Teste real sem frames: a app chama o ajudante local com o codigo de
+// emparelhamento; ele faz um pedido minimo de texto a Nvidia. /v1/models
+// e publico e aceita ate chave invalida, por isso nao serve para validar.
+export async function testNvidiaApiKey(pairCode, options = {}) {
+  const pair = String(pairCode || "").trim().toUpperCase();
+  if (pair.length < 6)
+    return { ok: false, kind: "emparelhamento", status: 0,
+      message: "Falta o codigo do ajudante local. Descarrega e corre o ajudante em Mais → Definições → API Nvidia; a chave mete-se escondida no Terminal dele." };
   const fetchImpl = options.fetchImpl ||
     (typeof fetch === "function" ? fetch : null);
   if (!fetchImpl)
     return { ok: false, kind: "rede", status: 0,
-      message: "Teste inconclusivo: este browser não fez o pedido à Nvidia. A chave continua guardada só neste Mac." };
-  const timeoutMs = Math.max(1000, Math.min(30000,
-    Number(options.timeoutMs) || 15000));
+      message: "Este browser nao chamou o ajudante local Nvidia." };
+  const timeoutMs = Math.max(1000, Math.min(60000,
+    Number(options.timeoutMs) || 50000));
   const controller = typeof AbortController === "function"
     ? new AbortController() : null;
   const timer = controller
     ? setTimeout(() => controller.abort(), timeoutMs) : null;
   try {
-    const response = await fetchImpl(NVIDIA_MODELS_ENDPOINT, {
-      method: "GET",
-      headers: { Authorization: "Bearer " + key },
+    const response = await fetchImpl(NVIDIA_TEST_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-HM-Pair": pair },
+      body: JSON.stringify({ model: options.model || NVIDIA_DEFAULT_MODEL }),
       signal: controller ? controller.signal : undefined
     });
     const status = Number(response && response.status) || 0;
-    if (status >= 200 && status < 300)
-      return { ok: true, kind: "aceite", status,
-        message: "Chave Nvidia aceite neste Mac. Não foram enviados frames. Correr o POC continua a exigir consentimento em cada execução." };
-    if (status === 401 || status === 403)
-      return { ok: false, kind: "chave", status,
-        message: "Nvidia recusou a chave guardada (HTTP " + status + "). Substitui-a em Mais → Definições → API Nvidia; o núcleo local continua disponível." };
-    if (status === 429)
-      return { ok: true, kind: "limite", status,
-        message: "Chave Nvidia aceite, mas a conta atingiu o limite de pedidos (HTTP 429). Tenta o POC mais tarde." };
-    return { ok: false, kind: "inconclusivo", status,
-      message: "Teste inconclusivo: Nvidia respondeu HTTP " + (status || "?") +
-        " ao pedido de modelos. Não prova chave errada; a chave continua guardada só neste Mac." };
+    let payload = null;
+    try { payload = await response.json(); } catch (e) { payload = null; }
+    const upstream = Number(payload && payload.status) || status;
+    if (payload && payload.ok)
+      return { ok: true, kind: "aceite", status: upstream,
+        message: "Chave e modelo Nvidia aceites (" +
+          (payload.model || NVIDIA_DEFAULT_MODEL) +
+          "). Teste de texto minimo, sem frames. A chave ficou so no ajudante local deste Mac." };
+    if (status === 401)
+      return { ok: false, kind: "emparelhamento", status,
+        message: "Codigo de emparelhamento errado. Copia o codigo actual da janela do ajudante local; a chave Nvidia nao foi testada." };
+    if (upstream === 401 || upstream === 403)
+      return { ok: false, kind: "chave", status: upstream,
+        message: "Nvidia recusou a chave do ajudante local (HTTP " + upstream + "). Fecha o ajudante, corre outra vez e cola a chave completa escondida no Terminal." };
+    if (upstream === 404)
+      return { ok: false, kind: "modelo", status: upstream,
+        message: "Modelo Nvidia nao encontrado (HTTP 404). Usa " + NVIDIA_DEFAULT_MODEL + " ou confirma o modelo na tua conta." };
+    if (upstream === 429)
+      return { ok: true, kind: "limite", status: upstream,
+        message: "Chave reconhecida, mas a conta atingiu o limite Nvidia (HTTP 429). Tenta mais tarde." };
+    return { ok: false, kind: "inconclusivo", status: upstream,
+      message: "Teste Nvidia inconclusivo: ajudante local respondeu, Nvidia HTTP " + (upstream || "?") + ". Nao prova chave errada." };
   } catch (error) {
-    return { ok: false, kind: "rede", status: 0,
-      message: "Teste inconclusivo: sem resposta da Nvidia (rede/CORS/timeout). Não prova chave errada; a chave continua guardada só neste Mac." };
+    return { ok: false, kind: "ajudante", status: 0,
+      message: "Ajudante local Nvidia nao respondeu em 127.0.0.1. Corre-o outra vez no Mac, mantem a janela aberta e confirma o codigo. Isto nao testa nem expoe a chave." };
   } finally {
     if (timer) clearTimeout(timer);
   }
@@ -320,12 +335,13 @@ export async function runNvidiaPoc(options = {}) {
     return { ok: false, blocked: "consentimento", requests: 0,
       error: "Sem consentimento explícito não envio frames para a " +
         "Nvidia. O núcleo local continua disponível." };
-  const apiKey = String(options.apiKey || "").trim();
-  if (!apiKey)
-    return { ok: false, blocked: "sem-chave", requests: 0,
-      error: "Sem chave Nvidia neste Mac o POC fica desligado. " +
-        "Guarda a chave em Mais → Definições → API Nvidia (só neste " +
-        "Mac); o núcleo local não precisa dela." };
+  const pairCode = String(options.pairCode || options.apiKey || "")
+    .trim().toUpperCase();
+  if (pairCode.length < 6)
+    return { ok: false, blocked: "sem-ajudante", requests: 0,
+      error: "Sem ajudante local Nvidia emparelhado o POC fica desligado. " +
+        "Corre o ajudante em Mais → Definições → API Nvidia e mete o codigo; " +
+        "o núcleo local não precisa dele." };
   const items = (options.items || []).slice(0, NVIDIA_LIMITS.maxClips);
   const fetchImpl = options.fetchImpl ||
     (typeof fetch === "function" ? fetch : null);
@@ -372,7 +388,7 @@ export async function runNvidiaPoc(options = {}) {
       const response = await fetchImpl(NVIDIA_ENDPOINT, {
         method: "POST",
         headers: {
-          "Authorization": "Bearer " + apiKey,
+          "X-HM-Pair": pairCode,
           "Content-Type": "application/json",
           "Accept": "application/json"
         },
@@ -553,9 +569,9 @@ export function compareNvidiaVsLocal(clips, nvidia, local, options = {}) {
       Math.round((nvidia ? nvidia.bytesSent : 0) / 1024) +
       " KB) saíram do Mac para a Nvidia nesta execução, sem nomes " +
       "nem vídeo inteiro, mas com atletas visíveis — podem incluir " +
-      "menores. Retenção e uso pela Nvidia regem-se pela tua conta e " +
-      "pelos termos/privacidade do serviço; a app não garante " +
-      "apagamento nem prazo de retenção.",
+      "menores. Nos termos de teste a Nvidia pode recolher conteudo " +
+      "para melhorar produtos/modelos; dados pessoais exigem " +
+      "permissao expressa do servico.",
     verdict
   };
 }
@@ -586,7 +602,8 @@ export const ignoreNvidiaSuggestions =
   HandballLocalAnalysis.ignoreLocalAnalysisSuggestions;
 
 export const HandballNvidiaPoc = Object.freeze({
-  NVIDIA_ENDPOINT, NVIDIA_MODELS_ENDPOINT, NVIDIA_DEFAULT_MODEL, NVIDIA_LIMITS,
+  NVIDIA_LOCAL_BASE, NVIDIA_ENDPOINT, NVIDIA_TEST_ENDPOINT,
+  NVIDIA_MODELS_ENDPOINT, NVIDIA_DEFAULT_MODEL, NVIDIA_LIMITS,
   NVIDIA_MIN_COMPARABLE_CONFIRMED,
   buildNvidiaPlan, buildNvidiaRequest, parseNvidiaResponse,
   classifyNvidiaError, testNvidiaApiKey, runNvidiaPoc, compareNvidiaVsLocal,

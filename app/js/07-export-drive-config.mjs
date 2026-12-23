@@ -1,10 +1,10 @@
 // handball_muse modulo 07-export-drive-config.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.86.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.86.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.86.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.86.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.86.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.87.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.87.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.87.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.87.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.87.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -185,6 +185,9 @@ if(!Array.isArray(ctx.driveConfig.pendingFragments)) ctx.driveConfig.pendingFrag
 if(!ctx.driveConfig.folderIds) ctx.driveConfig.folderIds = {};
 if(!ctx.driveConfig.fileIds) ctx.driveConfig.fileIds = {};
 if(!Array.isArray(ctx.driveConfig.pendingDerivedKeys)) ctx.driveConfig.pendingDerivedKeys = [];
+// v8.87: a chave Nvidia saiu do browser. CORS da Nvidia bloqueava o teste e
+// guardar a chave na pagina nao servia; apaga a copia antiga deste aparelho.
+if(ctx.driveConfig.nvidiaApiKey) delete ctx.driveConfig.nvidiaApiKey;
 // Etapa 1 pos-jogo (seguranca iPad/Mac): papel, identidade e confirmacao da
 // primeira ligacao vivem SO neste aparelho (driveConfig local). Nunca entram
 // na base sincronizada, fragmentos, backups ou exports. Aparelho que ja
@@ -238,7 +241,7 @@ function invalidateDriveTrust(reason){
 }
 function credentialValues(){
   const values=[ctx.driveConfig.clientId,ctx.driveConfig.apiKey,
-    ctx.driveConfig.nvidiaApiKey,ctx.driveToken];
+    ctx.driveToken];
   return values.filter(v=>typeof v==="string"&&v.length>=4);
 }
 function assertNoLocalCredentials(value,label){
@@ -1805,7 +1808,7 @@ function bindLocalAnalysisSection(g,rerender){
 // erro, o nucleo local continua. Sugestoes so aplicam por botao.
 let nvidiaPocState=null; // {gameId,running,controller,status}
 function nvidiaKeyConfigured(){
-  return !!(ctx.driveConfig&&String(ctx.driveConfig.nvidiaApiKey||"").trim());
+  return !!(ctx.driveConfig&&String(ctx.driveConfig.nvidiaLocalPair||"").trim());
 }
 function nvidiaSuggestionRows(g,meta,canEdit){
   const clips=meta.clips||{};
@@ -1881,11 +1884,11 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
     (last.verdict?" Veredicto: "+escHtml(last.verdict):""):"";
   return `<div class="videoCard localAnalysisCard" id="nvidiaPocCard"><h4>POC Nvidia opcional — frames seleccionados</h4>
   <p class="hint">${canEdit?
-    "Opcional e desligado sem chave: envia só frames JPEG seleccionados do MP4 deste Mac para a Nvidia, <b>apenas com o teu consentimento explícito em cada execução</b>, sem nomes nem vídeo inteiro. A chave fica mascarada só neste Mac e nunca sincroniza. As respostas são sugestões; <b>nunca aplica sozinha</b>."
+    "Opcional e desligado sem chave: envia só frames JPEG seleccionados do MP4 deste Mac para a Nvidia, <b>apenas com o teu consentimento explícito em cada execução</b>, sem nomes nem vídeo inteiro. A chave fica só na memória do ajudante local deste Mac e nunca entra na app nem sincroniza. As respostas são sugestões; <b>nunca aplica sozinha</b>."
     :"O POC Nvidia faz-se só no Mac, com consentimento por execução. Aqui vês resumo e sugestões sincronizadas como metadados; chave e frames nunca vêm para este aparelho."}
   ${lastText}</p>
   <div class="clipConsultKpis localAnalysisKpis">
-    <span><b>${canEdit?(nvidiaKeyConfigured()?"Configurada":"Por configurar"):"Só no Mac"}</b><small>chave Nvidia neste aparelho</small></span>
+    <span><b>${canEdit?(nvidiaKeyConfigured()?"Configurada":"Por configurar"):"Só no Mac"}</b><small>ajudante local emparelhado</small></span>
     <span><b>${summary.proposed}</b><small>sugestões Nvidia por aplicar</small></span>
     <span><b>${last?last.framesSent+" frames":"—"}</b><small>enviados no último POC</small></span>
     <span><b>${last&&last.measurement&&last.measurement.confirmed?last.measurement.correctionsAvoided+" evitadas":"—"}</b><small>correcções evitadas (medição)</small></span>
@@ -1898,9 +1901,9 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
   </div>
   <p class="hint" id="nvidiaPlanStatus">Plano actual: ${plan.items.length} corte(s) (${plan.confirmedIndependent} confirmado(s) independente(s) para medição, mínimo ${plan.minimumConfirmed}; ${plan.proposed} proposto(s)), até ${plan.estimatedFrames} frame(s) JPEG de ${HandballNvidiaPoc.NVIDIA_LIMITS.frameWidth}px, ${plan.estimatedRequests} pedido(s). Limites duros: ${HandballNvidiaPoc.NVIDIA_LIMITS.maxFrames} frames e ${Math.round(HandballNvidiaPoc.NVIDIA_LIMITS.maxTotalBytes/1048576)} MB por execução. ${escHtml(plan.warnings.join(" "))}</p>
   <p class="hint">${nvidiaKeyConfigured()?
-    "Chave Nvidia configurada nas Definições deste Mac (valor oculto)."
-    :"Sem chave Nvidia neste Mac: mete-a em Mais → Definições → API Nvidia. Sem chave, este POC fica desligado e o núcleo local continua."}</p>
-  <label class="videoConfirm"><input id="nvidiaConsent" type="checkbox"> Consinto enviar os frames seleccionados deste MP4 para a Nvidia nesta execução. Sei que saem do Mac para um serviço externo, sem nomes nem vídeo inteiro, mas com atletas visíveis e <b>podem incluir menores</b>; só consinto se tiver autorização para isso. Retenção e uso pela Nvidia regem-se pela minha conta e pelos termos/privacidade do serviço — a app não garante apagamento nem prazo de retenção. Pode ter custo/limites na minha conta.</label>
+    "Ajudante local emparelhado nas Definições. Mantém a janela dele aberta."
+    :"Sem ajudante local emparelhado: corre-o em Mais → Definições → API Nvidia e mete o código. Sem isso, este POC fica desligado e o núcleo local continua."}</p>
+  <label class="videoConfirm"><input id="nvidiaConsent" type="checkbox"> Consinto enviar os frames seleccionados deste MP4 para a Nvidia nesta execução. Sei que saem do Mac para um serviço externo, sem nomes nem vídeo inteiro, mas com atletas visíveis e <b>podem incluir menores</b>; só consinto se tiver autorização para isso. Nos termos de teste a Nvidia pode recolher conteúdo enviado/gerado para melhorar produtos/modelos; dados pessoais não devem ser enviados salvo permissão expressa. Não consinto frames com menores ou atletas identificáveis sem base e autorização claras.</label>
   <p class="row"><button id="nvidiaRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC Nvidia com consentimento</button>
   <button id="nvidiaCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
   <div class="clipExportProgress" ${running?"":"hidden"} id="nvidiaProgressBox">
@@ -1908,7 +1911,7 @@ function nvidiaPocSectionHtml(g,meta,canEdit){
     <span id="nvidiaStatus" class="hint">${escHtml(nvidiaPocState&&nvidiaPocState.gameId===g.id?nvidiaPocState.status||"A correr POC…":"A correr POC…")}</span>
   </div>`:""}
   <div id="nvidiaSuggestions">${nvidiaSuggestionRows(g,meta,canEdit)}</div>
-  <p class="hint">Privacidade e custo frios: método local envia 0 frames e custa 0 € de API; Nvidia recebe frames com atletas visíveis, que podem incluir menores, e pode cobrar/limitar pela tua conta. Retenção/uso/apagamento na Nvidia não são controlados pela app. Só fica por rotina se ganhar claramente ao local em precisão, tempo total e custo, medido em pelo menos ${HandballNvidiaPoc.NVIDIA_MIN_COMPARABLE_CONFIRMED} confirmados independentes no mesmo conjunto. Sugestão aplicada fica com proveniência Nvidia e não alimenta padrões nem medição independente.</p>
+  <p class="hint">Privacidade e custo frios: método local envia 0 frames e custa 0 € de API; Nvidia recebe frames com atletas visíveis, que podem incluir menores, e pode cobrar/limitar pela tua conta. Nos termos de teste a Nvidia pode recolher conteúdo para melhorar produtos/modelos; dados pessoais exigem permissão expressa do serviço. Só fica por rotina se ganhar claramente ao local em precisão, tempo total e custo, medido em pelo menos ${HandballNvidiaPoc.NVIDIA_MIN_COMPARABLE_CONFIRMED} confirmados independentes no mesmo conjunto. Sugestão aplicada fica com proveniência Nvidia e não alimenta padrões nem medição independente.</p>
   </div>`;
 }
 function readNvidiaSettings(){
@@ -1988,7 +1991,7 @@ async function runNvidiaPocForGame(g,rerender){
   if(nvidiaPocState&&nvidiaPocState.running){
     mostrarMensagem("Já há um POC Nvidia a correr. Cancela ou espera.");return null;}
   if(!nvidiaKeyConfigured()){
-    mostrarMensagem("Sem chave Nvidia neste Mac o POC fica desligado. Mete a chave em Mais → Definições → API Nvidia; o núcleo local continua disponível.");return null;}
+    mostrarMensagem("Sem ajudante local Nvidia emparelhado o POC fica desligado. Corre o ajudante em Mais → Definições → API Nvidia; o núcleo local continua disponível.");return null;}
   const consentEl=$("nvidiaConsent");
   if(!consentEl||!consentEl.checked){
     mostrarMensagem("Sem consentimento explícito não envio frames para a Nvidia. Marca a caixa de consentimento desta execução.");return null;}
@@ -2042,7 +2045,7 @@ async function runNvidiaPocForGame(g,rerender){
     setNvidiaProgress(0.45,"A enviar frames consentidos para a Nvidia…");
     const result=await HandballNvidiaPoc.runNvidiaPoc({
       consent:true,
-      apiKey:ctx.driveConfig.nvidiaApiKey,
+      pairCode:ctx.driveConfig.nvidiaLocalPair,
       model:settings.model,items,runId,extractionSeconds,
       signal:controller.signal,
       onProgress:(done,total)=>setNvidiaProgress(

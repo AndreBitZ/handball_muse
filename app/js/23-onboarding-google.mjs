@@ -4,8 +4,8 @@
 // confirma automaticamente apenas sem bloqueios/confirmacoes fortes e
 // sincroniza. Risco para e pede confirmacao explicita no mesmo ecra;
 // pasta manual so aparece se a procura autorizada falhar. Sem PIN.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.86.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.86.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.87.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.87.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);

@@ -2,15 +2,15 @@
 <html lang="pt">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.fpa.pt; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://content.googleapis.com https://accounts.google.com https://integrate.api.nvidia.com; frame-src https://accounts.google.com https://docs.google.com https://drive.google.com https://www.youtube-nocookie.com https://www.youtube.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com https://apis.google.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https://*.fpa.pt; media-src 'self' blob: https:; connect-src 'self' https://www.googleapis.com https://content.googleapis.com https://accounts.google.com http://127.0.0.1:8765; frame-src https://accounts.google.com https://docs.google.com https://drive.google.com https://www.youtube-nocookie.com https://www.youtube.com; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.86.0">
-<link rel="icon" href="icon.svg?v=v8.86.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.87.0">
+<link rel="icon" href="icon.svg?v=v8.87.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.86.0">
+<link rel="stylesheet" href="css/app.css?v=v8.87.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -56,7 +56,7 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.86.0"></script>
+<script src="js/atualizar.js?v=v8.87.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
@@ -224,17 +224,26 @@
       <p class="row"><button id="driveClearClientIdBtn">Apagar Client ID guardado</button><button id="driveClearApiKeyBtn">Apagar API key guardada</button></p>
       <section class="card nvidiaSettingsCard" id="nvidiaSettingsCard" aria-labelledby="nvidiaSettingsTitle">
         <h3 id="nvidiaSettingsTitle">API Nvidia — só neste Mac</h3>
-        <p class="hint">É aqui, nas <b>Definições</b>, que metes a chave: cola-a no campo, carrega <b>Guardar chave neste Mac</b> e depois <b>Testar chave guardada</b>. Fica mascarada e guardada só neste Mac. Nunca a metas na conversa, em fotografia, na Drive, em backups, exports ou sincronização. O POC continua em <b>Vídeo → Avançado</b> e exige consentimento explícito em cada execução.</p>
-        <p class="hint" id="nvidiaApiKeyState"><b>API Nvidia: por configurar neste Mac.</b></p>
-        <label>Chave API Nvidia
-          <input id="nvidiaApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar a chave Nvidia aqui">
+        <p class="hint"><b>O browser não consegue chamar a Nvidia directamente:</b> a Nvidia não autoriza esta origem por CORS, por isso o teste antigo ficava inconclusivo e nem validava a chave. A forma segura é o <b>ajudante local</b>: corre só neste Mac, pede a chave escondida no Terminal, fica com ela apenas na memória e fala com a Nvidia fora do browser.</p>
+        <ol class="hint">
+          <li>Descarrega o ajudante local.</li>
+          <li>No Terminal do Mac, corre <code>python3 ~/Downloads/handball-muse-nvidia-local.command</code>.</li>
+          <li>Cola a chave Nvidia quando ele pedir — não aparece no ecrã.</li>
+          <li>Mete aqui o código que o ajudante mostrar e carrega <b>Testar via ajudante local</b>.</li>
+        </ol>
+        <p class="hint">O que isto dá: um modelo de visão lê frames seleccionados e sugere janelas de corte. Não identifica atletas, não faz tracking e nunca aplica sozinho. Modelo actual: <code>nvidia/nemotron-3-nano-omni-30b-a3b-reasoning</code>. No plano gratuito de prototipagem, a Nvidia indica até 40 pedidos/minuto na maioria dos modelos e sem facturação por token; o limite pessoal está na tua conta. É serviço de teste, não produção.</p>
+        <p class="hint"><b>Privacidade dura:</b> nos termos de teste, a Nvidia pode recolher conteúdo enviado e gerado para melhorar produtos e modelos, e dados pessoais não devem ser enviados salvo permissão expressa do serviço. Não uses frames com menores ou atletas identificáveis sem base e autorização claras; para Sub18, fica pelo método local.</p>
+        <p class="hint" id="nvidiaApiKeyState"><b>Ajudante local Nvidia: por emparelhar neste Mac.</b></p>
+        <label>Código do ajudante local
+          <input id="nvidiaApiKey" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="Ex.: A-B-2345">
         </label>
         <p class="row">
-          <button type="button" id="nvidiaSaveBtn" class="primary">Guardar chave neste Mac</button>
-          <button type="button" id="nvidiaTestBtn" disabled>Testar chave guardada</button>
-          <button type="button" id="nvidiaClearBtn" disabled>Remover chave</button>
+          <a id="nvidiaHelperDownload" class="button primary" href="nvidia-local.command?v=v8.87.0" download="handball-muse-nvidia-local.command">Descarregar ajudante local Mac</a>
+          <button type="button" id="nvidiaSaveBtn">Guardar código neste Mac</button>
+          <button type="button" id="nvidiaTestBtn" disabled>Testar via ajudante local</button>
+          <button type="button" id="nvidiaClearBtn" disabled>Esquecer código</button>
         </p>
-        <p class="hint" id="nvidiaApiKeyStatus" role="status">Testar só pergunta à Nvidia se a chave é aceite; não envia frames nem vídeo.</p>
+        <p class="hint" id="nvidiaApiKeyStatus" role="status">Testar faz um pedido mínimo de texto através do ajudante; não envia frames nem vídeo. A chave nunca entra nesta página.</p>
       </section>
       <p class="hint">Credenciais Google e Nvidia ficam só neste aparelho, mascaradas, e nunca entram na Drive, em backups, exports ou fotografias. Não coles chaves na conversa.</p>
       <p class="row">
@@ -350,8 +359,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.86.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.87.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.86.0"></script>
+<script type="module" src="js/main.mjs?v=v8.87.0"></script>
 </body>
 </html>

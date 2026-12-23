@@ -1,10 +1,10 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.86.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.86.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.86.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.86.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.86.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.87.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.87.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.87.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.87.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.87.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -26,7 +26,7 @@ function driveCredentialValues(){
   }
   const values=[ctx.driveConfig&&ctx.driveConfig.clientId,
     ctx.driveConfig&&ctx.driveConfig.apiKey,
-    ctx.driveConfig&&ctx.driveConfig.nvidiaApiKey,ctx.driveToken];
+    ctx.driveToken];
   return values.filter(v=>typeof v==="string"&&v.length>=4);
 }
 function assertDriveWriteNoCredentials(value,label){
@@ -79,19 +79,19 @@ function renderDeviceSecurity(){
     confirmBtn.disabled=!(pending&&pending.fingerprint&&!confirmed);
     confirmBtn.textContent=confirmed?"Base já confirmada":"Confirmar base inspeccionada";
   }
-  const nvidiaConfigured=!!String(ctx.driveConfig.nvidiaApiKey||"").trim();
+  const nvidiaConfigured=!!String(ctx.driveConfig.nvidiaLocalPair||"").trim();
   const nvidiaIsMac=role==="postgame";
   const nvidiaState=$("nvidiaApiKeyState");
   if(nvidiaState)nvidiaState.textContent=nvidiaConfigured
-    ? "API Nvidia: chave configurada neste Mac (valor oculto)."
+    ? "Ajudante local Nvidia: codigo guardado neste Mac. Mantem a janela do ajudante aberta."
     : nvidiaIsMac
-      ? "API Nvidia: por configurar neste Mac."
-      : "API Nvidia: só se configura no Mac em Pós-jogo; neste aparelho não se guarda a chave.";
+      ? "Ajudante local Nvidia: por emparelhar neste Mac."
+      : "API Nvidia: só no Mac em Pós-jogo, com ajudante local; neste aparelho nao ha chave nem codigo.";
   const nvidiaInput=$("nvidiaApiKey");
   if(nvidiaInput){
     nvidiaInput.disabled=!nvidiaIsMac;
     nvidiaInput.placeholder=nvidiaConfigured
-      ? "Colar chave nova só para substituir" : "Colar a chave Nvidia aqui";
+      ? "Codigo novo so para substituir" : "Codigo mostrado pelo ajudante";
   }
   const nvidiaSaveBtn=$("nvidiaSaveBtn");
   if(nvidiaSaveBtn)nvidiaSaveBtn.disabled=!nvidiaIsMac;
@@ -186,7 +186,7 @@ function localBackupContent(){
     if(a)delete a.posicaoZerozero;
   });
   HandballDeviceSafety.assertNoCredentials(backupStore,
-    [ctx.driveConfig.clientId,ctx.driveConfig.apiKey,ctx.driveConfig.nvidiaApiKey],"backup local");
+    [ctx.driveConfig.clientId,ctx.driveConfig.apiKey],"backup local");
   return JSON.stringify({schema:"handball_muse_local_backup",version:1,
     exportedAt:new Date().toISOString(),appVersion:APP_VERSION,
     _meta:{fapCompleto,

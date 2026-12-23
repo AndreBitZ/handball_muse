@@ -2,7 +2,7 @@
 // Video por abas de trabalho; a chave Nvidia vive nas Definicoes.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.86.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.87.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },
@@ -127,14 +127,14 @@ export function bindVideoWorkTabs(root, gameId, deps = {}) {
 export function nvidiaKeyStatusHtml(configured, canEdit) {
   if (!canEdit) return `<div class="videoCard nvidiaKeyCard" id="nvidiaKeyCard">
     <h4>API Nvidia — só no Mac</h4>
-    <p class="hint">A chave configura-se no Mac, em <b>Mais → Definições → API Nvidia</b>.
+    <p class="hint">O ajudante local corre no Mac, a partir de <b>Mais → Definições → API Nvidia</b>.
     Nunca vem para este aparelho, para a Drive ou para a sincronização.
     O POC faz-se só no Mac e exige consentimento explícito em cada execução.</p></div>`;
   return `<div class="videoCard nvidiaKeyCard" id="nvidiaKeyCard">
     <h4>API Nvidia — estado</h4>
     <p class="hint" id="nvidiaVideoKeyState"><b>${configured
-      ? "Chave configurada neste Mac (valor oculto)."
-      : "Chave por configurar neste Mac."}</b></p>
+      ? "Ajudante local emparelhado neste Mac."
+      : "Ajudante local por emparelhar neste Mac."}</b></p>
     <p class="hint">O campo da chave está nas <b>Definições</b>, não aqui.
     O POC continua nesta aba Avançado e exige consentimento explícito em cada execução.</p>
     <p class="row"><button type="button" class="primary" data-nvidia-settings-go>
@@ -171,7 +171,7 @@ export function videoNextByTab(state) {
       :!canEdit?["Ver os cortes","Abre um corte ou a Minha selecção.","exportar","Ver cortes","videoStepVer"]
       :["Exportar ou ver","Exporta MP4 dos confirmados ou vê as sequências.","exportar","Exportar / ver","videoStepExportar"],
     avancado:!canEdit?["Avançado só no Mac","Análise local, Nvidia e tracking fazem-se no Mac. A chave Nvidia nunca vem para este aparelho.","","",""]
-      :!nvidiaConfigured?["Meter a API Nvidia nas Definições","A chave guarda-se em Mais → Definições → API Nvidia, só neste Mac. Depois volta ao POC nesta aba.","definicoes","Ir para Definições","nvidiaApiKey"]
+      :!nvidiaConfigured?["Emparelhar ajudante Nvidia nas Definições","Corre o ajudante local em Mais → Definições → API Nvidia, mete o código e volta ao POC nesta aba.","definicoes","Ir para Definições","nvidiaApiKey"]
       :!hasLocalVideo?["Seleccionar o MP4","Análise local, Nvidia e tracking precisam do MP4 nesta sessão do Mac.","video","Ir para Vídeo","videoStepFonte"]
       :!savedCount?["Criar cortes primeiro","O avançado trabalha sobre cortes já criados.","cortes","Ir para Cortes","videoStepCortes"]
       :confirmed<5?["Confirmar cortes primeiro","Para medir Nvidia contra o local são precisos pelo menos 5 confirmados independentes.","rever","Ir para Rever","videoStepRever"]

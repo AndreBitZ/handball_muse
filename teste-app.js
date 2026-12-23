@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.86.0 JS", d.body.textContent.includes("v8.86.0 (JS)"));
+  check("rodapé v8.87.0 JS", d.body.textContent.includes("v8.87.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -462,7 +462,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.86.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.87.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -625,10 +625,10 @@ try {
     !!d.getElementById("deviceRoleSelect")&&!!d.getElementById("deviceNameInput")&&
     !!d.getElementById("driveInspectBtn")&&!!d.getElementById("driveConfirmBaseBtn")&&
     d.getElementById("driveConfirmBaseBtn").disabled&&
-    d.getElementById("nvidiaApiKey").type==="password"&&
+    d.getElementById("nvidiaApiKey").type==="text"&&
     d.getElementById("deviceSecurityStatus").textContent.includes("Papel:")&&
     d.getElementById("driveCard").textContent.includes("Ligar e sincronizar"));
-  check("api Nvidia Definicoes local principal iPad nao guarda chave",
+  check("api Nvidia Definicoes ajudante local iPad nao emparelha",
     d.getElementById("panel-definicoes").contains(d.getElementById("nvidiaSettingsCard")) &&
     d.getElementById("nvidiaSettingsCard").textContent.includes("API Nvidia — só neste Mac") &&
     d.getElementById("nvidiaApiKey").disabled &&
@@ -639,22 +639,22 @@ try {
   check("modo Pos-jogo Mac nao cria jogo ao vivo",
     w.__ctx.criarJogoComEquipas({home:"Equipa A",away:"Equipa B"},false)===null&&
     d.getElementById("deviceSecurityStatus").textContent.includes("Pós-jogo (Mac)"));
-  check("api Nvidia Definicoes Mac guardar testar remover mascarada",
+  check("api Nvidia Definicoes Mac codigo ajudante guardar testar esquecer",
     !d.getElementById("nvidiaApiKey").disabled &&
-    d.getElementById("nvidiaApiKey").type==="password" &&
+    d.getElementById("nvidiaApiKey").type==="text" &&
     d.getElementById("nvidiaApiKey").value==="" &&
     !d.getElementById("nvidiaSaveBtn").disabled &&
     d.getElementById("nvidiaTestBtn").disabled &&
     d.getElementById("nvidiaClearBtn").disabled);
-  d.getElementById("nvidiaApiKey").value="chave-teste-local-123";
+  d.getElementById("nvidiaApiKey").value="a-b-2345";
   click(d.getElementById("nvidiaSaveBtn"));
-  check("api Nvidia guarda nas Definicoes so neste Mac limpa campo",
-    w.__ctx.driveConfig.nvidiaApiKey==="chave-teste-local-123" &&
+  check("api Nvidia guarda codigo ajudante so neste Mac limpa campo",
+    w.__ctx.driveConfig.nvidiaLocalPair==="A-B-2345" && !w.__ctx.driveConfig.nvidiaApiKey &&
     d.getElementById("nvidiaApiKey").value==="" &&
-    d.getElementById("nvidiaApiKeyState").textContent.includes("configurada neste Mac") &&
+    d.getElementById("nvidiaApiKeyState").textContent.includes("codigo guardado neste Mac") &&
     !d.getElementById("nvidiaTestBtn").disabled &&
     !d.getElementById("nvidiaClearBtn").disabled &&
-    !JSON.stringify(w.__ctx.store.posjogo||{}).includes("chave-teste-local-123"));
+    !JSON.stringify(w.__ctx.store.posjogo||{}).includes("A-B-2345"));
   w.__ctx.driveConfig.deviceRole="live"; w.__ctx.renderDrive();
   fme.checked=true; fme.dispatchEvent(new w.Event("change",{bubbles:true}));
   check("preferencia scouting focado guardada", w.__ctx.store.focusModeEnabled===true);
@@ -778,10 +778,10 @@ try {
     !d.getElementById("nvidiaVideoKeySaveBtn") &&
     !d.getElementById("nvidiaVideoKeyTestBtn") &&
     !d.getElementById("nvidiaVideoKeyRemoveBtn") &&
-    d.getElementById("nvidiaVideoKeyState").textContent.includes("configurada neste Mac") &&
+    d.getElementById("nvidiaVideoKeyState").textContent.includes("emparelhado neste Mac") &&
     !!d.querySelector("[data-nvidia-settings-go]") &&
     !!d.getElementById("nvidiaConsent") &&
-    !JSON.stringify(w.__ctx.store.posjogo).includes("chave-teste-local-123"));
+    !JSON.stringify(w.__ctx.store.posjogo).includes("A-B-2345"));
   click(d.querySelector('[data-video-work-tab="video"]'));
   check("video abas volta preservando valores preenchidos",
     !d.getElementById("videoPanel-video").hidden &&
@@ -1128,7 +1128,7 @@ try {
     d.querySelector('[data-game-section="video"]').textContent.includes("POC Nvidia opcional") &&
     d.querySelector('[data-game-section="video"]').textContent.includes("consentimento explícito") &&
     d.querySelector('[data-game-section="video"]').textContent.includes("podem incluir menores") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("não garante apagamento nem prazo de retenção") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("melhorar produtos/modelos") &&
     d.querySelector('[data-game-section="video"]').textContent.includes("núcleo local") &&
     !!d.getElementById("nvidiaModel") &&
     !!d.getElementById("nvidiaMaxClips") &&
@@ -2001,7 +2001,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.86.0")&&idx.includes("app.css?v=v8.86.0")&&
+      idx.includes("main.mjs?v=v8.87.0")&&idx.includes("app.css?v=v8.87.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2018,17 +2018,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.86.0')&&vig.includes('TARGET = "v8.86.0"')&&
+      idx.includes('js/atualizar.js?v=v8.87.0')&&vig.includes('TARGET = "v8.87.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.86.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.86.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.87.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.87.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.86.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.87.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06b-live-leitura.mjs","js/07-export-drive-config.mjs","js/08-tabs-consulta.mjs","js/09-drive.mjs","js/09b-drive-merge-sync.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2995,28 +2995,32 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     let nvidiaFetchCall=null;
     w.__ctx.store.activeGameId=null;
     w.__ctx.driveConfig.deviceRole="postgame";
-    w.__ctx.driveConfig.nvidiaApiKey="chave-teste-local-123";
+    w.__ctx.driveConfig.nvidiaLocalPair="A-B-2345";
     w.__ctx.setTab("definicoes");
     w.fetch=async(url,opts={})=>{
-      nvidiaFetchCall={url,opts}; return {status:200};
+      nvidiaFetchCall={url,opts}; return {status:200,
+        json:async()=>({ok:true,status:200,
+          model:"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"})};
     };
     click(d.getElementById("nvidiaTestBtn"));
     await waitFor(()=>d.getElementById("nvidiaApiKeyStatus")
-      .textContent.includes("aceite neste Mac"));
-    check("api Nvidia Definicoes testar modelos sem frames",
-      nvidiaFetchCall && nvidiaFetchCall.url.endsWith("/v1/models") &&
-      nvidiaFetchCall.opts.method==="GET" && !nvidiaFetchCall.opts.body &&
-      nvidiaFetchCall.opts.headers.Authorization.startsWith("Bearer ") &&
-      d.getElementById("nvidiaApiKeyStatus").textContent.includes("Não foram enviados frames"));
+      .textContent.includes("aceites"));
+    check("api Nvidia Definicoes testar ajudante local sem chave frames",
+      nvidiaFetchCall && nvidiaFetchCall.url==="http://127.0.0.1:8765/test" &&
+      nvidiaFetchCall.opts.method==="POST" &&
+      nvidiaFetchCall.opts.headers["X-HM-Pair"]==="A-B-2345" &&
+      !nvidiaFetchCall.opts.headers.Authorization &&
+      !nvidiaFetchCall.opts.body.includes("image_url") &&
+      d.getElementById("nvidiaApiKeyStatus").textContent.includes("sem frames"));
     click(d.getElementById("nvidiaClearBtn"));
     await waitFor(()=>!!d.querySelector(".appConfirmOverlay button.primary"));
     click(d.querySelector(".appConfirmOverlay button.primary"));
-    await waitFor(()=>!w.__ctx.driveConfig.nvidiaApiKey &&
-      d.getElementById("nvidiaApiKeyStatus").textContent.includes("removida deste Mac"));
-    check("api Nvidia Definicoes remover desliga POC botoes estado",
-      !w.__ctx.driveConfig.nvidiaApiKey &&
+    await waitFor(()=>!w.__ctx.driveConfig.nvidiaLocalPair &&
+      d.getElementById("nvidiaApiKeyStatus").textContent.includes("Codigo esquecido"));
+    check("api Nvidia Definicoes esquecer codigo desliga POC botoes estado",
+      !w.__ctx.driveConfig.nvidiaLocalPair &&
       d.getElementById("nvidiaApiKey").value==="" &&
-      d.getElementById("nvidiaApiKeyState").textContent.includes("por configurar neste Mac") &&
+      d.getElementById("nvidiaApiKeyState").textContent.includes("por emparelhar neste Mac") &&
       d.getElementById("nvidiaTestBtn").disabled &&
       d.getElementById("nvidiaClearBtn").disabled);
     w.fetch=nvidiaPrev.fetch;
