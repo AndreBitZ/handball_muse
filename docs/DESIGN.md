@@ -106,6 +106,22 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   cartão dentro de cartão. Abas Vídeo/Cortes/Rever/Exportar/Avançado
   e controlos intactos.
 
+## Auditoria visual (redesign etapa 5, v8.112.0)
+
+- **Fixture sintética, quatro combinações.** Claro/escuro × portrait/
+  landscape em Hoje, Calendário, Ao vivo, Jogos, Equipas, Vídeo,
+  Relatórios, Definições, Atletas, Treino, Mais, jogo terminado,
+  colectiva, perfil e leitura ao vivo. Overflow horizontal: zero nas
+  100 capturas. Capturas simuladas não são prova Safari/iPad/Mac.
+- **Contraste e toque.** Texto/fill primário separados no escuro,
+  muted legível sobre superfícies/selecção, estados Plus/Minus, forma,
+  ranks, FAP e KPI escuros corrigidos; toggle da sidebar e links de
+  vídeo com alvo mínimo de 44px.
+- **Sem restos amadores.** Barra de bloqueio ao vivo, alertas e heroes
+  de Mapas/Time Line/terminado/colectiva planos; overlay de perfil/
+  terminado acima da sidebar em landscape. Ordem, controlos, alvos de
+  registo, definições estatísticas e dados intactos.
+
 ## Ao vivo
 
 - **Um só dashboard.** Linha 1: Jogo à esquerda, Alvos pré-jogo e Alertas ao

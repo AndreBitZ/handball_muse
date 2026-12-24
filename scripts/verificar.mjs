@@ -122,8 +122,10 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 168000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa4 168000; remover CSS morto/duplicado`);
+  if (cssBytes > 172000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa5 172000; remover CSS morto/duplicado`);
+  for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
+    if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
       "--hm-color-primary:var(--hm-primary)", "--hm-space-4:16px",
       "--hm-control-min:44px", "--hm-control-lg:52px",
@@ -343,7 +345,7 @@ for (const name of pureFiles) {
     throw new Error("app.css sem componente comum estrutural hm-card blocoF");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa4`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa5`);
 
 // Bloco 1 Boris Cherny: verificacao ponta a ponta segura nao pode sair
 // da rotina. Skill + doc + script sintetico + integracao na qualidade.

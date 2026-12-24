@@ -306,7 +306,7 @@
   :root{
     color-scheme:light;
     --hm-bg:#f7f8fa;--hm-surface:#ffffff;--surface:#ffffff;--hm-surface-muted:#f1f4f8;--hm-surface-2:#f7f8fa;
-    --hm-surface-3:#e9edf3;--hm-text:#172033;--hm-muted:#667085;
+    --hm-surface-3:#e9edf3;--hm-text:#172033;--hm-muted:#5b6575;--hm-primary-fill:#2456c8;--hm-away-fill:#b91c1c;--hm-accent-fill:#92400e;--hm-ok-fill:#15803d;
     --hm-border:#e2e6ee;--hm-border-strong:#cbd3df;
     --hm-primary:#2456c8;--hm-primary-strong:#1d47a8;--hm-primary-soft:#eaf0fe;
     --hm-away:#c2413a;--hm-away-strong:#991b1b;--hm-away-soft:#fee2e2;
@@ -344,7 +344,7 @@
       --hm-bg:#0f141d;--hm-surface:#171e2a;--surface:#171e2a;--hm-surface-muted:#121923;--hm-surface-2:#1b2433;
       --hm-surface-3:#242f42;--hm-text:#f2f5f9;--hm-muted:#a7b0bf;
       --hm-border:#2a3548;--hm-border-strong:#3a475e;
-      --hm-primary:#5b8cff;--hm-primary-strong:#7aa5ff;--hm-primary-soft:#1d3263;
+      --hm-primary:#8fb0ff;--hm-primary-strong:#a9c2ff;--hm-primary-soft:#1d3263;
       --hm-away:#dc2626;--hm-away-strong:#b91c1c;--hm-away-soft:#450a0a;
       --hm-accent:#f59e0b;--hm-accent-soft:#451a03;--hm-on-accent:#fde68a;
       --hm-ok:#16a34a;--hm-ok-strong:#15803d;--hm-ok-soft:#052e16;
@@ -802,7 +802,7 @@
       --hm-bg:#08101f;--hm-surface:#121f38;--hm-surface-2:#172842;
       --hm-surface-3:#21365c;--hm-text:#f2f6fd;--hm-muted:#b3c2da;
       --hm-border:#30466e;--hm-border-strong:#4a6696;
-      --hm-primary:#2f6df0;--hm-primary-strong:#2563eb;
+      --hm-primary:#8fb0ff;--hm-primary-strong:#a9c2ff;
       --hm-away:#e11d2e;--hm-focus:#7aa5ff;
       --hm-empty-bg:#16263f;
       --hm-loading-track:#21365c;--hm-loading-shine:rgba(255,255,255,.16);
@@ -1018,10 +1018,10 @@
   font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .teamCollective .tcKpi span{margin-top:7px;font-weight:650;text-transform:uppercase;letter-spacing:.045em;font-size:12px}
 .teamCollective .tcKpi small{margin-top:4px;color:var(--hm-muted);font-weight:700}
-.teamCollective .tcKpi-blue{color:#2563eb}
-.teamCollective .tcKpi-green{color:#16a34a}
+.teamCollective .tcKpi-blue{color:#2456c8}
+.teamCollective .tcKpi-green{color:#15803d}
 .teamCollective .tcKpi-violet{color:#7c3aed}
-.teamCollective .tcKpi-amber{color:#d97706}
+.teamCollective .tcKpi-amber{color:#b45309}
 .teamCollective .tcKpi-red{color:#dc2626}
 .teamCollective .tcAttackDefence,.teamCollective .tcOutcomeCard{margin-top:16px;padding:16px;
   border:1px solid var(--hm-border);border-radius:12px;background:var(--hm-surface)}
@@ -2025,10 +2025,10 @@ body.hm-locked{overflow:hidden}
 
 /* v8.90.0 Prioridade 4: cabecalho Ao vivo compacto, plantéis densos sem
    perder toque/leitura, foco e contraste. */
-:root{--hm-focus:#2456c8;--hm-accent:#b45309;--hm-muted:#667085}
+:root{--hm-focus:#2456c8;--hm-accent:#b45309;--hm-muted:#5b6575}
 @media (prefers-color-scheme:dark){
   :root{--hm-focus:#7aa5ff;--hm-accent:#f59e0b;--hm-muted:#a7b0bf;
-    --hm-ok:#22c55e;--hm-primary:#5b8cff;--hm-away:#f87171}
+    --hm-ok:#22c55e;--hm-primary:#8fb0ff;--hm-away:#f87171}
 }
 header{gap:8px;padding:8px 12px}
 header button{min-height:44px;padding:8px 12px}
@@ -2187,7 +2187,7 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
  .navBrand{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:14px;padding:0 4px}
  .navMark{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:8px;background:var(--hm-primary);color:var(--hm-on-primary);font-weight:700}
  .navBrandText{font-weight:650;letter-spacing:-.01em;white-space:nowrap}
- #sidebarToggle{margin-left:auto;width:36px;min-height:36px;padding:0;border-color:transparent;background:transparent;color:var(--hm-muted);font-size:22px}
+ #sidebarToggle{margin-left:auto;width:44px;min-height:44px;padding:0;border-color:transparent;background:transparent;color:var(--hm-muted);font-size:22px}
  .navGroup,#navSecondary{display:grid;gap:2px}
  .navGroupLabel{display:block;margin:18px 10px 6px;color:var(--hm-muted);font-size:11px;font-weight:650;letter-spacing:.05em;text-transform:uppercase}
  #tabNav .hm-tab-nav{flex-direction:row;justify-content:flex-start;gap:12px;min-height:44px;padding:8px 12px;border-radius:10px;font-size:14px;text-align:left}
@@ -2197,7 +2197,7 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
  .navLock{position:static;margin-left:auto}
  body.sidebar-collapsed .navBrand{justify-content:center;padding:0}
  body.sidebar-collapsed .navBrandText,body.sidebar-collapsed .navGroupLabel,body.sidebar-collapsed .navLabel,body.sidebar-collapsed .navLock{display:none}
- body.sidebar-collapsed #sidebarToggle{position:absolute;top:58px;left:18px;margin:0}
+ body.sidebar-collapsed #sidebarToggle{position:absolute;top:58px;left:14px;margin:0}
  body.sidebar-collapsed #navPrimary{margin-top:42px}
  body.sidebar-collapsed #tabNav .hm-tab-nav{justify-content:center;padding-inline:0}
  .appFeedback{left:calc(50% + var(--hm-sidebar-w)/2)}
@@ -2287,3 +2287,39 @@ alvos de toque e leitura intactos. */
 #panel-relatorios .relHubCard,#panel-definicoes .detailBox{border:0;border-top:1px solid var(--hm-border);border-radius:0;background:none}
 #panel-definicoes .hm-card-pad{border:0;background:none;padding-inline:4px}
 #panel-video .videoCard,.clipConsultFilters,.clipSelectionSave{border-radius:12px;box-shadow:none}
+
+/* Redesign etapa 5: auditoria visual fixture claro/escuro portrait/landscape. */
+.perfilOverlay{z-index:1200}
+#liveLockBar{background:var(--hm-surface-2);color:var(--hm-text);border-bottom:1px solid var(--hm-border);box-shadow:inset 3px 0 0 var(--hm-accent-fill);font-size:13px;padding:8px 16px}
+.hm-btn-primary,.maisBtn.hm-btn-primary,#liveViewNav button.sel,.liveIndividualTabs button.sel,.liveMapDims button.sel,.liveMapChips button.sel,#tlFilters .hm-chip.sel,.teamMapScope>button.sel,.navMark,.timer.lus,.vsL,.teamCollective .tcReportRow button{background:var(--hm-primary-fill);border-color:var(--hm-primary-fill);color:#fff}
+.hm-btn-primary:hover{background:#1d47a8;border-color:#1d47a8}
+.timer.adv,.vsA{background:var(--hm-away-fill);border-color:var(--hm-away-fill);color:#fff}
+.pmTabs button.sel,.livePlayerCard.subTarget .livePlayerActions button:first-child{background:var(--hm-accent-fill);border-color:var(--hm-accent-fill);color:#fff}
+.res.golo,.res.golo.sel,#lastEvent,.livePlayerActions button.sel{background:var(--hm-ok-fill);border-color:var(--hm-ok-fill);color:#fff}
+.formPill.V{background:#15803d}.formPill.E{background:#92400e}.formPill.D{background:#b91c1c}
+.liveRank{color:#1d47a8}.away .liveRank,.liveIndexRow.away .liveRank{color:#991b1b}
+.livePlayerCard.sel .livePlayerMain span,.livePlayerCard.sel .livePlayerMain small,.player.sel span,.player.sel small{color:inherit}
+.alert,.liveAlertsCard .alert{background:var(--hm-surface);color:var(--hm-text);border:1px solid var(--hm-border);border-left:1px solid var(--hm-border-strong);box-shadow:inset 3px 0 0 var(--hm-border-strong);box-shadow:none}
+.alert.red{box-shadow:inset 3px 0 0 var(--hm-away-fill)}.alert.amber{box-shadow:inset 3px 0 0 var(--hm-accent-fill)}.alert.green{box-shadow:inset 3px 0 0 var(--hm-ok-fill);color:var(--hm-text)}
+.perfilTopo,.finishedIndividualHero,.liveHero,.liveTimelineHero,.liveReplayHero,.liveMapsHero,.teamCollective .tcHero,.teamCollective .tcPaceCard{background:var(--hm-surface);color:var(--hm-text);border:1px solid var(--hm-border);box-shadow:none}
+.perfilTopo h2,.finishedIndividualHero h3,.liveHeroTeam b,.liveTimelineHero b,.liveReplayHero b,.liveMapsHero b{color:var(--hm-text)}
+.perfilTopo .hint,.finishedIndividualHero p,.liveHero small,.liveTimelineHero small,.liveReplayHero small,.liveMapsHero small,.teamCollective .tcOfficialName{color:var(--hm-muted)}
+.liveHeroTeam span,.liveTimelineHero span,.liveReplayHero span,.liveMapsHero span,.finishedIndividualHeroStats small,.teamCollective .tcPaceCard small{color:var(--hm-muted)}
+.liveHeroMid,.liveTimelineMid,.liveReplayMid,.liveMapsHeroMid,.finishedIndividualHeroStats span,.teamCollective .tcHeroChips span,.teamCollective .tcHeroRecord{background:var(--hm-surface-2);border-color:var(--hm-border);color:var(--hm-text)}
+.liveHeroMid em,.liveMapsHeroMid small{color:var(--hm-accent)}
+.liveHero::after,.liveTimelineHero::after,.liveReplayHero::after,.teamCollective .tcHero::after{display:none}
+.perfilTopo>button{background:var(--hm-surface);border-color:var(--hm-border-strong);color:var(--hm-text)}
+.teamCollective .tcPaceTrack{background:var(--hm-surface-3)}.teamCollective .tcPaceTrack i{background:var(--hm-primary-fill)}
+.liveRatingBadge{background:var(--hm-surface-3);color:var(--hm-text);border-left:1px solid #6d28d9;box-shadow:inset 3px 0 0 #6d28d9}
+a[href*="youtube"],a[href*="youtu.be"]{display:inline-flex;align-items:center;min-height:44px}
+@media (prefers-color-scheme:dark){
+ .liveRank{color:#bfdbfe}.away .liveRank,.liveIndexRow.away .liveRank{color:#fecaca}
+ .stateDone{color:#86efac}.alert.green{color:var(--hm-text)}
+ .pmEyebrow,.liveHeroMid em,.liveMapsHeroMid small{color:#fcd34d}
+}
+@media (prefers-color-scheme:dark){.relSectionHead span{color:#fcd34d}.liveKpi-blue{color:#93c5fd}.liveKpi-green{color:#86efac}.liveKpi-violet{color:#c4b5fd}.liveKpi-amber{color:#fcd34d}.liveKpi-red{color:#fca5a5}.pmHighlight em.ok,.pmCombo em.ok{color:#86efac}.pmHighlight em.warn,.pmCombo em.warn{color:#fcd34d}}
+.possCoverageChip{background:var(--hm-ok-fill)}
+@media (prefers-color-scheme:dark){.relSectionFap .relSectionHead span{color:#fcd34d}.relTone-blue,.teamCollective .tcKpi-blue{color:#93c5fd}.relTone-green,.teamCollective .tcKpi-green{color:#86efac}.relTone-purple,.teamCollective .tcKpi-violet{color:#c4b5fd}.relTone-amber,.teamCollective .tcKpi-amber{color:#fcd34d}.relTone-red,.teamCollective .tcKpi-red{color:#fca5a5}.relTone-slate{color:#cbd5e1}}
+
+:root{--hm-violet:#6d28d9}.teamCollective .tcHeroRecord small,.teamCollective .tcHeroRecord span{color:var(--hm-muted)}.teamCollective .tcLogoFallback{color:#2456c8}
+@media (prefers-color-scheme:dark){:root{--hm-violet:#c4b5fd}}

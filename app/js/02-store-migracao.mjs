@@ -1,12 +1,12 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.111.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.111.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.111.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.111.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.111.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.111.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.111.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.112.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.112.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.112.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.112.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.112.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.112.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.112.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
@@ -167,7 +167,17 @@ function validateGame(g){
 function freezeRecoveredClocks(store){
   let changed=false;
   (store&&store.games||[]).forEach(g=>{
-    if(g&&g.clockStart){
+    if(!g)return;
+    // Dado legado fora do contrato (ex.: elapsed total 3600 na 2a parte)
+    // normaliza-se para o tecto da parte; nunca mata o arranque em branco.
+    if(g.part!==undefined&&[1,2].indexOf(Number(g.part))<0)g.part=Number(g.part)>1?2:1;
+    if(g.clockElapsed!==undefined&&g.clockElapsed!==null)
+      g.clockElapsed=Math.max(0,Math.min(1800,Number(g.clockElapsed)||0));
+    ["clockStart","clockHeartbeatAt"].forEach(k=>{
+      if(g[k]!==undefined&&g[k]!==null&&(!Number.isFinite(Number(g[k]))||Number(g[k])<0))g[k]=null;
+    });
+    if(g.finished&&g.clockStart)g.clockStart=null;
+    if(g.clockStart){
       const hb=Number(g.clockHeartbeatAt)||0;
       const delta=hb>g.clockStart?Math.max(0,(hb-g.clockStart)/1000):0;
       g.clockElapsed=Math.min(1800,(Number(g.clockElapsed)||0)+delta);

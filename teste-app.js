@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.111.0 JS", d.body.textContent.includes("v8.111.0 (JS)"));
+  check("rodapé v8.112.0 JS", d.body.textContent.includes("v8.112.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -483,7 +483,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.111.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.112.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2053,7 +2053,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.111.0")&&idx.includes("app.css?v=v8.111.0")&&
+      idx.includes("main.mjs?v=v8.112.0")&&idx.includes("app.css?v=v8.112.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2074,17 +2074,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.111.0')&&vig.includes('TARGET = "v8.111.0"')&&
+      idx.includes('js/atualizar.js?v=v8.112.0')&&vig.includes('TARGET = "v8.112.0"')&&
       vig.includes('cache: "no-cache"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.111.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.111.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.112.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.112.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.111.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.112.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes('cache: f.includes("?v=") ? "default" : "no-cache"')&&
       sw.includes('caches.match("./index.html")')&&!sw.includes('cache: "no-store"')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -2124,6 +2124,14 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       cssRel.includes('grid-template-areas:"foto num nome" "foto num pos"')&&
       cssRel.includes(".screenHero{padding:4px 0 16px")&&
       !cssRel.includes(".screenHero{position:relative;overflow:hidden"));
+    check("redesign etapa5 auditoria contraste overlay toque heroes planos",
+      cssRel.includes("Redesign etapa 5: auditoria visual")&&
+      cssRel.includes("--hm-primary-fill:#2456c8")&&cssRel.includes("--hm-muted:#5b6575")&&
+      cssRel.includes(".perfilOverlay{z-index:1200}")&&
+      cssRel.includes("#sidebarToggle{margin-left:auto;width:44px;min-height:44px")&&
+      cssRel.includes(".formPill.V{background:#15803d}")&&
+      cssRel.includes("#liveLockBar{background:var(--hm-surface-2)")&&
+      !auditSrc.includes("Corrigir todos os undefined"));
     check("etapa1 visual botoes toque foco e sem scroll horizontal",
       cssRel.includes(".hm-btn{font-family:var(--hm-font);min-height:var(--hm-control-min)")&&
       cssRel.includes("overflow-x:clip")&&cssRel.includes("minmax(min(280px,100%),1fr)")&&

@@ -1,4 +1,4 @@
-# Etapa 1.1 — PIN/login local removido (v8.70.0)
+# Etapa 1.1 — PIN/login local removido (v8.71.0)
 
 Decisão do André, 21 dez 2026: **remover o PIN para já**.
 

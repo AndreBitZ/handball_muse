@@ -121,8 +121,8 @@ w.fetch = async (url, options = {}) => {
   await new Promise(r => setTimeout(r, 150));
   const dryUploads = calls.filter(c => c.url.includes("/upload/")).length;
   // Etapa 1: primeira ligacao so-leitura -> inspeccionar -> confirmar -> sync.
-  const blockedFirst = await w.__ctx.syncDriveDatabase(true);
-  const inspection = await w.__ctx.inspectDriveBaseReadOnly();
+  const blockedFirst = await w.__ctx.syncCloudDatabase(true);
+  const inspection = await w.__ctx.inspectCloudBaseReadOnly();
   const inspectUploads = calls.filter(c => c.url.includes("/upload/")).length;
   await w.__ctx.confirmInspectedBase();
   d.getElementById("driveSyncBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
@@ -142,7 +142,7 @@ w.fetch = async (url, options = {}) => {
     ["jogo apagado não regressa", !saved.games.some(g => g.id === "deleted1") && !!saved.deletedGames.deleted1],
     ["base de dados gravada na Drive com revisão seguinte", !!dbUpload && dbUpload.body.includes('"revision":8') && dbUpload.body.includes("remote1")],
     ["sincronização deixa de estar pendente", saved.pendingDriveSync === false],
-    ["estado mostra base sincronizada", d.getElementById("driveStatus").textContent.includes("Base de dados sincronizada")],
+    ["estado mostra base sincronizada", d.getElementById("cloudStatus").textContent.includes("Base de dados sincronizada")],
     ["CIPA ligado ao plantel sem aparecer no ecrã", JSON.stringify(saved).includes("999999") && !d.body.textContent.includes("999999")],
     ["data de nascimento oculta no ecrã", !d.body.textContent.includes("2001-01-29")],
     ["classificação época/escalão/equipa/campeonato visível", d.getElementById("gameInfo").textContent.includes("2026-27 · Sénior Feminino · Equipa A · Campeonato Teste")],
@@ -158,7 +158,7 @@ w.fetch = async (url, options = {}) => {
     ["treinos fundem local e remoto sem misturar escaloes", saved.treinos.some(t=>t.id==="treino-local"&&t.escalao==="Sénior Feminino") && saved.treinos.some(t=>t.id==="treino-remoto"&&t.escalao==="Sub18 Feminino")],
     ["treino apagado nao regressa no merge", !saved.treinos.some(t=>t.id==="treino-apagado") && !!saved.deletedTreinos["treino-apagado"]],
     ["payload Drive inclui treinos e carga", !!dbUpload && dbUpload.body.includes('"treinos"') && dbUpload.body.includes('"cargaTotal":490')],
-    ["interface explicita de modulos", !!(w.__ctx.modules&&w.__ctx.modules["09h-drive-sync.mjs"].includes("syncDriveDatabase")&&!!w.__ctx.domains.drive["09h-drive-sync.mjs"])]
+    ["interface explicita de modulos", !!(w.__ctx.modules&&w.__ctx.modules["09h-drive-sync.mjs"].includes("syncCloudDatabase")&&!!w.__ctx.domains.drive["09h-drive-sync.mjs"])]
   ];
   d.getElementById("driveUploadBtn").dispatchEvent(new w.MouseEvent("click", { bubbles: true }));
   for(let i=0;i<60&&!calls.some(c=>c.body.includes("indice_jogos.json"));i++)
@@ -173,7 +173,7 @@ w.fetch = async (url, options = {}) => {
   );
     let fail = 0;
   checks.forEach(([name, ok]) => { console.log((ok ? "  ✓ " : "  ✗ ") + name); if (!ok) fail++; });
-  if (fail) console.log("STATUS", d.getElementById("driveStatus").textContent,
+  if (fail) console.log("STATUS", d.getElementById("cloudStatus").textContent,
     "CIPA_SNIPPET", d.body.textContent.slice(Math.max(0,d.body.textContent.indexOf("999999")-120),d.body.textContent.indexOf("999999")+120),
     "CALLS", calls, "SAVED", saved, "ERRORS", errors);
   process.exit(fail ? 1 : 0);

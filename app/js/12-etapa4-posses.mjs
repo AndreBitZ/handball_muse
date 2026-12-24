@@ -3,7 +3,7 @@
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
 // 7m ganho+exclusao+remate 7m e uma posse, Bloco Feito/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01a-nucleo-estatistico.mjs?v=v8.111.0";
+import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01a-nucleo-estatistico.mjs?v=v8.112.0";
   var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido","Bloco Sofrido":"Bloco sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
@@ -212,7 +212,7 @@ import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamO
     return "Cobertura "+c.nivel+" ("+c.percentagem+"% = "+c.verificacoesConhecidas+"/"+c.verificacoesPossiveis+" verificações): "+
       c.eventosUsados+"/"+c.eventosTotal+" eventos ofensivos usados, "+c.administrativosExcluidos+" administrativo(s) fora das posses ("+
       c.timeoutsExcluidos+" Time-out, "+c.exclusoesExcluidas+" exclusões/desqualificações), "+c.transicoes+" transição(ões) defensiva(s), "+
-      c.possesComDesfechoTerminal+"/"+c.posses+" posses com desfecho terminal, xG em "+c.rematesComXg+"/"+c.xgShots+
+      c.possesComDesfechoTerminal+"/"+c.posses+" posses com desfecho terminal, xG em "+c.rematesComXg+"/"+c.remates+
       " remates, jogadora em "+c.eventosComJogadora+"/"+c.eventosUsados+", situação em "+c.eventosComSituacao+"/"+c.eventosUsados+
       ", tempo exacto em "+c.eventosTempoExacto+"/"+c.eventosUsados+
       (c.eventosTempoBloco?(", tempo por bloco Sheets em "+c.eventosTempoBloco+"/"+c.eventosUsados):"")+

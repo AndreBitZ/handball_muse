@@ -1,12 +1,12 @@
 // handball_muse dominio equipas: 04d-jogo-terminado.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.111.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.111.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.111.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.111.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.111.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.111.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.111.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.112.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.112.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.112.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.112.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.112.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.112.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.112.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -39,12 +39,12 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml } from "./04a-jogos.mjs?v=v8.111.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.111.0";
+import { fotoHtml } from "./04a-jogos.mjs?v=v8.112.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.112.0";
 // __HM_BODY__
 export function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));} // legado: converter indice, nao e o rating ajustado
 export function ratingHtml(rating,known=true){if(known===false||rating==null)return `<span style="background:#64748b;color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">— sem minutos</span>`;
-  const r=Number.isFinite(Number(rating))?Number(rating):6.5;const col=r>=8?"#15803d":r>=7?"#65a30d":r>=6?"#f59e0b":"#b91c1c";
+  const r=Number.isFinite(Number(rating))?Number(rating):6.5;const col=r>=8?"#15803d":r>=7?"#4d7c0f":r>=6?"#92400e":"#b91c1c";
   return `<span style="background:${col};color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">${r.toFixed(1).replace(".",",")}</span>`;}
 export function vsBarHtml(label,a,b){
   const total=a+b||1,pa=Math.round(100*a/total);
@@ -280,12 +280,12 @@ export function abrirJogo(id,backCipa,initialTab){
       <line x1="30" y1="80" x2="570" y2="80" stroke="var(--border)" stroke-width="2"/>
       <line x1="300" y1="10" x2="300" y2="150" stroke="var(--border)" stroke-dasharray="4"/>
       <polyline points="${line("gd")}" fill="none" stroke="var(--lus)" stroke-width="4"/>
-      <polyline points="${line("xd")}" fill="none" stroke="#7c3aed" stroke-width="3" stroke-dasharray="7 4"/>
+      <polyline points="${line("xd")}" fill="none" stroke="var(--hm-violet)" stroke-width="3" stroke-dasharray="7 4"/>
       ${pts.map((x,i)=>`<circle cx="${X(i)}" cy="${Y(x.gd)}" r="5" fill="var(--lus)"><title>${i*5}' dif. golos ${x.gd}</title></circle>`).join("")}
       <text x="34" y="164" fill="var(--muted)" font-size="13">0'</text>
       <text x="288" y="164" fill="var(--muted)" font-size="13">intervalo</text>
       <text x="545" y="164" fill="var(--muted)" font-size="13">60'</text></svg>
-      <p class="hint"><span style="color:var(--lus);font-weight:900">—</span> diferença de golos · <span style="color:#7c3aed;font-weight:900">- -</span> diferença de xG acumulado. Acima da linha, ${escHtml(g.teamName)} por cima.</p>`;})()
+      <p class="hint"><span style="color:var(--lus);font-weight:900">—</span> diferença de golos · <span style="color:var(--hm-violet);font-weight:900">- -</span> diferença de xG acumulado. Acima da linha, ${escHtml(g.teamName)} por cima.</p>`;})()
       +`<div class="mapsGrid">${shotMapHtml("MinhaEquipa",g.teamName)}${shotMapHtml("Adversário",g.oppName)}</div>`
       +`<div class="mapsGrid">${goalHeatHtml("MinhaEquipa",g.teamName)}${goalHeatHtml("Adversário",g.oppName)}</div>`
       +playSummaryHtml()+fase4MapasHtml()+fase5Html(g);
