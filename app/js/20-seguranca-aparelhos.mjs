@@ -15,7 +15,7 @@
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 //   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.104.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.105.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({

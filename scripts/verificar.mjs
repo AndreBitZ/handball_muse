@@ -13,7 +13,8 @@ const jsFiles = [...walk(path.join(root, "app/js")), path.join(root, "app/sw.js"
   path.join(root, "teste-core.mjs"), path.join(root, "teste-app.js"),
   path.join(root, "teste-drive.js"), path.join(root, "teste-fragmentos.js"), path.join(root, "teste-nucleo-puro.mjs"), path.join(root, "teste-contratos.mjs"),
   path.join(root, "teste-harness.js"), path.join(root, "scripts/verificar.mjs"),
-  path.join(root, "scripts/qualidade.mjs")];
+  path.join(root, "scripts/qualidade.mjs"),
+  path.join(root, "scripts/verificacao-ponta-a-ponta.mjs")];
 for (const file of jsFiles) execFileSync(process.execPath, ["--check", file], { stdio: "inherit" });
 
 const versionSource = fs.readFileSync(path.join(root, "app/js/00b-versao.mjs"), "utf8");
@@ -342,7 +343,33 @@ for (const name of pureFiles) {
     throw new Error("app.css sem componente comum estrutural hm-card blocoF");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1`);
+
+// Bloco 1 Boris Cherny: verificacao ponta a ponta segura nao pode sair
+// da rotina. Skill + doc + script sintetico + integracao na qualidade.
+{
+  const skill = fs.readFileSync(path.join(root,
+    ".claude/skills/verificacao-ponta-a-ponta/SKILL.md"), "utf8");
+  const doc = fs.readFileSync(path.join(root,
+    "docs/verificacao-ponta-a-ponta.md"), "utf8");
+  const script = fs.readFileSync(path.join(root,
+    "scripts/verificacao-ponta-a-ponta.mjs"), "utf8");
+  const qualidade = fs.readFileSync(path.join(root, "scripts/qualidade.mjs"), "utf8");
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  for (const needle of ["Safari", "TESTE", "0 fragmentos", "Vídeo/Cortes/Rever/Exportar/Avançado",
+      "Metas de performance", "Nunca apagar dados do Safari"])
+    if (!skill.includes(needle)) throw new Error("skill ponta-a-ponta sem " + needle);
+  for (const needle of ["verificar:ponta-a-ponta", "segunda sincronização",
+      "Metas de performance", "Não prova Safari"])
+    if (!doc.includes(needle)) throw new Error("doc ponta-a-ponta sem " + needle);
+  for (const needle of ["PERFORMANCE_TARGETS", "buildFragments", "diffFragments",
+      "eventVideoWindow", "secondSyncChangedFragments", "sem rede/dados reais"])
+    if (!script.includes(needle)) throw new Error("script ponta-a-ponta sem " + needle);
+  if ((qualidade.match(/verificacao-ponta-a-ponta\.mjs/g) || []).length < 2)
+    throw new Error("qualidade sem ponta-a-ponta no rapido e completo");
+  if (!pkg.scripts?.["verificar:ponta-a-ponta"])
+    throw new Error("package.json sem verificar:ponta-a-ponta");
+}
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para
 // suites soltas ou caminhos locais. O runner e a fonte unica local+CI.

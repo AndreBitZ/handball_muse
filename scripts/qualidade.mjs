@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos medidos em v8.104.0 com margem curta: crescimento acima disto
+// Orcamentos medidos em v8.105.0 com margem curta: crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
@@ -74,7 +74,8 @@ const SUITES = {
     ["tipos-jsdoc", "scripts/tipos.mjs", 120_000],
     ["contratos", "teste-contratos.mjs", 60_000],
     ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
-    ["core", "teste-core.mjs", 180_000]
+    ["core", "teste-core.mjs", 180_000],
+    ["ponta-a-ponta", "scripts/verificacao-ponta-a-ponta.mjs", 60_000]
   ],
   completo: [
     ["verificar", "scripts/verificar.mjs", 60_000],
@@ -84,7 +85,8 @@ const SUITES = {
     ["core", "teste-core.mjs", 180_000],
     ["render-app", "teste-app.js", 240_000],
     ["sync-fragmentos", "teste-fragmentos.js", 240_000],
-    ["sync-drive", "teste-drive.js", 240_000]
+    ["sync-drive", "teste-drive.js", 240_000],
+    ["ponta-a-ponta", "scripts/verificacao-ponta-a-ponta.mjs", 60_000]
   ]
 };
 
