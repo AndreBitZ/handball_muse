@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06d-live-individual.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.109.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.109.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.109.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.109.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.109.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.109.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.109.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.110.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.110.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.110.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.110.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.110.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.110.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.110.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,7 +45,7 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.109.0";
+import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.110.0";
 // __HM_BODY__
 export function renderScorers(){
   const scorerList = team => {

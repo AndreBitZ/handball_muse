@@ -1,10 +1,10 @@
 // handball_muse dominio equipas: 08f-consulta-jogos-equipas.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.109.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.109.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.109.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.109.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.109.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.110.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.110.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.110.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.110.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.110.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -51,7 +51,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.109.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.110.0";
 // __HM_BODY__
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
@@ -116,7 +116,7 @@ export function renderGamesTab(){
     <div id="gamesSearchNotice"></div><div id="gamesList"></div><div id="gameDetail"></div></section>`;
   const draw=()=>{
     const vazios=emptyUnfinishedGames();
-    $("emptyGamesWarning").innerHTML=vazios.length?`<div style="border:2px solid #b45309;border-radius:12px;padding:12px"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar neste aparelho (0 eventos).</b><br>
+    $("emptyGamesWarning").innerHTML=vazios.length?`<div class="hm-card warnCard"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar neste aparelho (0 eventos).</b><br>
     Ficam sempre visíveis aqui, mesmo fora dos filtros. Não bloqueiam sincronização se já houver jogos reais; ficam fora da base/fragmentos. Apaga cada casca aqui:
     ${vazios.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button class="hm-btn" data-delete-empty-warning="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}</div>`:"";
     document.querySelectorAll("[data-delete-empty-warning]").forEach(btn=>btn.onclick=async ev=>{
@@ -321,8 +321,8 @@ export function renderTeamsTab(){
         <section class="teamSourceSection"><h4>Dados FAP</h4><p>${fapInfo}</p></section>
         <section class="teamSourceSection"><h4>Plantel único</h4>${rosterHtml}</section></div>`;
     }).join("");
-    panel.innerHTML=`<h2>Equipas</h2>${filterHtml("team",f)}
-      <p class="hint">Uma equipa por identidade, época e escalão. Toca na equipa para acumuladas gerais colectivas; toca numa atleta para o perfil individual. A FAP complementa a equipa criada/registada; não cria outra equipa nem outro plantel.</p>
+    panel.innerHTML=`<div class="pageHead"><span class="screenEyebrow">Equipas</span><h2>Uma identidade por equipa</h2>
+      <p>Uma equipa por identidade, época e escalão. Toca na equipa para acumuladas gerais colectivas; toca numa atleta para o perfil individual. A FAP complementa a equipa criada/registada; não cria outra equipa nem outro plantel.</p></div>${filterHtml("team",f)}
       ${rows?`<div class="tableWrap"><table><tr><th>Equipa</th><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG total</th><th>xG/remate</th><th>Perdas PB+FT</th><th>Roubos sofr.</th><th>Excl.</th><th>7m</th></tr>${rows}</table></div>`:'<p class="hint">Sem jogos registados neste filtro.</p>'}
       <h3>Equipas e plantéis</h3>${cards?`<div class="teamCards">${cards}</div>`:'<p class="hint">Sem equipas neste filtro.</p>'}`;
     ["teamSeason","teamEscalao","teamCompetition"].forEach(id=>{const el=$(id);if(el)el.onchange=draw;});

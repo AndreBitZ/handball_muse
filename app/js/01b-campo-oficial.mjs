@@ -1,7 +1,7 @@
 // handball_muse 01b-campo-oficial.mjs - desenhos oficiais de andebol.
 // Geometria em metros: campo 40x20, area de baliza 6m, tiro livre 9m,
 // marcas 7m/4m, baliza 3x2m com postes quadrados de 8cm. Sem dados.
-import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.109.0";
+import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.110.0";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 export const COURT = Object.freeze({
   lengthM: 40, widthM: 20, goalAreaM: 6, freeThrowM: 9,

@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 163500)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa2 163500; remover CSS morto/duplicado`);
+  if (cssBytes > 166000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa3 166000; remover CSS morto/duplicado`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
       "--hm-color-primary:var(--hm-primary)", "--hm-space-4:16px",
       "--hm-control-min:44px", "--hm-control-lg:52px",
@@ -434,6 +434,30 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("borda decorativa grossa voltou ao design etapa2");
   for(const m of css.matchAll(/letter-spacing:(\.\d+)em/g))
     if(Number(m[1])>.06)throw new Error("tracking de etiqueta excessivo: "+m[0]);
+}
+
+// Redesign etapa 3: Hoje/Calendario/Jogos/Equipas/perfil planos em
+// listas; hero sem bloco saturado, plantel horizontal, diagnostico
+// recolhido no Hoje. Comportamento igual, so apresentacao.
+{
+  const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
+  const index=fs.readFileSync(path.join(root,"app/index.html"),"utf8");
+  const hoje=fs.readFileSync(path.join(root,"app/js/08e-criar-hoje.mjs"),"utf8");
+  const consulta=fs.readFileSync(path.join(root,"app/js/08f-consulta-jogos-equipas.mjs"),"utf8");
+  for(const needle of [".pagePro{max-width:1180px}",".gamesGrid{display:grid;grid-template-columns:1fr",
+      'grid-template-areas:"foto num nome" "foto num pos"',
+      ".athleteSection{margin-top:8px;padding:16px 0 4px;border-top:1px solid var(--hm-border)}",
+      ".screenHero{padding:4px 0 16px"])
+    if(!css.includes(needle))throw new Error("design etapa3 sem "+needle);
+  if(css.includes("background:#1b2a4a")&&css.includes(".screenHero{position:relative"))
+    throw new Error("hero saturado voltou ao design etapa3");
+  for(const id of ["panel-inicio","panel-calendario","panel-jogos","panel-equipas"])
+    if(!index.includes('class="hm-tab-panel pagePro" id="'+id+'"'))
+      throw new Error("painel etapa3 sem pagePro: "+id);
+  if(!hoje.includes('class="diagBox"')||!hoje.includes("Diagnóstico da base e sincronização"))
+    throw new Error("Hoje etapa3 sem diagnostico recolhido");
+  if(!consulta.includes('class="pageHead"')||!consulta.includes("Uma identidade por equipa"))
+    throw new Error("Equipas etapa3 sem cabecalho pageHead");
 }
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para

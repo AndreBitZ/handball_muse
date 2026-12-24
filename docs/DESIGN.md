@@ -69,6 +69,27 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   em ecrã largo e densidade preservada no Ao vivo; alvos de toque nunca
   abaixo de 44px por estética.
 
+## Ecrãs de consulta (redesign etapa 3, v8.110.0)
+
+- **Sem hero saturado.** Hoje, Calendário, Jogos e Equipas abrem com
+  cabeçalho plano: eyebrow discreto, título 24–30px, explicação muted e
+  estatísticas em faixa com divisores, nunca blocos azul-marinho com
+  números gigantes. Cartão dentro de cartão sai; secções dividem-se por
+  linha fina.
+- **Listas, não grelhas de cartões.** Jogos é lista de linhas divididas
+  (meta discreta, equipas alinhadas aos lados, marcador 30px, xG e barras
+  finas, estado em pill suave). Fim de semana e último jogo no Hoje são
+  linhas; diagnóstico da base fica recolhido em «Diagnóstico da base e
+  sincronização», sem competir com o essencial.
+- **Equipas legível.** Cabeçalho próprio, tabela plana, cada equipa
+  dividida por linha com Dados obtidos/FAP como secções etiquetadas e
+  plantel em lista horizontal: foto fixa 36px, número, nome e posição.
+  Tocar na equipa continua a abrir acumuladas colectivas; na atleta, o
+  perfil individual.
+- **Perfil calmo.** Foto pequena fixa, chips suaves, secções divididas e
+  KPI sem caixas (divisor lateral, número 22px). Calendário mantém lista
+  com filtro discreto e Preparar sem inventar plantel.
+
 ## Ao vivo
 
 - **Um só dashboard.** Linha 1: Jogo à esquerda, Alvos pré-jogo e Alertas ao
