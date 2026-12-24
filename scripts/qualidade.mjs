@@ -10,14 +10,14 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos medidos em v8.108.0 com margem curta: crescimento acima disto
+// Orcamentos medidos em v8.109.0 com margem curta: crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
   appBytes: 2_115_000,       // medido 2.033.286
   jsBytes: 1_885_000,        // medido 1.813.097
-  cssBytes: 166_000,         // tecto redesign etapa1
+  cssBytes: 163_500,         // tecto redesign etapa2
   precacheBytes: 2_105_000,  // medido 2.023.327 (85 ficheiros unicos)
   indexBytes: 32_000         // medido 29.969
 };

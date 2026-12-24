@@ -3,8 +3,8 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.108.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.108.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.109.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.109.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };

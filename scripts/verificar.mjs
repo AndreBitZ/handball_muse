@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 166000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa1 166000; remover CSS morto/duplicado`);
+  if (cssBytes > 163500)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa2 163500; remover CSS morto/duplicado`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
       "--hm-color-primary:var(--hm-primary)", "--hm-space-4:16px",
       "--hm-control-min:44px", "--hm-control-lg:52px",
@@ -414,6 +414,26 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if(!css.includes(needle))throw new Error("CSS redesign sem "+needle);
   if(!tabs.includes('"calendario"')||!tabs.includes('"video"'))
     throw new Error("TABS sem calendario/video redesign");
+}
+
+// Redesign etapa 2: sistema profissional minimalista em todas as
+// superficies. Planos, sem gradientes, sombras so em sobreposicoes,
+// raios/pesos/tracking contidos e KPI neutros com cor so no valor.
+{
+  const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
+  for(const needle of ["--hm-bg:#f7f8fa","--hm-surface:#171e2a",
+      "--hm-shadow-sm:none","--hm-radius-lg:12px","--hm-radius-xl:16px",
+      "--hm-font:Inter,system-ui",".relTone-blue{color:#2563eb}",
+      ".liveKpi-blue{color:#2563eb}"])
+    if(!css.includes(needle))throw new Error("design etapa2 sem "+needle);
+  if(/linear-gradient|radial-gradient/.test(css))
+    throw new Error("gradiente decorativo voltou ao design etapa2");
+  if(/font-weight:(?:850|900|950)\b/.test(css))
+    throw new Error("peso tipografico excessivo voltou ao design etapa2");
+  if(/border(?:-(?:top|right|bottom|left))?:[2-9]px solid/.test(css))
+    throw new Error("borda decorativa grossa voltou ao design etapa2");
+  for(const m of css.matchAll(/letter-spacing:(\.\d+)em/g))
+    if(Number(m[1])>.06)throw new Error("tracking de etiqueta excessivo: "+m[0]);
 }
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para

@@ -1,12 +1,12 @@
 // handball_muse dominio definicoes: 09i-drive-definicoes.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.108.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.108.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.108.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.108.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.108.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.108.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.108.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.109.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.109.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.109.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.109.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.109.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.109.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.109.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
@@ -58,8 +58,8 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { confirmInspectedBase, inspectCloudBaseReadOnly } from "./09d-drive-inspeccao.mjs?v=v8.108.0";
-import { cloudAction, syncCloudDatabase, uploadGameToCloud } from "./09h-drive-sync.mjs?v=v8.108.0";
+import { confirmInspectedBase, inspectCloudBaseReadOnly } from "./09d-drive-inspeccao.mjs?v=v8.109.0";
+import { cloudAction, syncCloudDatabase, uploadGameToCloud } from "./09h-drive-sync.mjs?v=v8.109.0";
 // __HM_BODY__
 export const clearCred=(field,label)=>{ if(!ctx.driveConfig[field]){mostrarMensagem(label+" ja nao esta configurado neste aparelho.");return;}
   if(!confirm("Apagar "+label+" guardado neste aparelho?\n\nA sincronizacao Drive deixa de funcionar ate colares um valor novo. Jogos e dados nao sao apagados."))return;

@@ -35,7 +35,7 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   mostram sempre numerador/denominador ou `n`. Amostra curta não pode parecer
   certeza: cor encolhe com a amostra e o texto diz o que falta.
 
-## Shell e navegação (redesign etapa 1, v8.108.0)
+## Shell e navegação (redesign etapa 1, v8.109.0)
 
 - **Uma só navegação.** Em landscape largo (iPad/Mac) é barra lateral
   recolhível para só ícones, com preferência guardada neste aparelho; em
@@ -51,6 +51,23 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   oficial guardado, sénior/Sub18 separados, e Preparar preenche o Hoje sem
   inventar plantel. Vídeo lista jogos terminados e abre directamente a aba
   Vídeo desse jogo; cortes/revisão/exportação continuam no pós-jogo.
+
+## Sistema visual profissional (redesign etapa 2)
+
+- **Planos e contidos.** Cartões brancos/ardósia sobre fundo neutro, borda
+  fina de 1px, raio máximo 16px e sem sombra em repouso; sombra só em
+  diálogo, toast, perfil e outras sobreposições. Sem gradientes nem
+  ornamentos circulares decorativos.
+- **Cor com função.** Azul é acção/selecção, vermelho adversária/perigo,
+  verde sucesso e laranja alerta. KPI nasce neutro; a cor vive no valor,
+  não num bloco saturado. Hero mantém azul-marinho plano e único.
+- **Tipografia calma.** Inter/system, base densa de 14px, etiquetas
+  11–13px com tracking máximo .06em, pesos 500–700 e 800 só em
+  marcador, relógio e números principais. Cabeçalhos de secção legíveis,
+  sem gritar em maiúsculas pesadas.
+- **Ritmo de 4px.** Padding/gap em múltiplos de 4, conteúdo com respiro
+  em ecrã largo e densidade preservada no Ao vivo; alvos de toque nunca
+  abaixo de 44px por estética.
 
 ## Ao vivo
 

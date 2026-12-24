@@ -8,9 +8,9 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.108.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.108.0";
-import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.108.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.109.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.109.0";
+import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.109.0";
 
 // A Nvidia nao devolve cabecalhos CORS para a origem da app. Alem disso,
 // o Safari bloqueia como mixed content uma pagina HTTPS a chamar

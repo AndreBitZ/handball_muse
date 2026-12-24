@@ -1,7 +1,7 @@
 // handball_muse dominio pos-jogo: 22b-posjogo-analise.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Analise local, POC Nvidia e tracking anonimo: normalizacao/fusao puras.
-import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.108.0";
-import { cleanSecond, cleanTeam, cleanText, cleanToken, isObj, iso, mergeUnknown, numOrNull, withUnknown } from "./22a-posjogo-base.mjs?v=v8.108.0";
+import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.109.0";
+import { cleanSecond, cleanTeam, cleanText, cleanToken, isObj, iso, mergeUnknown, numOrNull, withUnknown } from "./22a-posjogo-base.mjs?v=v8.109.0";
 
 const cleanRatio = v => {
   const n = numOrNull(v);
