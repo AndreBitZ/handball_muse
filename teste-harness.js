@@ -69,6 +69,7 @@ function inlineModules() {
     "const HandballTrackingPoc=(()=>{\n"+strip(read("30-tracking-poc.mjs"))+"\nreturn HandballTrackingPoc;})();",
     "const HandballVideoTabs=(()=>{\n"+strip(read("31-video-abas-nvidia.mjs"))+"\nreturn HandballVideoTabs;})();",
     "Object.assign(ctx,{HandballAutomaticClips,HandballClipReview,HandballClipExport,HandballClipConsultation,HandballLocalAnalysis,HandballAiPoc,HandballTrackingPoc,HandballVideoTabs});",
+    "const HandballPlaybook=(()=>{\n"+strip(read("32-playbook.mjs"))+"\nreturn HandballPlaybook;})();",
     "const HandballFragments=(()=>{\n"+strip(read("13-fragmentos-drive.mjs"))+"\nreturn HandballFragments;})();",
     "const HandballFase5=(()=>{\n"+strip(read("15-fase5-core.mjs"))+"\nreturn HandballFase5;})();",
     "const HandballFase4=(()=>{\n"+strip(read("14-fase4-core.mjs"))+"\nreturn HandballFase4;})(); const ZONE_LABELS=HandballFase4.ZONE_LABELS;",

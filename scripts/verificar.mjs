@@ -521,3 +521,31 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   if (!readme.includes("docs/manutencao-semanal.md"))
     throw new Error("README sem ligacao manutencao bloco3");
 }
+
+// Playbook etapa 1: biblioteca nomeada por ambito, CRUD Definições,
+// fragmento Drive proprio e picker ao vivo filtrado. Sem dados
+// embutidos: modulo puro nasce vazio e nao conhece equipas/jogadas.
+{
+  const playbook = fs.readFileSync(path.join(root, "app/js/32-playbook.mjs"), "utf8");
+  for (const needle of ["emptyPlaybook", "playValidationErrors", "mergePlaybook",
+      "playOptionsForGame", "deletedPlays", "ofensiva", "defensiva"])
+    if (!playbook.includes(needle)) throw new Error("playbook etapa1 sem " + needle);
+  if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(playbook))
+    throw new Error("32-playbook atravessou fronteira pura");
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "32-playbook.mjs"],
+      ["app/sw.js", "32-playbook.mjs"],
+      ["app/js/08c-definicoes.mjs", "playbookSaveBtn"],
+      ["app/js/08c-definicoes.mjs", "PLAYBOOK_UPDATED"],
+      ["app/js/06-live-render.mjs", "playOptionsForGame"],
+      ["app/js/03-live-core.mjs", "jogadaVarianteId"],
+      ["app/js/13-fragmentos-drive.mjs", 'kind: "playbook"'],
+      ["app/js/09e-drive-merge.mjs", "mergePlaybook"],
+      ["app/js/22d-posjogo-ambito.mjs", '"playbook"'],
+      ["teste-contratos.mjs", "playbook etapa1"],
+      ["teste-fragmentos.js", "playbook delta"],
+      ["teste-app.js", "playbook CRUD"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem playbook etapa1 ${needle}`);
+  }
+}

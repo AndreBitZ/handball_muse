@@ -3,8 +3,9 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.112.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.112.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.113.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.113.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.113.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -151,6 +152,56 @@ ok("replaceStore bloco B valida antes de adoptar importar restaurar", () => {
   ctx.mutateStore(ctx.domainActions.STORE_IMPORTED,s=>{s.current="g2";},
     {snapshotKeys:["current"]});
   assert.equal(ctx.store,next);
+});
+
+
+ok("playbook etapa1 vazio sem dados embutidos e ambito completo",()=>{
+  assert.deepEqual(PB.emptyPlaybook(),{version:1,plays:[],deletedPlays:{}});
+  const play={id:"p1",name:"Jogada A",team:"Equipa A",season:"2026/27",
+    escalao:"Sénior Feminino",phase:"ofensiva",system:"3:3",
+    variants:[{id:"v1",name:"Variante 1"}],notes:"",active:true,
+    createdAt:"2026-12-24T00:00:00Z",updatedAt:"2026-12-24T00:00:00Z"};
+  const book=PB.upsertPlay(PB.emptyPlaybook(),play);
+  assert.equal(book.plays[0].season,"2026-27");
+  assert.equal(C.validatePlaybook(book).ok,true);
+  assert.match(PB.playValidationErrors({...play,id:"p2",name:" jogada a "},book).join(" "),/Já existe/);
+  assert.match(PB.playValidationErrors({...play,id:"p3",name:"Outra",phase:"ataque"},book).join(" "),/Fase/);
+  assert.match(PB.playValidationErrors({...play,id:"p4",name:"Outra",season:"26-27"},book).join(" "),/Época/);
+  assert.equal(C.validatePlaybook({version:1,plays:[play,play],deletedPlays:{}}).ok,false);
+});
+
+ok("playbook merge dois aparelhos tombstone e edicao posterior",()=>{
+  const base={id:"p1",name:"Jogada A",team:"Equipa A",season:"2026-27",
+    escalao:"Sénior Feminino",phase:"defensiva",system:"6:0",variants:[],
+    notes:"",active:true,createdAt:"2026-12-24T00:00:00Z",
+    updatedAt:"2026-12-24T10:00:00Z"};
+  const local=PB.removePlay(PB.upsertPlay(PB.emptyPlaybook(),base,"2026-12-24T10:00:00Z"),"p1",
+    "2026-12-24T11:00:00Z");
+  const remote=PB.upsertPlay(PB.emptyPlaybook(),base,"2026-12-24T10:00:00Z");
+  assert.equal(PB.mergePlaybook(local,remote).plays.length,0);
+  const edited=PB.upsertPlay(PB.emptyPlaybook(),
+    {...base,notes:"nova"},"2026-12-24T12:00:00Z");
+  const merged=PB.mergePlaybook(local,edited);
+  assert.equal(merged.plays.length,1);
+  assert.equal(merged.plays[0].notes,"nova");
+  assert.equal(merged.deletedPlays.p1,undefined);
+});
+
+ok("playbook opcoes ao vivo filtram equipa epoca escalao activas variantes",()=>{
+  const mk=(id,team,season,escalao,active=true)=>({id,name:"Jogada "+id,team,season,
+    escalao,phase:"ofensiva",system:"3:3",variants:[{id:"v-"+id,name:"Var "+id}],
+    notes:"",active,createdAt:"2026-12-24T00:00:00Z",updatedAt:"2026-12-24T00:00:00Z"});
+  const book={version:1,deletedPlays:{},plays:[
+    mk("a","Equipa A","2026-27","Sénior Feminino"),
+    mk("b","Equipa B","2026-27","Sénior Feminino"),
+    mk("c","Equipa C","2026-27","Sénior Feminino"),
+    mk("d","Equipa A","2025-26","Sénior Feminino"),
+    mk("e","Equipa A","2026-27","Sub18 Feminino"),
+    mk("f","Equipa A","2026-27","Sénior Feminino",false)]};
+  const options=PB.playOptionsForGame(book,{teamName:"Equipa A",oppName:"Equipa B",
+    season:"2026-27",escalao:"Sénior Feminino"});
+  assert.deepEqual(options.map(o=>o.playId+":"+o.variantId),
+    ["a:","a:v-a","b:","b:v-b"]);
 });
 
 console.log(n + "/" + n + " testes contratos OK");

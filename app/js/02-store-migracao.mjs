@@ -1,12 +1,13 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.112.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.112.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.112.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.112.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.112.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.112.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.112.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.113.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.113.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.113.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.113.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.113.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.113.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.113.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
@@ -233,7 +234,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], playbook:HandballPlaybook.emptyPlaybook(), treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
 }
 ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,store=>{
 store.appVersion = APP_VERSION;
@@ -257,6 +258,7 @@ if(store.focusModeEnabled===undefined)
 if(store.goalZoneEnabled===undefined) store.goalZoneEnabled=false;
 if(store.playEnabled===undefined) store.playEnabled=false;
 if(!Array.isArray(store.plays)) store.plays=[];
+store.playbook=HandballPlaybook.normalizePlaybook(store.playbook);
 if(!Array.isArray(store.treinos)) store.treinos=[];
 if(!store.deletedTreinos||typeof store.deletedTreinos!=="object") store.deletedTreinos={};
 if(store.voiceEnabled===undefined) store.voiceEnabled=false;

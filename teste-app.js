@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.112.0 JS", d.body.textContent.includes("v8.112.0 (JS)"));
+  check("rodapé v8.113.0 JS", d.body.textContent.includes("v8.113.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -483,7 +483,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.112.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.113.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -725,6 +725,31 @@ try {
   d.getElementById("playEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
   d.getElementById("playsList").value="Jogada Um\nJogada Dois";
   click(d.getElementById("playsSaveBtn"));
+  d.getElementById("playbookName").value="Jogada Playbook";
+  d.getElementById("playbookTeam").value="Equipa A";
+  d.getElementById("playbookSystem").value="3:3";
+  d.getElementById("playbookVariants").value="Variante Um";
+  click(d.getElementById("playbookSaveBtn"));
+  check("playbook CRUD cria jogada ambito variantes sem dados embutidos",
+    w.__ctx.store.playbook.plays.length===1 &&
+    w.__ctx.store.playbook.plays[0].team==="Equipa A" &&
+    w.__ctx.store.playbook.plays[0].phase==="ofensiva" &&
+    w.__ctx.store.playbook.plays[0].variants[0].name==="Variante Um" &&
+    d.getElementById("playbookList").textContent.includes("Jogada Playbook"));
+  click(d.querySelector("[data-playbook-edit]"));
+  d.getElementById("playbookNotes").value="Nota editada";
+  click(d.getElementById("playbookSaveBtn"));
+  check("playbook CRUD edita sem duplicar",
+    w.__ctx.store.playbook.plays.length===1 &&
+    w.__ctx.store.playbook.plays[0].notes==="Nota editada");
+  click(d.querySelector("[data-playbook-duplicate]"));
+  check("playbook CRUD duplica com nome distinto",
+    w.__ctx.store.playbook.plays.length===2 &&
+    w.__ctx.store.playbook.plays.some(p=>p.name.includes("copia")));
+  const copyId=w.__ctx.store.playbook.plays.find(p=>p.name.includes("copia")).id;
+  click(d.querySelector('[data-playbook-toggle="'+copyId+'"]'));
+  check("playbook CRUD desactiva copia fora do Ao vivo",
+    w.__ctx.store.playbook.plays.find(p=>p.id===copyId).active===false);
   click(d.querySelector('[data-tab="inicio"]'));
   d.getElementById("createHome").value="Equipa A"; d.getElementById("createAway").value="Equipa B";
   click(d.getElementById("createGameBtn"));
@@ -735,8 +760,9 @@ try {
     d.querySelectorAll("[data-roster-team]").length===2 &&
     w.__ctx.game.fastMode===true && ![...d.querySelectorAll("#results .res")].some(b=>b.dataset.r==="Bloco"));
   check("selector jogadora focada so com modo activo nas Definicoes", !!d.getElementById("focusPlayerSel"));
-  check("jogada opcional aparece no Ao vivo", d.getElementById("playPicker").textContent.includes("Jogada Um"));
-  click([...d.querySelectorAll("[data-play]")].find(b=>b.dataset.play==="Jogada Um"));
+  check("jogada opcional aparece no Ao vivo", d.getElementById("playPicker").textContent.includes("Jogada Um") &&
+    d.getElementById("playPicker").textContent.includes("Jogada Playbook · Variante Um"));
+  click([...d.querySelectorAll("[data-play-index]")].find(b=>b.textContent.includes("Variante Um")));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); click(btn("Golo"));
   click([...d.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
   check("zona baliza pede toque opcional só remate enquadrado", !!d.querySelector('[data-goal-zone="Alto Esq"]') && !!d.getElementById("goalZoneSkip"));
@@ -748,7 +774,11 @@ try {
     ["area-baliza-6m","tiro-livre-9m","marca-7m","marca-4m-gr"].every(k=>d.querySelector('#court [data-court-line="'+k+'"]')));
   click(d.querySelector('[data-goal-zone="Alto Esq"]'));
   const evExtra=w.__ctx.store.games.flatMap(g=>g.events).find(e=>e.zonaBaliza==="Alto Esq");
-  check("evento guarda zona baliza e jogada", !!evExtra && evExtra.jogada==="Jogada Um" && evExtra.resultado==="Golo");
+  check("evento guarda zona baliza e jogada playbook com ids",
+    !!evExtra && evExtra.jogada==="Jogada Playbook · Variante Um" &&
+    !!evExtra.jogadaId && !!evExtra.jogadaVarianteId &&
+    evExtra.jogadaFase==="ofensiva" && evExtra.jogadaSistema==="3:3" &&
+    evExtra.resultado==="Golo");
   check("voz indisponivel tem fallback claro sem substituir toque",
     d.getElementById("voiceBtn").disabled &&
     d.getElementById("voiceStatus").textContent.includes("iOS/Safari") &&
@@ -2053,7 +2083,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.112.0")&&idx.includes("app.css?v=v8.112.0")&&
+      idx.includes("main.mjs?v=v8.113.0")&&idx.includes("app.css?v=v8.113.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2074,17 +2104,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.112.0')&&vig.includes('TARGET = "v8.112.0"')&&
+      idx.includes('js/atualizar.js?v=v8.113.0')&&vig.includes('TARGET = "v8.113.0"')&&
       vig.includes('cache: "no-cache"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.112.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.112.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.113.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.113.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.112.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.113.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes('cache: f.includes("?v=") ? "default" : "no-cache"')&&
       sw.includes('caches.match("./index.html")')&&!sw.includes('cache: "no-store"')&&
       sw.includes('k !== "fotos-fpa"'));

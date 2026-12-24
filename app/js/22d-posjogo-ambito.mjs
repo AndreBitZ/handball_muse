@@ -1,10 +1,10 @@
 // handball_muse dominio pos-jogo: 22d-posjogo-ambito.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Ambito de escrita por papel e deteccao de edicoes fora do remoto.
 
-export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta"]);
+export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta", "playbook"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão, registos de exportação, selecções de consulta, sugestões/medição da análise local e resumo do POC de tracking anónimo parcial. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão, registos de exportação, selecções de consulta, sugestões/medição da análise local, resumo do POC de tracking anónimo parcial e biblioteca Playbook. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";
@@ -12,7 +12,7 @@ export function roleWriteScopeText(role) {
 
 const KIND_LABELS = {
   jogo: "jogos/eventos", atletas: "atletas", treinos: "treinos",
-  fap: "dados FAP", meta: "preferências/apagamentos", posjogo: "metadados pós-jogo"
+  fap: "dados FAP", meta: "preferências/apagamentos", posjogo: "metadados pós-jogo", playbook: "biblioteca Playbook"
 };
 
 // baseline: {key: checksum} da ultima sincronizacao deste aparelho, ou

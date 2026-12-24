@@ -1,11 +1,12 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.112.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.112.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.112.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.112.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.112.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.112.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.113.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.113.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.113.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.113.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.113.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.113.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -48,6 +49,167 @@ const localIsoDate = (d = new Date()) => {
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
 // __HM_BODY__
+// Playbook etapa 1: biblioteca criada pelo utilizador (sem dados
+// embutidos), ambito equipa/epoca/escalao/fase/sistema + variantes.
+// CRUD nas Definicoes; sincroniza em fragmento proprio (13/09e).
+let playbookEditingId=null;
+let playbookFilter={q:"",phase:""};
+function playbookBook(){return HandballPlaybook.normalizePlaybook(ctx.store.playbook);}
+function playbookTeams(){
+  const names=new Set();
+  if(ctx.store.minhaEquipa)names.add(ctx.store.minhaEquipa);
+  (ctx.store.equipas||[]).forEach(t=>{if(t&&t.name)names.add(t.name);});
+  (ctx.store.games||[]).forEach(g=>{[g.teamName,g.oppName].forEach(n=>{if(n)names.add(n);});});
+  playbookBook().plays.forEach(play=>names.add(play.team));
+  return [...names].sort((a,b)=>a.localeCompare(b,"pt"));
+}
+function playbookSeasons(){
+  const seasons=new Set([seasonOf()]);
+  (ctx.store.equipas||[]).forEach(t=>{if(t&&t.season)seasons.add(String(t.season).replace("/","-"));});
+  (ctx.store.games||[]).forEach(g=>{if(g.season)seasons.add(String(g.season).replace("/","-"));});
+  playbookBook().plays.forEach(play=>seasons.add(play.season));
+  return [...seasons].sort().reverse();
+}
+function playbookEscaloes(){
+  const values=new Set(ESCALOES);
+  playbookBook().plays.forEach(play=>{if(play.escalao)values.add(play.escalao);});
+  return [...values];
+}
+function playbookListHtml(){
+  const q=semAcentos(playbookFilter.q||"").toLowerCase();
+  const plays=playbookBook().plays.filter(play=>{
+    if(playbookFilter.phase&&play.phase!==playbookFilter.phase)return false;
+    if(!q)return true;
+    return semAcentos([play.name,play.team,play.season,play.escalao,play.phase,
+      play.system,...play.variants.map(v=>v.name)].join(" ")).toLowerCase().includes(q);
+  });
+  if(!plays.length)return '<p class="hint">Sem jogadas neste filtro. Cria a primeira acima; nada vem pré-carregado.</p>';
+  return plays.map(play=>`<div class="hm-card" style="padding:12px;margin:8px 0">
+    <div class="row" style="justify-content:space-between;align-items:center">
+      <b>${escHtml(play.name)}</b>
+      <span class="hm-chip">${play.active?"Activa":"Inactiva"}</span></div>
+    <p class="hint" style="margin:6px 0">${escHtml(play.team)} · ${escHtml(play.season)} · ${escHtml(play.escalao)} ·
+      ${play.phase==="ofensiva"?"Ofensiva":"Defensiva"} · Sistema ${escHtml(play.system)}</p>
+    ${play.variants.length?`<p class="hint" style="margin:6px 0">Variantes: ${play.variants.map(v=>escHtml(v.name)).join(" · ")}</p>`:""}
+    ${play.notes?`<p class="hint" style="margin:6px 0">${escHtml(play.notes)}</p>`:""}
+    <div class="row">
+      <button class="hm-btn" data-playbook-edit="${escHtml(play.id)}">Editar</button>
+      <button class="hm-btn" data-playbook-duplicate="${escHtml(play.id)}">Duplicar</button>
+      <button class="hm-btn" data-playbook-toggle="${escHtml(play.id)}">${play.active?"Desactivar":"Activar"}</button>
+      <button class="hm-btn" data-playbook-delete="${escHtml(play.id)}">Apagar</button>
+    </div></div>`).join("");
+}
+function playbookHtml(){
+  const editing=playbookBook().plays.find(play=>play.id===playbookEditingId)||null;
+  const team=editing?editing.team:(ctx.store.minhaEquipa||playbookTeams()[0]||"");
+  const season=editing?editing.season:seasonOf();
+  const escalao=editing?editing.escalao:ESCALOES[0];
+  return `<h3>Playbook</h3>
+    <p class="hint">Biblioteca de jogadas nomeadas por equipa, época e escalão, com fase ofensiva/defensiva, sistema e variantes. Nasce vazia, guarda neste aparelho e sincroniza na Drive em fragmento próprio. Activa <b>Jogada nomeada</b> acima para escolher no Ao vivo só as jogadas do âmbito do jogo.</p>
+    <input type="hidden" id="playbookId" value="${escHtml(editing?editing.id:"")}">
+    <p class="hint"><label>Nome da jogada<input id="playbookName" value="${escHtml(editing?editing.name:"")}" placeholder="Nome teu da jogada"></label></p>
+    <div class="row">
+      <label style="flex:2;min-width:180px">Equipa<input id="playbookTeam" list="playbookTeams" value="${escHtml(team)}" placeholder="Equipa"></label>
+      <label style="flex:1;min-width:120px">Época<input id="playbookSeason" list="playbookSeasons" value="${escHtml(season)}" placeholder="2026-27"></label>
+      <label style="flex:1;min-width:160px">Escalão<select id="playbookEscalao">${playbookEscaloes().map(v=>`<option ${v===escalao?"selected":""}>${escHtml(v)}</option>`).join("")}</select></label>
+    </div>
+    <datalist id="playbookTeams">${playbookTeams().map(v=>`<option value="${escHtml(v)}"></option>`).join("")}</datalist>
+    <datalist id="playbookSeasons">${playbookSeasons().map(v=>`<option value="${escHtml(v)}"></option>`).join("")}</datalist>
+    <div class="row">
+      <label style="flex:1;min-width:160px">Fase<select id="playbookPhase">
+        <option value="ofensiva" ${editing&&editing.phase==="ofensiva"?"selected":""}>Ofensiva</option>
+        <option value="defensiva" ${editing&&editing.phase==="defensiva"?"selected":""}>Defensiva</option></select></label>
+      <label style="flex:1;min-width:160px">Sistema<input id="playbookSystem" value="${escHtml(editing?editing.system:"")}" placeholder="Sistema da jogada"></label>
+      <label style="align-self:end"><input type="checkbox" id="playbookActive" ${!editing||editing.active?"checked":""}> Activa</label>
+    </div>
+    <p class="hint"><label>Variantes (uma por linha)<textarea id="playbookVariants" rows="3" placeholder="Variante A&#10;Variante B">${escHtml(editing?editing.variants.map(v=>v.name).join("\n"):"")}</textarea></label></p>
+    <p class="hint"><label>Notas<textarea id="playbookNotes" rows="2" placeholder="Objectivo, sinal, leitura ou ajuste">${escHtml(editing?editing.notes:"")}</textarea></label></p>
+    <p class="row"><button class="hm-btn hm-btn-primary" id="playbookSaveBtn">${editing?"Guardar alterações":"Adicionar jogada"}</button>
+    ${editing?'<button class="hm-btn" id="playbookCancelBtn">Cancelar edição</button>':""}</p>
+    <div class="row">
+      <input id="playbookSearch" style="flex:2;min-width:180px" value="${escHtml(playbookFilter.q)}" placeholder="Procurar jogada, equipa, sistema ou variante" aria-label="Procurar no Playbook">
+      <select id="playbookPhaseFilter" style="flex:1;min-width:150px" aria-label="Filtrar fase do Playbook">
+        <option value="">Ofensiva e defensiva</option>
+        <option value="ofensiva" ${playbookFilter.phase==="ofensiva"?"selected":""}>Só ofensiva</option>
+        <option value="defensiva" ${playbookFilter.phase==="defensiva"?"selected":""}>Só defensiva</option>
+      </select>
+    </div>
+    <div id="playbookList">${playbookListHtml()}</div>`;
+}
+function playbookSave(nextBook,message){
+  ctx.mutateStore(ctx.domainActions.PLAYBOOK_UPDATED,store=>{
+    store.playbook=HandballPlaybook.normalizePlaybook(nextBook);
+  },{snapshotKeys:["playbook"],validate:"playbook"});
+  save({touchGame:false});
+  renderSettingsTab();
+  if(message)mostrarMensagem(message);
+}
+function bindPlaybookList(){
+  const list=$("playbookList"); if(!list)return;
+  list.querySelectorAll("[data-playbook-edit]").forEach(b=>b.onclick=()=>{
+    playbookEditingId=b.dataset.playbookEdit; renderSettingsTab();
+    const name=$("playbookName"); if(name)name.focus({preventScroll:false});
+  });
+  list.querySelectorAll("[data-playbook-duplicate]").forEach(b=>b.onclick=()=>{
+    const play=playbookBook().plays.find(p=>p.id===b.dataset.playbookDuplicate);
+    if(!play)return;
+    let name=play.name+" copia",n=2;
+    while(HandballPlaybook.playValidationErrors({...play,id:"",name},playbookBook()).length)
+      name=play.name+" copia "+(++n);
+    const copy={...play,id:Date.now().toString(36)+Math.random().toString(36).slice(2,7),name,
+      variants:play.variants.map(v=>({...v,id:v.id+"-"+Math.random().toString(36).slice(2,6)}))};
+    playbookSave(HandballPlaybook.upsertPlay(playbookBook(),copy),"Jogada duplicada: "+name);
+  });
+  list.querySelectorAll("[data-playbook-toggle]").forEach(b=>b.onclick=()=>{
+    const play=playbookBook().plays.find(p=>p.id===b.dataset.playbookToggle);
+    if(!play)return;
+    playbookSave(HandballPlaybook.upsertPlay(playbookBook(),{...play,active:!play.active}),
+      (play.active?"Jogada desactivada: ":"Jogada activada: ")+play.name);
+  });
+  list.querySelectorAll("[data-playbook-delete]").forEach(b=>b.onclick=async()=>{
+    const play=playbookBook().plays.find(p=>p.id===b.dataset.playbookDelete);
+    if(!play)return;
+    if(!await confirmarNaApp("Apagar a jogada "+play.name+" do Playbook? A sincronização propaga o apagamento com tombstone.","Apagar"))return;
+    if(playbookEditingId===play.id)playbookEditingId=null;
+    playbookSave(HandballPlaybook.removePlay(playbookBook(),play.id),"Jogada apagada: "+play.name);
+  });
+}
+function bindPlaybook(){
+  const saveBtn=$("playbookSaveBtn"); if(!saveBtn)return;
+  saveBtn.onclick=()=>{
+    const id=$("playbookId").value||Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+    const existing=playbookBook().plays.find(p=>p.id===id);
+    const variants=$("playbookVariants").value.split("\n").map(x=>x.trim()).filter(Boolean)
+      .map((name,i)=>{
+        const prev=existing&&existing.variants.find(v=>v.name===name);
+        return {id:prev?prev.id:"v"+(i+1)+"-"+Math.random().toString(36).slice(2,6),name};
+      });
+    const play={id,name:$("playbookName").value,team:$("playbookTeam").value,
+      season:$("playbookSeason").value,escalao:$("playbookEscalao").value,
+      phase:$("playbookPhase").value,system:$("playbookSystem").value,
+      variants,notes:$("playbookNotes").value,active:$("playbookActive").checked,
+      createdAt:existing?existing.createdAt:""};
+    const errors=HandballPlaybook.playValidationErrors(play,playbookBook());
+    if(errors.length){mostrarMensagem(errors.join(" "));return;}
+    const wasEditing=!!existing;
+    playbookEditingId=null;
+    try{
+      playbookSave(HandballPlaybook.upsertPlay(playbookBook(),play),
+        (wasEditing?"Jogada actualizada: ":"Jogada adicionada: ")+play.name.trim());
+    }catch(e){mostrarMensagem(e.message||String(e));}
+  };
+  const cancel=$("playbookCancelBtn");
+  if(cancel)cancel.onclick=()=>{playbookEditingId=null;renderSettingsTab();};
+  const search=$("playbookSearch"),phase=$("playbookPhaseFilter");
+  const refresh=()=>{
+    playbookFilter={q:search?search.value:"",phase:phase?phase.value:""};
+    $("playbookList").innerHTML=playbookListHtml(); bindPlaybookList();
+  };
+  if(search)search.oninput=refresh;
+  if(phase)phase.onchange=refresh;
+  bindPlaybookList();
+}
+
 export function renderSettingsTab(){
   const preserved=captureFormState($("panel-definicoes"));
   const card=$("driveCard");
@@ -67,10 +229,12 @@ export function renderSettingsTab(){
     <p class="hint"><label><input type="checkbox" id="goalZoneEnabled" ${ctx.store.goalZoneEnabled?"checked":""}>
     Zona da baliza GR (opcional): toque extra só em remate enquadrado (golo/defesa), com botão Saltar. Desligado por defeito.</label></p>
     <p class="hint"><label><input type="checkbox" id="playEnabled" ${ctx.store.playEnabled?"checked":""}>
-    Jogada ofensiva nomeada (opcional, desligada por defeito): escolher no Ao vivo, fica nos eventos até mudar. Nunca obrigatória.</label></p>
-    <p class="hint">Jogadas editáveis (uma por linha, nomes teus):</p>
+    Jogada nomeada do Playbook (opcional, desligada por defeito): escolher no Ao vivo, fica nos eventos até mudar. Nunca obrigatória.</label></p>
+    ${playbookHtml()}
+    <details class="detailBox"><summary>Jogadas simples antigas</summary>
+    <p class="hint">Lista antiga sem âmbito, mantida por compatibilidade. O Playbook acima é a biblioteca nova.</p>
     <textarea id="playsList" rows="4" placeholder="Jogada 1&#10;Jogada 2">${escHtml((ctx.store.plays||[]).join("\n"))}</textarea>
-    <p class="row"><button class="hm-btn" id="playsSaveBtn">Guardar jogadas</button></p>
+    <p class="row"><button class="hm-btn" id="playsSaveBtn">Guardar jogadas simples</button></p></details>
     <p class="hint"><label><input type="checkbox" id="voiceEnabled" ${ctx.store.voiceEnabled===true?"checked":""}>
     Voz opcional no Ao vivo (pt-PT, só com confirmação visual; nunca substitui o toque). No iOS/Safari pode ficar indisponível.</label></p>
     <h3>Privacidade e fotos</h3>
@@ -138,6 +302,7 @@ export function renderSettingsTab(){
   if(phY)phY.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.photosYouth=!!phY.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["photosYouth","prefsUpdatedAt"]});if(!phY.checked)clearPhotoCacheAll();save({touchGame:false});render();};
   const psb=$("playsSaveBtn");
   if(psb)psb.onclick=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["plays","prefsUpdatedAt"]});save({touchGame:false});render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
+  bindPlaybook();
   renderCloud();
   restoreFormState($("panel-definicoes"),preserved);
 }

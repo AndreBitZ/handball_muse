@@ -1,9 +1,10 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.112.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.112.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.112.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.112.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.113.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.113.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.113.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.113.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -483,13 +484,31 @@ function renderSystems(){
 function renderPlayPicker(){
   const el=$("playPicker"); if(!el)return;
   if(!ctx.store.playEnabled){el.innerHTML="";return;}
-  const plays=(ctx.store.plays||[]).filter(Boolean);
-  el.innerHTML=`<p class="hint" style="margin:12px 0 4px">Jogada ofensiva (opcional, fica registada nos eventos até mudares)</p>
+  // Playbook etapa 1: so jogadas activas do ambito deste jogo
+  // (equipa casa/fora + epoca + escalao), base e variantes. Lista
+  // simples antiga continua como compatibilidade sem ambito.
+  const options=HandballPlaybook.playOptionsForGame(ctx.store.playbook,ctx.game);
+  const labels=new Set(options.map(o=>o.label));
+  const legacy=(ctx.store.plays||[]).filter(Boolean).filter(pl=>!labels.has(pl))
+    .map(pl=>({playId:"",variantId:"",label:pl,phase:"",system:"",team:""}));
+  const all=[...options,...legacy];
+  const current=ctx.game.currentPlayRef||null;
+  const selected=o=>current
+    ? current.playId===o.playId&&current.variantId===o.variantId&&current.label===o.label
+    : ctx.game.currentPlay===o.label;
+  el.innerHTML=`<p class="hint" style="margin:12px 0 4px">Jogada nomeada do Playbook (opcional, fica registada nos eventos até mudares)</p>
     <div class="row"><button class="hm-btn sit ${!ctx.game.currentPlay?"sel":""}" data-play="">Sem jogada</button>
-    ${plays.map(pl=>`<button class="hm-btn sit ${ctx.game.currentPlay===pl?"sel":""}" data-play="${escHtml(pl)}">${escHtml(pl)}</button>`).join("")}</div>
-    ${plays.length?"":'<p class="hint">Sem jogadas definidas. Edita a lista em Mais → Definições.</p>'}`;
-  el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{
-    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g.currentPlay=b.dataset.play||null;},{validate:"court"});
+    ${all.map((o,i)=>`<button class="hm-btn sit ${selected(o)?"sel":""}" data-play-index="${i}" title="${escHtml([o.team,o.phase,o.system].filter(Boolean).join(" · "))}">${escHtml(o.label)}${o.phase?` <small>${o.phase==="ofensiva"?"Of":"Def"} · ${escHtml(o.system)}</small>`:""}</button>`).join("")}</div>
+    ${all.length?"":'<p class="hint">Sem jogadas do Playbook para este âmbito. Cria em Definições → Playbook com equipa, época e escalão deste jogo.</p>'}`;
+  el.querySelector("[data-play]").onclick=()=>{
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g.currentPlay=null;g.currentPlayRef=null;},{validate:"court"});
+    save();renderPlayPicker();};
+  el.querySelectorAll("[data-play-index]").forEach(b=>b.onclick=()=>{
+    const option=all[Number(b.dataset.playIndex)];
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+      g.currentPlay=option.label;
+      g.currentPlayRef=option.playId?{...option}:null;
+    },{validate:"court"});
     save();renderPlayPicker();});
 }
 const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];

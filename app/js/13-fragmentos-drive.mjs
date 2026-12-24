@@ -20,9 +20,10 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.112.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.112.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.112.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.113.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.113.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.113.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.113.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -247,6 +248,10 @@ export async function buildFragments(store, revision, opts) {
               .map(cipa => [cipa, [(store.atletas || {})[cipa]?.nome,
                 (store.atletas || {})[cipa]?.nomeCompleto].filter(Boolean)]))
           }) } },
+    // Playbook etapa 1: fragmento proprio, delta so da biblioteca;
+    // editar jogada nao reescreve jogos/eventos/meta.
+    { kind: "playbook", key: "playbook", data: {
+        playbook: HandballPlaybook.normalizePlaybook(store.playbook) } },
     { kind: "meta", key: "meta", data: {
         // current e navegacao deste aparelho: fora do meta sincronizado,
         // para consultar no Mac nao mudar fragmento nem roubar o jogo
@@ -458,6 +463,7 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,
     dashboardTiles: clone(Array.isArray(prefs.dashboardTiles)?prefs.dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"]),
     treinos, deletedTreinos, deletedAtletas, games, deletedGames, posjogo,
+    playbook: HandballPlaybook.normalizePlaybook((byKind.playbook || {}).playbook),
     _fapIncomplete: !!reusedEntries.fap,
     _reusedFragmentEntries: reusedEntries
   };

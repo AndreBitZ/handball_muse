@@ -10,15 +10,16 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos medidos em v8.112.0 com margem curta: crescimento acima disto
+// Orcamentos v8.113.0: subida consciente app/JS/precache para Playbook
+// etapa1 (modulo puro+CRUD+picker); CSS sem subida. Crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_115_000,       // medido 2.033.286
-  jsBytes: 1_885_000,        // medido 1.813.097
+  appBytes: 2_150_000,       // medido 2.033.286
+  jsBytes: 1_920_000,        // medido 1.813.097
   cssBytes: 172_000,         // tecto redesign etapa5 (auditoria contraste/overlay/heroes planos; medido 171334)
-  precacheBytes: 2_105_000,  // medido 2.023.327 (85 ficheiros unicos)
+  precacheBytes: 2_140_000,  // medido 2.023.327 (85 ficheiros unicos)
   indexBytes: 32_000         // medido 29.969
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

@@ -166,13 +166,13 @@ const setFragmented = (dev, on) => {
   const iManA = upsA.indexOf("handball_muse_manifesto.json");
   const iCentralA = upsA.lastIndexOf("handball_muse_base_dados.json");
   check("defeito: fragmentos, manifesto e central espelho gravados por esta ordem",
-    upsA.filter(n => n.startsWith("fragmento_")).length === 7 &&
+    upsA.filter(n => n.startsWith("fragmento_")).length === 8 &&
     iFragA >= 0 && iManA > iFragA && iCentralA > iManA);
   const manifestA = drive.contentOf("handball_muse_manifesto.json");
   const centralA = drive.contentOf("handball_muse_base_dados.json");
   check("manifesto e central na mesma revisao, central espelho completo",
     manifestA.revision === centralA.revision && centralA.games.length === 2 &&
-    manifestA.fragments.length === 7);
+    manifestA.fragments.length === 8 && manifestA.fragments.some(e=>e.kind==="playbook"));
   check("fila pendentes vazia apos sucesso",
     (savedConfig(dev).pendingFragments || []).length === 0 &&
     dev.d.getElementById("driveFragmentStatus").textContent.includes("sem fragmentos pendentes"));
@@ -184,7 +184,7 @@ const setFragmented = (dev, on) => {
   const upsA2 = drive.uploadsSince(mark);
   check("segunda sync sem alteracoes: 0 fragmentos gravados (prova delta)",
     upsA2.filter(n => n.startsWith("fragmento_")).length === 0 &&
-    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 7 reutilizado(s)"));
+    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 8 reutilizado(s)"));
   check("v8.26 segunda sync sem delta: manifesto/espelho nao reescritos, revisao fica",
     !upsA2.includes("handball_muse_manifesto.json") &&
     !upsA2.includes("handball_muse_base_dados.json") &&
@@ -221,6 +221,27 @@ const setFragmented = (dev, on) => {
   const fragUpsC = drive.uploadsSince(mark).filter(n => n.startsWith("fragmento_"));
   check("delta: so o fragmento do jogo alterado e gravado",
     fragUpsC.length === 1 && fragUpsC[0].startsWith("fragmento_jogo_"));
+
+  // Playbook etapa1: editar biblioteca grava so fragmento playbook;
+  // segunda sync volta a 0 fragmentos.
+  dev.ctx.store.playbook={version:1,deletedPlays:{},plays:[{id:"pb1",
+    name:"Jogada Teste",team:"Equipa A",season:"2026-27",
+    escalao:"Sénior Feminino",phase:"ofensiva",system:"3:3",
+    variants:[{id:"v1",name:"Variante 1"}],notes:"",active:true,
+    createdAt:"2026-12-24T10:00:00.000Z",updatedAt:"2026-12-24T10:00:00.000Z"}]};
+  dev.ctx.store.pendingDriveSync=true;
+  mark = drive.calls.length;
+  await dev.ctx.syncCloudDatabase(true);
+  const fragUpsPB = drive.uploadsSince(mark).filter(n => n.startsWith("fragmento_"));
+  const manifestPB=drive.contentOf("handball_muse_manifesto.json");
+  const playbookFile=manifestPB.fragments.find(e=>e.kind==="playbook").path.slice(-1)[0];
+  check("playbook delta: so fragmento playbook, manifesto aponta biblioteca",
+    fragUpsPB.length===1 && fragUpsPB[0].startsWith("fragmento_playbook") &&
+    drive.contentOf(playbookFile).data.playbook.plays[0].name==="Jogada Teste");
+  mark = drive.calls.length;
+  await dev.ctx.syncCloudDatabase(true);
+  check("playbook segunda sync: 0 fragmentos",
+    drive.uploadsSince(mark).filter(n=>n.startsWith("fragmento_")).length===0);
 
   // E: checksum adulterado -> fallback central sem sobrescrever dados bons,
   // depois reparacao na proxima escrita fragmentada

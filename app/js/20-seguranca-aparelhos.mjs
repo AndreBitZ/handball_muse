@@ -15,7 +15,7 @@
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 //   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.112.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.113.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
@@ -121,6 +121,7 @@ export function databaseSummary(db) {
     games: games.length, realGames, testGames, events, realEvents,
     atletas: countObj(db && db.atletas),
     treinos: db && Array.isArray(db.treinos) ? db.treinos.length : 0,
+    jogadas: db && db.playbook && Array.isArray(db.playbook.plays) ? db.playbook.plays.length : 0,
     equipas: db && Array.isArray(db.equipas) ? db.equipas.length : countObj(db && db.equipas),
     deletedGames: countObj(db && db.deletedGames),
     deletedAtletas: countObj(db && db.deletedAtletas),
@@ -131,6 +132,7 @@ export function databaseSummary(db) {
     manifestChecksum: db && typeof db.manifestChecksum === "string" ? db.manifestChecksum : null,
     fapChecksum: db && typeof db.fapChecksum === "string" ? db.fapChecksum : null,
     posjogoChecksum: db && typeof db.posjogoChecksum === "string" ? db.posjogoChecksum : null,
+    playbookChecksum: db && typeof db.playbookChecksum === "string" ? db.playbookChecksum : null,
     updatedAt: db && db.updatedAt ? String(db.updatedAt) : null,
     lastWriter: sanitizeWriter(db && db.lastWriter)
   };
@@ -356,7 +358,7 @@ export function assessSyncSafety(input) {
 export function shrinkingDeletions(localStore, remote) {
   const out = { games: 0, events: 0, deletedEvents: 0, atletas: 0, treinos: 0,
     posjogoCortes: 0, posjogoSelecoes: 0, posjogoCortesJogoApagado: 0,
-    posjogoSelecoesJogoApagado: 0, total: 0 };
+    posjogoSelecoesJogoApagado: 0, jogadas: 0, total: 0 };
   if (!localStore || !remote) return out;
   const deletedGames = localStore.deletedGames || {};
   (Array.isArray(remote.games) ? remote.games : []).forEach(g => {
@@ -385,6 +387,10 @@ export function shrinkingDeletions(localStore, remote) {
   Object.keys(localStore.deletedTreinos || {}).forEach(id => {
     if (remoteTreinos.has(id)) out.treinos++;
   });
+  const remotePlays = new Set(((remote.playbook && remote.playbook.plays) || [])
+    .map(play => play && play.id).filter(Boolean));
+  Object.keys((localStore.playbook && localStore.playbook.deletedPlays) || {})
+    .forEach(id => { if (remotePlays.has(id)) out.jogadas++; });
   const localPos = localStore.posjogo && localStore.posjogo.games ? localStore.posjogo.games : {};
   const remotePos = remote.posjogo && remote.posjogo.games ? remote.posjogo.games : {};
   Object.entries(remotePos).forEach(([gameId, r]) => {
@@ -422,6 +428,7 @@ export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, opt
     realEvents: s.events || 0,
     atletas: s.atletas || 0,
     treinos: s.treinos || 0,
+    jogadas: s.jogadas || 0,
     posjogoCortes: (s.posjogoCortes || 0) + (s.posjogoCortesJogoApagado || 0),
     posjogoSelecoes: (s.posjogoSelecoes || 0) + (s.posjogoSelecoesJogoApagado || 0)
   };

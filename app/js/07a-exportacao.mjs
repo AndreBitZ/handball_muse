@@ -1,10 +1,10 @@
 // handball_muse dominio drive: 07a-exportacao.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.112.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.112.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.112.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.112.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.112.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.113.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.113.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.113.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.113.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -140,9 +140,9 @@ export function csvContent(g){ g=g||ctx.game;
       return derivedCipaLabel(map,value);
     return value;
   };
-  const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,zona_baliza,jogada,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,contraparte_equipa,contraparte_numero,contraparte_jogadora,contraparte_papel,xg\n";
+  const head = "segundos,minuto,parte,equipa,numero,jogadora,resultado,tipo,zona,zona_baliza,jogada,jogada_id,jogada_variante_id,jogada_fase,jogada_sistema,jogada_equipa,situacao,sistema_defensivo,gr_minha_equipa,gr_adversario,contraparte_equipa,contraparte_numero,contraparte_jogadora,contraparte_papel,xg\n";
   const body = (g.events||[]).map(e => [e.t,Number.isFinite(Number(e.t))?Math.floor(Number(e.t)/60):"",e.parte??"",e.equipa,e.numero??"",clean(e.jogadora??""),
-    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.situacao,e.sistemaDefensivo??"",clean(e.gr??""),clean(e.grAdv??""),e.contraparteEquipa??"",e.contraparteNumero??"",clean(e.contraparteJogadora??""),e.contrapartePapel??"",xgOf(e)??""]
+    e.resultado,e.tipo??"",e.zona??"",e.zonaBaliza??"",e.jogada??"",e.jogadaId??"",e.jogadaVarianteId??"",e.jogadaFase??"",e.jogadaSistema??"",e.jogadaEquipa??"",e.situacao,e.sistemaDefensivo??"",clean(e.gr??""),clean(e.grAdv??""),e.contraparteEquipa??"",e.contraparteNumero??"",clean(e.contraparteJogadora??""),e.contrapartePapel??"",xgOf(e)??""]
     .map(csvField).join(",")).join("\n");
   const csv=head+body;
   assertDerivedNoCipa(csv,g,"eventos.csv");

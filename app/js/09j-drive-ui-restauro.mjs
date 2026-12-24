@@ -1,13 +1,14 @@
 // handball_muse dominio drive: 09j-drive-ui-restauro.mjs (bloco C, extraido de 09-drive.mjs sem mudar comportamento).
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.112.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.112.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.112.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.112.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.112.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.112.0";
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.112.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.113.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.113.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.113.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.113.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.113.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.113.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.113.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
@@ -271,7 +272,7 @@ export function validateRestoreStore(input,label){
   // TODO o resto (posjogo, preferencias, FAP, treinos, tombstones).
   const revision=Number(store.revision)||0;
   ["schema","version","fonteCanonica","nota","estrutura","revision","checksum",
-   "fapChecksum","posjogoChecksum","manifestChecksum","updatedAt","lastWriter"]
+   "fapChecksum","posjogoChecksum","playbookChecksum","manifestChecksum","updatedAt","lastWriter"]
     .forEach(k=>delete store[k]);
   delete store.posicoesZerozero;
   Object.values(store.atletas||{}).forEach(a=>{
@@ -280,6 +281,7 @@ export function validateRestoreStore(input,label){
   });
   store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
     deletedGames:store.deletedGames||{},deletedAtletas:store.deletedAtletas||{}});
+  store.playbook=HandballPlaybook.normalizePlaybook(store.playbook);
   const summary=HandballDeviceSafety.databaseSummary({...store,revision});
   return {store,summary,revision};
 }
@@ -288,7 +290,8 @@ function restoreSummaryText(summary){
     summary.atletas+" atleta(s) · "+summary.treinos+" treino(s) · "+
     "FAP "+summary.fapEquipas+" equipa(s)/"+summary.fapCalendario+" calendário · "+
     "pós-jogo "+summary.posjogoJogos+" jogo(s)/"+summary.posjogoCortes+
-    " corte(s)/"+summary.posjogoSelecoes+" selecção(ões)";
+    " corte(s)/"+summary.posjogoSelecoes+" selecção(ões) · Playbook "+
+    (summary.jogadas||0)+" jogada(s)";
 }
 export async function restoreStore(newStore,label){
   let emergencyActive=null;
@@ -320,6 +323,7 @@ export async function restoreStore(newStore,label){
   if(!Array.isArray(store.treinos)) store.treinos=[];
   if(!Array.isArray(store.equipas)) store.equipas=[];
   if(!Array.isArray(store.plays)) store.plays=[];
+  store.playbook=HandballPlaybook.normalizePlaybook(store.playbook);
   if(!Array.isArray(store.dashboardTiles))
     store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
   const fotos=Object.keys(store.deletedAtletas).map(k=>store.atletas[k]&&store.atletas[k].fotoUrl).filter(Boolean);

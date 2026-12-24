@@ -1,12 +1,13 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.112.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.112.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.112.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.112.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.112.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.112.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.112.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.113.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.113.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.113.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.113.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.113.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.113.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.113.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
@@ -58,7 +59,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.112.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.113.0";
 // __HM_BODY__
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
@@ -265,6 +266,9 @@ export function mergeCloudDatabase(remote){
     HandballPostgameSync.seedPostgameFromGames(
       HandballPostgameSync.mergePostgameMetadata(store.posjogo,remote.posjogo),games),
     {deletedGames:deleted,deletedAtletas,athleteNames:deletedAthleteNames});
+  // Playbook funde por ID/tombstone: editar no Mac nao apaga jogada
+  // criada no iPad e vice-versa.
+  store.playbook=HandballPlaybook.mergePlaybook(store.playbook,remote.playbook);
   games.forEach(g=>{
     const meta=store.posjogo.games[g.id];
     if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
@@ -305,6 +309,10 @@ export function validateDatabaseObject(db,label){
   });
   if(db.atletas && (typeof db.atletas!=="object" || Array.isArray(db.atletas)))
     throw new Error("Integridade: atletas inválidos em "+label+". Nada foi gravado.");
+  if(db.playbook!==undefined && db.playbook!==null &&
+     (typeof db.playbook!=="object" || Array.isArray(db.playbook) ||
+      (db.playbook.plays!==undefined && !Array.isArray(db.playbook.plays))))
+    throw new Error("Integridade: playbook inválido em "+label+". Nada foi gravado nem apagado.");
   if(db.treinos!==undefined && !Array.isArray(db.treinos))
     throw new Error("Integridade: treinos inválidos em "+label+". Nada foi gravado.");
   (db.treinos||[]).forEach(t=>{ if(!t||!t.id||!t.date||!t.escalao||!t.teamName||!Array.isArray(t.presencas))
@@ -334,6 +342,12 @@ export async function verifyDatabaseChecksum(db,label){
       HandballPostgameSync.normalizePostgameMetadata(db.posjogo)).catch(()=>null);
     if(posCalc&&posCalc!==db.posjogoChecksum)
       throw new Error("Integridade: checksum pos-jogo não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
+  }
+  if(db.playbook!==undefined&&db.playbookChecksum){
+    const playCalc=await HandballFragments.contentChecksum(
+      HandballPlaybook.normalizePlaybook(db.playbook)).catch(()=>null);
+    if(playCalc&&playCalc!==db.playbookChecksum)
+      throw new Error("Integridade: checksum playbook não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
   }
   if(db.fap&&db.fap.escaloes&&db.fapChecksum){
     const fapCalc=await HandballFragments.contentChecksum(db.fap).catch(()=>null);
@@ -399,6 +413,8 @@ export async function cloudDatabasePayload(revision){
     HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,view.games),{
       deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
   const posjogoChecksum=await HandballFragments.contentChecksum(posjogo).catch(()=>null);
+  const playbook=HandballPlaybook.normalizePlaybook(ctx.store.playbook);
+  const playbookChecksum=await HandballFragments.contentChecksum(playbook).catch(()=>null);
   const payloadGames=view.games.map(g=>{const c=Object.assign({},g);delete c.videoLocal;delete c.videoUrl;delete c.videoOffsets;delete c.videoOffsetSeconds;return c;});
   // Checksum da base no formato legacy (aparelhos com versao anterior
   // continuam a ler o espelho); o FAP completo e verificado pelo
@@ -416,7 +432,7 @@ export async function cloudDatabasePayload(revision){
     nota: "Esta base manda. jogo.json e eventos.csv nas pastas dos jogos são derivados.",
     estrutura: "handballmuse/epoca/escalao/equipa/campeonato/Jogos/jogo",
     equipas,
-    revision, checksum, fapChecksum, posjogo, posjogoChecksum,
+    revision, checksum, fapChecksum, posjogo, posjogoChecksum, playbook, playbookChecksum,
     updatedAt: new Date().toISOString(),
     deviceId: ctx.driveConfig.localDeviceId,
     lastWriter: currentWriter(revision),
