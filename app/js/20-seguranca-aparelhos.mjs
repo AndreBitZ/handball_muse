@@ -15,7 +15,7 @@
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 //   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.119.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.120.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
@@ -123,6 +123,7 @@ export function databaseSummary(db) {
     treinos: db && Array.isArray(db.treinos) ? db.treinos.length : 0,
     jogadas: db && db.playbook && Array.isArray(db.playbook.plays) ? db.playbook.plays.length : 0,
     recuperacao: db && db.recuperacao && Array.isArray(db.recuperacao.records) ? db.recuperacao.records.length : 0,
+    coachOs: db && db.coachOs && db.coachOs.escaloes ? ["senior","sub18"].reduce((n,k)=>{const e=db.coachOs.escaloes[k]||{};return n+(e.objetivo?1:0)+(e.objetivoData?1:0)+(e.meta?1:0)+(e.referencia?1:0)+((e.habitos||[]).length?1:0)+(e.jogoDestaqueId?1:0);},0) : 0,
     equipas: db && Array.isArray(db.equipas) ? db.equipas.length : countObj(db && db.equipas),
     deletedGames: countObj(db && db.deletedGames),
     deletedAtletas: countObj(db && db.deletedAtletas),
@@ -135,6 +136,7 @@ export function databaseSummary(db) {
     posjogoChecksum: db && typeof db.posjogoChecksum === "string" ? db.posjogoChecksum : null,
     playbookChecksum: db && typeof db.playbookChecksum === "string" ? db.playbookChecksum : null,
     recuperacaoChecksum: db && typeof db.recuperacaoChecksum === "string" ? db.recuperacaoChecksum : null,
+    coachOsChecksum: db && typeof db.coachOsChecksum === "string" ? db.coachOsChecksum : null,
     updatedAt: db && db.updatedAt ? String(db.updatedAt) : null,
     lastWriter: sanitizeWriter(db && db.lastWriter)
   };

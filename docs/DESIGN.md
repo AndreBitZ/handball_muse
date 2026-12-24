@@ -160,6 +160,7 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
 
 ## Consulta e relatórios
 
+- **Coach OS cobertura e entrevista.** Depois dos cards sénior/Sub18, o Hoje mostra ligações (Drive/FAP/calendário/vídeo), cobertura por época/escalão/equipa/jogos/eventos/atletas/treinos/recuperação/cortes, faltas visíveis e validação de totais por somas independentes. A entrevista guarda só o que os dados não sabem (objectivo/data/meta/referência/hábitos/jogo em destaque por escalão, cor e secções), em fragmento Drive próprio; hábitos marcam-se por dia. Sem fonte de saúde externa.
 - **Coach OS no Hoje.** Um ecrã premium por cards/cores, sénior e Sub18
   separados: próximo jogo com contagem, semana de treinos, carga de
   minutos/atletas em risco por carga registada, recuperação manual

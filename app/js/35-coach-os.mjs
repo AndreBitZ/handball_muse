@@ -2,11 +2,12 @@
 // Coach OS etapas 1-2: um ecra no Hoje, senior e Sub18 sempre separados.
 // Le apenas dados registados e recuperacao manual declarada. Sem score,
 // sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.119.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.119.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.119.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.119.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.119.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.120.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.120.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.120.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.120.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.120.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.120.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -233,7 +234,7 @@ function recoveryHtml(e, today, editingId) {
     <small>Sinais descritivos: sono &lt;${HandballRecovery.RECOVERY_LIMITS.sleepHours} h, qualidade ≤${HandballRecovery.RECOVERY_LIMITS.sleepQuality}/5, dor ≥${HandballRecovery.RECOVERY_LIMITS.pain}/10, disponibilidade limitada/indisponível ou prontidão cautela/não pronta. Não combinam num score.</small>
   </section>`;
 }
-function escalaoHtml(e, crest, today, editingId) {
+function escalaoHtml(e, crest, today, editingId, prefs, store) {
   const n = e.next, w = e.week, s = e.state;
   const nextHtml = n ? `<div class="coachOsNext">
       <div class="coachOsCount"><b>${escHtml(n.countdown)}</b><span>próximo jogo</span></div>
@@ -256,35 +257,55 @@ function escalaoHtml(e, crest, today, editingId) {
         (e.tendencySample?.remates || 0) + " remates em " +
         (e.tendencySample?.jogos || 0) + " jogo(s) registados contra " +
         escHtml(n.opponent) + "). Não inventar plano." : "Sem adversária definida."}</li>`;
+  const interview = prefs.escaloes[e.key];
+  const show = key => prefs.sections.includes(key);
+  const featured = interview.jogoDestaqueId
+    ? (store?.games || []).find(g => String(g.id) === interview.jogoDestaqueId) : null;
+  const daysToGoal = interview.objetivoData
+    ? Math.round((Number(new Date(interview.objetivoData + "T12:00:00")) -
+        Number(new Date(today + "T12:00:00"))) / 86400000) : null;
+  const interviewHtml = (interview.objetivo || interview.meta ||
+      interview.referencia || interview.habitos.length || featured)
+    ? `<section class="coachOsInterview"><h4>Objectivo e hábitos · entrevista</h4>
+      ${interview.objetivo ? `<span><b>${escHtml(interview.objetivo)}</b>${interview.objetivoData ? " · " + escHtml(fmtDay(interview.objetivoData)) + (daysToGoal >= 0 ? " (faltam " + daysToGoal + " dia(s))" : " (data passada)") : ""}</span>` : ""}
+      ${interview.meta ? `<span>Meta: ${escHtml(interview.meta)}</span>` : ""}
+      ${interview.referencia ? `<span>Referência: ${escHtml(interview.referencia)}</span>` : ""}
+      ${featured ? `<span>Jogo em destaque: ${escHtml(featured.date || "")} · ${escHtml(featured.teamName || "")} x ${escHtml(featured.oppName || "")}</span>` : ""}
+      ${interview.habitos.length ? `<span>Hábitos hoje: ${interview.habitos.map(h =>
+        (interview.habitChecks[today]?.[h]?.done ? "✓ " : "○ ") + escHtml(h)).join(" · ")}</span>` : ""}
+      </section>` : "";
   return `<article class="hm-card coachOsCard coachOs-${e.key}">
     <header><span class="coachOsBadge">${escHtml(e.short)}</span>
       <div><h3>${escHtml(e.label)}</h3><span>Coach OS · um ecrã</span></div>
       <span class="coachOsForm">${s.form.map(r =>
         `<span class="formPill form ${r}">${r}</span>`).join("") || "sem jogos"}</span></header>
-    ${nextHtml}
+    ${nextHtml}${interviewHtml}
     <div class="coachOsGrid">
-      <section class="coachOsMini coachOsWeek"><h4>Semana de treinos</h4>
+      ${show("semana") ? `<section class="coachOsMini coachOsWeek"><h4>Semana de treinos</h4>
         <b>${w.done}/${w.done + w.planned}</b><span>sessões feitas/registadas · ${escHtml(fmtDay(w.monday))}–${escHtml(fmtDay(w.sunday))}</span>
         <span>Presenças ${w.present}/${w.roster} (${pct(w.present, w.roster)}) · carga RPE×min ${w.load}</span>
-        <span>${w.focus.length ? "Foco: " + escHtml(w.focus.join(" · ")) : "Sem foco registado esta semana."}</span></section>
-      <section class="coachOsMini coachOsState"><h4>Estado da equipa</h4>
+        <span>${w.focus.length ? "Foco: " + escHtml(w.focus.join(" · ")) : "Sem foco registado esta semana."}</span></section>` : ""}
+      ${show("estado") ? `<section class="coachOsMini coachOsState"><h4>Estado da equipa</h4>
         <b>${s.wins}V ${s.draws}E ${s.losses}D</b><span>últimos ${s.games} jogo(s) terminados</span>
         <span>Golos ${s.gf}–${s.ga} · xG ${f2(s.xg)} (n=${s.xgShots}) contra ${f2(s.xgAgainst)} (n=${s.xgAgainstShots})</span>
-        <span>Perdas sem remate registadas: ${s.perdas}</span></section>
-      <section class="coachOsMini coachOsLoad"><h4>Carga 14 dias · atletas em risco</h4>
+        <span>Perdas sem remate registadas: ${s.perdas}</span></section>` : ""}
+      ${show("carga") ? `<section class="coachOsMini coachOsLoad"><h4>Carga 14 dias · atletas em risco</h4>
         ${loadRows || `<span>Sem minutos de jogo nem treinos registados desde ${escHtml(fmtDay(e.load.since))}.</span>`}
-        <small>Risco = carga registada: jogo ≥${COACH_OS_LIMITS.gameMinutes14}', total ≥${COACH_OS_LIMITS.totalMinutes14}', RPE×min ≥${COACH_OS_LIMITS.rpeLoad14} ou último RPE ≥${COACH_OS_LIMITS.lastRpe}. Não é diagnóstico.</small></section>
-      <section class="coachOsMini coachOsPrio"><h4>Prioridades da adversária</h4>
-        <ul>${prio}</ul></section>
-    </div>${recoveryHtml(e, today, editingId)}</article>`;
+        <small>Risco = carga registada: jogo ≥${COACH_OS_LIMITS.gameMinutes14}', total ≥${COACH_OS_LIMITS.totalMinutes14}', RPE×min ≥${COACH_OS_LIMITS.rpeLoad14} ou último RPE ≥${COACH_OS_LIMITS.lastRpe}. Não é diagnóstico.</small></section>` : ""}
+      ${show("prioridades") ? `<section class="coachOsMini coachOsPrio"><h4>Prioridades da adversária</h4>
+        <ul>${prio}</ul></section>` : ""}
+    </div>${show("recuperacao") ? recoveryHtml(e, today, editingId) : ""}</article>`;
 }
 export function coachOsHtml(store, now = new Date(), crest = null, options = {}) {
   const os = coachOs(store, now);
-  return `<section class="coachOs" aria-label="Coach OS">
+  const prefs = HandballCoachCoverage.normalizeCoachOsPrefs(store?.coachOs);
+  const accent = HandballCoachCoverage.COACH_OS_ACCENTS
+    .find(a => a.key === prefs.accent);
+  return `<section class="coachOs" aria-label="Coach OS" style="--coach-accent:${accent.color}">
     <div class="coachOsHead"><div><p class="sectionLead">Coach OS</p>
       <p class="sectionQuestion">Próximo jogo, semana, carga, recuperação e prioridades num ecrã.</p></div>
       <span>Sénior e Sub18 separados · só dados registados</span></div>
-    <div class="coachOsCols">${os.escaloes.map(e => escalaoHtml(e, crest, os.today, options.recoveryEditing?.[e.key])).join("")}</div>
+    <div class="coachOsCols">${os.escaloes.map(e => escalaoHtml(e, crest, os.today, options.recoveryEditing?.[e.key], prefs, store)).join("")}</div>
   </section>`;
 }
 export const HandballCoachOs = Object.freeze({ coachOs, coachOsHtml,

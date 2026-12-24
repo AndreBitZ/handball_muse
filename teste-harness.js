@@ -64,6 +64,7 @@ function inlineModules() {
     "const HandballPlaybookTendencies=(()=>{\n"+strip(read("34-playbook-tendencias.mjs"))+"\nreturn HandballPlaybookTendencies;})();",
     "const opponentTendencies=HandballPlaybookTendencies.opponentTendencies;",
     "const HandballRecovery=(()=>{\n"+strip(read("36-recuperacao.mjs"))+"\nreturn HandballRecovery;})();",
+    "const HandballCoachCoverage=(()=>{\n"+strip(read("37-coach-os-cobertura.mjs"))+"\nreturn HandballCoachCoverage;})();",
     "const HandballCoachOs=(()=>{\n"+strip(read("35-coach-os.mjs"))+"\nreturn HandballCoachOs;})(); const coachOs=HandballCoachOs.coachOs; const coachOsHtml=HandballCoachOs.coachOsHtml;",
     "const HandballPostgameSync=(()=>{\n"+["22a-posjogo-base.mjs","22b-posjogo-analise.mjs","22c-posjogo-metadados.mjs","22d-posjogo-ambito.mjs","22-posjogo-sync.mjs"].map(f=>strip(read(f))).join("\n")+"\nreturn HandballPostgameSync;})();",
     "const HandballAutomaticClips=(()=>{\n"+strip(read("24-cortes-automaticos.mjs"))+"\nreturn HandballAutomaticClips;})();",

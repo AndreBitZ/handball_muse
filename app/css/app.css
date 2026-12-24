@@ -2666,3 +2666,51 @@ separados, premium por cards/cores. So dados registados. */
 @media (max-width:900px){.recoveryForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:560px){.recoveryForm{grid-template-columns:1fr}.recoveryNotes,.recoverySave{grid-column:auto}.recoveryRow{align-items:flex-start;flex-direction:column}.recoveryActions{width:100%}.recoveryActions .hm-btn{flex:1}}
 
+/* Coach OS cobertura e entrevista (v8.120): premium, cor da entrevista */
+.coachOsCard{border-top-color:var(--coach-accent,var(--hm-primary))}
+.coachOsInterview{display:grid;gap:4px;margin:0 0 12px;padding:12px 14px;border:1px solid var(--hm-border);border-left:6px solid var(--coach-accent,var(--hm-primary));border-radius:16px;background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));box-shadow:var(--hm-shadow-sm);font-size:13px}
+.coachOsInterview h4{margin:0 0 2px;font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--coach-accent,var(--hm-primary))}
+.coachCoverage{border-top:6px solid var(--coach-accent,var(--hm-primary));margin-top:14px}
+.coverageHead{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;flex-wrap:wrap}
+.coverageHead>span{font-weight:850;color:var(--coach-accent,var(--hm-primary));background:var(--hm-surface-2);border:1px solid var(--hm-border);border-radius:999px;padding:7px 12px;font-size:12px}
+.coverageConnections{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:14px 0}
+.coverageRow{display:flex;gap:9px;align-items:flex-start;padding:12px;border:1px solid var(--hm-border);border-radius:16px;background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));box-shadow:var(--hm-shadow-sm);min-width:0}
+.coverageRow b{display:block;font-size:14px}.coverageRow em{display:block;font-style:normal;color:var(--hm-muted);font-size:12px;line-height:1.45;margin-top:2px}
+.coverageDot{flex:0 0 12px;width:12px;height:12px;border-radius:50%;margin-top:4px;background:#b45309}
+.coverageDot.ok{background:#15803d}.coverageDot.missing{background:#dc2626}
+.coverageCols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.coverageCard{border:1px solid var(--hm-border);border-left:6px solid #1557a8;border-radius:18px;background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));box-shadow:var(--hm-shadow-md);padding:14px;min-width:0}
+.coverage-sub18{border-left-color:#9333ea}
+.coverageCard header{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.coverageCard header span{color:var(--hm-muted);font-size:12px;font-weight:750}
+.coverageNums{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.coverageNums span{padding:9px;border-radius:12px;background:var(--hm-surface);border:1px solid var(--hm-border);font-size:11px;color:var(--hm-muted);text-align:center}
+.coverageNums b{display:block;font-size:19px;color:var(--hm-text)}
+.coverageCard small{display:block;color:var(--hm-muted);font-size:11px;line-height:1.5;margin-top:10px}
+.coverageChecks{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+.coverageChecks h4,.coverageMissing h4{flex-basis:100%;margin:0;font-size:13px;text-transform:uppercase;letter-spacing:.04em}
+.coverageChecks span{padding:7px 10px;border-radius:999px;font-size:12px;font-weight:750;border:1px solid var(--hm-border);background:var(--hm-surface-2)}
+.coverageChecks em{font-style:normal;color:var(--hm-muted)}
+.coverageChecks .checkOk{color:#15803d}.coverageChecks .checkBad{color:#dc2626}
+.coverageMissing{margin-top:14px;padding:12px 14px;border-radius:16px;border:1px solid #f59e0b;background:linear-gradient(145deg,var(--hm-surface),#fff7ed);color:var(--hm-text)}
+.coverageMissing ul{margin:8px 0 0;padding-left:20px;line-height:1.55;font-size:13px}
+.coverageComplete{color:#15803d;font-weight:800}
+.interviewBox{margin-top:16px;border:1px solid var(--hm-border);border-radius:18px;padding:14px;background:var(--hm-surface-2)}
+.interviewBox>summary{cursor:pointer;font-weight:900;font-size:16px;color:var(--coach-accent,var(--hm-primary))}
+.interviewGlobal{display:grid;grid-template-columns:minmax(180px,260px) 1fr;gap:12px;margin:12px 0}
+.interviewGlobal fieldset,.interviewCard{border:1px solid var(--hm-border);border-radius:16px;background:var(--hm-surface);padding:12px;min-width:0}
+.interviewGlobal legend,.interviewCard legend{font-weight:900;padding:0 6px}
+.interviewGlobal label,.interviewCard label{display:grid;gap:5px;font-size:12px;font-weight:800;color:var(--hm-muted)}
+.interviewGlobal fieldset{display:flex;flex-wrap:wrap;gap:10px}
+.interviewGlobal fieldset label{display:flex;align-items:center;gap:6px;min-height:44px}
+.interviewCols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+.interviewCard{display:grid;gap:10px;border-top:6px solid #1557a8}
+.interview-sub18{border-top-color:#9333ea}
+.interviewCard input,.interviewCard select,.interviewCard textarea,.interviewGlobal select{min-height:46px;border:1px solid var(--hm-border);border-radius:12px;padding:9px 11px;background:var(--hm-surface);color:var(--hm-text);font:inherit;font-size:16px;width:100%;box-sizing:border-box}
+.habitToday{display:grid;gap:6px;padding:10px;border-radius:12px;background:var(--hm-surface-2)}
+.habitToday label{display:flex;align-items:center;gap:8px;min-height:44px;color:var(--hm-text);font-size:14px}
+.habitToday input{width:22px;height:22px;min-height:22px}
+.interviewBox .hm-btn{min-height:50px;width:100%}
+.interviewBox>small{display:block;color:var(--hm-muted);margin-top:8px;line-height:1.45}
+@media (max-width:900px){.coverageConnections{grid-template-columns:repeat(2,minmax(0,1fr))}.coverageNums{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:640px){.coverageCols,.interviewCols,.interviewGlobal{grid-template-columns:1fr}.coverageConnections{grid-template-columns:1fr}.coverageNums{grid-template-columns:repeat(2,minmax(0,1fr))}}

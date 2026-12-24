@@ -20,11 +20,12 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.119.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.119.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.119.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.119.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.119.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.120.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.120.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.120.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.120.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.120.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.120.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -257,6 +258,10 @@ export async function buildFragments(store, revision, opts) {
     // sono/dor nao reescreve jogos/eventos/meta. Sem score nem diagnostico.
     { kind: "recuperacao", key: "recuperacao", data: {
         recuperacao: HandballRecovery.normalizeRecovery(store.recuperacao) } },
+    // Coach OS cobertura/entrevista: fragmento proprio; guardar objectivo,
+    // habitos ou cor nao reescreve jogos/eventos/meta/recuperacao.
+    { kind: "coachos", key: "coachos", data: {
+        coachOs: HandballCoachCoverage.normalizeCoachOsPrefs(store.coachOs) } },
     { kind: "meta", key: "meta", data: {
         // current e navegacao deste aparelho: fora do meta sincronizado,
         // para consultar no Mac nao mudar fragmento nem roubar o jogo
@@ -470,6 +475,7 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     treinos, deletedTreinos, deletedAtletas, games, deletedGames, posjogo,
     playbook: HandballPlaybook.normalizePlaybook((byKind.playbook || {}).playbook),
     recuperacao: HandballRecovery.normalizeRecovery((byKind.recuperacao || {}).recuperacao),
+    coachOs: HandballCoachCoverage.normalizeCoachOsPrefs((byKind.coachos || {}).coachOs),
     _fapIncomplete: !!reusedEntries.fap,
     _reusedFragmentEntries: reusedEntries
   };

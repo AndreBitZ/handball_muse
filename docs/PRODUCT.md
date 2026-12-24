@@ -61,6 +61,7 @@ em separado: filtros, acumuladas, relatórios e conclusões não juntam escalõe
   com denominadores e cobertura; destaque só com amostra suficiente.
   Playlists de vídeo por jogada e tendência nascem dos cortes guardados,
   lances únicos e rejeitados fora, no scouting e na consulta de vídeo.
+- **Coach OS cobertura e entrevista.** Verificar ligações e cobertura antes de decidir: estado Drive/FAP/calendário/vídeo, cobertura por escalão, faltas e totais conferidos; entrevista mínima (objectivo, hábitos, destaque, cor, secções) sincronizada em fragmento próprio, sénior e Sub18 separados.
 - **Coach OS com recuperação manual.** No Hoje, sénior e Sub18 separados,
   registo rápido por atleta de sono, qualidade do sono, dor/zona,
   disponibilidade e prontidão declarada, com resumo descritivo de 7 dias e

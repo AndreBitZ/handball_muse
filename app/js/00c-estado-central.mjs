@@ -41,6 +41,7 @@ export const CENTRAL_ACTION_TYPES = Object.freeze({
   PREFERENCES_UPDATED: "domain/preferences-updated",
   PLAYBOOK_UPDATED: "domain/playbook-updated",
   RECOVERY_UPDATED: "domain/recovery-updated",
+  COACH_OS_UPDATED: "domain/coach-os-updated",
   STORE_PERSISTED: "domain/store-persisted",
   TEAM_UPDATED: "domain/team-updated",
   TAB_CHANGED: "navigation/tab-changed",

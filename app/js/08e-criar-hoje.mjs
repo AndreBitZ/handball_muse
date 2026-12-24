@@ -1,13 +1,14 @@
 // handball_muse dominio equipas: 08e-criar-hoje.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.119.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.119.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.119.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.119.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.119.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.119.0";
-import { coachOs, coachOsHtml } from "./35-coach-os.mjs?v=v8.119.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.119.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.120.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.120.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.120.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.120.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.120.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.120.0";
+import { coachOs, coachOsHtml } from "./35-coach-os.mjs?v=v8.120.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.120.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.120.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -49,8 +50,8 @@ const localIsoDate = (d = new Date()) => {
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.119.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.119.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.120.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.120.0";
 // __HM_BODY__
 const recoveryEditing = {};
 let recoveryForceDefaults = false;
@@ -145,6 +146,12 @@ export function renderCreateTab(){
     <div class="heroStat"><b>${ctx.store.pendingDriveSync?"Por enviar":"Em dia"}</b><span>sincronização Drive</span></div></div></div>
     ${dashboardHtml()}</section>
   ${coachOsHtml(ctx.store,new Date(),crest,{recoveryEditing})}
+  ${HandballCoachCoverage.coachCoverageHtml(ctx.store,{
+    driveConfigured:!!(ctx.driveConfig.clientId||ctx.driveConfig.apiKey||ctx.driveConfig.folderId),
+    folderChosen:!!ctx.driveConfig.folderId,
+    lastSync:ctx.driveConfig.lastSync||"",pending:!!ctx.store.pendingDriveSync,
+    revision:ctx.driveConfig.lastRemoteRevision||ctx.driveConfig.lastRevision||"",
+    lastSyncError:ctx.driveConfig.lastSyncError||""},new Date())}
   ${weekendHtml}
   <section class="hm-card hm-card-pad"><p class="sectionLead">Próximo jogo</p><p class="sectionQuestion">Quem joga, em que escalão e jornada?</p>
     <div class="filters">
@@ -247,6 +254,39 @@ export function renderCreateTab(){
     save(); renderCreateTab();
     mostrarMensagem("Recuperação de "+record.nome+" guardada neste aparelho ("+
       esc.label+") e marcada para sincronizar com a Drive. Sem score nem diagnóstico.");
+  });
+  const interviewSave=document.querySelector("[data-coach-interview-save]");
+  if(interviewSave)interviewSave.onclick=()=>{
+    const field=(key,name)=>$("coach-interview-"+key+"-"+name);
+    const escalaoPatch=key=>({
+      objetivo:field(key,"objetivo").value,objetivoData:field(key,"data").value,
+      meta:field(key,"meta").value,referencia:field(key,"referencia").value,
+      habitos:field(key,"habitos").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),
+      jogoDestaqueId:field(key,"destaque").value,
+      habitChecks:HandballCoachCoverage.normalizeCoachOsPrefs(ctx.store.coachOs)
+        .escaloes[key].habitChecks});
+    try{
+      ctx.mutateStore(ctx.domainActions.COACH_OS_UPDATED,store=>{
+        store.coachOs=HandballCoachCoverage.updateCoachOsPrefs(store.coachOs,{
+          accent:$("coach-interview-accent").value,
+          sections:[...document.querySelectorAll("[data-coach-section]:checked")]
+            .map(x=>x.dataset.coachSection),
+          escaloes:{senior:escalaoPatch("senior"),sub18:escalaoPatch("sub18")}});
+        store.pendingDriveSync=true;
+      },{snapshotKeys:["coachOs"],validate:"coachOs"});
+    }catch(e){return mostrarMensagem("Entrevista não guardada: "+(e.message||e));}
+    save(); renderCreateTab();
+    mostrarMensagem("Entrevista Coach OS guardada neste aparelho e marcada para sincronizar com a Drive. Sénior e Sub18 separados; campo vazio fica vazio.");
+  };
+  document.querySelectorAll("[data-coach-habit]").forEach(box=>box.onchange=()=>{
+    try{
+      ctx.mutateStore(ctx.domainActions.COACH_OS_UPDATED,store=>{
+        store.coachOs=HandballCoachCoverage.toggleCoachHabit(store.coachOs,
+          box.dataset.coachHabit,box.dataset.coachHabitName,localIsoDate(),box.checked);
+        store.pendingDriveSync=true;
+      },{snapshotKeys:["coachOs"],validate:"coachOs"});
+    }catch(e){return mostrarMensagem("Hábito não guardado: "+(e.message||e));}
+    save(); renderCreateTab();
   });
   const wsb=$("weekendSyncBtn"); if(wsb)wsb.onclick=async()=>{wsb.disabled=true;wsb.textContent="A sincronizar com a Drive…";
     try{await callModule("syncCloudDatabase",true);renderCreateTab();}

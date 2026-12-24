@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 207000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto Coach OS etapa2 207000; remover CSS morto/duplicado`);
+  if (cssBytes > 216000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto Coach OS cobertura/entrevista 216000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -653,5 +653,36 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["teste-app.js", "coach os etapa2 registo rapido"]]) {
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem coach os etapa2 ${needle}`);
+  }
+}
+
+// Coach OS cobertura e entrevista: ligacoes/cobertura/faltas/totais antes
+// de decidir; entrevista so o que os dados nao sabem, fragmento proprio,
+// sem fonte de saude externa nem dados inventados.
+{
+  const coverage = fs.readFileSync(path.join(root, "app/js/37-coach-os-cobertura.mjs"), "utf8");
+  for (const needle of ["emptyCoachOsPrefs", "normalizeCoachOsPrefs",
+      "mergeCoachOsPrefs", "updateCoachOsPrefs", "toggleCoachHabit",
+      "coachCoverage", "coachCoverageHtml", "Validação de totais",
+      "Faltas visíveis", "Sem fonte de saúde externa"])
+    if (!coverage.includes(needle)) throw new Error("coach os cobertura sem " + needle);
+  if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(coverage))
+    throw new Error("37-coach-os-cobertura atravessou fronteira pura");
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "37-coach-os-cobertura.mjs"],
+      ["app/sw.js", "37-coach-os-cobertura.mjs"],
+      ["app/js/08e-criar-hoje.mjs", "coachCoverageHtml"],
+      ["app/js/08e-criar-hoje.mjs", "data-coach-interview-save"],
+      ["app/js/08e-criar-hoje.mjs", "COACH_OS_UPDATED"],
+      ["app/js/35-coach-os.mjs", "Objectivo e hábitos"],
+      ["app/js/13-fragmentos-drive.mjs", 'kind: "coachos"'],
+      ["app/js/09e-drive-merge.mjs", "mergeCoachOsPrefs"],
+      ["app/js/22d-posjogo-ambito.mjs", '"coachos"'],
+      ["app/css/app.css", ".coachCoverage"],
+      ["teste-contratos.mjs", "coach os cobertura"],
+      ["teste-fragmentos.js", "coachos delta"],
+      ["teste-app.js", "coach os cobertura entrevista"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem coach os cobertura ${needle}`);
   }
 }

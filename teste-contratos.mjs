@@ -3,13 +3,14 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.119.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.119.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.119.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.119.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.119.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.119.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.119.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.120.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.120.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.120.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.120.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.120.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.120.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.120.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.120.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -449,6 +450,82 @@ ok("coach os etapa2 merge tombstone edicao posterior e opcoes sem inventar", () 
   assert.match(html,/Recuperação manual · Sub18/);
   assert.match(html,/Sem score mágico nem diagnóstico/);
   assert.doesNotMatch(html,/A7|C9/);
+});
+
+
+ok("coach os cobertura entrevista objectivo habitos cor seccoes separados", () => {
+  const prefs = COV.updateCoachOsPrefs(COV.emptyCoachOsPrefs(), {
+    accent: "violeta", sections: ["semana", "recuperacao"],
+    escaloes: { senior: { objetivo: "Subir", objetivoData: "2027-03-13",
+      meta: "1.º lugar", referencia: "2.º época passada",
+      habitos: ["Sono", "Sono", "Rever vídeo"], jogoDestaqueId: "s1" } }
+  }, "2026-12-24T10:00:00.000Z");
+  assert.equal(prefs.escaloes.senior.habitos.length, 2);
+  assert.equal(prefs.escaloes.sub18.objetivo, "");
+  assert.equal(COV.coachOsInterviewState(prefs).filled, 6);
+  assert.equal(C.validateCoachOsPrefs(prefs).ok, true);
+  assert.equal(C.validateCoachOsPrefs({ accent: "rosa" }).ok, false);
+  assert.equal(C.validateStore({ games: [], atletas: {}, treinos: [],
+    coachOs: prefs }).counts.coachOs, 6);
+  const checked = COV.toggleCoachHabit(prefs, "senior", "Sono",
+    "2026-12-24", true, "2026-12-24T21:00:00.000Z");
+  const unchecked = COV.toggleCoachHabit(prefs, "senior", "Sono",
+    "2026-12-24", false, "2026-12-24T22:00:00.000Z");
+  assert.equal(COV.mergeCoachOsPrefs(checked, unchecked)
+    .escaloes.senior.habitChecks["2026-12-24"].Sono.done, false);
+  const sub = COV.updateCoachOsPrefs(COV.emptyCoachOsPrefs(), {
+    escaloes: { sub18: { objetivo: "Formar base" } }
+  }, "2026-12-24T11:00:00.000Z");
+  const merged = COV.mergeCoachOsPrefs(checked, sub);
+  assert.equal(merged.escaloes.senior.objetivo, "Subir");
+  assert.equal(merged.escaloes.sub18.objetivo, "Formar base");
+});
+
+ok("coach os cobertura ligacoes faltas e validacao de totais", () => {
+  const ev = id => ({ id, equipa: "MinhaEquipa", resultado: "Golo" });
+  const store = { minhaEquipa: "Equipa A",
+    games: [{ id: "s1", date: "2026-12-12", finished: true, season: "2026-27",
+        escalao: "Sénior Feminino", teamName: "Equipa A", oppName: "Equipa B",
+        events: [ev("e1"), ev("e2")], rosters: { MinhaEquipa: [[7, "Ana", "A7"]] } },
+      { id: "u1", date: "2026-12-13", finished: true, season: "2026-27",
+        escalao: "Sub18 Feminino", teamName: "Equipa A", oppName: "Equipa C",
+        events: [ev("e3")], rosters: { MinhaEquipa: [[9, "Cris", "C9"]] } },
+      { id: "t1", date: "2026-12-14", finished: true, teste: true,
+        escalao: "Sénior Feminino", teamName: "Equipa A", oppName: "Equipa B",
+        events: [ev("e4")] }],
+    atletas: { A7: { inscricoes: [{ escalao: "Sénior Feminino" }] } },
+    treinos: [{ id: "tr1", date: "2026-12-22", escalao: "Sénior Feminino" }],
+    recuperacao: { version: 1, deletedRecords: {}, records: [
+      { id: "r1", date: "2026-12-24", escalao: "Sénior Feminino" }] },
+    playbook: { version: 1, deletedPlays: {}, plays: [
+      { id: "p1", escalao: "Sénior Feminino" }] },
+    posjogo: { games: { s1: { videoUrl: "https://youtu.be/x", clips: [
+      { id: "c1", state: "confirmado" }, { id: "c2", state: "proposto" },
+      { id: "c3", state: "rejeitado" }] } } },
+    fap: { escaloes: { senior: { equipas: [{ nome: "Equipa A",
+        plantel: [{ cipa: "A7" }] }], jogos: [{ id: "j1" }],
+        calendario: [{ data: "2027-01-09", casa: "Equipa A", fora: "Equipa B" }] },
+      sub18: { equipas: [], jogos: [], calendario: [] } } },
+    coachOs: COV.emptyCoachOsPrefs() };
+  const report = COV.coachCoverage(store, { driveConfigured: true,
+    folderChosen: true, lastSync: "24/12 10:00", pending: false },
+    new Date("2026-12-24T10:00:00"));
+  assert.equal(report.totals.games, 3);
+  assert.equal(report.totals.realGames, 2);
+  assert.equal(report.totals.events, 4);
+  assert.equal(report.escaloes[0].realEvents, 2);
+  assert.equal(report.escaloes[0].clipsConfirmed, 1);
+  assert.equal(report.escaloes[0].clipsReview, 1);
+  assert.ok(report.checks.every(c => c.ok));
+  assert.ok(report.missing.some(m => m.includes("Sub18: calendário FAP")));
+  assert.ok(report.missing.some(m => m.includes("Entrevista Coach OS incompleta: 0/12")));
+  const html = COV.coachCoverageHtml(store, {}, new Date("2026-12-24T10:00:00"));
+  assert.match(html, /Cobertura e entrevista/);
+  assert.match(html, /Validação de totais/);
+  assert.match(html, /Faltas visíveis/);
+  assert.match(html, /Drive por configurar/);
+  assert.match(html, /data-coach-interview-save/);
+  assert.doesNotMatch(html, /undefined|NaN|A7|C9/);
 });
 
 console.log(n + "/" + n + " testes contratos OK");
