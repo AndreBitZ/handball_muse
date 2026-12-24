@@ -3,10 +3,10 @@
 // 01a-nucleo-estatistico.mjs. Este modulo reexporta esses nomes apenas
 // por compatibilidade dos ecras existentes; codigo novo de calculo deve
 // importar directamente do nucleo puro.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.115.0";
-import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.115.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.115.0";
-export { APP_VERSION } from "./00b-versao.mjs?v=v8.115.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.116.0";
+import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.116.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.116.0";
+export { APP_VERSION } from "./00b-versao.mjs?v=v8.116.0";
 export {
   EMPTY_ROSTERS, RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS,
   pairInfo, pairPoints, pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL,
@@ -19,7 +19,7 @@ export {
   isBlockedShotForTeam, paceTeamOfEvent, isPaceSimpleEvent,
   isPaceCompleteEvent, STATISTICAL_CONVENTIONS_PT, pointsOf,
   HandballStats
-} from "./01a-nucleo-estatistico.mjs?v=v8.115.0";
+} from "./01a-nucleo-estatistico.mjs?v=v8.116.0";
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};

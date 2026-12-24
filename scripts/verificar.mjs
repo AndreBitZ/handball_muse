@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 172000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa5 172000; remover CSS morto/duplicado`);
+  if (cssBytes > 186000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto premium etapa1 186000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -345,7 +345,7 @@ for (const name of pureFiles) {
     throw new Error("app.css sem componente comum estrutural hm-card blocoF");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa5`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa5 · premium etapa1`);
 
 // Bloco 1 Boris Cherny: verificacao ponta a ponta segura nao pode sair
 // da rotina. Skill + doc + script sintetico + integracao na qualidade.
@@ -418,50 +418,45 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("TABS sem calendario/video redesign");
 }
 
-// Redesign etapa 2: sistema profissional minimalista em todas as
-// superficies. Planos, sem gradientes, sombras so em sobreposicoes,
-// raios/pesos/tracking contidos e KPI neutros com cor so no valor.
+// Premium etapa 1 (24 Dez 2026): Andre aprovou a barra lateral e
+// rejeitou a perda visual do minimalismo plano ("mais premium, por
+// cards, por cores"). Sistema de cores/cards/hierarquia/contraste em
+// Hoje, Calendario, Jogos e Equipas; gradiente so em hero/sidebar/
+// cabecalho/estado, cor semantica, comportamento intacto.
 {
   const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
-  for(const needle of ["--hm-bg:#f7f8fa","--hm-surface:#171e2a",
-      "--hm-shadow-sm:none","--hm-radius-lg:12px","--hm-radius-xl:16px",
-      "--hm-font:Inter,system-ui",".relTone-blue{color:#2563eb}",
-      ".liveKpi-blue{color:#2563eb}"])
-    if(!css.includes(needle))throw new Error("design etapa2 sem "+needle);
-  if(/linear-gradient|radial-gradient/.test(css))
-    throw new Error("gradiente decorativo voltou ao design etapa2");
-  if(/font-weight:(?:850|900|950)\b/.test(css))
-    throw new Error("peso tipografico excessivo voltou ao design etapa2");
-  if(/border(?:-(?:top|right|bottom|left))?:[2-9]px solid/.test(css))
-    throw new Error("borda decorativa grossa voltou ao design etapa2");
-  for(const m of css.matchAll(/letter-spacing:(\.\d+)em/g))
-    if(Number(m[1])>.06)throw new Error("tracking de etiqueta excessivo: "+m[0]);
-}
-
-// Redesign etapa 3: Hoje/Calendario/Jogos/Equipas/perfil planos em
-// listas; hero sem bloco saturado, plantel horizontal, diagnostico
-// recolhido no Hoje. Comportamento igual, so apresentacao.
-{
-  const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
+  for(const needle of ["Premium etapa 1 (24 Dez 2026)","--hm-bg:#e9eef6",
+      "--hm-bg:#081426","--hm-radius-lg:16px","--hm-radius-xl:20px",
+      "--hm-font:Inter,system-ui",".screenHero{position:relative;overflow:hidden",
+      "linear-gradient(128deg,#0a1f3d 0%,#12335f 58%,#1557a8 100%)",
+      ".heroStat:first-child{padding-left:14px}",
+      "#panel-inicio .dashCard{position:relative",
+      ".calendarWhen{background:linear-gradient(150deg,#12335f,#1557a8)",
+      "#panel-jogos .gamesGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr))",
+      "#panel-jogos .gameCard{position:relative",
+      ".teamSourceSection:nth-of-type(1){background:var(--hm-primary-soft)}",
+      ".teamSourceSection:nth-of-type(2){background:var(--hm-accent-soft)}",
+      'grid-template-areas:"foto num nome" "foto num pos"',
+      "background:linear-gradient(180deg,#0a1f3d 0%,#12335f 70%,#1557a8 135%)",
+      ".pagePro>.hm-card-pad{background:var(--hm-surface)"])
+    if(!css.includes(needle))throw new Error("premium etapa1 sem "+needle);
+  const gradients=(css.match(/linear-gradient|radial-gradient/g)||[]).length;
+  if(gradients>48)throw new Error("gradientes a mais no premium etapa1: "+gradients);
+  if(css.includes(".pagePro>.hm-card-pad{border:0;background:transparent"))
+    throw new Error("superficie plana etapa3 voltou ao premium etapa1");
   const index=fs.readFileSync(path.join(root,"app/index.html"),"utf8");
   const hoje=fs.readFileSync(path.join(root,"app/js/08e-criar-hoje.mjs"),"utf8");
   const consulta=fs.readFileSync(path.join(root,"app/js/08f-consulta-jogos-equipas.mjs"),"utf8");
-  for(const needle of [".pagePro{max-width:1180px}",".gamesGrid{display:grid;grid-template-columns:1fr",
-      'grid-template-areas:"foto num nome" "foto num pos"',
-      ".athleteSection{margin-top:8px;padding:16px 0 4px;border-top:1px solid var(--hm-border)}",
-      ".screenHero{padding:4px 0 16px"])
-    if(!css.includes(needle))throw new Error("design etapa3 sem "+needle);
-  if(css.includes("background:#1b2a4a")&&css.includes(".screenHero{position:relative"))
-    throw new Error("hero saturado voltou ao design etapa3");
   for(const id of ["panel-inicio","panel-calendario","panel-jogos","panel-equipas"])
     if(!index.includes('class="hm-tab-panel pagePro" id="'+id+'"'))
-      throw new Error("painel etapa3 sem pagePro: "+id);
+      throw new Error("painel premium etapa1 sem pagePro: "+id);
   if(!hoje.includes('class="diagBox"')||!hoje.includes("Diagnóstico da base e sincronização"))
-    throw new Error("Hoje etapa3 sem diagnostico recolhido");
+    throw new Error("Hoje premium etapa1 sem diagnostico recolhido");
   if(!consulta.includes('class="pageHead"')||!consulta.includes("Uma identidade por equipa"))
-    throw new Error("Equipas etapa3 sem cabecalho pageHead");
+    throw new Error("Equipas premium etapa1 sem cabecalho pageHead");
+  if(!consulta.includes('vsBarHtml("Remates",sA.shots,sB.shots)'))
+    throw new Error("Jogos premium etapa1: barra Remates sem denominador das duas equipas");
 }
-
 
 // Redesign etapa 4: Ao vivo/terminado/Relatorios/Video/Definicoes
 // planos e minimalistas; layout, controlos e toque intactos.

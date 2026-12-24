@@ -5,7 +5,7 @@
 // SW ou caches: no maximo um reload controlado por alvo, com backoff
 // persistente entre reloads (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.115.0";
+  var TARGET = "v8.116.0";
   var STATE = "hm-update-state-v1";
   var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
   function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }

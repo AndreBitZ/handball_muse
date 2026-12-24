@@ -10,15 +10,15 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.115.0: subida consciente app/JS/precache para Playbook
-// etapa3 (tendencias adversaria + playlists); CSS sem subida. Crescimento acima disto
+// Orcamentos v8.116.0: subida consciente do CSS para o premium etapa1
+// (Andre rejeitou o plano, manteve a barra lateral). Crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
   appBytes: 2_200_000,       // medido 2.033.286
   jsBytes: 1_970_000,        // medido 1.813.097
-  cssBytes: 172_000,         // tecto redesign etapa5 (auditoria contraste/overlay/heroes planos; medido 171334)
+  cssBytes: 186_000,         // tecto premium etapa1 (cores/cards/heroes Hoje-Calendario-Jogos-Equipas; André rejeitou o plano)
   precacheBytes: 2_190_000,  // medido 2.023.327 (85 ficheiros unicos)
   indexBytes: 32_000         // medido 29.969
 };

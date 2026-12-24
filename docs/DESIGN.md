@@ -42,9 +42,12 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   portrait e telemóvel é barra inferior Hoje, Ao vivo, Jogos, Equipas e
   Mais. Calendário, Vídeo, Relatórios e Definições são entradas directas na
   lateral e vivem em Mais na barra inferior, sem duplicar ecrãs.
-- **Minimalista profissional.** Superfícies planas, uma fronteira, ícones SVG
-  de traço consistentes, activo por tinta suave e indicador, sem sombras nem
-  botões cheios na navegação. Recolher nunca esconde o bloqueio Ao vivo:
+- **Barra lateral aprovada, visual premium.** O André adorou a barra lateral
+  (24 Dez 2026) e rejeitou a perda visual do minimalismo plano: «Quero a
+  nível tudo a nível visual mais premium. Mais fácil de ver, por cards, por
+  cores». A estrutura de navegação fica; a superfície passa a azul-marinho
+  com gradiente, activo azul cheio com indicador laranja e ícones SVG de
+  traço consistentes. Recolher nunca esconde o bloqueio Ao vivo:
   sem jogo activo Ao vivo fica bloqueada; com jogo activo todo o resto fica
   bloqueado até Fim do jogo.
 - **Calendário e Vídeo são portas, não cópias.** Calendário lê o calendário
@@ -52,45 +55,44 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   inventar plantel. Vídeo lista jogos terminados e abre directamente a aba
   Vídeo desse jogo; cortes/revisão/exportação continuam no pós-jogo.
 
-## Sistema visual profissional (redesign etapa 2)
+## Sistema visual premium (premium etapa 1, v8.116.0)
 
-- **Planos e contidos.** Cartões brancos/ardósia sobre fundo neutro, borda
-  fina de 1px, raio máximo 16px e sem sombra em repouso; sombra só em
-  diálogo, toast, perfil e outras sobreposições. Sem gradientes nem
-  ornamentos circulares decorativos.
-- **Cor com função.** Azul é acção/selecção, vermelho adversária/perigo,
-  verde sucesso e laranja alerta. KPI nasce neutro; a cor vive no valor,
-  não num bloco saturado. Hero mantém azul-marinho plano e único.
-- **Tipografia calma.** Inter/system, base densa de 14px, etiquetas
-  11–13px com tracking máximo .06em, pesos 500–700 e 800 só em
-  marcador, relógio e números principais. Cabeçalhos de secção legíveis,
-  sem gritar em maiúsculas pesadas.
-- **Ritmo de 4px.** Padding/gap em múltiplos de 4, conteúdo com respiro
-  em ecrã largo e densidade preservada no Ao vivo; alvos de toque nunca
-  abaixo de 44px por estética.
+Substitui o sistema plano das etapas 2–3 do redesign minimalista, que o
+André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
 
-## Ecrãs de consulta (redesign etapa 3, v8.110.0)
+- **Cores com hierarquia.** Fundo azul-acinzentado claro ou azul-marinho
+  escuro (nunca preto chapado), com profundidade radial discreta; cartões
+  brancos/azul-ardósia elevados com sombra real, raio 16–20px e borda
+  legível. Azul é acção/equipa de referência, vermelho adversária/perigo,
+  verde sucesso, laranja alerta/acento, violeta xG. Cor sempre semântica e
+  acompanhada de texto, nunca decoração saturada em todo o lado.
+- **Hero de treinador.** Hoje, Calendário, Jogos e Equipas abrem com hero
+  azul-marinho em gradiente, fio laranja, eyebrow em pill, título grande
+  (27–38px) e KPI em vidro com fio de cor por métrica. Título de ecrã nunca
+  é esmagado pela regra genérica de `h2` em cartão.
+- **Hoje por cards.** Último jogo em vidro dentro do hero (crests fixos,
+  marcador dominante, forma V/E/D e estado Drive em pill); tiles do
+  dashboard em cards elevados com fio de cor; fim de semana em match cards
+  com Preparar/TESTE claros; diagnóstico da base recolhido.
+- **Calendário por cards.** Cada jogo é um card com bloco de data/hora
+  azul-marinho, confronto legível, marcador em caixa azul suave ou botão
+  Preparar azul cheio. Sénior e Sub18 separados, como sempre.
+- **Jogos por match cards.** Grelha de cards (duas colunas em landscape
+  largo, uma em portrait) com fio azul/vermelho das duas equipas, crests
+  fixos, marcador grande azul/vermelho, caixa violeta de xG total com `n`,
+  barras de confronto grossas e estado em pill de cor. Barra de remates
+  confronta remates das duas equipas, nunca remates contra remates-com-xG.
+- **Equipas por cards.** Tabela em card com cabeçalho azul-marinho, zebra e
+  hover; cada equipa é um card com Dados obtidos (azul suave) e Dados FAP
+  (laranja suave) como secções distintas e plantel em mini-cards com foto
+  fixa, número azul e posição. Tocar na equipa abre acumuladas colectivas;
+  na atleta, o perfil individual com foto pequena fixa.
+- **Tipografia forte onde decide.** Pesos 800–900 só em título de ecrã,
+  marcador e KPI; etiquetas com tracking contido; alvos de toque nunca
+  abaixo de 44px por estética. Gradiente só em hero, barra lateral,
+  cabeçalho, bloco de data e estado — com tecto verificado no CSS.
 
-- **Sem hero saturado.** Hoje, Calendário, Jogos e Equipas abrem com
-  cabeçalho plano: eyebrow discreto, título 24–30px, explicação muted e
-  estatísticas em faixa com divisores, nunca blocos azul-marinho com
-  números gigantes. Cartão dentro de cartão sai; secções dividem-se por
-  linha fina.
-- **Listas, não grelhas de cartões.** Jogos é lista de linhas divididas
-  (meta discreta, equipas alinhadas aos lados, marcador 30px, xG e barras
-  finas, estado em pill suave). Fim de semana e último jogo no Hoje são
-  linhas; diagnóstico da base fica recolhido em «Diagnóstico da base e
-  sincronização», sem competir com o essencial.
-- **Equipas legível.** Cabeçalho próprio, tabela plana, cada equipa
-  dividida por linha com Dados obtidos/FAP como secções etiquetadas e
-  plantel em lista horizontal: foto fixa 36px, número, nome e posição.
-  Tocar na equipa continua a abrir acumuladas colectivas; na atleta, o
-  perfil individual.
-- **Perfil calmo.** Foto pequena fixa, chips suaves, secções divididas e
-  KPI sem caixas (divisor lateral, número 22px). Calendário mantém lista
-  com filtro discreto e Preparar sem inventar plantel.
-
-## Superfícies de trabalho (redesign etapa 4, v8.111.0)
+## Superfícies de trabalho (redesign etapa 4, v8.111.0 — premium etapa 2 pendente)
 
 - **Ao vivo calmo, controlos iguais.** Marcador e relógio sem caixa,
   cartões sem sombra nem barra lateral grossa, selecção por tinta e

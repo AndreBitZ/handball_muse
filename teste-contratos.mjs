@@ -3,11 +3,11 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.115.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.115.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.115.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.115.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.115.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.116.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.116.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.116.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.116.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.116.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
