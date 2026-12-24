@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 166000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa3 166000; remover CSS morto/duplicado`);
+  if (cssBytes > 168000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa4 168000; remover CSS morto/duplicado`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
       "--hm-color-primary:var(--hm-primary)", "--hm-space-4:16px",
       "--hm-control-min:44px", "--hm-control-lg:52px",
@@ -343,7 +343,7 @@ for (const name of pureFiles) {
     throw new Error("app.css sem componente comum estrutural hm-card blocoF");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa4`);
 
 // Bloco 1 Boris Cherny: verificacao ponta a ponta segura nao pode sair
 // da rotina. Skill + doc + script sintetico + integracao na qualidade.
@@ -458,6 +458,18 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("Hoje etapa3 sem diagnostico recolhido");
   if(!consulta.includes('class="pageHead"')||!consulta.includes("Uma identidade por equipa"))
     throw new Error("Equipas etapa3 sem cabecalho pageHead");
+}
+
+
+// Redesign etapa 4: Ao vivo/terminado/Relatorios/Video/Definicoes
+// planos e minimalistas; layout, controlos e toque intactos.
+{
+  const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
+  for(const needle of ["Redesign etapa 4: Ao vivo, terminado, Relatorios, Video e",
+      ".relHubHero,.relHero,.videoHero{background:none",
+      ".videoNext{background:none;border:0;border-left:1px solid var(--hm-primary)",
+      "#panel-definicoes .hm-card-pad{border:0;background:none"])
+    if(!css.includes(needle))throw new Error("design etapa4 sem "+needle);
 }
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para

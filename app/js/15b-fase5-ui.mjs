@@ -3,11 +3,11 @@
 // completo vive em ficheiro separado por jogo na Drive e so e descarregado
 // ao abrir esse jogo; na base normal sincroniza apenas a referencia pequena
 // (g.trackingRef). Sem tracking: estado vazio honesto, nada inventado.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.110.0";
-import { escHtml, isYouthEscalao , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.110.0";
-import { HandballFase5 } from "./15-fase5-core.mjs?v=v8.110.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.110.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.110.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.111.0";
+import { escHtml, isYouthEscalao , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.111.0";
+import { HandballFase5 } from "./15-fase5-core.mjs?v=v8.111.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.111.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.111.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const save = (...a) => callModule("save", ...a);

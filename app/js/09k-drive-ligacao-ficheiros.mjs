@@ -1,13 +1,13 @@
 // handball_muse dominio drive: 09k-drive-ligacao-ficheiros.mjs (bloco C, extraido de 09-drive.mjs sem mudar comportamento).
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.110.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.110.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.110.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.110.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.110.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.110.0";
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.110.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.111.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.111.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.111.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.111.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.111.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.111.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.111.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
@@ -23,7 +23,7 @@ const validateGame = (...args) => callModule("validateGame", ...args);
 const idbOpen = (...args) => callModule("idbOpen", ...args);
 const idbTxDone = (...args) => callModule("idbTxDone", ...args);
 const flushLocalSave = (...args) => callModule("flushLocalSave", ...args);
-import { assertCloudWriteNoCredentials, renderCloud, renderPreflight } from "./09j-drive-ui-restauro.mjs?v=v8.110.0";
+import { assertCloudWriteNoCredentials, renderCloud, renderPreflight } from "./09j-drive-ui-restauro.mjs?v=v8.111.0";
 // __HM_BODY__
 export async function testCloudConnection(){
   readCloudConfigFromInputs();

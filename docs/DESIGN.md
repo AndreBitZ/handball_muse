@@ -90,6 +90,22 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   KPI sem caixas (divisor lateral, número 22px). Calendário mantém lista
   com filtro discreto e Preparar sem inventar plantel.
 
+## Superfícies de trabalho (redesign etapa 4, v8.111.0)
+
+- **Ao vivo calmo, controlos iguais.** Marcador e relógio sem caixa,
+  cartões sem sombra nem barra lateral grossa, selecção por tinta e
+  contorno fino. Layout exacto, ordem, botões e alvos de toque não
+  mudam por estética; leitura do marcador/relógio continua dominante.
+- **Terminado e Relatórios sem hero.** Marcador final em faixa plana
+  com divisor, hub e relatório abrem em texto sobre fundo neutro,
+  KPI sem caixa com divisor lateral e cor só no valor. Cartões de
+  jogadora/equipa planos, sem sombra em repouso.
+- **Vídeo e Definições em lista.** Cabeçalho de vídeo plano, «Próximo
+  passo» com fio azul fino em vez de bloco saturado, cartões e
+  filtros planos; Definições em secções divididas por linha, sem
+  cartão dentro de cartão. Abas Vídeo/Cortes/Rever/Exportar/Avançado
+  e controlos intactos.
+
 ## Ao vivo
 
 - **Um só dashboard.** Linha 1: Jogo à esquerda, Alvos pré-jogo e Alertas ao

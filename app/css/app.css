@@ -2259,3 +2259,31 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 .athleteHero{gap:16px;padding-bottom:16px;border-bottom:1px solid var(--hm-border)}
 .athleteIdentity h2{font-size:26px;font-weight:650}
 @media(max-width:640px){.athletePremium{padding:16px}.coachScore{min-width:104px}}
+
+/* Redesign etapa 4: Ao vivo, terminado, Relatorios, Video e
+Definicoes planos. So apresentacao: layout, ordem, controlos,
+alvos de toque e leitura intactos. */
+#panel-live .hm-card-pad,.finishedPlayerCard,.finishedGrCard,.videoCard,.clipConsultItem,.relPlayerCard,.relTeamCard,.relGameCard,.relFocusCard,#panel-definicoes .hm-card-pad{box-shadow:none}
+#panel-live .liveRegisterCol>.hm-card-pad{box-shadow:none;border-top:1px solid var(--hm-primary)}
+.score,#clock{background:none;border:0;padding-inline:4px}
+#partLabel,#xgChip{background:none;border-color:var(--hm-border)}
+.player,.sit,.res{background:var(--hm-surface)}
+.player.sel,.res.sel,.sit.sel{box-shadow:none;outline-width:2px}
+.res.golo{box-shadow:none}
+#courtCard svg{background:none;border-color:var(--hm-border)}
+.gameScoreHero{background:none;border:0;border-bottom:1px solid var(--hm-border);border-radius:0}
+.gameScoreHero .scoreBig{font-size:clamp(44px,8vw,64px);font-weight:650}
+.finishedPlayerCard,.finishedGrCard{border-radius:12px}
+.relHubHero,.relHero,.videoHero{background:none;color:var(--hm-text);border-bottom:1px solid var(--hm-border);border-radius:0;box-shadow:none;padding-inline:4px}
+.relHubHero h2,.videoHero h3{color:var(--hm-text);font-size:clamp(24px,3vw,30px);font-weight:650}
+.relHubHero p,.videoHero p,.relHeroText p{color:var(--hm-muted)}
+.relHubHero span,.videoHero .screenEyebrow,.relHeroText span{color:var(--hm-muted)}
+.relHeroText{border-top-color:var(--hm-border)}
+.videoRoleBadge{background:none;border-color:var(--hm-border);color:var(--hm-muted)}
+.videoNext{background:none;border:0;border-left:1px solid var(--hm-primary);border-radius:0;box-shadow:none}
+.videoNext b{font-size:20px;font-weight:650}
+.videoKpis span,.clipConsultKpis span,.relKpi{background:none;border:0;border-left:1px solid var(--hm-border);border-radius:0;box-shadow:none}
+.relKpi b{font-weight:650}
+#panel-relatorios .relHubCard,#panel-definicoes .detailBox{border:0;border-top:1px solid var(--hm-border);border-radius:0;background:none}
+#panel-definicoes .hm-card-pad{border:0;background:none;padding-inline:4px}
+#panel-video .videoCard,.clipConsultFilters,.clipSelectionSave{border-radius:12px;box-shadow:none}
