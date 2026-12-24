@@ -1,12 +1,13 @@
 // handball_muse dominio drive: 09f-drive-derivados.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.95.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.95.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.95.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.95.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.95.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.95.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.95.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.96.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.96.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.96.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.96.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.96.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.96.0";
+import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -58,7 +59,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { syncGames } from "./09e-drive-merge.mjs?v=v8.95.0";
+import { syncGames } from "./09e-drive-merge.mjs?v=v8.96.0";
 // __HM_BODY__
 // Assinatura incremental por conteudo (nao so updatedAt/contagens):
 // editar zona/jogadora/resultado/plantel/nome/video muda a assinatura e
@@ -76,8 +77,7 @@ export function derivedKeyOf(g){
 }
 export async function verifyUploadedText(saved,expectedText,label){
   if(!saved||!saved.id)throw new Error("Leitura de volta: "+label+" sem id devolvido pela Drive.");
-  const back=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
-    encodeURIComponent(saved.id)+"?alt=media",{rawText:true});
+  const back=await driveFetch(DriveAdapter.mediaUrl(saved.id),{rawText:true});
   if(String(back)!==String(expectedText))
     throw new Error("Leitura de volta de "+label+" não bate com o conteúdo gravado. Fica pendente; a base canónica não foi alterada por este derivado.");
   return true;
@@ -129,7 +129,7 @@ export async function findDriveFolderPath(parts){
 export async function trashDerivedFile(folderId,name){
   const file=await findDriveFile(name,folderId);
   if(!file)return false;
-  await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id),
+  await driveFetch(DriveAdapter.fileUrl(file.id),
     {method:"PATCH",headers:{"Content-Type":"application/json"},
      body:JSON.stringify({trashed:true})});
   return true;

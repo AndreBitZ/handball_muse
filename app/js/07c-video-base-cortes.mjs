@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07c-video-base-cortes.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.95.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.95.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.95.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.95.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.95.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.96.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.96.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.96.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.96.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,12 +32,13 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.95.0";
-import { clipExportState, exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.95.0";
-import { localAnalysisSectionHtml, localAnalysisState } from "./07e-video-analise-local.mjs?v=v8.95.0";
-import { nvidiaKeyConfigured, nvidiaPocSectionHtml, nvidiaPocState } from "./07f-video-nvidia.mjs?v=v8.95.0";
-import { trackingPocSectionHtml, trackingPocState } from "./07g-video-tracking.mjs?v=v8.95.0";
-import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.95.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.96.0";
+import { clipExportState, exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.96.0";
+import { localAnalysisSectionHtml, localAnalysisState } from "./07e-video-analise-local.mjs?v=v8.96.0";
+import { nvidiaKeyConfigured, nvidiaPocSectionHtml, nvidiaPocState } from "./07f-video-nvidia.mjs?v=v8.96.0";
+import { trackingPocSectionHtml, trackingPocState } from "./07g-video-tracking.mjs?v=v8.96.0";
+import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.96.0";
+import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 // __HM_BODY__
 // Etapas 3-9 pos-jogo: video NUNCA fica na Drive. YouTube nao listado e a
 // entrega/consulta por timestamp; MP4 local no Mac e a fonte de
@@ -169,7 +170,7 @@ export function videoUrlAt(g,e,preRoll){
   if(youtube)return youtube;
   const u=new URL(raw);
   const host=u.hostname.replace(/^www\./,"");
-  if(host==="youtube.com"||host==="m.youtube.com"||host==="youtu.be"||host.endsWith(".youtube.com")){
+  if(YouTubeAdapter.isHost(raw)){
     u.searchParams.set("t",String(sec)); u.hash=""; return u.href;
   }
   if(host==="vimeo.com"||host.endsWith(".vimeo.com")){ u.hash="t="+sec+"s"; return u.href; }
@@ -360,7 +361,7 @@ export function videoSectionHtml(g){
   ${panel("video","Vídeo")}
   <div class="videoCard" id="videoStepFonte"><h4 tabindex="-1">Vídeo YouTube — para ver no iPad</h4>
   <p class="hint">Cola o link não listado e indica onde começa cada parte. Depois carrega em Guardar.</p>
-  <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="https://www.youtube.com/watch?v=…" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
+  <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="${YouTubeAdapter.placeholder}" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
   ${canEdit?`<label class="videoConfirm"><input id="videoPrivacyConfirm" type="checkbox" ${meta.privacyConfirmedAt?"checked":""}> Confirmo que este vídeo/playlist está <b>não listado</b> (não público nem privado).</label>`:
     `<p class="hint">${meta.privacyConfirmedAt?"Privacidade não listada confirmada no Mac.":"Privacidade ainda por confirmar no Mac."}</p>`}
   <div class="row"><label style="flex:1">Início 1.ª parte no vídeo<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[1]?fmtClock(meta.videoOffsets[1]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label>

@@ -8,28 +8,26 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.95.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.95.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.96.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.96.0";
+import { NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 
 // A Nvidia nao devolve cabecalhos CORS para a origem da app. Alem disso,
 // o Safari bloqueia como mixed content uma pagina HTTPS a chamar
 // http://127.0.0.1, mesmo com o ajudante activo e CSP a permitir. A via
-// Safari e a ponte local: o ajudante serve http://127.0.0.1:8765/, mostra
+// Safari e a ponte local: o ajudante serve a ponte local, mostra
 // esta app HTTPS num iframe e reencaminha /health, /test e /chat por
 // postMessage validado. Chrome/Firefox podem usar o pedido directo com
 // codigo. Em ambos os casos a chave vive so na memoria do ajudante.
-export const NVIDIA_LOCAL_BASE = "http://127.0.0.1:8765";
-export const NVIDIA_BRIDGE_URL = NVIDIA_LOCAL_BASE + "/";
-export const NVIDIA_BRIDGE_TEST_URL = NVIDIA_BRIDGE_URL + "#test=1";
-export const NVIDIA_HEALTH_ENDPOINT = NVIDIA_LOCAL_BASE + "/health";
-export const NVIDIA_ENDPOINT = NVIDIA_LOCAL_BASE + "/chat";
-export const NVIDIA_TEST_ENDPOINT = NVIDIA_LOCAL_BASE + "/test";
+export const NVIDIA_LOCAL_BASE = NvidiaAdapter.helperBase;
+export const NVIDIA_BRIDGE_URL = NvidiaAdapter.bridgeUrl;
+export const NVIDIA_BRIDGE_TEST_URL = NvidiaAdapter.bridgeTestUrl;
+export const NVIDIA_HEALTH_ENDPOINT = NvidiaAdapter.healthEndpoint;
+export const NVIDIA_ENDPOINT = NvidiaAdapter.chatEndpoint;
+export const NVIDIA_TEST_ENDPOINT = NvidiaAdapter.testEndpoint;
 export const NVIDIA_MODELS_ENDPOINT = NVIDIA_TEST_ENDPOINT;
-export const NVIDIA_BRIDGE_ORIGINS = Object.freeze([
-  "http://127.0.0.1:8765", "http://localhost:8765"
-]);
-export const NVIDIA_DEFAULT_MODEL =
-  "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning";
+export const NVIDIA_BRIDGE_ORIGINS = NvidiaAdapter.bridgeOrigins;
+export const NVIDIA_DEFAULT_MODEL = NvidiaAdapter.defaultModel;
 export const NVIDIA_MIN_COMPARABLE_CONFIRMED = 5;
 export const NVIDIA_LIMITS = Object.freeze({
   maxClips: 12,            // cortes por execucao POC
@@ -385,7 +383,7 @@ export function nvidiaHelperUnavailableMessage(options = {}) {
       "Abrir ponte e testar Nvidia: a ponte abre e o teste comeca la " +
       "dentro, sem codigo. Se a ponte nao abrir, corre o ajudante no " +
       "Terminal, cola a chave escondida e carrega outra vez.";
-  return "Ajudante local Nvidia nao respondeu em 127.0.0.1:8765. " +
+  return "Ajudante local Nvidia nao respondeu em " + NvidiaAdapter.helperBase.replace("http://","") + ". " +
     "Confirma no Terminal: 1/3 ajudante activo, 2/3 chave colada e Enter, " +
     "3/3 chave pronta. Mantem a janela aberta; isto nao testa nem expoe a chave.";
 }

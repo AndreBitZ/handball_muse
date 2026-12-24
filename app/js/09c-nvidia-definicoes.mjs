@@ -3,8 +3,9 @@
 // esse modulo nao crescer. A chave nunca entra nesta pagina: vive so na
 // memoria do ajudante local. Fora da ponte, um clique abre a ponte activa
 // e o teste arranca la dentro; dentro, o mesmo botao testa directamente.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.95.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.95.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.96.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.96.0";
+import { NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 const $ = (...args) => callModule("$", ...args);
 const deviceRole = (...args) => callModule("deviceRole", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
@@ -56,14 +57,14 @@ const nvidiaBridgeNow=()=>{
   try{
     return window.parent!==window &&
       new URLSearchParams(location.search).get("hmNvidiaBridge")==="1" &&
-      ["http://127.0.0.1:8765","http://localhost:8765"]
+      NvidiaAdapter.bridgeOrigins
         .includes(new URL(document.referrer||"").origin);
   }catch(e){return false;}
 };
 const nvidiaSafariHttpsNow=()=>location.protocol==="https:" &&
   /Safari\//.test(navigator.userAgent) &&
   !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)\//.test(navigator.userAgent);
-const NVIDIA_BRIDGE_TEST_URL="http://127.0.0.1:8765/#test=1";
+const NVIDIA_BRIDGE_TEST_URL=NvidiaAdapter.bridgeTestUrl;
 // Um clique fora da ponte: abrir/reutilizar a ponte ja activa. A janela
 // abre sincronamente no gesto do clique (Safari nao bloqueia como popup
 // tardio) e o #test=1 faz o teste arrancar sozinho la dentro (o

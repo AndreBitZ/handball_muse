@@ -3,10 +3,11 @@
 // completo vive em ficheiro separado por jogo na Drive e so e descarregado
 // ao abrir esse jogo; na base normal sincroniza apenas a referencia pequena
 // (g.trackingRef). Sem tracking: estado vazio honesto, nada inventado.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.95.0";
-import { escHtml, isYouthEscalao , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.95.0";
-import { HandballFase5 } from "./15-fase5-core.mjs?v=v8.95.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.95.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.96.0";
+import { escHtml, isYouthEscalao , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
+import { HandballFase5 } from "./15-fase5-core.mjs?v=v8.96.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.96.0";
+import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -178,7 +179,7 @@ async function uploadAttachment(g, tracking) {
     const saved = await callModule("uploadDriveFile", att.fileName, att.content, "application/json",
       existing || null, folderId, { appProperties: { hmKind: "tracking", hmGameId: String(g.id) } });
     const back = await callModule("driveFetch",
-      "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(saved.id) + "?alt=media",
+      DriveAdapter.mediaUrl(saved.id),
       { rawText: true });
     if (String(back) !== att.content)
       throw new Error("Leitura de volta do anexo tracking não bate; referência não guardada.");
@@ -198,7 +199,7 @@ async function downloadAttachment(g) {
       [...callModule("driveGamePath", g), "Anexos", g.trackingRef.fileName]);
     if (!file) { msg("Anexo referenciado não encontrado na Drive."); return null; }
     const data = await callModule("driveFetch",
-      "https://www.googleapis.com/drive/v3/files/" + encodeURIComponent(file.id) + "?alt=media");
+      DriveAdapter.mediaUrl(file.id));
     const v = F5.validateTracking(data, g);
     if (!v.ok) { msg("Anexo inválido: " + v.errors.join("; ")); return null; }
     storeLocal(g, v.tracking);

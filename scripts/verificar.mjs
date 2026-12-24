@@ -148,4 +148,35 @@ for (const name of pureFiles) {
   }
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5`);
+// Arquitectura etapa 6: adaptadores Drive/FAP/YouTube/Nvidia isolados.
+// Endpoints, hosts, scripts externos e formatos de URL de fornecedor so
+// vivem em 00e-adaptadores.mjs; o resto pede operacoes ao adaptador.
+// CSP (index.html), service worker e ajudante local sao fronteiras de
+// plataforma nomeadas, nao modulos da app.
+{
+  const adapter = fs.readFileSync(path.join(root, "app/js/00e-adaptadores.mjs"), "utf8");
+  for (const needle of ["DriveAdapter", "FapAdapter", "YouTubeAdapter",
+      "NvidiaAdapter", "HandballAdapters"])
+    if (!adapter.includes(needle)) throw new Error(`adaptador em falta: ${needle}`);
+  if (/\b(document|localStorage|sessionStorage|navigator|caches)\b|contexto\.mjs/.test(adapter))
+    throw new Error("00e-adaptadores atravessou fronteira (DOM/storage/contexto)");
+  const providerLiteral = /googleapis\.com\/(drive|upload|auth)|accounts\.google\.com|apis\.google\.com|127\.0\.0\.1:8765|localhost:8765|youtube\.com\/watch|youtube-nocookie|nemotron-3|drive\.google\.com|docs\.google\.com|(^|[^a-z])fpa\.pt/;
+  for (const file of walk(path.join(root, "app/js"))) {
+    if (path.basename(file) === "00e-adaptadores.mjs") continue;
+    const text = fs.readFileSync(file, "utf8");
+    if (providerLiteral.test(text))
+      throw new Error(`${path.relative(root, file)} conhece endpoint/host de fornecedor fora do adaptador etapa6`);
+  }
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "00e-adaptadores.mjs"],
+      ["app/sw.js", "00e-adaptadores.mjs"],
+      ["app/js/09-drive.mjs", "DriveAdapter"],
+      ["app/js/01-utils-xg.mjs", "FapAdapter"],
+      ["app/js/22-posjogo-sync.mjs", "YouTubeAdapter"],
+      ["app/js/29-poc-nvidia.mjs", "NvidiaAdapter"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem adaptador etapa6 ${needle}`);
+  }
+}
+
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6`);

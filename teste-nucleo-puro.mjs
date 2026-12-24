@@ -7,11 +7,12 @@ import fs from "node:fs";
 import {
   HandballStats, XG, xgOf, ratingBreakdown, goalkeeperRatingBreakdown,
   pointsOf, pairInfo, isPaceSimpleEvent, isPaceCompleteEvent
-} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.95.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.95.0";
-import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.95.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.95.0";
-import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.95.0";
+} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.96.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.96.0";
+import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.96.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.96.0";
+import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.96.0";
+import { HandballAdapters, DriveAdapter, FapAdapter, YouTubeAdapter, NvidiaAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.96.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -131,5 +132,35 @@ ok("fronteira pura: sem browser/storage/rede/interface", () => {
     assert.equal(forbidden.test(src), false, file + " atravessou a fronteira pura");
   }
 });
+
+ok("adaptadores etapa6: Drive/FAP/YouTube/Nvidia isolados e comportamento igual", () => {
+  assert.equal(HandballAdapters.drive, DriveAdapter);
+  assert.match(DriveAdapter.mediaUrl("a/b"), /files\/a%2Fb\?alt=media$/);
+  assert.match(DriveAdapter.uploadUrl(null, "id,name"), /uploadType=multipart&fields=id%2Cname$/);
+  assert.equal(DriveAdapter.isVideoHost("https://drive.google.com/file/x"), true);
+  assert.equal(FapAdapter.safeImageUrl("https://portal.fpa.pt/foto.jpg"), "https://portal.fpa.pt/foto.jpg");
+  assert.equal(FapAdapter.safeImageUrl("https://exemplo.pt/foto.jpg"), "");
+  assert.equal(FapAdapter.escalaoKey("Sub18 Feminino"), "sub18");
+  assert.equal(FapAdapter.escalaoKey("Sub16 Feminino"), null);
+  const parsed = YouTubeAdapter.parse("https://youtu.be/abcDEF123_-?list=PLabcDEF123");
+  assert.equal(parsed.videoId, "abcDEF123_-");
+  assert.equal(YouTubeAdapter.timestampUrl(parsed.url, 65), parsed.url + "&t=65");
+  assert.match(YouTubeAdapter.embedUrl(parsed.videoId, 5, { autoplay: true }),
+    /enablejsapi=1.*start=5.*autoplay=1/);
+  assert.equal(YouTubeAdapter.parse("https://exemplo.pt/watch?v=abcDEF123"), null);
+  assert.equal(NvidiaAdapter.isBridgeOrigin(NvidiaAdapter.helperBase), true);
+  assert.equal(NvidiaAdapter.bridgeOrigin({ origin: "https://exemplo.pt" }), "");
+  assert.ok(NvidiaAdapter.defaultModel.includes("nemotron"));
+});
+{
+  let seen = null;
+  const res = await DriveAdapter.request({
+    url: DriveAdapter.mediaUrl("x"), token: "token-teste",
+    fetchImpl: async (url, options) => { seen = { url, options }; return { ok: true }; }
+  });
+  assert.equal(res.ok, true);
+  assert.equal(seen.options.headers.Authorization, "Bearer token-teste");
+  n++; console.log("ok - adaptador Drive: transporte injectavel com token");
+}
 
 console.log(n + "/" + n + " testes núcleo puro OK");

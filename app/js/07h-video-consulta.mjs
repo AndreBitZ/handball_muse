@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07h-video-consulta.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.95.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.95.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.95.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.95.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.95.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.96.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.96.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.96.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.96.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,9 +32,10 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.95.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.95.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.95.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.96.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.96.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.96.0";
+import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
@@ -307,7 +308,7 @@ export function youtubePlayerCommand(func,args){
   const player=$("clipConsultPlayer");
   if(!player||!player.contentWindow)return false;
   player.contentWindow.postMessage(JSON.stringify({
-    event:"command",func,args:args||[]}),"https://www.youtube-nocookie.com");
+    event:"command",func,args:args||[]}),YouTubeAdapter.playerOrigin);
   return true;
 }
 export function consultationStatusText(){
@@ -349,7 +350,7 @@ export function showConsultationClip(g,index,autoplay){
     if(empty)empty.hidden=true;
     player.onload=()=>{
       if(player.contentWindow)player.contentWindow.postMessage(JSON.stringify({
-        event:"listening",id:"clipConsultPlayer"}),"https://www.youtube-nocookie.com");
+        event:"listening",id:"clipConsultPlayer"}),YouTubeAdapter.playerOrigin);
       if(clipConsultSequence&&clipConsultSequence.playing){
         youtubePlayerCommand("seekTo",[clip.startSeconds,true]);
         youtubePlayerCommand("playVideo",[]);

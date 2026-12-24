@@ -1,11 +1,11 @@
 // handball_muse entrada de dominio (ao-vivo): etapa 4.
 // So importa os submodulos pequenos na ordem original e regista a API
 // publica historica; implementacao vive nos submodulos, sem globals cruzados.
-import { registerModule } from "./contexto.mjs?v=v8.95.0";
-import { renderSummary, efficacyRows, renderEfficacy, renderBlocks, grIndividual, renderGrGeneral, grForShot, grAggregate, renderLiveHeader } from "./06c-live-resumo.mjs?v=v8.95.0";
-import { renderScorers, renderIndex, playerStats, renderIndividual } from "./06d-live-individual.mjs?v=v8.95.0";
-import { renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo } from "./06e-live-eventos.mjs?v=v8.95.0";
-import { renderLiveMaps, renderPlusMinus, plusMinusHtml } from "./06f-live-mapas-plusminus.mjs?v=v8.95.0";
-import { setLiveView, renderLiveReplay, render, renderLivePanel, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton } from "./06g-live-render.mjs?v=v8.95.0";
+import { registerModule } from "./contexto.mjs?v=v8.96.0";
+import { renderSummary, efficacyRows, renderEfficacy, renderBlocks, grIndividual, renderGrGeneral, grForShot, grAggregate, renderLiveHeader } from "./06c-live-resumo.mjs?v=v8.96.0";
+import { renderScorers, renderIndex, playerStats, renderIndividual } from "./06d-live-individual.mjs?v=v8.96.0";
+import { renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo } from "./06e-live-eventos.mjs?v=v8.96.0";
+import { renderLiveMaps, renderPlusMinus, plusMinusHtml } from "./06f-live-mapas-plusminus.mjs?v=v8.96.0";
+import { setLiveView, renderLiveReplay, render, renderLivePanel, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton } from "./06g-live-render.mjs?v=v8.96.0";
 export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderPlusMinus, plusMinusHtml, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderLivePanel, renderLiveHeader, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton }, "ao-vivo");
 export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderPlusMinus, plusMinusHtml, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderLivePanel, renderLiveHeader, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton };

@@ -3,9 +3,10 @@
 // 01a-nucleo-estatistico.mjs. Este modulo reexporta esses nomes apenas
 // por compatibilidade dos ecras existentes; codigo novo de calculo deve
 // importar directamente do nucleo puro.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.95.0";
-import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.95.0";
-export { APP_VERSION } from "./00b-versao.mjs?v=v8.95.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.96.0";
+import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.96.0";
+import { DriveAdapter, FapAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
+export { APP_VERSION } from "./00b-versao.mjs?v=v8.96.0";
 export {
   EMPTY_ROSTERS, RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS,
   pairInfo, pairPoints, pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL,
@@ -18,7 +19,7 @@ export {
   isBlockedShotForTeam, paceTeamOfEvent, isPaceSimpleEvent,
   isPaceCompleteEvent, STATISTICAL_CONVENTIONS_PT, pointsOf,
   HandballStats
-} from "./01a-nucleo-estatistico.mjs?v=v8.95.0";
+} from "./01a-nucleo-estatistico.mjs?v=v8.96.0";
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};
@@ -26,10 +27,7 @@ export const COMPETITIONS = {};
 // Feminino; outro escalao devolve null (estado vazio honesto), nunca cai
 // para senior em silencio nem herda pelo nome da equipa.
 export const ESCALOES = ["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"];
-export const fapEscalaoKey = escalao => {
-  const k=semAcentos(escalao||"").toLowerCase().replace(/\s+/g,"");
-  return k==="seniorfeminino" ? "senior" : k==="sub18feminino" ? "sub18" : null;
-};
+export const fapEscalaoKey = escalao => FapAdapter.escalaoKey(escalao);
 export const slugId = txt => semAcentos(txt||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 // Decimal portugues unico para ecrã/texto: nunca ".replace" literal nem
 // ponto decimal em xG, rating, PACE, posses ou medias.
@@ -49,9 +47,7 @@ export const safeHttpUrl = raw => {
 };
 export const isDriveVideoUrl = raw => {
   const url=safeHttpUrl(raw); if(!url) return false;
-  const host=new URL(url).hostname.toLowerCase();
-  return host==="drive.google.com" || host.endsWith(".drive.google.com") ||
-    host==="docs.google.com" || host.endsWith(".docs.google.com");
+  return DriveAdapter.isVideoHost(url);
 };
 // Invariante: video nunca fica na Drive, em import/merge/restore tambem.
 export const sanitizeVideoUrl = raw => {
@@ -64,8 +60,7 @@ export const isYouthEscalao = escalao => /sub\s*(16|18)|juvenil|junior/i.test(St
 // servir de beacon de tracking). Espelha o img-src apertado pedido ao CSP.
 export const safeImageUrl = raw => {
   const url=safeHttpUrl(raw); if(!url) return "";
-  const u=new URL(url), host=u.hostname.toLowerCase();
-  return u.protocol==="https:" && (host==="fpa.pt"||host.endsWith(".fpa.pt")) ? url : "";
+  return FapAdapter.safeImageUrl(url);
 };
 // Epoca da coleccao FAP recolhida: o bloco nao traz epoca no escalao, por
 // isso infere-se da data de recolha/jogos. Sem isto, a coleccao corrente

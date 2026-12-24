@@ -1,10 +1,11 @@
 // handball_muse dominio definicoes: 07b-drive-config.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.95.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.95.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.95.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.95.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.95.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.96.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.96.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.96.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.96.0";
+import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -35,7 +36,7 @@ const setTab = (...args) => callModule("setTab", ...args);
 // __HM_BODY__
 // Google Drive: OAuth no browser (drive.file), sem segredos na app publicada.
 // A pasta raiz handballmuse é autorizada uma vez no Google Picker; a app cria a estrutura.
-export const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
+export const DRIVE_SCOPE = DriveAdapter.scope;
 ctx.driveConfig= {};
 try { ctx.driveConfig = JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}"); } catch(e) { ctx.driveConfig = {}; }
 ctx.driveToken= null; ctx.driveTokenExpiry= 0;

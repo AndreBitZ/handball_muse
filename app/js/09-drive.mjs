@@ -1,11 +1,12 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.95.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.95.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.95.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.95.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.95.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.95.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.96.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.96.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.96.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.96.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.96.0";
+import { DriveAdapter, NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -85,7 +86,7 @@ function renderDeviceSecurity(){
   const nvidiaBridge=(()=>{try{
     return window.parent!==window &&
       new URLSearchParams(location.search).get("hmNvidiaBridge")==="1" &&
-      ["http://127.0.0.1:8765","http://localhost:8765"]
+      NvidiaAdapter.bridgeOrigins
         .includes(new URL(document.referrer||"").origin);
   }catch(e){return false;}})();
   ctx.nvidiaBridgeMode=nvidiaBridge;
@@ -359,7 +360,7 @@ async function testDriveConnection(){
   readDriveConfigFromInputs();
   await driveAccessToken(false);
   if(!ctx.driveConfig.folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
-  const root=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(ctx.driveConfig.folderId)+"?fields=id,name,mimeType");
+  const root=await driveFetch(DriveAdapter.fileUrl(ctx.driveConfig.folderId,"?fields=id,name,mimeType"));
   const baseFolder=await findDriveChild("00 - Base de Dados",ctx.driveConfig.folderId,"application/vnd.google-apps.folder");
   const dbFile=baseFolder ? await findDriveFile(DRIVE_DATABASE_NAME,baseFolder.id) : null;
   ctx.driveConfig.lastTest=new Date().toLocaleString("pt-PT"); saveDriveConfig(); renderDrive();
@@ -377,7 +378,7 @@ async function dryRunDriveSync(){
     const baseFolder=ctx.driveConfig.folderId?await findDriveChild("00 - Base de Dados",ctx.driveConfig.folderId,"application/vnd.google-apps.folder"):null;
     const dbFile=baseFolder ? await findDriveFile(DRIVE_DATABASE_NAME,baseFolder.id) : null;
     if(dbFile){
-      const remote=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(dbFile.id)+"?alt=media");
+      const remote=await driveFetch(DriveAdapter.mediaUrl(dbFile.id));
       const localIds=new Set(ctx.store.games.map(g=>g.id));
       const remoteIds=new Set((remote.games||[]).map(g=>g.id));
       const onlyLocal=[...localIds].filter(id=>!remoteIds.has(id)).length;
@@ -437,8 +438,8 @@ function readDriveConfigFromInputs(){
   saveDriveConfig(); renderDrive();
 }
 const loadScriptOnce = (src,timeoutMs=20000) => new Promise((resolve,reject) => {
-  if(src.includes("accounts.google.com/gsi")&&window.google&&google.accounts&&google.accounts.oauth2)return resolve();
-  if(src.includes("apis.google.com/js/api.js")&&window.gapi&&typeof gapi.load==="function")return resolve();
+  if(DriveAdapter.isIdentityScript(src)&&window.google&&google.accounts&&google.accounts.oauth2)return resolve();
+  if(DriveAdapter.isPickerScript(src)&&window.gapi&&typeof gapi.load==="function")return resolve();
   const existing=document.querySelector('script[src="'+src+'"]');
   if(existing&&existing.dataset.hmLoaded==="1") return resolve();
   if(existing) existing.remove(); // tentativa anterior falhada/pendurada
@@ -461,7 +462,7 @@ async function driveAccessToken(forceConsent,opts){
     return ctx.driveToken;
   if(ctx._driveTokenPromise) return ctx._driveTokenPromise;
   ctx._driveTokenPromise=(async()=>{
-    await loadScriptOnce("https://accounts.google.com/gsi/client");
+    await loadScriptOnce(DriveAdapter.identityScript);
     const token=await new Promise((resolve,reject) => {
       let settled=false;
       const timer=setTimeout(()=>{ if(!settled){settled=true;
@@ -534,7 +535,7 @@ async function loadGooglePicker(onStatus,opts){
   const status=typeof onStatus==="function"?onStatus:()=>{};
   const timeoutMs=Math.max(10,Number(opts&&opts.watchdogMs)||8000);
   status("A carregar o selector de pastas Google… Se não responder, cancela e volta a Ligar e sincronizar.");
-  await loadScriptOnce("https://apis.google.com/js/api.js",timeoutMs);
+  await loadScriptOnce(DriveAdapter.pickerScript,timeoutMs);
   if(!window.gapi||typeof gapi.load!=="function")
     throw pickerFailure("Selector Google não carregou (gapi indisponível). A app foi desbloqueada: carrega Ligar e sincronizar para procurar a pasta autorizada, ou Escolher pasta manualmente; nada foi gravado.","picker-nao-carregou");
   if(!(window.google&&google.picker&&google.picker.PickerBuilder)){
@@ -649,8 +650,7 @@ async function chooseDriveFolder(onStatus,opts){
   });
 }
 async function driveListFilesReadOnly(q,pageSize){
-  const found=await driveFetch("https://www.googleapis.com/drive/v3/files?q="+
-    encodeURIComponent(q)+"&spaces=drive&fields=files(id,name,mimeType,modifiedTime,parents)&pageSize="+(pageSize||20));
+  const found=await driveFetch(DriveAdapter.spacesListUrl(q,"files(id,name,mimeType,modifiedTime,parents)",pageSize||20));
   return found.files||[];
 }
 // Fallback seguro ao Picker: procura, SO LEITURA, pastas handballmuse ja
@@ -815,7 +815,7 @@ function duplicateDriveError(name,files,kind){
 async function findDriveChild(name,parentId,mimeType){
   const q = "name = '"+driveQueryEscape(name)+"' and '"+driveQueryEscape(parentId)+"' in parents and trashed = false"+
     (mimeType ? " and mimeType = '"+driveQueryEscape(mimeType)+"'" : "");
-  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,mimeType,webViewLink,modifiedTime,appProperties)&pageSize=10");
+  const found = await driveFetch(DriveAdapter.listFieldsUrl(q,"files(id,name,mimeType,webViewLink,modifiedTime,appProperties)",10));
   const files=found.files||[];
   if(files.length>1)throw duplicateDriveError(name,files,
     mimeType==="application/vnd.google-apps.folder"?"pastas":"ficheiros");
@@ -840,7 +840,7 @@ async function ensureDrivePath(parts,retried){
           // aparelho: validar unicidade no pai antes de escrever nela.
           let folder=await findDriveChild(name,parentAtStart,"application/vnd.google-apps.folder");
           if(!folder){
-            folder=await driveFetch("https://www.googleapis.com/drive/v3/files?fields=id,name,mimeType,webViewLink",{
+            folder=await driveFetch(DriveAdapter.createUrl("id,name,mimeType,webViewLink"),{
               method:"POST",headers:{"Content-Type":"application/json"},
               body:JSON.stringify({name,mimeType:"application/vnd.google-apps.folder",parents:[parentAtStart]})
             });
@@ -872,7 +872,7 @@ async function findDriveFiles(names,folderId){
   // Medida 4: metadados em lote, um pedido para central+manifesto+FAP.
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
   const q = "("+names.map(n=>"name = '"+driveQueryEscape(n)+"'").join(" or ")+") and '"+driveQueryEscape(folderId)+"' in parents and trashed = false";
-  const found = await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,webViewLink,modifiedTime,appProperties)&pageSize=50");
+  const found = await driveFetch(DriveAdapter.listFieldsUrl(q,"files(id,name,webViewLink,modifiedTime,appProperties)",50));
   const byName={};
   // Prioridade 3: duplicado com o mesmo nome e alarme/bloqueio. Escolher
   // o mais recente podia trocar a base canonica sem ninguem ver.
@@ -892,7 +892,7 @@ async function findDriveFile(name,folderId){
 }
 async function driveFileMetadata(fileId){
   if(!fileId) return null;
-  try{ return await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fileId)+"?fields=id,name,modifiedTime,appProperties,trashed"); }
+  try{ return await driveFetch(DriveAdapter.fileUrl(fileId,"?fields=id,name,modifiedTime,appProperties,trashed")); }
   catch(e){
     if(e.status===404){ purgeCachedDriveId(fileId); return null; }
     throw e; // rede/5xx nao e "ficheiro ausente": quem decide tem de saber
@@ -910,8 +910,8 @@ async function uploadDriveFile(name, content, mimeType, existingFile, folderId, 
     JSON.stringify(metadata)+"\r\n--"+boundary+"\r\nContent-Type: "+mimeType+"; charset=UTF-8\r\n\r\n"+
     content+"\r\n--"+boundary+"--";
   const url = existing
-    ? "https://www.googleapis.com/upload/drive/v3/files/"+encodeURIComponent(existing.id)+"?uploadType=multipart&fields=id,name,webViewLink"
-    : "https://www.googleapis.com/upload/drive/v3/files?uploadType=multipart&fields=id,name,webViewLink";
+    ? DriveAdapter.uploadUrl(existing.id,"id,name,webViewLink")
+    : DriveAdapter.uploadUrl(null,"id,name,webViewLink");
   try{
     const saved=await driveFetch(url, {
       method: existing ? "PATCH" : "POST",

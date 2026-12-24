@@ -4,7 +4,7 @@
 // ctx.store/game/currentTab/liveView/... sao compatibilidade para os
 // modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
 // Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.95.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.96.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -95,7 +95,7 @@ Object.defineProperties(ctx, {
 const MODULE_DOMAINS = {
   "02-store-migracao.mjs": "nucleo", "03-live-core.mjs": "ao-vivo",
   "05-relatorios-fap.mjs": "equipas", "06-live-render.mjs": "ao-vivo",
-  "09-drive.mjs": "drive", "09c-nvidia-definicoes.mjs": "definicoes",
+  "00e-adaptadores.mjs": "adaptadores", "09-drive.mjs": "drive", "09c-nvidia-definicoes.mjs": "definicoes",
   "10-main-boot.mjs": "nucleo", "11-etapa3-treino.mjs": "equipas",
   "11b-etapa3-voz.mjs": "ao-vivo", "14c-fase4-ui.mjs": "ao-vivo",
   "15b-fase5-ui.mjs": "ao-vivo", "17b-pacote-ui.mjs": "equipas",
@@ -229,7 +229,7 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.95.0";
+export const ASSET_VERSION = "v8.96.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],

@@ -1,12 +1,13 @@
 // handball_muse dominio drive: 09g-drive-fragmentos.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.95.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.95.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.95.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.95.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.95.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.95.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.95.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.96.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.96.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.96.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.96.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.96.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.96.0";
+import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.96.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -58,8 +59,8 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.95.0";
-import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.95.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.96.0";
+import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.96.0";
 // __HM_BODY__
 // Leitura por caminho sem criar pastas: ler nunca escreve na Drive.
 export async function findDrivePathFile(parts,opts){
@@ -144,7 +145,7 @@ export async function resolveRemoteFap(remote,databaseFolderId,opts){
       // completo entra em segundo plano depois da sincronizacao.
       remote._fapSeparateFile=fapFile; remote.fap=ctx.store.fap||remote.fap;
     }else{
-      const fapDoc=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(fapFile.id)+"?alt=media");
+      const fapDoc=await driveFetch(DriveAdapter.mediaUrl(fapFile.id));
       if(!fapDoc || !fapDoc.fap || !fapDoc.fap.escaloes)
         throw new Error("Integridade: ficheiro FAP separado inválido. Nada foi sobrescrito.");
       const calc=await HandballFragments.contentChecksum(fapDoc.fap).catch(()=>null);
@@ -223,7 +224,7 @@ export async function readFragmentedRemote(databaseFolderId,existingCentral,pref
   if(!manifestFile) return {remote:null,manifest:null,manifestFile:null,source:null};
   let manifest=null;
   try{
-    manifest=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(manifestFile.id)+"?alt=media");
+    manifest=await driveFetch(DriveAdapter.mediaUrl(manifestFile.id));
     await HandballFragments.validateManifest(manifest);
     const hint=existingCentral && existingCentral.appProperties
       ? Number(existingCentral.appProperties.hmRevision) : NaN;
@@ -237,12 +238,12 @@ export async function readFragmentedRemote(databaseFolderId,existingCentral,pref
       const file=await findDrivePathFile(entry.path);
       if(!file){ const err=new Error("Fragmento em falta na Drive: "+entry.key+" ("+entry.path.join("/")+")");
         err.fragmentKey=entry.key; throw err; }
-      try{ byKey[entry.key]=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media"); }
+      try{ byKey[entry.key]=await driveFetch(DriveAdapter.mediaUrl(file.id)); }
       catch(e){ // ID em cache stale: pesquisar uma vez e repetir
         delete ctx.driveConfig.fileIds["path/"+entry.path.join("/")]; saveDriveConfig();
         const retry=await findDrivePathFile(entry.path);
         if(!retry) throw e;
-        byKey[entry.key]=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(retry.id)+"?alt=media");
+        byKey[entry.key]=await driveFetch(DriveAdapter.mediaUrl(retry.id));
       }
       fragCachePut(entry.checksum,byKey[entry.key]);
     });
@@ -258,7 +259,7 @@ export async function readFragmentedRemote(databaseFolderId,existingCentral,pref
       // Central antiga sem appProperties: comparar revisoes descarregando-a
       // uma vez. Depois desta sincronizacao a central passa a trazer a
       // revisao nos metadados e deixa de ser descarregada neste caminho.
-      const central=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(existingCentral.id)+"?alt=media");
+      const central=await driveFetch(DriveAdapter.mediaUrl(existingCentral.id));
       await verifyDatabaseChecksum(central,"base lida da Drive");
       if((Number(central.revision)||0) > manifest.revision){
         await resolveRemoteFap(central,databaseFolderId,{lazy:true});
@@ -321,8 +322,7 @@ export async function writeFragmentedDrive(revision,previousManifest,manifestFil
     await HandballFragments.mapLimit(toWrite,3,async f=>{
       const file=await findDrivePathFile(f.path,{validate:true});
       if(!file)throw new Error("Leitura de volta: fragmento "+f.key+" não encontrado na Drive.");
-      const back=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
-        encodeURIComponent(file.id)+"?alt=media");
+      const back=await driveFetch(DriveAdapter.mediaUrl(file.id));
       const calc=await HandballFragments.fragmentChecksum(back.kind,back.key,back.data);
       if(calc!==f.checksum||back.checksum!==f.checksum)
         throw new Error("Leitura de volta: checksum não bate no fragmento "+f.key+". Manifesto antigo continua válido.");
@@ -345,8 +345,7 @@ export async function writeFragmentedDrive(revision,previousManifest,manifestFil
       {appProperties:{hmRevision:String(revision)}});
     // Leitura de volta: manifesto relido e validado (checksum inclui
     // escritor), fragmentos alterados relidos e checksum conferido.
-    const manifestBack=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
-      encodeURIComponent(savedManifest.id)+"?alt=media");
+    const manifestBack=await driveFetch(DriveAdapter.mediaUrl(savedManifest.id));
     await HandballFragments.validateManifest(manifestBack);
     if(Number(manifestBack.revision)!==Number(revision)||
        manifestBack.checksum!==manifest.checksum||
@@ -515,8 +514,7 @@ export async function assertRemoteUnchanged(databaseFolderId,expectedRevision,ow
         throw conflict(label+" foi modificado entretanto, mesmo sem subir a revisão.");
     }
     if(snapshot.manifestChecksum&&manifest&&!ownManifest){
-      const current=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
-        encodeURIComponent(manifest.id)+"?alt=media");
+      const current=await driveFetch(DriveAdapter.mediaUrl(manifest.id));
       await HandballFragments.validateManifest(current);
       const writer=current.lastWriter&&current.lastWriter.deviceId||null;
       if(current.checksum!==snapshot.manifestChecksum||
@@ -532,11 +530,11 @@ export async function assertRemoteUnchanged(databaseFolderId,expectedRevision,ow
 }
 export async function rotateBackups(backupFolderId){
   const q="'"+backupFolderId+"' in parents and trashed = false";
-  const found=await driveFetch("https://www.googleapis.com/drive/v3/files?q="+encodeURIComponent(q)+"&fields=files(id,name,modifiedTime)&pageSize=100");
+  const found=await driveFetch(DriveAdapter.listFieldsUrl(q,"files(id,name,modifiedTime)",100));
   const plan=HandballFragments.backupRetention(found.files||[]);
   // Lixo recuperavel, nunca delete permanente; politica em 13-fragmentos.
   await HandballFragments.mapLimit(plan.trash,3,f=>driveFetch(
-    "https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(f.id),
+    DriveAdapter.fileUrl(f.id),
     {method:"PATCH",headers:{"Content-Type":"application/json"},body:JSON.stringify({trashed:true})}));
   return plan;
 }
@@ -548,13 +546,13 @@ export async function fetchDeferredFap(reusedEntry,separateFile){
     if(reusedEntry){
       const file=await findDrivePathFile(reusedEntry.path);
       if(!file) return false;
-      const frag=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(file.id)+"?alt=media");
+      const frag=await driveFetch(DriveAdapter.mediaUrl(file.id));
       const calc=await HandballFragments.fragmentChecksum(frag.kind,frag.key,frag.data);
       if(calc!==reusedEntry.checksum) return false;
       fragCachePut(reusedEntry.checksum,frag);
       fap=frag.data&&frag.data.fap;
     }else if(separateFile){
-      const doc=await driveFetch("https://www.googleapis.com/drive/v3/files/"+encodeURIComponent(separateFile.id)+"?alt=media");
+      const doc=await driveFetch(DriveAdapter.mediaUrl(separateFile.id));
       fap=doc&&doc.fap;
       if(fap&&fap.escaloes){
         const calc=await HandballFragments.contentChecksum(fap).catch(()=>null);
@@ -589,8 +587,7 @@ export async function ensureLocalFapComplete(reusedFapEntry,reusedFapSeparate,ex
   }
   if(existingFapFile){
     try{
-      const doc=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
-        encodeURIComponent(existingFapFile.id)+"?alt=media");
+      const doc=await driveFetch(DriveAdapter.mediaUrl(existingFapFile.id));
       if(doc&&doc.fap&&doc.fap.escaloes){
         const calc=await HandballFragments.contentChecksum(doc.fap).catch(()=>null);
         const declared=doc.checksum||
@@ -614,8 +611,7 @@ export async function completeRemoteForBackup(remote,databaseFolderId){
     if(reused){
       const file=await findDrivePathFile(reused.path,{validate:true});
       if(!file) throw new Error("fragmento FAP em falta na Drive");
-      const frag=await driveFetch("https://www.googleapis.com/drive/v3/files/"+
-        encodeURIComponent(file.id)+"?alt=media");
+      const frag=await driveFetch(DriveAdapter.mediaUrl(file.id));
       const calc=await HandballFragments.fragmentChecksum(frag.kind,frag.key,frag.data);
       if(calc!==reused.checksum||!frag.data||!frag.data.fap||!frag.data.fap.escaloes)
         throw new Error("fragmento FAP nao verificavel");
