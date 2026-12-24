@@ -11,8 +11,9 @@ const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
   e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 const jsFiles = [...walk(path.join(root, "app/js")), path.join(root, "app/sw.js"),
   path.join(root, "teste-core.mjs"), path.join(root, "teste-app.js"),
-  path.join(root, "teste-drive.js"), path.join(root, "teste-fragmentos.js"), path.join(root, "teste-nucleo-puro.mjs"),
-  path.join(root, "teste-harness.js"), path.join(root, "scripts/verificar.mjs")];
+  path.join(root, "teste-drive.js"), path.join(root, "teste-fragmentos.js"), path.join(root, "teste-nucleo-puro.mjs"), path.join(root, "teste-contratos.mjs"),
+  path.join(root, "teste-harness.js"), path.join(root, "scripts/verificar.mjs"),
+  path.join(root, "scripts/qualidade.mjs")];
 for (const file of jsFiles) execFileSync(process.execPath, ["--check", file], { stdio: "inherit" });
 
 const versionSource = fs.readFileSync(path.join(root, "app/js/00b-versao.mjs"), "utf8");
@@ -179,4 +180,16 @@ for (const name of pureFiles) {
   }
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7`);
+
+// Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para
+// suites soltas ou caminhos locais. O runner e a fonte unica local+CI.
+{
+  const qualidade = fs.readFileSync(path.join(root, "scripts/qualidade.mjs"), "utf8");
+  for (const needle of ["teste-contratos.mjs", "teste-app.js", "teste-fragmentos.js",
+      "teste-drive.js", "BUDGETS", "precacheBytes"])
+    if (!qualidade.includes(needle)) throw new Error("qualidade etapa7 sem " + needle);
+  const workflow = fs.readFileSync(path.join(root, ".github/workflows/verificar.yml"), "utf8");
+  if (!workflow.includes("qualidade.mjs --completo"))
+    throw new Error("workflow CI nao corre qualidade completa etapa7");
+}

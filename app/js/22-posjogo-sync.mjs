@@ -1,3 +1,4 @@
+import { YouTubeAdapter, NvidiaAdapter, DriveAdapter } from "./00e-adaptadores.mjs?v=v8.97.0";
 // handball_muse modulo 22-posjogo-sync.mjs - etapas 2-10 pos-jogo.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
 // offsets/calibracao/margens, referencia MP4 local, cortes automaticos,
@@ -98,7 +99,7 @@ export function sanitizePostgameVideoUrl(value) {
     const u = new URL(raw);
     if (u.protocol !== "https:" && u.protocol !== "http:") return "";
     // Links de ficheiro local/Drive nunca sao metadado sincronizavel.
-    if (/drive\.google\.com|docs\.google\.com/i.test(u.hostname)) return "";
+    if (DriveAdapter.isVideoHost(u.href)) return "";
     return u.toString();
   } catch (e) { return ""; }
 }
@@ -107,36 +108,9 @@ export function sanitizePostgameVideoUrl(value) {
 // do video, por isso guarda apenas a confirmacao explicita do utilizador.
 // MP4 local e fonte futura de analise/exportacao no Mac: sincroniza-se so a
 // referencia (nome/tamanho/duracao), nunca o ficheiro nem um URL local.
-export function parseYouTubeUrl(value) {
-  const raw = String(value || "").trim();
-  if (!raw) return null;
-  let u;
-  try { u = new URL(raw); } catch (e) { return null; }
-  if (u.protocol !== "https:" && u.protocol !== "http:") return null;
-  const host = u.hostname.toLowerCase().replace(/^www\./, "").replace(/^m\./, "");
-  let videoId = "";
-  if (host === "youtu.be") videoId = u.pathname.split("/").filter(Boolean)[0] || "";
-  else if (host === "youtube.com" || host.endsWith(".youtube.com")) {
-    if (u.pathname === "/watch") videoId = u.searchParams.get("v") || "";
-    else {
-      const parts = u.pathname.split("/").filter(Boolean);
-      if (["shorts", "live", "embed", "v"].includes(parts[0])) videoId = parts[1] || "";
-    }
-  } else return null;
-  if (!/^[A-Za-z0-9_-]{6,20}$/.test(videoId)) return null;
-  const playlistRaw = u.searchParams.get("list") || "";
-  const playlistId = /^[A-Za-z0-9_-]{6,80}$/.test(playlistRaw) ? playlistRaw : "";
-  const canonical = new URL("https://www.youtube.com/watch");
-  canonical.searchParams.set("v", videoId);
-  if (playlistId) canonical.searchParams.set("list", playlistId);
-  return { provider: "youtube", videoId, playlistId, url: canonical.toString() };
-}
+export function parseYouTubeUrl(value) { return YouTubeAdapter.parse(value); }
 export function youtubeTimestampUrl(value, seconds) {
-  const parsed = parseYouTubeUrl(value);
-  if (!parsed) return "";
-  const u = new URL(parsed.url);
-  u.searchParams.set("t", String(Math.max(0, Math.round(Number(seconds) || 0))));
-  return u.toString();
+  return YouTubeAdapter.timestampUrl(value, seconds);
 }
 
 export const VIDEO_MARGIN_CATEGORIES = Object.freeze([
@@ -926,7 +900,7 @@ export function normalizeNvidiaPocSettings(raw) {
   const price = numOrNull(src.pricePerMillionTokensEur);
   return withUnknown(src, {
     model: /^[A-Za-z0-9._\/-]+$/.test(model) && !model.includes("llama-3.2-11b")
-      ? model : "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
+      ? model : NvidiaAdapter.defaultModel,
     maxClips: maxClips === null ? 6
       : Math.max(1, Math.min(12, Math.round(maxClips))),
     pricePerMillionTokensEur: price === null || price <= 0 ? null

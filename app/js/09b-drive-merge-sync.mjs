@@ -1,12 +1,12 @@
 // handball_muse entrada de dominio (definicoes, drive): etapa 4.
 // So importa os submodulos pequenos na ordem original e regista a API
 // publica historica; implementacao vive nos submodulos, sem globals cruzados.
-import { registerModule } from "./contexto.mjs?v=v8.96.0";
-import { inspectDriveBaseReadOnly, confirmInspectedBase, assertSyncSafety, currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.96.0";
-import { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, driveDatabasePayload, syncGames, syncStoreView } from "./09e-drive-merge.mjs?v=v8.96.0";
-import { derivedKeyOf, writeDerivedGames, queueDerivedGames, flushDerivedGames, scheduleDerivedGames, resumeDerivedGames, shellSyncBlock } from "./09f-drive-derivados.mjs?v=v8.96.0";
-import { fetchDeferredFap, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, planFragmentedDrive, writeFragmentedDrive, assertRemoteUnchanged, rotateBackups } from "./09g-drive-fragmentos.mjs?v=v8.96.0";
-import { syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction } from "./09h-drive-sync.mjs?v=v8.96.0";
-import "./09i-drive-definicoes.mjs?v=v8.96.0";
+import { registerModule } from "./contexto.mjs?v=v8.97.0";
+import { inspectDriveBaseReadOnly, confirmInspectedBase, assertSyncSafety, currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.97.0";
+import { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, driveDatabasePayload, syncGames, syncStoreView } from "./09e-drive-merge.mjs?v=v8.97.0";
+import { derivedKeyOf, writeDerivedGames, queueDerivedGames, flushDerivedGames, scheduleDerivedGames, resumeDerivedGames, shellSyncBlock } from "./09f-drive-derivados.mjs?v=v8.97.0";
+import { fetchDeferredFap, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, planFragmentedDrive, writeFragmentedDrive, assertRemoteUnchanged, rotateBackups } from "./09g-drive-fragmentos.mjs?v=v8.97.0";
+import { syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction } from "./09h-drive-sync.mjs?v=v8.97.0";
+import "./09i-drive-definicoes.mjs?v=v8.97.0";
 export const api = registerModule("09b-drive-merge-sync.mjs", { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, driveDatabasePayload, derivedKeyOf, writeDerivedGames, queueDerivedGames, flushDerivedGames, scheduleDerivedGames, resumeDerivedGames, fetchDeferredFap, shellSyncBlock, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, planFragmentedDrive, writeFragmentedDrive, assertRemoteUnchanged, rotateBackups, syncGames, syncStoreView, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction, inspectDriveBaseReadOnly, confirmInspectedBase, assertSyncSafety, currentWriter }, "definicoes");
 export { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, driveDatabasePayload, derivedKeyOf, writeDerivedGames, queueDerivedGames, flushDerivedGames, scheduleDerivedGames, resumeDerivedGames, fetchDeferredFap, shellSyncBlock, findDrivePathFile, resolveRemoteFap, readFragmentedRemote, planFragmentedDrive, writeFragmentedDrive, assertRemoteUnchanged, rotateBackups, syncGames, syncStoreView, syncDriveDatabase, scheduleDriveSync, uploadGameToDrive, driveAction, inspectDriveBaseReadOnly, confirmInspectedBase, assertSyncSafety, currentWriter };

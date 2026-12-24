@@ -1,9 +1,9 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.96.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.96.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.96.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.97.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.97.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.97.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.97.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -50,7 +50,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.96.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.97.0";
 // __HM_BODY__
 export function renderMaisTab(){
   $("panel-mais").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Mais</span>

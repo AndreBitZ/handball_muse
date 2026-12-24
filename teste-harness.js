@@ -4,7 +4,7 @@
 // Lazy (relatorios/treino) entra pre-carregado e marcado, como apos ensureLazy.
 // Exports reais e lazy sao provados em teste-core.mjs (Node).
 const fs = require("fs");
-const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
+const APP_DIR = __dirname + "/app/";
 function inlineModules() {
   const read = f => fs.readFileSync(APP_DIR + "js/" + f, "utf8");
   const strip = s => s
@@ -162,4 +162,16 @@ function appHtml() {
     .replace(/<link rel="stylesheet"[^>]*>/, FAKE_IDB)
     .replace(/<script type="module" src="js\/main\.mjs(?:\?v=[^"]*)?"><\/script>/, inlineModules);
 }
-module.exports = { inlineModules, appHtml };
+// Etapa 7: jsdom portatil. CI instala devDependency (package.json);
+// localmente aceita HM_JSDOM_PATH ou a instalacao partilhada do workspace.
+function loadJsdom() {
+  const candidates = [process.env.HM_JSDOM_PATH, "jsdom",
+    process.env.HOME + "/workspace/.testdeps/node_modules/jsdom"].filter(Boolean);
+  let lastError;
+  for (const candidate of candidates) {
+    try { return require(candidate); } catch (e) { lastError = e; }
+  }
+  throw new Error("jsdom nao encontrado; correr npm install ou definir HM_JSDOM_PATH (" +
+    (lastError && lastError.message) + ")");
+}
+module.exports = { inlineModules, appHtml, loadJsdom };

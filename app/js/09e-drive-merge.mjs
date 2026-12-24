@@ -1,12 +1,12 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.96.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.96.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.96.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.96.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.96.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.96.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.96.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.97.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.97.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.97.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.97.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.97.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.97.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.97.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -58,7 +58,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.96.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.97.0";
 // __HM_BODY__
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
@@ -153,6 +153,13 @@ export function mergeDriveDatabase(remote){
       deletedEventIds:[...deletedIds],
       lineupStints:[...stintByKey.values()].sort((a,b)=>a.inicio-b.inicio||String(a.equipa).localeCompare(String(b.equipa)))
     });
+    // Etapa 7: versao recente sem classificacao nao apaga epoca/escalao/
+    // jornada/competicao conhecidos noutra versao do mesmo jogo.
+    for(const field of ["season","escalao","jornada","competition","teamName","oppName","fpaGameId","fpaProvaId"]){
+      const known=[...versions].sort((a,b)=>String(a.updatedAt||"").localeCompare(String(b.updatedAt||"")))
+        .filter(g=>g[field]&&g[field]!=="Escalão desconhecido").pop();
+      if(known&&(!merged[field]||merged[field]==="Escalão desconhecido"))merged[field]=known[field];
+    }
     byId.set(id,merged);
   });
   let games = [...byId.values()].filter(g => {

@@ -1,0 +1,105 @@
+// Arquitectura etapa 7: qualidade reproduzivel local e CI, sem dependencias
+// alem de jsdom (dev). Comportamento da app nao muda: so mede e corre suites.
+// Uso: node scripts/qualidade.mjs [--rapido|--completo|--so-orcamentos]
+import fs from "node:fs";
+import path from "node:path";
+import { spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+const mode = process.argv.includes("--completo") ? "completo"
+  : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
+
+// Orcamentos medidos em v8.97.0 com margem curta: crescimento acima disto
+// exige decisao consciente (partir modulo/remover morto), nao passa calado.
+// Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
+// mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
+const BUDGETS = {
+  appBytes: 2_100_000,       // medido 2.033.286
+  jsBytes: 1_870_000,        // medido 1.813.097
+  cssBytes: 161_500,         // tecto etapa 5
+  precacheBytes: 2_090_000,  // medido 2.023.327 (85 ficheiros unicos)
+  indexBytes: 32_000         // medido 29.969
+};
+const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+  e.name === "__pycache__" ? [] :
+  e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
+const bytes = files => files.reduce((n, f) => n + fs.statSync(f).size, 0);
+
+function budgets() {
+  const appFiles = walk(path.join(root, "app"));
+  const jsFiles = walk(path.join(root, "app/js"));
+  const sw = fs.readFileSync(path.join(root, "app/sw.js"), "utf8");
+  const version = fs.readFileSync(path.join(root, "app/js/00b-versao.mjs"), "utf8")
+    .match(/APP_VERSION="(v[^"]+)"/)[1];
+  const listed = [...sw.split("];")[0].matchAll(/"(\.\/[^"]+)"/g)].map(m => m[1]);
+  const unique = new Map();
+  for (const entry of listed) {
+    const rel = entry.slice(2).split("?")[0] || "index.html";
+    const file = path.join(root, "app", rel);
+    if (!fs.existsSync(file)) throw new Error("precache aponta para ficheiro inexistente: " + entry);
+    if (entry.includes("?v=") && !entry.endsWith("?v=" + version))
+      throw new Error("precache com versao divergente: " + entry);
+    unique.set(rel, fs.statSync(file).size);
+  }
+  const measured = {
+    appBytes: bytes(appFiles), jsBytes: bytes(jsFiles),
+    cssBytes: fs.statSync(path.join(root, "app/css/app.css")).size,
+    precacheBytes: [...unique.values()].reduce((a, b) => a + b, 0),
+    indexBytes: fs.statSync(path.join(root, "app/index.html")).size
+  };
+  for (const [key, max] of Object.entries(BUDGETS)) {
+    console.log(`orcamento ${key}: ${measured[key]} / ${max} bytes`);
+    if (measured[key] > max)
+      throw new Error(`${key} ${measured[key]} acima do orcamento ${max}`);
+  }
+  // CI/testes portateis: nenhum teste pode depender do caminho desta maquina.
+  for (const name of ["teste-app.js", "teste-drive.js", "teste-fragmentos.js"]) {
+    const text = fs.readFileSync(path.join(root, name), "utf8");
+    if (text.includes("/home/hatch") || text.includes(".testdeps"))
+      throw new Error(name + " com caminho local fixo; usar loadJsdom() do harness");
+  }
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  if (!pkg.devDependencies?.jsdom || !pkg.scripts?.qualidade)
+    throw new Error("package.json sem jsdom/scripts de qualidade");
+  const workflow = fs.readFileSync(path.join(root, ".github/workflows/verificar.yml"), "utf8");
+  for (const needle of ["actions/checkout", "actions/setup-node", "npm install", "qualidade.mjs --completo"])
+    if (!workflow.includes(needle)) throw new Error("workflow CI sem: " + needle);
+  console.log(`orcamentos OK · ${version} · precache ${unique.size} ficheiros unicos`);
+}
+
+const SUITES = {
+  rapido: [
+    ["verificar", "scripts/verificar.mjs", 60_000],
+    ["contratos", "teste-contratos.mjs", 60_000],
+    ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
+    ["core", "teste-core.mjs", 180_000]
+  ],
+  completo: [
+    ["verificar", "scripts/verificar.mjs", 60_000],
+    ["contratos", "teste-contratos.mjs", 60_000],
+    ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
+    ["core", "teste-core.mjs", 180_000],
+    ["render-app", "teste-app.js", 240_000],
+    ["sync-fragmentos", "teste-fragmentos.js", 240_000],
+    ["sync-drive", "teste-drive.js", 240_000]
+  ]
+};
+
+budgets();
+if (mode !== "orcamentos") {
+  for (const [name, file, timeout] of SUITES[mode]) {
+    const started = Date.now();
+    console.log(`\n== ${name}: node ${file}`);
+    const run = spawnSync(process.execPath, [file], {
+      cwd: root, stdio: "inherit", timeout,
+      env: { ...process.env, HM_TEST_TIMEOUT_MS: String(timeout) }
+    });
+    const secs = ((Date.now() - started) / 1000).toFixed(1);
+    if (run.error?.code === "ETIMEDOUT")
+      throw new Error(`${name} excedeu timeout ${timeout}ms`);
+    if (run.status !== 0) throw new Error(`${name} falhou (exit ${run.status}, ${secs}s)`);
+    console.log(`== ${name} OK em ${secs}s`);
+  }
+}
+console.log(`\nqualidade ${mode} OK`);

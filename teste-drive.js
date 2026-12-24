@@ -1,7 +1,7 @@
 const fs = require("fs");
-const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
-const APP_DIR = process.env.HOME + "/workspace/handball_muse/app/";
-const { appHtml } = require("./teste-harness.js");
+const APP_DIR = __dirname + "/app/";
+const { appHtml, loadJsdom } = require("./teste-harness.js");
+const { JSDOM } = loadJsdom();
 const html = appHtml();
 const errors = [], calls = [];
 const baseGame = (id, name, updatedAt, events = []) => ({

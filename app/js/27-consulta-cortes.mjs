@@ -1,3 +1,4 @@
+import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.97.0";
 // handball_muse modulo 27-consulta-cortes.mjs - etapa 7 pos-jogo.
 // Modulo PURO: consulta de cortes no iPad por timestamps YouTube,
 // filtros premium, Minha seleccao/listas guardadas e sequencia.
@@ -369,18 +370,8 @@ export function consultationPlaybackQueue(clipsInput, startClipId) {
 }
 
 export function youtubeEmbedUrl(videoId, startSeconds, options) {
-  const id = text(videoId);
-  if (!/^[A-Za-z0-9_-]{6,20}$/.test(id)) return "";
-  const o = isObj(options) ? options : {};
-  const u = new URL("https://www.youtube-nocookie.com/embed/" + id);
-  u.searchParams.set("enablejsapi", "1");
-  u.searchParams.set("playsinline", "1");
-  u.searchParams.set("rel", "0");
-  u.searchParams.set("start", String(Math.max(0, Math.round(Number(startSeconds) || 0))));
-  if (o.autoplay) u.searchParams.set("autoplay", "1");
-  if (o.origin && /^https?:\/\/[^/]+$/.test(String(o.origin)))
-    u.searchParams.set("origin", String(o.origin));
-  return u.toString();
+  return YouTubeAdapter.embedUrl(text(videoId), startSeconds,
+    isObj(options) ? options : {});
 }
 
 // Decide a sequencia a partir do tempo reportado pelo player YouTube.

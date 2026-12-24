@@ -4,8 +4,8 @@
 // delta so alterado, checksum adulterado com fallback central + reparacao,
 // sync interrompido antes do manifesto, aparelho novo via manifesto,
 // restore antigo central, tombstones, cascas vazias bloqueiam primeira sync.
-const { JSDOM } = require("/home/hatch/workspace/.testdeps/node_modules/jsdom");
-const { appHtml } = require("./teste-harness.js");
+const { appHtml, loadJsdom } = require("./teste-harness.js");
+const { JSDOM } = loadJsdom();
 const FOLDER = "application/vnd.google-apps.folder";
 
 class FakeDrive {

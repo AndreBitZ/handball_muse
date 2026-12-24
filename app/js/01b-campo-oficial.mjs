@@ -1,6 +1,7 @@
 // handball_muse 01b-campo-oficial.mjs - desenhos oficiais de andebol.
 // Geometria em metros: campo 40x20, area de baliza 6m, tiro livre 9m,
 // marcas 7m/4m, baliza 3x2m com postes quadrados de 8cm. Sem dados.
+import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.97.0";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 export const COURT = Object.freeze({
   lengthM: 40, widthM: 20, goalAreaM: 6, freeThrowM: 9,
@@ -88,9 +89,12 @@ export function shotZoneMapSvg(cells = {}) {
       <text class="shotZoneLabel" x="${x+1.9}" y="${y+3.25}">${esc(l2)}</text></g>`;
   }).join("");
   const special = ["CA","7m","BA"].filter(z => cells[z]).map(z =>
-    `<span class="chip" title="${esc(cells[z].title || z)}" style="background:${esc(cells[z].bg || "var(--border)")}">${esc(z)} ${esc(cells[z].value ?? "0/0")}</span>`).join(" ");
-  return `<div class="shotZoneMap">${halfCourtSvg(rects, "Mapa de remates em meio campo oficial de andebol")}
-    ${special ? `<p class="row" style="margin:6px 0 0">${special}</p>` : ""}</div>`;
+    uiChip({ label:z, value:cells[z].value ?? "0/0", title:cells[z].title || z,
+      style:`background:${cells[z].bg || "var(--border)"}` })).join(" ");
+  return uiMapShell({
+    svgHtml:halfCourtSvg(rects, "Mapa de remates em meio campo oficial de andebol"),
+    legendHtml:special ? `<p class="row hm-map-legend">${special}</p>` : ""
+  });
 }
 export const GOAL_ZONE_LABELS = Object.freeze([
   "Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir",
