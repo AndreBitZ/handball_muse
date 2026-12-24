@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.103.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -72,7 +72,7 @@ function dashboardHtml() {
   const selected = HandballPriority.normalizeDashboardTiles(ctx.store.dashboardTiles);
   const cards = selected.map(id => {
     const [label, value, hint] = dashboardTile(id);
-    return `<div class="dashCard dash-${escHtml(id)}"><span class="dashLabel">${escHtml(label)}</span><b>${escHtml(value)}</b><span class="hint">${escHtml(hint)}</span></div>`;
+    return `<div class="hm-card dashCard dash-${escHtml(id)}"><span class="dashLabel">${escHtml(label)}</span><b>${escHtml(value)}</b><span class="hint">${escHtml(hint)}</span></div>`;
   }).join("");
   const editor = HandballPriority.DASHBOARD_TILES.map(t => {
     const idx = selected.indexOf(t.id);

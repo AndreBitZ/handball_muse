@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06e-live-eventos.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.102.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.102.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.103.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.103.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.103.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.103.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.103.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,8 +45,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.102.0";
-import { render } from "./06g-live-render.mjs?v=v8.102.0";
+import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.103.0";
+import { render } from "./06g-live-render.mjs?v=v8.103.0";
 // __HM_BODY__
 // Etapa 1: edicao geral de evento registado. Mesmo id (merge/tombstones
 // intactos), confirmacao com resumo e auditoria antes/depois no evento.
@@ -206,7 +206,7 @@ export function renderEvents(){
   $("events").innerHTML = fixHtml +
     (eventRows.length>eventLimit?`<p class="hint">A mostrar os ${eventLimit} eventos mais recentes de ${eventRows.length}. <button class="hm-btn" type="button" id="liveEventsMore">Mostrar mais 80</button></p>`:"") +
     `<div class="liveEventList">` + eventRows.slice(0,eventLimit).map(({e,i}) =>
-    `<div class="ev liveEventCard ${e.equipa==="MinhaEquipa"?"home":"away"}"><span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span><span class="liveEventMain"><b>${escHtml(resultLabel(e.resultado))}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${(()=>{const gr=grForShot(e);return gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:"";})()}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""} · ${escHtml(e.situacao||"situação desconhecida")}</small></span>` +
+    `<div class="hm-card ev liveEventCard ${e.equipa==="MinhaEquipa"?"home":"away"}"><span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span><span class="liveEventMain"><b>${escHtml(resultLabel(e.resultado))}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${(()=>{const gr=grForShot(e);return gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:"";})()}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""} · ${escHtml(e.situacao||"situação desconhecida")}</small></span>` +
     (e.resultado==="Golo" ?
       ["CA 1ª","CA 2ª","CA 3ª","7m","BA"].filter(t=>t!==e.tipo).map(t =>
         `<button class="hm-btn hm-chip" data-edittipo="${i}" data-t="${t}">é ${t}</button>`).join("") : "") +
@@ -315,7 +315,7 @@ export function renderTargets(){
   const progress=HandballDecision.targets(ctx.game);
   $("targets").innerHTML=progress.length?`<div class="liveTargetGrid">${progress.map(t=>{
       const pct=t.target?Math.max(0,Math.min(100,Math.round(100*(Number(t.value)||0)/Math.abs(Number(t.target)||1)))):0;
-      return `<article class="liveTargetCard ${t.ok?"ok":"risk"}"><div><b>${escHtml(t.label)}</b><span>alvo ${t.target}${escHtml(t.unit)}</span></div><strong>${t.value}${escHtml(t.unit)}</strong><div class="liveMiniTrack ${t.ok?"gr":"away"}"><i style="width:${pct}%"></i></div><small>${escHtml(t.status)}</small></article>`;
+      return `<article class="hm-card liveTargetCard ${t.ok?"ok":"risk"}"><div><b>${escHtml(t.label)}</b><span>alvo ${t.target}${escHtml(t.unit)}</span></div><strong>${t.value}${escHtml(t.unit)}</strong><div class="liveMiniTrack ${t.ok?"gr":"away"}"><i style="width:${pct}%"></i></div><small>${escHtml(t.status)}</small></article>`;
     }).join("")}</div>`
     :'<p class="hint">Sem alvos definidos. Edita abaixo antes do jogo; ficam guardados neste jogo e sincronizam com ele.</p>';
   const dirtyTargets={};
@@ -331,7 +331,7 @@ export function renderTargets(){
 export function renderAlerts(){
   renderTargets();
   const out=HandballDecision.alerts(ctx.game);
-  const idle=ctx._idleAlert?`<div class="dashCard" style="border-color:#b45309"><b>${escHtml(ctx._idleAlert.title)}</b><p class="hint">${escHtml(ctx._idleAlert.text)}</p></div>`:"";
+  const idle=ctx._idleAlert?`<div class="hm-card dashCard" style="border-color:#b45309"><b>${escHtml(ctx._idleAlert.title)}</b><p class="hint">${escHtml(ctx._idleAlert.text)}</p></div>`:"";
   $("alerts").innerHTML=idle+(out.length?out.map(a=>
     `<p class="alert ${a.sev>=3?"red":a.sev===2?"amber":"green"}">${escHtml(a.text)}</p>`).join("")
     :'<p class="hint">Nenhum limiar cruzado com amostra suficiente.</p>');
@@ -344,7 +344,7 @@ export function renderDefSystems(){
         SHOT_RESULTS.includes(e.resultado));
       const g=shots.filter(e=>e.resultado==="Golo").length;
       const xg=shots.reduce((a,e)=>a+(xgOf(e)||0),0);
-      return {sy,shots:shots.length,g,xg,eff:shots.length?Math.round(100*g/shots.length):0};
+      return {sy,shots:shots.length,g,xg,xgShots:shots.filter(e=>xgOf(e)!=null).length,eff:shots.length?Math.round(100*g/shots.length):0};
     }).filter(x=>x.shots);
   };
   const table = (titulo, equipaQueRemata) => {
@@ -357,7 +357,7 @@ export function renderDefSystems(){
     const rows=dataFor(equipaQueRemata);
     if(!rows.length)return "";
     return `<div class="liveSubSection"><div class="liveSubHead"><h3>${escHtml(titulo)}</h3><span>${rows.reduce((a,x)=>a+x.shots,0)} remates</span></div>
-      <div class="liveDimGrid">${rows.map(x=>`<div class="liveDimCard"><div class="liveDimTop"><b>${escHtml(x.sy)}</b><span>${x.g}/${x.shots}</span></div>
+      <div class="liveDimGrid">${rows.map(x=>`<div class="hm-card liveDimCard"><div class="liveDimTop"><b>${escHtml(x.sy)}</b><span>${x.g}/${x.shots}</span></div>
         <div class="liveDimTeam"><span>Eficácia concedida</span><b>${x.eff}%</b></div><div class="liveMiniTrack ${tone}"><i style="width:${Math.round(100*(zoneRateStyle(x.g,x.shots).adjustedRate||0))}%"></i></div>
         <div class="liveDimMeta"><span>xG ${fmt2(x.xg)} (n=${x.xgShots})</span><span>${x.g} golos</span></div></div>`).join("")}</div></div>`;
   };

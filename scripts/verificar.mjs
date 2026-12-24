@@ -312,7 +312,37 @@ for (const name of pureFiles) {
       throw new Error(`componentes blocoD sem ${needle}`);
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E`);
+
+// Arquitectura bloco F: tipos JSDoc de toda a app (ecras/DOM + sw) e
+// cartoes variantes sobre o componente comum hm-card.
+{
+  const tsconfig = JSON.parse(fs.readFileSync(path.join(root, "tsconfig.json"), "utf8"));
+  for (const inc of ["app/js/**/*.mjs", "app/js/*.js", "app/sw.js", "tipos/globais.d.ts"])
+    if (!tsconfig.include.includes(inc))
+      throw new Error(`tsconfig blocoF sem include ${inc} (tipos nao cobrem a app inteira)`);
+  if (!tsconfig.compilerOptions.lib.includes("DOM.Iterable"))
+    throw new Error("tsconfig blocoF sem lib DOM.Iterable");
+  const tipos = fs.readFileSync(path.join(root, "scripts/tipos.mjs"), "utf8");
+  for (const needle of ["mkdtempSync", "app/js", "globais.d.ts"])
+    if (!tipos.includes(needle))
+      throw new Error(`scripts/tipos.mjs blocoF sem sombra ${needle}`);
+  const surfaces = [...walk(path.join(root, "app/js")),
+    path.join(root, "app/index.html")];
+  for (const file of surfaces) {
+    const text = fs.readFileSync(file, "utf8");
+    for (const m of text.matchAll(/class="([^"\n]*)"/g)) {
+      const toks = m[1].split(/\s+/);
+      const variant = toks.find(t => /^[A-Za-z][A-Za-z0-9]*Card$/.test(t) && t !== "teamCards");
+      if (variant && !toks.includes("hm-card"))
+        throw new Error(`${path.relative(root, file)} cartao variante ${variant} sem hm-card blocoF`);
+    }
+  }
+  const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
+  if (!css.includes(".hm-card{min-width:0}"))
+    throw new Error("app.css sem componente comum estrutural hm-card blocoF");
+}
+
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F`);
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para
 // suites soltas ou caminhos locais. O runner e a fonte unica local+CI.

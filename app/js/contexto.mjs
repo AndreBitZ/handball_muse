@@ -4,8 +4,8 @@
 // ctx.store/game/currentTab/liveView/... sao compatibilidade para os
 // modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
 // Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.102.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.102.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.103.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.103.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -193,6 +193,7 @@ export function replaceStore(type, nextStore, options = {}) {
 }
 export const domainActions = ACTIONS;
 
+/** @type {any} */
 export const ctx = {
   modules: {},
   // Etapa 4: APIs vivem em dominios congelados, nao copiadas para ctx.
@@ -303,15 +304,18 @@ export function registerModule(name, api, domain) {
   }
   return frozen;
 }
+/** @returns {any} */
 export function moduleApi(name) {
   const ref = apiIndex.get(name);
   return ref ? ctx.domains[ref.domain][ref.module][name] : undefined;
 }
+/** @returns {any} */
 export function callModule(name, ...args) {
   const fn = moduleApi(name);
   if (typeof fn !== "function") throw new Error("Modulo nao carregado: " + name);
   return fn(...args);
 }
+/** @returns {any} */
 export function tryCallModule(name, fallback, ...args) {
   try {
     const fn = moduleApi(name);

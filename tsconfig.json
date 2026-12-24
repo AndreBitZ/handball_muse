@@ -9,17 +9,16 @@
     "moduleResolution": "NodeNext",
     "lib": [
       "ES2022",
-      "DOM"
+      "DOM",
+      "DOM.Iterable"
     ],
     "skipLibCheck": true,
     "forceConsistentCasingInFileNames": true
   },
   "include": [
-    "app/js/00-contratos-dados.mjs",
-    "app/js/00b-versao.mjs",
-    "app/js/00c-estado-central.mjs",
-    "app/js/00d-componentes-ui.mjs",
-    "app/js/00e-adaptadores.mjs",
-    "app/js/01a-nucleo-estatistico.mjs"
+    "app/js/**/*.mjs",
+    "app/js/*.js",
+    "app/sw.js",
+    "tipos/globais.d.ts"
   ]
 }

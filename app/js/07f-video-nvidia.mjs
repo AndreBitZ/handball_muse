@@ -1,13 +1,13 @@
 // handball_muse dominio video: 07f-video-nvidia.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.103.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.103.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
-const lazyPostgameApi = name => new Proxy({}, {
+/** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
     if (!api) throw new Error("Modulo pos-jogo nao carregado: " + name);
@@ -32,10 +32,10 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.102.0";
-import { assertLocalMp4Identity, clipStatusBadge, hasLocalVideo, localVideoFiles, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.102.0";
-import { analysisDecimal, analysisPercent, localAnalysisMeasurementText, waitVideoEvent } from "./07e-video-analise-local.mjs?v=v8.102.0";
-import { writeClipReview, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.102.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.103.0";
+import { assertLocalMp4Identity, clipStatusBadge, hasLocalVideo, localVideoFiles, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.103.0";
+import { analysisDecimal, analysisPercent, localAnalysisMeasurementText, waitVideoEvent } from "./07e-video-analise-local.mjs?v=v8.103.0";
+import { writeClipReview, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.103.0";
 // __HM_BODY__
 // Etapa 9: POC Nvidia OPCIONAL no Mac. Frames seleccionados do MP4
 // local so saem do Mac com consentimento explicito por execucao
@@ -119,7 +119,7 @@ export function aiPocSectionHtml(g,meta,canEdit){
       " Tempo total Nvidia "+analysisDecimal(last.totalProcessingSeconds)+
       " vs local "+analysisDecimal(last.localProcessingSeconds)+".":"")+
     (last.verdict?" Veredicto: "+escHtml(last.verdict):""):"";
-  return `<div class="videoCard localAnalysisCard" id="nvidiaPocCard"><h4>POC Nvidia opcional — frames seleccionados</h4>
+  return `<div class="hm-card videoCard localAnalysisCard" id="nvidiaPocCard"><h4>POC Nvidia opcional — frames seleccionados</h4>
   <p class="hint">${canEdit?
     "Opcional e desligado sem chave: envia só frames JPEG seleccionados do MP4 deste Mac para a Nvidia, <b>apenas com o teu consentimento explícito em cada execução</b>, sem nomes nem vídeo inteiro. A chave fica só na memória do ajudante local deste Mac e nunca entra na app nem sincroniza. As respostas são sugestões; <b>nunca aplica sozinha</b>."
     :"O POC Nvidia faz-se só no Mac, com consentimento por execução. Aqui vês resumo e sugestões sincronizadas como metadados; chave e frames nunca vêm para este aparelho."}
@@ -189,7 +189,7 @@ export async function extractAiFrames(g,plan,hooks){
     let done=0;
     const total=plan.estimatedFrames||1;
     for(const item of plan.items){
-      const frames=[];
+      /** @type {any} */ const frames=[];
       for(const second of item.frameTimes){
         if(hooks.signal&&hooks.signal.aborted)
           throw new DOMException("POC cancelado.","AbortError");

@@ -1,13 +1,13 @@
 // handball_muse dominio video: 07g-video-tracking.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.103.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.103.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
-const lazyPostgameApi = name => new Proxy({}, {
+/** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
     if (!api) throw new Error("Modulo pos-jogo nao carregado: " + name);
@@ -32,10 +32,10 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.102.0";
-import { clipStatusBadge, hasLocalVideo, localVideoFiles, parseVideoOffset, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.102.0";
-import { analysisPercent, waitVideoEvent } from "./07e-video-analise-local.mjs?v=v8.102.0";
-import { writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.102.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.103.0";
+import { clipStatusBadge, hasLocalVideo, localVideoFiles, parseVideoOffset, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.103.0";
+import { analysisPercent, waitVideoEvent } from "./07e-video-analise-local.mjs?v=v8.103.0";
+import { writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.103.0";
 // __HM_BODY__
 // Etapa 10: investigacao de tracking anonimo parcial no Mac. Troco curto
 // explicito do MP4 local, sem upload e sem API. Detecta blobs de movimento
@@ -173,7 +173,7 @@ export function trackingPocSectionHtml(g,meta,canEdit){
     (last.imageSectorsWithoutMotion.join(", ")||"nenhum")+"."):"";
   const warnings=last&&last.warnings&&last.warnings.length?
     '<p class="warn">'+escHtml(last.warnings.join(" "))+"</p>":"";
-  return `<div class="videoCard localAnalysisCard"><h4>POC tracking anónimo parcial — investigação</h4>
+  return `<div class="hm-card videoCard localAnalysisCard"><h4>POC tracking anónimo parcial — investigação</h4>
   <p class="hint">${canEdit?
     "Corre só um <b>troço curto explícito</b> do MP4 local neste Mac, sem upload e sem API. Detecta movimento e cria trilhos <b>anónimos</b> em coordenadas da imagem; tu identificas manualmente depois. <b>Sem posições completas do campo</b>: a câmara segue a bola com pan/zoom e não há calibração."
     :"O POC de tracking faz-se só no Mac sobre o MP4 local. Aqui no iPad vês o resumo sincronizado: trilhos anónimos, identidade manual já atribuída, métricas e zonas não observadas. Frames e MP4 não vêm para este aparelho."}

@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.102.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.103.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.103.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -80,7 +80,7 @@ export function findOfficialGame(game, fap) {
   if (!key) return null;
   const jogos = ((fap.escaloes[key] || {}).jogos || []);
   const ids = [game.fpaGameId, game.fpaGameNumber].filter(Boolean).map(String);
-  let best = null;
+  /** @type {any} */ let best = null;
   jogos.forEach(j => {
     const direct = teamMatches(game.teamName, j.casa) && teamMatches(game.oppName, j.fora);
     const swapped = teamMatches(game.teamName, j.fora) && teamMatches(game.oppName, j.casa);

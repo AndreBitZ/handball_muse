@@ -1,13 +1,13 @@
 // handball_muse dominio video: 07c-video-base-cortes.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.103.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.103.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
-const lazyPostgameApi = name => new Proxy({}, {
+/** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
     if (!api) throw new Error("Modulo pos-jogo nao carregado: " + name);
@@ -32,13 +32,13 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.102.0";
-import { clipExportState, exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.102.0";
-import { localAnalysisSectionHtml, localAnalysisState } from "./07e-video-analise-local.mjs?v=v8.102.0";
-import { aiKeyConfigured, aiPocSectionHtml, nvidiaPocState } from "./07f-video-nvidia.mjs?v=v8.102.0";
-import { trackingPocSectionHtml, trackingPocState } from "./07g-video-tracking.mjs?v=v8.102.0";
-import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.102.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.103.0";
+import { clipExportState, exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.103.0";
+import { localAnalysisSectionHtml, localAnalysisState } from "./07e-video-analise-local.mjs?v=v8.103.0";
+import { aiKeyConfigured, aiPocSectionHtml, nvidiaPocState } from "./07f-video-nvidia.mjs?v=v8.103.0";
+import { trackingPocSectionHtml, trackingPocState } from "./07g-video-tracking.mjs?v=v8.103.0";
+import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.103.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.103.0";
 // __HM_BODY__
 // Etapas 3-9 pos-jogo: video NUNCA fica na Drive. YouTube nao listado e a
 // entrega/consulta por timestamp; MP4 local no Mac e a fonte de
@@ -365,7 +365,7 @@ export function videoSectionHtml(g){
   ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: confirma privacidade reforçada antes de guardar o link. Não listado não é segredo: quem recebe o link pode reencaminhá-lo. MP4 local não sai do Mac.</p>':""}
   ${canEdit?"":'<p class="hint">Neste aparelho só vês cortes. Ligar vídeo, criar e rever faz-se no Mac.</p>'}
   ${panel("video","Vídeo")}
-  <div class="videoCard" id="videoStepFonte"><h4 tabindex="-1">Vídeo YouTube — para ver no iPad</h4>
+  <div class="hm-card videoCard" id="videoStepFonte"><h4 tabindex="-1">Vídeo YouTube — para ver no iPad</h4>
   <p class="hint">Cola o link não listado e indica onde começa cada parte. Depois carrega em Guardar.</p>
   <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="${HostedVideoAdapter.placeholder}" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
   ${canEdit?`<label class="videoConfirm"><input id="videoPrivacyConfirm" type="checkbox" ${meta.privacyConfirmedAt?"checked":""}> Confirmo que este vídeo/playlist está <b>não listado</b> (não público nem privado).</label>`:
@@ -375,7 +375,7 @@ export function videoSectionHtml(g){
   <p class="row">${canEdit?'<button id="videoSaveBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px">Guardar vídeo e tempos</button>':""}
   ${sanitizeVideoUrl(meta.videoUrl)?`<a href="${escHtml(sanitizeVideoUrl(meta.videoUrl))}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button class="hm-btn" id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
 
-  <details class="videoCard"><summary>Calibração por lances conhecidos (opcional)</summary>
+  <details class="hm-card videoCard"><summary>Calibração por lances conhecidos (opcional)</summary>
   <p class="hint">Só se os tempos estiverem desalinhados: marca 2–3 lances conhecidos em cada parte.</p>
   <div class="videoCalibrationSummary">
     <span><b>1.ª parte</b> ${summary.byPart[1].points} ponto(s)${summary.byPart[1].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[1].offset))+" · erro máx. "+summary.byPart[1].maxErrorSeconds+"s"}</span>
@@ -388,11 +388,11 @@ export function videoSectionHtml(g){
   <button id="calibrationApplyBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:12px" ${summary.totalPoints?"":"disabled"}>Aplicar calibração aos offsets</button></p>`:""}
   </details>
 
-  <details class="videoCard"><summary>Margens dos cortes (opcional)</summary>
+  <details class="hm-card videoCard"><summary>Margens dos cortes (opcional)</summary>
   <p class="hint">Segundos antes e depois de cada lance. Guardam-se com o botão Guardar vídeo e tempos.</p>
   <div class="videoMargins">${marginRows}</div></details>
 
-  <div class="videoCard"><h4>Vídeo MP4 — só neste Mac</h4>
+  <div class="hm-card videoCard"><h4>Vídeo MP4 — só neste Mac</h4>
   <p class="hint">Necessário para exportar cortes. O ficheiro fica neste Mac, nunca vai para a Drive.</p>
   ${canEdit?`<p class="row"><label class="videoFilePick">Seleccionar MP4 local (sem upload)<input id="videoLocalFile" type="file" accept="video/mp4,.mp4" hidden></label>
   ${mp4?'<button class="hm-btn" id="videoLocalRemoveBtn" style="flex:1;padding:12px">Remover referência MP4</button>':""}</p>`:""}
@@ -405,7 +405,7 @@ export function videoSectionHtml(g){
   </div></div>
 
   ${panel("cortes","Cortes")}
-  <div class="videoCard" id="videoStepCortes"><h4 tabindex="-1">Cortes automáticos</h4>
+  <div class="hm-card videoCard" id="videoStepCortes"><h4 tabindex="-1">Cortes automáticos</h4>
   <p class="hint">Um toque cria cortes de todos os lances registados. Depois revês e confirmas.</p>
   <div class="automaticClipCounts">${categoryChips}</div>
   <p class="hint" id="automaticClipsStatus">${savedClips.length?
@@ -417,7 +417,7 @@ export function videoSectionHtml(g){
   </div></div>
 
   ${panel("rever","Rever")}
-  <div class="videoCard" id="videoStepRever"><h4 tabindex="-1">Revisão dos cortes${reviewSummary.proposed?" — "+reviewSummary.proposed+" por rever":""}</h4>
+  <div class="hm-card videoCard" id="videoStepRever"><h4 tabindex="-1">Revisão dos cortes${reviewSummary.proposed?" — "+reviewSummary.proposed+" por rever":""}</h4>
   <p class="hint" id="clipReviewStatus">${canEdit?
     "Confirma os certos. Corrige ou rejeita os errados."
     :"Estados vindos do Mac: por rever, confirmado ou rejeitado."}

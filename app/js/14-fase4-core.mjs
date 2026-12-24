@@ -1,9 +1,9 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.102.0";
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.102.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.103.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.103.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.103.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -460,7 +460,7 @@ export function pickTemporalOption(options, selectedKey) {
 // duas equipas, momentum = diferenca de golos/xG ate esse evento.
 export function replayFrames(g) {
   const evs = [...((g && g.events) || [])].filter(e=>!isAnnulledEvent(e)).sort((a, b) =>
-    ((a.t==null)-(b.t==null)) || (a.parte || 1) - (b.parte || 1) || (a.t || 0) - (b.t || 0));
+    (Number(a.t==null)-Number(b.t==null)) || (a.parte || 1) - (b.parte || 1) || (a.t || 0) - (b.t || 0));
   let a = 0, b = 0, xa = 0, xb = 0;
   return evs.map((e, i) => {
     if (e.resultado === "Golo") { if (e.equipa === "MinhaEquipa") a++; else b++; }
@@ -478,7 +478,7 @@ export function replayFrames(g) {
 export function playlists(g) {
   const evs = [...((g && g.events) || [])].filter(e=>e.t!=null&&!isAnnulledEvent(e))
     .sort((x, y) => (x.parte || 1) - (y.parte || 1) || (x.t || 0) - (y.t || 0));
-  const themes = [
+  /** @type {any[]} */ const themes = [
     ["golos-pivot-sofridos", "Golos de pivot sofridos", e => e.equipa === "Adversário" && e.resultado === "Golo" && e.tipo === "Pivot"],
     ["golos-pivot-marcados", "Golos de pivot marcados", e => e.equipa === "MinhaEquipa" && e.resultado === "Golo" && e.tipo === "Pivot"],
     ["perdas-superioridade", "Perdas em superioridade", e => isLossEventForTeam(e,"MinhaEquipa") && e.situacao === "Superioridade"],

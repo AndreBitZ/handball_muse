@@ -1,13 +1,13 @@
 // handball_muse dominio video: 07d-video-exportacao.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.103.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.103.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
-const lazyPostgameApi = name => new Proxy({}, {
+/** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
     if (!api) throw new Error("Modulo pos-jogo nao carregado: " + name);
@@ -32,10 +32,10 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { download } from "./07a-exportacao.mjs?v=v8.102.0";
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.102.0";
-import { hasLocalVideo, localVideoFiles, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.102.0";
-import { writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.102.0";
+import { download } from "./07a-exportacao.mjs?v=v8.103.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.103.0";
+import { hasLocalVideo, localVideoFiles, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.103.0";
+import { writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.103.0";
 // __HM_BODY__
 // Etapa 6: exportacao de cortes no Mac a partir do MP4 local. Gravacao
 // no browser (MediaRecorder) em tempo real, fila sequencial um ficheiro
@@ -88,7 +88,7 @@ export function exportSectionHtml(g,meta,canEdit,clipSummary){
     (last.trainingFile?" · "+escHtml(last.trainingFile):"")+
     (last.files&&last.files.length?" · "+last.files.length+" ficheiro(s)":"")+"."):"";
   const running=!!(clipExportState&&clipExportState.running&&clipExportState.gameId===g.id);
-  return `<div class="videoCard" id="videoStepExportar"><h4 tabindex="-1">Exportação dos cortes</h4>
+  return `<div class="hm-card videoCard" id="videoStepExportar"><h4 tabindex="-1">Exportação dos cortes</h4>
   <p class="hint">${canEdit?
     "Cria ficheiros MP4 dos cortes confirmados. Demora o tempo dos cortes; mantém esta aba aberta."
     :"A exportação MP4 faz-se no Mac a partir do MP4 local. Aqui no iPad recebes os timestamps sincronizados, abres cada corte no YouTube e podes descarregar a lista de timestamps."}

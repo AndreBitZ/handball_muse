@@ -2,7 +2,7 @@
 // Plus/Minus colectivo (sete exacto) e individual. O historico de sete
 // em campo nasce em lineupStints; jogos antigos sem esse historico ficam
 // assinalados como sem cobertura, nunca reconstruidos por adivinhacao.
-import { semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.102.0";
+import { semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.103.0";
 
 const TEAMS=["MinhaEquipa","Adversário"];
 const SHOTS=["Golo","Defesa","Fora / Poste"];
@@ -246,7 +246,9 @@ function plusMinusStats(game,options){
     const intervals=stints.filter(s=>s.equipa===team).map(s=>({
       start:Math.max(coverageStart||0,s.inicio),end:Math.min(now,s.fim==null?now:s.fim),
       exact:s.jogadoras.length===7})).filter(x=>x.end>x.start).sort((a,b)=>a.start-b.start);
-    let exactSeconds=0,nonExactSeconds=0,coveredSeconds=0,curStart=null,curEnd=null;
+    let exactSeconds=0,nonExactSeconds=0,coveredSeconds=0;
+    /** @type {any} */ let curStart=null;
+    /** @type {any} */ let curEnd=null;
     intervals.forEach(x=>{if(x.exact)exactSeconds+=x.end-x.start;else nonExactSeconds+=x.end-x.start;
       if(curStart==null){curStart=x.start;curEnd=x.end;}
       else if(x.start<=curEnd)curEnd=Math.max(curEnd,x.end);

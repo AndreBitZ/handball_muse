@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06c-live-resumo.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.102.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.102.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.103.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.103.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.103.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.103.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.103.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -152,7 +152,7 @@ export function renderEfficacy(){
       const fn=label==="__unknown"?(e=>labels.includes(keyFn(e))?"__known":"__unknown"):keyFn;
       const h=cellData("MinhaEquipa",label,fn),a=cellData("Adversário",label,fn);
       if(!h.t&&!a.t)return "";
-      return `<div class="liveDimCard"><div class="liveDimTop"><b>${escHtml(shown)}</b><span>${h.g+a.g}/${h.t+a.t}</span></div>
+      return `<div class="hm-card liveDimCard"><div class="liveDimTop"><b>${escHtml(shown)}</b><span>${h.g+a.g}/${h.t+a.t}</span></div>
         <div class="liveDimTeam"><span>${escHtml(homeLabel())}</span><b>${h.t?h.g+"/"+h.t+" · "+h.pct+"%":"—"}</b></div>
         <div class="liveMiniTrack home"><i style="width:${h.bar}%"></i></div>
         <div class="liveDimTeam"><span>${escHtml(oppLabel())}</span><b>${a.t?a.g+"/"+a.t+" · "+a.pct+"%":"—"}</b></div>

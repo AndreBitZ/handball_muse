@@ -1,8 +1,8 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.102.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.103.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.103.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -398,7 +398,7 @@ function scheduleMidnight(){
       if(ctx._coreAdopted&&ctx.currentTab==="inicio")setTab("inicio");
     }
     scheduleMidnight();
-  },Math.max(1000,next-now));
+  },Math.max(1000,next.getTime()-now.getTime()));
 }
 function checkHojeDate(){
   const key=localDateKey();

@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06d-live-individual.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.102.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.102.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.103.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.103.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.103.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.103.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.103.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,7 +45,7 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.102.0";
+import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.103.0";
 // __HM_BODY__
 export function renderScorers(){
   const scorerList = team => {
@@ -219,7 +219,7 @@ export function renderIndividual(){
       ?'<p class="hint liveNoMinutesSeparator">Sem minutos — ordenadas por pontos absolutos, sem rating comparável.</p>':"";
     const eff=v.remates?Math.round(100*v.golos/v.remates):0;
     const rating=v.rating||6.5;
-    return separator+`<button type="button" class="hm-btn livePlayerStatCard ${tone} ${ctx.indSel===k?" sel":""}" data-ind="${escHtml(k)}" aria-pressed="${ctx.indSel===k?"true":"false"}">
+    return separator+`<button type="button" class="hm-card hm-btn livePlayerStatCard ${tone} ${ctx.indSel===k?" sel":""}" data-ind="${escHtml(k)}" aria-pressed="${ctx.indSel===k?"true":"false"}">
       <span class="livePlayerStatTop"><span class="liveRank">${i+1}</span><span class="liveRatingBadge">${fmt1(rating)}<small>rating</small></span></span>
       <b>${escHtml(v.nome)}</b><small>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${Math.floor(v.minutos||0)}' em campo</small>
       <span class="livePlayerStatKpis"><span><strong>${v.golos}</strong><small>golos</small></span><span><strong>${v.xgShots}</strong><small>remates</small></span><span><strong>${v.remates?eff+"%":"—"}</strong><small>eficácia</small></span><span><strong>${fmt2(v.xg)}</strong><small>xG (n=${v.xgShots})</small></span></span>
@@ -239,8 +239,8 @@ export function renderIndividual(){
       Object.entries(obj).map(([k,[g,t]])=>`<tr><td>${escHtml(k)}</td><td>${g}/${t}</td><td>${t?Math.round(100*g/t)+"%":"—"}</td></tr>`).join("")+"</table>";
     const visualDim=(title,obj)=>{
       const entries=Object.entries(obj);
-      if(!entries.length)return `<div class="liveDimCard"><b>${escHtml(title)}</b><p class="hint">Sem remates nesta dimensão.</p></div>`;
-      return `<div class="liveDimCard"><div class="liveDimTop"><b>${escHtml(title)}</b><span>${entries.reduce((a,[,[g]])=>a+g,0)}/${entries.reduce((a,[,[,t]])=>a+t,0)}</span></div>`+
+      if(!entries.length)return `<div class="hm-card liveDimCard"><b>${escHtml(title)}</b><p class="hint">Sem remates nesta dimensão.</p></div>`;
+      return `<div class="hm-card liveDimCard"><div class="liveDimTop"><b>${escHtml(title)}</b><span>${entries.reduce((a,[,[g]])=>a+g,0)}/${entries.reduce((a,[,[,t]])=>a+t,0)}</span></div>`+
         entries.map(([k,[g,t]])=>{const pct=t?Math.round(100*g/t):0;const bar=t?Math.round(100*(zoneRateStyle(g,t).adjustedRate||0)):0;return `<div class="liveDimTeam"><span>${escHtml(k)}</span><b>${g}/${t} · ${pct}%</b></div><div class="liveMiniTrack ${v.equipa==="MinhaEquipa"?"home":"away"}"><i style="width:${bar}%"></i></div>`;}).join("")+`</div>`;
     };
     const exactDetail=`<p style="margin:12px 0 2px"><b>Ficha: ${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</b> — `+

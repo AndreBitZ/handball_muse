@@ -4,9 +4,9 @@
 // A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
 // nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
 // apenas metadados; o iPad consulta timestamps e estados.
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.102.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.103.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.103.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -192,7 +192,7 @@ function sortedEvents(game) {
 function buildPossessions(game, ordered) {
   const byEvent = new Map(ordered.map(x => [x.e, x]));
   const built = HandballPossessions.buildPossessions(game, { keepEvents: true });
-  const possessions = built.possessions.map(p => {
+  /** @type {any} */ const possessions = built.possessions.map(p => {
     const events = (p.events || []).map(e => byEvent.get(e)).filter(Boolean);
     const adminEvents = (p.adminEventObjects || []).map(e => byEvent.get(e)).filter(Boolean);
     const transition = p.transitionEvent ? byEvent.get(p.transitionEvent) : null;
@@ -334,7 +334,7 @@ function baseClip(game, metadata, rosters, spec) {
     eventFingerprint(main);
   const shots = spec.events.map(x => x.e).filter(e => SHOTS.includes(e.resultado));
   const xgValues = shots.map(xgOf).filter(v => v != null);
-  const clip = {
+  /** @type {any} */ const clip = {
     id: spec.id,
     gameId: game.id,
     eventId: main.id || null,
@@ -423,7 +423,7 @@ export function generateAutomaticClips(game, metadata, options = {}) {
   const ordered = sortedEvents(game || {});
   const timed = ordered.filter(x => hasTime(x.e) && !isAnnulled(x.e));
   const rosters = rosterIndex(game || {});
-  const possessions = buildPossessions(game || {}, ordered);
+  /** @type {any} */ const possessions = buildPossessions(game || {}, ordered);
   const possessionByEvent = new Map();
   possessions.forEach(p => p.events.forEach(x => possessionByEvent.set(x.index, p.id)));
   const clips = [];

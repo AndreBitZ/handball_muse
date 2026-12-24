@@ -4,8 +4,8 @@
 // proposto e aprender padroes de margem das correccoes confirmadas.
 // Modulo puro: sem DOM, sem rede, sem dados de equipas. Quem chama (Mac)
 // grava no fragmento posjogo; o iPad apenas consulta os estados.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
 
 export const CLIP_REVIEW_STATUSES = Object.freeze([
   { key: "proposto", label: "Por rever" },

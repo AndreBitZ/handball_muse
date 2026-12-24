@@ -15,7 +15,7 @@
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 //   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.103.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
@@ -163,6 +163,7 @@ export function sanitizeWriter(w) {
     appVersion: w.appVersion ? String(w.appVersion).slice(0, 20) : null
   };
 }
+/** @param {any} writer */
 export function makeWriter({ deviceId, deviceName, role, revision, appVersion, at }) {
   return sanitizeWriter({ deviceId, deviceName, role, revision, appVersion, at: at || new Date().toISOString() });
 }

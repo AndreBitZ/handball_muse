@@ -20,9 +20,9 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.102.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.103.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.103.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -231,7 +231,7 @@ export async function buildFragments(store, revision, opts) {
     seen.add(g.id);
   });
 
-  const specs = [
+  /** @type {any[]} */ const specs = [
     { kind: "atletas", key: "atletas", data: { atletas: sanitizeAtletas(store.atletas, store.deletedAtletas) } },
     { kind: "fap", key: "fap", data: { fap: clone(store.fap || null) } },
     { kind: "treinos", key: "treinos", data: { treinos: clone(store.treinos || []) } },

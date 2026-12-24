@@ -370,7 +370,7 @@
     box-shadow:var(--hm-shadow-sm);padding:var(--hm-space-3) var(--hm-space-4)}
   main,.hm-tab-panel{gap:var(--hm-space-3);padding:var(--hm-space-3)}
   .col{gap:var(--hm-space-3);min-width:0}
-  .hm-card,.dashCard,.gameCard,.relHubCard,.possMetric,.possTeam,.possCoverage,
+  .hm-card-pad,.dashCard,.gameCard,.relHubCard,.possMetric,.possTeam,.possCoverage,
   .relPlayerCard,.relTeamCard,.relGameCard,.relFocusCard{
     background:var(--hm-surface);border-color:var(--hm-border);
     border-radius:var(--hm-radius-lg);box-shadow:var(--hm-shadow-sm);min-width:0}
@@ -932,7 +932,7 @@
 .perfilCard{background-color:var(--card,#ffffff);color:var(--text,#14213d)}
 @media print{.appFeedback,.hm-dialog-overlay{display:none!important}}
 /* Video guiado: proximo passo unico + progresso simples */
-.videoNext{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px;border:2px solid var(--hm-primary);border-radius:var(--hm-radius-xl);background:var(--hm-primary-soft);color:var(--hm-text)}
+.videoNext{min-width:0;box-shadow:var(--hm-shadow-sm);display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px;border:2px solid var(--hm-primary);border-radius:var(--hm-radius-xl);background:var(--hm-primary-soft);color:var(--hm-text)}
 .videoNext small{display:block;font-weight:950;text-transform:uppercase;letter-spacing:.07em;color:var(--hm-primary-strong)}
 .videoNext b{display:block;font-size:clamp(20px,3vw,28px);line-height:1.15;margin:3px 0}
 .videoNext p{margin:0;color:var(--hm-text);font-weight:700}
@@ -2172,6 +2172,9 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 /* Arquitectura etapa 5 + bloco D: componentes hm-* unicos em todas
    as superficies; aliases legados removidos, visual igual. */
 .hm-btn{min-width:0}
+/* Bloco F: hm-card e o componente comum estrutural de todos os
+   cartoes (variantes so dao layout/superficie propria; hm-card-pad
+   da a superficie comum). */
 .hm-card{min-width:0}
 .hm-tabs{min-width:0}
 .hm-tab{min-width:0}

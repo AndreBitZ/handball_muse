@@ -75,6 +75,7 @@ export function uiCard({
     `${title ? `<h${level}>${esc(title)}</h${level}>` : ""}${bodyHtml}</${el}>`;
 }
 
+/** @param {any} options */
 export function uiTabs({
   tabs = [], active = "", idPrefix = "hmTab", panelPrefix = "hmPanel",
   className = "", label = "", dataKey = "hmTab"

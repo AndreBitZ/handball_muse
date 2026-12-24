@@ -1,12 +1,12 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.102.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.102.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.102.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.103.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.103.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.103.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.103.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
@@ -266,7 +266,7 @@ ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
   if(g.defAdv===undefined) g.defAdv = "6-0";
   g.courtFlip=false; // campo nunca espelhado, tambem em jogos antigos por terminar
 },{validate:"lifecycle",snapshot:false});
-const $ = id => document.getElementById(id);
+/** @type {(id: string) => any} */ const $ = id => document.getElementById(id);
 // Etapa 7: IndexedDB por entidades e a fonte principal de arranque.
 // localStorage guarda apenas definicoes/emergencia do jogo activo; a copia
 // integral antiga em kv fica intocada como rollback de migracao, nao e

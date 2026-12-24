@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06f-live-mapas-plusminus.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.102.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.102.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.103.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.103.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.103.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.103.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.103.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,8 +45,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, grDisplay, grField, liveBarPct, liveExact } from "./06c-live-resumo.mjs?v=v8.102.0";
-import { playerStats } from "./06d-live-individual.mjs?v=v8.102.0";
+import { fmt1, fmt2, grDisplay, grField, liveBarPct, liveExact } from "./06c-live-resumo.mjs?v=v8.103.0";
+import { playerStats } from "./06d-live-individual.mjs?v=v8.103.0";
 // __HM_BODY__
 // Mapas ao vivo (v8.45.0): mesma leitura dos relatorios de jogo, sobre o
 // jogo em curso. Campo sempre normal (Esq esquerda, Dir direita), nas
@@ -288,7 +288,7 @@ export function pmHighlight(label,c,metric,tone){
 export function plusMinusHtml(game,opts={}){
   if(!game)return "";
   const tab=["coletivo","individual"].includes(opts.tab)?opts.tab:"coletivo";
-  const labelHome=opts.homeLabel||labelHome, labelAway=opts.awayLabel||labelAway;
+  const labelHome=opts.homeLabel||homeLabel(), labelAway=opts.awayLabel||oppLabel();
   const poss=HandballPossessions.stats(game);
   const now=opts.nowSec!=null?opts.nowSec:(game.finished?3600:(game.part-1)*1800+partSec());
   let ratings=opts.ratings;
@@ -334,13 +334,13 @@ export function plusMinusHtml(game,opts={}){
         <h2>${escHtml(label)}</h2></div><span>${data.combos.length} combinação(ões) exacta(s) · ${h.eligible} com amostra mínima · sete exacto ${st.coverage.teams[team].exactSevenPct==null?"—":Math.round(st.coverage.teams[team].exactSevenPct*100)+"% do tempo coberto"} · remates atribuídos ${st.coverage.teams[team].shotsAttributedExact}/${st.coverage.teams[team].shots}${st.coverage.teams[team].shotsConflict?" · "+st.coverage.teams[team].shotsConflict+" conflito(s) snapshot/stint":""}</span></div>
         ${h.provisional?'<p class="warn">Nenhum sete atingiu 5 minutos e 10 posses: os quatro destaques abaixo são provisórios e podem ser ruído.</p>':""}
         <div class="pmDecisionGrid">
-          <article class="pmDecisionCard good"><small>Decisão colectiva</small>
+          <article class="hm-card pmDecisionCard good"><small>Decisão colectiva</small>
             <h3>Vantagem repetida</h3>
             ${data.decision.repeatedAdvantage.length?`<ul>${data.decision.repeatedAdvantage.map(pmComboShort).join("")}</ul>`
               :'<p class="hint">Ainda nenhum sete positivo em golos e xG em períodos repetidos.</p>'}
             ${data.decision.advantageToConfirm.length?`<p class="hint"><b>A confirmar:</b> ${data.decision.advantageToConfirm.length} sete(s) positivo(s) sem repetição suficiente.</p>`:""}
           </article>
-          <article class="pmDecisionCard bad"><small>Alerta colectivo</small>
+          <article class="hm-card pmDecisionCard bad"><small>Alerta colectivo</small>
             <h3>Sofre sem criar</h3>
             ${data.decision.suffersWithoutCreating.length?`<ul>${data.decision.suffersWithoutCreating.map(pmComboShort).join("")}</ul>`
               :'<p class="hint">Nenhum sete com amostra mínima está negativo em golos e xG com criação abaixo do concedido.</p>'}
@@ -380,12 +380,12 @@ export function plusMinusHtml(game,opts={}){
       return `<section class="hm-card hm-card-pad pmTeam ${tone}"><div class="pmTeamHead"><div><small>Individual</small>
         <h2>${escHtml(label)}</h2></div><span>amostra mínima primeiro, depois evidência encolhida pela amostra</span></div>
         <div class="pmDecisionGrid">
-          <article class="pmDecisionCard good"><small>Cruzamento com rating</small>
+          <article class="hm-card pmDecisionCard good"><small>Cruzamento com rating</small>
             <h3>Impacto confirma</h3>
             ${dec.confirms.length?`<ul>${dec.confirms.map(pmPlayerShort).join("")}</ul>`
               :'<p class="hint">Ainda sem atleta com Plus/Minus, xG e rating alinhados com amostra suficiente.</p>'}
           </article>
-          <article class="pmDecisionCard warn"><small>Cruzamento com rating</small>
+          <article class="hm-card pmDecisionCard warn"><small>Cruzamento com rating</small>
             <h3>Impacto contradiz — investigar</h3>
             ${dec.contradicts.length?`<ul>${dec.contradicts.map(pmPlayerShort).join("")}</ul>`
               :'<p class="hint">Sem contradição forte entre impacto colectivo, xG e produção individual.</p>'}

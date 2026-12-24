@@ -2,8 +2,8 @@
 // Video por abas de trabalho; a chave Nvidia vive nas Definicoes.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.102.0";
-import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.102.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.103.0";
+import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.103.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },
@@ -124,12 +124,12 @@ export function bindVideoWorkTabs(root, gameId, deps = {}) {
 // Avancado mostra apenas estado e atalho: o campo da chave vive nas
 // Definicoes, para nao haver duas entradas nem valores duplicados.
 export function aiKeyStatusHtml(configured, canEdit) {
-  if (!canEdit) return `<div class="videoCard nvidiaKeyCard" id="nvidiaKeyCard">
+  if (!canEdit) return `<div class="hm-card videoCard nvidiaKeyCard" id="nvidiaKeyCard">
     <h4>API Nvidia — só no Mac</h4>
     <p class="hint">O ajudante local corre no Mac, a partir de <b>Mais → Definições → API Nvidia</b>.
     Nunca vem para este aparelho, para a Drive ou para a sincronização.
     O POC faz-se só no Mac e exige consentimento explícito em cada execução.</p></div>`;
-  return `<div class="videoCard nvidiaKeyCard" id="nvidiaKeyCard">
+  return `<div class="hm-card videoCard nvidiaKeyCard" id="nvidiaKeyCard">
     <h4>API Nvidia — estado</h4>
     <p class="hint" id="nvidiaVideoKeyState"><b>${configured
       ? "Ponte local activa ou ajudante emparelhado neste Mac."

@@ -7,11 +7,10 @@
 // e as zonas do campo fora do enquadramento declarado ficam NAO OBSERVADAS.
 // Identidade so entra depois, manualmente, por assignManualIdentity.
 // Sem DOM, sem rede e sem upload: frames nunca saem do Mac.
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.103.0";
 
 export const TRACKING_POC_LIMITS = Object.freeze({
   maxDurationSeconds: 60,
-  minDurationSeconds: 5,
   maxFrames: 241,
   maxTracks: 40,
   maxDetectionsPerFrame: 24,
@@ -388,7 +387,7 @@ export function trackingAnnotationsAt(run, second, intervalSeconds) {
     num(run.sampleIntervalSeconds) ?? 0.5) * 0.75);
   return (Array.isArray(run.tracks) ? run.tracks : []).flatMap(track => {
     const points = Array.isArray(track.points) ? track.points : [];
-    let bestPoint = null, bestDelta = Infinity;
+    /** @type {any} */ let bestPoint = null, bestDelta = Infinity;
     points.forEach(point => {
       const delta = Math.abs((num(point.t) ?? Infinity) - t);
       if (delta < bestDelta) { bestDelta = delta; bestPoint = point; }

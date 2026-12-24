@@ -352,8 +352,22 @@ e não mistura Dados obtidos com Dados FAP.
 
 Tipos JSDoc são verificados sem build: `npm run tipos`
 (`scripts/tipos.mjs` + `tsconfig.json`, `tsc --noEmit`, TypeScript só
-devDependency) cobre contratos, versão, estado central, componentes,
-adaptadores e núcleo estatístico. O runner de qualidade inclui
+devDependency). Desde o bloco F cobre a app inteira — todos os módulos
+de `app/js`, ecrãs/DOM incluídos, mais `app/sw.js` — numa cópia sombra
+temporária com o `?v=<versão>` removido dos especificadores (o tsc não
+resolve imports versionados; os ficheiros servidos não mudam).
+`tipos/globais.d.ts` declara só plataforma que a lib DOM não cobre
+(Safari, service worker, erros enriquecidos, propriedades dos controlos
+consultados por id/selector). O runner de qualidade inclui
 `tipos-jsdoc` no rápido e no completo; CI corre a mesma qualidade
 completa depois de `npm install`. Não há ficheiros gerados nem runtime
 novo na app.
+
+## Arquitectura bloco F — tipos toda a app e cartões variantes
+
+`hm-card` é o componente comum estrutural de todos os cartões: as
+variantes nomeadas (`videoCard`, `rosterCard`, `perfilCard`, `dashCard`,
+`gameCard`, `rel*Card`, `tc*Card`, `pmDecisionCard`, `live*Card`, …)
+nascem `hm-card <variante>` nos templates e a variante só dá
+layout/superfície própria; a superfície comum vive em `hm-card-pad`.
+O verificador falha se um cartão variante nascer sem `hm-card`.

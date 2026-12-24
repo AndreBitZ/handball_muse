@@ -1,4 +1,4 @@
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.103.0";
 // handball_muse modulo 27-consulta-cortes.mjs - etapa 7 pos-jogo.
 // Modulo PURO: consulta de cortes no iPad por timestamps YouTube,
 // filtros premium, Minha seleccao/listas guardadas e sequencia.
@@ -302,7 +302,9 @@ export function consultationSummary(clipsInput) {
   const windows = reps.map(c => [Number(c.startSeconds) || 0,
       Math.max(Number(c.startSeconds) || 0, Number(c.endSeconds) || 0)])
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
-  let duration = 0, openStart = null, openEnd = null;
+  let duration = 0;
+  /** @type {any} */ let openStart = null;
+  /** @type {any} */ let openEnd = null;
   windows.forEach(([start, end]) => {
     if (openStart === null) { openStart = start; openEnd = end; return; }
     if (start <= openEnd) openEnd = Math.max(openEnd, end);

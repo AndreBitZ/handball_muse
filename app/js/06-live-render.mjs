@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.102.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.103.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.103.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -264,7 +264,7 @@ function renderPlayers(){
         (!ctx.game.player[2]||!pl[2]||String(ctx.game.player[2])===String(pl[2]));
       const courtLabelBtn=isPending?"Cancelar entrada":isSubTarget?"Substituir":on?"Sair":"Entrar";
       const grMarked=isGr||(isPending&&pendHere.asGr);
-      return `<article class="livePlayerCard ${on?"onCourt":"bench"} ${selected?"sel":""} ${isGr?"isGr":""} ${isPending?"subPending":""} ${isSubTarget?"subTarget":""}" data-live-team="${team}" data-n="${escHtml(pl[0])}">
+      return `<article class="hm-card livePlayerCard ${on?"onCourt":"bench"} ${selected?"sel":""} ${isGr?"isGr":""} ${isPending?"subPending":""} ${isSubTarget?"subTarget":""}" data-live-team="${team}" data-n="${escHtml(pl[0])}">
         <button class="hm-btn livePlayerMain player ${selected?"sel":""}" data-select-player="${escHtml(pl[0])}" data-select-team="${team}" aria-pressed="${selected?"true":"false"}" aria-label="${isSubTarget?"Substituir por "+escHtml(nomeCurto(pendHere.player[1]))+", sai":"Seleccionar"} ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))}${isSubTarget?"":" para o evento"}">
           ${livePhotoHtml(team,pl)}<b>${escHtml(pl[0])}</b><span>${escHtml(nomeCurto(pl[1]))}</span>
           <small>${escHtml(positionOf(team,pl,isGr))}</small>
@@ -420,12 +420,12 @@ function renderPlayers(){
       const team=pair.counterpart.equipa;
       const onCourt=new Set(ctx.game.onCourtByTeam[team]||[]);
       const roster=[...(ctx.game.rosters[team]||[])].sort((a,b)=>
-        (onCourt.has(courtKey(b))-onCourt.has(courtKey(a))) ||
+        (Number(onCourt.has(courtKey(b)))-Number(onCourt.has(courtKey(a)))) ||
         (Number(a[0])||0)-(Number(b[0])||0));
       const pergunta=pair.counterpartRole==="fez"
         ? (pair.kind==="bloco"?"Quem fez o bloco?":"Quem fez o roubo?")
         : (pair.kind==="bloco"?"Quem sofreu o bloco?":"Quem sofreu o roubo?");
-      pairEl.innerHTML=`<section class="pairPickerCard" aria-label="Identificar contraparte">
+      pairEl.innerHTML=`<section class="hm-card pairPickerCard" aria-label="Identificar contraparte">
         <div class="pairPickerHead"><div><h3>${pergunta}</h3>
         <p>Evento já gravado: ${escHtml(resultLabel(ev.resultado))} · ${escHtml(courtLabel(ev.equipa))} nº${escHtml(ev.numero??"")} ${escHtml(nomeCurto(ev.jogadora||""))} ${pair.primaryRole==="sofreu"?"sofreu":"fez"}. Toca na adversária de ${escHtml(courtLabel(team))} que ${pair.counterpartRole} para contar fez e sofreu.</p></div>
         <button class="hm-btn" type="button" data-pair-cancel>Sem identificar / cancelar</button></div>
@@ -546,7 +546,7 @@ function renderCourt(){
     const zona = z[2];
     const label = z[0];
     return `<rect class="zone" x="${z[3]}" y="${z[4]}" width="${z[5]}" height="${z[6]}" rx="10" data-tipo="${z[1]}" data-zona="${zona}" role="button" tabindex="0" aria-label="Remate ${label}"></rect>
-     <text class="zlabel" x="${z[3]+z[5]/2}" y="${z[4]+z[6]/2+5}" aria-hidden="true">${label}</text>`; }).join("")
+     <text class="zlabel" x="${Number(z[3])+Number(z[5])/2}" y="${Number(z[4])+Number(z[6])/2+5}" aria-hidden="true">${label}</text>`; }).join("")
     + `<g transform="scale(30)">${HandballCourt.halfCourtLinesSvg()}</g>`;
   document.querySelectorAll(".zone").forEach(r => {
     const pick=() => {
