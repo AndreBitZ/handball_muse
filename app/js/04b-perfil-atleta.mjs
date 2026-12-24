@@ -1,12 +1,12 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.106.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.106.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.106.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.106.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.106.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.106.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.106.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.107.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.107.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.107.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.107.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.107.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.107.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.107.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -39,8 +39,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.106.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.106.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.107.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.107.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){

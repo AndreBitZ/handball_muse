@@ -343,7 +343,7 @@ for (const name of pureFiles) {
     throw new Error("app.css sem componente comum estrutural hm-card blocoF");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3`);
 
 // Bloco 1 Boris Cherny: verificacao ponta a ponta segura nao pode sair
 // da rotina. Skill + doc + script sintetico + integracao na qualidade.
@@ -405,4 +405,40 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   const workflow = fs.readFileSync(path.join(root, ".github/workflows/verificar.yml"), "utf8");
   if (!workflow.includes("qualidade.mjs --completo"))
     throw new Error("workflow CI nao corre qualidade completa etapa7");
+}
+
+// Bloco 3 Boris Cherny: manutencao semanal nao pode sair da rotina.
+// Script + doc + skill + qualidade completo + CI agendado, sem apagar
+// codigo morto nem publicar alteracoes arriscadas sem prova.
+{
+  const script = fs.readFileSync(path.join(root,
+    "scripts/manutencao-semanal.mjs"), "utf8");
+  const doc = fs.readFileSync(path.join(root,
+    "docs/manutencao-semanal.md"), "utf8");
+  const skill = fs.readFileSync(path.join(root,
+    ".claude/skills/manutencao-semanal/SKILL.md"), "utf8");
+  const qualidade = fs.readFileSync(path.join(root, "scripts/qualidade.mjs"), "utf8");
+  const workflow = fs.readFileSync(path.join(root,
+    ".github/workflows/verificar.yml"), "utf8");
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  for (const needle of ["OPTIMIZATION_TARGETS", "fuzzSeed", "codigo morto candidato",
+      "--instaveis", "revisao automatica", "nunca apaga"])
+    if (!script.includes(needle)) throw new Error("manutencao bloco3 sem " + needle);
+  for (const needle of ["npm run manutencao", "nunca apagados pela rotina",
+      "Metas de optimização", "sem publicar alterações arriscadas",
+      "permissão GitHub workflows"])
+    if (!doc.includes(needle)) throw new Error("doc manutencao bloco3 sem " + needle);
+  for (const needle of ["manutencao:instaveis", "nunca apagado pela rotina",
+      "seed fixa"])
+    if (!skill.includes(needle)) throw new Error("skill manutencao bloco3 sem " + needle);
+  if (!qualidade.includes("manutencao-semanal.mjs"))
+    throw new Error("qualidade completo sem manutencao bloco3");
+  for (const needle of ["schedule", "workflow_dispatch",
+      "manutencao-semanal.mjs --instaveis", "contents: read"])
+    if (!workflow.includes(needle)) throw new Error("workflow bloco3 sem " + needle);
+  if (!pkg.scripts?.manutencao || !pkg.scripts?.["manutencao:instaveis"])
+    throw new Error("package.json sem scripts manutencao bloco3");
+  if (!readme.includes("docs/manutencao-semanal.md"))
+    throw new Error("README sem ligacao manutencao bloco3");
 }

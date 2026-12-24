@@ -16,6 +16,8 @@ Ferramentas de análise ao vivo de andebol do Lusitano sénior feminino, constru
 - **docs/DESIGN.md** — hierarquia visual, Ao vivo, consulta, relatórios e regras de mudança/defeito.
 - **docs/SECURITY.md** — activos, fronteiras, modelo de ameaça, limites duros e publicação/incidente.
 - **docs/definicoes.md** — definições literais do André; **docs/verificacao-ponta-a-ponta.md** — verificação automatizada e no aparelho.
+- **docs/manutencao-semanal.md** — rotina semanal: código morto, fuzz, testes instáveis, bundle, docs, revisão automática e metas de optimização.
+- **docs/modulos.md** — mapa de módulos e fronteiras da arquitectura.
 
 ## Princípios
 
