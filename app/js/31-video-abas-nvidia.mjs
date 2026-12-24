@@ -2,7 +2,8 @@
 // Video por abas de trabalho; a chave Nvidia vive nas Definicoes.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.94.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.95.0";
+import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.95.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },
@@ -31,21 +32,18 @@ export function initialVideoWorkTab(gameId, suggested) {
 
 export function videoWorkTabsHtml(active) {
   const current = isVideoWorkTab(active) ? active : "video";
-  return `<div class="videoWorkTabs" role="tablist" aria-label="Trabalho de vídeo">` +
-    VIDEO_WORK_TABS.map(tab => {
-      const selected = tab.key === current;
-      return `<button type="button" role="tab" id="videoTab-${tab.key}" ` +
-        `aria-selected="${selected}" aria-controls="videoPanel-${tab.key}" ` +
-        `tabindex="${selected ? "0" : "-1"}" data-video-work-tab="${tab.key}" ` +
-        `class="${selected ? "primary" : ""}">${escHtml(tab.label)}</button>`;
-    }).join("") + `</div>`;
+  return uiTabs({
+    tabs: VIDEO_WORK_TABS, active: current, idPrefix: "videoTab",
+    panelPrefix: "videoPanel", className: "videoWorkTabs",
+    label: "Trabalho de vídeo", dataKey: "videoWorkTab"
+  });
 }
 
 export function videoPanelOpenHtml(key, active, label) {
-  const selected = key === active;
-  return `<div class="videoWorkPanel" role="tabpanel" id="videoPanel-${key}" ` +
-    `aria-labelledby="videoTab-${key}" data-video-work-panel="${key}"` +
-    `${selected ? "" : " hidden"}><h3 class="videoPanelTitle">${escHtml(label)}</h3>`;
+  return uiTabPanelOpen({
+    key, active, idPrefix: "videoTab", panelPrefix: "videoPanel",
+    title: label, className: "videoWorkPanel", dataKey: "videoWorkPanel"
+  });
 }
 
 // step: [titulo, texto, abaDestino, rotuloBotao, idDestino]
@@ -53,11 +51,12 @@ export function videoNextBannerHtml(step) {
   if (!step) return "";
   const [title, text, targetTab, buttonLabel, targetId] = step;
   const button = targetTab && buttonLabel
-    ? `<button type="button" class="primary" data-video-tab-go="${escHtml(targetTab)}"` +
-      `${targetId ? ` data-video-target="${escHtml(targetId)}"` : ""}>${escHtml(buttonLabel)}</button>`
+    ? uiButton({ label:buttonLabel, variant:"primary",
+        data:{ videoTabGo:targetTab, videoTarget:targetId || undefined } })
     : "";
-  return `<div class="videoNext"><div><small>Próximo passo</small>` +
-    `<b>${escHtml(title)}</b><p>${escHtml(text)}</p></div>${button}</div>`;
+  return uiCard({ className:"videoNext",
+    bodyHtml:`<div><small>Próximo passo</small><b>${escHtml(title)}</b>` +
+      `<p>${escHtml(text)}</p></div>${button}` });
 }
 
 export function activateVideoWorkTab(root, gameId, key, options = {}) {
@@ -67,6 +66,7 @@ export function activateVideoWorkTab(root, gameId, key, options = {}) {
     button.setAttribute("aria-selected", String(selected));
     button.tabIndex = selected ? 0 : -1;
     button.classList.toggle("primary", selected);
+    button.classList.toggle("hm-btn-primary", selected);
     if (selected && options.focusTab) button.focus({ preventScroll: true });
   });
   root.querySelectorAll("[data-video-work-panel]").forEach(panel => {

@@ -106,4 +106,46 @@ for (const name of pureFiles) {
   }
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4`);
+// Arquitectura etapa 5: componentes hm-* reutilizaveis, tokens
+// semanticos/cor/espaco, dialogo opaco e CSS morto fora. O tecto trava
+// regressao para o tamanho historico sem fingir que CSS acabou.
+{
+  const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
+  const cssBytes = Buffer.byteLength(css);
+  if (cssBytes > 161500)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto etapa5 161500; remover CSS morto/duplicado`);
+  for (const token of ["--hm-color-surface:var(--hm-surface)",
+      "--hm-color-primary:var(--hm-primary)", "--hm-space-4:16px",
+      "--hm-control-min:44px", "--hm-control-lg:52px",
+      "--hm-dialog-backdrop:rgba(2,6,23,.78)", "--hm-map-max:520px"])
+    if (!css.includes(token)) throw new Error(`token etapa5 em falta: ${token}`);
+  for (const selector of [".hm-btn", ".hm-btn-primary", ".hm-card",
+      ".hm-tabs", ".hm-tab", ".hm-tab-panel", ".hm-chip", ".hm-map",
+      ".hm-dialog-overlay", ".hm-dialog-card", ".hm-toast"])
+    if (!css.includes(selector)) throw new Error(`componente CSS em falta: ${selector}`);
+  for (const dead of [".teamBtn", ".fotoMini", ".relTopo", ".relScore",
+      ".videoSteps", ".videoAdvanced", ".liveTopSide", ".liveReadingCol",
+      ".tcZoneLayout", ".tcCourtCard", ".tcDimGrid", ".tcPartsGrid",
+      ".tcGkLayout", ".tcGkRing", ".zoneLabel"])
+    if (css.includes(dead)) throw new Error(`CSS morto voltou: ${dead}`);
+  const defined = new Set([...css.matchAll(/(--hm-[\w-]+)\s*:/g)].map(m => m[1]));
+  const usedNoFallback = new Set([...css.matchAll(/var\((--hm-[\w-]+)\)/g)].map(m => m[1]));
+  const undefinedVars = [...usedNoFallback].filter(name => !defined.has(name));
+  if (undefinedVars.length)
+    throw new Error(`variaveis CSS sem definicao: ${undefinedVars.join(",")}`);
+  const ui = fs.readFileSync(path.join(root, "app/js/00d-componentes-ui.mjs"), "utf8");
+  if (/\b(document|localStorage|fetch)\b|contexto\.mjs|01a-nucleo/.test(
+      ui.replace(/mountConfirmDialog[\s\S]*$/, "")))
+    throw new Error("componentes de string atravessaram fronteira de apresentacao");
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "00d-componentes-ui.mjs"],
+      ["app/sw.js", "00d-componentes-ui.mjs"],
+      ["app/js/01-utils-xg.mjs", "mountConfirmDialog"],
+      ["app/js/01b-campo-oficial.mjs", "uiMapShell"],
+      ["app/js/31-video-abas-nvidia.mjs", "uiTabs"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem componente etapa5 ${needle}`);
+  }
+}
+
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5`);

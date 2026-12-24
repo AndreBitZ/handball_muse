@@ -20,6 +20,20 @@ sem copiar funções para `ctx`. Tecto de 60 KB por módulo de
 ecrã/domínio em `scripts/verificar.mjs` (excepção nomeada:
 `22-posjogo-sync.mjs`, contrato puro único).
 
+## Arquitectura etapa 5 — componentes e CSS reutilizáveis
+
+`00d-componentes-ui.mjs` é a fonte de apresentação para botões, cartões,
+abas/painéis, chips, mapas e diálogo de confirmação (`hm-btn`, `hm-card`,
+`hm-tabs`/`hm-tab`, `hm-map`, `hm-dialog-*`, `hm-toast`). Texto e atributos
+são escapados; diálogo/toast continuam por DOM/`textContent`. Vídeo,
+mapa de remates, feedback/confirmação e HTML estático já usam estes
+componentes; classes legadas ficam como aliases nas mesmas regras CSS,
+sem nova linguagem visual. Tokens semânticos de cor (`--hm-color-*`),
+espaçamento (`--hm-space-*`), controlos, diálogo e mapa vivem em
+`app/css/app.css`, com claro/escuro pelos mesmos aliases. CSS morto de
+leituras substituídas foi removido e `scripts/verificar.mjs` impõe tecto,
+tokens/componentes presentes, variáveis definidas e classes mortas fora.
+
 ## Ordem de carregamento (determinística)
 
 Scripts clássicos, carregados por esta ordem em `index.html`, partilhando o

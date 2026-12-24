@@ -3,8 +3,9 @@
 // 01a-nucleo-estatistico.mjs. Este modulo reexporta esses nomes apenas
 // por compatibilidade dos ecras existentes; codigo novo de calculo deve
 // importar directamente do nucleo puro.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.94.0";
-export { APP_VERSION } from "./00b-versao.mjs?v=v8.94.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.95.0";
+import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.95.0";
+export { APP_VERSION } from "./00b-versao.mjs?v=v8.95.0";
 export {
   EMPTY_ROSTERS, RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS,
   pairInfo, pairPoints, pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL,
@@ -17,7 +18,7 @@ export {
   isBlockedShotForTeam, paceTeamOfEvent, isPaceSimpleEvent,
   isPaceCompleteEvent, STATISTICAL_CONVENTIONS_PT, pointsOf,
   HandballStats
-} from "./01a-nucleo-estatistico.mjs?v=v8.94.0";
+} from "./01a-nucleo-estatistico.mjs?v=v8.95.0";
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};
@@ -156,17 +157,17 @@ let feedbackQueue=[], feedbackShowing=false, feedbackTimer=null;
 function feedbackHost(){
   if(typeof document==="undefined") return null;
   let h=document.getElementById("appFeedback");
-  if(!h){h=document.createElement("div");h.id="appFeedback";h.className="appFeedback";
+  if(!h){h=document.createElement("div");h.id="appFeedback";h.className="appFeedback hm-feedback";
     h.setAttribute("aria-live","polite");document.body.appendChild(h);}
   return h;
 }
 function showNextFeedback(){
   const h=feedbackHost(); if(!h||feedbackShowing||!feedbackQueue.length)return;
   feedbackShowing=true; const item=feedbackQueue.shift();
-  const box=document.createElement("div"); box.className="appToast "+(item.kind||"info");
+  const box=document.createElement("div"); box.className=cx("appToast",UI_CLASSES.toast,item.kind||"info");
   box.setAttribute("role",item.kind==="erro"?"alert":"status");
   const txt=document.createElement("span"); txt.textContent=String(item.message??"");
-  const close=document.createElement("button"); close.type="button"; close.textContent="Fechar";
+  const close=document.createElement("button"); close.type="button"; close.className=UI_CLASSES.button; close.textContent="Fechar";
   close.setAttribute("aria-label","Fechar mensagem");
   const done=()=>{clearTimeout(feedbackTimer);box.remove();feedbackShowing=false;showNextFeedback();};
   close.onclick=done; box.append(txt,close); h.replaceChildren(box);
@@ -181,17 +182,9 @@ export function mostrarMensagem(message,kind){
 export function confirmarNaApp(message,confirmLabel){
   if(typeof document==="undefined") return Promise.resolve(false);
   return new Promise(resolve=>{
-    const overlay=document.createElement("div"); overlay.className="appConfirmOverlay";
-    overlay.setAttribute("role","dialog"); overlay.setAttribute("aria-modal","true");
-    const card=document.createElement("div"); card.className="appConfirmCard";
-    const txt=document.createElement("p"); txt.id="appConfirmText";
-    txt.textContent=String(message??"");
-    overlay.setAttribute("aria-describedby","appConfirmText");
+    const {overlay,card,txt,row,cancel,ok}=mountConfirmDialog(document,{
+      message,confirmLabel:confirmLabel||"Confirmar"});
     const previousFocus=document.activeElement;
-    const row=document.createElement("div"); row.className="row";
-    const cancel=document.createElement("button"); cancel.type="button"; cancel.textContent="Cancelar";
-    const ok=document.createElement("button"); ok.type="button"; ok.className="primary";
-    ok.textContent=confirmLabel||"Confirmar";
     const done=value=>{document.removeEventListener("keydown",onKey);overlay.remove();
       if(previousFocus&&previousFocus.focus)previousFocus.focus();resolve(value);};
     const onKey=e=>{if(e.key==="Escape")done(false);
@@ -200,7 +193,6 @@ export function confirmarNaApp(message,confirmLabel){
     cancel.onclick=()=>done(false); ok.onclick=()=>done(true);
     overlay.onclick=e=>{if(e.target===overlay)done(false);};
     document.addEventListener("keydown",onKey);
-    row.append(cancel,ok); card.append(txt,row); overlay.appendChild(card);
     document.body.appendChild(overlay); cancel.focus();
   });
 }

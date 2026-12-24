@@ -52,6 +52,7 @@ function inlineModules() {
     "const HandballContracts=(()=>{\n"+strip(read("00-contratos-dados.mjs"))+"\nreturn HandballContracts;})();",
     strip(read("00b-versao.mjs")),
     strip(read("01a-nucleo-estatistico.mjs")),
+    strip(read("00d-componentes-ui.mjs")),
     strip(read("01-utils-xg.mjs")),
     "const HandballCourt=(()=>{\n"+strip(read("01b-campo-oficial.mjs"))+"\nreturn HandballCourt;})();",
     "const HandballPossessions=(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\nreturn HandballPossessions;})();",

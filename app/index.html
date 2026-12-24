@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.94.0">
-<link rel="icon" href="icon.svg?v=v8.94.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.95.0">
+<link rel="icon" href="icon.svg?v=v8.95.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.94.0">
+<link rel="stylesheet" href="css/app.css?v=v8.95.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -45,9 +45,9 @@
         </label>
         <p class="hint">Só colas isto uma vez neste aparelho. Fica guardado localmente, mascarado e nunca é mostrado outra vez. Não envies na conversa nem em fotografia. Campo vazio mantém o valor já guardado.</p>
       </details>
-      <button id="onboardingStartBtn" class="primary localLockMainBtn" type="button">Ligar e sincronizar</button>
+      <button id="onboardingStartBtn" class="primary localLockMainBtn hm-btn hm-btn-primary" type="button">Ligar e sincronizar</button>
       <div id="onboardingInspectResult" class="hint"></div>
-      <button id="onboardingConfirmBtn" class="primary localLockMainBtn" type="button" hidden>Confirmar esta base e sincronizar</button>
+      <button id="onboardingConfirmBtn" class="primary localLockMainBtn hm-btn hm-btn-primary" type="button" hidden>Confirmar esta base e sincronizar</button>
       <button id="onboardingFolderBtn" class="localLockStepBtn" type="button" hidden>Escolher pasta manualmente</button>
       <button id="onboardingCancelPickerBtn" class="localLockStepBtn" type="button" hidden>Cancelar selector Google e desbloquear</button>
       <div id="onboardingShellWarning" class="hint" hidden></div>
@@ -56,14 +56,14 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.94.0"></script>
+<script src="js/atualizar.js?v=v8.95.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
   <div class="score" style="display:none"><span class="lus" id="scoreLus">0</span> – <span class="adv" id="scoreAdv">0</span></div>
   <div id="clock" style="display:none">00:00</div>
   <span id="partLabel" style="font-weight:800;display:none">1.ª parte</span>
-  <button id="clockBtn" style="display:none" class="primary">Iniciar</button>
+  <button id="clockBtn" style="display:none" class="primary hm-btn hm-btn-primary">Iniciar</button>
   <button id="partBtn" style="display:none">Fim da 1.ª parte</button>
   <button id="endBtn" style="display:none" style="font-weight:800">Fim do jogo</button>
   <button id="undoBtn" style="display:none">Desfazer</button>
@@ -79,16 +79,16 @@
     <button type="button" id="timeOutBtn" aria-expanded="false">Time Out</button>
     <div id="timeOutPicker" hidden aria-live="polite"></div>
   </nav>
-  <button id="driveBtn" class="primary">Sincronizar Drive</button>
+  <button id="driveBtn" class="primary hm-btn hm-btn-primary">Sincronizar Drive</button>
   <span class="chip" id="xgChip" style="display:none">xG 0 – 0</span>
   <span id="savedAt"></span>
 </header>
 <nav id="tabNav" aria-label="Navegação principal">
-  <button class="tabBtn" id="tab-inicio" data-tab="inicio">Hoje</button>
-  <button class="tabBtn" id="tab-live" data-tab="live">Ao vivo</button>
-  <button class="tabBtn" id="tab-jogos" data-tab="jogos">Jogos</button>
-  <button class="tabBtn" id="tab-equipas" data-tab="equipas">Equipas</button>
-  <button class="tabBtn" id="tab-mais" data-tab="mais">Mais</button>
+  <button class="tabBtn hm-btn hm-tab" id="tab-inicio" data-tab="inicio">Hoje</button>
+  <button class="tabBtn hm-btn hm-tab" id="tab-live" data-tab="live">Ao vivo</button>
+  <button class="tabBtn hm-btn hm-tab" id="tab-jogos" data-tab="jogos">Jogos</button>
+  <button class="tabBtn hm-btn hm-tab" id="tab-equipas" data-tab="equipas">Equipas</button>
+  <button class="tabBtn hm-btn hm-tab" id="tab-mais" data-tab="mais">Mais</button>
 </nav>
 <div id="bootStatus" role="alert" aria-live="polite" hidden style="margin:10px;padding:12px;border:2px solid #b45309;border-radius:12px;font-weight:700"></div>
 <div id="liveLockBar">Modo Ao vivo bloqueado — foco no registo. As outras abas desbloqueiam no Fim do jogo.</div>
@@ -103,7 +103,7 @@
 <main id="panel-live" aria-label="Ao vivo" hidden>
   <div id="liveViewRecolha" class="liveView" data-live-panel="recolha">
   <div class="liveTopRow">
-  <section class="card liveGameCard">
+  <section class="card liveGameCard hm-card">
     <h2>Jogo</h2>
     <div class="row">
       <select id="gameSel" style="flex:2"></select>
@@ -122,7 +122,7 @@
   </section>
   </div>
 
-  <section class="card liveRostersCard" id="liveRostersCard">
+  <section class="card liveRostersCard hm-card" id="liveRostersCard">
     <h2>1 · Plantéis — toca na jogadora para o evento</h2>
     <p class="hint">Os dois plantéis estão sempre visíveis, lado a lado. Tocar no cartão selecciona equipa e jogadora para registar; <b>Entrar/Sair</b> mexe só no campo e <b>GR</b> escolhe a guarda-redes em campo.</p>
     <div id="liveRosters" class="liveRosters" aria-label="Plantéis das duas equipas"></div>
@@ -131,7 +131,7 @@
 
   <div class="liveRestRow">
   <div class="col liveRegisterCol">
-  <section class="card liveContextCard">
+  <section class="card liveContextCard hm-card">
     <h2>Contexto do evento</h2>
     <div id="focusPanel"></div>
     <div class="row" id="situacao"></div>
@@ -140,11 +140,11 @@
     <div class="row" id="defAdvRow" style="margin-top:6px"></div>
   </section>
 
-  <section class="card" id="liveResultCard">
+  <section class="card hm-card" id="liveResultCard">
     <div id="lastEvent"><span id="lastEventTxt"></span><button id="lastUndo">Desfazer</button></div>
     <h2>2 · Resultado <span id="selPlayer" style="text-transform:none;letter-spacing:0;color:var(--text)"></span></h2>
     <div class="row" id="results"></div>
-    <p><button id="seteGuiado" class="primary" style="width:100%;padding:16px">7m + exclusão (guiado, 3 linhas)</button></p>
+    <p><button id="seteGuiado" class="primary hm-btn hm-btn-primary" style="width:100%;padding:16px">7m + exclusão (guiado, 3 linhas)</button></p>
     <p class="hint" id="wizardHint"></p>
     <p class="hint" id="flowHint">Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa.</p>
     <div id="pairPicker" aria-live="polite"></div>
@@ -156,13 +156,13 @@
       <div id="voicePreview" hidden style="margin-top:10px">
         <p id="voiceTranscript" style="font-weight:800"></p>
         <p id="voiceParsed" style="white-space:pre-line"></p>
-        <p class="row"><button class="primary" id="voiceConfirmBtn" style="flex:1;padding:16px">Confirmar e gravar evento</button>
+        <p class="row"><button class="primary hm-btn hm-btn-primary" id="voiceConfirmBtn" style="flex:1;padding:16px">Confirmar e gravar evento</button>
         <button id="voiceCancelBtn" style="flex:1;padding:16px">Cancelar</button></p>
       </div>
     </div>
   </section>
 
-  <section class="card" id="courtCard">
+  <section class="card hm-card" id="courtCard">
     <h2>3 · Onde foi o remate</h2>
     <div class="shotMapLayout">
       <svg viewBox="-12 -12 624 644" id="court" role="group" aria-label="Meio campo oficial de andebol, mapa de remate. Zonas focáveis por teclado."></svg>
@@ -173,7 +173,7 @@
   </section>
   </div>
   </div>
-  <section class="card" id="driveCard">
+  <section class="card hm-card" id="driveCard">
     <details id="driveDetails">
       <summary>Google Drive — base de dados handballmuse</summary>
       <p class="hint" id="driveStatus">A verificar ligação…</p>
@@ -187,19 +187,19 @@
           <option value="postgame">Pós-jogo (Mac)</option>
         </select>
         <input id="deviceNameInput" placeholder="Nome deste aparelho (ex.: Mac M3 Pro)" style="flex:1;font-size:16px;padding:10px">
-        <button id="deviceRoleSaveBtn" class="primary">Guardar papel</button>
+        <button id="deviceRoleSaveBtn" class="primary hm-btn hm-btn-primary">Guardar papel</button>
       </div>
       <div id="deviceSecurityStatus" class="hint" style="margin-top:8px">A verificar segurança do aparelho…</div>
       <p class="row">
         <button id="driveInspectBtn">Inspeccionar base Drive — só leitura</button>
-        <button id="driveConfirmBaseBtn" class="primary" disabled>Confirmar base inspeccionada</button>
+        <button id="driveConfirmBaseBtn" class="primary hm-btn hm-btn-primary" disabled>Confirmar base inspeccionada</button>
       </p>
       <div id="driveInspectResult" class="hint"></div>
       <p class="hint"><b>Aparelho novo:</b> um só botão, <b>Ligar e sincronizar</b>; a app liga a conta, encontra a pasta existente, inspecciona em só leitura, mostra a segurança e sincroniza, parando se houver risco. Esta secção é só para rever/substituir configuração ou recuperar um erro; valores guardados nunca são mostrados.</p>
       <h3 style="margin:14px 0 6px">A minha equipa</h3>
       <p class="hint">Define a tua equipa actual; os dados antigos ficam guardados e úteis a longo prazo, separados por equipa, época e escalão.</p>
       <p class="row"><input id="minhaEquipaInput" placeholder="Nome da tua equipa" style="flex:2;font-size:16px;padding:10px">
-      <button id="minhaEquipaBtn" class="primary">Guardar a minha equipa</button></p>
+      <button id="minhaEquipaBtn" class="primary hm-btn hm-btn-primary">Guardar a minha equipa</button></p>
       <h3 style="margin:14px 0 6px">Pré-configuração e primeira sincronização</h3>
       <div id="preflightInventory" class="hint">A inventariar jogos deste aparelho…</div>
       <p class="row">
@@ -222,7 +222,7 @@
       <p class="hint" id="driveApiKeyState">Google API key: por verificar</p>
       <input id="driveApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key nova (só para substituir)">
       <p class="row"><button id="driveClearClientIdBtn">Apagar Client ID guardado</button><button id="driveClearApiKeyBtn">Apagar API key guardada</button></p>
-      <section class="card nvidiaSettingsCard" id="nvidiaSettingsCard" aria-labelledby="nvidiaSettingsTitle">
+      <section class="card nvidiaSettingsCard hm-card" id="nvidiaSettingsCard" aria-labelledby="nvidiaSettingsTitle">
         <h3 id="nvidiaSettingsTitle">API Nvidia — só neste Mac</h3>
         <p class="hint"><b>Safari, um clique:</b> carrega <b>Abrir ponte e testar Nvidia</b>. A ponte local já activa abre e o teste começa automaticamente lá dentro, sem código. A chave fica escondida no Terminal, só na memória.</p>
         <ol class="hint" id="nvidiaHelperSteps">
@@ -239,9 +239,9 @@
           <input id="nvidiaApiKey" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" placeholder="Ex.: A-B-2345">
         </label>
         <p class="row">
-          <a id="nvidiaHelperDownload" class="button primary" href="nvidia-local.py?v=v8.94.0" download="handball-muse-nvidia-local.py">Descarregar ajudante (.py)</a>
+          <a id="nvidiaHelperDownload" class="button primary hm-btn hm-btn-primary" href="nvidia-local.py?v=v8.95.0" download="handball-muse-nvidia-local.py">Descarregar ajudante (.py)</a>
           <button type="button" id="nvidiaCopyCommandBtn">Copiar comando do Terminal</button>
-          <a id="nvidiaBridgeBtn" class="button primary" href="http://127.0.0.1:8765/" target="_blank" rel="noopener">Abrir ponte local Nvidia</a>
+          <a id="nvidiaBridgeBtn" class="button primary hm-btn hm-btn-primary" href="http://127.0.0.1:8765/" target="_blank" rel="noopener">Abrir ponte local Nvidia</a>
           <button type="button" id="nvidiaSaveBtn">Guardar código neste Mac</button>
           <button type="button" id="nvidiaTestBtn">Abrir ponte e testar Nvidia</button>
           <button type="button" id="nvidiaClearBtn" disabled>Esquecer código</button>
@@ -260,9 +260,9 @@
       <p class="hint" id="driveSyncTimings"></p>
       <p class="hint">Com a fragmentada ligada, a sincronização normal grava só os fragmentos alterados (atletas, FAP, treinos, meta e um por jogo) e depois o manifesto; sem alterações, não reescreve nada. A base central completa fica como espelho diário, manual ou de recuperação se a fragmentada falhar. Desmarcar a opção acima volta ao espelho em cada sincronização. Nunca apaga nada na Drive. ⚠ Actualiza e sincroniza todos os aparelhos que usam esta base: não mistures aparelhos com a fragmentada ligada e desligada. Desligar aqui é uma preferência explícita deste aparelho.</p>
       <p class="row">
-        <button id="driveFindFolderBtn" class="primary">Procurar pasta existente autorizada</button>
+        <button id="driveFindFolderBtn" class="primary hm-btn hm-btn-primary">Procurar pasta existente autorizada</button>
         <button id="driveFolderBtn">Escolher pasta manualmente</button>
-        <button id="driveSyncBtn" class="primary">Sincronizar agora</button>
+        <button id="driveSyncBtn" class="primary hm-btn hm-btn-primary">Sincronizar agora</button>
       </p>
       <p class="row">
         <button id="driveUploadBtn">Guardar CSV + JSON do jogo</button>
@@ -272,7 +272,7 @@
     </details>
   </section>
 
-  <section class="card">
+  <section class="card hm-card">
     <details>
       <summary>Plantéis e adversário (editar antes do jogo)</summary>
       <p class="hint">Classificação na Drive — época · escalão · equipa · campeonato · jogo</p>
@@ -301,69 +301,69 @@
       <textarea id="rosterLus" rows="10"></textarea>
       <p class="hint">Plantel adversário — mesmo formato; CIPA/nascimento ficam ocultos na app</p>
       <textarea id="rosterAdv" rows="10"></textarea>
-      <p><button id="saveRosters" class="primary">Guardar plantéis</button>
+      <p><button id="saveRosters" class="primary hm-btn hm-btn-primary">Guardar plantéis</button>
          <button id="importBtn">Importar JSON / sessão 2.º registador</button>
          <input type="file" id="importFile" accept=".json" hidden></p>
     </details>
   </section>
   </div>
   <div id="liveViewGeral" class="liveView liveStatsView liveGeneralView" data-live-panel="geral" hidden>
-  <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Estatística Geral</h2></div>
+  <div class="liveViewHead"><button type="button" class="primary liveBackBtn hm-btn hm-btn-primary" data-live-view="recolha">← Voltar à recolha</button><h2>Estatística Geral</h2></div>
   <div class="liveStatsGrid">
-  <section class="card liveStatCard liveTargetsCard"><h2>Alvos pré-jogo</h2><div id="targets"></div>
+  <section class="card liveStatCard liveTargetsCard hm-card"><h2>Alvos pré-jogo</h2><div id="targets"></div>
   <details><summary>Editar alvos deste jogo</summary><div id="targetEditor"></div>
-  <p><button class="primary" id="saveTargets" style="width:100%;padding:14px">Guardar alvos</button></p></details></section>
-  <section class="card liveStatCard liveAlertsCard"><h2>Alertas ao vivo — ameaça e oportunidade</h2><div id="alerts"></div></section>
-  <section class="card liveStatCard liveIntervalCard"><h2>Leitura de intervalo — decisão em 30 segundos</h2><div id="intervalo"></div></section>
-  <section class="card liveStatCard liveSummaryCard"><h2>Confronto ao vivo</h2><div id="summary"></div></section>
-  <section class="card liveStatCard liveEfficacyCard"><h2>Eficácia por tipo · corredor · situação</h2><div id="efficacy"></div></section>
-  <section class="card liveStatCard liveSystemsCard"><h2>Sistemas defensivos — o que cada um concede</h2><div id="defSystems"></div></section>
-  <section class="card liveStatCard liveBlocksCard"><h2>Blocos de 5 minutos — golos e PACE</h2><div id="blocks"></div></section>
-  <section class="card liveStatCard liveGrCard"><h2>Guarda-redes — geral</h2><div id="grGeneral"></div></section>
+  <p><button class="primary hm-btn hm-btn-primary" id="saveTargets" style="width:100%;padding:14px">Guardar alvos</button></p></details></section>
+  <section class="card liveStatCard liveAlertsCard hm-card"><h2>Alertas ao vivo — ameaça e oportunidade</h2><div id="alerts"></div></section>
+  <section class="card liveStatCard liveIntervalCard hm-card"><h2>Leitura de intervalo — decisão em 30 segundos</h2><div id="intervalo"></div></section>
+  <section class="card liveStatCard liveSummaryCard hm-card"><h2>Confronto ao vivo</h2><div id="summary"></div></section>
+  <section class="card liveStatCard liveEfficacyCard hm-card"><h2>Eficácia por tipo · corredor · situação</h2><div id="efficacy"></div></section>
+  <section class="card liveStatCard liveSystemsCard hm-card"><h2>Sistemas defensivos — o que cada um concede</h2><div id="defSystems"></div></section>
+  <section class="card liveStatCard liveBlocksCard hm-card"><h2>Blocos de 5 minutos — golos e PACE</h2><div id="blocks"></div></section>
+  <section class="card liveStatCard liveGrCard hm-card"><h2>Guarda-redes — geral</h2><div id="grGeneral"></div></section>
   </div>
   </div>
   <div id="liveViewIndividual" class="liveView liveStatsView liveIndividualView" data-live-panel="individual" hidden>
-  <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Estatística Individual</h2></div>
+  <div class="liveViewHead"><button type="button" class="primary liveBackBtn hm-btn hm-btn-primary" data-live-view="recolha">← Voltar à recolha</button><h2>Estatística Individual</h2></div>
   <div class="liveStatsGrid">
-  <section class="card liveStatCard liveScorersCard"><h2>Marcadoras · disciplina</h2><div id="scorers"></div></section>
-  <section class="card liveStatCard liveIndexCard"><h2>Índice de pontos — 5 melhores</h2><div id="indexTable"></div></section>
-  <section class="card liveStatCard liveIndividualCard"><h2>Estatística individual completa</h2>
+  <section class="card liveStatCard liveScorersCard hm-card"><h2>Marcadoras · disciplina</h2><div id="scorers"></div></section>
+  <section class="card liveStatCard liveIndexCard hm-card"><h2>Índice de pontos — 5 melhores</h2><div id="indexTable"></div></section>
+  <section class="card liveStatCard liveIndividualCard hm-card"><h2>Estatística individual completa</h2>
     <p class="hint">Geral ou separada por equipa. Toca numa jogadora para ver a ficha por tipo, zona e situação.</p>
     <div id="individual"></div><div id="individualDetail"></div></section>
-  <section class="card liveStatCard liveGrCard"><h2>Guarda-redes — individual</h2><div id="grIndividual"></div></section>
+  <section class="card liveStatCard liveGrCard hm-card"><h2>Guarda-redes — individual</h2><div id="grIndividual"></div></section>
   </div>
   </div>
   <div id="liveViewMapas" class="liveView liveStatsView liveMapsView" data-live-panel="mapas" hidden>
-  <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Mapas</h2></div>
-  <section class="card liveStatCard liveMapsCard">
+  <div class="liveViewHead"><button type="button" class="primary liveBackBtn hm-btn hm-btn-primary" data-live-view="recolha">← Voltar à recolha</button><h2>Mapas</h2></div>
+  <section class="card liveStatCard liveMapsCard hm-card">
     <h2>Mapas de remate — as duas equipas</h2>
     <div id="liveMaps"></div>
   </section>
-  <section class="card liveStatCard liveMapsGrCard">
+  <section class="card liveStatCard liveMapsGrCard hm-card">
     <h2>Mapas das guarda-redes — zonas enfrentadas</h2>
     <div id="liveMapsGr"></div>
   </section>
   </div>
   <div id="liveViewPlusMinus" class="liveView liveStatsView livePlusMinusView" data-live-panel="plusminus" hidden>
-  <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Plus / Minus</h2></div>
+  <div class="liveViewHead"><button type="button" class="primary liveBackBtn hm-btn hm-btn-primary" data-live-view="recolha">← Voltar à recolha</button><h2>Plus / Minus</h2></div>
   <div id="livePlusMinus"></div>
   </div>
   <div id="liveViewTimeline" class="liveView liveStatsView liveTimelineView" data-live-panel="timeline" hidden>
-  <div class="liveViewHead"><button type="button" class="primary liveBackBtn" data-live-view="recolha">← Voltar à recolha</button><h2>Time Line</h2></div>
-  <section class="card liveStatCard liveReplayCard"><h2>Replay por eventos</h2><div id="liveReplay"></div></section>
-  <section class="card liveStatCard liveTimelineCard">
+  <div class="liveViewHead"><button type="button" class="primary liveBackBtn hm-btn hm-btn-primary" data-live-view="recolha">← Voltar à recolha</button><h2>Time Line</h2></div>
+  <section class="card liveStatCard liveReplayCard hm-card"><h2>Replay por eventos</h2><div id="liveReplay"></div></section>
+  <section class="card liveStatCard liveTimelineCard hm-card">
     <h2>Timeline do jogo</h2>
     <div class="row" id="tlFilters"></div>
     <div id="timeline"></div>
   </section>
-  <section class="card liveStatCard liveEventsCard">
+  <section class="card liveStatCard liveEventsCard hm-card">
     <h2>Eventos</h2>
     <div id="events"></div>
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.94.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.95.0</span> · dados guardados neste aparelho até apagares
   <br><button id="updateBtn" style="margin-top:8px">Actualizar app (limpa a cache, mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.94.0"></script>
+<script type="module" src="js/main.mjs?v=v8.95.0"></script>
 </body>
 </html>
