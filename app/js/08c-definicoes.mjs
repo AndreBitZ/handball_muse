@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.100.0";
-import { normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.100.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.101.0";
+import { normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.101.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -52,7 +52,7 @@ export function renderSettingsTab(){
   const preserved=captureFormState($("panel-definicoes"));
   const card=$("driveCard");
   const nvidiaCard=$("nvidiaSettingsCard");
-  $("panel-definicoes").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Definições</span>
+  $("panel-definicoes").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Definições</span>
     <h2>Está tudo seguro e ligado?</h2><p>API Nvidia e Drive primeiro. O resto fica recolhido até precisares.</p>
     <div class="heroStats"><div class="heroStat"><b>${realGames().length}</b><span>jogos reais</span></div>
     <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos guardados</span></div>
@@ -70,7 +70,7 @@ export function renderSettingsTab(){
     Jogada ofensiva nomeada (opcional, desligada por defeito): escolher no Ao vivo, fica nos eventos até mudar. Nunca obrigatória.</label></p>
     <p class="hint">Jogadas editáveis (uma por linha, nomes teus):</p>
     <textarea id="playsList" rows="4" placeholder="Jogada 1&#10;Jogada 2">${escHtml((ctx.store.plays||[]).join("\n"))}</textarea>
-    <p class="row"><button id="playsSaveBtn">Guardar jogadas</button></p>
+    <p class="row"><button class="hm-btn" id="playsSaveBtn">Guardar jogadas</button></p>
     <p class="hint"><label><input type="checkbox" id="voiceEnabled" ${ctx.store.voiceEnabled===true?"checked":""}>
     Voz opcional no Ao vivo (pt-PT, só com confirmação visual; nunca substitui o toque). No iOS/Safari pode ficar indisponível.</label></p>
     <h3>Privacidade e fotos</h3>
@@ -81,8 +81,8 @@ export function renderSettingsTab(){
     <details class="detailBox"><summary>Privacidade Sub18 — detalhe</summary><p class="hint">Sub18: sem partilha nova a partir da app. Vídeo YouTube tem privacidade não verificada pela app; MP4 local não sai do aparelho. Tracking jovem só anónimo por equipa salvo prova e autorização.</p></details>
     <details class="detailBox"><summary>Snapshot e diagnóstico</summary><h3>Snapshot antes de migração</h3>
     <p class="hint" id="snapshotInfo"></p>
-    <p class="row"><button id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
-    <button id="snapshotRestoreBtn">Restaurar snapshot pré-migração</button></p>
+    <p class="row"><button class="hm-btn" id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
+    <button class="hm-btn" id="snapshotRestoreBtn">Restaurar snapshot pré-migração</button></p>
     <h3>Diagnóstico</h3>
     <p class="hint">Versão ${APP_VERSION} · ${realGames().length} jogo(s) real(is) · ${emptyUnfinishedGames().length} vazio(s) por terminar · ${ctx.store.games.length} no total · ${ctx.store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(ctx.store.atletas||{}).length} atletas · contratos de dados v1 (jogo/evento/atleta/treino, origem e confiança) · armazenamento: IndexedDB por entidades como fonte principal, gravação incremental, localStorage só definições/emergência do jogo activo, rollback antigo intacto e Drive como base canónica.</p></details>
     </section>`;

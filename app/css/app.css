@@ -10,15 +10,15 @@
   .score{font-size:30px;font-weight:800}
   .score .lus{color:var(--lus)} .score .adv{color:var(--adv)}
   #clock{font-size:26px;font-weight:700;font-variant-numeric:tabular-nums}
-  button{font:inherit;border:1px solid var(--border);background:var(--card);color:var(--text);
+  .hm-btn{font:inherit;border:1px solid var(--border);background:var(--card);color:var(--text);
          border-radius:12px;padding:12px 10px;cursor:pointer}
-  button:active{transform:scale(.98)}
-  .primary{background:var(--lus);color:#fff;border-color:var(--lus);font-weight:700}
+  .hm-btn:active{transform:scale(.98)}
+  .hm-btn-primary{background:var(--lus);color:#fff;border-color:var(--lus);font-weight:700}
   main{padding:12px;display:grid;gap:12px;max-width:1400px;margin:0 auto}
   .col{display:grid;gap:12px;align-content:start}
   @media (min-width:980px){main{grid-template-columns:1.15fr .85fr}}
-  .card{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px}
-  .card h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
+  .hm-card-pad{background:var(--card);border:1px solid var(--border);border-radius:16px;padding:12px}
+  .hm-card-pad h2{margin:0 0 10px;font-size:14px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted)}
   .row{display:flex;gap:8px;flex-wrap:wrap}
   .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(74px,1fr));gap:8px}
   .player{padding:12px 4px;text-align:center}
@@ -34,7 +34,7 @@
   #lastEvent{display:none;background:var(--ok);color:#fff;border-radius:12px;padding:12px;
     font-size:17px;font-weight:700;margin-bottom:10px;justify-content:space-between;align-items:center;gap:10px}
   #lastEvent button{background:#fff;color:#111;border:none;font-weight:700}
-  .chip{display:inline-block;padding:5px 10px;border-radius:999px;background:var(--border);
+  .hm-chip{display:inline-block;padding:5px 10px;border-radius:999px;background:var(--border);
     font-weight:700;font-size:14px}
   #savedAt{color:var(--muted);font-size:13px}
   footer{padding:14px;text-align:center;color:var(--muted);font-size:13px}
@@ -70,19 +70,19 @@
   .alert.green{background:#dcfce7;color:#166534}
   #tabNav{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;padding:8px 8px calc(8px + env(safe-area-inset-bottom));background:var(--card);border-top:1px solid var(--border);
     position:fixed;left:0;right:0;bottom:0;z-index:30;box-shadow:0 -4px 18px rgba(0,0,0,.12)}
-  .tabBtn{min-width:0;min-height:58px;font-weight:800;padding:10px 2px;font-size:15px;line-height:1.1}
-  .tabBtn.sel{background:var(--lus);color:#fff;border-color:var(--lus)}
-  .tabBtn:disabled{opacity:.38;cursor:not-allowed}
-  .tabPanel{padding:12px;display:grid;gap:12px;max-width:1400px;margin:0 auto}
-  .tabPanel[hidden],main[hidden]{display:none!important}
+  .hm-tab-nav{min-width:0;min-height:58px;font-weight:800;padding:10px 2px;font-size:15px;line-height:1.1}
+  .hm-tab-nav.sel{background:var(--lus);color:#fff;border-color:var(--lus)}
+  .hm-tab-nav:disabled{opacity:.38;cursor:not-allowed}
+  .hm-tab-panel{padding:12px;display:grid;gap:12px;max-width:1400px;margin:0 auto}
+  .hm-tab-panel[hidden],main[hidden]{display:none!important}
   .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
   .tableWrap{overflow-x:auto}
   .gameRow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:10px 0;border-bottom:1px solid var(--border)}
   .foto{width:34px;height:34px;border-radius:50%;object-fit:cover;vertical-align:middle;margin-right:8px;background:var(--border)}
   .fotoGrande{width:56px;height:56px}
   img{max-width:100%}
-  button{min-height:44px}
-  button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--lus);outline-offset:2px}
+  .hm-btn{min-height:44px}
+  .hm-btn:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--lus);outline-offset:2px}
   .foto{width:36px;height:36px;object-fit:cover;border-radius:50%;vertical-align:middle}
   .dashCard h3 img{width:44px;height:44px;object-fit:contain}
   .player .foto{width:40px;height:40px;margin:0 auto 4px;display:block}
@@ -123,10 +123,10 @@
   .maisGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
   .maisBtn{min-height:84px;padding:16px;font-size:19px;font-weight:900;text-align:left}
   .maisBtn small{display:block;font-size:13px;font-weight:600;color:var(--muted);margin-top:6px;line-height:1.25}
-  .maisBtn.primary small{color:#dbeafe}
-  .innerTabs{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0}
-  .innerTabs button{min-width:0;min-height:52px;padding:10px 2px;font-weight:800;font-size:14px}
-  @media (max-width:560px){.tabBtn{font-size:13px}.innerTabs button{font-size:12px}}
+  .maisBtn.hm-btn-primary small{color:#dbeafe}
+  .hm-tabs-inner{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:14px 0}
+  .hm-tabs-inner .hm-tab{min-width:0;min-height:52px;padding:10px 2px;font-weight:800;font-size:14px}
+  @media (max-width:560px){.hm-tab-nav{font-size:13px}.hm-tabs-inner .hm-tab{font-size:12px}}
   @media print{#tabNav{display:none!important}body{padding-bottom:0}}
 
   .mapsGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(280px,100%),1fr));gap:14px}
@@ -137,7 +137,7 @@
   .temporalChip{min-height:44px;padding:8px 12px;border-radius:999px;font-weight:800;
     font-size:14px;line-height:1.15;display:inline-flex;align-items:center;gap:6px;max-width:100%}
   .temporalChip small{font-size:11px;font-weight:700;color:var(--muted);font-variant-numeric:tabular-nums}
-  .temporalChip.primary small{color:#dbeafe}
+  .temporalChip.hm-btn-primary small{color:#dbeafe}
   .temporalChip.empty{opacity:.55}
   .temporalChip:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
   @media (max-width:560px){.temporalChip{padding:8px 10px;font-size:13px}}
@@ -368,14 +368,14 @@
   /* Superficies e ritmo */
   header{background:var(--hm-surface);border-bottom-color:var(--hm-border);
     box-shadow:var(--hm-shadow-sm);padding:var(--hm-space-3) var(--hm-space-4)}
-  main,.tabPanel{gap:var(--hm-space-3);padding:var(--hm-space-3)}
+  main,.hm-tab-panel{gap:var(--hm-space-3);padding:var(--hm-space-3)}
   .col{gap:var(--hm-space-3);min-width:0}
-  .card,.hm-card,.dashCard,.gameCard,.relHubCard,.possMetric,.possTeam,.possCoverage,
+  .hm-card,.dashCard,.gameCard,.relHubCard,.possMetric,.possTeam,.possCoverage,
   .relPlayerCard,.relTeamCard,.relGameCard,.relFocusCard{
     background:var(--hm-surface);border-color:var(--hm-border);
     border-radius:var(--hm-radius-lg);box-shadow:var(--hm-shadow-sm);min-width:0}
-  .card{padding:var(--hm-space-4)}
-  .card h2{color:var(--hm-muted);font-size:var(--hm-text-sm);font-weight:850;
+  .hm-card-pad{padding:var(--hm-space-4)}
+  .hm-card-pad h2{color:var(--hm-muted);font-size:var(--hm-text-sm);font-weight:850;
     letter-spacing:.07em;margin-bottom:var(--hm-space-3)}
   .row{gap:var(--hm-space-2);min-width:0}
   .filters{gap:var(--hm-space-2);grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr))}
@@ -389,35 +389,36 @@
   th{color:var(--hm-muted);font-size:var(--hm-text-xs);letter-spacing:.04em;text-transform:uppercase}
 
   /* Botoes: uma linguagem, estados claros, toque minimo 44px. */
-  button,.hm-btn{font-family:var(--hm-font);min-height:var(--hm-control-min);border:1px solid var(--hm-border);
+  .hm-btn{font-family:var(--hm-font);min-height:var(--hm-control-min);border:1px solid var(--hm-border);
     border-radius:var(--hm-radius-md);background:var(--hm-surface);color:var(--hm-text);
     box-shadow:var(--hm-shadow-sm);font-weight:700;line-height:1.2;
     transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .08s ease}
-  button:hover{border-color:var(--hm-border-strong)}
-  button:active{transform:scale(.985);box-shadow:none}
-  button:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;transform:none}
-  button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,
+  .hm-btn:hover{border-color:var(--hm-border-strong)}
+  .hm-btn:active{transform:scale(.985);box-shadow:none}
+  .hm-btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;transform:none}
+  .hm-btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,
   summary:focus-visible,a:focus-visible{outline:3px solid var(--hm-focus);outline-offset:2px}
-  .primary,.hm-btn-primary{background:var(--hm-primary);border-color:var(--hm-primary);
+  .hm-btn-primary{background:var(--hm-primary);border-color:var(--hm-primary);
     color:var(--hm-on-primary);font-weight:850}
-  .primary:hover,.hm-btn-primary:hover{background:var(--hm-primary-strong);border-color:var(--hm-primary-strong)}
+  .hm-btn-primary:hover{background:var(--hm-primary-strong);border-color:var(--hm-primary-strong)}
   .del{color:var(--hm-away);border-radius:var(--hm-radius-sm)}
-  .chip,.hm-chip,.possChip,.relMetricChips span{border-radius:var(--hm-radius-pill)}
-  .chip,.hm-chip{background:var(--hm-surface-3);color:var(--hm-text);font-size:var(--hm-text-sm);
+  .hm-chip,.possChip,.relMetricChips span{border-radius:var(--hm-radius-pill)}
+  .hm-chip{background:var(--hm-surface-3);color:var(--hm-text);font-size:var(--hm-text-sm);
     padding:6px 11px}
-  .temporalChip{border-radius:var(--hm-radius-pill)}
-  .temporalChip.primary small{color:var(--hm-primary-soft)}
+  .temporalChip{border-radius:var(--hm-radius-pill);padding:8px 12px;font-size:14px}
+  .temporalChip.hm-btn-primary small{color:var(--hm-primary-soft)}
 
   /* Navegacao */
   #tabNav{background:var(--hm-surface);border-top-color:var(--hm-border);
     box-shadow:0 -8px 24px rgba(15,23,42,.14);gap:var(--hm-space-1)}
-  .tabBtn,.hm-tab{border-radius:var(--hm-radius-md);box-shadow:none;font-weight:850}
-  .tabBtn.sel,.hm-tab[aria-selected="true"]{background:var(--hm-primary);border-color:var(--hm-primary);color:var(--hm-on-primary)}
-  .innerTabs{gap:var(--hm-space-1)}
-  .innerTabs button{border-radius:var(--hm-radius-md)}
+  .hm-tab-nav,.hm-tab{border-radius:var(--hm-radius-md);font-weight:850}
+  .hm-tab-nav,.videoWorkTabs .hm-tab{box-shadow:none}
+  .hm-tab-nav.sel,.hm-tab[aria-selected="true"]{background:var(--hm-primary);border-color:var(--hm-primary);color:var(--hm-on-primary)}
+  .hm-tabs-inner{gap:var(--hm-space-1)}
+  .hm-tabs-inner .hm-tab{border-radius:var(--hm-radius-md)}
   .maisBtn{border-radius:var(--hm-radius-lg);background:var(--hm-surface)}
-  .maisBtn.primary{background:var(--hm-primary);color:var(--hm-on-primary)}
-  .maisBtn.primary small{color:var(--hm-primary-soft)}
+  .maisBtn.hm-btn-primary{background:var(--hm-primary);color:var(--hm-on-primary)}
+  .maisBtn.hm-btn-primary small{color:var(--hm-primary-soft)}
 
   /* Formularios */
   textarea,input,select{font-family:var(--hm-font);min-height:44px;
@@ -478,20 +479,20 @@
   .relNumber{background:var(--hm-primary);border-color:var(--hm-surface)}
 
   @media (max-width:640px){
-    main,.tabPanel{padding:var(--hm-space-2);gap:var(--hm-space-2)}
-    .card{padding:var(--hm-space-3);border-radius:var(--hm-radius-lg)}
+    main,.hm-tab-panel{padding:var(--hm-space-2);gap:var(--hm-space-2)}
+    .hm-card-pad{padding:var(--hm-space-3);border-radius:var(--hm-radius-lg)}
     header{padding:var(--hm-space-2) var(--hm-space-3)}
     .score{font-size:27px}#clock{font-size:23px}
-    .tabBtn{font-size:13px;padding-inline:1px}
-    .innerTabs button{font-size:12px;padding-inline:1px}
+    .hm-tab-nav{font-size:13px;padding-inline:1px}
+    .hm-tabs-inner .hm-tab{font-size:12px;padding-inline:1px}
   }
   @media (prefers-reduced-motion:reduce){
     *,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important}
-    button:active{transform:none}
+    .hm-btn:active{transform:none}
   }
   @media print{
     :root{--hm-bg:#fff;--hm-surface:#fff;--hm-text:#14213d;--hm-muted:#475569;--hm-border:#cbd5e1}
-    .card,.relVisual{box-shadow:none}
+    .hm-card-pad,.relVisual{box-shadow:none}
   }
 
   /* Etapa 2 visual v8.19.0 — hierarquia por ecra.
@@ -527,7 +528,7 @@
   .gameCard .teams span:last-child{text-align:right}
   .kpi b{font-size:clamp(30px,5vw,40px)}
   .perfilCard h2{font-size:clamp(26px,4vw,38px);letter-spacing:-.02em}
-  .perfilCard h3,.card h3{font-size:var(--hm-text-lg);margin-top:var(--hm-space-5)}
+  .perfilCard h3,.hm-card-pad h3{font-size:var(--hm-text-lg);margin-top:var(--hm-space-5)}
   .gameScoreHero{text-align:center;padding:18px 12px;border-radius:var(--hm-radius-xl);
     background:var(--hm-surface-2);border:1px solid var(--hm-border);margin-bottom:var(--hm-space-3)}
   .gameScoreHero .teams{font-weight:900;font-size:var(--hm-text-lg)}
@@ -654,8 +655,8 @@
     background:var(--hm-danger-bg)}
   #undoBtn,#exportBtn,#jsonBtn{border-color:var(--hm-border-strong);font-weight:850}
 
-  #panel-live .liveRegisterCol>.card{box-shadow:inset 5px 0 0 var(--hm-primary),var(--hm-shadow-sm)}
-  #panel-live .card h2{color:var(--hm-text)}
+  #panel-live .liveRegisterCol>.hm-card-pad{box-shadow:inset 5px 0 0 var(--hm-primary),var(--hm-shadow-sm)}
+  #panel-live .hm-card-pad h2{color:var(--hm-text)}
   #selPlayer{background:var(--hm-surface-3);border:1px solid var(--hm-border);
     border-radius:var(--hm-radius-pill);padding:3px 9px;font-weight:900;
     text-transform:none;letter-spacing:0;color:var(--hm-text)}
@@ -699,7 +700,7 @@
     stroke:var(--hm-surface);stroke-width:4px;stroke-linejoin:round}
   .goalZonePick:focus-visible{outline:3px solid var(--hm-focus);outline-offset:2px}
   .timer{font-weight:950;border:1px solid var(--hm-border-strong)}
-  #tlFilters .chip.sel{background:var(--hm-primary);border-color:var(--hm-primary);
+  #tlFilters .hm-chip.sel{background:var(--hm-primary);border-color:var(--hm-primary);
     color:var(--hm-on-primary);outline:3px solid var(--hm-focus);outline-offset:2px}
   #events .ev{color:var(--hm-text)}
   @media (max-width:640px){
@@ -828,27 +829,27 @@
       radial-gradient(900px 520px at 12% -10%,rgba(37,99,235,.16),transparent 62%),
       radial-gradient(760px 480px at 96% 0,rgba(220,38,38,.10),transparent 58%),
       var(--hm-bg)}
-    .card,.dashCard,.gameCard,.relPlayerCard,.relTeamCard,.relFocusCard{
+    .hm-card-pad,.dashCard,.gameCard,.relPlayerCard,.relTeamCard,.relFocusCard{
       box-shadow:inset 0 1px 0 rgba(255,255,255,.045),var(--hm-shadow-sm)}
     img{filter:saturate(.96) contrast(1.02)}
   }
   ::selection{background:var(--hm-primary);color:#fff}
   html{scrollbar-color:var(--hm-border-strong) var(--hm-bg)}
-  .tabPanel:not([hidden]),main:not([hidden]){animation:hmPanelIn var(--hm-motion-med) var(--hm-ease) both}
+  .hm-tab-panel:not([hidden]),main:not([hidden]){animation:hmPanelIn var(--hm-motion-med) var(--hm-ease) both}
   .perfilOverlay:not([hidden]){animation:hmFadeIn var(--hm-motion-fast) ease-out both}
   .perfilOverlay:not([hidden]) .perfilCard{animation:hmCardIn var(--hm-motion-med) var(--hm-ease) both}
   @keyframes hmPanelIn{from{opacity:.72;transform:translateY(4px)}to{opacity:1;transform:none}}
   @keyframes hmFadeIn{from{opacity:0}to{opacity:1}}
   @keyframes hmCardIn{from{opacity:.78;transform:translateY(8px) scale(.995)}to{opacity:1;transform:none}}
-  button,.gameCard,.rosterCard,.maisBtn,.relHubCard,.dashCard{
+  .hm-btn,.gameCard,.rosterCard,.maisBtn,.relHubCard,.dashCard{
     transition:background-color var(--hm-motion-fast) ease,border-color var(--hm-motion-fast) ease,
       box-shadow var(--hm-motion-med) var(--hm-ease),transform var(--hm-motion-fast) var(--hm-ease),opacity var(--hm-motion-fast) ease}
   @media (hover:hover) and (pointer:fine){
     .gameCard:hover,.rosterCard:hover,.maisBtn:hover,.relHubCard:hover{transform:translateY(-1px)}
   }
   .gameCard:active,.rosterCard:active,.maisBtn:active,.relHubCard:active{transform:scale(.992)}
-  .tabBtn{position:relative}
-  .tabBtn.sel{box-shadow:inset 0 -4px 0 rgba(255,255,255,.34),var(--hm-shadow-sm)}
+  .hm-tab-nav{position:relative}
+  .hm-tab-nav.sel{box-shadow:inset 0 -4px 0 rgba(255,255,255,.34),var(--hm-shadow-sm)}
   details>summary{transition:background-color var(--hm-motion-fast) ease,color var(--hm-motion-fast) ease}
   details>summary:hover{background:var(--hm-surface-2)}
   details[open]>summary{color:var(--hm-primary-strong)}
@@ -886,7 +887,7 @@
   [aria-busy="true"]{cursor:progress}
 
   /* Toque acessivel: alvo minimo real, foco visivel e texto sem zoom iOS. */
-  button,select,input,textarea,summary{min-height:44px;touch-action:manipulation}
+  .hm-btn,select,input,textarea,summary{min-height:44px;touch-action:manipulation}
   input,select,textarea{font-size:16px}
   label{min-height:44px}
   input[type="checkbox"],input[type="radio"]{width:24px;height:24px;min-height:24px;
@@ -894,19 +895,19 @@
   .nomeClicavel,.gameCard,.rosterCard{-webkit-tap-highlight-color:transparent}
   .nomeClicavel{display:inline-flex;align-items:center;min-height:44px;padding-block:4px}
   .del{min-width:44px;padding-inline:12px}
-  .chip button,.temporalChip,.innerTabs button,.tabBtn{min-height:48px}
-  button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,
+  .hm-chip button,.temporalChip,.hm-tabs-inner .hm-tab,.hm-tab-nav{min-height:48px}
+  .hm-btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,
   summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
     outline:3px solid var(--hm-focus);outline-offset:3px}
   @media (prefers-contrast:more){
     :root{--hm-muted:#334155;--hm-border:#64748b;--hm-border-strong:#334155}
-    button,.card,.gameCard,.emptyState,.loadingState{border-width:2px}
+    .hm-btn,.hm-card-pad,.gameCard,.emptyState,.loadingState{border-width:2px}
   }
   @media (prefers-color-scheme:dark) and (prefers-contrast:more){
     :root{--hm-muted:#dbeafe;--hm-border:#7c93b8;--hm-border-strong:#b6c7e2}
   }
   @media (prefers-reduced-motion:reduce){
-    .tabPanel:not([hidden]),main:not([hidden]),.perfilOverlay:not([hidden]),
+    .hm-tab-panel:not([hidden]),main:not([hidden]),.perfilOverlay:not([hidden]),
     .perfilOverlay:not([hidden]) .perfilCard,#lastEvent{animation:none!important}
     .loadingState::before,.loadingState::after{animation:none!important}
     .gameCard:hover,.rosterCard:hover,.maisBtn:hover,.relHubCard:hover,
@@ -919,17 +920,17 @@
 
 /* Feedback e confirmacoes: sempre opacos e legiveis (nunca transparentes) */
 .appFeedback{position:fixed;left:50%;bottom:calc(84px + env(safe-area-inset-bottom));transform:translateX(-50%);z-index:1090;width:min(680px,calc(100vw - 24px));pointer-events:none}
-.appToast,.hm-toast{pointer-events:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:16px;background-color:#ffffff;background-color:var(--card,#ffffff);color:#14213d;color:var(--text,#14213d);border:2px solid var(--hm-border-strong,#94a3b8);box-shadow:0 18px 48px rgba(0,0,0,.4);white-space:pre-line;line-height:1.45;font-size:16px;font-weight:700}
-.appToast.erro,.hm-toast.erro{border-color:#b91c1c;border-left:8px solid #b91c1c}
-.appToast button{min-height:48px;flex:0 0 auto;background-color:var(--card,#ffffff);color:var(--text,#14213d)}
-.appConfirmOverlay,.hm-dialog-overlay{position:fixed;inset:0;z-index:1100;background:var(--hm-dialog-backdrop);display:grid;place-items:center;padding:18px}
-.appConfirmCard,.hm-dialog-card{width:min(560px,100%);background-color:#ffffff;background-color:var(--card,#ffffff);color:#14213d;color:var(--text,#14213d);border:2px solid var(--hm-border-strong,#94a3b8);border-radius:var(--hm-dialog-radius);padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
-.appConfirmCard p{margin:0 0 18px;white-space:pre-line;line-height:1.5;font-size:17px;font-weight:750}
-.appConfirmCard button{min-height:52px;flex:1;font-size:16px}
-.appConfirmCard button:focus-visible,.appToast button:focus-visible{outline:4px solid var(--hm-focus,#f59e0b);outline-offset:2px}
+.hm-toast{pointer-events:auto;display:flex;gap:12px;align-items:center;justify-content:space-between;padding:16px 18px;border-radius:16px;background-color:#ffffff;background-color:var(--card,#ffffff);color:#14213d;color:var(--text,#14213d);border:2px solid var(--hm-border-strong,#94a3b8);box-shadow:0 18px 48px rgba(0,0,0,.4);white-space:pre-line;line-height:1.45;font-size:16px;font-weight:700}
+.hm-toast.erro{border-color:#b91c1c;border-left:8px solid #b91c1c}
+.hm-toast button{min-height:48px;flex:0 0 auto;background-color:var(--card,#ffffff);color:var(--text,#14213d)}
+.hm-dialog-overlay{position:fixed;inset:0;z-index:1100;background:var(--hm-dialog-backdrop);display:grid;place-items:center;padding:18px}
+.hm-dialog-card{width:min(560px,100%);background-color:#ffffff;background-color:var(--card,#ffffff);color:#14213d;color:var(--text,#14213d);border:2px solid var(--hm-border-strong,#94a3b8);border-radius:var(--hm-dialog-radius);padding:24px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.hm-dialog-card p{margin:0 0 18px;white-space:pre-line;line-height:1.5;font-size:17px;font-weight:750}
+.hm-dialog-card button{min-height:52px;flex:1;font-size:16px}
+.hm-dialog-card button:focus-visible,.hm-toast button:focus-visible{outline:4px solid var(--hm-focus,#f59e0b);outline-offset:2px}
 .perfilOverlay{background:var(--hm-dialog-backdrop)}
 .perfilCard{background-color:var(--card,#ffffff);color:var(--text,#14213d)}
-@media print{.appFeedback,.appConfirmOverlay,.hm-dialog-overlay{display:none!important}}
+@media print{.appFeedback,.hm-dialog-overlay{display:none!important}}
 /* Video guiado: proximo passo unico + progresso simples */
 .videoNext{display:flex;flex-wrap:wrap;gap:14px;align-items:center;justify-content:space-between;padding:18px;border:2px solid var(--hm-primary);border-radius:var(--hm-radius-xl);background:var(--hm-primary-soft);color:var(--hm-text)}
 .videoNext small{display:block;font-weight:950;text-transform:uppercase;letter-spacing:.07em;color:var(--hm-primary-strong)}
@@ -1208,7 +1209,7 @@
    2) apenas os dois planteis, largura total, lado a lado;
    3) restante como estava: registo | leitura/sistemas/confronto. */
 #panel-live{grid-template-columns:minmax(0,1fr)}
-#panel-live .card{min-width:0}
+#panel-live .hm-card-pad{min-width:0}
 .liveTopRow,.liveRestRow{display:grid;gap:12px;min-width:0;align-items:start}
 .liveRostersCard{width:100%;min-width:0}
 .liveRegisterCol{min-width:0}
@@ -1236,7 +1237,7 @@
 .liveViewHead h2{margin:0;font-size:24px}
 .liveBackBtn{min-height:52px;padding:12px 18px;font-weight:950}
 .liveStatsGrid{display:grid;gap:12px;align-items:start;min-width:0}
-.liveStatsGrid .card{min-width:0;overflow-x:auto}
+.liveStatsGrid .hm-card-pad{min-width:0;overflow-x:auto}
 #liveViewRecolha .liveTopRow{grid-template-columns:minmax(0,1fr)}
 #liveViewRecolha .liveRestRow{grid-template-columns:minmax(0,1fr)}
 @media (min-width:980px){
@@ -1473,9 +1474,9 @@
 .liveTimelineMain b,.liveEventMain b{display:block;font-size:17px}
 .liveTimelineMain small,.liveEventMain small{display:block;color:var(--hm-muted);font-weight:750;line-height:1.35;overflow-wrap:anywhere}
 .liveTimelineScore{font-size:27px;font-variant-numeric:tabular-nums;white-space:nowrap}
-#tlFilters{gap:8px}#tlFilters .chip{min-height:46px;padding:10px 15px;border:1px solid var(--hm-border-strong);
+#tlFilters{gap:8px}#tlFilters .hm-chip{min-height:46px;padding:10px 15px;border:1px solid var(--hm-border-strong);
   background:var(--hm-surface-2);color:var(--hm-text)}
-#tlFilters .chip.sel{background:var(--hm-primary);border-color:var(--hm-primary);color:#fff}
+#tlFilters .hm-chip.sel{background:var(--hm-primary);border-color:var(--hm-primary);color:#fff}
 .liveReplayHero{margin-bottom:13px}
 .liveReplayMid strong{font-size:clamp(28px,5vw,42px);line-height:1;font-variant-numeric:tabular-nums}
 .liveReplayProgress{height:11px;margin-top:9px;border-radius:999px;background:rgba(255,255,255,.24);overflow:hidden}
@@ -1489,7 +1490,7 @@
 #events{max-height:none;overflow:visible}
 .liveEventList{display:grid;gap:8px}
 .liveEventCard{grid-template-columns:86px minmax(0,1fr) auto}
-.liveEventCard .chip,.liveEventCard .del{min-height:44px}
+.liveEventCard .hm-chip,.liveEventCard .del{min-height:44px}
 @media (max-width:1100px){
   .liveKpiGrid,.livePossGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
   .liveGrGrid{grid-template-columns:1fr}
@@ -1504,7 +1505,7 @@
   .liveCompareLabels{gap:7px}.liveCompareLabels strong{font-size:10.5px;max-width:96px}
   .liveTimelineEvent{grid-template-columns:70px minmax(0,1fr) auto;gap:8px;padding:11px}
   .liveEventCard{grid-template-columns:70px minmax(0,1fr);gap:8px}
-  .liveEventCard .chip,.liveEventCard .del{grid-column:2;justify-self:start}
+  .liveEventCard .hm-chip,.liveEventCard .del{grid-column:2;justify-self:start}
 }
 @media (max-width:480px){
   .liveKpiGrid,.livePossGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
@@ -1555,7 +1556,7 @@
 /* v8.45.0 Mapas ao vivo + ficha da atleta contida. Campo sempre normal,
    Esq esquerda/Dir direita; mapas legiveis sem ocupar o ecra todo. */
 .athleteZoneMap{width:min(520px,100%);margin:10px auto 4px}
-.athleteZoneMap .shotZoneMap{width:100%}
+.athleteZoneMap .hm-map{width:100%}
 .athleteZoneMap svg.officialCourt{width:100%;height:auto;max-height:min(58vh,520px)}
 .liveMapsView .liveMapsCard,.liveMapsView .liveMapsGrCard{grid-column:1/-1}
 .liveMapsHero{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:12px;
@@ -1592,7 +1593,7 @@
 .liveMapKpis b{display:block;font-size:clamp(20px,3vw,29px);line-height:1.05;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .liveMapKpis small{display:block;margin-top:3px;color:var(--hm-muted);font-size:11px;font-weight:900;text-transform:uppercase}
 .liveMapCourt{width:min(520px,100%);margin-inline:auto}
-.liveMapCourt .shotZoneMap{width:100%}
+.liveMapCourt .hm-map{width:100%}
 .liveMapCourt svg.officialCourt{width:100%;height:auto;max-height:min(58vh,520px)}
 .liveMapRanking{display:grid;gap:8px;margin-top:13px}
 .liveMapRankRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(90px,.65fr);align-items:center;gap:12px;
@@ -1677,11 +1678,11 @@
   --hm-text-lg:16px;--hm-text-xl:18px;--hm-text-2xl:21px}
 body{font-size:14px;line-height:1.4}
 p{line-height:1.42}
-.card{padding:13px}
-.card h2{font-size:12.5px;margin-bottom:8px}
+.hm-card-pad{padding:13px}
+.hm-card-pad h2{font-size:12.5px;margin-bottom:8px}
 table{font-size:14px}
-.tabBtn{font-size:14px;min-height:52px}
-.innerTabs button{font-size:13px;min-height:48px}
+.hm-tab-nav{font-size:14px;min-height:52px}
+.hm-tabs-inner .hm-tab{font-size:13px;min-height:48px}
 #liveViewNav button{min-height:48px;font-size:13.5px}
 .score{font-size:clamp(27px,3.4vw,34px)}
 #clock{font-size:clamp(23px,2.9vw,29px)}
@@ -1855,7 +1856,7 @@ body.hm-locked{overflow:hidden}
 @media print{.localLockOverlay{display:none!important}}
 
 /* Etapas 3-5 pos-jogo: video premium, Mac configura/gera/reve e iPad consulta. */
-.innerTabs{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
+.hm-tabs-inner{grid-template-columns:repeat(auto-fit,minmax(92px,1fr))}
 .videoPostgame{display:grid;gap:14px}
 .videoHero{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;padding:18px;border-radius:var(--hm-radius-xl);color:#fff;background:linear-gradient(135deg,#071a3a,#0756c9 58%,#0ea5e9);box-shadow:var(--hm-shadow-md)}
 .videoHero h3{margin:2px 0 6px;font-size:clamp(24px,4vw,38px);line-height:1}
@@ -2086,7 +2087,7 @@ header button{min-height:44px;padding:7px 10px}
 .liveRostersCard{padding:10px}
 .liveRostersCard>h2{margin-bottom:4px}
 .liveRostersCard>.hint{margin:4px 0 8px}
-button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,
+.hm-btn:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,
 summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
   outline:3px solid var(--hm-focus);outline-offset:2px}
 #court .zone:focus-visible{outline:none;stroke:var(--hm-focus);stroke-width:6}
@@ -2126,7 +2127,7 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 }
 @media (prefers-contrast:more){
   :root{--hm-muted:#334155;--hm-border-strong:#64748b;--hm-focus:#7c2d12}
-  button,.card,.liveRoster{border-width:2px}
+  .hm-btn,.hm-card-pad,.liveRoster{border-width:2px}
 }
 @media (prefers-color-scheme:dark) and (prefers-contrast:more){
   :root{--hm-muted:#dbeafe;--hm-border-strong:#93c5fd;--hm-focus:#fde68a}
@@ -2145,7 +2146,7 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 }
 @media (forced-colors:active){
   .player.sel,.res.sel,.livePlayerCard.sel .livePlayerMain,#liveViewNav button.sel{outline:3px solid Highlight;forced-color-adjust:none}
-  button:focus-visible,[tabindex]:focus-visible{outline:3px solid Highlight}
+  .hm-btn:focus-visible,[tabindex]:focus-visible{outline:3px solid Highlight}
 }
 
 .liveNoMinutesSeparator{grid-column:1/-1;margin:4px 0}
@@ -2168,8 +2169,8 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 .nvidiaSettingsCard .row button{min-height:52px;flex:1;padding:12px}
 @media(max-width:700px){.videoWorkTabs{grid-template-columns:repeat(3,minmax(0,1fr))}.videoWorkTabs button{font-size:15px}}
 
-/* Arquitectura etapa 5: componentes reutilizaveis hm-*.
-   Aliases das classes legadas acima; sem nova linguagem visual. */
+/* Arquitectura etapa 5 + bloco D: componentes hm-* unicos em todas
+   as superficies; aliases legados removidos, visual igual. */
 .hm-btn{min-width:0}
 .hm-card{min-width:0}
 .hm-tabs{min-width:0}

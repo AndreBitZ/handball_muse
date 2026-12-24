@@ -319,7 +319,7 @@ const setFragmented = (dev, on) => {
     current: "g-antigo", atletas: {}, deletedGames: { "apagado-antigo": "2026-11-01T00:00:00.000Z" } };
   const restorePromise = devNovo.ctx.restoreStore(JSON.parse(JSON.stringify(oldCentralStore)), "a base antiga");
   await new Promise(r=>setTimeout(r,20));
-  devNovo.d.querySelector(".appConfirmCard .primary").dispatchEvent(
+  devNovo.d.querySelector(".hm-dialog-card .hm-btn-primary").dispatchEvent(
     new devNovo.w.MouseEvent("click",{bubbles:true}));
   const restored = await restorePromise;
   check("restore antigo central continua a funcionar",

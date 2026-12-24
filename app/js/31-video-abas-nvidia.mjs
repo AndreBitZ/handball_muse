@@ -2,8 +2,8 @@
 // Video por abas de trabalho; a chave Nvidia vive nas Definicoes.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.100.0";
-import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.100.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.101.0";
+import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.101.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },
@@ -65,7 +65,6 @@ export function activateVideoWorkTab(root, gameId, key, options = {}) {
     const selected = button.dataset.videoWorkTab === key;
     button.setAttribute("aria-selected", String(selected));
     button.tabIndex = selected ? 0 : -1;
-    button.classList.toggle("primary", selected);
     button.classList.toggle("hm-btn-primary", selected);
     if (selected && options.focusTab) button.focus({ preventScroll: true });
   });
@@ -137,7 +136,7 @@ export function nvidiaKeyStatusHtml(configured, canEdit) {
       : "Ajudante local por iniciar neste Mac."}</b></p>
     <p class="hint">O campo da chave está nas <b>Definições</b>, não aqui.
     O POC continua nesta aba Avançado e exige consentimento explícito em cada execução.</p>
-    <p class="row"><button type="button" class="primary" data-nvidia-settings-go>
+    <p class="row"><button type="button" class="hm-btn hm-btn-primary" data-nvidia-settings-go>
       Abrir Definições — API Nvidia</button></p>
   </div>`;
 }

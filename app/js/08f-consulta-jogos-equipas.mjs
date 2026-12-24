@@ -1,10 +1,10 @@
 // handball_muse dominio equipas: 08f-consulta-jogos-equipas.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.100.0";
-import { normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.100.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.101.0";
+import { normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.101.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -51,7 +51,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.100.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.101.0";
 // __HM_BODY__
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
@@ -62,15 +62,15 @@ export function showRenderError(tab, err, retry) {
     status.hidden = false; status.innerHTML = "";
     const span = document.createElement("span"); span.textContent = "⚠ " + msg + " ";
     const btn = document.createElement("button");
-    btn.type = "button"; btn.textContent = "Tentar outra vez";
+    btn.type = "button"; btn.className = "hm-btn"; btn.textContent = "Tentar outra vez";
     btn.onclick = () => { status.hidden = true; retry(); };
     status.append(span, btn);
   }
   if (panel && !panel.querySelector("[data-team-identity],.gamesGrid,.screenHero")) {
     panel.hidden = false;
-    panel.innerHTML = `<section class="card"><p class="sectionLead">Erro a desenhar</p>
+    panel.innerHTML = `<section class="hm-card hm-card-pad"><p class="sectionLead">Erro a desenhar</p>
       <p class="sectionQuestion">${escHtml(msg)}</p>
-      <p class="row"><button class="primary" data-lazy-retry style="flex:1;padding:14px">Tentar outra vez</button></p></section>`;
+      <p class="row"><button class="hm-btn hm-btn-primary" data-lazy-retry style="flex:1;padding:14px">Tentar outra vez</button></p></section>`;
     const b = panel.querySelector("[data-lazy-retry]");
     if (b) b.onclick = () => retry();
   }
@@ -87,15 +87,15 @@ export function showLazyError(tab, err, retry) {
     const span = document.createElement("span");
     span.textContent = "⚠ " + msg + " ";
     const btn = document.createElement("button");
-    btn.type = "button"; btn.textContent = "Tentar outra vez";
+    btn.type = "button"; btn.className = "hm-btn"; btn.textContent = "Tentar outra vez";
     btn.onclick = () => { status.hidden = true; retry(); };
     status.append(span, btn);
   }
   if (panel && !panel.innerHTML.trim()) {
     panel.hidden = false;
-    panel.innerHTML = `<section class="card"><p class="sectionLead">Erro a carregar</p>
+    panel.innerHTML = `<section class="hm-card hm-card-pad"><p class="sectionLead">Erro a carregar</p>
       <p class="sectionQuestion">${escHtml(msg)}</p>
-      <p class="row"><button class="primary" data-lazy-retry style="flex:1;padding:14px">Tentar outra vez</button></p></section>`;
+      <p class="row"><button class="hm-btn hm-btn-primary" data-lazy-retry style="flex:1;padding:14px">Tentar outra vez</button></p></section>`;
     const b = panel.querySelector("[data-lazy-retry]");
     if (b) b.onclick = () => retry();
   }
@@ -104,7 +104,7 @@ export function showLazyError(tab, err, retry) {
 // handball_muse modulo 08b-consulta-abas.js - Jogos, equipas, Mais e bloqueio de abas.
 export function renderGamesTab(){
   const preserved=captureFormState($("panel-jogos"));
-  $("panel-jogos").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Jogos</span>
+  $("panel-jogos").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Jogos</span>
     <h2>Que jogo queres rever?</h2><p>Resultado grande primeiro. Filtra só se precisares.</p>
     <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>!g.teste).length}</b><span>jogos na base</span></div>
     <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>terminados</span></div>
@@ -118,7 +118,7 @@ export function renderGamesTab(){
     const vazios=emptyUnfinishedGames();
     $("emptyGamesWarning").innerHTML=vazios.length?`<div style="border:2px solid #b45309;border-radius:12px;padding:12px"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar neste aparelho (0 eventos).</b><br>
     Ficam sempre visíveis aqui, mesmo fora dos filtros. Não bloqueiam sincronização se já houver jogos reais; ficam fora da base/fragmentos. Apaga cada casca aqui:
-    ${vazios.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button data-delete-empty-warning="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}</div>`:"";
+    ${vazios.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button class="hm-btn" data-delete-empty-warning="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}</div>`:"";
     document.querySelectorAll("[data-delete-empty-warning]").forEach(btn=>btn.onclick=async ev=>{
       ev.stopPropagation(); if(await deleteEmptyGame(btn.dataset.deleteEmptyWarning))draw();});
     const q=semAcentos(($("gamesSearch")&&$("gamesSearch").value)||"").toLowerCase().trim();
@@ -157,9 +157,9 @@ export function renderGamesTab(){
         <span class="xgVs">·</span><b>${sB.xg.toFixed(2).replace(".",",")} <small>(n=${sB.xgShots} com xG)</small></b></div>
         ${vsBarHtml("Remates",sA.shots,sB.xgShots)}${vsBarHtml("xG",Math.round(sA.xg*100)/100,Math.round(sB.xg*100)/100)}
         <div class="gameFoot"><span>${g.events.length} eventos</span><span>${g.finished?"Toca para abrir →":"Retoma para continuar"}</span></div>
-        ${g.finished?"":`<button class="primary" data-resume-game="${escHtml(g.id)}">Retomar Ao vivo</button>`}
-        ${isEmptyGame(g)?`<button data-delete-empty-game="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
-        ${g.teste&&!isEmptyGame(g)?`<button data-delete-test="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
+        ${g.finished?"":`<button class="hm-btn hm-btn-primary" data-resume-game="${escHtml(g.id)}">Retomar Ao vivo</button>`}
+        ${isEmptyGame(g)?`<button class="hm-btn" data-delete-empty-game="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
+        ${g.teste&&!isEmptyGame(g)?`<button class="hm-btn" data-delete-test="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
       </article>`;
     }).join("")}</div>`:q?'<p class="emptyState">Sem jogos para esta pesquisa em todas as épocas/escalões.</p>':'<p class="emptyState">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{ctx.selectedGameId=btn.dataset.openGame;drawDetail();});
@@ -202,9 +202,9 @@ export function renderGamesTab(){
       ${possessionHtml(g)}
     <h3>Jogadoras</h3>
     <div class="row" style="margin:8px 0">
-      <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
-      <button data-player-tab="${escHtml(g.teamName)}" style="flex:1;padding:12px">${escHtml(g.teamName)}</button>
-      <button data-player-tab="${escHtml(g.oppName)}" style="flex:1;padding:12px">${escHtml(g.oppName)}</button>
+      <button class="hm-btn hm-tab hm-btn-primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
+      <button class="hm-btn hm-tab" data-player-tab="${escHtml(g.teamName)}" style="flex:1;padding:12px">${escHtml(g.teamName)}</button>
+      <button class="hm-btn hm-tab" data-player-tab="${escHtml(g.oppName)}" style="flex:1;padding:12px">${escHtml(g.oppName)}</button>
     </div>
     <div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Pontos/jogo</th></tr>${players}</table></div>
       <h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}`;
@@ -296,7 +296,7 @@ export function renderTeamsTab(){
       return url?`<span class="crest"><img src="${escHtml(url)}" alt="" loading="lazy" referrerpolicy="no-referrer" data-img-fallback></span>`
         :`<span class="crest crestIni" aria-hidden="true">${escHtml(ini)}</span>`;};
     const rows=entities.filter(e=>e.agg).map(e=>{const t=e.agg;
-      return `<tr><td><button type="button" class="teamNameLink" data-action="perfil-equipa" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" data-competition="${escHtml(f.competition||"")}" title="Ver acumuladas colectivas de ${escHtml(e.name)}">${crest(e)} <b>${escHtml(e.name)}</b><span>Acumuladas colectivas ›</span></button>${e.fap&&!HandballIdentity.sameTeamIdentity(e.fap.nome,e.name)?`<span class="teamOfficialName">FAP: ${escHtml(e.fap.nome)}</span>`:""}</td><td>${Number.isFinite(t.games)?t.games:0}</td><td>${Number.isFinite(t.goals)?t.goals:0}</td><td>${Number.isFinite(t.shots)?t.shots:0}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${fmtPt(t.xg)} (n=${Number.isFinite(t.xgShots)?t.xgShots:0} com xG)</td><td>${fmtPt(t.xgPerShot)}</td><td>${Number.isFinite(t.perdas)?t.perdas:0}</td><td>${Number.isFinite(t.roubos)?t.roubos:0}</td><td>${Number.isFinite(t.excl)?t.excl:0}</td><td>${Number.isFinite(t.seteGoals)?t.seteGoals:0}/${Number.isFinite(t.seteShots)?t.seteShots:0}</td></tr>`;}).join("");
+      return `<tr><td><button type="button" class="hm-btn teamNameLink" data-action="perfil-equipa" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" data-competition="${escHtml(f.competition||"")}" title="Ver acumuladas colectivas de ${escHtml(e.name)}">${crest(e)} <b>${escHtml(e.name)}</b><span>Acumuladas colectivas ›</span></button>${e.fap&&!HandballIdentity.sameTeamIdentity(e.fap.nome,e.name)?`<span class="teamOfficialName">FAP: ${escHtml(e.fap.nome)}</span>`:""}</td><td>${Number.isFinite(t.games)?t.games:0}</td><td>${Number.isFinite(t.goals)?t.goals:0}</td><td>${Number.isFinite(t.shots)?t.shots:0}</td><td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${fmtPt(t.xg)} (n=${Number.isFinite(t.xgShots)?t.xgShots:0} com xG)</td><td>${fmtPt(t.xgPerShot)}</td><td>${Number.isFinite(t.perdas)?t.perdas:0}</td><td>${Number.isFinite(t.roubos)?t.roubos:0}</td><td>${Number.isFinite(t.excl)?t.excl:0}</td><td>${Number.isFinite(t.seteGoals)?t.seteGoals:0}/${Number.isFinite(t.seteShots)?t.seteShots:0}</td></tr>`;}).join("");
     const cards=entities.map(e=>{
       const official=e.fap&&e.fap.nome;
       const roster=e.roster.slice().sort((a,b)=>(Number(a.numero)||999)-(Number(b.numero)||999)||String(a.nome).localeCompare(String(b.nome),"pt"));
@@ -304,7 +304,7 @@ export function renderTeamsTab(){
       const rosterHtml=roster.length?`<div class="rosterGrid">${roster.map(pl=>{
         const pos=HandballIdentity.positionLabel(athlete(pl),{posicaoFap:pl.posicaoFap||pl.posicao});
         const origin=[...pl.origens].join(" + ");
-        return `<div class="rosterCard${pl.cipa&&athlete(pl)?" nomeClicavel":""}"${pl.cipa&&athlete(pl)?` data-action="perfil-jogadora" data-cipa="${escHtml(pl.cipa)}" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" role="button" tabindex="0" title="Abrir perfil de ${escHtml(pl.nome)}"`:""}>
+        return `<div class="rosterCard ${pl.cipa&&athlete(pl)?" nomeClicavel":""}"${pl.cipa&&athlete(pl)?` data-action="perfil-jogadora" data-cipa="${escHtml(pl.cipa)}" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" role="button" tabindex="0" title="Abrir perfil de ${escHtml(pl.nome)}"`:""}>
           ${fotoHtml(pl.cipa,pl.nome,false,f.escalao,pl.fotoUrl)}<b>${escHtml(pl.numero??"—")}</b>
           <span class="rosterName">${escHtml(nomeCurto(pl.nome))}</span>
           <span class="rosterPosition">${escHtml(pos)}${origin?" · "+escHtml(origin):""}</span></div>`;}).join("")}</div>`
@@ -314,7 +314,7 @@ export function renderTeamsTab(){
       const clas=e.classificacao;
       const fapInfo=e.fap||clas?`${escHtml((fapEsc&&fapEsc.competicao)||"Dados oficiais FAP")}${clas?` · ${escHtml(clas.posicao)}.º · ${escHtml(clas.pontos)} pts · ${escHtml(clas.jogos??"")} jogos · ${escHtml(clas.golosMarcados??"")}-${escHtml(clas.golosSofridos??"")}`:""}${e.fap&&e.fap.plantel?` · plantel FAP ${e.fap.plantel.length} atleta(s)`:""}`
         :"Sem correspondência FAP nesta época/escalão.";
-      return `<div class="dashCard" data-team-identity="${escHtml(e.name)}"><h3><button type="button" class="teamNameLink" data-action="perfil-equipa" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" data-competition="${escHtml(f.competition||"")}" title="Ver acumuladas colectivas de ${escHtml(e.name)}">${crest(e)} ${escHtml(e.name)}<span>Acumuladas colectivas ›</span></button></h3>
+      return `<div class="dashCard" data-team-identity="${escHtml(e.name)}"><h3><button type="button" class="hm-btn teamNameLink" data-action="perfil-equipa" data-team="${escHtml(e.name)}" data-season="${escHtml(e.season||f.season||"")}" data-escalao="${escHtml(f.escalao)}" data-competition="${escHtml(f.competition||"")}" title="Ver acumuladas colectivas de ${escHtml(e.name)}">${crest(e)} ${escHtml(e.name)}<span>Acumuladas colectivas ›</span></button></h3>
         ${official&&official!==e.name?`<span class="teamOfficialName">Nome oficial FAP: ${escHtml(official)}</span>`:""}
         <p class="teamIdentityBadges">${e.agg||e.created?'<span>Dados obtidos</span>':""}${e.fap||clas?'<span>Dados FAP</span>':""}</p>
         <section class="teamSourceSection"><h4>Dados obtidos</h4><p>${escHtml(obtained)}</p></section>
@@ -331,7 +331,7 @@ export function renderTeamsTab(){
 }
 export function renderPlayersTab(){
   const preserved=captureFormState($("panel-jogadoras"));
-  $("panel-jogadoras").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Atletas</span>
+  $("panel-jogadoras").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Atletas</span>
     <h2>Quem está a render mais?</h2><p>Comparação primeiro. Tabela completa recolhida.</p>
     <div class="heroStats"><div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas com CIPA</span></div>
     <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>jogos terminados</span></div></div></div>

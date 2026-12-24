@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.100.0 JS", d.body.textContent.includes("v8.100.0 (JS)"));
+  check("rodapé v8.101.0 JS", d.body.textContent.includes("v8.101.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -428,7 +428,7 @@ try {
   click(d.querySelector('[data-tab="equipas"]'));
   check("acumulado equipas visível", d.getElementById("panel-equipas").textContent.includes("Equipa A"));
   check("navegação principal tem 5 entradas fixas",
-    [...d.querySelectorAll("#tabNav .tabBtn")].map(b=>b.textContent.replace(" 🔒","")).join("|")==="Hoje|Ao vivo|Jogos|Equipas|Mais");
+    [...d.querySelectorAll("#tabNav .hm-tab-nav")].map(b=>b.textContent.replace(" 🔒","")).join("|")==="Hoje|Ao vivo|Jogos|Equipas|Mais");
   click(d.querySelector('[data-tab="mais"]'));
   check("Mais contém Atletas Relatórios Treino Definições",
     ["Atletas","Relatórios","Treino / Foco","Definições"].every(x=>d.getElementById("panel-mais").textContent.includes(x)));
@@ -462,7 +462,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.100.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.101.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -506,7 +506,7 @@ try {
   check("aviso na lista Jogos para não sincronizar cascas",
     d3.getElementById("emptyGamesWarning").textContent.includes("sempre visíveis aqui") && d3.querySelectorAll("[data-delete-empty-warning]").length===2);
   let confirmacoesApp=0;
-  const confirmarApp=()=>{const b=d3.querySelector(".appConfirmCard .primary");
+  const confirmarApp=()=>{const b=d3.querySelector(".hm-dialog-card .hm-btn-primary");
     if(b){confirmacoesApp++;click3(b);}};
   click3(emptyBtns.find(b=>b.dataset.deleteEmptyGame==="casca1"));
   confirmarApp();
@@ -1376,7 +1376,7 @@ try {
     !!d.querySelector("[data-rec-apply]"));
   const eventsBeforeRec=savedVideo.events.length;
   click(d.querySelector("[data-rec-apply]"));
-  click(d.querySelector(".appConfirmCard .primary"));
+  click(d.querySelector(".hm-dialog-card .hm-btn-primary"));
   setTimeout(()=>check("pacote correccao reconciliacao adiciona com auditoria sem apagar original",
     savedVideo.events.some(e=>e.origem==="reconciliacao-fap") &&
     savedVideo.reconciliacao.decisoes.length===1),30);
@@ -1876,8 +1876,8 @@ try {
     !d7.getElementById("perfilOverlay").innerHTML.includes("perfilFoto\" src=") &&
     !!d7.getElementById("athleteDeleteBtn"));
   c7(d7.getElementById("athleteDeleteBtn"));
-  c7(d7.querySelector(".appConfirmCard .primary"));
-  setTimeout(()=>{c7(d7.querySelector(".appConfirmCard .primary"));setTimeout(()=>{
+  c7(d7.querySelector(".hm-dialog-card .hm-btn-primary"));
+  setTimeout(()=>{c7(d7.querySelector(".hm-dialog-card .hm-btn-primary"));setTimeout(()=>{
     const afterDelete=w7.__ctx.store;
     check("etapa6 apagar atleta tombstone limpa identidade mantem golos equipa",
       !!afterDelete.deletedAtletas["123"] && !afterDelete.atletas["123"] &&
@@ -2011,7 +2011,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     check("subfiltro mostra so uma fatia seleccionada",
       d.querySelectorAll("#temporalBox h4").length===1&&
       d.querySelector("#temporalBox h4").textContent.includes("0-5'")&&
-      chips[1].getAttribute("aria-pressed")==="true"&&chips[1].classList.contains("primary"));
+      chips[1].getAttribute("aria-pressed")==="true"&&chips[1].classList.contains("hm-btn-primary"));
     click(chips[2]); // 5-10'
     check("subfiltro troca fatia sem listar todas",
       d.querySelectorAll("#temporalBox h4").length===1&&
@@ -2025,14 +2025,14 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     click(d.querySelector('[data-temporal="bloco"]'));
     check("subfiltro voltar a bloco mantem fatia 5-10",
       d.querySelector("#temporalBox h4").textContent.includes("5-10'")&&
-      d.querySelector('[data-temporal-value="1"]').classList.contains("primary"));
+      d.querySelector('[data-temporal-value="1"]').classList.contains("hm-btn-primary"));
     click(d.querySelector('[data-temporal="situacao"]'));
     check("subfiltro situacao so valores presentes",
       [...d.querySelectorAll("[data-temporal-value]")].map(c=>c.dataset.temporalValue).join()==="__todos,Igualdade,sem-situacao");
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.100.0")&&idx.includes("app.css?v=v8.100.0")&&
+      idx.includes("main.mjs?v=v8.101.0")&&idx.includes("app.css?v=v8.101.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2049,17 +2049,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.100.0')&&vig.includes('TARGET = "v8.100.0"')&&
+      idx.includes('js/atualizar.js?v=v8.101.0')&&vig.includes('TARGET = "v8.101.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.100.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.100.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.101.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.101.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.100.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.101.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06c-live-resumo.mjs","js/06d-live-individual.mjs","js/06e-live-eventos.mjs","js/06f-live-mapas-plusminus.mjs","js/06g-live-render.mjs","js/07a-exportacao.mjs","js/07b-drive-config.mjs","js/07c-video-base-cortes.mjs","js/07d-video-exportacao.mjs","js/07e-video-analise-local.mjs","js/07f-video-nvidia.mjs","js/07g-video-tracking.mjs","js/07h-video-consulta.mjs","js/07i-video-revisao-bind.mjs","js/08a-equipas-catalogo.mjs","js/08c-definicoes.mjs","js/08e-criar-hoje.mjs","js/09j-drive-ui-restauro.mjs","js/09k-drive-ligacao-ficheiros.mjs","js/09d-drive-inspeccao.mjs","js/09e-drive-merge.mjs","js/09f-drive-derivados.mjs","js/09g-drive-fragmentos.mjs","js/09h-drive-sync.mjs","js/09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2088,7 +2088,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       cssRel.includes("--hm-radius-lg:18px")&&cssRel.includes("--hm-shadow-md:")&&
       cssRel.includes("color-scheme:dark")&&cssRel.includes("--hm-surface:#14213a"));
     check("etapa1 visual botoes toque foco e sem scroll horizontal",
-      cssRel.includes("button,.hm-btn{font-family:var(--hm-font);min-height:var(--hm-control-min)")&&
+      cssRel.includes(".hm-btn{font-family:var(--hm-font);min-height:var(--hm-control-min)")&&
       cssRel.includes("overflow-x:clip")&&cssRel.includes("minmax(min(280px,100%),1fr)")&&
       cssRel.includes("prefers-reduced-motion:reduce"));
 
@@ -2103,7 +2103,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       cssRel.includes(".player.sel{background:var(--hm-live-selected-bg)")&&
       cssRel.includes(".res.sel{background:var(--hm-live-pending-bg)")&&
       cssRel.includes(".sit.sel{background:var(--hm-accent)")&&
-      cssRel.includes("#tlFilters .chip.sel{background:var(--hm-primary)"));
+      cssRel.includes("#tlFilters .hm-chip.sel{background:var(--hm-primary)"));
     check("etapa4 visual mapa contraste sem mudar alvos",
       cssRel.includes("#court .zone{fill:var(--hm-live-zone)")&&
       cssRel.includes("#court .zlabel{fill:var(--hm-text)")&&
@@ -2125,7 +2125,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       ui.includes('class="loadingState" role="status"')&&ui.includes('aria-busy="true"'));
     check("etapa6 dark afinado toque acessivel reduced motion",
       cssRel.includes("--hm-bg:#08101f")&&cssRel.includes("input,select,textarea{font-size:16px}")&&
-      cssRel.includes(".chip button,.temporalChip,.innerTabs button,.tabBtn{min-height:48px}")&&
+      cssRel.includes(".hm-chip button,.temporalChip,.hm-tabs-inner .hm-tab,.hm-tab-nav{min-height:48px}")&&
       cssRel.includes("prefers-contrast:more")&&cssRel.includes(".loadingState::before,.loadingState::after{animation:none!important}"));
     check("etapa5 print A4 duas colunas controlos fora cabecalhos sem orfaos",
       cssRel.includes("@page{size:A4 portrait;margin:10mm}")&&
@@ -2139,12 +2139,12 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     cssRel.includes("input,select,textarea{font-size:16px}")&&
     cssRel.includes(".liveCourtZone")&&cssRel.includes(".liveSubBanner"));
     check("feedback nao bloqueante toast e confirmacao na app",
-      cssRel.includes(".appToast")&&cssRel.includes(".appConfirmOverlay")&&
+      cssRel.includes(".hm-toast{")&&cssRel.includes(".hm-dialog-overlay{")&&!cssRel.includes(".appToast")&&!cssRel.includes(".appConfirm")&&
       fs.readFileSync(APP_DIR+"js/01-utils-xg.mjs","utf8").includes("textContent=String(item.message"));
     check("popups opacos legiveis backdrop forte variaveis definidas",
       cssRel.includes("--surface:#ffffff")&&cssRel.includes("--hm-surface-muted:#eef2f7")&&
-      cssRel.includes(".appConfirmCard,.hm-dialog-card{width:min(560px,100%);background-color:#ffffff;background-color:var(--card,#ffffff)")&&
-      cssRel.includes(".appToast,.hm-toast{")&&cssRel.includes("background-color:var(--card,#ffffff)")&&
+      cssRel.includes(".hm-dialog-card{width:min(560px,100%);background-color:#ffffff;background-color:var(--card,#ffffff)")&&
+      cssRel.includes(".hm-toast{")&&cssRel.includes("background-color:var(--card,#ffffff)")&&
       cssRel.includes("--hm-dialog-backdrop:rgba(2,6,23,.78)")&&cssRel.includes("background:var(--hm-dialog-backdrop)")&&
       !cssRel.includes("background:var(--surface);color:var(--text)"));
     check("arquitectura etapa5 componentes tokens CSS morto fora",
@@ -2333,7 +2333,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !!teamPage.querySelector(".tcHero .tcHeroRecord")&&
       teamPage.querySelectorAll(".tcKpi").length>=12&&
       teamPage.querySelectorAll(".tcAttackDefence .tcCompare").length===5&&
-      teamPage.querySelectorAll("#teamMapsBox .liveMapCourt .shotZoneMap svg.officialCourt").length===4&&
+      teamPage.querySelectorAll("#teamMapsBox .liveMapCourt .hm-map svg.officialCourt").length===4&&
       teamPage.querySelectorAll("[data-team-map-dim]").length===5&&
       teamPage.querySelectorAll("#teamMapGameSelect option").length===8&&
       teamTxt.includes("Campo normal: Esq à esquerda")&&teamTxt.includes("14/21")&&
@@ -2450,12 +2450,12 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     check("perfil atleta mapas por jogo especifico",
       athleteMapText().includes("2026-12-01")&&athleteMapText().includes("1/1"));
     check("ficha atleta mapa campo contido legivel iPad telefone",
-      !!d.querySelector("#perfilOverlay .athleteZoneMap .shotZoneMap svg.officialCourt")&&
+      !!d.querySelector("#perfilOverlay .athleteZoneMap .hm-map svg.officialCourt")&&
       fs.readFileSync("app/css/app.css","utf8").includes(".athleteZoneMap{width:min(520px,100%)")&&
       fs.readFileSync("app/css/app.css","utf8").includes(".athleteZoneMap{width:min(440px,100%)"));
     d.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Escape",bubbles:true}));
     check("P4 perfil Escape fecha e devolve foco a atleta",
-      d.getElementById("perfilOverlay").hidden&&d.activeElement===d.querySelector('.tabBtn.sel'));
+      d.getElementById("perfilOverlay").hidden&&d.activeElement===d.querySelector('.hm-tab-nav.sel'));
     w.__ctx.abrirPerfilJogadora("9002",{team:"Lusitano FC",season:seasonNow,escalao:"Sénior Feminino"},"Sénior Feminino");
     const backTeamBtn=d.querySelector('#perfilOverlay [data-action="perfil-equipa"]');
     backTeamBtn.dispatchEvent(new w.MouseEvent("click",{bubbles:true}));
@@ -3053,8 +3053,8 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !nvidiaFetchCall.opts.body.includes("image_url") &&
       d.getElementById("nvidiaApiKeyStatus").textContent.includes("sem frames"));
     click(d.getElementById("nvidiaClearBtn"));
-    await waitFor(()=>!!d.querySelector(".appConfirmOverlay button.primary"));
-    click(d.querySelector(".appConfirmOverlay button.primary"));
+    await waitFor(()=>!!d.querySelector(".hm-dialog-overlay button.hm-btn-primary"));
+    click(d.querySelector(".hm-dialog-overlay button.hm-btn-primary"));
     await waitFor(()=>!w.__ctx.driveConfig.nvidiaLocalPair &&
       d.getElementById("nvidiaApiKeyStatus").textContent.includes("Codigo esquecido"));
     check("api Nvidia Definicoes esquecer codigo desliga POC botoes estado",

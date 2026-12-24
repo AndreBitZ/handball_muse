@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07h-video-consulta.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.100.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,10 +32,10 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.100.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.100.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.100.0";
-import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.100.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.101.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.101.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.101.0";
+import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
@@ -88,9 +88,9 @@ export function consultationSectionHtml(g,meta,canEdit){
     return `<div class="clipSavedSelection"><span><b>${escHtml(selection.name)}</b>
       <small>${resolved.clips.length} lance(s) único(s) · ${fmtClock(dur)}${resolved.duplicateIds.length?" · "+resolved.duplicateIds.length+" duplicado(s) fora da sequência":""}${resolved.missingIds.length?" · "+resolved.missingIds.length+" apagado(s) fora":""}${resolved.rejectedIds.length?" · "+resolved.rejectedIds.length+" rejeitado(s) fora":""} · sincroniza como metadados</small></span>
       <span class="clipSavedActions">
-      <button type="button" data-consult-saved-play="${escHtml(selection.id)}" ${resolved.clips.length&&meta.videoId?"":"disabled"}>▶ Sequência</button>
-      <button type="button" data-consult-saved-load="${escHtml(selection.id)}">Carregar na Minha selecção</button>
-      <button type="button" data-consult-saved-delete="${escHtml(selection.id)}">Apagar</button></span></div>`;
+      <button class="hm-btn" type="button" data-consult-saved-play="${escHtml(selection.id)}" ${resolved.clips.length&&meta.videoId?"":"disabled"}>▶ Sequência</button>
+      <button class="hm-btn" type="button" data-consult-saved-load="${escHtml(selection.id)}">Carregar na Minha selecção</button>
+      <button class="hm-btn" type="button" data-consult-saved-delete="${escHtml(selection.id)}">Apagar</button></span></div>`;
   }).join("");
   return `<div class="videoCard clipConsultCard"><div class="clipConsultHead">
   <div><h4>Ver cortes — Consulta iPad, timestamps e sequências</h4>
@@ -115,11 +115,11 @@ export function consultationSectionHtml(g,meta,canEdit){
   </div>
   <p class="hint" id="clipConsultStatus" role="status" aria-live="polite">Sequência parada.</p>
   <div class="clipConsultControls">
-    <button type="button" id="clipConsultPlayFiltered" class="primary" ${meta.videoId?"":"disabled"}>▶ Reproduzir filtrados</button>
-    <button type="button" id="clipConsultPlayMine" class="primary" ${meta.videoId&&mineResolved.clips.length?"":"disabled"}>▶ Minha selecção</button>
-    <button type="button" id="clipConsultPrev">Anterior</button>
-    <button type="button" id="clipConsultNext">Seguinte</button>
-    <button type="button" id="clipConsultStop">Parar</button>
+    <button type="button" id="clipConsultPlayFiltered" class="hm-btn hm-btn-primary" ${meta.videoId?"":"disabled"}>▶ Reproduzir filtrados</button>
+    <button type="button" id="clipConsultPlayMine" class="hm-btn hm-btn-primary" ${meta.videoId&&mineResolved.clips.length?"":"disabled"}>▶ Minha selecção</button>
+    <button class="hm-btn" type="button" id="clipConsultPrev">Anterior</button>
+    <button class="hm-btn" type="button" id="clipConsultNext">Seguinte</button>
+    <button class="hm-btn" type="button" id="clipConsultStop">Parar</button>
   </div>
   <div class="clipConsultFilters" aria-label="Filtros de consulta dos cortes">
     ${select("clipConsultCategory","Lista","Todas as listas",options.categories,filters.category)}
@@ -141,7 +141,7 @@ export function consultationSectionHtml(g,meta,canEdit){
     <label class="clipConsultFilter clipConsultSearch"><span>Pesquisa</span>
       <input id="clipConsultSearch" type="search" placeholder="atleta, lance, zona…" value="${escHtml(filters.search||"")}"></label>
     <label class="clipConsultOnly"><input id="clipConsultOnlySelection" type="checkbox" ${filters.onlySelection?"checked":""}> Só Minha selecção</label>
-    <button type="button" id="clipConsultClearFilters">Limpar filtros</button>
+    <button class="hm-btn" type="button" id="clipConsultClearFilters">Limpar filtros</button>
   </div>
   <div id="clipConsultList" class="clipConsultList"></div>
   <div class="clipSelectionSave">
@@ -149,8 +149,8 @@ export function consultationSectionHtml(g,meta,canEdit){
     <p class="hint">Guarda a Minha selecção ou os cortes filtrados com um nome. A lista guarda IDs, ordem e filtros nos metadados <b>posjogo</b>; aparece no outro aparelho depois de sincronizar. O vídeo continua no YouTube e o MP4 no Mac.</p>
     <div class="row"><input id="clipSelectionName" type="text" maxlength="80"
       placeholder="Nome da lista, ex.: Ataques 6-0" style="flex:2;font-size:16px;padding:12px">
-    <button type="button" id="clipSelectionSaveMine" style="flex:1;padding:12px">Guardar Minha selecção</button>
-    <button type="button" id="clipSelectionSaveFiltered" style="flex:1;padding:12px">Guardar filtrados</button></div>
+    <button class="hm-btn" type="button" id="clipSelectionSaveMine" style="flex:1;padding:12px">Guardar Minha selecção</button>
+    <button class="hm-btn" type="button" id="clipSelectionSaveFiltered" style="flex:1;padding:12px">Guardar filtrados</button></div>
     <div id="clipSavedSelections">${savedRows||'<p class="hint">Ainda sem listas guardadas neste jogo.</p>'}</div>
   </div></div>`;
 }
@@ -179,16 +179,16 @@ export function consultationCardRows(g,clips,myIds,groupsByRepId){
     const group=groupsByRepId&&groupsByRepId.get(clip.id);
     const groupIds=group?[clip.id,...group.duplicateIds]:[clip.id];
     const inMine=groupIds.some(id=>selected.has(id));
-    return `<article class="clipConsultItem${clip.id===currentId?" current":""}" data-consult-card="${escHtml(clip.id)}">
+    return `<article class="clipConsultItem ${clip.id===currentId?" current":""}" data-consult-card="${escHtml(clip.id)}">
       <div class="clipConsultItemHead"><span class="clipConsultOrder">${index+1}</span>
       <span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}${clipHealthBadge(health[clip.id])}${group&&group.duplicateIds.length?` <span class="clipStatusBadge">${group.duplicateIds.length+1} representações · 1 lance</span>`:""}
       <small>${escHtml(context)}</small></span></div>
       <div class="automaticClipTags">${chips.map(chip=>`<i>${escHtml(chip)}</i>`).join("")}</div>
       <small class="clipConsultWindow">YouTube ${windowLabel} · ${Math.max(0,clip.endSeconds-clip.startSeconds)}s · ${escHtml(clipConfidenceText(clip))}</small>
       <div class="clipConsultItemActions">
-        <button type="button" data-consult-play="${escHtml(clip.id)}" ${meta.videoId&&clip.status!=="rejeitado"?"":"disabled"}>${clip.status==="rejeitado"?"Rejeitado":"▶ Ver corte"}</button>
+        <button class="hm-btn" type="button" data-consult-play="${escHtml(clip.id)}" ${meta.videoId&&clip.status!=="rejeitado"?"":"disabled"}>${clip.status==="rejeitado"?"Rejeitado":"▶ Ver corte"}</button>
         ${youtube?`<a href="${escHtml(youtube)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube ${fmtClock(clip.startSeconds)}</a>`:""}
-        <button type="button" data-consult-toggle="${escHtml(clip.id)}" aria-pressed="${inMine}">${inMine?"★ Na Minha selecção":"☆ Minha selecção"}</button>
+        <button class="hm-btn" type="button" data-consult-toggle="${escHtml(clip.id)}" aria-pressed="${inMine}">${inMine?"★ Na Minha selecção":"☆ Minha selecção"}</button>
       </div></article>`;
   }).join("");
 }
@@ -221,7 +221,7 @@ export function renderConsultationList(g){
   if(playMine)playMine.disabled=!meta.videoId||!mine.clips.length;
   el.innerHTML=`<p class="hint">${summary.uniqueTotal} lance(s) único(s) em ${clips.length} corte(s) · ${summary.confirmed} confirmado(s), ${summary.proposed} por rever${summary.rejected?", "+summary.rejected+" rejeitado(s)":""}${summary.duplicateTotal?" · "+summary.duplicateTotal+" representação(ões) do mesmo lance fora do xG/duração/sequência":""} · sequência ${fmtClock(summary.durationSeconds)} · a mostrar ${shownClips.length} cartão(ões)${meta.videoId?"":" · YouTube por ligar no Mac"}.</p>`+
     (clips.length?`<div class="clipConsultGrid">${consultationCardRows(g,shownClips,myClipSelection(meta).clipIds,groupsByRepId)}</div>`+
-      (shownGroups.length<uniqueGroups.length?`<p class="row"><button type="button" id="clipConsultMore" style="flex:1;padding:12px">Mostrar mais cartões (${uniqueGroups.length-shownGroups.length} lance(s) restante(s))</button></p>`:"")
+      (shownGroups.length<uniqueGroups.length?`<p class="row"><button class="hm-btn" type="button" id="clipConsultMore" style="flex:1;padding:12px">Mostrar mais cartões (${uniqueGroups.length-shownGroups.length} lance(s) restante(s))</button></p>`:"")
       :'<p class="hint">Nenhum corte com estes filtros. Limpa um filtro ou junta cortes à Minha selecção.</p>');
   const more=$("clipConsultMore");
   if(more)more.onclick=()=>{
@@ -531,7 +531,7 @@ export function bindConsultationSection(g,rerender){
 export function sessionSectionHtml(g){
   return `<h3>Segundo registador</h3>
   <p class="hint">Sem servidor próprio não há tempo real seguro: cada aparelho tem a sua autorização Drive e sincronizar a base inteira durante o jogo arrisca conflitos. O caminho seguro é por ficheiro de sessão: 1) exporta a sessão deste jogo e envia o ficheiro ao segundo registador antes do apito; 2) ele importa em Mais/plantéis → Importar JSON/sessão e regista no mesmo jogo; 3) no fim exporta a sessão dele; 4) importas aqui e os eventos fundem por identidade, sem duplicar. Código da sessão: <b>${escHtml(sessionCode(g))}</b></p>
-  <p class="row"><button id="sessionExportBtn" style="flex:1;padding:12px;font-weight:800">Exportar sessão (2.º registador)</button></p>`;
+  <p class="row"><button class="hm-btn" id="sessionExportBtn" style="flex:1;padding:12px;font-weight:800">Exportar sessão (2.º registador)</button></p>`;
 }
 export function selectedClipIds(){
   return [...document.querySelectorAll("[data-clip-select]:checked")]
@@ -567,7 +567,7 @@ export function renderClipList(g){
   const proposedVisible=shownClips.filter(c=>c.status==="proposto").length;
   el.innerHTML=`<p class="hint">${clips.length} corte(s) no filtro, a mostrar ${shownClips.length} (${proposedVisible} por rever nesta página; acções em lote visíveis só tocam nesta página)${(meta.videoUrl||hasLocalVideo(g))?"":" — liga o YouTube no Mac ou selecciona o MP4 local para abrir cada timestamp"}.</p>`+
     automaticClipRows(g,shownClips)+
-    (shownClips.length<clips.length?`<p class="row"><button type="button" id="clipReviewMore" style="flex:1;padding:12px">Mostrar mais cortes (${clips.length-shownClips.length} restante(s))</button></p>`:"");
+    (shownClips.length<clips.length?`<p class="row"><button class="hm-btn" type="button" id="clipReviewMore" style="flex:1;padding:12px">Mostrar mais cortes (${clips.length-shownClips.length} restante(s))</button></p>`:"");
   const moreBtn=$("clipReviewMore");
   if(moreBtn)moreBtn.onclick=()=>{clipReviewShared.renderState.limit+=60;renderClipList(g);};
   el.querySelectorAll("[data-local-clip]").forEach(b=>b.onclick=()=>seekLocalVideo(g,Number(b.dataset.localClip)));

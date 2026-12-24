@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06f-live-mapas-plusminus.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,8 +45,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, grDisplay, grField, liveBarPct, liveExact } from "./06c-live-resumo.mjs?v=v8.100.0";
-import { playerStats } from "./06d-live-individual.mjs?v=v8.100.0";
+import { fmt1, fmt2, grDisplay, grField, liveBarPct, liveExact } from "./06c-live-resumo.mjs?v=v8.101.0";
+import { playerStats } from "./06d-live-individual.mjs?v=v8.101.0";
 // __HM_BODY__
 // Mapas ao vivo (v8.45.0): mesma leitura dos relatorios de jogo, sobre o
 // jogo em curso. Campo sempre normal (Esq esquerda, Dir direita), nas
@@ -161,7 +161,7 @@ export function renderLiveMaps(){
       <div class="liveMapKpis"><span><b>${eff==null?"—":eff+"%"}</b><small>eficácia</small></span>
         <span><b>${fmt2(s.xg)}</b><small>xG total (n=${s.xgShots})</small></span>
         <span><b>${s.perdas}</b><small>perdas sem remate</small></span></div>
-      <div class="liveMapCourt">${liveMapCourt(s,false)}</div>
+      <div class="hm-map liveMapCourt">${liveMapCourt(s,false)}</div>
       ${s.unknown?`<p class="hint">Tipo/zona não registado: <b>${s.unknown}</b> remate(s) fora do campo.</p>`:""}
       ${liveMapRanking(s,tone)}
     </article>`;
@@ -184,11 +184,11 @@ export function renderLiveMaps(){
     </div>
     <div class="liveMapDims" role="group" aria-label="Dimensão dos mapas">
       ${LIVE_MAP_DIMS.map(([d,label])=>`<button type="button" data-live-map-dim="${d}"
-        class="${d===dim?"sel":""}" aria-pressed="${d===dim}">${label}</button>`).join("")}
+        class="hm-btn ${d===dim?"sel":""}" aria-pressed="${d===dim}">${label}</button>`).join("")}
     </div>
     <div class="liveMapChips" role="group" aria-label="Filtrar valor dos mapas">
       ${options.map(o=>`<button type="button" data-live-map-value="${escHtml(o.key)}"
-        class="${o.key===selected.key?"sel":""}${o.n?"":" empty"}" aria-pressed="${o.key===selected.key}">
+        class="hm-btn ${o.key===selected.key?"sel":""} ${o.n?"":" empty"}" aria-pressed="${o.key===selected.key}">
         ${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}
     </div>
     ${selected.n?"":'<p class="hint">Sem remates registados nesta fatia. Não ler como zero de desempenho.</p>'}
@@ -229,7 +229,7 @@ export function renderLiveMaps(){
         <span><b>${side.saves}</b><small>defesas</small></span>
         <span><b>${side.goals}</b><small>golos sofridos</small></span>
         <span><b>${fmt2(side.xg)}</b><small>xG enfrentado (n=${side.xgShots})</small></span></div>
-      <div class="liveMapCourt">${liveMapCourt(side,true)}</div>
+      <div class="hm-map liveMapCourt">${liveMapCourt(side,true)}</div>
       ${unknown?`<p class="hint">Tipo/zona não registado: <b>${unknown}</b> remate(s) enquadrado(s) fora do campo.</p>`:""}
       <p class="hint">Células: defesas/enfrentados · cor = eficácia da GR encolhida pela amostra (1/1 não parece 18/20). Golo do atacante é golo sofrido; remate defendido é defesa. Fora/poste não entra.</p>
     </article>`;
@@ -303,10 +303,10 @@ export function plusMinusHtml(game,opts={}){
   }
   const st=HandballPlusMinus.plusMinusStats(game,
     {nowSec:now,possessions:poss.possessions,ratings});
-  const tabs=`<div class="pmTabs" role="tablist" aria-label="Plus Minus colectivo ou individual">
+  const tabs=`<div class="hm-tabs pmTabs" role="tablist" aria-label="Plus Minus colectivo ou individual">
     ${[["coletivo","Coletivo"],["individual","Individual"]].map(([k,label])=>
-      `<button type="button" role="tab" data-pm-tab="${k}" aria-selected="${tab===k}" class="${tab===k?"sel":""}">${label}</button>`).join("")}</div>`;
-  const hero=`<section class="card pmHero"><div><span class="pmEyebrow">Impacto em campo</span>
+      `<button type="button" role="tab" data-pm-tab="${k}" aria-selected="${tab===k}" class="hm-btn hm-tab ${tab===k?"sel":""}">${label}</button>`).join("")}</div>`;
+  const hero=`<section class="hm-card hm-card-pad pmHero"><div><span class="pmEyebrow">Impacto em campo</span>
     <h2>Plus / Minus</h2><p>${escHtml(st.coverage.note)}</p>
     <p><b>Como ler:</b> golos e xG da equipa menos golos e xG sofridos enquanto o sete/atleta está em campo. Não prova causalidade: colegas, adversário, GR e situação numérica também contam.</p></div>
     <div class="pmHeroStats"><span><b>${st.coverage.exactSevenStints}</b><small>períodos de sete exacto</small></span>
@@ -314,7 +314,7 @@ export function plusMinusHtml(game,opts={}){
     <span><b>${st.coverage.partial?"Parcial":"Completa"}</b><small>cobertura do histórico</small></span></div></section>`;
   let body="";
   if(!st.coverage.available){
-    body=`<section class="card"><div class="liveEmptyVisual"><b>Sem histórico de sete em campo</b>
+    body=`<section class="hm-card hm-card-pad"><div class="liveEmptyVisual"><b>Sem histórico de sete em campo</b>
       <span>Este jogo é anterior ao registo de combinações. A partir de agora, Entrar/Sair e GR alimentam o Plus/Minus automaticamente.</span></div></section>`;
   }else if(tab==="coletivo"){
     body=TEAMS_PM.map(team=>{
@@ -330,7 +330,7 @@ export function plusMinusHtml(game,opts={}){
           <td>${c.possessionsFor}–${c.possessionsAgainst}</td><td>${pmRate(c.goalsForPer60)}</td>
           <td>${pmRate(c.goalsAgainstPer60)}</td><td>${escHtml(c.sampleLabel)}</td></tr>`).join("")}</table></div>`
         :'<p class="hint">Sem sete exacto registado ainda.</p>';
-      return `<section class="card pmTeam ${tone}"><div class="pmTeamHead"><div><small>${team==="MinhaEquipa"?"A minha equipa":"Adversário"}</small>
+      return `<section class="hm-card hm-card-pad pmTeam ${tone}"><div class="pmTeamHead"><div><small>${team==="MinhaEquipa"?"A minha equipa":"Adversário"}</small>
         <h2>${escHtml(label)}</h2></div><span>${data.combos.length} combinação(ões) exacta(s) · ${h.eligible} com amostra mínima · sete exacto ${st.coverage.teams[team].exactSevenPct==null?"—":Math.round(st.coverage.teams[team].exactSevenPct*100)+"% do tempo coberto"} · remates atribuídos ${st.coverage.teams[team].shotsAttributedExact}/${st.coverage.teams[team].shots}${st.coverage.teams[team].shotsConflict?" · "+st.coverage.teams[team].shotsConflict+" conflito(s) snapshot/stint":""}</span></div>
         ${h.provisional?'<p class="warn">Nenhum sete atingiu 5 minutos e 10 posses: os quatro destaques abaixo são provisórios e podem ser ruído.</p>':""}
         <div class="pmDecisionGrid">
@@ -377,7 +377,7 @@ export function plusMinusHtml(game,opts={}){
           <td>${r.rating==null?"—":fmt1(r.rating)}</td><td>${r.confidencePct==null?"—":r.confidencePct+"%"}</td></tr>`).join("")}</table></div>`
         :'<p class="hint">Sem minutos em campo registados.</p>';
       const dec=st.decision.individual[team];
-      return `<section class="card pmTeam ${tone}"><div class="pmTeamHead"><div><small>Individual</small>
+      return `<section class="hm-card hm-card-pad pmTeam ${tone}"><div class="pmTeamHead"><div><small>Individual</small>
         <h2>${escHtml(label)}</h2></div><span>amostra mínima primeiro, depois evidência encolhida pela amostra</span></div>
         <div class="pmDecisionGrid">
           <article class="pmDecisionCard good"><small>Cruzamento com rating</small>
@@ -410,7 +410,7 @@ export function plusMinusHtml(game,opts={}){
     }).join("");
   }
   return hero+tabs+body+
-    `<section class="card pmMethod"><h2>Como a decisão é classificada</h2>
+    `<section class="hm-card hm-card-pad pmMethod"><h2>Como a decisão é classificada</h2>
       <div class="pmMethodGrid">
         <span><b>Vantagem repetida</b> positivo em golos e xG, pelo menos 5 minutos e 2 períodos.</span>
         <span><b>Sofre sem criar</b> negativo em golos e xG, criação por 60 abaixo do concedido.</span>

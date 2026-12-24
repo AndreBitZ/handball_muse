@@ -1,12 +1,12 @@
 // handball_muse dominio equipas: 04d-jogo-terminado.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.100.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.101.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -39,8 +39,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml } from "./04a-jogos.mjs?v=v8.100.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.100.0";
+import { fotoHtml } from "./04a-jogos.mjs?v=v8.101.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.101.0";
 // __HM_BODY__
 export function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));} // legado: converter indice, nao e o rating ajustado
 export function ratingHtml(rating,known=true){if(known===false||rating==null)return `<span style="background:#64748b;color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">— sem minutos</span>`;
@@ -122,7 +122,7 @@ export function finishedIndividualHtml(g,agg,pmByPlayer){
     const initials=semAcentos(pl.name||"").split(/\s+/).filter(Boolean)
       .slice(0,2).map(x=>x[0]).join("")||"?";
     const photo=fotoHtml(pl.cipa,pl.name,false,g.escalao);
-    return `<article class="finishedPlayerCard ${tone}${clickable?" nomeClicavel":""}" data-finished-player data-team="${escHtml(pl.team)}"
+    return `<article class="finishedPlayerCard ${tone} ${clickable?" nomeClicavel":""}" data-finished-player data-team="${escHtml(pl.team)}"
       ${clickable?`data-action="perfil-jogadora" data-cipa="${escHtml(pl.cipa)}" data-escalao="${escHtml(g.escalao)}" role="button" tabindex="0" title="Abrir perfil individual de ${escHtml(pl.name)}"`:""}>
       <div class="finishedPlayerTop">
         <span class="finishedPlayerPhoto">${photo||`<i>${escHtml(initials)}</i>`}</span>
@@ -213,23 +213,23 @@ export function abrirJogo(id,backCipa){
     `<tr data-team="${escHtml(pl.team)}"><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(pl.cipa)}" data-escalao="${escHtml(g.escalao)}">${fotoHtml(pl.cipa,pl.name,false,g.escalao)}${escHtml(pl.team)} · ${escHtml(pl.numero)} ${escHtml(pl.name)}</span></td>
      <td>${escHtml(HandballIdentity.positionLabel(pl.cipa&&ctx.store.atletas[pl.cipa]))}</td><td>${ratingHtml(pl.rating,pl.ratingKnown)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2).replace(".",",")} (n=${pl.xgShots} com xG)</td><td>${pl.perdas}</td><td>${pl.blocosFeitos||0}/${pl.blocosSofridos||0}</td><td>${pl.roubosFeitos||0}/${pl.roubosSofridos||0}</td><td><b>${escHtml(finishedMinutesLabel(pl,finishedIndividual.hasMinutesData))}</b></td><td>${pl.ptsAbsolute.toFixed(1).replace(".",",")}</td><td>${pl.deltaPer60==null?"—":pl.deltaPer60.toFixed(1).replace(".",",")}</td><td>${(()=>{const r=pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.cipa]||pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.numero+" "+pl.name];return r&&r.seconds?HandballPlusMinus.signed(r.plusMinus)+" ("+HandballPlusMinus.signed(r.plusMinusPer60,1)+"/60)":"—";})()}</td><td>${(()=>{const r=pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.cipa]||pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.numero+" "+pl.name];return r&&r.seconds?HandballPlusMinus.signed(r.xgPlusMinus,2):"—";})()}</td><td>${pl.confidencePct}%</td></tr>`).join("");
   const timeline=[...g.events].map((e,i)=>({e,i})).sort((a,b)=>(a.e.parte||1)-(b.e.parte||1)||a.e.t-b.e.t).map(({e,i})=>
-    `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${escHtml(e.numero??"")} ${escHtml(e.jogadora??"")} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${e.zonaBaliza?" · baliza "+escHtml(e.zonaBaliza):""}${e.jogada?" · jogada "+escHtml(e.jogada):""}${e.situacao?" · "+escHtml(e.situacao):""}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""}${videoLinkHtml(g,e)}</span><button class="chip" data-finished-edit="${i}">Editar</button></div>`).join("");
+    `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${escHtml(e.numero??"")} ${escHtml(e.jogadora??"")} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${e.zonaBaliza?" · baliza "+escHtml(e.zonaBaliza):""}${e.jogada?" · jogada "+escHtml(e.jogada):""}${e.situacao?" · "+escHtml(e.situacao):""}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""}${videoLinkHtml(g,e)}</span><button class="hm-btn hm-chip" data-finished-edit="${i}">Editar</button></div>`).join("");
   $("perfilOverlay").innerHTML=`<div class="perfilCard">
-    ${backCipa?`<p><button data-action="perfil-jogadora" data-cipa="${escHtml(backCipa)}" style="font-weight:800">← Retroceder para a jogadora</button></p>`:""}
+    ${backCipa?`<p><button class="hm-btn" data-action="perfil-jogadora" data-cipa="${escHtml(backCipa)}" style="font-weight:800">← Retroceder para a jogadora</button></p>`:""}
     <div class="perfilTopo"><div style="flex:1"><span class="screenEyebrow" style="color:var(--hm-muted)">Jogo terminado</span><h2 id="perfilTitulo" style="margin:0">Porque acabou assim?</h2></div>
-    <button data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
+    <button class="hm-btn" data-action="fechar-perfil" style="font-weight:800">Fechar</button></div>
     <div class="gameScoreHero"><div class="teams">${escHtml(g.teamName)} <span class="hint">x</span> ${escHtml(g.oppName)}</div>
     <div class="scoreBig"><span style="color:var(--lus)">${scoreOf(g)[0]}</span>–<span style="color:var(--adv)">${scoreOf(g)[1]}</span></div>
     <div class="metaChips"><span>${escHtml(g.date)}</span><span>${escHtml(g.jornada||"sem jornada")}</span><span>${escHtml(g.escalao)}</span><span>${escHtml(g.competition)}</span><span>${g.events.length} eventos</span></div></div>
-    <p class="row"><button id="gameReportBtn" style="flex:1;padding:14px;font-weight:800">Relatório deste jogo</button></p>
-    <div class="innerTabs" role="tablist" aria-label="Secções do jogo">
-      <button class="primary" data-game-tab="resumo">Resumo</button>
-      <button data-game-tab="jogadoras">Jogadoras</button>
-      <button data-game-tab="mapas">Mapas</button>
-      <button data-game-tab="plusminus">Plus / Minus</button>
-      <button data-game-tab="eventos">Eventos</button>
-      <button data-game-tab="video">Vídeo</button>
-      <button data-game-tab="fap">FAP</button>
+    <p class="row"><button class="hm-btn" id="gameReportBtn" style="flex:1;padding:14px;font-weight:800">Relatório deste jogo</button></p>
+    <div class="hm-tabs hm-tabs-inner" role="tablist" aria-label="Secções do jogo">
+      <button class="hm-btn hm-tab hm-btn-primary" data-game-tab="resumo">Resumo</button>
+      <button class="hm-btn hm-tab" data-game-tab="jogadoras">Jogadoras</button>
+      <button class="hm-btn hm-tab" data-game-tab="mapas">Mapas</button>
+      <button class="hm-btn hm-tab" data-game-tab="plusminus">Plus / Minus</button>
+      <button class="hm-btn hm-tab" data-game-tab="eventos">Eventos</button>
+      <button class="hm-btn hm-tab" data-game-tab="video">Vídeo</button>
+      <button class="hm-btn hm-tab" data-game-tab="fap">FAP</button>
     </div>
     <section data-game-section="resumo"><h3>Confronto visual</h3>
     ${(()=>{const ts=Object.values(agg.teams);const A=ts[0]||{},B=ts[1]||{};
@@ -295,9 +295,9 @@ export function abrirJogo(id,backCipa){
     <section data-game-section="plusminus" hidden><div id="finishedPlusMinus"></div></section>
     <section data-game-section="jogadoras" hidden>
     <div class="row" style="margin:8px 0">
-      <button class="primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
-      <button data-player-tab="${escHtml(g.teamName)}" style="flex:1;padding:12px">${escHtml(g.teamName)}</button>
-      <button data-player-tab="${escHtml(g.oppName)}" style="flex:1;padding:12px">${escHtml(g.oppName)}</button>
+      <button class="hm-btn hm-tab hm-btn-primary" data-player-tab="geral" style="flex:1;padding:12px">Geral</button>
+      <button class="hm-btn hm-tab" data-player-tab="${escHtml(g.teamName)}" style="flex:1;padding:12px">${escHtml(g.teamName)}</button>
+      <button class="hm-btn hm-tab" data-player-tab="${escHtml(g.oppName)}" style="flex:1;padding:12px">${escHtml(g.oppName)}</button>
     </div>
     ${finishedIndividual.html}
     <details class="detailBox"><summary>Como é calculado o rating</summary><p class="hint">${escHtml(RATING_FORMULA_PT)}</p></details>
@@ -331,7 +331,7 @@ export function abrirJogo(id,backCipa){
   };
   renderFinishedPm();
   document.querySelectorAll("[data-game-tab]").forEach(btn=>btn.onclick=()=>{
-    document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("primary",b===btn));
+    document.querySelectorAll("[data-game-tab]").forEach(b=>b.classList.toggle("hm-btn-primary",b===btn));
     document.querySelectorAll("[data-game-section]").forEach(sec=>sec.hidden=sec.dataset.gameSection!==btn.dataset.gameTab);
     if(btn.dataset.gameTab!=="video"||(ctx.lazyLoaded&&ctx.lazyLoaded.posjogo))return;
     const sec=document.querySelector('[data-game-section="video"]');
@@ -345,13 +345,13 @@ export function abrirJogo(id,backCipa){
       bindDefensiveReview(g,rerenderVideo);
     };
     if(pending)pending.then(done).catch(err=>{
-      if(status)status.innerHTML='Não foi possível carregar o pós-jogo (sem ligação ou cache incompleta). Nada foi apagado. <button type="button" id="posjogoLazyRetry">Tentar outra vez</button>';
+      if(status)status.innerHTML='Não foi possível carregar o pós-jogo (sem ligação ou cache incompleta). Nada foi apagado. <button class="hm-btn" type="button" id="posjogoLazyRetry">Tentar outra vez</button>';
       const retry=document.getElementById("posjogoLazyRetry");
       if(retry)retry.onclick=()=>btn.click();
     }); else done();
   });
   document.querySelectorAll("[data-player-tab]").forEach(btn=>btn.onclick=()=>{
-    document.querySelectorAll("[data-player-tab]").forEach(b=>b.classList.toggle("primary",b===btn));
+    document.querySelectorAll("[data-player-tab]").forEach(b=>b.classList.toggle("hm-btn-primary",b===btn));
     document.querySelectorAll("#gamePlayersTable tr[data-team], [data-finished-player]").forEach(tr=>{
       tr.style.display=(btn.dataset.playerTab==="geral"||tr.dataset.team===btn.dataset.playerTab)?"":"none";});
   });

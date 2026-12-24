@@ -2,40 +2,40 @@
 // com interfaces explicitas via contexto.mjs. Relatorios/FAP e treino sao
 // lazy: so carregam quando abertos (aba, perfil, pagina de jogo, relatorio).
 // Pos-jogo 24-30 tambem lazy: so ao abrir Video; nao pesa arranque iPad.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.100.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.100.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.100.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.100.0";
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.100.0";
-import { HandballUI } from "./00d-componentes-ui.mjs?v=v8.100.0";
-import { HandballAdapters } from "./00e-adaptadores.mjs?v=v8.100.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.100.0";
-import { HandballStats } from "./01a-nucleo-estatistico.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.100.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.100.0";
-import { HandballAccessGate } from "./21-bloqueio-local.mjs?v=v8.100.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.100.0";
-import "./02-store-migracao.mjs?v=v8.100.0";
-import "./03-live-core.mjs?v=v8.100.0";
-import "./04-jogos-equipas-perfis.mjs?v=v8.100.0";
-import "./06-live-render.mjs?v=v8.100.0";
-import "./06b-live-leitura.mjs?v=v8.100.0";
-import "./07-export-drive-config.mjs?v=v8.100.0";
-import "./08-tabs-consulta.mjs?v=v8.100.0";
-import "./08b-consulta-abas.mjs?v=v8.100.0";
-import "./09-drive.mjs?v=v8.100.0";
-import "./09b-drive-merge-sync.mjs?v=v8.100.0";
-import "./09c-nvidia-definicoes.mjs?v=v8.100.0";
-import "./23-onboarding-google.mjs?v=v8.100.0";
-import "./11b-etapa3-voz.mjs?v=v8.100.0";
-import "./17b-pacote-ui.mjs?v=v8.100.0";
-import "./10-main-boot.mjs?v=v8.100.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.101.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.101.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.101.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.101.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.101.0";
+import { HandballUI } from "./00d-componentes-ui.mjs?v=v8.101.0";
+import { HandballAdapters } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.101.0";
+import { HandballStats } from "./01a-nucleo-estatistico.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.101.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { HandballAccessGate } from "./21-bloqueio-local.mjs?v=v8.101.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
+import "./02-store-migracao.mjs?v=v8.101.0";
+import "./03-live-core.mjs?v=v8.101.0";
+import "./04-jogos-equipas-perfis.mjs?v=v8.101.0";
+import "./06-live-render.mjs?v=v8.101.0";
+import "./06b-live-leitura.mjs?v=v8.101.0";
+import "./07-export-drive-config.mjs?v=v8.101.0";
+import "./08-tabs-consulta.mjs?v=v8.101.0";
+import "./08b-consulta-abas.mjs?v=v8.101.0";
+import "./09-drive.mjs?v=v8.101.0";
+import "./09b-drive-merge-sync.mjs?v=v8.101.0";
+import "./09c-nvidia-definicoes.mjs?v=v8.101.0";
+import "./23-onboarding-google.mjs?v=v8.101.0";
+import "./11b-etapa3-voz.mjs?v=v8.101.0";
+import "./17b-pacote-ui.mjs?v=v8.101.0";
+import "./10-main-boot.mjs?v=v8.101.0";
 
 export const EAGER_MODULES = Object.freeze([
   "contexto.mjs","00-contratos-dados.mjs","00b-versao.mjs","00c-estado-central.mjs","00d-componentes-ui.mjs","00e-adaptadores.mjs","00f-ecra-escalao.mjs","00g-carregamento-lazy.mjs","01a-nucleo-estatistico.mjs","01-utils-xg.mjs","01b-campo-oficial.mjs","12-etapa4-posses.mjs",
@@ -104,7 +104,7 @@ const lazyCall=(mods,fn,...args)=>{
     if(status){
       status.hidden=false; status.innerHTML="";
       const span=document.createElement("span"); span.textContent="⚠ "+msg+" ";
-      const btn=document.createElement("button"); btn.type="button";
+      const btn=document.createElement("button"); btn.type="button"; btn.className="hm-btn";
       btn.textContent="Tentar outra vez";
       btn.onclick=()=>{status.hidden=true; lazyCall(mods,fn,...args);};
       status.append(span,btn);
@@ -131,10 +131,10 @@ document.addEventListener("click",ev=>{
 document.addEventListener("keydown",ev=>{
   const perfilOverlay=document.getElementById("perfilOverlay");
   if(ev.key==="Escape"&&perfilOverlay&&!perfilOverlay.hidden&&typeof ctx.fecharPerfil==="function"
-      &&!document.querySelector(".appConfirmOverlay")){
+      &&!document.querySelector(".hm-dialog-overlay")){
     ev.preventDefault();ctx.fecharPerfil();return;
   }
-  if(ev.key==="Tab"&&perfilOverlay&&!perfilOverlay.hidden&&!document.querySelector(".appConfirmOverlay")){
+  if(ev.key==="Tab"&&perfilOverlay&&!perfilOverlay.hidden&&!document.querySelector(".hm-dialog-overlay")){
     const focusables=[...perfilOverlay.querySelectorAll('button:not([disabled]),a[href],input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')]
       .filter(el=>el.offsetParent!==null||el===document.activeElement);
     if(!focusables.length){ev.preventDefault();perfilOverlay.focus({preventScroll:true});return;}

@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06e-live-eventos.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,8 +45,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.100.0";
-import { render } from "./06g-live-render.mjs?v=v8.100.0";
+import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.101.0";
+import { render } from "./06g-live-render.mjs?v=v8.101.0";
 // __HM_BODY__
 // Etapa 1: edicao geral de evento registado. Mesmo id (merge/tombstones
 // intactos), confirmacao com resumo e auditoria antes/depois no evento.
@@ -92,7 +92,7 @@ export function openEventEditor(index,opts={}){
   const shotVal=ev.tipo?(ev.zona?ev.tipo+" "+ev.zona:ev.tipo):"";
   const resultadoOpts=(RESULTS.includes(ev.resultado)?RESULTS:[ev.resultado,...RESULTS])
     .map(r=>`<option value="${escEdit(r)}" ${r===ev.resultado?"selected":""}>${escEdit(resultLabel(r))}</option>`).join("");
-  (opts.container||$("events")).innerHTML=`<div class="card" id="eventEditor" style="border:2px solid var(--lus)">
+  (opts.container||$("events")).innerHTML=`<div class="hm-card hm-card-pad" id="eventEditor" style="border:2px solid var(--lus)">
     <h3>Editar evento</h3><p class="hint">Antes: ${escEdit(eventSummary(ev,game))}${ev.editadoEm?" · já editado "+escEdit(ev.editadoEm.slice(0,16).replace("T"," ")):""}</p>
     <label>Equipa <select id="editEquipa">
       <option value="MinhaEquipa" ${ev.equipa==="MinhaEquipa"?"selected":""}>${escEdit(nomeEquipaJogo(game,"MinhaEquipa"))}</option>
@@ -108,8 +108,8 @@ export function openEventEditor(index,opts={}){
     <p class="hint">${semTempo
       ? "Este evento veio sem tempo (reconciliação): deixar vazio mantém tempo/parte desconhecidos, sem inventar. Só preencher se souberes o tempo real."
       : "A parte deriva do tempo total: antes de 30:00 é 1.ª parte, depois é 2.ª. Apagar o tempo marca-o como desconhecido."} Marcador e agregados recalculam ao gravar.</p>
-    <p class="row"><button class="primary" id="editSave" style="flex:1;padding:14px">Gravar edição</button>
-    <button id="editCancel" style="flex:1;padding:14px">Cancelar</button></p></div>`;
+    <p class="row"><button class="hm-btn hm-btn-primary" id="editSave" style="flex:1;padding:14px">Gravar edição</button>
+    <button class="hm-btn" id="editCancel" style="flex:1;padding:14px">Cancelar</button></p></div>`;
   const refreshPairField=()=>{
     const pair=pairInfo({equipa:$("editEquipa").value,resultado:$("editResultado").value});
     $("editContraparteLabel").textContent=pairFieldLabel($("editEquipa").value,$("editResultado").value);
@@ -194,24 +194,24 @@ export function renderEvents(){
   const broken = ctx.game.events.map((e,i)=>({e,i})).filter(({e})=>!RESULTS.includes(e.resultado));
   const fixHtml = broken.length ?
     `<p class="warn">${broken.length} evento(s) sem resultado por causa do erro dos CA/7m. Corrige cada um, ou todos de uma vez:</p>` +
-    `<p><button class="primary" id="fixAllGoals" style="width:100%;padding:14px">Corrigir todos os undefined como Golo CA 1ª</button></p>` +
+    `<p><button class="hm-btn hm-btn-primary" id="fixAllGoals" style="width:100%;padding:14px">Corrigir todos os undefined como Golo CA 1ª</button></p>` +
     broken.map(({e,i}) =>
       `<div class="ev"><span>${e.t==null?"tempo desconhecido":fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}</span></div>` +
       `<div class="row" style="flex-wrap:wrap;margin:4px 0 10px">` +
       ["Golo CA 1ª","Golo CA 2ª","Golo CA 3ª","Golo 7m","Golo BA","Defesa CA","Fora CA"].map(opt =>
-        `<button class="chip" data-fix="${i}" data-opt="${opt}">${opt}</button>`).join("") + `</div>`).join("")
+        `<button class="hm-btn hm-chip" data-fix="${i}" data-opt="${opt}">${opt}</button>`).join("") + `</div>`).join("")
     : "";
   const eventLimit=Math.max(80,Number(ctx.liveEventsLimit)||80);
   const eventRows=[...ctx.game.events].map((e,i) => ({e,i})).reverse();
   $("events").innerHTML = fixHtml +
-    (eventRows.length>eventLimit?`<p class="hint">A mostrar os ${eventLimit} eventos mais recentes de ${eventRows.length}. <button type="button" id="liveEventsMore">Mostrar mais 80</button></p>`:"") +
+    (eventRows.length>eventLimit?`<p class="hint">A mostrar os ${eventLimit} eventos mais recentes de ${eventRows.length}. <button class="hm-btn" type="button" id="liveEventsMore">Mostrar mais 80</button></p>`:"") +
     `<div class="liveEventList">` + eventRows.slice(0,eventLimit).map(({e,i}) =>
     `<div class="ev liveEventCard ${e.equipa==="MinhaEquipa"?"home":"away"}"><span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span><span class="liveEventMain"><b>${escHtml(resultLabel(e.resultado))}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${(()=>{const gr=grForShot(e);return gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:"";})()}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""} · ${escHtml(e.situacao||"situação desconhecida")}</small></span>` +
     (e.resultado==="Golo" ?
       ["CA 1ª","CA 2ª","CA 3ª","7m","BA"].filter(t=>t!==e.tipo).map(t =>
-        `<button class="chip" data-edittipo="${i}" data-t="${t}">é ${t}</button>`).join("") : "") +
-    `<button class="chip" data-edit-event="${i}">Editar</button>` +
-    `<button class="del" data-i="${i}" aria-label="Apagar evento">✕</button></div>`).join("") + `</div>`;
+        `<button class="hm-btn hm-chip" data-edittipo="${i}" data-t="${t}">é ${t}</button>`).join("") : "") +
+    `<button class="hm-btn hm-chip" data-edit-event="${i}">Editar</button>` +
+    `<button class="hm-btn del" data-i="${i}" aria-label="Apagar evento">✕</button></div>`).join("") + `</div>`;
   const eventsMore=$("liveEventsMore");
   if(eventsMore)eventsMore.onclick=()=>{ctx.liveEventsLimit=eventLimit+80;renderEvents();};
   const fixAll = $("fixAllGoals");
@@ -249,7 +249,7 @@ ctx.tlFilter= "Todos";
 export function renderTimeline(){
   const filters = ["Todos","Golos","Exclusões","Time-outs"];
   $("tlFilters").innerHTML = filters.map(f =>
-    `<button class="chip ${ctx.tlFilter===f?"sel":""}" data-tl="${f}">${f}</button>`).join("");
+    `<button class="hm-btn hm-chip ${ctx.tlFilter===f?"sel":""}" data-tl="${f}">${f}</button>`).join("");
   document.querySelectorAll("[data-tl]").forEach(b => b.onclick = () => { ctx.tlFilter=b.dataset.tl; renderTimeline(); });
   let gl=0, ga=0, lastBlock=-1, html="";
   const evs=ctx.game.events.map((e,i)=>({e,i})).sort((a,b)=>{
@@ -299,14 +299,14 @@ export function renderTimeline(){
     const score = e.resultado==="Golo" ? `<strong class="liveTimelineScore">${gl}–${ga}</strong>` : "";
     const xg = xgOf(e);
     const gr=grForShot(e);
-    html+=`<article class="liveTimelineEvent ${e.equipa==="MinhaEquipa"?"home":"away"}${e.resultado==="Golo"?" goal":""}">
+    html+=`<article class="liveTimelineEvent ${e.equipa==="MinhaEquipa"?"home":"away"} ${e.resultado==="Golo"?" goal":""}">
       <span class="liveTimelineDot" aria-hidden="true"></span>
       <span class="liveEventTime">${e.t==null?"tempo desconhecido":fmtClock(e.t)}</span>
       <span class="liveTimelineMain"><b>${escHtml(resultLabel(e.resultado))}</b><small>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!==null?" · xG "+xg.toFixed(2).replace(".",","):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome+" · zona "+escHtml(grZoneLabel(e)):""}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""}</small></span>
       ${score}</article>`;
   });
   $("timeline").innerHTML = hero +
-    (shownIndexes.length>timelineLimit?`<p class="hint">A mostrar os ${timelineLimit} eventos mais recentes de ${shownIndexes.length} neste filtro. <button type="button" id="liveTimelineMore">Mostrar mais 80</button></p>`:"") +
+    (shownIndexes.length>timelineLimit?`<p class="hint">A mostrar os ${timelineLimit} eventos mais recentes de ${shownIndexes.length} neste filtro. <button class="hm-btn" type="button" id="liveTimelineMore">Mostrar mais 80</button></p>`:"") +
     (html?`<div class="liveTimelineRail">${html}</div>`:'<p class="hint">Sem eventos neste filtro.</p>');
   const timelineMore=$("liveTimelineMore");
   if(timelineMore)timelineMore.onclick=()=>{ctx.liveTimelineLimit=timelineLimit+80;renderTimeline();};

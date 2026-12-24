@@ -1,12 +1,12 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
-import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
+import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -39,8 +39,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.100.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.100.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.101.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.101.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -57,10 +57,10 @@ export function fecharPerfil(){
   const openerOk=perfilOpener&&perfilOpener.isConnected&&!perfilOpener.disabled&&
     !(perfilOpener.closest&&perfilOpener.closest("[hidden]"));
   const destino=openerOk?perfilOpener:
-    document.querySelector(".tabBtn.sel")||document.querySelector(".tabBtn");
+    document.querySelector(".hm-tab-nav.sel")||document.querySelector(".hm-tab-nav");
   if(destino&&typeof destino.focus==="function")destino.focus({preventScroll:true});
   if(document.activeElement===document.body){
-    const fallback=document.querySelector(".tabBtn.sel")||document.querySelector(".tabBtn");
+    const fallback=document.querySelector(".hm-tab-nav.sel")||document.querySelector(".hm-tab-nav");
     if(fallback&&fallback!==destino)fallback.focus({preventScroll:true});
   }
   perfilOpener=null;
@@ -149,7 +149,7 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     .map(i=>`<div class="gameRow"><span><b>${escHtml(i.equipa)}</b></span><span class="hint">${escHtml(i.escalao)} · ${escHtml(i.epoca)} · nº ${escHtml(i.numero)}</span></div>`).join("");
   const posEf=HandballIdentity.effectivePosition(a);
   $("perfilOverlay").innerHTML=`<div class="perfilCard athletePremium" data-athlete-profile="premium">
-    ${backTeam?`<p><button data-action="perfil-equipa" data-team="${escHtml(backTeam.team)}" data-season="${escHtml(backTeam.season)}" data-escalao="${escHtml(backTeam.escalao)}" style="font-weight:800">← Retroceder para a equipa</button></p>`:""}
+    ${backTeam?`<p><button class="hm-btn" data-action="perfil-equipa" data-team="${escHtml(backTeam.team)}" data-season="${escHtml(backTeam.season)}" data-escalao="${escHtml(backTeam.escalao)}" style="font-weight:800">← Retroceder para a equipa</button></p>`:""}
     <header class="perfilTopo athleteHero">
       <div class="athletePhotoBox">${fotoHtml(cipa,a.nomeCurto,true,escSel)||`<div class="perfilFoto athleteInitials" aria-hidden="true">${escHtml(a.nomeCurto.split(" ").map(w=>w[0]).join(""))}</div>`}</div>
       <div class="athleteIdentity">
@@ -172,12 +172,12 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
           <label>Objectivo rating ${escHtml(seasonSel)} <input id="perfilObjRating" type="number" min="4" max="10" step="0.1" value="${escHtml(objectivo.rating||"")}" style="width:80px;font-size:16px;padding:8px"></label></div>
         </details>
       </div>
-      <button data-action="fechar-perfil" style="font-weight:800">Fechar</button>
+      <button class="hm-btn" data-action="fechar-perfil" style="font-weight:800">Fechar</button>
     </header>
-    <p class="row"><button id="athleteReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios</button>
-    <button id="athleteDeleteBtn" style="flex:1;padding:14px;font-weight:800;color:var(--adv)">Apagar atleta</button></p>
+    <p class="row"><button class="hm-btn" id="athleteReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios</button>
+    <button class="hm-btn" id="athleteDeleteBtn" style="flex:1;padding:14px;font-weight:800;color:var(--adv)">Apagar atleta</button></p>
     <details class="detailBox"><summary>Apagar atleta — o que acontece</summary><p class="hint">Apagar atleta remove identidade, foto e objectivos e limpa nome/CIPA de eventos, plantéis e treinos. Resultados e totais de equipa ficam. Tombstone sincroniza para não regressar; backups antigos e fonte oficial FAP fora da app não são apagados por este botão.</p></details>
-    ${escSet.length>1?`<div class="row" style="margin:8px 0">${escSet.map(esc=>`<button data-perfil-esc="${escHtml(esc)}" class="${esc===escSel?"primary":""}" aria-pressed="${esc===escSel?"true":"false"}" style="flex:1;padding:12px">${escHtml(esc)}</button>`).join("")}</div>`:""}
+    ${escSet.length>1?`<div class="row" style="margin:8px 0">${escSet.map(esc=>`<button data-perfil-esc="${escHtml(esc)}" class="hm-btn ${esc===escSel?"hm-btn-primary":""}" aria-pressed="${esc===escSel?"true":"false"}" style="flex:1;padding:12px">${escHtml(esc)}</button>`).join("")}</div>`:""}
     <p class="hint">KPIs, objectivos, forma e zonas: <b>${escHtml(escSel||"sem escalão")} · ${escHtml(seasonSel)}</b> (histórico abaixo separado por escalão, todas as épocas).</p>
     ${(()=>{const scopeGames=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===escSel&&g.season===seasonSel);
       const grNameEarly=value=>{const raw=semAcentos(String(value||"")).trim().toLowerCase();
@@ -457,12 +457,12 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
             <span><b>${side.shots?(Math.round(100*(grMode?side.saves:side.goals)/side.shots))+"%":"—"}</b><small>eficácia · ${grMode?side.saves:side.goals}/${side.shots}</small></span>
             <span><b>${fmtPt(side.xg)}</b><small>${grMode?"xG enfrentado":"xG total"} (n=${side.xgShots})</small></span>
             <span><b>${side.xgShots?fmtPt(side.xg/side.xgShots):"—"}</b><small>xG/remate</small></span>
-          </div><div class="liveMapCourt athleteZoneMap">${mapCourt(side,grMode)}</div>
+          </div><div class="hm-map liveMapCourt athleteZoneMap">${mapCourt(side,grMode)}</div>
           ${side.unknown?`<p class="hint">Tipo/zona não registado: <b>${side.unknown}</b> remate(s) fora do campo.</p>`:""}
         </article>`;
         box.innerHTML=`
           <div class="teamMapScope athleteMapScope" role="group" aria-label="Âmbito dos mapas da atleta">
-            <button type="button" data-athlete-map-scope="acumuladas" class="${scopeGame?"":"sel"}" aria-pressed="${!scopeGame}">Acumuladas</button>
+            <button type="button" data-athlete-map-scope="acumuladas" class="hm-btn ${scopeGame?"":"sel"}" aria-pressed="${!scopeGame}">Acumuladas</button>
             <label><span>Por jogo</span><select id="athleteMapGameSelect" aria-label="Escolher jogo dos mapas da atleta">
               <option value="">Escolher jogo…</option>
               ${games.map(g=>`<option value="${escHtml(g.id)}" ${scopeGame&&String(g.id)===String(scopeGame.id)?"selected":""}>${escHtml(g.date)} · ${escHtml(g.jornada||"sem jornada")} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</option>`).join("")}
@@ -470,10 +470,10 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
           </div>
           <p class="hint"><b>${escHtml(scopeLabel)}</b> · ${escHtml(selected.label)} · campo normal: Esq à esquerda, Dir à direita.</p>
           <div class="liveMapDims" role="group" aria-label="Dimensão dos mapas da atleta">
-            ${MAP_DIMS.map(([d,label])=>`<button type="button" data-athlete-map-dim="${d}" class="${d===dim?"sel":""}" aria-pressed="${d===dim}">${label}</button>`).join("")}
+            ${MAP_DIMS.map(([d,label])=>`<button type="button" data-athlete-map-dim="${d}" class="hm-btn ${d===dim?"sel":""}" aria-pressed="${d===dim}">${label}</button>`).join("")}
           </div>
           <div class="liveMapChips" role="group" aria-label="Filtrar valor dos mapas da atleta">
-            ${options.map(o=>`<button type="button" data-athlete-map-value="${escHtml(o.key)}" class="${o.key===selected.key?"sel":""}${o.n?"":" empty"}" aria-pressed="${o.key===selected.key}">${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}
+            ${options.map(o=>`<button type="button" data-athlete-map-value="${escHtml(o.key)}" class="hm-btn ${o.key===selected.key?"sel":""} ${o.n?"":" empty"}" aria-pressed="${o.key===selected.key}">${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}
           </div>
           ${selected.n?"":'<p class="hint">Sem remates registados nesta fatia. Não ler como zero de desempenho.</p>'}
           <div class="liveMapsGrid athleteMapsGrid">
@@ -564,8 +564,8 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       ${clipsHtml}`;
     })()}
     <div class="row" style="margin:12px 0">
-      <button id="perfilTabJogos" class="primary" aria-pressed="true" style="flex:1;padding:14px">Histórico de jogos</button>
-      <button id="perfilTabEquipas" aria-pressed="false" style="flex:1;padding:14px">Histórico de equipas</button>
+      <button id="perfilTabJogos" class="hm-btn hm-btn-primary" aria-pressed="true" style="flex:1;padding:14px">Histórico de jogos</button>
+      <button class="hm-btn" id="perfilTabEquipas" aria-pressed="false" style="flex:1;padding:14px">Histórico de equipas</button>
     </div>
     <div id="perfilHistJogos">${sections}</div>
     <h3>Dados FAP · oficial, separados — ${escHtml(escSel)} · ${escHtml(seasonSel)}</h3><p class="hint">${(()=>{const key=fapEscalaoKey(escSel);
@@ -619,8 +619,8 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
   if(or)or.onchange=()=>saveObjectivo("rating",Number(or.value)||null);
   document.querySelectorAll("[data-perfil-esc]").forEach(btn=>btn.onclick=()=>abrirPerfilJogadora(cipa,backTeam,btn.dataset.perfilEsc));
   const tabJogos=$("perfilTabJogos"),tabEquipas=$("perfilTabEquipas");
-  tabJogos.onclick=()=>{$("perfilHistJogos").hidden=false;$("perfilHistEquipas").hidden=true;tabJogos.classList.add("primary");tabEquipas.classList.remove("primary");tabJogos.setAttribute("aria-pressed","true");tabEquipas.setAttribute("aria-pressed","false");};
-  tabEquipas.onclick=()=>{$("perfilHistJogos").hidden=true;$("perfilHistEquipas").hidden=false;tabEquipas.classList.add("primary");tabJogos.classList.remove("primary");tabJogos.setAttribute("aria-pressed","false");tabEquipas.setAttribute("aria-pressed","true");};
+  tabJogos.onclick=()=>{$("perfilHistJogos").hidden=false;$("perfilHistEquipas").hidden=true;tabJogos.classList.add("hm-btn-primary");tabEquipas.classList.remove("hm-btn-primary");tabJogos.setAttribute("aria-pressed","true");tabEquipas.setAttribute("aria-pressed","false");};
+  tabEquipas.onclick=()=>{$("perfilHistJogos").hidden=true;$("perfilHistEquipas").hidden=false;tabEquipas.classList.add("hm-btn-primary");tabJogos.classList.remove("hm-btn-primary");tabJogos.setAttribute("aria-pressed","false");tabEquipas.setAttribute("aria-pressed","true");};
   abrirOverlayPerfil();if(renderAthleteMaps)renderAthleteMaps();
 }
 export const api = registerModule("04b-perfil-atleta.mjs", { fecharPerfil, abrirOverlayPerfil, abrirPerfilJogadora }, "perfil");

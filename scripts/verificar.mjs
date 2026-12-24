@@ -267,7 +267,42 @@ for (const name of pureFiles) {
   }
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C`);
+// Arquitectura bloco D: componentes hm-* unicos em todas as
+// superficies. Todo o <button> nasce hm-btn (templates, HTML estatico
+// e DOM), abas hm-tab, cartoes hm-card/hm-card-pad, chips hm-chip,
+// mapas hm-map, dialogo/toast hm-dialog-*/hm-toast. Aliases legados
+// (card/primary/chip/tabBtn/tabPanel/innerTabs/shotZoneMap/appToast/
+// appConfirm*) nao voltam a templates, logica nem CSS.
+{
+  const legacyClass = /class="[^"\n]{0,160}?(?:^|[\s"])(?:card|primary|chip|tabBtn|tabPanel|innerTabs|shotZoneMap|appToast|appConfirmOverlay|appConfirmCard)(?![\w-])/;
+  const legacyLogic = /classList\.(?:toggle|add|remove)\("(?:primary|card|chip|tabBtn)"\)|querySelector(?:All)?\("\.(?:tabBtn|appConfirmOverlay|appToast)"\)/;
+  const surfaces = [...walk(path.join(root, "app/js")),
+    path.join(root, "app/index.html")];
+  for (const file of surfaces) {
+    const text = fs.readFileSync(file, "utf8");
+    const rel = path.relative(root, file);
+    if (legacyClass.test(text) || legacyLogic.test(text))
+      throw new Error(`${rel} voltou a alias legado de componente blocoD`);
+    for (const m of text.matchAll(/<button\b[^>]*>/g)) {
+      if (rel.endsWith("00d-componentes-ui.mjs")) continue;
+      if (!/\bhm-btn(?![\w-])/.test(m[0]))
+        throw new Error(`${rel} tem <button> sem hm-btn blocoD: ${m[0].slice(0, 90)}`);
+    }
+    if (/createElement\("button"\)/.test(text) &&
+        !/className\s*=\s*(?:UI_CLASSES\.button|"hm-btn")/.test(text))
+      throw new Error(`${rel} cria botao DOM sem hm-btn blocoD`);
+  }
+  const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
+  if (/\.(?:card|primary|chip|tabBtn|tabPanel|innerTabs|shotZoneMap|appToast|appConfirmOverlay|appConfirmCard)(?![\w-])/.test(css))
+    throw new Error("app.css voltou a alias legado de componente blocoD");
+  const ui = fs.readFileSync(path.join(root, "app/js/00d-componentes-ui.mjs"), "utf8");
+  for (const needle of ["bodyHtml", "genericAttrs", "cardPad", "tabNav",
+      "safeTag"])
+    if (!ui.includes(needle))
+      throw new Error(`componentes blocoD sem ${needle}`);
+}
+
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D`);
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para
 // suites soltas ou caminhos locais. O runner e a fonte unica local+CI.

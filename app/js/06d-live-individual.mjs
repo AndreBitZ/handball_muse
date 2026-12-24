@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06d-live-individual.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,7 +45,7 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.100.0";
+import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.101.0";
 // __HM_BODY__
 export function renderScorers(){
   const scorerList = team => {
@@ -199,9 +199,9 @@ export function renderIndividual(){
   const allRows = Object.entries(m).sort((a,b)=>compareRatingRows(a[1],b[1]));
   if(!["geral","MinhaEquipa","Adversário"].includes(ctx.indTeamTab))ctx.indTeamTab="geral";
   const rows = ctx.indTeamTab==="geral" ? allRows : allRows.filter(([,v])=>v.equipa===ctx.indTeamTab);
-  const indTabs=`<div class="liveIndividualTabs" role="tablist" aria-label="Estatística individual por equipa">`+
+  const indTabs=`<div class="hm-tabs liveIndividualTabs" role="tablist" aria-label="Estatística individual por equipa">`+
     [["geral","Geral"],["MinhaEquipa",homeLabel()],["Adversário",oppLabel()]].map(([key,label])=>
-      `<button type="button" role="tab" data-ind-team-tab="${escHtml(key)}" aria-selected="${ctx.indTeamTab===key?"true":"false"}" class="${ctx.indTeamTab===key?"sel":""}">${escHtml(label)}</button>`).join("")+`</div>`;
+      `<button type="button" role="tab" data-ind-team-tab="${escHtml(key)}" aria-selected="${ctx.indTeamTab===key?"true":"false"}" class="hm-btn hm-tab ${ctx.indTeamTab===key?"sel":""}">${escHtml(label)}</button>`).join("")+`</div>`;
   if(!allRows.length){ $("individual").innerHTML=indTabs+'<div class="liveEmptyVisual"><b>Sem jogadoras ainda</b><span>Sem eventos ainda.</span></div>';
     $("individualDetail").innerHTML=""; bindIndividualTabs(); return; }
   if(!rows.length){ $("individual").innerHTML=indTabs+'<div class="liveEmptyVisual"><b>Sem jogadoras nesta equipa</b><span>Sem plantel nem eventos registados.</span></div>';
@@ -219,7 +219,7 @@ export function renderIndividual(){
       ?'<p class="hint liveNoMinutesSeparator">Sem minutos — ordenadas por pontos absolutos, sem rating comparável.</p>':"";
     const eff=v.remates?Math.round(100*v.golos/v.remates):0;
     const rating=v.rating||6.5;
-    return separator+`<button type="button" class="livePlayerStatCard ${tone}${ctx.indSel===k?" sel":""}" data-ind="${escHtml(k)}" aria-pressed="${ctx.indSel===k?"true":"false"}">
+    return separator+`<button type="button" class="hm-btn livePlayerStatCard ${tone} ${ctx.indSel===k?" sel":""}" data-ind="${escHtml(k)}" aria-pressed="${ctx.indSel===k?"true":"false"}">
       <span class="livePlayerStatTop"><span class="liveRank">${i+1}</span><span class="liveRatingBadge">${fmt1(rating)}<small>rating</small></span></span>
       <b>${escHtml(v.nome)}</b><small>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${Math.floor(v.minutos||0)}' em campo</small>
       <span class="livePlayerStatKpis"><span><strong>${v.golos}</strong><small>golos</small></span><span><strong>${v.xgShots}</strong><small>remates</small></span><span><strong>${v.remates?eff+"%":"—"}</strong><small>eficácia</small></span><span><strong>${fmt2(v.xg)}</strong><small>xG (n=${v.xgShots})</small></span></span>

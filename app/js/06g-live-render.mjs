@@ -1,13 +1,13 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.100.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.100.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.101.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.101.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -46,10 +46,10 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.100.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.100.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.100.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.100.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.101.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.101.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.101.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.101.0";
 // __HM_BODY__
 // Prioridade 4: cada vista Ao vivo constroi-se so quando esta visivel.
 // Contentores dinamicos das vistas escondidas sao limpos para nao manter
@@ -118,9 +118,9 @@ export function renderLiveReplay(){
       <div class="liveReplayMid"><strong>${e.t==null?"tempo desconhecido":fmtClock(e.t)}</strong><span>${ctx.liveReplayIndex+1}/${evs.length} eventos</span><div class="liveReplayProgress"><i style="width:${replayPct}%"></i></div></div>
       <div><small>${escHtml(oppLabel())}</small><b>${current.ga}</b><span>xG total ${fmt2(current.xga)}</span></div>
     </div><div class="row liveReplayControls">
-    <button type="button" id="liveReplayPrev" style="flex:1">← Evento</button>
-    <button type="button" id="liveReplayPlay" class="primary" style="flex:1">${ctx._liveReplayTimer?"⏸ Pausa":"▶ Play"}</button>
-    <button type="button" id="liveReplayNext" style="flex:1">Evento →</button></div>
+    <button class="hm-btn" type="button" id="liveReplayPrev" style="flex:1">← Evento</button>
+    <button type="button" id="liveReplayPlay" class="hm-btn hm-btn-primary" style="flex:1">${ctx._liveReplayTimer?"⏸ Pausa":"▶ Play"}</button>
+    <button class="hm-btn" type="button" id="liveReplayNext" style="flex:1">Evento →</button></div>
     <input id="liveReplayRange" type="range" min="0" max="${evs.length-1}" value="${ctx.liveReplayIndex}" style="width:100%;margin:12px 0" aria-label="Evento do replay">
     <article class="liveReplayEvent ${e.equipa==="MinhaEquipa"?"home":"away"}"><b>${escHtml(resultLabel(e.resultado))}</b>
       <span>${escHtml(e.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${e.numero??""} ${escHtml(e.jogadora??"")}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${xg!=null?" · xG "+fmt2(xg):""}</span>
@@ -240,7 +240,7 @@ export function renderTestRepair(){
       <select id="repairAway" aria-label="Adversário">${opts(away)}</select>
     </div>
     <p class="hint"><b>${escHtml(home)}:</b> ${rh.length} jogadora(s) na base · <b>${escHtml(away)}:</b> ${ra.length} jogadora(s) na base.</p>
-    <button id="repairTestBtn" class="primary" style="width:100%;padding:16px;font-weight:900">Carregar equipas e plantéis reais neste TESTE</button>
+    <button id="repairTestBtn" class="hm-btn hm-btn-primary" style="width:100%;padding:16px;font-weight:900">Carregar equipas e plantéis reais neste TESTE</button>
   </section>`;
   ["repairSeason","repairEscalao","repairHome","repairAway"].forEach(id=>{
     const input=$(id);if(input)input.onchange=()=>renderTestRepair();
@@ -276,7 +276,7 @@ export function renderTestRepair(){
 
 export function wizardHint(texto){
   $("wizardHint").innerHTML='<span class="warn">'+escHtml(texto)+'</span> '+
-    '<button id="wizardCancel" style="padding:10px;font-weight:800">Cancelar 7m guiado</button>';
+    '<button class="hm-btn" id="wizardCancel" style="padding:10px;font-weight:800">Cancelar 7m guiado</button>';
   $("wizardCancel").onclick=()=>{ cancelarWizard(); render(); guidedLiveScroll("#liveRostersCard"); };
 }
 export function renderWizardButton(){
@@ -448,9 +448,9 @@ $("timeOutBtn").onclick=()=>{
   const picker=$("timeOutPicker");
   if(!picker.hidden){fecharTimeOutPicker();return;}
   picker.innerHTML=`<p><b>Time Out de qual equipa?</b></p><div class="row">
-    <button type="button" class="primary" data-timeout-team="MinhaEquipa">${escHtml(homeLabel())}</button>
-    <button type="button" data-timeout-team="Adversário">${escHtml(oppLabel())}</button>
-    <button type="button" data-timeout-cancel>Cancelar</button></div>`;
+    <button type="button" class="hm-btn hm-btn-primary" data-timeout-team="MinhaEquipa">${escHtml(homeLabel())}</button>
+    <button class="hm-btn" type="button" data-timeout-team="Adversário">${escHtml(oppLabel())}</button>
+    <button class="hm-btn" type="button" data-timeout-cancel>Cancelar</button></div>`;
   picker.hidden=false;
   $("timeOutBtn").setAttribute("aria-expanded","true");
   picker.querySelectorAll("[data-timeout-team]").forEach(b=>b.onclick=()=>registarTimeOut(b.dataset.timeoutTeam));

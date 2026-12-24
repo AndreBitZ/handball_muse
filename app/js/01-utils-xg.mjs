@@ -3,10 +3,10 @@
 // 01a-nucleo-estatistico.mjs. Este modulo reexporta esses nomes apenas
 // por compatibilidade dos ecras existentes; codigo novo de calculo deve
 // importar directamente do nucleo puro.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.100.0";
-import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.100.0";
-import { DriveAdapter, FapAdapter } from "./00e-adaptadores.mjs?v=v8.100.0";
-export { APP_VERSION } from "./00b-versao.mjs?v=v8.100.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.101.0";
+import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.101.0";
+import { DriveAdapter, FapAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+export { APP_VERSION } from "./00b-versao.mjs?v=v8.101.0";
 export {
   EMPTY_ROSTERS, RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS,
   pairInfo, pairPoints, pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL,
@@ -19,7 +19,7 @@ export {
   isBlockedShotForTeam, paceTeamOfEvent, isPaceSimpleEvent,
   isPaceCompleteEvent, STATISTICAL_CONVENTIONS_PT, pointsOf,
   HandballStats
-} from "./01a-nucleo-estatistico.mjs?v=v8.100.0";
+} from "./01a-nucleo-estatistico.mjs?v=v8.101.0";
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};
@@ -159,7 +159,7 @@ function feedbackHost(){
 function showNextFeedback(){
   const h=feedbackHost(); if(!h||feedbackShowing||!feedbackQueue.length)return;
   feedbackShowing=true; const item=feedbackQueue.shift();
-  const box=document.createElement("div"); box.className=cx("appToast",UI_CLASSES.toast,item.kind||"info");
+  const box=document.createElement("div"); box.className=cx(UI_CLASSES.toast,item.kind||"info");
   box.setAttribute("role",item.kind==="erro"?"alert":"status");
   const txt=document.createElement("span"); txt.textContent=String(item.message??"");
   const close=document.createElement("button"); close.type="button"; close.className=UI_CLASSES.button; close.textContent="Fechar";

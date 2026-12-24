@@ -1,18 +1,22 @@
 // handball_muse 00d-componentes-ui.mjs - componentes de apresentacao.
-// Arquitectura etapa 5: botoes, cartoes, abas, dialogos e mapas nascem
-// aqui com classes hm-* e tokens CSS. Nao conhece dados, estado, Drive
-// nem estatistica; texto/atributos sao escapados. bodyHtml/svgHtml sao
-// HTML interno ja construido/escapado pelo chamador.
+// Arquitectura etapa 5 + bloco D: botoes, cartoes, abas, chips, mapas,
+// dialogos e toast nascem aqui com classes hm-* unicas (sem aliases
+// legados card/primary/chip/tabBtn/tabPanel/shotZoneMap/appToast/
+// appConfirm*). Nao conhece dados, estado, Drive nem estatistica;
+// texto/atributos sao escapados. bodyHtml/svgHtml sao HTML interno ja
+// construido/escapado pelo chamador.
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
 
 export const UI_CLASSES = Object.freeze({
   button: "hm-btn",
-  buttonPrimary: "hm-btn hm-btn-primary primary",
+  buttonPrimary: "hm-btn hm-btn-primary",
   card: "hm-card",
+  cardPad: "hm-card hm-card-pad",
   tabs: "hm-tabs",
   tab: "hm-tab",
+  tabNav: "hm-tab hm-tab-nav",
   tabPanel: "hm-tab-panel",
   chip: "hm-chip",
   map: "hm-map",
@@ -32,26 +36,43 @@ const dataAttrs = (data = {}) => Object.entries(data)
     return ` data-${name}="${esc(value === true ? "" : value)}"`;
   }).join("");
 
+// Atributos genericos escapados (aria-*, title, style, role, tabindex);
+// nomes fora de [a-z0-9-] sao recusados, nunca injectados crus.
+const genericAttrs = (attrs = {}) => Object.entries(attrs)
+  .filter(([key, value]) => /^[a-z][a-z0-9-]*$/i.test(key) &&
+    value !== undefined && value !== null && value !== false)
+  .map(([key, value]) =>
+    ` ${key.toLowerCase()}="${esc(value === true ? "" : value)}"`).join("");
+
+const safeTag = (tag, allowed, fallback) =>
+  allowed.includes(String(tag || "").toLowerCase())
+    ? String(tag).toLowerCase() : fallback;
+
 export function uiButton({
-  label = "", variant = "", className = "", id = "", type = "button",
-  disabled = false, selected = null, ariaLabel = "", data = {}
+  label = "", bodyHtml = "", variant = "", className = "", id = "",
+  type = "button", disabled = false, selected = null, ariaLabel = "",
+  data = {}, attrs = {}
 } = {}) {
   const classes = cx(UI_CLASSES.button,
     variant === "primary" ? UI_CLASSES.buttonPrimary : "", className);
   return `<button type="${esc(type)}" class="${esc(classes)}"` +
     `${id ? ` id="${esc(id)}"` : ""}${disabled ? " disabled" : ""}` +
     `${selected === null ? "" : ` aria-pressed="${selected ? "true" : "false"}"`}` +
-    `${ariaLabel ? ` aria-label="${esc(ariaLabel)}"` : ""}${dataAttrs(data)}>` +
-    `${esc(label)}</button>`;
+    `${ariaLabel ? ` aria-label="${esc(ariaLabel)}"` : ""}` +
+    `${dataAttrs(data)}${genericAttrs(attrs)}>` +
+    `${bodyHtml || esc(label)}</button>`;
 }
 
 export function uiCard({
-  title = "", bodyHtml = "", className = "", id = "", headingLevel = 3
+  title = "", bodyHtml = "", className = "", id = "", headingLevel = 3,
+  tag = "section", padded = false, attrs = {}
 } = {}) {
   const level = Math.min(6, Math.max(2, Number(headingLevel) || 3));
-  return `<section class="${esc(cx(UI_CLASSES.card, className))}"` +
-    `${id ? ` id="${esc(id)}"` : ""}>` +
-    `${title ? `<h${level}>${esc(title)}</h${level}>` : ""}${bodyHtml}</section>`;
+  const el = safeTag(tag, ["section", "div", "article", "aside"], "section");
+  const classes = cx(padded ? UI_CLASSES.cardPad : UI_CLASSES.card, className);
+  return `<${el} class="${esc(classes)}"` +
+    `${id ? ` id="${esc(id)}"` : ""}${genericAttrs(attrs)}>` +
+    `${title ? `<h${level}>${esc(title)}</h${level}>` : ""}${bodyHtml}</${el}>`;
 }
 
 export function uiTabs({
@@ -90,17 +111,24 @@ export function uiTabPanelOpen(options = {}) {
   return uiTabPanel(options).replace(/<\/div>$/, "");
 }
 
-export function uiChip({ label = "", value = "", title = "", className = "",
-  style = "" } = {}) {
-  return `<span class="${esc(cx("chip", UI_CLASSES.chip, className))}"` +
+export function uiChip({ label = "", value = "", bodyHtml = "", title = "",
+  className = "", style = "", tag = "span", data = {}, attrs = {} } = {}) {
+  const el = safeTag(tag, ["span", "button", "em", "small"], "span");
+  const buttonAttrs = el === "button" ? ` type="button"` : "";
+  const classes = cx(el === "button" ? UI_CLASSES.button : "",
+    UI_CLASSES.chip, className);
+  return `<${el}${buttonAttrs} class="${esc(classes)}"` +
     `${title ? ` title="${esc(title)}"` : ""}` +
-    `${style ? ` style="${esc(style)}"` : ""}>${esc(label)}` +
-    `${value === "" ? "" : ` ${esc(value)}`}</span>`;
+    `${style ? ` style="${esc(style)}"` : ""}` +
+    `${dataAttrs(data)}${genericAttrs(attrs)}>` +
+    `${bodyHtml || esc(label)}` +
+    `${value === "" ? "" : ` ${esc(value)}`}</${el}>`;
 }
 
-export function uiMapShell({ svgHtml = "", legendHtml = "", className = "" } = {}) {
-  return `<div class="${esc(cx("shotZoneMap", UI_CLASSES.map, className))}">` +
-    `${svgHtml}${legendHtml}</div>`;
+export function uiMapShell({ svgHtml = "", legendHtml = "", className = "",
+  attrs = {} } = {}) {
+  return `<div class="${esc(cx(UI_CLASSES.map, className))}"` +
+    `${genericAttrs(attrs)}>${svgHtml}${legendHtml}</div>`;
 }
 
 // Dialogo por DOM/textContent: a mensagem nunca passa por innerHTML.
@@ -110,12 +138,12 @@ export function mountConfirmDialog(doc, {
 } = {}) {
   if (!doc || typeof doc.createElement !== "function") return null;
   const overlay = doc.createElement("div");
-  overlay.className = cx("appConfirmOverlay", UI_CLASSES.dialogOverlay);
+  overlay.className = UI_CLASSES.dialogOverlay;
   overlay.setAttribute("role", "dialog");
   overlay.setAttribute("aria-modal", "true");
   overlay.setAttribute("aria-describedby", "appConfirmText");
   const card = doc.createElement("div");
-  card.className = cx("appConfirmCard", UI_CLASSES.card, UI_CLASSES.dialogCard);
+  card.className = cx(UI_CLASSES.card, UI_CLASSES.dialogCard);
   const text = doc.createElement("p");
   text.id = "appConfirmText";
   text.textContent = String(message ?? "");

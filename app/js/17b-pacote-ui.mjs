@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -77,8 +77,8 @@ function dashboardHtml() {
   const editor = HandballPriority.DASHBOARD_TILES.map(t => {
     const idx = selected.indexOf(t.id);
     return `<div class="gameRow"><label style="flex:1"><input type="checkbox" data-dashboard-tile="${t.id}" ${idx >= 0 ? "checked" : ""}> ${escHtml(t.label)}</label>
-      ${idx >= 0 ? `<span><button data-dashboard-move="${t.id}|-1" ${idx === 0 ? "disabled" : ""}>↑</button>
-      <button data-dashboard-move="${t.id}|1" ${idx === selected.length - 1 ? "disabled" : ""}>↓</button></span>` : ""}</div>`;
+      ${idx >= 0 ? `<span><button class="hm-btn" data-dashboard-move="${t.id}|-1" ${idx === 0 ? "disabled" : ""}>↑</button>
+      <button class="hm-btn" data-dashboard-move="${t.id}|1" ${idx === selected.length - 1 ? "disabled" : ""}>↓</button></span>` : ""}</div>`;
   }).join("");
   return `<div class="dashGrid">${cards}</div>
     <details style="margin-top:10px"><summary style="font-weight:800;padding:10px 0">Escolher e ordenar tiles do Hoje</summary>
@@ -192,7 +192,7 @@ function reconciliationHtml(g) {
         const e = g.events.find(x => x.id === id);
         return `<label style="display:block"><input type="checkbox" data-rec-candidate="${i}" value="${escHtml(id)}" ${ci < p.count ? "checked" : ""}> ${e && e.parte ? e.parte + ".ª parte · " : ""}${fmtClock(e && e.t)} · ${escHtml(e && e.resultado)}${e && e.tipo ? " · " + escHtml(e.tipo) : ""}</label>`;
       }).join("") : ""}
-      <button class="primary" data-rec-apply="${i}" style="padding:12px">Aplicar correccao</button></span></div>`).join("");
+      <button class="hm-btn hm-btn-primary" data-rec-apply="${i}" style="padding:12px">Aplicar correccao</button></span></div>`).join("");
   return `<h3>Reconciliacao oficial pos-jogo — app vs boletim FAP</h3>
     <p class="hint">Jogo FAP correspondente por ${escHtml(r.reason)}: ${escHtml(r.fapGame.casa)} x ${escHtml(r.fapGame.fora)} · ${escHtml(r.fapGame.jornada || "")} · ${escHtml(r.fapGame.data || "")}. Dados obtidos e Dados FAP continuam separados; correccao so com confirmacao e auditoria, original nunca apagado.</p>
     <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos app/FAP</th><th>Excl. app/FAP</th><th>Desq. app/FAP</th><th>7m golos/tent. app/FAP</th></tr>${teamRows}</table></div>
@@ -203,7 +203,7 @@ function reconciliationHtml(g) {
     ${proposals ? `<h4>Correccao assistida</h4>${proposals}` : '<p class="hint">Sem propostas de correccao pendentes.</p>'}
     ${decisions.length ? `<h4>Auditoria de reconciliacao</h4>${decisions.map(d =>
       `<div class="gameRow"><span>${escHtml(d.at)} · ${escHtml(d.kind)} ${escHtml(d.field)} · nº${d.numero ?? ""} ${escHtml(d.nome)} · x${d.count}</span>
-       <button data-rec-undo="${escHtml(d.id)}">Desfazer</button></div>`).join("")}` : ""}`;
+       <button class="hm-btn" data-rec-undo="${escHtml(d.id)}">Desfazer</button></div>`).join("")}` : ""}`;
 }
 function bindReconciliation(g, rerender) {
   const r = HandballPriority.reconcileGame(g, ctx.store.fap);
@@ -248,18 +248,18 @@ function defensiveReviewHtml(g) {
     <p class="hint">Fora do registo ao vivo. Escolhe o evento/clip e a defensora; gradua ajuda, recuo, duelo e bloco de -2 a +2. Nao avalia quem nao foi observada.</p>
     <div class="row"><select id="defReviewEvent" style="flex:2;padding:12px">
       ${events.map(({ e, i }) => `<option value="${i}">${e.parte ? e.parte + ".ª parte" : "parte desconhecida"} · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · nº${e.numero ?? ""} ${escHtml(e.jogadora || "")} · ${escHtml(resultLabel(e.resultado))}${e.tipo ? " · " + escHtml(e.tipo) : ""}</option>`).join("")}
-    </select><button id="defReviewClip" style="flex:1;padding:12px">▶ Clip do evento</button></div>
+    </select><button class="hm-btn" id="defReviewClip" style="flex:1;padding:12px">▶ Clip do evento</button></div>
     <p class="row"><select id="defReviewPlayer" style="flex:1;padding:12px">${rosterOpts("MinhaEquipa")}${rosterOpts("Adversário")}</select></p>
     <div class="row">${grade("defAjuda", "Ajuda")}${grade("defRecuo", "Recuo")}${grade("defDuelo", "Duelo")}${grade("defBloco", "Bloco")}</div>
     <p class="row"><input id="defReviewNote" placeholder="Nota curta, sem acentos" style="flex:2;padding:12px">
-    <button id="defReviewSave" class="primary" style="flex:1;padding:12px">Guardar avaliacao</button></p>
+    <button id="defReviewSave" class="hm-btn hm-btn-primary" style="flex:1;padding:12px">Guardar avaliacao</button></p>
     ${summary.length ? `<h4>Resumo defensivo graduado</h4><div class="tableWrap"><table>
       <tr><th>Equipa</th><th>Jogadora</th><th>n</th><th>Ajuda</th><th>Recuo</th><th>Duelo</th><th>Bloco</th></tr>
       ${summary.map(r => `<tr><td>${escHtml(r.team)}</td><td>${r.numero} ${escHtml(r.nome)}</td><td>${r.n}</td>
         <td>${r.ajuda ?? "—"}</td><td>${r.recuo ?? "—"}</td><td>${r.duelo ?? "—"}</td><td>${r.bloco ?? "—"}</td></tr>`).join("")}
       </table></div>` : '<p class="hint">Sem avaliacoes defensivas guardadas.</p>'}
     ${reviews.map(({ e, r }) => `<div class="gameRow"><span>${fmtClock(e.t)} · ${escHtml(r.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} nº${r.numero} ${escHtml(r.nome)} · ajuda ${r.ajuda ?? "—"} · recuo ${r.recuo ?? "—"} · duelo ${r.duelo ?? "—"} · bloco ${r.bloco ?? "—"}${r.nota ? " · " + escHtml(r.nota) : ""}</span>
-      <button data-def-review-delete="${escHtml(e.id)}|${escHtml(r.id)}">Apagar</button></div>`).join("")}`;
+      <button class="hm-btn" data-def-review-delete="${escHtml(e.id)}|${escHtml(r.id)}">Apagar</button></div>`).join("")}`;
 }
 function bindDefensiveReview(g, rerender) {
   const saveBtn = $("defReviewSave"); if (!saveBtn) return;

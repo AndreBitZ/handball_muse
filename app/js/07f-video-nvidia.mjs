@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07f-video-nvidia.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.100.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,10 +32,10 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.100.0";
-import { assertLocalMp4Identity, clipStatusBadge, hasLocalVideo, localVideoFiles, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.100.0";
-import { analysisDecimal, analysisPercent, localAnalysisMeasurementText, waitVideoEvent } from "./07e-video-analise-local.mjs?v=v8.100.0";
-import { writeClipReview, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.100.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.101.0";
+import { assertLocalMp4Identity, clipStatusBadge, hasLocalVideo, localVideoFiles, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.101.0";
+import { analysisDecimal, analysisPercent, localAnalysisMeasurementText, waitVideoEvent } from "./07e-video-analise-local.mjs?v=v8.101.0";
+import { writeClipReview, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.101.0";
 // __HM_BODY__
 // Etapa 9: POC Nvidia OPCIONAL no Mac. Frames seleccionados do MP4
 // local so saem do Mac com consentimento explicito por execucao
@@ -65,12 +65,12 @@ export function nvidiaSuggestionRows(g,meta,canEdit){
       (Math.round(clip.startSeconds)!==suggestion.currentStartSeconds||
        Math.round(clip.endSeconds)!==suggestion.currentEndSeconds);
     const actions=canEdit?`<span class="localAnalysisActions">
-      ${hasLocalVideo(g)?`<button type="button" data-nvidia-preview="${suggestion.currentStartSeconds}">▶ Actual ${fmtClock(suggestion.currentStartSeconds)}</button>
-      <button type="button" data-nvidia-preview="${suggestion.suggestedStartSeconds}">▶ Sugestão ${fmtClock(suggestion.suggestedStartSeconds)}</button>`:""}
+      ${hasLocalVideo(g)?`<button class="hm-btn" type="button" data-nvidia-preview="${suggestion.currentStartSeconds}">▶ Actual ${fmtClock(suggestion.currentStartSeconds)}</button>
+      <button class="hm-btn" type="button" data-nvidia-preview="${suggestion.suggestedStartSeconds}">▶ Sugestão ${fmtClock(suggestion.suggestedStartSeconds)}</button>`:""}
       ${suggestion.status==="proposta"&&clip.status==="proposto"&&!obsolete?
-        `<button type="button" class="primary" data-nvidia-apply="${escHtml(suggestion.clipId)}">Aplicar sugestão Nvidia</button>`:""}
+        `<button type="button" class="hm-btn hm-btn-primary" data-nvidia-apply="${escHtml(suggestion.clipId)}">Aplicar sugestão Nvidia</button>`:""}
       ${suggestion.status==="proposta"?
-         `<button type="button" data-nvidia-ignore="${escHtml(suggestion.clipId)}">Ignorar</button>`:""}
+         `<button class="hm-btn" type="button" data-nvidia-ignore="${escHtml(suggestion.clipId)}">Ignorar</button>`:""}
       </span>`:"";
     return `<div class="localAnalysisRow">
       <span><b>${escHtml(clip.label)}</b>
@@ -141,8 +141,8 @@ export function nvidiaPocSectionHtml(g,meta,canEdit){
     "Ajudante local emparelhado nas Definições. Mantém a janela dele aberta."
     :"Sem ajudante local emparelhado: corre-o em Mais → Definições → API Nvidia e mete o código. Sem isso, este POC fica desligado e o núcleo local continua."}</p>
   <label class="videoConfirm"><input id="nvidiaConsent" type="checkbox"> Consinto enviar os frames seleccionados deste MP4 para a Nvidia nesta execução. Sei que saem do Mac para um serviço externo, sem nomes nem vídeo inteiro, mas com atletas visíveis e <b>podem incluir menores</b>; só consinto se tiver autorização para isso. Nos termos de teste a Nvidia pode recolher conteúdo enviado/gerado para melhorar produtos/modelos; dados pessoais não devem ser enviados salvo permissão expressa. Não consinto frames com menores ou atletas identificáveis sem base e autorização claras.</label>
-  <p class="row"><button id="nvidiaRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC Nvidia com consentimento</button>
-  <button id="nvidiaCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
+  <p class="row"><button id="nvidiaRunBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC Nvidia com consentimento</button>
+  <button class="hm-btn" id="nvidiaCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
   <div class="clipExportProgress" ${running?"":"hidden"} id="nvidiaProgressBox">
     <progress id="nvidiaProgress" max="1" value="0"></progress>
     <span id="nvidiaStatus" class="hint">${escHtml(nvidiaPocState&&nvidiaPocState.gameId===g.id?nvidiaPocState.status||"A correr POC…":"A correr POC…")}</span>

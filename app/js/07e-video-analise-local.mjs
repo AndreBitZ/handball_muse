@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07e-video-analise-local.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.100.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,9 +32,9 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.100.0";
-import { assertLocalMp4Identity, clipStatusBadge, hasLocalVideo, localVideoFiles, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.100.0";
-import { writeClipReview, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.100.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.101.0";
+import { assertLocalMp4Identity, clipStatusBadge, hasLocalVideo, localVideoFiles, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.101.0";
+import { writeClipReview, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.101.0";
 // __HM_BODY__
 // Etapa 8: analise local do MP4 no Mac M3 Pro. Amostra frames/audio no
 // proprio aparelho, detecta paragens/fronteiras/buzina candidata/
@@ -85,12 +85,12 @@ export function localAnalysisSuggestionRows(g,meta,canEdit){
     const evidence=(suggestion.evidence||[]).map(e=>
       `<i>${escHtml(e.kind)} ${fmtClock(e.second)} · ${escHtml(e.label)}</i>`).join("");
     const actions=canEdit?`<span class="localAnalysisActions">
-      ${hasLocalVideo(g)?`<button type="button" data-analysis-preview="${suggestion.currentStartSeconds}">▶ Actual ${fmtClock(suggestion.currentStartSeconds)}</button>
-      <button type="button" data-analysis-preview="${suggestion.suggestedStartSeconds}">▶ Sugestão ${fmtClock(suggestion.suggestedStartSeconds)}</button>`:""}
+      ${hasLocalVideo(g)?`<button class="hm-btn" type="button" data-analysis-preview="${suggestion.currentStartSeconds}">▶ Actual ${fmtClock(suggestion.currentStartSeconds)}</button>
+      <button class="hm-btn" type="button" data-analysis-preview="${suggestion.suggestedStartSeconds}">▶ Sugestão ${fmtClock(suggestion.suggestedStartSeconds)}</button>`:""}
       ${stale?'<small class="warn">Sugestão obsoleta: a janela do corte mudou depois da análise. Analisa outra vez; aplicar está recusado para não apagar a correcção mais recente.</small>':""}
       ${suggestion.status==="proposta"&&clip.status==="proposto"&&!stale?
-        `<button type="button" class="primary" data-analysis-apply="${escHtml(suggestion.clipId)}">Aplicar sugestão</button>
-         <button type="button" data-analysis-ignore="${escHtml(suggestion.clipId)}">Ignorar</button>`:""}
+        `<button type="button" class="hm-btn hm-btn-primary" data-analysis-apply="${escHtml(suggestion.clipId)}">Aplicar sugestão</button>
+         <button class="hm-btn" type="button" data-analysis-ignore="${escHtml(suggestion.clipId)}">Ignorar</button>`:""}
       </span>`:"";
     return `<div class="localAnalysisRow">
       <span><b>${escHtml(clip.label)}</b>
@@ -154,9 +154,9 @@ export function localAnalysisSectionHtml(g,meta,canEdit){
   <p class="hint" id="localAnalysisSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para analisar localmente."
     :"Selecciona o MP4 local na aba Vídeo nesta sessão. A referência sincronizada não chega e o YouTube não dá frames/áudio à app."}</p>
-  <p class="row"><button id="localAnalysisRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Analisar MP4 local</button>
-  <button id="localAnalysisCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar análise</button>
-  <button id="localAnalysisApplyHighBtn" style="flex:1;padding:12px" ${running||!summary.proposed?"disabled":""}>Aplicar sugestões de confiança alta</button></p>
+  <p class="row"><button id="localAnalysisRunBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px" ${running?"disabled":""}>Analisar MP4 local</button>
+  <button class="hm-btn" id="localAnalysisCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar análise</button>
+  <button class="hm-btn" id="localAnalysisApplyHighBtn" style="flex:1;padding:12px" ${running||!summary.proposed?"disabled":""}>Aplicar sugestões de confiança alta</button></p>
   <div class="clipExportProgress" ${running?"":"hidden"} id="localAnalysisProgressBox">
     <progress id="localAnalysisProgress" max="1" value="0"></progress>
     <span id="localAnalysisStatus" class="hint">${escHtml(localAnalysisState&&localAnalysisState.gameId===g.id?localAnalysisState.status||"A analisar…":"A analisar…")}</span>

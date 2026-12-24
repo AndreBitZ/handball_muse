@@ -1,12 +1,12 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.100.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, fapCollectionSeason, fapEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function fapEscalaoData(escalao,season){
@@ -169,7 +169,7 @@ function reportPlayerCardHtml(pl,team,escalao,season,metrics,rank){
   const name=pl.name||pl.nomeCurto||pl.nome||"Jogadora";
   const {cipa,athlete}=resolvedReportAthlete(pl,team,escalao,season);
   const clickable=cipa&&athlete&&!(ctx.store.deletedAtletas||{})[cipa];
-  return `<article class="relPlayerCard${clickable?" nomeClicavel":""}"${clickable?
+  return `<article class="relPlayerCard ${clickable?" nomeClicavel":""}"${clickable?
     ` data-action="perfil-jogadora" data-cipa="${escHtml(cipa)}" data-team="${escHtml(team||pl.team||"")}" data-season="${escHtml(season||"")}" data-escalao="${escHtml(escalao||"")}" role="button" tabindex="0" title="Abrir perfil de ${escHtml(name)}"`:""}>${rank?`<span class="relRank">${escHtml(rank)}</span>`:""}
     ${reportAvatarHtml(pl,team,escalao,season)}
     <div class="relPlayerMain"><h4>${escHtml(name)}</h4>
@@ -189,8 +189,8 @@ function reportHeaderHtml(kicker,title,subtitle,teamA,teamB,escalao,score=""){
     </div><div class="relHeroText"><span>${escHtml(kicker)}</span><h2 id="perfilTitulo">${escHtml(title)}</h2><p>${escHtml(subtitle)}</p></div></header>`;
 }
 function reportActionsHtml(){
-  return `<p class="row noPrint relActions"><button class="primary" data-action="print">Imprimir / guardar PDF</button>
-    <button data-action="fechar-perfil">Fechar</button></p>`;
+  return `<p class="row noPrint relActions"><button class="hm-btn hm-btn-primary" data-action="print">Imprimir / guardar PDF</button>
+    <button class="hm-btn" data-action="fechar-perfil">Fechar</button></p>`;
 }
 function reportTeamLabels(esc,games,season){
   const labels=[];
@@ -267,25 +267,25 @@ function renderReportsTab(){
   const curSeason=seasons[seasons.length-1]||"";
   const teamsForEsc=(esc,season)=>reportTeamLabels(esc,games,season||curSeason);
   const teams=teamsForEsc("Sénior Feminino",curSeason);
-  $("panel-relatorios").innerHTML=`<section class="card relHub"><div class="relHubHero">
+  $("panel-relatorios").innerHTML=`<section class="hm-card hm-card-pad relHub"><div class="relHubHero">
     <span>Relatórios</span><h2>Que decisão queres preparar?</h2>
     <p>Jogo, adversário, semana ou treino. Dados obtidos e Dados FAP separados.</p>
     <div class="heroStats"><div class="heroStat"><b>${games.length}</b><span>jogos terminados</span></div>
     <div class="heroStat"><b>${teams.length}</b><span>equipas no recorte</span></div></div></div>
     <div class="relHubCard"><h3>Ficha de jogo</h3><p class="hint">Confronto, posses, jogadoras das duas equipas e plantel FAP completo.</p>
     <div class="filters"><select id="reportGame">${games.map(g=>`<option value="${escHtml(g.id)}">${escHtml(g.date)} · ${escHtml(g.escalao)} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</option>`).join("")}</select>
-    <button id="reportGameBtn" class="primary">Gerar ficha de jogo</button><button id="reportGameVisualBtn">Visual com fotos e logos</button></div></div>
+    <button id="reportGameBtn" class="hm-btn hm-btn-primary">Gerar ficha de jogo</button><button class="hm-btn" id="reportGameVisualBtn">Visual com fotos e logos</button></div></div>
     <div class="relHubCard"><h3>Ficha de adversário e scouting</h3><p class="hint">Ameaças com foto e posição, zonas de golo e histórico oficial separado.</p>
     <div class="filters"><select id="reportSeason">${seasons.map(x=>`<option value="${escHtml(x)}" ${x===curSeason?"selected":""}>${escHtml(x)}</option>`).join("")}</select><select id="reportTeam">${teams.map((t,i)=>`<option value="${escHtml(t)}" ${i===Math.max(0,teams.findIndex(x=>!sameTeam(x,ctx.store.minhaEquipa||"")))?"selected":""}>${escHtml(t)}</option>`).join("")}</select>
     <select id="reportEscalao">${ESCALOES.map(x=>`<option value="${escHtml(x)}">${escHtml(x)}</option>`).join("")}</select>
-    <button id="reportTeamBtn" class="primary">Gerar ficha de adversário</button><button id="reportTeamVisualBtn">Visual com fotos e logos</button><button id="reportScoutBtn" class="primary">Scouting pré-jogo</button></div></div>
+    <button id="reportTeamBtn" class="hm-btn hm-btn-primary">Gerar ficha de adversário</button><button class="hm-btn" id="reportTeamVisualBtn">Visual com fotos e logos</button><button id="reportScoutBtn" class="hm-btn hm-btn-primary">Scouting pré-jogo</button></div></div>
     <div class="relHubGrid"><div class="relHubCard"><h3>Resumo da semana</h3><p class="hint">Jogos e jogadoras em destaque por escalão.</p>
-    <div class="filters"><button id="reportWeekBtn" class="primary">Gerar resumo da semana</button><button id="reportWeekVisualBtn">Visual da semana</button></div></div>
+    <div class="filters"><button id="reportWeekBtn" class="hm-btn hm-btn-primary">Gerar resumo da semana</button><button class="hm-btn" id="reportWeekVisualBtn">Visual da semana</button></div></div>
     <div class="relHubCard"><h3>Foco da semana de treino</h3><p class="hint">Prioridades do último jogo com impacto das jogadoras.</p>
-    <button id="reportTrainBtn" class="primary" style="width:100%;padding:14px">Gerar foco de treino do último jogo</button></div></div>
+    <button id="reportTrainBtn" class="hm-btn hm-btn-primary" style="width:100%;padding:14px">Gerar foco de treino do último jogo</button></div></div>
     <details class="detailBox"><summary>Resultado em texto</summary>
     <textarea id="reportOut" rows="16" readonly placeholder="O relatório aparece aqui, pronto a copiar ou descarregar."></textarea>
-    <p class="row"><button id="reportCopyBtn">Copiar</button><button id="reportDownloadBtn">Descarregar .txt</button></p></details>
+    <p class="row"><button class="hm-btn" id="reportCopyBtn">Copiar</button><button class="hm-btn" id="reportDownloadBtn">Descarregar .txt</button></p></details>
   </section>`;
   const refreshTeams=()=>{const esc=$("reportEscalao").value,cur=$("reportTeam").value;
     const list=teamsForEsc(esc,$("reportSeason").value);
@@ -476,7 +476,7 @@ function semanaVisual(){
 }
 function teamReportCardHtml(t,alt){
   if(!t)return "";
-  return `<article class="relTeamCard${alt?" alt":""}">
+  return `<article class="relTeamCard ${alt?" alt":""}">
     <div class="relTeamHead">${reportLogoHtml(t.name,t.escalao||"","relLogoSmall")}
     <div><h4>${escHtml(t.name)}</h4><small>${t.goals} golos · ${t.shots} remates</small></div></div>
     <div class="relMiniKpis">

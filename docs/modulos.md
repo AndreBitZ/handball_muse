@@ -35,19 +35,25 @@ import/export. `contexto.mjs` ficou só estado/registo/transacções:
 escalão/formulário em `00f-ecra-escalao.mjs`, carregamento lazy em
 `00g-carregamento-lazy.mjs`, imports mortos do contexto removidos.
 
-## Arquitectura etapa 5 — componentes e CSS reutilizáveis
+## Arquitectura etapa 5 + bloco D — componentes únicos
 
 `00d-componentes-ui.mjs` é a fonte de apresentação para botões, cartões,
-abas/painéis, chips, mapas e diálogo de confirmação (`hm-btn`, `hm-card`,
-`hm-tabs`/`hm-tab`, `hm-map`, `hm-dialog-*`, `hm-toast`). Texto e atributos
-são escapados; diálogo/toast continuam por DOM/`textContent`. Vídeo,
-mapa de remates, feedback/confirmação e HTML estático já usam estes
-componentes; classes legadas ficam como aliases nas mesmas regras CSS,
-sem nova linguagem visual. Tokens semânticos de cor (`--hm-color-*`),
-espaçamento (`--hm-space-*`), controlos, diálogo e mapa vivem em
-`app/css/app.css`, com claro/escuro pelos mesmos aliases. CSS morto de
-leituras substituídas foi removido e `scripts/verificar.mjs` impõe tecto,
-tokens/componentes presentes, variáveis definidas e classes mortas fora.
+abas/painéis, chips, mapas e diálogo de confirmação (`hm-btn`,
+`hm-btn-primary`, `hm-card`/`hm-card-pad`, `hm-tabs`/`hm-tab`/`hm-tab-nav`,
+`hm-tab-panel`, `hm-chip`, `hm-map`, `hm-dialog-*`, `hm-toast`), com
+`bodyHtml`, atributos genéricos escapados e tag segura para templates
+ricos. Texto e atributos são escapados; diálogo/toast continuam por
+DOM/`textContent`. Bloco D migrou todas as superfícies: todo o
+`<button>` (templates, HTML estático e DOM) nasce `hm-btn`, abas
+`hm-tab`, cartões `hm-card-pad`, chips/mapas/diálogo/toast nas classes
+`hm-*`; aliases legados (`card`, `primary`, `chip`, `tabBtn`,
+`tabPanel`, `innerTabs`, `shotZoneMap`, `appToast`, `appConfirm*`)
+foram removidos de templates, lógica e CSS, sem nova linguagem visual.
+Tokens semânticos de cor (`--hm-color-*`), espaçamento (`--hm-space-*`),
+controlos, diálogo e mapa vivem em `app/css/app.css`, com claro/escuro
+pelos mesmos aliases. `scripts/verificar.mjs` impõe tecto CSS,
+tokens/componentes presentes, variáveis definidas, classes mortas fora
+e o bloco D (botão sem `hm-btn` ou alias legado falha).
 
 ## Ordem de carregamento (determinística)
 

@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07d-video-exportacao.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.100.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,10 +32,10 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { download } from "./07a-exportacao.mjs?v=v8.100.0";
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.100.0";
-import { hasLocalVideo, localVideoFiles, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.100.0";
-import { writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.100.0";
+import { download } from "./07a-exportacao.mjs?v=v8.101.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.101.0";
+import { hasLocalVideo, localVideoFiles, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.101.0";
+import { writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.101.0";
 // __HM_BODY__
 // Etapa 6: exportacao de cortes no Mac a partir do MP4 local. Gravacao
 // no browser (MediaRecorder) em tempo real, fila sequencial um ficheiro
@@ -104,15 +104,15 @@ export function exportSectionHtml(g,meta,canEdit,clipSummary){
   <p class="hint" id="clipExportSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para exportar."
     :"Selecciona primeiro o MP4 na aba Vídeo, nesta sessão, para exportar."}</p>
-  <p class="row"><button id="clipExportIndividualBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar cortes MP4 individuais</button>
-  <button id="clipExportTrainingBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar lista completa de treino</button>
-  <button id="clipExportCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar exportação</button></p>`:""}
+  <p class="row"><button id="clipExportIndividualBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar cortes MP4 individuais</button>
+  <button id="clipExportTrainingBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px" ${running?"disabled":""}>Exportar lista completa de treino</button>
+  <button class="hm-btn" id="clipExportCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar exportação</button></p>`:""}
   <div class="clipExportProgress" ${running?"":"hidden"} id="clipExportProgressBox">
     <progress id="clipExportProgress" max="1" value="0"></progress>
     <span id="clipExportStatus" class="hint">A preparar…</span>
   </div>
-  <p class="row"><button id="clipTimestampsJsonBtn" style="flex:1;padding:12px">Descarregar timestamps JSON</button>
-  <button id="clipTimestampsCsvBtn" style="flex:1;padding:12px">Descarregar timestamps CSV</button></p>
+  <p class="row"><button class="hm-btn" id="clipTimestampsJsonBtn" style="flex:1;padding:12px">Descarregar timestamps JSON</button>
+  <button class="hm-btn" id="clipTimestampsCsvBtn" style="flex:1;padding:12px">Descarregar timestamps CSV</button></p>
   <div id="clipExportResults">${exportResultsHtml(g)}</div>
   </div>`;
 }

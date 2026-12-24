@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07g-video-tracking.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.100.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,10 +32,10 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.100.0";
-import { clipStatusBadge, hasLocalVideo, localVideoFiles, parseVideoOffset, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.100.0";
-import { analysisPercent, waitVideoEvent } from "./07e-video-analise-local.mjs?v=v8.100.0";
-import { writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.100.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.101.0";
+import { clipStatusBadge, hasLocalVideo, localVideoFiles, parseVideoOffset, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.101.0";
+import { analysisPercent, waitVideoEvent } from "./07e-video-analise-local.mjs?v=v8.101.0";
+import { writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.101.0";
 // __HM_BODY__
 // Etapa 10: investigacao de tracking anonimo parcial no Mac. Troco curto
 // explicito do MP4 local, sem upload e sem API. Detecta blobs de movimento
@@ -108,12 +108,12 @@ export function trackingTrackRows(g,meta,canEdit){
       <select data-tracking-identity="${escHtml(track.id)}" aria-label="Identidade manual de ${escHtml(track.label)}">
         ${identity.options.map(o=>`<option value="${escHtml(o.value)}"${o.value===identity.selected?" selected":""}>${escHtml(o.label)}</option>`).join("")}
       </select>
-      <button type="button" data-tracking-assign="${escHtml(track.id)}">Guardar identidade manual</button>
+      <button class="hm-btn" type="button" data-tracking-assign="${escHtml(track.id)}">Guardar identidade manual</button>
       <select data-tracking-review="${escHtml(track.id)}" aria-label="Revisão manual de ${escHtml(track.label)}">
         ${Object.entries(reviewLabels).map(([value,label])=>`<option value="${value}"${value===reviewStatus?" selected":""}>${label}</option>`).join("")}
       </select>
-      <button type="button" data-tracking-review-save="${escHtml(track.id)}">Guardar revisão manual</button>
-      ${hasLocalVideo(g)?`<button type="button" data-tracking-preview="${track.startSecond}">▶ ${fmtClock(track.startSecond)}</button>`:""}
+      <button class="hm-btn" type="button" data-tracking-review-save="${escHtml(track.id)}">Guardar revisão manual</button>
+      ${hasLocalVideo(g)?`<button class="hm-btn" type="button" data-tracking-preview="${track.startSecond}">▶ ${fmtClock(track.startSecond)}</button>`:""}
     </span>`:"";
     return `<div class="localAnalysisRow"><span><b>${escHtml(track.label)}</b>
       <span class="clipStatusBadge">${track.manualIdentity?"Manual":"Anónimo"}</span>
@@ -207,21 +207,21 @@ export function trackingPocSectionHtml(g,meta,canEdit){
   </fieldset>
   ${last?`<div class="localAnalysisControls">
     <label>Trilhos reais esperados (verdade manual)<input id="trackingExpected" type="number" min="1" max="40" step="1" value="${last.groundTruth?last.groundTruth.expectedTracks:""}"></label>
-    <button type="button" id="trackingTruthBtn">Guardar verdade manual</button>
+    <button class="hm-btn" type="button" id="trackingTruthBtn">Guardar verdade manual</button>
   </div>
   <p class="hint">Precisão/recall só com revisão manual dos trilhos e esperados: revê cada trilho como correcto, falso ou fragmentado. Sem isso, sem veredicto de precisão.</p>`:""}
   <p class="hint" id="trackingSource">${hasLocalVideo(g)?
     "MP4 seleccionado nesta sessão: "+escHtml(localVideoFiles.get(g.id).name)+" — POC local, sem upload."
     :"Selecciona o MP4 local na aba Vídeo nesta sessão. O YouTube não dá frames à app."}</p>
   <label class="videoConfirm"><input id="trackingConsent" type="checkbox"> Quero correr este POC curto de tracking anónimo neste Mac. Sei que é investigação parcial, sem upload, sem identidade automática e sem posições completas do campo.</label>
-  <p class="row"><button id="trackingRunBtn" class="primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC curto de tracking</button>
-  <button id="trackingCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
+  <p class="row"><button id="trackingRunBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px" ${running?"disabled":""}>Correr POC curto de tracking</button>
+  <button class="hm-btn" id="trackingCancelBtn" style="flex:1;padding:12px" ${running?"":"disabled"}>Cancelar POC</button></p>
   <div class="clipExportProgress" ${running?"":"hidden"} id="trackingProgressBox">
     <progress id="trackingProgress" max="1" value="0"></progress>
     <span id="trackingStatus" class="hint">${escHtml(trackingPocState&&trackingPocState.gameId===g.id?trackingPocState.status||"A correr POC…":"A correr POC…")}</span>
   </div>`:""}
   ${last?'<p class="hint" id="trackingCache">Fonte do último POC: '+escHtml(last.sourceFingerprint?last.sourceFingerprint.name:"não registada (execução antiga)")+' · algoritmo '+escHtml(last.algorithmVersion||"antigo")+(last.cacheKey?' · cache '+escHtml(last.cacheKey):' · sem chave de cache')+'. Mesma fonte/definições reutilizam com confirmação; diferente corre de novo.</p>':""}
-  ${canEdit&&last&&hasLocalVideo(g)?'<p class="row"><button type="button" id="trackingOverlayBtn" style="flex:1;padding:12px">'+(trackingOverlayOn?"Esconder trilhos no vídeo":"Mostrar trilhos no vídeo")+'</button></p><p class="hint">Anotação sobre o MP4 local: caixa, ponto dos pés, rótulo anónimo e confiança; tracejado amarelo = ponto estimado, não observado. Grupo de cor é sugestão corrigível, não equipa.</p>':""}
+  ${canEdit&&last&&hasLocalVideo(g)?'<p class="row"><button class="hm-btn" type="button" id="trackingOverlayBtn" style="flex:1;padding:12px">'+(trackingOverlayOn?"Esconder trilhos no vídeo":"Mostrar trilhos no vídeo")+'</button></p><p class="hint">Anotação sobre o MP4 local: caixa, ponto dos pés, rótulo anónimo e confiança; tracejado amarelo = ponto estimado, não observado. Grupo de cor é sugestão corrigível, não equipa.</p>':""}
   <div id="trackingTracks">${trackingTrackRows(g,meta,canEdit)}</div>
   <p class="hint">Limites frios: movimento não é pessoa identificada; atletas juntas podem fundir-se, pan/zoom pode partir trilhos e trocas são apenas suspeitas por proximidade/cruzamento. Zonas não observadas nunca viram zero nem posição inventada.</p>
   </div>`;

@@ -3,11 +3,11 @@
 // completo vive em ficheiro separado por jogo na Drive e so e descarregado
 // ao abrir esse jogo; na base normal sincroniza apenas a referencia pequena
 // (g.trackingRef). Sem tracking: estado vazio honesto, nada inventado.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, isYouthEscalao , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballFase5 } from "./15-fase5-core.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, isYouthEscalao , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballFase5 } from "./15-fase5-core.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -40,10 +40,10 @@ function emptyHtml(g) {
   <p class="hint">O anexo na Drive guarda só dados leves de tracking/índices, <b>nunca vídeo</b>.
   Vídeo é YouTube com desfasamento ou MP4 local no aparelho/PC (aba Eventos), sem upload.</p>
   ${g.trackingRef ? `<p class="hint">Há referência de anexo na Drive (${escHtml(g.trackingRef.fileName || "")},
-    ${g.trackingRef.frames || 0} frames). <button id="fase5Download" style="padding:10px;font-weight:800">Descarregar anexo deste jogo</button></p>` : ""}
+    ${g.trackingRef.frames || 0} frames). <button class="hm-btn" id="fase5Download" style="padding:10px;font-weight:800">Descarregar anexo deste jogo</button></p>` : ""}
   <p class="row"><label style="flex:1;padding:12px;font-weight:800;text-align:center;border:1px solid var(--border);border-radius:10px">
     Importar tracking externo (JSON)<input id="fase5File" type="file" accept="application/json,.json" hidden></label>
-    <button id="fase5Template" style="flex:1;padding:12px">Modelo do contrato</button></p>
+    <button class="hm-btn" id="fase5Template" style="flex:1;padding:12px">Modelo do contrato</button></p>
   <details><summary style="font-weight:800;padding:8px 0">Porta POC — tracking automático só com prova</summary>
   <p class="hint">A câmara segue a bola (pan/zoom, normalmente lado de quem defende): tracking é só da
   <b>zona visível</b>, campo inteiro não é exigido nem fingido. Pipeline externa em scripts/tracking produz
@@ -109,13 +109,13 @@ function trackingHtml(g, tracking, warnings) {
      <span>${r.nearestDefenderM == null ? "sem identidade" : "defensora a " + m2(r.nearestDefenderM)}</span></div>`).join("")}
   <h4>Replay posicional</h4>
   <div class="row" style="align-items:center">
-    <button id="fase5Play" class="primary" style="flex:1;padding:12px;font-weight:900">▶ Play</button>
+    <button id="fase5Play" class="hm-btn hm-btn-primary" style="flex:1;padding:12px;font-weight:900">▶ Play</button>
     <select id="fase5Speed" style="flex:1;padding:12px"><option value="500">Lento</option>
     <option value="200" selected>Normal</option><option value="80">Rápido</option></select></div>
   <input id="fase5Range" type="range" min="0" value="0" style="width:100%">
   <div id="fase5Frame"></div>
-  <p class="row"><button id="fase5Upload" style="flex:1;padding:12px;font-weight:800">Enviar anexo leve para a Drive</button>
-  <button id="fase5RemoveLocal" style="flex:1;padding:12px">Remover tracking deste aparelho</button></p>
+  <p class="row"><button class="hm-btn" id="fase5Upload" style="flex:1;padding:12px;font-weight:800">Enviar anexo leve para a Drive</button>
+  <button class="hm-btn" id="fase5RemoveLocal" style="flex:1;padding:12px">Remover tracking deste aparelho</button></p>
   <p class="hint" id="fase5Msg">Anexo = só tracking/índices. Vídeo nunca vai para a Drive.</p>`;
 }
 

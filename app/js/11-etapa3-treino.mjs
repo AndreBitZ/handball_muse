@@ -1,7 +1,7 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
@@ -117,7 +117,7 @@ function renderTrainingSessions(){
   const presentTotal=history.reduce((n,s)=>n+(s.presencas||[]).filter(p=>p.presente).length,0);
   const athleteTotal=history.reduce((n,s)=>n+(s.presencas||[]).length,0);
   const loadTotal=history.reduce((n,s)=>n+(s.presencas||[]).reduce((m,p)=>m+trainingLoadOf(p),0),0);
-  host.innerHTML=`<section class="card"><h2>Sessões de treino e carga</h2>
+  host.innerHTML=`<section class="hm-card hm-card-pad"><h2>Sessões de treino e carga</h2>
     <p class="hint">Sénior e Sub18 sempre separados. Presença, duração e carga percebida (RPE 1–10) por atleta; carga total = RPE × minutos. Sincroniza na Drive com a base.</p>
     <div class="filters">
       <input id="trainingSeason" value="${escHtml(ctx.trainingDraft.season)}" placeholder="Época" aria-label="Época do treino">
@@ -129,7 +129,7 @@ function renderTrainingSessions(){
     </div>
     <p class="hint">Foco da sessão (podes usar o foco da semana do último jogo deste escalão/equipa)</p>
     <div class="row"><input id="trainingFocus" value="${escHtml(ctx.trainingDraft.focus)}" placeholder="Ex.: defesa 6-0 e transição" style="flex:2;font-size:16px;padding:12px">
-    <button id="trainingFocusBtn" style="flex:1">Usar foco da semana</button></div>
+    <button class="hm-btn" id="trainingFocusBtn" style="flex:1">Usar foco da semana</button></div>
     <h3>Presença e carga por atleta</h3>
     ${roster.length?`<div class="tableWrap"><table><tr><th>Presente</th><th>Atleta</th><th>Objectivos</th><th>RPE 1–10</th><th>Minutos</th><th>Carga</th></tr>
       ${roster.map(p=>{
@@ -143,7 +143,7 @@ function renderTrainingSessions(){
         <td data-training-load="${escHtml(key)}">${row.presente?Math.round(row.carga*row.duracaoMin):0}</td></tr>`;
       }).join("")}</table></div>`
       :'<p class="hint">Sem plantel nesta época/escalão/equipa. Sincroniza a Drive ou confirma equipa, época e escalão. A sessão pode ficar guardada sem atletas, mas sem presenças nem carga individual.</p>'}
-    <p class="row"><button class="primary" id="trainingSaveBtn" style="flex:1;padding:16px">Guardar sessão de treino</button></p>
+    <p class="row"><button class="hm-btn hm-btn-primary" id="trainingSaveBtn" style="flex:1;padding:16px">Guardar sessão de treino</button></p>
     <h3>Histórico — ${escHtml(ctx.trainingDraft.escalao)}${ctx.trainingDraft.teamName?" · "+escHtml(ctx.trainingDraft.teamName):""}</h3>
     <p class="hint">${history.length} sessão(ões) · presenças ${presentTotal}/${athleteTotal} · carga total acumulada ${loadTotal}</p>
     ${history.length?history.map(s=>{
@@ -151,7 +151,7 @@ function renderTrainingSessions(){
       const load=pres.reduce((n,p)=>n+trainingLoadOf(p),0);
       const avg=pres.length?pres.reduce((n,p)=>n+(Number(p.carga)||0),0)/pres.length:0;
       return `<div class="gameRow"><span><b>${escHtml(s.date)}</b> · ${escHtml(s.focus||"sem foco")} · ${escHtml(s.durationMin)}' · ${pres.length}/${(s.presencas||[]).length} presentes · RPE médio ${avg?avg.toFixed(1).replace(".",","):"—"} · carga ${load}</span>
-      <button data-delete-training="${escHtml(s.id)}" style="color:var(--adv);font-weight:800">Apagar</button></div>`;
+      <button class="hm-btn" data-delete-training="${escHtml(s.id)}" style="color:var(--adv);font-weight:800">Apagar</button></div>`;
     }).join(""):'<p class="hint">Sem sessões neste filtro.</p>'}
   </section>`;
   const syncDraft=()=>{

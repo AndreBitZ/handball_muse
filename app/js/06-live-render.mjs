@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -265,14 +265,14 @@ function renderPlayers(){
       const courtLabelBtn=isPending?"Cancelar entrada":isSubTarget?"Substituir":on?"Sair":"Entrar";
       const grMarked=isGr||(isPending&&pendHere.asGr);
       return `<article class="livePlayerCard ${on?"onCourt":"bench"} ${selected?"sel":""} ${isGr?"isGr":""} ${isPending?"subPending":""} ${isSubTarget?"subTarget":""}" data-live-team="${team}" data-n="${escHtml(pl[0])}">
-        <button class="livePlayerMain player ${selected?"sel":""}" data-select-player="${escHtml(pl[0])}" data-select-team="${team}" aria-pressed="${selected?"true":"false"}" aria-label="${isSubTarget?"Substituir por "+escHtml(nomeCurto(pendHere.player[1]))+", sai":"Seleccionar"} ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))}${isSubTarget?"":" para o evento"}">
+        <button class="hm-btn livePlayerMain player ${selected?"sel":""}" data-select-player="${escHtml(pl[0])}" data-select-team="${team}" aria-pressed="${selected?"true":"false"}" aria-label="${isSubTarget?"Substituir por "+escHtml(nomeCurto(pendHere.player[1]))+", sai":"Seleccionar"} ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))}${isSubTarget?"":" para o evento"}">
           ${livePhotoHtml(team,pl)}<b>${escHtml(pl[0])}</b><span>${escHtml(nomeCurto(pl[1]))}</span>
           <small>${escHtml(positionOf(team,pl,isGr))}</small>
           <small class="liveCourtState">${isPending?"PRONTA A ENTRAR":on?"EM CAMPO":"banco"} · ${mins}'${isGr?" · GR":isPending&&pendHere.asGr?" · entra como GR":""}</small>
         </button>
         <div class="livePlayerActions">
-          <button data-court="${escHtml(key)}" data-court-player-team="${team}" data-court-n="${escHtml(pl[0])}" aria-label="${escHtml(courtLabelBtn)} ${escHtml(nomeCurto(pl[1]))}">${courtLabelBtn}</button>
-          <button data-gr-select="${escHtml(pl[0])}" data-gr-team="${team}" class="${grMarked?"sel":""}" aria-pressed="${grMarked?"true":"false"}" aria-label="Escolher ${escHtml(nomeCurto(pl[1]))} como guarda-redes de ${escHtml(courtLabel(team))}">GR${grMarked?" ✓":""}</button>
+          <button class="hm-btn" data-court="${escHtml(key)}" data-court-player-team="${team}" data-court-n="${escHtml(pl[0])}" aria-label="${escHtml(courtLabelBtn)} ${escHtml(nomeCurto(pl[1]))}">${courtLabelBtn}</button>
+          <button data-gr-select="${escHtml(pl[0])}" data-gr-team="${team}" class="hm-btn ${grMarked?"sel":""}" aria-pressed="${grMarked?"true":"false"}" aria-label="Escolher ${escHtml(nomeCurto(pl[1]))} como guarda-redes de ${escHtml(courtLabel(team))}">GR${grMarked?" ✓":""}</button>
         </div>
       </article>`;
     };
@@ -280,7 +280,7 @@ function renderPlayers(){
         <div><strong>Substituição ${escHtml(courtLabel(team))}</strong>
         <span>Entra nº${escHtml(pendHere.player[0])} ${escHtml(nomeCurto(pendHere.player[1]))}${pendHere.asGr?" como GR":""} — toca em quem sai das sete em campo.</span>
         <small>GR: para entrar como GR, toca GR no cartão de quem entra antes de escolher quem sai. Se sair a GR sem isso, a GR fica por escolher.</small></div>
-        <button type="button" data-sub-cancel="${team}">Cancelar</button>
+        <button class="hm-btn" type="button" data-sub-cancel="${team}">Cancelar</button>
       </div>`:"";
     return `<section class="liveRoster ${team==="MinhaEquipa"?"liveRosterHome":"liveRosterAway"} ${ctx.game.team===team?"teamSel":""}" data-roster-team="${team}">
       <header><strong>${escHtml(courtLabel(team))}</strong><span>${onKeys.length}/7 em campo</span><small>GR: ${escHtml(grTxt)}</small></header>
@@ -389,8 +389,8 @@ function renderPlayers(){
     }
     save();renderPlayers();});
   $("situacao").innerHTML = SITUACOES.map(s =>
-    `<button class="sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
-    `<button class="sit ${!ctx.game.situacaoManual?"sel":""}" data-s-auto="1" title="Situação calculada pelas exclusões activas">Automática</button>` +
+    `<button class="hm-btn sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
+    `<button class="hm-btn sit ${!ctx.game.situacaoManual?"sel":""}" data-s-auto="1" title="Situação calculada pelas exclusões activas">Automática</button>` +
     (ctx.game.situacaoManual?`<span class="hint">manual: ${escHtml(ctx.game.situacao)} fica até mudares</span>`:`<span class="hint">automática: ${escHtml(ctx.game.situacao)}</span>`);
   document.querySelectorAll("#situacao [data-s]").forEach(b => b.onclick = () => {
     ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
@@ -428,9 +428,9 @@ function renderPlayers(){
       pairEl.innerHTML=`<section class="pairPickerCard" aria-label="Identificar contraparte">
         <div class="pairPickerHead"><div><h3>${pergunta}</h3>
         <p>Evento já gravado: ${escHtml(resultLabel(ev.resultado))} · ${escHtml(courtLabel(ev.equipa))} nº${escHtml(ev.numero??"")} ${escHtml(nomeCurto(ev.jogadora||""))} ${pair.primaryRole==="sofreu"?"sofreu":"fez"}. Toca na adversária de ${escHtml(courtLabel(team))} que ${pair.counterpartRole} para contar fez e sofreu.</p></div>
-        <button type="button" data-pair-cancel>Sem identificar / cancelar</button></div>
+        <button class="hm-btn" type="button" data-pair-cancel>Sem identificar / cancelar</button></div>
         <div class="pairPickerGrid">${roster.map(pl=>`
-          <button type="button" class="pairPlayer" data-pair-player="${escHtml(pl[0])}" aria-label="Identificar ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))}">
+          <button type="button" class="hm-btn pairPlayer" data-pair-player="${escHtml(pl[0])}" aria-label="Identificar ${escHtml(courtLabel(team))} número ${escHtml(pl[0])} ${escHtml(nomeCurto(pl[1]))}">
             ${livePhotoHtml(team,pl)}<b>${escHtml(pl[0])}</b><span>${escHtml(nomeCurto(pl[1]))}</span>
             <small>${escHtml(positionOf(team,pl,false))}${onCourt.has(courtKey(pl))?" · em campo":""}</small>
           </button>`).join("")||'<p class="hint">Plantel adversário vazio: evento fica guardado sem contraparte identificada.</p>'}</div>
@@ -474,7 +474,7 @@ function renderPlayers(){
 function renderSystems(){
   const row = (elId, label, current, set) => {
     $(elId).innerHTML = `<span class="hint" style="align-self:center;min-width:110px">${escHtml(label)}</span>` +
-      SISTEMAS.map(sy=>`<button class="sit ${current===sy?"sel":""}" data-sy="${sy}">${sy}</button>`).join("");
+      SISTEMAS.map(sy=>`<button class="hm-btn sit ${current===sy?"sel":""}" data-sy="${sy}">${sy}</button>`).join("");
     $(elId).querySelectorAll(".sit").forEach(b=>b.onclick=()=>{ set(b.dataset.sy); save(); renderSystems(); });
   };
   row("defLusRow","Defesa "+homeLabel(),ctx.game.defLus,v=>ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g.defLus=v;},{validate:"court"}));
@@ -485,8 +485,8 @@ function renderPlayPicker(){
   if(!ctx.store.playEnabled){el.innerHTML="";return;}
   const plays=(ctx.store.plays||[]).filter(Boolean);
   el.innerHTML=`<p class="hint" style="margin:12px 0 4px">Jogada ofensiva (opcional, fica registada nos eventos até mudares)</p>
-    <div class="row"><button class="sit ${!ctx.game.currentPlay?"sel":""}" data-play="">Sem jogada</button>
-    ${plays.map(pl=>`<button class="sit ${ctx.game.currentPlay===pl?"sel":""}" data-play="${escHtml(pl)}">${escHtml(pl)}</button>`).join("")}</div>
+    <div class="row"><button class="hm-btn sit ${!ctx.game.currentPlay?"sel":""}" data-play="">Sem jogada</button>
+    ${plays.map(pl=>`<button class="hm-btn sit ${ctx.game.currentPlay===pl?"sel":""}" data-play="${escHtml(pl)}">${escHtml(pl)}</button>`).join("")}</div>
     ${plays.length?"":'<p class="hint">Sem jogadas definidas. Edita a lista em Mais → Definições.</p>'}`;
   el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{
     ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g.currentPlay=b.dataset.play||null;},{validate:"court"});
@@ -504,7 +504,7 @@ function finishShot(tipo,zona){
     $("goalZonePicker").innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>Zona da baliza (opcional)</b> — onde entrou / foi defendida. Podes saltar.</p>
       ${HandballCourt.goalSvg({}, {interactive:true})}
       <p class="hint">Baliza oficial de andebol: 3 m de largura por 2 m de altura, postes e trave de 8 cm às riscas vermelhas e brancas.</p>
-      <p><button id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
+      <p><button class="hm-btn" id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
     guidedLiveScroll("#goalZonePicker");
     $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>{
       const pick=()=>{const ps=ctx.pendingShot;if(!ps)return;
@@ -527,7 +527,7 @@ function renderResults(){
   // (botao Time Out proprio abaixo da Time Line). Bloco/Roubo Feito e
   // Time-out continuam em RESULTS para editor, eventos antigos e stats.
   $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito"&&r!=="Time-out").map(r =>
-    `<button class="res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" title="${r==="Bloco Sofrido"||r==="Roubo Sofrido"?"A jogadora seleccionada sofreu; a adversária seguinte fez":""}">${resultLabel(r)}</button>`).join("");
+    `<button class="hm-btn res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" title="${r==="Bloco Sofrido"||r==="Roubo Sofrido"?"A jogadora seleccionada sofreu; a adversária seguinte fez":""}">${resultLabel(r)}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     ctx.pendingResult = b.dataset.r;
     if(SHOT_RESULTS.includes(ctx.pendingResult)){ renderResults();
@@ -556,7 +556,7 @@ function renderCourt(){
     r.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};
   });
   const specialLabel={"CA 1ª":"CA1","CA 2ª":"CA2","CA 3ª":"CA3","7m":"7m","BA":"BA"};
-  $("specialShots").innerHTML = SPECIAL.map(s => `<button class="res" data-tipo="${s}" title="${s}" aria-label="${s}">${specialLabel[s]||s}</button>`).join("");
+  $("specialShots").innerHTML = SPECIAL.map(s => `<button class="hm-btn res" data-tipo="${s}" title="${s}" aria-label="${s}">${specialLabel[s]||s}</button>`).join("");
   document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {
     if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
     finishShot(b.dataset.tipo, null); });

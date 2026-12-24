@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07c-video-base-cortes.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.100.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.100.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,13 +32,13 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.100.0";
-import { clipExportState, exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.100.0";
-import { localAnalysisSectionHtml, localAnalysisState } from "./07e-video-analise-local.mjs?v=v8.100.0";
-import { nvidiaKeyConfigured, nvidiaPocSectionHtml, nvidiaPocState } from "./07f-video-nvidia.mjs?v=v8.100.0";
-import { trackingPocSectionHtml, trackingPocState } from "./07g-video-tracking.mjs?v=v8.100.0";
-import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.100.0";
-import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.100.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.101.0";
+import { clipExportState, exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.101.0";
+import { localAnalysisSectionHtml, localAnalysisState } from "./07e-video-analise-local.mjs?v=v8.101.0";
+import { nvidiaKeyConfigured, nvidiaPocSectionHtml, nvidiaPocState } from "./07f-video-nvidia.mjs?v=v8.101.0";
+import { trackingPocSectionHtml, trackingPocState } from "./07g-video-tracking.mjs?v=v8.101.0";
+import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.101.0";
+import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
 // __HM_BODY__
 // Etapas 3-9 pos-jogo: video NUNCA fica na Drive. YouTube nao listado e a
 // entrega/consulta por timestamp; MP4 local no Mac e a fonte de
@@ -271,19 +271,19 @@ export function automaticClipRows(g,clips){
       clip.outcome,clip.type,clip.zone,clip.situation,clip.system].filter(Boolean).join(" · ");
     const reviewButtons=canEdit?`<span class="clipReviewActions">
       ${clip.status==="proposto"?`<label class="clipSelectLabel"><input type="checkbox" data-clip-select="${escHtml(clip.id)}"> seleccionar</label>
-      <button type="button" data-clip-confirm="${escHtml(clip.id)}">Confirmar</button>
-      <button type="button" data-clip-reject="${escHtml(clip.id)}">Rejeitar</button>`:""}
-      ${clip.status==="confirmado"?`<button type="button" data-clip-reject="${escHtml(clip.id)}">Rejeitar</button>
-      <button type="button" data-clip-return="${escHtml(clip.id)}">Voltar a por rever</button>`:""}
-      ${clip.status==="rejeitado"?`<button type="button" data-clip-confirm-one="${escHtml(clip.id)}">Confirmar</button>
-      <button type="button" data-clip-return="${escHtml(clip.id)}">Voltar a por rever</button>`:""}
-      <button type="button" data-clip-edit="${escHtml(clip.id)}">Corrigir</button></span>`:"";
+      <button class="hm-btn" type="button" data-clip-confirm="${escHtml(clip.id)}">Confirmar</button>
+      <button class="hm-btn" type="button" data-clip-reject="${escHtml(clip.id)}">Rejeitar</button>`:""}
+      ${clip.status==="confirmado"?`<button class="hm-btn" type="button" data-clip-reject="${escHtml(clip.id)}">Rejeitar</button>
+      <button class="hm-btn" type="button" data-clip-return="${escHtml(clip.id)}">Voltar a por rever</button>`:""}
+      ${clip.status==="rejeitado"?`<button class="hm-btn" type="button" data-clip-confirm-one="${escHtml(clip.id)}">Confirmar</button>
+      <button class="hm-btn" type="button" data-clip-return="${escHtml(clip.id)}">Voltar a por rever</button>`:""}
+      <button class="hm-btn" type="button" data-clip-edit="${escHtml(clip.id)}">Corrigir</button></span>`:"";
     return `<div class="gameRow videoEventRow automaticClipRow"><span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}${clipHealthBadge(health[clip.id])}
       <small>${escHtml(context)}${xg} · ${seven} · ${escHtml(clipConfidenceText(clip))}</small>
       <span class="automaticClipTags">${(clip.categories||[]).map(key=>`<i>${escHtml(clipCategoryLabel(key))}</i>`).join("")}</span>
       <small>janela vídeo ${windowLabel} · margem ${clip.marginBefore??"—"}s antes / ${clip.marginAfter??"—"}s depois${clip.reviewedAt?" · revisto no Mac":""}</small>
       ${reviewButtons}</span>
-      <span>${hasLocalVideo(g)?`<button data-local-clip="${clip.startSeconds}" style="padding:8px;font-weight:900">▶ MP4 ${fmtClock(clip.startSeconds)}</button>`:
+      <span>${hasLocalVideo(g)?`<button class="hm-btn" data-local-clip="${clip.startSeconds}" style="padding:8px;font-weight:900">▶ MP4 ${fmtClock(clip.startSeconds)}</button>`:
         youtube?`<a href="${escHtml(youtube)}" target="_blank" rel="noopener noreferrer" style="font-weight:900">▶ YouTube ${windowLabel}</a>`:""}</span></div>`;
   }).join("");
 }
@@ -316,7 +316,7 @@ export function videoSectionHtml(g){
   const calibrationRows=summary.points.map(point=>{
     const partSummary=summary.byPart[point.part];
     const error=partSummary.offset==null?null:point.impliedOffset-partSummary.offset;
-    return `<div class="videoCalibrationRow"><span><b>${point.part}.ª parte</b> · ${escHtml(point.label||"evento conhecido")}<small>evento ${fmtClock(point.eventSecond)} na parte · vídeo ${fmtClock(point.videoSecond)} · offset implícito ${fmtClock(Math.max(0,point.impliedOffset))}${error==null?"":" · desvio "+(error>0?"+":"")+error+"s"}</small></span>${canEdit?`<button type="button" data-calibration-remove="${escHtml(point.id)}">Remover</button>`:""}</div>`;
+    return `<div class="videoCalibrationRow"><span><b>${point.part}.ª parte</b> · ${escHtml(point.label||"evento conhecido")}<small>evento ${fmtClock(point.eventSecond)} na parte · vídeo ${fmtClock(point.videoSecond)} · offset implícito ${fmtClock(Math.max(0,point.impliedOffset))}${error==null?"":" · desvio "+(error>0?"+":"")+error+"s"}</small></span>${canEdit?`<button class="hm-btn" type="button" data-calibration-remove="${escHtml(point.id)}">Remover</button>`:""}</div>`;
   }).join("");
   const marginRows=HandballPostgameSync.VIDEO_MARGIN_CATEGORIES.map(cat=>{
     const margin=meta.margins[cat.key];
@@ -372,8 +372,8 @@ export function videoSectionHtml(g){
     `<p class="hint">${meta.privacyConfirmedAt?"Privacidade não listada confirmada no Mac.":"Privacidade ainda por confirmar no Mac."}</p>`}
   <div class="row"><label style="flex:1">Início 1.ª parte no vídeo<input id="videoOffset1Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[1]?fmtClock(meta.videoOffsets[1]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label>
   <label style="flex:1">Início 2.ª parte no vídeo<input id="videoOffset2Input" placeholder="mm:ss ou segundos" value="${meta.videoOffsetDefined&&meta.videoOffsetDefined[2]?fmtClock(meta.videoOffsets[2]):""}" ${canEdit?"":"disabled"} style="width:100%;font-size:16px;padding:12px"></label></div>
-  <p class="row">${canEdit?'<button id="videoSaveBtn" class="primary" style="flex:1;padding:14px">Guardar vídeo e tempos</button>':""}
-  ${sanitizeVideoUrl(meta.videoUrl)?`<a href="${escHtml(sanitizeVideoUrl(meta.videoUrl))}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
+  <p class="row">${canEdit?'<button id="videoSaveBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px">Guardar vídeo e tempos</button>':""}
+  ${sanitizeVideoUrl(meta.videoUrl)?`<a href="${escHtml(sanitizeVideoUrl(meta.videoUrl))}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button class="hm-btn" id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
 
   <details class="videoCard"><summary>Calibração por lances conhecidos (opcional)</summary>
   <p class="hint">Só se os tempos estiverem desalinhados: marca 2–3 lances conhecidos em cada parte.</p>
@@ -384,8 +384,8 @@ export function videoSectionHtml(g){
   ${calibrationRows||'<p class="hint">Sem pontos de calibração. Os offsets manuais acima continuam válidos.</p>'}
   ${canEdit?`<div class="row"><select id="calibrationEvent" style="flex:2;min-width:0">${knownEvents.map((e,i)=>`<option value="${i}">${escHtml(videoEventLabel(g,e))}</option>`).join("")}</select>
   <input id="calibrationVideoSecond" placeholder="Vídeo mm:ss" style="flex:1;min-width:110px;font-size:16px;padding:12px"></div>
-  <p class="row"><button id="calibrationAddBtn" style="flex:1;padding:12px">Adicionar ponto conhecido</button>
-  <button id="calibrationApplyBtn" class="primary" style="flex:1;padding:12px" ${summary.totalPoints?"":"disabled"}>Aplicar calibração aos offsets</button></p>`:""}
+  <p class="row"><button class="hm-btn" id="calibrationAddBtn" style="flex:1;padding:12px">Adicionar ponto conhecido</button>
+  <button id="calibrationApplyBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:12px" ${summary.totalPoints?"":"disabled"}>Aplicar calibração aos offsets</button></p>`:""}
   </details>
 
   <details class="videoCard"><summary>Margens dos cortes (opcional)</summary>
@@ -395,13 +395,13 @@ export function videoSectionHtml(g){
   <div class="videoCard"><h4>Vídeo MP4 — só neste Mac</h4>
   <p class="hint">Necessário para exportar cortes. O ficheiro fica neste Mac, nunca vai para a Drive.</p>
   ${canEdit?`<p class="row"><label class="videoFilePick">Seleccionar MP4 local (sem upload)<input id="videoLocalFile" type="file" accept="video/mp4,.mp4" hidden></label>
-  ${mp4?'<button id="videoLocalRemoveBtn" style="flex:1;padding:12px">Remover referência MP4</button>':""}</p>`:""}
+  ${mp4?'<button class="hm-btn" id="videoLocalRemoveBtn" style="flex:1;padding:12px">Remover referência MP4</button>':""}</p>`:""}
   <p class="hint" id="videoLocalStatus">${hasLocalVideo(g)?"MP4 seleccionado neste Mac: "+escHtml(localVideoFiles.get(g.id).name)+" — pronto para consulta local dos cortes."
     :(mp4?"Referência sincronizada: "+escHtml(mp4.name)+mp4Size+mp4Duration+" — o ficheiro está no Mac, não neste aparelho."
     :"Sem referência MP4 local.")}</p>
   <div style="position:relative"><video id="localVideoPlayer" controls playsinline preload="metadata" style="width:100%;max-height:60vh;background:#000;border-radius:12px;display:block;${hasLocalVideo(g)?"":"display:none"}"></video><canvas id="trackingOverlay" hidden style="position:absolute;inset:0;width:100%;height:100%;pointer-events:none"></canvas></div>
   <p class="hint" id="localPlaylistStatus">Playlist MP4 parada. No iPad, cada evento abre o YouTube no timestamp calculado.</p>
-  ${hasLocalVideo(g)?'<p class="row"><button id="localPlaylistPrev" style="flex:1;padding:12px">Evento anterior</button><button id="localPlaylistNext" style="flex:1;padding:12px">Evento seguinte</button><button id="localPlaylistStop" style="flex:1;padding:12px">Parar</button></p>':""}
+  ${hasLocalVideo(g)?'<p class="row"><button class="hm-btn" id="localPlaylistPrev" style="flex:1;padding:12px">Evento anterior</button><button class="hm-btn" id="localPlaylistNext" style="flex:1;padding:12px">Evento seguinte</button><button class="hm-btn" id="localPlaylistStop" style="flex:1;padding:12px">Parar</button></p>':""}
   </div></div>
 
   ${panel("cortes","Cortes")}
@@ -413,7 +413,7 @@ export function videoSectionHtml(g){
     :"Ainda sem cortes. Vão nascer "+preview.summary.total+" corte(s) dos lances registados."}
   ${preview.summary.skippedNoTime?" "+preview.summary.skippedNoTime+" evento(s) sem tempo ficaram fora, sem tempo inventado.":""}
   ${preview.warnings.length?" "+escHtml(preview.warnings.join(" ")):""}</p>
-  ${canEdit?`<p class="row"><button id="automaticClipsGenerateBtn" class="primary" style="flex:1;padding:14px">${savedClips.length?"Regenerar cortes automáticos":"Gerar cortes automáticos"}</button></p>`:""}
+  ${canEdit?`<p class="row"><button id="automaticClipsGenerateBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px">${savedClips.length?"Regenerar cortes automáticos":"Gerar cortes automáticos"}</button></p>`:""}
   </div></div>
 
   ${panel("rever","Rever")}
@@ -424,12 +424,12 @@ export function videoSectionHtml(g){
   Revisão: ${reviewSummary.reviewed}/${reviewSummary.total} (${reviewSummary.reviewedPercent}%) · ${reviewSummary.corrected} corrigido(s) à mão.</p>
   ${healthSummary.stale||healthSummary.orphan?`<p class="warn" id="clipHealthStatus">${healthSummary.stale} obsoleto(s) e ${healthSummary.orphan} órfão(s): vê o motivo em cada cartão (filtros Obsoletos/Órfãos). Regenerar não os apaga.</p>`:'<p class="hint" id="clipHealthStatus">Cortes alinhados com os lances e tempos actuais.</p>'}
   ${marginPatternsHtml()}
-  ${canEdit?`<p class="row"><button id="marginPatternsApplyBtn" style="flex:1;padding:12px">Aplicar padrões às margens deste jogo</button></p>
+  ${canEdit?`<p class="row"><button class="hm-btn" id="marginPatternsApplyBtn" style="flex:1;padding:12px">Aplicar padrões às margens deste jogo</button></p>
   <div class="clipBatchBar">
-    <button type="button" id="clipSelectVisibleBtn">Seleccionar visíveis por rever</button>
-    <button type="button" id="clipConfirmSelectedBtn" class="primary">Confirmar seleccionados</button>
-    <button type="button" id="clipConfirmVisibleBtn" class="primary">Confirmar visíveis por rever</button>
-    <button type="button" id="clipRejectSelectedBtn">Rejeitar seleccionados</button>
+    <button class="hm-btn" type="button" id="clipSelectVisibleBtn">Seleccionar visíveis por rever</button>
+    <button type="button" id="clipConfirmSelectedBtn" class="hm-btn hm-btn-primary">Confirmar seleccionados</button>
+    <button type="button" id="clipConfirmVisibleBtn" class="hm-btn hm-btn-primary">Confirmar visíveis por rever</button>
+    <button class="hm-btn" type="button" id="clipRejectSelectedBtn">Rejeitar seleccionados</button>
     <span id="clipSelectedCount" class="hint">0 seleccionado(s)</span>
   </div>
   <div id="clipEditor" class="clipEditor" hidden>
@@ -445,8 +445,8 @@ export function videoSectionHtml(g){
     <fieldset class="clipEditCategories"><legend>Tipo de corte / listas</legend>
       ${HandballPostgameSync.AUTOMATIC_CLIP_CATEGORIES.map(cat=>`<label><input type="checkbox" data-clip-edit-category="${cat.key}"> ${escHtml(cat.label)}</label>`).join("")}
     </fieldset>
-    <p class="row"><button type="button" id="clipEditSaveBtn" class="primary" style="flex:1;padding:14px">Guardar correcção e confirmar</button>
-    <button type="button" id="clipEditCancelBtn" style="flex:1;padding:12px">Cancelar</button></p>
+    <p class="row"><button type="button" id="clipEditSaveBtn" class="hm-btn hm-btn-primary" style="flex:1;padding:14px">Guardar correcção e confirmar</button>
+    <button class="hm-btn" type="button" id="clipEditCancelBtn" style="flex:1;padding:12px">Cancelar</button></p>
   </div>`:""}
   <div class="row">
     <select id="clipEstado" style="flex:1"><option value="ativos">Activos (por rever + confirmados)</option><option value="proposto">Por rever</option><option value="confirmado">Confirmados</option><option value="rejeitado">Rejeitados</option><option value="todos">Todos os estados</option><option value="obsoleto">Obsoletos</option><option value="orfao">Órfãos</option></select>

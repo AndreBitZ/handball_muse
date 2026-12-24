@@ -1,8 +1,8 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.100.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.100.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.101.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.101.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -31,7 +31,7 @@ function showBootStatus(message, retryLabel, retryFn){
   const span=document.createElement("span"); span.textContent=message+" ";
   status.appendChild(span);
   if(retryFn){
-    const btn=document.createElement("button"); btn.type="button";
+    const btn=document.createElement("button"); btn.type="button"; btn.className="hm-btn";
     btn.textContent=retryLabel||"Tentar outra vez";
     btn.onclick=()=>{status.hidden=true; retryFn();};
     status.appendChild(btn);
@@ -281,7 +281,7 @@ const localDateKey=(d=new Date())=>{
 };
 ctx._hojeDateKey=localDateKey();
 function bootLockUi(locked){
-  document.querySelectorAll(".tabBtn").forEach(b=>{b.disabled=!!locked;});
+  document.querySelectorAll(".hm-tab-nav").forEach(b=>{b.disabled=!!locked;});
   const drive=document.getElementById("driveBtn");
   if(drive)drive.disabled=!!locked;
   if(locked){
@@ -299,7 +299,7 @@ function bootSkeleton(message){
     const panel=document.getElementById("panel-inicio");
     if(panel){
       panel.hidden=false;
-      panel.innerHTML='<section class="card coachCard" role="status" aria-live="polite" aria-busy="true">'
+      panel.innerHTML='<section class="hm-card hm-card-pad coachCard" role="status" aria-live="polite" aria-busy="true">'
         +'<p class="sectionLead">Hoje</p><p class="sectionQuestion">'
         +(message||"A carregar dados do aparelho…")+'</p>'
         +'<p class="hint">Jogos e fim de semana aparecem assim que o núcleo local for adoptado. '
@@ -319,13 +319,13 @@ function bootErrorPanel(){
   bootLockUi(true);
   if(panel){
     panel.hidden=false;
-    panel.innerHTML='<section class="card coachCard" role="alert">'
+    panel.innerHTML='<section class="hm-card hm-card-pad coachCard" role="alert">'
       +'<p class="sectionLead">Hoje</p><p class="sectionQuestion">Dados do aparelho não carregaram</p>'
       +'<p class="hint">⚠ IndexedDB demorou, está bloqueado ou indisponível. '
       +'A base parcial <b>não foi adoptada, não foi tratada como vazia e nada foi apagado ou gravado por cima</b>. '
       +'Fecha outras abas da app e tenta outra vez.</p>'
       +'<p class="hint"></p>'
-      +'<p class="row"><button class="primary" id="bootRetryBtn" style="flex:1;padding:16px">Tentar carregar outra vez</button></p></section>';
+      +'<p class="row"><button class="hm-btn hm-btn-primary" id="bootRetryBtn" style="flex:1;padding:16px">Tentar carregar outra vez</button></p></section>';
     const hints=panel.querySelectorAll(".hint");
     if(hints[1])hints[1].textContent="Detalhe: "+detail;
     const btn=document.getElementById("bootRetryBtn");

@@ -2,11 +2,11 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { registerModule, callModule } from "./contexto.mjs?v=v8.100.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.100.0";
-import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.100.0";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.100.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.100.0";
+import { registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.101.0";
+import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.101.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.101.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -71,15 +71,15 @@ function pickFor(options,key){try{return HandballFase4.pickTemporalOption(option
 function temporalFiltersHtml(options, selected) {
   return `<div class="temporalFilters" role="group" aria-label="Filtrar valor">${options.map(o =>
     `<button data-temporal-value="${escHtml(o.key)}" aria-pressed="${o === selected}"
-      class="temporalChip${o === selected ? " primary" : ""}${o.n ? "" : " empty"}">${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}</div>`;
+      class="hm-btn hm-chip temporalChip ${o === selected ? " hm-btn-primary" : ""} ${o.n ? "" : " empty"}">${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}</div>`;
 }
 function replayHtml(g, frames) {
   if (!frames.length) return '<p class="hint">Sem eventos para replay.</p>';
   return `<div id="replayBox" class="replayBox">
     <div class="row" style="align-items:center">
-      <button id="replayPlay" class="primary" style="flex:1;padding:12px;font-weight:900">▶ Play</button>
-      <button id="replayPrev" style="flex:1;padding:12px">← Evento</button>
-      <button id="replayNext" style="flex:1;padding:12px">Evento →</button>
+      <button id="replayPlay" class="hm-btn hm-btn-primary" style="flex:1;padding:12px;font-weight:900">▶ Play</button>
+      <button class="hm-btn" id="replayPrev" style="flex:1;padding:12px">← Evento</button>
+      <button class="hm-btn" id="replayNext" style="flex:1;padding:12px">Evento →</button>
       <select id="replaySpeed" style="flex:1;padding:12px"><option value="1600">Lento</option>
       <option value="800" selected>Normal</option><option value="350">Rápido</option></select>
     </div>
@@ -113,10 +113,10 @@ function playlistsHtml(g, lists) {
       : g.videoUrl ? "Cada clip abre o vídeo ligado (YouTube) na janela da margem do tipo de evento. Toca nos clips pela ordem para ver a playlist."
       : "Guarda o link YouTube ou selecciona o MP4 local na aba Eventos para abrir os clips; as listas já estão contadas."}</p>
     ${lists.map((p,pi) => `<details style="margin:6px 0"><summary style="font-weight:800;padding:10px 0">${escHtml(p.label)} · ${p.events.length} clip(s)</summary>
-      ${hasLocalVideo(g)&&p.events.length?`<p class="row"><button class="primary" data-fase4-playlist="${pi}" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>`:""}
+      ${hasLocalVideo(g)&&p.events.length?`<p class="row"><button class="hm-btn hm-btn-primary" data-fase4-playlist="${pi}" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>`:""}
       ${p.events.map(e => { const url = videoUrlAt(g, e);
         return `<div class="gameRow"><span>${e.parte}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · ${e.numero} ${escHtml(e.jogadora)} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo ? " · " + escHtml(e.tipo + (e.zona ? " " + e.zona : "")) : ""}</span>
-        <span>${hasLocalVideo(g) ? `<button data-fase4-local-clip="${videoSecond(g, e)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`
+        <span>${hasLocalVideo(g) ? `<button class="hm-btn" data-fase4-local-clip="${videoSecond(g, e)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`
         : url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="font-weight:900">▶ clip</a>` : ""}</span></div>`; }).join("")}
     </details>`).join("")}`;
 }
@@ -126,7 +126,7 @@ export function fase4MapasHtml() {
   const opts = fallbackOptions([], "bloco");
   return `<h3>Mapas temporais e replay (fase 4)</h3>
     <div id="fase4Box"><p class="hint">A calcular fora do ecrã de registo…</p>
-    <div class="row">${TEMPORAL_DIMS.map(([d,l],i)=>`<button data-temporal="${d}" class="${i?"":"primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
+    <div class="row">${TEMPORAL_DIMS.map(([d,l],i)=>`<button data-temporal="${d}" class="hm-btn ${i?"":"hm-btn-primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
     <div id="temporalFilters">${temporalFiltersHtml(opts, opts[1])}</div>
     <div id="temporalBox" aria-live="polite" aria-busy="true"><p class="loadingState" role="status">A carregar a fatia seleccionada…</p></div></div>
     <div id="fase4Playlists"></div>`;
@@ -137,7 +137,7 @@ export async function bindFase4(g) {
   if (!$("fase4Box") || !document.contains(box)) return; // pagina fechada entretanto
   const dims = TEMPORAL_DIMS;
   box.innerHTML = `<p class="hint">Cálculo ${via === "worker" ? "em worker (fora da thread principal)" : "diferido (worker indisponível neste aparelho)"} · hash ${escHtml(reading.hash)}</p>
-    <div class="row">${dims.map(([d, l], i) => `<button data-temporal="${d}" class="${i ? "" : "primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
+    <div class="row">${dims.map(([d, l], i) => `<button data-temporal="${d}" class="hm-btn ${i ? "" : "hm-btn-primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
     <div id="temporalFilters"></div>
     <div id="temporalBox"></div>
     <h3>Replay por eventos</h3>${replayHtml(g, reading.replay)}`;
@@ -158,7 +158,7 @@ export async function bindFase4(g) {
   };
   drawTemporal("bloco");
   box.querySelectorAll("[data-temporal]").forEach(btn => btn.onclick = () => {
-    box.querySelectorAll("[data-temporal]").forEach(b => b.classList.toggle("primary", b === btn));
+    box.querySelectorAll("[data-temporal]").forEach(b => b.classList.toggle("hm-btn-primary", b === btn));
     drawTemporal(btn.dataset.temporal);
   });
   const pl = $("fase4Playlists"); if (pl) { pl.innerHTML = playlistsHtml(g, reading.playlists);
