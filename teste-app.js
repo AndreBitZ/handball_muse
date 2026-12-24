@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.101.0 JS", d.body.textContent.includes("v8.101.0 (JS)"));
+  check("rodapé v8.102.0 JS", d.body.textContent.includes("v8.102.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -71,7 +71,7 @@ try {
   click(d.getElementById("createGameBtn"));
   check("residuo aparelho novo sem papel nao cria jogo ao vivo",
     w.__ctx.store.games.length===0&&!d.getElementById("panel-inicio").hidden);
-  w.__ctx.driveConfig.deviceRole="live"; w.__ctx.renderDrive();
+  w.__ctx.driveConfig.deviceRole="live"; w.__ctx.renderCloud();
   click(d.getElementById("createGameBtn"));
   check("criar jogo abre Ao vivo e bloqueia restantes",
     !d.getElementById("panel-live").hidden && d.getElementById("clockBtn").style.display!=="none" &&
@@ -462,7 +462,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.101.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.102.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -530,7 +530,7 @@ try {
         atletas:{},equipas:[],fap:null,minhaEquipa:"",deletedGames:{}}));
     }});
   globalThis.__w3alerts=dom4.window.__alerts;
-  dom4.window.__ctx.syncDriveDatabase(true);
+  dom4.window.__ctx.syncCloudDatabase(true);
   setTimeout(()=>{
     click3([...d3.querySelectorAll("[data-delete-empty-game]")].find(b=>b.dataset.deleteEmptyGame==="casca2"));
     confirmarApp(); setTimeout(()=>{confirmarApp();setTimeout(()=>{
@@ -658,7 +658,7 @@ try {
     d.getElementById("nvidiaSaveBtn").disabled &&
     d.getElementById("nvidiaTestBtn").disabled &&
     d.getElementById("nvidiaClearBtn").disabled);
-  w.__ctx.driveConfig.deviceRole="postgame"; w.__ctx.renderDrive();
+  w.__ctx.driveConfig.deviceRole="postgame"; w.__ctx.renderCloud();
   check("modo Pos-jogo Mac nao cria jogo ao vivo",
     w.__ctx.criarJogoComEquipas({home:"Equipa A",away:"Equipa B"},false)===null&&
     d.getElementById("deviceSecurityStatus").textContent.includes("Pós-jogo (Mac)"));
@@ -686,7 +686,7 @@ try {
     !d.getElementById("nvidiaTestBtn").disabled &&
     !d.getElementById("nvidiaClearBtn").disabled &&
     !JSON.stringify(w.__ctx.store.posjogo||{}).includes("A-B-2345"));
-  w.__ctx.driveConfig.deviceRole="live"; w.__ctx.renderDrive();
+  w.__ctx.driveConfig.deviceRole="live"; w.__ctx.renderCloud();
   fme.checked=true; fme.dispatchEvent(new w.Event("change",{bubbles:true}));
   check("preferencia scouting focado guardada", w.__ctx.store.focusModeEnabled===true);
   fmd.checked=true; fmd.dispatchEvent(new w.Event("change",{bubbles:true}));
@@ -1518,7 +1518,7 @@ try {
   click(d.getElementById("driveSaveConfigBtn"));
   const driveCfg = JSON.parse(w.localStorage.getItem("muse_andebol_drive_v1"));
   check("configuração Drive guardada no aparelho", driveCfg.clientId.endsWith(".apps.googleusercontent.com") && driveCfg.apiKey.startsWith("AIza"));
-  check("estado Drive pede escolher pasta", d.getElementById("driveStatus").textContent.includes("escolher a pasta"));
+  check("estado Drive pede escolher pasta", d.getElementById("cloudStatus").textContent.includes("escolher a pasta"));
   check("etapa6 credenciais nao repostas visiveis apos guardar",
     d.getElementById("driveClientId").value==="" && d.getElementById("driveApiKey").value==="" &&
     d.getElementById("driveClientId").type==="password" && d.getElementById("driveApiKey").type==="password" &&
@@ -1814,10 +1814,10 @@ try {
     w7.__ctx.logoEquipaUrl("Equipa A","Sub16 Feminino")===null &&
     w7.__ctx.logoEquipaUrl("Equipa G","Sénior Feminino")===null);
   check("etapa3 FAP outro escalao vazio honesto, nao cai para senior",
-    w7.__ctx.fapEscalaoHtml("Sub16 Feminino").includes("Sem dados FAP recolhidos para Sub16 Feminino") &&
-    !w7.__ctx.fapEscalaoHtml("Sub16 Feminino").includes("Liga Senior") &&
-    w7.__ctx.fapEscalaoHtml("Sub18 Feminino").includes("Liga Sub18") &&
-    w7.__ctx.fapEscalaoHtml("Sub18 Feminino").includes("acumulados dos boletins"));
+    w7.__ctx.officialEscalaoHtml("Sub16 Feminino").includes("Sem dados FAP recolhidos para Sub16 Feminino") &&
+    !w7.__ctx.officialEscalaoHtml("Sub16 Feminino").includes("Liga Senior") &&
+    w7.__ctx.officialEscalaoHtml("Sub18 Feminino").includes("Liga Sub18") &&
+    w7.__ctx.officialEscalaoHtml("Sub18 Feminino").includes("acumulados dos boletins"));
   // Perfil: KPIs do escalao seleccionado, historico separado.
   w7.__ctx.abrirPerfilJogadora("123",null,"Sub18 Feminino");
   let perfil=d7.getElementById("perfilOverlay").textContent;
@@ -1967,17 +1967,17 @@ try {
     d8.querySelectorAll("#perfilOverlay .relPosition-fap").length>=2&&
     d8.querySelectorAll("#perfilOverlay .relVisual table").length===0&&
     d8.querySelectorAll("#perfilOverlay .relLogoBox img").length>=2);
-  const fapMonteHtml=w8.__ctx.fapHistoricoHtml("Monte","Sénior Feminino","2026-27");
+  const fapMonteHtml=w8.__ctx.officialHistoricoHtml("Monte","Sénior Feminino","2026-27");
   check("plantel FAP completo foto posicao generica nao inventa lado",
     fapMonteHtml.includes("Rita Lima")&&fapMonteHtml.includes("rita.png")&&
     fapMonteHtml.includes("posição por definir")&&!fapMonteHtml.toLowerCase().includes("zerozero"));
-  const fapSub18Html=w8.__ctx.fapHistoricoHtml("Garrett","Sub18 Feminino","2026-27");
+  const fapSub18Html=w8.__ctx.officialHistoricoHtml("Garrett","Sub18 Feminino","2026-27");
   check("relatorio Sub18 foto desligada defeito posicao FAP visivel",
     !fapSub18Html.includes("joana.png")&&fapSub18Html.includes("Central (FAP)")&&
     fapSub18Html.includes("relInitials"));
   w8.__ctx.store.photosYouth=true;
   check("relatorio Sub18 foto so apos ligarem definicao",
-    w8.__ctx.fapHistoricoHtml("Garrett","Sub18 Feminino","2026-27").includes("joana.png"));
+    w8.__ctx.officialHistoricoHtml("Garrett","Sub18 Feminino","2026-27").includes("joana.png"));
   w8.__ctx.store.photosYouth=false;
   w8.__ctx.fecharPerfil();
   c8(d8.getElementById("reportWeekVisualBtn"));
@@ -2032,7 +2032,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.101.0")&&idx.includes("app.css?v=v8.101.0")&&
+      idx.includes("main.mjs?v=v8.102.0")&&idx.includes("app.css?v=v8.102.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2049,17 +2049,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.101.0')&&vig.includes('TARGET = "v8.101.0"')&&
+      idx.includes('js/atualizar.js?v=v8.102.0')&&vig.includes('TARGET = "v8.102.0"')&&
       vig.includes('cache: "no-store"')&&vig.includes("activeGame()")&&
       vig.includes('k.indexOf("muse-andebol-")')&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.101.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.101.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.102.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.102.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.101.0")&&
+      sw.includes("Promise.all(FILES.map")&&sw.includes("14c-fase4-ui.mjs?v=v8.102.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&
       sw.includes('k !== "fotos-fpa"')&&sw.includes('fresh.searchParams.set("v", VERSION)'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06c-live-resumo.mjs","js/06d-live-individual.mjs","js/06e-live-eventos.mjs","js/06f-live-mapas-plusminus.mjs","js/06g-live-render.mjs","js/07a-exportacao.mjs","js/07b-drive-config.mjs","js/07c-video-base-cortes.mjs","js/07d-video-exportacao.mjs","js/07e-video-analise-local.mjs","js/07f-video-nvidia.mjs","js/07g-video-tracking.mjs","js/07h-video-consulta.mjs","js/07i-video-revisao-bind.mjs","js/08a-equipas-catalogo.mjs","js/08c-definicoes.mjs","js/08e-criar-hoje.mjs","js/09j-drive-ui-restauro.mjs","js/09k-drive-ligacao-ficheiros.mjs","js/09d-drive-inspeccao.mjs","js/09e-drive-merge.mjs","js/09f-drive-derivados.mjs","js/09g-drive-fragmentos.mjs","js/09h-drive-sync.mjs","js/09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2078,7 +2078,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       auditSrc.includes("So agora, depois de ler e fundir na store adoptada"));
     check("auditoria v8.27 Drive timeout retry backoff refresh token",
       auditSrc.includes("timeoutMs=options.timeoutMs||30000")&&
-      auditSrc.includes("retry-after")&&auditSrc.includes("driveAccessToken(false,{refresh:true})"));
+      auditSrc.includes("retry-after")&&auditSrc.includes("cloudAccessToken(false,{refresh:true})"));
     const cssRel=fs.readFileSync(APP_DIR+"css/app.css","utf8");
     check("relatorios premium print A4 cartoes nao partem",
       cssRel.includes("@page{size:A4")&&cssRel.includes(".relPlayerCard")&&
@@ -2263,9 +2263,9 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       (w.localStorage.getItem("hm_weekend_cache_v1")||"").includes("ESTARREJA AC"));
     const syncSrc=["09d-drive-inspeccao.mjs","09e-drive-merge.mjs","09f-drive-derivados.mjs","09g-drive-fragmentos.mjs","09h-drive-sync.mjs","09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+"js/"+f,"utf8")).join("\n");
     check("sync FAP sem calendario ou revisao nova nao fica lazy e redesenha",
-      syncSrc.includes("localFapNeedsRemote(manifest.revision)")&&
+      syncSrc.includes("localOfficialNeedsRemote(manifest.revision)")&&
       syncSrc.includes("Calendário FAP não foi adoptado")&&
-      syncSrc.includes("rerenderAfterFapAdoption()")&&!syncSrc.includes("ctx.renderHoje"));
+      syncSrc.includes("rerenderAfterOfficialAdoption()")&&!syncSrc.includes("ctx.renderHoje"));
     check("sync bloqueado enquanto houver casca vazia por terminar",
       d.body.textContent.includes("Sincronização parada")||
       (globalThis.__w3alerts||[]).some(m=>m.includes("Sincronização parada")));
@@ -2702,7 +2702,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     w.__ctx.store.activeGameId=null;
     Object.assign(w.__ctx.driveConfig,{folderChosen:false,folderId:null,lastSync:null,
       firstConnection:{status:"read-only-pending"},pendingInspection:null});
-    w.__ctx.continueAfterGoogleOnboarding();
+    w.__ctx.continueAfterCloudAccountOnboarding();
     check("onboarding Google aparece antes Hoje sem vista PIN",
       !!lockOverlay && !lockOverlay.hidden &&
       !d.getElementById("localLockView-google").hidden &&
@@ -2716,13 +2716,13 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     d.getElementById("onboardingApiKey").value="chave-google-teste-123456";
     const flowCalls=[];
     const realFlowFns={};
-    ["driveAccessToken","findAuthorizedDriveFolder","inspectDriveBaseReadOnly",
-     "confirmInspectedBase","syncDriveDatabase"].forEach(name=>{
+    ["cloudAccessToken","findAuthorizedCloudFolder","inspectCloudBaseReadOnly",
+     "confirmInspectedBase","syncCloudDatabase"].forEach(name=>{
        realFlowFns[name]=w.__ctx[name];});
-    w.__ctx.driveAccessToken=async force=>{flowCalls.push("token:"+force);return "token";};
-    w.__ctx.findAuthorizedDriveFolder=async()=>{flowCalls.push("pasta");
+    w.__ctx.cloudAccessToken=async force=>{flowCalls.push("token:"+force);return "token";};
+    w.__ctx.findAuthorizedCloudFolder=async()=>{flowCalls.push("pasta");
       Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",folderName:"handballmuse"});};
-    w.__ctx.inspectDriveBaseReadOnly=async()=>{flowCalls.push("inspeccionar");
+    w.__ctx.inspectCloudBaseReadOnly=async()=>{flowCalls.push("inspeccionar");
       w.__ctx.driveConfig.pendingInspection={folderId:"pasta1",fingerprint:"segura",
         blockers:[],strongConfirmations:[]};
       return{remote:{},summary:{games:10,events:1939,athletes:44,revision:44},
@@ -2730,7 +2730,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     w.__ctx.confirmInspectedBase=async opts=>{flowCalls.push(
       "confirmar:"+opts.confirmedInFlow+":"+opts.automatic);
       w.__ctx.driveConfig.firstConnection={status:"confirmed"};return true;};
-    w.__ctx.syncDriveDatabase=async manual=>{flowCalls.push("sincronizar:"+manual);
+    w.__ctx.syncCloudDatabase=async manual=>{flowCalls.push("sincronizar:"+manual);
       w.__ctx.driveConfig.lastSync="23/12/2026";};
     click(d.getElementById("onboardingStartBtn"));
     await waitFor(()=>flowCalls.length===5&&lockOverlay.hidden);
@@ -2753,7 +2753,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     flowCalls.length=0;
     Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",
       lastSync:null,firstConnection:{status:"read-only-pending"},pendingInspection:null});
-    w.__ctx.inspectDriveBaseReadOnly=async()=>{flowCalls.push("inspeccionar-forte");
+    w.__ctx.inspectCloudBaseReadOnly=async()=>{flowCalls.push("inspeccionar-forte");
       w.__ctx.driveConfig.pendingInspection={folderId:"pasta1",fingerprint:"forte1",
         blockers:[],strongConfirmations:["base mais pequena"]};
       return{remote:{},summary:{games:2,events:100,athletes:10,revision:45},
@@ -2773,7 +2773,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     flowCalls.length=0;
     Object.assign(w.__ctx.driveConfig,{lastSync:null,
       firstConnection:{status:"read-only-pending"},pendingInspection:null});
-    w.__ctx.inspectDriveBaseReadOnly=async()=>{flowCalls.push("inspeccionar-bloqueio");
+    w.__ctx.inspectCloudBaseReadOnly=async()=>{flowCalls.push("inspeccionar-bloqueio");
       w.__ctx.driveConfig.pendingInspection={folderId:"pasta1",fingerprint:"bloqueio",
         blockers:["base vazia"],strongConfirmations:[]};
       return{remote:null,summary:null,
@@ -2790,7 +2790,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     flowCalls.length=0;
     Object.assign(w.__ctx.driveConfig,{folderChosen:false,folderId:null,lastSync:null,
       firstConnection:{status:"read-only-pending"},pendingInspection:null});
-    w.__ctx.findAuthorizedDriveFolder=async()=>{flowCalls.push("procurar-pasta");
+    w.__ctx.findAuthorizedCloudFolder=async()=>{flowCalls.push("procurar-pasta");
       throw new Error("Nenhuma pasta handballmuse autorizada. Escolhe a pasta manualmente; nada foi criado.");};
     click(d.getElementById("onboardingStartBtn"));
     await waitFor(()=>!d.getElementById("onboardingFolderBtn").hidden);
@@ -2798,10 +2798,10 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       flowCalls.join("|")==="token:false|procurar-pasta"&&
       d.getElementById("localLockMessage").textContent.includes("nada foi criado")&&
       !d.getElementById("onboardingStartBtn").disabled);
-    const realChooseForFlow=w.__ctx.chooseDriveFolder;
-    w.__ctx.chooseDriveFolder=async()=>{flowCalls.push("pasta-manual");
+    const realChooseForFlow=w.__ctx.chooseCloudFolder;
+    w.__ctx.chooseCloudFolder=async()=>{flowCalls.push("pasta-manual");
       Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",folderName:"handballmuse"});};
-    w.__ctx.inspectDriveBaseReadOnly=async()=>{flowCalls.push("inspeccionar-manual");
+    w.__ctx.inspectCloudBaseReadOnly=async()=>{flowCalls.push("inspeccionar-manual");
       w.__ctx.driveConfig.pendingInspection={folderId:"pasta1",fingerprint:"manual-segura",
         blockers:[],strongConfirmations:[]};
       return{remote:{},summary:{games:10,events:1939,athletes:44,revision:44},
@@ -2811,7 +2811,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     check("onboarding pasta manual continua automaticamente ate sincronizar",
       flowCalls.join("|")==="token:false|procurar-pasta|token:false|pasta-manual|inspeccionar-manual|confirmar:true:true|sincronizar:true"&&
       d.getElementById("onboardingFolderBtn").hidden);
-    w.__ctx.chooseDriveFolder=realChooseForFlow;
+    w.__ctx.chooseCloudFolder=realChooseForFlow;
     Object.entries(realFlowFns).forEach(([name,fn])=>{w.__ctx[name]=fn;});
     // Picker/fallback simulados: cancelar nao e silencioso; procura
     // autorizada so adopta uma pasta com base valida e nunca cria.
@@ -2837,12 +2837,12 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
             if(pickerAction==="cancel")pickerCallback({action:"cancel"});
             else pickerCallback({action:"picked",docs:[pickerAction]});}}}}}};
       let cancelMsg="";
-      try{await w.__ctx.chooseDriveFolder(()=>{});}catch(e){cancelMsg=e.message;}
+      try{await w.__ctx.chooseCloudFolder(()=>{});}catch(e){cancelMsg=e.message;}
       check("picker cancelado erro visivel accionavel sem adoptar pasta",
         cancelMsg.includes("Ligar e sincronizar")&&cfg.folderChosen===false&&pickerOrigin===w.location.origin);
       pickerAction="hang";pickerHidden=0;
       let hangMsg="";const hangStart=Date.now();
-      try{await w.__ctx.chooseDriveFolder(()=>{},{watchdogMs:25,loadedWatchdogMs:25});}
+      try{await w.__ctx.chooseCloudFolder(()=>{},{watchdogMs:25,loadedWatchdogMs:25});}
       catch(e){hangMsg=e.message;}
       check("picker pendurado sem loaded watchdog curto desbloqueia erro accionavel",
         hangMsg.includes("desbloqueado")&&hangMsg.includes("Ligar e sincronizar")&&
@@ -2850,14 +2850,14 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         pickerHidden===1&&Date.now()-hangStart<1000);
       pickerAction="loaded-hang";pickerHidden=0;
       let loadedHangMsg="";
-      try{await w.__ctx.chooseDriveFolder(()=>{},{watchdogMs:25,loadedWatchdogMs:25});}
+      try{await w.__ctx.chooseCloudFolder(()=>{},{watchdogMs:25,loadedWatchdogMs:25});}
       catch(e){loadedHangMsg=e.message;}
       check("picker pendurado apos loaded watchdog desbloqueia sem prender UI",
         loadedHangMsg.includes("deixou de responder")&&loadedHangMsg.includes("desbloqueado")&&
         loadedHangMsg.includes("Ligar e sincronizar")&&cfg.folderChosen===false&&pickerHidden===1);
       pickerAction="hang";pickerHidden=0;
       const pickerAbort=new w.AbortController();
-      const pickerPending=w.__ctx.chooseDriveFolder(()=>{},{signal:pickerAbort.signal,
+      const pickerPending=w.__ctx.chooseCloudFolder(()=>{},{signal:pickerAbort.signal,
         watchdogMs:5000,loadedWatchdogMs:5000});
       await new Promise(r=>setTimeout(r,20));
       pickerAbort.abort();
@@ -2866,7 +2866,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         abortMsg.includes("cancelado")&&abortMsg.includes("desbloqueada")&&
         abortMsg.includes("Ligar e sincronizar")&&cfg.folderChosen===false&&pickerHidden===1);
       pickerAction={id:"errada",name:"outra",mimeType:"application/vnd.google-apps.folder"};
-      let wrongMsg="";try{await w.__ctx.chooseDriveFolder(()=>{});}catch(e){wrongMsg=e.message;}
+      let wrongMsg="";try{await w.__ctx.chooseCloudFolder(()=>{});}catch(e){wrongMsg=e.message;}
       check("picker pasta errada nao adopta nem cria paralela",
         wrongMsg.includes("não se chama handballmuse")&&cfg.folderChosen===false);
       const oldFetch=w.fetch;let driveWrites=0;
@@ -2887,19 +2887,19 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         const files=replies.shift()||[];
         return{ok:true,status:200,headers:{get:()=>null},
           json:async()=>({files}),text:async()=>JSON.stringify({files})};};
-      const found=await w.__ctx.findAuthorizedDriveFolder(()=>{});
+      const found=await w.__ctx.findAuthorizedCloudFolder(()=>{});
       check("procura autorizada adopta unica handballmuse autorizada com base sem escrever",
         found.folderId==="raiz1"&&cfg.folderChosen===true&&driveWrites===0);
       Object.assign(cfg,{folderChosen:false,folderId:null});
-      let ambMsg="";try{await w.__ctx.findAuthorizedDriveFolder(()=>{});}catch(e){ambMsg=e.message;}
+      let ambMsg="";try{await w.__ctx.findAuthorizedCloudFolder(()=>{});}catch(e){ambMsg=e.message;}
       check("procura autorizada ambigua nao escolhe base errada",
         ambMsg.includes("2 pastas")&&cfg.folderChosen===false&&driveWrites===0);
-      let noneMsg="";try{await w.__ctx.findAuthorizedDriveFolder(()=>{});}catch(e){noneMsg=e.message;}
+      let noneMsg="";try{await w.__ctx.findAuthorizedCloudFolder(()=>{});}catch(e){noneMsg=e.message;}
       check("procura autorizada sem pasta explica drive.file sem criar",
         noneMsg.includes("drive.file")&&noneMsg.includes("nada foi criado")&&driveWrites===0);
       w.fetch=oldFetch;
-      const realChooseDriveFolder=w.__ctx.chooseDriveFolder;
-      w.__ctx.chooseDriveFolder=(status,opts)=>new Promise((resolve,reject)=>{
+      const realChooseDriveFolder=w.__ctx.chooseCloudFolder;
+      w.__ctx.chooseCloudFolder=(status,opts)=>new Promise((resolve,reject)=>{
         status("Selector Google aberto simulado pendurado.");
         opts.signal.addEventListener("abort",()=>reject(new Error(
           "Selector Google cancelado. A app foi desbloqueada: volta a Ligar e sincronizar; nada foi gravado.")),{once:true});
@@ -2919,7 +2919,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         d.getElementById("localLockMessage").textContent.includes("desbloqueada")&&
         d.getElementById("localLockMessage").textContent.includes("Ligar e sincronizar")&&
         d.getElementById("onboardingStatus").textContent.includes("app desbloqueada"));
-      w.__ctx.chooseDriveFolder=realChooseDriveFolder;
+      w.__ctx.chooseCloudFolder=realChooseDriveFolder;
       delete w.google;delete w.gapi;
       w.__ctx.driveToken=null;w.__ctx.driveTokenExpiry=0;
     }
@@ -2927,9 +2927,9 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       firstConnection:{status:"confirmed"},lastSync:"21/12/2026"});
     w.localStorage.setItem("muse_andebol_lock_v1",JSON.stringify({enabled:true,pinHash:"antigo"}));
     w.sessionStorage.setItem("hm-local-unlocked-v1","antigo");
-    w.__ctx.renderGoogleOnboarding();
+    w.__ctx.renderCloudAccountOnboarding();
     check("onboarding apos sincronizar abre Hoje sem PIN e limpa legado sem apagar jogos",
-      w.__ctx.continueAfterGoogleOnboarding()==="open" &&
+      w.__ctx.continueAfterCloudAccountOnboarding()==="open" &&
       lockOverlay.hidden &&
       w.localStorage.getItem("muse_andebol_lock_v1")===null &&
       w.sessionStorage.getItem("hm-local-unlocked-v1")===null &&
@@ -2942,11 +2942,11 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     Object.assign(w.__ctx.driveConfig,{folderChosen:false,folderId:null,lastSync:null,
       firstConnection:{status:"read-only-pending"},pendingInspection:null});
     check("sem PIN jogo activo nunca preso onboarding",
-      w.__ctx.continueAfterGoogleOnboarding()==="active-game" && lockOverlay.hidden &&
+      w.__ctx.continueAfterCloudAccountOnboarding()==="active-game" && lockOverlay.hidden &&
       w.__ctx.store.activeGameId===activeBeforeOnboardingEarly);
     Object.assign(w.__ctx.driveConfig,{folderChosen:true,folderId:"pasta1",folderName:"handballmuse",
       firstConnection:{status:"confirmed"},lastSync:"21/12/2026"});
-    w.__ctx.continueAfterGoogleOnboarding();
+    w.__ctx.continueAfterCloudAccountOnboarding();
     check("sem PIN settings sem campos login recuperacao inactividade",
       !d.getElementById("localLockStatus") && !d.getElementById("localLockCurrentPin") &&
       !d.getElementById("localLockIdle") && !d.getElementById("localLockDisableBtn"));

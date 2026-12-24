@@ -1,30 +1,30 @@
 // handball_muse dominio drive: 09j-drive-ui-restauro.mjs (bloco C, extraido de 09-drive.mjs sem mudar comportamento).
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
-import { DriveAdapter, NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
-const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
-const DRIVE_SCOPE = ctx.DRIVE_SCOPE;
+const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
+const CLOUD_SCOPE = ctx.CLOUD_SCOPE;
 const classifyGame = (...args) => callModule("classifyGame", ...args);
-const driveStatus = (...args) => callModule("driveStatus", ...args);
+const cloudStatus = (...args) => callModule("cloudStatus", ...args);
 const newGame = (...args) => callModule("newGame", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
-const saveDriveConfig = (...args) => callModule("saveDriveConfig", ...args);
+const saveCloudConfig = (...args) => callModule("saveCloudConfig", ...args);
 const validateGame = (...args) => callModule("validateGame", ...args);
 const idbOpen = (...args) => callModule("idbOpen", ...args);
 const idbTxDone = (...args) => callModule("idbTxDone", ...args);
 const flushLocalSave = (...args) => callModule("flushLocalSave", ...args);
 // __HM_BODY__
-export function driveCredentialValues(){
+export function cloudCredentialValues(){
   if(typeof ctx.credentialValues==="function"){
     try{return ctx.credentialValues();}catch(e){}
   }
@@ -33,8 +33,8 @@ export function driveCredentialValues(){
     ctx.driveToken];
   return values.filter(v=>typeof v==="string"&&v.length>=4);
 }
-export function assertDriveWriteNoCredentials(value,label){
-  return HandballDeviceSafety.assertNoCredentials(value,driveCredentialValues(),label);
+export function assertCloudWriteNoCredentials(value,label){
+  return HandballDeviceSafety.assertNoCredentials(value,cloudCredentialValues(),label);
 }
 // handball_muse modulo 09-drive.js - Ligacao, configuracao, leitura/escrita de ficheiros Drive.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
@@ -85,21 +85,21 @@ export function renderDeviceSecurity(){
   }
   const nvidiaConfigured=!!String(ctx.driveConfig.nvidiaLocalPair||"").trim();
   const nvidiaIsMac=role==="postgame";
-  const nvidiaBridge=(()=>{try{
+  const aiBridge=(()=>{try{
     return window.parent!==window &&
       new URLSearchParams(location.search).get("hmNvidiaBridge")==="1" &&
-      NvidiaAdapter.bridgeOrigins
+      AiHelperAdapter.bridgeOrigins
         .includes(new URL(document.referrer||"").origin);
   }catch(e){return false;}})();
-  ctx.nvidiaBridgeMode=nvidiaBridge;
+  ctx.nvidiaBridgeMode=aiBridge;
   const nvidiaSafariHttps=location.protocol==="https:" &&
     /Safari\//.test(navigator.userAgent) &&
     !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)\//.test(navigator.userAgent);
-  const nvidiaOpensBridge=nvidiaIsMac&&!nvidiaBridge&&
+  const nvidiaOpensBridge=nvidiaIsMac&&!aiBridge&&
     (nvidiaSafariHttps||!nvidiaConfigured);
   ctx.nvidiaOpensBridge=nvidiaOpensBridge;
   const nvidiaState=$("nvidiaApiKeyState");
-  if(nvidiaState)nvidiaState.textContent=nvidiaBridge
+  if(nvidiaState)nvidiaState.textContent=aiBridge
     ? "Ponte local Nvidia activa nesta janela. Sem codigo: carrega Testar via ajudante local. Mantem o Terminal aberto."
     : nvidiaOpensBridge
     ? "Fora da ponte: um clique em Abrir ponte e testar Nvidia abre a ponte ja activa e o teste comeca la dentro. Se nao abrir, corre o ajudante no Terminal e cola a chave escondida."
@@ -118,11 +118,11 @@ export function renderDeviceSecurity(){
   if(nvidiaCopyCommandBtn)nvidiaCopyCommandBtn.disabled=!nvidiaIsMac;
   const nvidiaBridgeBtn=$("nvidiaBridgeBtn");
   if(nvidiaBridgeBtn){
-    nvidiaBridgeBtn.setAttribute("aria-disabled",String(!nvidiaIsMac||nvidiaBridge));
-    nvidiaBridgeBtn.textContent=nvidiaBridge
+    nvidiaBridgeBtn.setAttribute("aria-disabled",String(!nvidiaIsMac||aiBridge));
+    nvidiaBridgeBtn.textContent=aiBridge
       ? "Ponte local activa nesta janela" : "Abrir ponte local Nvidia";
-    nvidiaBridgeBtn.style.pointerEvents=(!nvidiaIsMac||nvidiaBridge)?"none":"";
-    nvidiaBridgeBtn.style.opacity=(!nvidiaIsMac||nvidiaBridge)?".55":"";
+    nvidiaBridgeBtn.style.pointerEvents=(!nvidiaIsMac||aiBridge)?"none":"";
+    nvidiaBridgeBtn.style.opacity=(!nvidiaIsMac||aiBridge)?".55":"";
   }
   const nvidiaSaveBtn=$("nvidiaSaveBtn");
   if(nvidiaSaveBtn)nvidiaSaveBtn.disabled=!nvidiaIsMac;
@@ -139,7 +139,7 @@ export function renderDeviceSecurity(){
   const nvidiaClearBtn=$("nvidiaClearBtn");
   if(nvidiaClearBtn)nvidiaClearBtn.disabled=!nvidiaConfigured;
 }
-export function renderDrive(){
+export function renderCloud(){
   // Etapa 6: credenciais nunca repostas visiveis. Campos nascem vazios;
   // so o estado configurado/por configurar e mostrado.
   $("driveClientId").value = "";
@@ -173,13 +173,13 @@ export function renderDrive(){
     check(!!ctx.driveConfig.lastSync,"Primeira sincronização confirmada"+(ctx.driveConfig.lastSync?": "+escHtml(ctx.driveConfig.lastSync):""));
   renderDeviceSecurity();
   if(!ctx.driveConfig.clientId || !ctx.driveConfig.apiKey)
-    driveStatus("Base de dados Drive por ligar: falta a configuração única do Google, Client ID e API key. Os jogos estão guardados neste aparelho.");
+    cloudStatus("Base de dados Drive por ligar: falta a configuração única do Google, Client ID e API key. Os jogos estão guardados neste aparelho.");
   else if(!ctx.driveConfig.folderChosen)
-    driveStatus("Configuração guardada. Falta ligar a conta Google e escolher a pasta raiz handballmuse.");
+    cloudStatus("Configuração guardada. Falta ligar a conta Google e escolher a pasta raiz handballmuse.");
   else if(ctx.store.pendingDriveSync)
-    driveStatus("Base de dados: handballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+". Há alterações neste aparelho por sincronizar"+(ctx.driveConfig.lastSync ? " (última sincronização: "+ctx.driveConfig.lastSync+")" : "")+".");
+    cloudStatus("Base de dados: handballmuse/00 - Base de Dados/"+CLOUD_DATABASE_NAME+". Há alterações neste aparelho por sincronizar"+(ctx.driveConfig.lastSync ? " (última sincronização: "+ctx.driveConfig.lastSync+")" : "")+".");
   else
-    driveStatus("Base de dados sincronizada com handballmuse/00 - Base de Dados/"+DRIVE_DATABASE_NAME+(ctx.driveConfig.lastSync ? ". Última sincronização: "+ctx.driveConfig.lastSync+"." : "."));
+    cloudStatus("Base de dados sincronizada com handballmuse/00 - Base de Dados/"+CLOUD_DATABASE_NAME+(ctx.driveConfig.lastSync ? ". Última sincronização: "+ctx.driveConfig.lastSync+"." : "."));
 }
 
 export function gameInventory(){
@@ -360,7 +360,7 @@ export async function restoreStore(newStore,label){
   },{snapshotKeys:["pendingDriveSync"]});
   const persisted=await flushLocalSave();
   if(typeof ctx.writeEmergency==="function")ctx.writeEmergency();
-  render(); renderDrive(); renderPreflight();
+  render(); renderCloud(); renderPreflight();
   mostrarMensagem(persisted
     ? "Restauro concluído e confirmado no IndexedDB: "+ctx.store.games.length+
       " jogo(s), pós-jogo "+validated.summary.posjogoCortes+" corte(s). Sincroniza com a Drive quando confirmares que está correcto."
@@ -368,7 +368,7 @@ export async function restoreStore(newStore,label){
   return true;
 }
 
-export function translateDriveError(e){
+export function translateCloudError(e){
   const msg=e.message||String(e);
   if(/origin|redirect_uri|idpiframe|not.*allowed/i.test(msg))
     return "Origem não autorizada no Google Cloud. Confirma a origem JavaScript https://andrebitz.github.io no cliente OAuth. Detalhe: "+msg;
@@ -384,4 +384,4 @@ export function translateDriveError(e){
     return "Login Google interrompido ou janela fechada. Tenta outra vez sem fechar a janela de autorização. Detalhe: "+msg;
   return msg;
 }
-export const api = registerModule("09j-drive-ui-restauro.mjs", { renderDrive, renderDeviceSecurity, localDatabaseSummary, gameInventory, renderPreflight, localBackupContent, snapshotBeforeRestore, validateRestoreStore, restoreStore, translateDriveError }, "drive");
+export const api = registerModule("09j-drive-ui-restauro.mjs", { renderCloud, renderDeviceSecurity, localDatabaseSummary, gameInventory, renderPreflight, localBackupContent, snapshotBeforeRestore, validateRestoreStore, restoreStore, translateCloudError }, "drive");

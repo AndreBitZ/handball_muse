@@ -1,37 +1,37 @@
 // Testes directos dos ES modules (fase 2 completa), sem JSDOM.
 import assert from "node:assert/strict";
 import fs from "node:fs";
-import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.101.0";
-import { APP_VERSION } from "./app/js/00b-versao.mjs?v=v8.101.0";
-import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.101.0";
-import { HandballUI } from "./app/js/00d-componentes-ui.mjs?v=v8.101.0";
-import { pairInfo, pairPoints, pairLabel, resultLabel, XG, XG_MODEL, ZONES, semAcentos, escHtml, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, SAMPLE_RULES, zoneRateStyle, compareRatingRows, compareGoalkeeperRows } from "./app/js/01a-nucleo-estatistico.mjs?v=v8.101.0";
-import { ESCALOES, fapEscalaoKey, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao } from "./app/js/01-utils-xg.mjs?v=v8.101.0";
-import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.101.0";
-import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.101.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.101.0";
-import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.101.0";
-import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.101.0";
-import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.101.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./app/js/20-seguranca-aparelhos.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./app/js/22-posjogo-sync.mjs?v=v8.101.0";
-import { HandballAutomaticClips } from "./app/js/24-cortes-automaticos.mjs?v=v8.101.0";
-import { HandballClipReview } from "./app/js/25-revisao-cortes.mjs?v=v8.101.0";
-import { HandballClipExport } from "./app/js/26-exportacao-cortes.mjs?v=v8.101.0";
-import { HandballClipConsultation } from "./app/js/27-consulta-cortes.mjs?v=v8.101.0";
-import { HandballLocalAnalysis } from "./app/js/28-analise-local-mp4.mjs?v=v8.101.0";
-import { HandballNvidiaPoc } from "./app/js/29-poc-nvidia.mjs?v=v8.101.0";
-import { HandballVideoTabs } from "./app/js/31-video-abas-nvidia.mjs?v=v8.101.0";
-import { HandballTrackingPoc } from "./app/js/30-tracking-poc.mjs?v=v8.101.0";
-import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.101.0";
-import { ctx, registerModule, callModule } from "./app/js/contexto.mjs?v=v8.101.0";
-import { ensureLazy, LAZY_MODULES } from "./app/js/00g-carregamento-lazy.mjs?v=v8.101.0";
+import { HandballContracts } from "./app/js/00-contratos-dados.mjs?v=v8.102.0";
+import { APP_VERSION } from "./app/js/00b-versao.mjs?v=v8.102.0";
+import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.102.0";
+import { HandballUI } from "./app/js/00d-componentes-ui.mjs?v=v8.102.0";
+import { pairInfo, pairPoints, pairLabel, resultLabel, XG, XG_MODEL, ZONES, semAcentos, escHtml, xgOf, zoneOfEvent, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, SAMPLE_RULES, zoneRateStyle, compareRatingRows, compareGoalkeeperRows } from "./app/js/01a-nucleo-estatistico.mjs?v=v8.102.0";
+import { ESCALOES, officialEscalaoKey, safeHttpUrl, sanitizeVideoUrl, isYouthEscalao } from "./app/js/01-utils-xg.mjs?v=v8.102.0";
+import { HandballCourt } from "./app/js/01b-campo-oficial.mjs?v=v8.102.0";
+import { HandballLocalStorage } from "./app/js/02b-armazenamento-local.mjs?v=v8.102.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.102.0";
+import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.102.0";
+import { HandballFase4 } from "./app/js/14-fase4-core.mjs?v=v8.102.0";
+import { HandballFase5 } from "./app/js/15-fase5-core.mjs?v=v8.102.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./app/js/20-seguranca-aparelhos.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./app/js/22-posjogo-sync.mjs?v=v8.102.0";
+import { HandballAutomaticClips } from "./app/js/24-cortes-automaticos.mjs?v=v8.102.0";
+import { HandballClipReview } from "./app/js/25-revisao-cortes.mjs?v=v8.102.0";
+import { HandballClipExport } from "./app/js/26-exportacao-cortes.mjs?v=v8.102.0";
+import { HandballClipConsultation } from "./app/js/27-consulta-cortes.mjs?v=v8.102.0";
+import { HandballLocalAnalysis } from "./app/js/28-analise-local-mp4.mjs?v=v8.102.0";
+import { HandballAiPoc } from "./app/js/29-poc-nvidia.mjs?v=v8.102.0";
+import { HandballVideoTabs } from "./app/js/31-video-abas-nvidia.mjs?v=v8.102.0";
+import { HandballTrackingPoc } from "./app/js/30-tracking-poc.mjs?v=v8.102.0";
+import { HandballDecision } from "./app/js/16-etapa8-decisao.mjs?v=v8.102.0";
+import { ctx, registerModule, callModule } from "./app/js/contexto.mjs?v=v8.102.0";
+import { ensureLazy, LAZY_MODULES } from "./app/js/00g-carregamento-lazy.mjs?v=v8.102.0";
 // Etapa 4: fonte de um dominio = entrada + submodulos pequenos.
 const DOMAIN_SRC={"04-jogos-equipas-perfis.mjs":["04a-jogos.mjs", "04b-perfil-atleta.mjs", "04c-perfil-equipa.mjs", "04d-jogo-terminado.mjs"],"06b-live-leitura.mjs":["06c-live-resumo.mjs", "06d-live-individual.mjs", "06e-live-eventos.mjs", "06f-live-mapas-plusminus.mjs", "06g-live-render.mjs"],"07-export-drive-config.mjs":["07a-exportacao.mjs", "07b-drive-config.mjs", "07c-video-base-cortes.mjs", "07d-video-exportacao.mjs", "07e-video-analise-local.mjs", "07f-video-nvidia.mjs", "07g-video-tracking.mjs", "07h-video-consulta.mjs", "07i-video-revisao-bind.mjs"],"08-tabs-consulta.mjs":["08a-equipas-catalogo.mjs", "08c-definicoes.mjs", "08e-criar-hoje.mjs"],"08b-consulta-abas.mjs":["08f-consulta-jogos-equipas.mjs", "08g-navegacao.mjs"],"09b-drive-merge-sync.mjs":["09d-drive-inspeccao.mjs", "09e-drive-merge.mjs", "09f-drive-derivados.mjs", "09g-drive-fragmentos.mjs", "09h-drive-sync.mjs", "09i-drive-definicoes.mjs"],"09-drive.mjs":["09j-drive-ui-restauro.mjs","09k-drive-ligacao-ficheiros.mjs"],"22-posjogo-sync.mjs":["22a-posjogo-base.mjs","22b-posjogo-analise.mjs","22c-posjogo-metadados.mjs","22d-posjogo-ambito.mjs"]};
 const domainSrc=f=>["app/js/"+f,...(DOMAIN_SRC[f]||[]).map(x=>"app/js/"+x)].map(x=>fs.readFileSync(x,"utf8")).join("\n");
 let n=0; const check=(name,cond)=>{assert.ok(cond,name);n++;console.log("ok -",name);};
-check("APP_VERSION v8.101.0",APP_VERSION==="v8.101.0");
+check("APP_VERSION v8.102.0",APP_VERSION==="v8.102.0");
 // Desenhos oficiais: geometria em metros, nao futebol.
 const courtSvgT=HandballCourt.courtSvg(), halfSvgT=HandballCourt.halfCourtSvg(), goalSvgT=HandballCourt.goalSvg({},{interactive:true});
 check("campo oficial 40x20 proporcional",HandballCourt.COURT.lengthM===40&&HandballCourt.COURT.widthM===20&&courtSvgT.includes('viewBox="-0.4 -0.4 40.8 20.8"')&&courtSvgT.includes('width="40" height="20"'));
@@ -207,17 +207,17 @@ let threw=false; try{callModule("naoExiste");}catch(e){threw=true;}
 check("callModule falha claro sem modulo",threw);
 // Lazy real: relatorios/treino nao estao importados estaticamente em main.mjs,
 // carregam por ensureLazy e registam-se em ctx.
-const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.101.0",import.meta.url),"utf8");
+const mainSrc=fs.readFileSync(new URL("./app/js/main.mjs?v=v8.102.0",import.meta.url),"utf8");
 check("main sem import estatico lazy",
   !mainSrc.includes('05-relatorios-fap.mjs?v=')&&
   !mainSrc.includes('11-etapa3-treino.mjs?v=')&&
-  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.101.0"'));
+  mainSrc.includes('import "./11b-etapa3-voz.mjs?v=v8.102.0"'));
 check("lazy declarados",LAZY_MODULES.join(",")==="relatorios,leitura,treino,posjogo");
-check("lazy por carregar antes de abrir",!ctx.lazyLoaded.relatorios&&typeof ctx.fapData!=="function");
+check("lazy por carregar antes de abrir",!ctx.lazyLoaded.relatorios&&typeof ctx.officialData!=="function");
 await ensureLazy(["relatorios","treino"]);
 check("lazy carregados e registados",
   ctx.lazyLoaded.relatorios&&ctx.lazyLoaded.treino&&
-  typeof ctx.fapData==="function"&&typeof ctx.renderTrainingSessions==="function"&&
+  typeof ctx.officialData==="function"&&typeof ctx.renderTrainingSessions==="function"&&
   ctx.modules["05-relatorios-fap.mjs"].includes("scoutingVisual")&&
   ctx.modules["11-etapa3-treino.mjs"].includes("trainingStatsForAthlete"));
 check("ensureLazy ja carregado devolve null",ensureLazy(["relatorios"])===null);
@@ -424,7 +424,7 @@ const pls=F4.playlists(g4);
 check("fase4 playlists temas",pls.some(p=>p.id==="golos-pivot-sofridos"&&p.events.length===1)&&pls.some(p=>p.id==="perdas-superioridade"));
 const reading=F4.computeGameReading(g4);
 check("fase4 pacote worker",reading.hash===F4.hashGame(g4)&&reading.replay.length===4&&!!reading.temporal.bloco);
-check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.101.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
+check("fase4 sem dados embebidos no core",!fs.readFileSync(new URL("./app/js/14-fase4-core.mjs?v=v8.102.0",import.meta.url),"utf8").match(/Lusitano|Monte|Estarreja/));
 
 // ---- Fase 5: contrato tracking, leitura, anexo leve, porta POC ----
 const F5=HandballFase5;
@@ -497,10 +497,10 @@ check("fase5 POC aprova anonimo e nomeado com criterios",
 const src07=domainSrc("07-export-drive-config.mjs");
 check("fase5 video nunca Drive: MP4 local sem upload, link Drive recusado",
   src07.includes("videoLocalFile")&&src07.includes("URL.createObjectURL")&&
-  src07.includes("sanitizeVideoUrl")&&!src07.includes("uploadDriveFile")&&
+  src07.includes("sanitizeVideoUrl")&&!src07.includes("uploadCloudFile")&&
   src07.includes("nunca fica na Drive"));
-const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.101.0",import.meta.url),"utf8")+
-  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.101.0",import.meta.url),"utf8");
+const src15=fs.readFileSync(new URL("./app/js/15-fase5-core.mjs?v=v8.102.0",import.meta.url),"utf8")+
+  fs.readFileSync(new URL("./app/js/15b-fase5-ui.mjs?v=v8.102.0",import.meta.url),"utf8");
 check("fase5 sem dados embebidos nem tracking automatico",
   !src15.match(/Lusitano|Estarreja|Garrett/)&&src15.includes("nunca vídeo"));
 
@@ -717,7 +717,7 @@ check("etapa2 mapa temporal tipo agrupa CA",F4.temporalMaps({events:[
     ratePm.collective.MinhaEquipa.highlights.mostScored.goalsForPer60===12);
   check("fase4 hash muda com plantel sem tocar eventos",
     F4.hashGame(g4)!==F4.hashGame({...g4,rosters:{MinhaEquipa:[[11,"Jogadora Um","111"]],"Adversário":[]}}));
-  const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.101.0",import.meta.url),"utf8");
+  const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.102.0",import.meta.url),"utf8");
   check("escalao desconhecido nao cai para senior",
     src02.includes('"Escalão desconhecido"')&&!src02.includes('sub18 ? "Sub18 Feminino" : "Sénior Feminino"'));
 }
@@ -726,17 +726,17 @@ console.log(`${n}/${n} testes core OK`);
 
 // ---- Etapa 3: escaloes sem fugas ----
 check("etapa3 FAP so senior/sub18 feminino, outro escalao null",
-  fapEscalaoKey("Sénior Feminino")==="senior"&&fapEscalaoKey("Sub18 Feminino")==="sub18"&&
-  fapEscalaoKey("Sub16 Feminino")===null&&fapEscalaoKey("Sénior Masculino")===null&&
-  fapEscalaoKey("")===null&&ESCALOES.length===6);
-const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.101.0",import.meta.url),"utf8");
+  officialEscalaoKey("Sénior Feminino")==="senior"&&officialEscalaoKey("Sub18 Feminino")==="sub18"&&
+  officialEscalaoKey("Sub16 Feminino")===null&&officialEscalaoKey("Sénior Masculino")===null&&
+  officialEscalaoKey("")===null&&ESCALOES.length===6);
+const src05=fs.readFileSync(new URL("./app/js/05-relatorios-fap.mjs?v=v8.102.0",import.meta.url),"utf8");
 const src08=domainSrc("08-tabs-consulta.mjs");
 const src04=domainSrc("04-jogos-equipas-perfis.mjs");
 check("etapa3 sem fallback FAP para senior nem heranca pelo nome",
-  !src05.includes('?"sub18":"senior"')&&src08.includes("fapKeyForEscalao(escalao)")&&
+  !src05.includes('?"sub18":"senior"')&&src08.includes("officialKeyForEscalao(escalao)")&&
   src08.includes("normalizeEscalao(esc.label||esc.escalao,key)")&&src05.includes("logoEquipaUrl(nome,escalao)"));
 check("auditoria Senior sem acento casa FAP senior, masculino nao",
-  fapEscalaoKey("Senior Feminino")==="senior"&&fapEscalaoKey("Senior Masculino")===null);
+  officialEscalaoKey("Senior Feminino")==="senior"&&officialEscalaoKey("Senior Masculino")===null);
 const auditTemporal=F4.temporalMaps({events:[
  {t:null,parte:null,equipa:"MinhaEquipa",resultado:"Perda Bola"},
  {t:60,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"Ponta",zona:"Esq",anulado:true}]},"tipo");
@@ -785,9 +785,9 @@ check("etapa4 retencao backups 14 recentes + mensal, unico nunca",rot.keep.lengt
   F.backupRetention(bk.slice(0,3)).trash.length===0&&
   F.backupRetention([...bk,...Array.from({length:5},(_,i)=>({id:"x"+i,name:"handball_muse_base_dados_2024-01-0"+(i+1)+"_0900_rev"+i+".json"}))],new Date("2026-12-17T00:00:00Z")).trash.length===5);
 check("etapa4 FAP rico/recente vence, empate local sem regressao",
-  F.chooseFap({actualizado:"2026-12-16",escaloes:{senior:{equipas:[1,2],jogos:[1],atletas:[1]}}},
+  F.chooseOfficial({actualizado:"2026-12-16",escaloes:{senior:{equipas:[1,2],jogos:[1],atletas:[1]}}},
     {actualizado:"2026-12-10",escaloes:{senior:{equipas:[1],jogos:[],atletas:[]}}}).actualizado==="2026-12-16"&&
-  F.chooseFap({escaloes:{senior:{equipas:[1],jogos:[],atletas:[]}}},
+  F.chooseOfficial({escaloes:{senior:{equipas:[1],jogos:[],atletas:[]}}},
     {escaloes:{senior:{equipas:[1],jogos:[],atletas:[]}}})!==null);
 const mergedAth=F.mergeAthlete({cipa:"1",nomeCurto:"Um",fotoUrl:"f",updatedAt:"2026-01-01",inscricoes:[{epoca:"2025-26",escalao:"Sub18 Feminino",equipa:"A",numero:1}]},
   {cipa:"1",nomeCurto:"Um Novo",updatedAt:"2026-02-01",inscricoes:[{epoca:"2026-27",escalao:"Sénior Feminino",equipa:"A",numero:2}]});
@@ -893,7 +893,7 @@ check("etapa7 escrita incremental menor que integral",meas7.incrementalBytes<mea
 const ent7=HandballContracts.projectEntities(store7);
 check("etapa7 FAP fora da meta pequena",ent7.meta.fap===undefined&&!!ent7.fap.escaloes&&
  HandballContracts.reconstructStore(ent7,{}).fap.escaloes.senior.equipas.length===3);
-const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.101.0",import.meta.url),"utf8");
+const src02=fs.readFileSync(new URL("./app/js/02-store-migracao.mjs?v=v8.102.0",import.meta.url),"utf8");
 check("etapa7 save nao serializa store inteira localStorage",
  !src02.includes('localStorage.setItem("muse_andebol_v2", JSON.stringify(ctx.store))')&&
  src02.includes("emergencySnapshot")&&src02.includes("queuePersist")&&src02.includes("idbBoot"));
@@ -979,8 +979,8 @@ check("etapa8 UI alvos posses ao vivo e editar terminado",
 console.log(`${n}/${n} testes core OK`);
 
 // ---- Pacote prioritario: reconciliacao, foco, tiles, defesa, video ----
-import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.101.0";
-import { HandballIdentity } from "./app/js/18-identidade-posicoes.mjs?v=v8.101.0";
+import { HandballPriority } from "./app/js/17-pacote-prioritario.mjs?v=v8.102.0";
+import { HandballIdentity } from "./app/js/18-identidade-posicoes.mjs?v=v8.102.0";
 const HP=HandballPriority;
 check("pacote tiles normaliza defaults e ordem",HP.normalizeDashboardTiles(["forma","x","base","forma"]).join()==="forma,base"&&HP.normalizeDashboardTiles([]).length===4);
 const gRec={id:"gr",teamName:"Equipa A",oppName:"Equipa B",escalao:"Sénior Feminino",date:"2026-12-12",jornada:"J07",fpaGameId:999,
@@ -1023,7 +1023,7 @@ check("pacote offset video por parte sem deriva intervalo",
  HP.videoSecond({videoOffsets:{1:600,2:4200}},{parte:2,t:1860},5)===4255&&
  HP.videoSecond({videoOffsetSeconds:600},{parte:2,t:1860},0)===660);
 check("pacote playlist avanca e termina",HP.playlistAdvance([1,2],0).index===1&&HP.playlistAdvance([1,2],1).done);
-const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.101.0",import.meta.url),"utf8");
+const src17=fs.readFileSync(new URL("./app/js/17b-pacote-ui.mjs?v=v8.102.0",import.meta.url),"utf8");
 const src07v=domainSrc("07-export-drive-config.mjs");
 check("pacote UI foco tiles reconciliacao defesa playlist continua",
  src17.includes("Jogadora focada (scouting)")&&src17.includes("focusModeEnabled")&&src17.includes("Escolher e ordenar tiles")&&
@@ -1173,7 +1173,7 @@ check("posicao manual vazia bloqueia FAP e sem fonte fica por definir",
   HI.effectivePosition({cipa:"555",posicao:"",posicaoOrigem:"manual",posicaoEditadaEm:"2026-12-17"},{posicaoFap:"Central"}).posicao===""&&
   HI.positionLabel({cipa:"555"})==="posição por definir");
 check("reconciliacao ID FPA vence nome variante",
-  HP.findFapGame({teamName:"Lusitano",oppName:"Monte",escalao:"Sénior Feminino",fpaGameId:42},
+  HP.findOfficialGame({teamName:"Lusitano",oppName:"Monte",escalao:"Sénior Feminino",fpaGameId:42},
     {escaloes:{senior:{jogos:[{id:42,casa:"LUSITANO FC",fora:"ACD MONTE"}]},sub18:{jogos:[]}}}).score>=140);
 
 // Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
@@ -1213,8 +1213,8 @@ check("retencao orfaos dry-run referenciado fica candidato antigo exige aprovaca
  orphanPlan.candidates.map(f=>f.id).join()==="old"&&orphanPlan.review.some(f=>f.id==="new"));
 const fapSemCal={actualizado:"2026-12-18",escaloes:{senior:{equipas:[{nome:"A",plantel:[{cipa:"1",fotoUrl:"x"}]}],jogos:[{}],calendario:[]}}};
 const fapComCal={actualizado:"2026-12-17",escaloes:{senior:{equipas:[{nome:"A",plantel:[]}],jogos:[],calendario:[{id:9,data:"2026-12-19",casa:"ESTARREJA AC",fora:"LUSITANO FC",golosCasa:null}]}}};
-check("chooseFap nunca perde calendario do bloco perdedor",
-  HandballFragments.chooseFap(fapSemCal,fapComCal).escaloes.senior.calendario.length===1);
+check("chooseOfficial nunca perde calendario do bloco perdedor",
+  HandballFragments.chooseOfficial(fapSemCal,fapComCal).escaloes.senior.calendario.length===1);
 
 // Par bloco/roubo: um evento, papeis espelhados, canonico por equipa.
 {
@@ -1244,7 +1244,7 @@ console.log(`${n}/${n} testes core OK`);
 const fapWeek={escaloes:{senior:{competicao:"PO10",calendario:[{id:1,data:"2026-12-19",hora:"21:00",casa:"ESTARREJA AC",fora:"LUSITANO FC",jornada:"J08",recinto:"Pavilhao"}]},sub18:{competicao:"PO12",calendario:[{id:2,data:"2026-12-20",hora:"15:00",casa:"LUSITANO FC",fora:"CJ A. GARRETT",jornada:"J10",recinto:"Fontelo"}]}}};
 check("hoje fim semana quinta sabado domingo senior sub18 separados",HP.weekendWindow(new Date("2026-12-17T12:00:00")).sabado==="2026-12-19"&&HP.weekendFixtures(fapWeek,"Lusitano",new Date("2026-12-17T12:00:00")).jogos.length===2);
 check("fap com calendario futuro vence fap antigo mesmo score base",
-  HandballFragments.chooseFap(
+  HandballFragments.chooseOfficial(
     {actualizado:"2026-12-17",escaloes:{senior:{equipas:[{nome:"A",plantel:[]}],jogos:[{}]}}},
     {actualizado:"2026-12-17",escaloes:{senior:{equipas:[{nome:"A",plantel:[]}],jogos:[{}],calendario:[{data:"2026-12-19",golosCasa:null}]}}})
     .escaloes.senior.calendario.length===1);
@@ -1286,7 +1286,7 @@ check("hoje fim semana sabado domingo mantem e segunda rola",HP.weekendWindow(ne
 console.log(`${n}/${n} testes core OK`);
 
 // v8.33.0 regressao screenshot Equipas: harness JSDOM inlina modulos e
-// mascarava imports em falta (fapCollectionSeason/safeImageUrl usados sem
+// mascarava imports em falta (officialCollectionSeason/safeImageUrl usados sem
 // importar em 08b -> ReferenceError mascarado como "cache incompleta").
 // Auditoria estatica: todo o nome exportado por um modulo e chamado noutro
 // tem de estar importado ou definido nesse ficheiro.
@@ -1414,20 +1414,20 @@ console.log(`${n}/${n} testes core OK`);
   catch(e){leak=/contém credenciais/.test(e.message);}
   const onboardingBase={clientId:"123-abc.apps.googleusercontent.com",apiKey:"chave-google-teste-123456",deviceRole:"postgame",folderChosen:true,folderId:"pasta1"};
   check("onboarding aparelho novo comeca dados Google papel",
-    S.googleOnboardingState({}).step==="credentials"&&
-    S.googleOnboardingState({clientId:onboardingBase.clientId,apiKey:onboardingBase.apiKey}).step==="credentials");
+    S.cloudAccountOnboardingState({}).step==="credentials"&&
+    S.cloudAccountOnboardingState({clientId:onboardingBase.clientId,apiKey:onboardingBase.apiKey}).step==="credentials");
   check("onboarding parcial retoma pasta inspeccao confirmacao sync sem repetir Google",
-    S.googleOnboardingState({...onboardingBase,folderChosen:false,folderId:null}).step==="folder"&&
-    S.googleOnboardingState(onboardingBase).step==="inspect"&&
-    S.googleOnboardingState({...onboardingBase,pendingInspection:{folderId:"pasta1",fingerprint:"f1",blockers:[]}}).step==="confirm"&&
-    S.googleOnboardingState({...onboardingBase,firstConnection:{status:"confirmed"}}).step==="sync");
+    S.cloudAccountOnboardingState({...onboardingBase,folderChosen:false,folderId:null}).step==="folder"&&
+    S.cloudAccountOnboardingState(onboardingBase).step==="inspect"&&
+    S.cloudAccountOnboardingState({...onboardingBase,pendingInspection:{folderId:"pasta1",fingerprint:"f1",blockers:[]}}).step==="confirm"&&
+    S.cloudAccountOnboardingState({...onboardingBase,firstConnection:{status:"confirmed"}}).step==="sync");
   check("onboarding base vazia inspeccionada bloqueia confirmacao",
-    S.googleOnboardingState({...onboardingBase,pendingInspection:{folderId:"pasta1",fingerprint:"f0",blockers:["base vazia"]}}).step==="inspect"&&
-    S.googleOnboardingState({...onboardingBase,pendingInspection:{folderId:"pasta1",fingerprint:"f0",blockers:["base vazia"]}}).inspectionBlocked===true);
+    S.cloudAccountOnboardingState({...onboardingBase,pendingInspection:{folderId:"pasta1",fingerprint:"f0",blockers:["base vazia"]}}).step==="inspect"&&
+    S.cloudAccountOnboardingState({...onboardingBase,pendingInspection:{folderId:"pasta1",fingerprint:"f0",blockers:["base vazia"]}}).inspectionBlocked===true);
   check("onboarding configurado sincronizado completo abre Hoje sem PIN",
-    S.googleOnboardingComplete({...onboardingBase,lastSync:"21/12/2026"})===true&&
-    S.googleOnboardingState({...onboardingBase,lastSync:"21/12/2026"}).step==="complete"&&
-    S.googleOnboardingComplete({...onboardingBase,deviceRole:null,lastSync:"21/12/2026"})===true);
+    S.cloudAccountOnboardingComplete({...onboardingBase,lastSync:"21/12/2026"})===true&&
+    S.cloudAccountOnboardingState({...onboardingBase,lastSync:"21/12/2026"}).step==="complete"&&
+    S.cloudAccountOnboardingComplete({...onboardingBase,deviceRole:null,lastSync:"21/12/2026"})===true);
   check("barreira credenciais payload e texto",leak&&
     S.findCredentialLeaks({lastWriter:{deviceId:"mac1"}},["segredo-longo-123456"]).length===0);
   // Manifesto com escritor coberto por checksum; antigo sem escritor valida.
@@ -1455,7 +1455,7 @@ console.log(`${n}/${n} testes core OK`);
   const src09=domainSrc("09-drive.mjs");
   const srcIndex=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
   check("sync inspeccao so leitura backup forcado leitura volta ligados",
-    src09b.includes("inspectDriveBaseReadOnly")&&src09b.includes("assertSyncSafety(remote,manual)")&&
+    src09b.includes("inspectCloudBaseReadOnly")&&src09b.includes("assertSyncSafety(remote,manual)")&&
     src09b.includes("Backup completo obrigatório antes de gravar")&&
     src09b.includes("verifyCentralReadBack")&&src09b.includes("Leitura de volta do manifesto")&&
     src09b.includes("nunca automatica"));
@@ -1471,7 +1471,7 @@ console.log(`${n}/${n} testes core OK`);
 
 // Sem PIN/login local: gate so onboarding Google + limpeza legado.
 {
-  const L = (await import("./app/js/21-bloqueio-local.mjs?v=v8.101.0")).HandballAccessGate;
+  const L = (await import("./app/js/21-bloqueio-local.mjs?v=v8.102.0")).HandballAccessGate;
   const srcLock=fs.readFileSync(new URL("./app/js/21-bloqueio-local.mjs",import.meta.url),"utf8");
   const srcIndexLock=fs.readFileSync(new URL("./app/index.html",import.meta.url),"utf8");
   const srcVigLock=fs.readFileSync(new URL("./app/js/atualizar.js",import.meta.url),"utf8");
@@ -1512,12 +1512,12 @@ console.log(`${n}/${n} testes core OK`);
     srcVigLock.includes('Date.now() - guardAt < 15000') &&
     srcVigLock.includes('setTimeout(checkMismatch, 16000)'));
   check("sem PIN arranque limpa legado e configurado abre directo",
-    srcVigLock.includes("earlyGoogleGate") &&
+    srcVigLock.includes("earlyCloudGate") &&
     srcVigLock.includes('localStorage.removeItem("muse_andebol_lock_v1")') &&
     srcVigLock.includes('sessionStorage.removeItem("hm-local-unlocked-v1")') &&
-    srcVigLock.includes("googleComplete") && srcVigLock.includes("Configurar Google") &&
+    srcVigLock.includes("cloudComplete") && srcVigLock.includes("Configurar Google") &&
     !srcVigLock.includes("Criar PIN") && !srcVigLock.includes("hm-unlocked-v1:") &&
-    srcLock.includes("clearLegacyPinState") && srcLock.includes("continueAfterGoogleOnboarding") &&
+    srcLock.includes("clearLegacyPinState") && srcLock.includes("continueAfterCloudAccountOnboarding") &&
     !srcLock.includes("createLockConfig") && !srcLock.includes("shouldLock"));
   check("limpeza PIN legado nao apaga jogos Google papel Drive",
     srcLock.includes('LEGACY_LOCK_STORAGE_KEY = "muse_andebol_lock_v1"') &&
@@ -1620,13 +1620,13 @@ console.log(`${n}/${n} testes core OK`);
 // Etapa 3 pos-jogo: YouTube, calibracao, margens e referencia MP4 local.
 {
   const P=HandballPostgameSync;
-  const parsed=P.parseYouTubeUrl("https://youtu.be/abc123XYZ_-?list=PL123456789&si=ignorar");
+  const parsed=P.parseHostedVideoUrl("https://youtu.be/abc123XYZ_-?list=PL123456789&si=ignorar");
   check("etapa3 YouTube canonicaliza video e playlist, rejeita Drive/outro",
     parsed.videoId==="abc123XYZ_-" && parsed.playlistId==="PL123456789" &&
     parsed.url==="https://www.youtube.com/watch?v=abc123XYZ_-&list=PL123456789" &&
-    P.parseYouTubeUrl("https://drive.google.com/file/d/x")===null &&
-    P.parseYouTubeUrl("https://example.com/video")===null &&
-    P.youtubeTimestampUrl(parsed.url,805).includes("t=805"));
+    P.parseHostedVideoUrl("https://drive.google.com/file/d/x")===null &&
+    P.parseHostedVideoUrl("https://example.com/video")===null &&
+    P.hostedVideoTimestampUrl(parsed.url,805).includes("t=805"));
   const meta=P.normalizePostgameMetadata({version:1,deletedGames:{},games:{g3:{
     videoUrl:parsed.url,privacyConfirmedAt:"2026-12-21T12:00:00.000Z",
     videoOffsets:{1:750,2:4200},
@@ -2217,13 +2217,13 @@ console.log(`${n}/${n} testes core OK`);
     selectionResolved.clips.map(c=>c.id).join(",")==="auto-7m-e4,auto-evento-e2" &&
     selectionResolved.missingIds[0]==="apagado" &&
     selectionResolved.rejectedIds[0]===ids[3]);
-  const embed=C.youtubeEmbedUrl("abc123",821,{autoplay:true,origin:"https://andrebitz.github.io"});
+  const embed=C.hostedVideoEmbedUrl("abc123",821,{autoplay:true,origin:"https://andrebitz.github.io"});
   const seqQueue=selectionResolved.clips;
   check("etapa7 embed YouTube nocookie timestamp e sequencia avanca no fim",
     embed.includes("youtube-nocookie.com/embed/abc123") &&
     embed.includes("enablejsapi=1") && embed.includes("start=821") &&
     embed.includes("autoplay=1") &&
-    C.youtubeEmbedUrl("javascript:alert(1)",0)==="" &&
+    C.hostedVideoEmbedUrl("javascript:alert(1)",0)==="" &&
     C.consultationSequenceAdvance(seqQueue,0,seqQueue[0].endSeconds-1).action==="wait" &&
     C.consultationSequenceAdvance(seqQueue,0,seqQueue[0].endSeconds).action==="next" &&
     C.consultationSequenceAdvance(seqQueue,1,seqQueue[1].endSeconds).action==="done" &&
@@ -2548,7 +2548,7 @@ console.log(`${n}/${n} testes core OK`);
 // Etapa 9 pos-jogo: POC Nvidia opcional com mock. Sem chave real, sem
 // rede: consentimento, limites, erros e comparacao com metodo local.
 {
-  const N=HandballNvidiaPoc;
+  const N=HandballAiPoc;
   const clips={
     proposto:{id:"proposto",status:"proposto",startSeconds:62,endSeconds:108,
       videoEventSecond:100,label:"Corte proposto",type:"Golo",categories:["golos"]},
@@ -2557,23 +2557,23 @@ console.log(`${n}/${n} testes core OK`);
       videoEventSecond:100,label:"Corte confirmado",type:"Golo",categories:["golos"]},
     rejeitado:{id:"rejeitado",status:"rejeitado",startSeconds:62,endSeconds:108,
       videoEventSecond:100,label:"Corte rejeitado",categories:["golos"]}};
-  const plan=N.buildNvidiaPlan(clips,{maxClips:12});
+  const plan=N.buildAiPlan(clips,{maxClips:12});
   check("etapa9 plano limita cortes activos frames sem rejeitado",
     plan.items.length===2 && plan.estimatedFrames===8 &&
     plan.items[0].frameTimes.join(",")==="56,62,100,108" &&
-    N.buildNvidiaPlan(clips,{maxClips:1}).items.length===1 &&
-    N.NVIDIA_LIMITS.maxFrames===48);
+    N.buildAiPlan(clips,{maxClips:1}).items.length===1 &&
+    N.AI_LIMITS.maxFrames===48);
   const frame={second:62,dataUrl:"data:image/jpeg;base64,AAAA",bytes:12000};
-  const request=N.buildNvidiaRequest(plan.items[0],[frame],{});
+  const request=N.buildAiRequest(plan.items[0],[frame],{});
   check("etapa9 pedido Nvidia vision sem nomes dados pessoais",
-    request.model===N.NVIDIA_DEFAULT_MODEL &&
+    request.model===N.AI_DEFAULT_MODEL &&
     request.messages[0].content.some(x=>x.type==="image_url") &&
     !JSON.stringify(request).includes("Jogadora") &&
     !JSON.stringify(request).includes("cipa"));
   let calls=0;
   const mockOk=async(url,opts)=>{
     calls++;
-    assert.equal(url,N.NVIDIA_ENDPOINT);
+    assert.equal(url,N.AI_ENDPOINT);
     assert.equal(opts.headers["X-HM-Pair"],"A-B-2345"); assert.ok(!opts.headers.Authorization);
     return {ok:true,status:200,json:async()=>({
       choices:[{message:{content:'{"suggestedStartSeconds":68,'+
@@ -2584,15 +2584,15 @@ console.log(`${n}/${n} testes core OK`);
   const items=plan.items.map(item=>({item,frames:item.frameTimes.map(second=>
     ({second,dataUrl:"data:image/jpeg;base64,AAAA",bytes:12000}))}));
   let keyTestCall=null;
-  const keyOk=await N.testNvidiaApiKey("A-B-2345",{
+  const keyOk=await N.testAiApiKey("A-B-2345",{
     fetchImpl:async(url,opts)=>{keyTestCall={url,opts};return {status:200,
-      json:async()=>({ok:true,status:200,model:N.NVIDIA_DEFAULT_MODEL})};}});
-  const keyBad=await N.testNvidiaApiKey("A-B-2345",{
+      json:async()=>({ok:true,status:200,model:N.AI_DEFAULT_MODEL})};}});
+  const keyBad=await N.testAiApiKey("A-B-2345",{
     fetchImpl:async()=>({status:200,json:async()=>({ok:false,status:401})})});
-  const keyNet=await N.testNvidiaApiKey("A-B-2345",{
+  const keyNet=await N.testAiApiKey("A-B-2345",{
     fetchImpl:async()=>{throw new Error("Failed to fetch");}});
   let safariFetchCalls=0;
-  const keySafari=await N.testNvidiaApiKey("A-B-2345",{
+  const keySafari=await N.testAiApiKey("A-B-2345",{
     userAgent:"Mozilla/5.0 (Macintosh) AppleWebKit/605.1.15 Version/18.0 Safari/605.1.15",
     locationProtocol:"https:",
     fetchImpl:async()=>{safariFetchCalls++;throw new Error("Load failed");}});
@@ -2600,18 +2600,18 @@ console.log(`${n}/${n} testes core OK`);
     location:{search:"?hmNvidiaBridge=1&hmNvidiaAutoTest=1"}};
   bridgeEnv.window.parent=bridgeEnv.window===bridgeEnv.window.parent?{}:bridgeEnv.window.parent;
   let bridgeCall=null;
-  const keyBridge=await N.testNvidiaApiKey("",{
+  const keyBridge=await N.testAiApiKey("",{
     bridgeRequest:async(path,payload)=>{bridgeCall={path,payload};
-      return {status:200,payload:{ok:true,status:200,model:N.NVIDIA_DEFAULT_MODEL},viaBridge:true};}});
-  const keyWaiting=await N.testNvidiaApiKey("",{
+      return {status:200,payload:{ok:true,status:200,model:N.AI_DEFAULT_MODEL},viaBridge:true};}});
+  const keyWaiting=await N.testAiApiKey("",{
     bridgeRequest:async()=>({status:409,payload:{ok:false,kind:"waiting_key"},viaBridge:true})});
-  const probeWaiting=await N.probeNvidiaHelper({
+  const probeWaiting=await N.probeAiHelper({
     bridgeRequest:async()=>({status:200,payload:{ok:true,helper:"handball-muse-nvidia-local",state:"waiting_key",keyReady:false},viaBridge:true})});
   check("api Nvidia CORS ajudante local teste minimo sem chave frames",
     keyOk.ok && keyOk.kind==="aceite" &&
-    N.NVIDIA_ENDPOINT==="http://127.0.0.1:8765/chat" &&
-    N.NVIDIA_DEFAULT_MODEL==="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning" &&
-    keyTestCall.url===N.NVIDIA_TEST_ENDPOINT &&
+    N.AI_ENDPOINT==="http://127.0.0.1:8765/chat" &&
+    N.AI_DEFAULT_MODEL==="nvidia/nemotron-3-nano-omni-30b-a3b-reasoning" &&
+    keyTestCall.url===N.AI_TEST_ENDPOINT &&
     keyTestCall.opts.method==="POST" &&
     keyTestCall.opts.headers["X-HM-Pair"]==="A-B-2345" &&
     !keyTestCall.opts.headers.Authorization &&
@@ -2623,12 +2623,12 @@ console.log(`${n}/${n} testes core OK`);
     keySafari.action==="bridge" && safariFetchCalls===0 &&
     keySafari.url==="http://127.0.0.1:8765/#test=1" &&
     !keySafari.message.includes("mixed content") &&
-    N.nvidiaTestAction("",{userAgent:"Chrome/120 Safari/537.36",
+    N.aiTestAction("",{userAgent:"Chrome/120 Safari/537.36",
       locationProtocol:"https:"}).action==="bridge" &&
-    N.nvidiaTestAction("A-B-2345",{userAgent:"Chrome/120 Safari/537.36",
+    N.aiTestAction("A-B-2345",{userAgent:"Chrome/120 Safari/537.36",
       locationProtocol:"https:"}).action==="direct" &&
-    N.isNvidiaBridgeMode(bridgeEnv) &&
-    N.nvidiaTestAction("",bridgeEnv).action==="direct" &&
+    N.isAiBridgeMode(bridgeEnv) &&
+    N.aiTestAction("",bridgeEnv).action==="direct" &&
     keyBridge.ok && keyBridge.viaBridge && bridgeCall.path==="/test" &&
     !JSON.stringify(bridgeCall).includes("image_url") &&
     !keyWaiting.ok && keyWaiting.kind==="waiting_key" &&
@@ -2636,7 +2636,7 @@ console.log(`${n}/${n} testes core OK`);
     probeWaiting.ok && probeWaiting.state==="waiting_key" && !probeWaiting.keyReady &&
     keyBad.message.includes("ajudante local"));
   const tabsHtml=HandballVideoTabs.videoWorkTabsHtml("avancado");
-  const keyHtml=HandballVideoTabs.nvidiaKeyStatusHtml(true,true);
+  const keyHtml=HandballVideoTabs.aiKeyStatusHtml(true,true);
   const nextTabs=HandballVideoTabs.videoNextByTab({canEdit:true,hasFonte:true,
     hasLocalVideo:false,offsetsOk:true,videoUrl:"x",savedClips:3,
     proposed:2,confirmed:1,clipsStale:false,nvidiaConfigured:false});
@@ -2658,15 +2658,15 @@ console.log(`${n}/${n} testes core OK`);
     !keyHtml.includes("Testar chave guardada") &&
     !keyHtml.includes("Remover chave") &&
     !keyHtml.includes("chave-teste-local-123"));
-  const noConsent=await N.runNvidiaPoc({consent:false,pairCode:"A-B-2345",
+  const noConsent=await N.runAiPoc({consent:false,pairCode:"A-B-2345",
     items,fetchImpl:mockOk});
-  const noKey=await N.runNvidiaPoc({consent:true,pairCode:"",
+  const noKey=await N.runAiPoc({consent:true,pairCode:"",
     items,fetchImpl:mockOk});
   check("etapa9 sem consentimento ou sem chave nao chama API nem bloqueia nucleo",
     calls===0 && noConsent.blocked==="consentimento" &&
     noKey.blocked==="abrir-ponte" && noKey.action==="bridge" &&
     noKey.error.includes("nucleo local"));
-  const result=await N.runNvidiaPoc({consent:true,pairCode:"A-B-2345",
+  const result=await N.runAiPoc({consent:true,pairCode:"A-B-2345",
     items,fetchImpl:mockOk,runId:"nvidia-teste",
     now:"2026-12-21T18:00:00.000Z"});
   check("etapa9 mock API sugere proposto medicao confirmado tokens frames",
@@ -2679,12 +2679,12 @@ console.log(`${n}/${n} testes core OK`);
   const localMeasurement=HandballLocalAnalysis.measureSuggestions(clips,
     [{clipId:"confirmado",suggestedStartSeconds:70,suggestedEndSeconds:116,
       changed:true}],{toleranceSeconds:1});
-  const comparison=N.compareNvidiaVsLocal(clips,result,
+  const comparison=N.compareAiVsLocal(clips,result,
     {measurement:localMeasurement,processingSeconds:3.2,
       evaluations:[{clipId:"confirmado",suggestedStartSeconds:70,
         suggestedEndSeconds:116,changed:true}]},
     {pricePerMillionTokensEur:10,extractionSeconds:2.5});
-  const comparisonNoPrice=N.compareNvidiaVsLocal(clips,result,
+  const comparisonNoPrice=N.compareAiVsLocal(clips,result,
     {measurement:localMeasurement,processingSeconds:3.2,
       evaluations:[{clipId:"confirmado",suggestedStartSeconds:70,
         suggestedEndSeconds:116,changed:true}]},{});
@@ -2705,7 +2705,7 @@ console.log(`${n}/${n} testes core OK`);
     comparison.privacy.includes("menores") &&
     comparison.privacy.includes("melhorar produtos/modelos") &&
     comparison.verdict.includes("Amostra insuficiente"));
-  const applied=N.applyNvidiaSuggestions(clips,result.suggestions,
+  const applied=N.applyAiSuggestions(clips,result.suggestions,
     ["confirmado","proposto"],{now:"2026-12-21T18:01:00.000Z"});
   check("etapa9 aplicar explicito so proposto confirmado intacto",
     applied.applied.join(",")==="proposto" &&
@@ -2716,16 +2716,16 @@ console.log(`${n}/${n} testes core OK`);
     applied.clips.confirmado.startSeconds===68);
   for(const [status,kind] of [[401,"chave"],[429,"limite"],[404,"modelo"]]){
     let errorCalls=0;
-    const failed=await N.runNvidiaPoc({consent:true,apiKey:"chave-teste",
+    const failed=await N.runAiPoc({consent:true,apiKey:"chave-teste",
       items,fetchImpl:async()=>{errorCalls++;return {ok:false,status,
         json:async()=>({detail:"mock"})};}});
     check("etapa9 erro Nvidia "+status+" para sem repetir",
       errorCalls===1 && failed.requests===1 &&
       failed.failures[0].kind===kind && !failed.ok);
   }
-  const network=await N.runNvidiaPoc({consent:true,apiKey:"chave-teste",
+  const network=await N.runAiPoc({consent:true,apiKey:"chave-teste",
     items:[items[0]],fetchImpl:async()=>{throw new Error("Failed to fetch");}});
-  const badJson=await N.runNvidiaPoc({consent:true,apiKey:"chave-teste",
+  const badJson=await N.runAiPoc({consent:true,apiKey:"chave-teste",
     items:[items[0]],fetchImpl:async()=>({ok:true,status:200,
       json:async()=>({choices:[{message:{content:"sem json"}}],
         usage:{total_tokens:10}})})});
@@ -2733,10 +2733,10 @@ console.log(`${n}/${n} testes core OK`);
     network.failures[0].kind==="rede" &&
     badJson.failures[0].kind==="resposta" &&
     Object.keys(badJson.suggestions).length===0);
-  const huge=await N.runNvidiaPoc({consent:true,apiKey:"chave-teste",
+  const huge=await N.runAiPoc({consent:true,apiKey:"chave-teste",
     items:[{item:plan.items[0],frames:[{second:62,
-      dataUrl:"data:image/jpeg;base64,"+"A".repeat(N.NVIDIA_LIMITS.maxTotalBytes+100),
-      bytes:N.NVIDIA_LIMITS.maxTotalBytes+1}]}],
+      dataUrl:"data:image/jpeg;base64,"+"A".repeat(N.AI_LIMITS.maxTotalBytes+100),
+      bytes:N.AI_LIMITS.maxTotalBytes+1}]}],
     fetchImpl:mockOk});
   check("etapa9 limite local bytes bloqueia antes de enviar",
     huge.requests===0 && huge.failures[0].kind==="limite-local" && calls===2);
@@ -2770,7 +2770,7 @@ console.log(`${n}/${n} testes core OK`);
     !JSON.stringify(pocMeta).includes("segredo") &&
     !JSON.stringify(pocMeta).includes("base64") &&
     HandballPostgameSync.postgameSummary(mergedPoc).nvidiaPocRuns===1 &&
-    N.nvidiaPocSummary(mergedPoc.games.g4.nvidiaPoc).proposed===1);
+    N.aiPocSummary(mergedPoc.games.g4.nvidiaPoc).proposed===1);
   const srcIndex=fs.readFileSync("app/index.html","utf8");
   const src07=domainSrc("07-export-drive-config.mjs");
   const src31=fs.readFileSync("app/js/31-video-abas-nvidia.mjs","utf8");
@@ -2787,7 +2787,7 @@ console.log(`${n}/${n} testes core OK`);
     srcIndex.includes('id="nvidiaClearBtn"') &&
     src08.includes('settingsNvidiaSlot') &&
     src09bNvidia.includes('ensureLazy(["posjogo"])') &&
-    src09bNvidia.includes("testNvidiaApiKey(pair)") &&
+    src09bNvidia.includes("testAiApiKey(pair)") &&
     !src31.includes("nvidiaApiKeyVideo") &&
     src31.includes("data-nvidia-settings-go") &&
     src07.includes("nvidiaConsent") &&
@@ -2801,8 +2801,8 @@ console.log(`${n}/${n} testes core OK`);
     srcHelperNvidia.includes("Access-Control-Allow-Private-Network") &&
     srcHelperNvidia.includes("hmNvidiaAutoTest=1") &&
     srcHelperNvidia.includes('location.hash.indexOf("test=1")') &&
-    src09bNvidia.includes('window.open(NVIDIA_BRIDGE_TEST_URL,"handballMuseNvidiaBridge")') &&
-    src09bNvidia.includes("autoNvidiaBridgeTest") &&
+    src09bNvidia.includes('window.open(AI_BRIDGE_TEST_URL,"handballMuseNvidiaBridge")') &&
+    src09bNvidia.includes("autoAiBridgeTest") &&
     srcHelperNvidia.includes("frame-ancestors"));
 }
 
@@ -2810,7 +2810,7 @@ console.log(`${n}/${n} testes core OK`);
 // Prioridade 8 auditoria etapa 9: mesmo conjunto, minimo, tempo total,
 // fora do raio rejeitado, obsoleta e proveniencia.
 {
-  const N=HandballNvidiaPoc;
+  const N=HandballAiPoc;
   const many={};
   for(let i=1;i<=6;i++)many["c"+i]={id:"c"+i,status:"confirmado",
     startSeconds:100+i*100,endSeconds:150+i*100,
@@ -2823,18 +2823,18 @@ console.log(`${n}/${n} testes core OK`);
     correctionProvenance:{inicio:"nvidia",fim:"nvidia"}};
   many.p1={id:"p1",status:"proposto",startSeconds:850,endSeconds:900,
     videoEventSecond:880,label:"Proposto",categories:["golos"]};
-  const reserved=N.buildNvidiaPlan(many,{maxClips:6});
+  const reserved=N.buildAiPlan(many,{maxClips:6});
   check("prioridade8 plano reserva confirmados independentes minimo",
     reserved.confirmedIndependent===5 && reserved.proposed===1 &&
     reserved.items.some(i=>i.clipId==="p1") &&
     !reserved.items.some(i=>i.clipId==="auto") &&
     reserved.minimumConfirmed===5);
   const item=reserved.items.find(i=>i.clipId==="c1");
-  const outside=N.parseNvidiaResponse({choices:[{message:{content:
+  const outside=N.parseAiResponse({choices:[{message:{content:
     '{"suggestedStartSeconds":1,"suggestedEndSeconds":999,'+
     '"confidence":0.9,"reason":"fora"}'}}],
     usage:{total_tokens:10}},item,{});
-  const outsideRun=await N.runNvidiaPoc({consent:true,apiKey:"chave-teste",
+  const outsideRun=await N.runAiPoc({consent:true,apiKey:"chave-teste",
     extractionSeconds:2.5,
     items:[{item,frames:[{second:item.startSeconds,
       dataUrl:"data:image/jpeg;base64,AAAA",bytes:1000}]}],
@@ -2859,19 +2859,19 @@ console.log(`${n}/${n} testes core OK`);
     clipId:id,status:"confirmado",
     suggestedStartSeconds:many[id].startSeconds+4,
     suggestedEndSeconds:many[id].endSeconds+4,changed:true}));
-  const sameSet=N.compareNvidiaVsLocal(many,
+  const sameSet=N.compareAiVsLocal(many,
     {evaluations:nvidiaEvaluations,requests:6,framesSent:24,bytesSent:24000,
       tokens:{prompt:600,completion:60,total:660},apiSeconds:4,
       extractionSeconds:2.5},
     {evaluations:localEvaluations,processingSeconds:7},
     {pricePerMillionTokensEur:10});
-  const differentSet=N.compareNvidiaVsLocal(many,
+  const differentSet=N.compareAiVsLocal(many,
     {evaluations:nvidiaEvaluations,requests:6,framesSent:24,bytesSent:24000,
       tokens:{total:660},apiSeconds:4,extractionSeconds:2.5},
     {measurement:HandballLocalAnalysis.measureSuggestions(many,
       localEvaluations.slice(0,4),{toleranceSeconds:1}),
       processingSeconds:7},{});
-  const fourOnly=N.compareNvidiaVsLocal(many,
+  const fourOnly=N.compareAiVsLocal(many,
     {evaluations:nvidiaEvaluations,requests:6,framesSent:24,bytesSent:24000,
       tokens:{total:660},apiSeconds:4,extractionSeconds:2.5},
     {evaluations:localEvaluations.slice(0,4),processingSeconds:7},{});
@@ -2887,11 +2887,11 @@ console.log(`${n}/${n} testes core OK`);
     fourOnly.comparableConfirmed===4 && !fourOnly.sampleSufficient &&
     fourOnly.verdict.includes("Amostra insuficiente"));
   const staleClips={p1:{...many.p1,startSeconds:855}};
-  const stale=N.applyNvidiaSuggestions(staleClips,{p1:{clipId:"p1",
+  const stale=N.applyAiSuggestions(staleClips,{p1:{clipId:"p1",
     status:"proposta",currentStartSeconds:850,currentEndSeconds:900,
     suggestedStartSeconds:845,suggestedEndSeconds:905}},
     ["p1"],{now:"2026-12-21T19:00:00.000Z"});
-  const appliedP=N.applyNvidiaSuggestions({p1:many.p1},{p1:{clipId:"p1",
+  const appliedP=N.applyAiSuggestions({p1:many.p1},{p1:{clipId:"p1",
     status:"proposta",currentStartSeconds:850,currentEndSeconds:900,
     suggestedStartSeconds:845,suggestedEndSeconds:905,
     deltaStartSeconds:-5,deltaEndSeconds:5}},
@@ -2907,7 +2907,7 @@ console.log(`${n}/${n} testes core OK`);
     appliedP.clips.p1.correctionProvenance.inicio==="nvidia" &&
     Object.keys(patterns.byCategory).length===0 &&
     excluded.confirmed===0 && excluded.excludedProvenance===1);
-  const normalizedRun=HandballPostgameSync.normalizeNvidiaPocRun({
+  const normalizedRun=HandballPostgameSync.normalizeAiPocRun({
     id:"p8",status:"concluido",processingSeconds:6.5,
     extractionSeconds:2.5,apiSeconds:4,totalProcessingSeconds:6.5,
     localProcessingSeconds:7,evaluations:nvidiaEvaluations,
@@ -3470,9 +3470,9 @@ console.log(`${n}/${n} testes core OK`);
   const src09b=domainSrc("09b-drive-merge-sync.mjs");
   const srcApp=fs.readFileSync("teste-app.js","utf8");
   check("residuo barreira credenciais choke upload escrita leitura",
-    src09.includes("assertDriveWriteNoCredentials(String(content")&&
-    src09.includes('assertDriveWriteNoCredentials(String(url),"URL de escrita Drive")')&&
-    src09.includes('assertDriveWriteNoCredentials(text,"conteudo lido da Drive")'));
+    src09.includes("assertCloudWriteNoCredentials(String(content")&&
+    src09.includes('assertCloudWriteNoCredentials(String(url),"URL de escrita Drive")')&&
+    src09.includes('assertCloudWriteNoCredentials(text,"conteudo lido da Drive")'));
   check("residuo derivados registo limpeza tombstone indice antigo",
     src09b.includes("pendingDerivedCleanups")&&src09b.includes("derivado_apagado.json")&&
     src09b.includes("processDerivedCleanups")&&src09b.includes("recordDerivedPath(ctx.game)"));
@@ -3727,7 +3727,7 @@ console.log(`${n}/${n} testes core OK`);
     !storeSrc.includes('el.textContent="✓ guardado "+new Date()'));
   const driveSrc=src("09-drive.mjs"),syncSrc=src("09b-drive-merge-sync.mjs");
   check("P3 duplicados Drive alarme sem escolher recente",
-    driveSrc.includes("duplicateDriveError")&&driveSrc.includes("não escolhe o mais recente")&&
+    driveSrc.includes("duplicateCloudError")&&driveSrc.includes("não escolhe o mais recente")&&
     !driveSrc.includes("fica o mais recente"));
   check("P3 restore validado posjogo snapshot confirmado",
     driveSrc.includes("function validateRestoreStore")&&driveSrc.includes("posjogoJogos")&&

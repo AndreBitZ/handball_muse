@@ -1,32 +1,32 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
-const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
-const DRIVE_FAP_NAME = ctx.DRIVE_FAP_NAME;
-const chooseDriveFolder = (...args) => callModule("chooseDriveFolder", ...args);
-const findAuthorizedDriveFolder = (...args) => callModule("findAuthorizedDriveFolder", ...args);
+const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
+const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
+const chooseCloudFolder = (...args) => callModule("chooseCloudFolder", ...args);
+const findAuthorizedCloudFolder = (...args) => callModule("findAuthorizedCloudFolder", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const csvContent = (...args) => callModule("csvContent", ...args);
 const download = (...args) => callModule("download", ...args);
-const driveAccessToken = (...args) => callModule("driveAccessToken", ...args);
-const driveFetch = (...args) => callModule("driveFetch", ...args);
-const driveGamePath = (...args) => callModule("driveGamePath", ...args);
-const driveStatus = (...args) => callModule("driveStatus", ...args);
-const dryRunDriveSync = (...args) => callModule("dryRunDriveSync", ...args);
+const cloudAccessToken = (...args) => callModule("cloudAccessToken", ...args);
+const cloudFetch = (...args) => callModule("cloudFetch", ...args);
+const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
+const cloudStatus = (...args) => callModule("cloudStatus", ...args);
+const dryRunCloudSync = (...args) => callModule("dryRunCloudSync", ...args);
 const emptyUnfinishedGames = (...args) => callModule("emptyUnfinishedGames", ...args);
-const ensureDrivePath = (...args) => callModule("ensureDrivePath", ...args);
-const findDriveChild = (...args) => callModule("findDriveChild", ...args);
-const findDriveFile = (...args) => callModule("findDriveFile", ...args);
-const findDriveFiles = (...args) => callModule("findDriveFiles", ...args);
-const driveFileMetadata = (...args) => callModule("driveFileMetadata", ...args);
+const ensureCloudPath = (...args) => callModule("ensureCloudPath", ...args);
+const findCloudChild = (...args) => callModule("findCloudChild", ...args);
+const findCloudFile = (...args) => callModule("findCloudFile", ...args);
+const findCloudFiles = (...args) => callModule("findCloudFiles", ...args);
+const cloudFileMetadata = (...args) => callModule("cloudFileMetadata", ...args);
 const isLiveLocked = (...args) => callModule("isLiveLocked", ...args);
 const jsonContent = (...args) => callModule("jsonContent", ...args);
 const localBackupContent = (...args) => callModule("localBackupContent", ...args);
@@ -34,19 +34,19 @@ const mergeSessionGame = (...args) => callModule("mergeSessionGame", ...args);
 const newGame = (...args) => callModule("newGame", ...args);
 const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
-const readDriveConfigFromInputs = (...args) => callModule("readDriveConfigFromInputs", ...args);
+const readCloudConfigFromInputs = (...args) => callModule("readCloudConfigFromInputs", ...args);
 const realGames = (...args) => callModule("realGames", ...args);
 const render = (...args) => callModule("render", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const renderPreflight = (...args) => callModule("renderPreflight", ...args);
 const restoreStore = (...args) => callModule("restoreStore", ...args);
 const save = (...args) => callModule("save", ...args);
-const saveDriveConfig = (...args) => callModule("saveDriveConfig", ...args);
+const saveCloudConfig = (...args) => callModule("saveCloudConfig", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const teamCatalog = (...args) => callModule("teamCatalog", ...args);
-const testDriveConnection = (...args) => callModule("testDriveConnection", ...args);
-const translateDriveError = (...args) => callModule("translateDriveError", ...args);
-const uploadDriveFile = (...args) => callModule("uploadDriveFile", ...args);
+const testCloudConnection = (...args) => callModule("testCloudConnection", ...args);
+const translateCloudError = (...args) => callModule("translateCloudError", ...args);
+const uploadCloudFile = (...args) => callModule("uploadCloudFile", ...args);
 const validateGame = (...args) => callModule("validateGame", ...args);
 const deviceRole = (...args) => callModule("deviceRole", ...args);
 const deviceDisplayName = (...args) => callModule("deviceDisplayName", ...args);
@@ -58,7 +58,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.101.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.102.0";
 // __HM_BODY__
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
@@ -88,7 +88,7 @@ export function linkAthletesToRosters(){
   });
   },{snapshotKeys:["games"]});
 }
-export function mergeDriveDatabase(remote){
+export function mergeCloudDatabase(remote){
   if(!remote || remote.schema !== "handball_muse_database" || !Array.isArray(remote.games))
     throw new Error("O ficheiro de base de dados na Drive não tem formato reconhecido. Nada foi apagado.");
   if((Number(remote.version)||1) > 2)
@@ -214,7 +214,7 @@ export function mergeDriveDatabase(remote){
   if(!store.minhaEquipa && remote.minhaEquipa) store.minhaEquipa=remote.minhaEquipa;
   store.equipas=[...equipas.values()];
   store.atletas = atletas;
-  store.fap = HandballFragments.chooseFap(store.fap,remote.fap);
+  store.fap = HandballFragments.chooseOfficial(store.fap,remote.fap);
   delete store.posicoesZerozero;
   // Preferencias com carimbo: vence o mais recente; sem carimbo remoto,
   // nunca regredir a escolha local (desligar explicito fica desligado).
@@ -346,7 +346,7 @@ export async function verifyDatabaseChecksum(db,label){
 // legitimamente ausente) e checksum FAP verificavel quando ha bloco.
 export async function assertCompleteDatabase(db,label){
   validateDatabaseObject(db,label);
-  if(HandballFragments.fapIsRefPlaceholder(db.fap)||db._fapIncomplete)
+  if(HandballFragments.officialIsRefPlaceholder(db.fap)||db._fapIncomplete)
     throw new Error("Integridade: "+label+" com FAP por resolver (so referencia/lazy). Nao gravado como espelho/backup completo.");
   if(db.fap&&db.fap.escaloes){
     const calc=await HandballFragments.contentChecksum(db.fap).catch(()=>null);
@@ -373,7 +373,7 @@ export function syncStoreView(){
   return Object.assign({},ctx.store,{games,
     current:games.some(g=>g.id===ctx.store.current)?ctx.store.current:(games[0]?games[0].id:null)});
 }
-export async function driveDatabasePayload(revision){
+export async function cloudDatabasePayload(revision){
   const view=syncStoreView(); view.games.forEach(classifyGame);
   const uniq = key => [...new Set(view.games.map(g=>g[key]).filter(Boolean))].sort();
   const atletas={};
@@ -387,7 +387,7 @@ export async function driveDatabasePayload(revision){
   });
   // Espelho central completo: FAP resolvido e embutido (nunca so
   // referencia), com checksum proprio coberto pelo checksum da base.
-  if(HandballFragments.fapIsRefPlaceholder(ctx.store.fap))
+  if(HandballFragments.officialIsRefPlaceholder(ctx.store.fap))
     throw new Error("Integridade: FAP por resolver (so referencia/lazy); espelho central nao gravado incompleto.");
   const fapCompleto=ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap:(ctx.store.fap||null);
   const fapChecksum=fapCompleto&&fapCompleto.escaloes
@@ -437,4 +437,4 @@ export async function driveDatabasePayload(revision){
   assertNoLocalCredentials(payloadObject,"espelho central");
   return JSON.stringify(payloadObject);
 }
-export const api = registerModule("09e-drive-merge.mjs", { linkAthletesToRosters, mergeDriveDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, driveDatabasePayload, syncGames, syncStoreView }, "drive");
+export const api = registerModule("09e-drive-merge.mjs", { linkAthletesToRosters, mergeCloudDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, cloudDatabasePayload, syncGames, syncStoreView }, "drive");

@@ -120,7 +120,7 @@ Nada é apagado na Drive, nunca.
   revisão do manifesto ≥ revisão da central (metadado `appProperties.
   hmRevision` da central; central antiga sem metadado é descarregada uma
   vez para comparar) → base montada dos fragmentos, compatível com
-  `mergeDriveDatabase`. Qualquer falha → fallback para a base central
+  `mergeCloudDatabase`. Qualquer falha → fallback para a base central
   antiga. Manifesto inválido sem central → recusa sem sobrescrever.
   Aparelho novo descarrega manifesto + fragmentos, sem descarregar a
   central. Restore/import de base central antiga continua igual.
@@ -340,7 +340,7 @@ Plantel FAP, logo, KPIs/objectivos/forma/zonas do perfil, profundidade
 por posição, FAP, campeonatos e equipas nos datalists de criação,
 relatórios, scouting e comparação passam a ler só o escalão pedido.
 Nunca se herda pelo nome da equipa entre sénior, Sub18 ou outros
-escalões: `fapEscalaoKey` só mapeia Sénior Feminino e Sub18 Feminino
+escalões: `officialEscalaoKey` só mapeia Sénior Feminino e Sub18 Feminino
 (FAP recolhido); outro escalão devolve estado vazio honesto, sem cair
 para sénior em silêncio. Atleta com jogos em dois escalões mantém
 histórico separado e KPIs do escalão seleccionado no perfil, com

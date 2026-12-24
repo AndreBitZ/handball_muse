@@ -1,12 +1,12 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
-import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.102.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -19,8 +19,8 @@ const bindFase4 = g => { if(ctx.bindFase4) ctx.bindFase4(g); };
 const fase5Html = g => ctx.fase5Html ? ctx.fase5Html(g) : "";
 const bindFase5 = g => { if(ctx.bindFase5) ctx.bindFase5(g); };
 const classifyGame = (...args) => callModule("classifyGame", ...args);
-const fapData = (...args) => callModule("fapData", ...args);
-const fapHistoricoHtml = (...args) => callModule("fapHistoricoHtml", ...args);
+const officialData = (...args) => callModule("officialData", ...args);
+const officialHistoricoHtml = (...args) => callModule("officialHistoricoHtml", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
 const homeLabel = (...args) => callModule("homeLabel", ...args);
 const logoEquipaUrl = (...args) => callModule("logoEquipaUrl", ...args);
@@ -39,8 +39,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.101.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.101.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.102.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.102.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -503,7 +503,7 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         <div class="athleteSectionHead"><div><span>Vídeo pós-jogo</span><h3>Cortes da atleta</h3></div>
         <strong>${clips.length}</strong></div>
         ${clips.length?`<div class="athleteClipGrid">${clips.slice(0,12).map(({g,meta,clip})=>{
-          const url=meta&&meta.videoId?YouTubeAdapter.watchUrl(meta.videoId,clip.startSeconds):"";
+          const url=meta&&meta.videoId?HostedVideoAdapter.watchUrl(meta.videoId,clip.startSeconds):"";
           const label=clip.label||[clip.result,clip.type,clip.zone].filter(Boolean).join(" · ")||"Corte";
           const inner=`<span>${escHtml(g.date)} · ${escHtml(g.jornada||"")}</span><b>${escHtml(label)}</b>
             <small>${escHtml(clip.teamName||teamName)} · ${escHtml(clip.situation||"situação por registar")} · ${escHtml(clip.status||"proposto")} · ${clipTime(clip.startSeconds)}–${clipTime(clip.endSeconds)}</small>`;
@@ -512,9 +512,9 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         }).join("")}</div>${clips.length>12?`<p class="hint">Mostrados 12 de ${clips.length} cortes; lista completa na aba Vídeo de cada jogo.</p>`:""}`
         :'<p class="hint">Sem cortes guardados desta atleta. Gerar/rever cortes no Mac, na aba Vídeo do jogo terminado.</p>'}
       </section>`;
-      const fapKey=fapEscalaoKey(escSel);
-      const fapEsc=fapKey&&fapData().escaloes?fapData().escaloes[fapKey]:null;
-      const fapSeason=fapEsc?fapCollectionSeason(fapData(),fapEsc):"";
+      const fapKey=officialEscalaoKey(escSel);
+      const fapEsc=fapKey&&officialData().escaloes?officialData().escaloes[fapKey]:null;
+      const fapSeason=fapEsc?officialCollectionSeason(officialData(),fapEsc):"";
       const fapCoverage=fapEsc&&fapSeason===seasonSel?
         `${(fapEsc.equipas||[]).length} equipas · ${(fapEsc.equipas||[]).reduce((n,t)=>n+(t.plantel||[]).length,0)} atletas em plantéis acumulados · ${(fapEsc.jogos||[]).length} jogos/boletins recolhidos`:
         "sem colecção FAP desta época/escalão";
@@ -568,16 +568,16 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       <button class="hm-btn" id="perfilTabEquipas" aria-pressed="false" style="flex:1;padding:14px">Histórico de equipas</button>
     </div>
     <div id="perfilHistJogos">${sections}</div>
-    <h3>Dados FAP · oficial, separados — ${escHtml(escSel)} · ${escHtml(seasonSel)}</h3><p class="hint">${(()=>{const key=fapEscalaoKey(escSel);
-      const escF=key&&fapData().escaloes?fapData().escaloes[key]:null;
-      const fapSeason=escF?fapCollectionSeason(fapData(),escF):"";
+    <h3>Dados FAP · oficial, separados — ${escHtml(escSel)} · ${escHtml(seasonSel)}</h3><p class="hint">${(()=>{const key=officialEscalaoKey(escSel);
+      const escF=key&&officialData().escaloes?officialData().escaloes[key]:null;
+      const fapSeason=escF?officialCollectionSeason(officialData(),escF):"";
       if(!escF||fapSeason!==seasonSel)
         return "Sem dados FAP recolhidos para "+escHtml(seasonSel)+
           (fapSeason?" (a colecção FAP guardada é de "+escHtml(fapSeason)+", não é apresentada como desta época). ":". ");
       const entries=(escF.equipas||[]).flatMap(t=>(t.plantel||[]).map(x=>({...x,equipa:t.nome})));
       const mine=entries.filter(x=>String(x.cipa)===String(cipa));
       const scope=[escF.competicao,escF.fase,escF.zona].filter(Boolean).join(" · ")||"prova recolhida";
-      const updated=fapData().actualizado||escF.actualizado||"data por registar";
+      const updated=officialData().actualizado||escF.actualizado||"data por registar";
       const bulletins=(escF.jogos||[]).length;
       if(!mine.length)return `Sem registo FAP desta atleta em ${escHtml(scope)} · actualizado ${escHtml(updated)} · ${bulletins} jogos/boletins recolhidos. `;
       const known=mine.filter(x=>x.golosFAP!=null);

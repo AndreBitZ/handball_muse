@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07h-video-consulta.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -20,22 +20,22 @@ const HandballClipReview = lazyPostgameApi("HandballClipReview");
 const HandballClipExport = lazyPostgameApi("HandballClipExport");
 const HandballClipConsultation = lazyPostgameApi("HandballClipConsultation");
 const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
-const HandballNvidiaPoc = lazyPostgameApi("HandballNvidiaPoc");
+const HandballAiPoc = lazyPostgameApi("HandballAiPoc");
 const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
 const HandballVideoTabs = lazyPostgameApi("HandballVideoTabs");
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
-const driveGamePath = (...args) => callModule("driveGamePath", ...args);
+const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.101.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.101.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.101.0";
-import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.102.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.102.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.102.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
@@ -163,7 +163,7 @@ export function consultationCardRows(g,clips,myIds,groupsByRepId){
     ?clipConsultSequence.queue[clipConsultSequence.index].id:null;
   return clips.map((clip,index)=>{
     const windowLabel=fmtClock(clip.startSeconds)+"–"+fmtClock(clip.endSeconds);
-    const youtube=meta.videoUrl?HandballPostgameSync.youtubeTimestampUrl(meta.videoUrl,clip.startSeconds):"";
+    const youtube=meta.videoUrl?HandballPostgameSync.hostedVideoTimestampUrl(meta.videoUrl,clip.startSeconds):"";
     const xg=clip.xg==null?"":("xG total "+Number(clip.xg).toFixed(2).replace(".",",")+" (n="+clip.xgShots+")");
     const seven=clip.sevenCoverage==="exacto"?("sete exacto "+clip.seven.length+"+"+clip.sevenDefesa.length):
       clip.sevenCoverage==="parcial"?("sete parcial "+clip.seven.length+"/"+(clip.sevenExpected?.ataque??"?")+"+"+clip.sevenDefesa.length+"/"+(clip.sevenExpected?.defesa??"?")):"sete sem cobertura";
@@ -304,11 +304,10 @@ export function loadSavedSelectionIntoMine(g,selectionId){
   return upsertClipSelection(g,{...myClipSelection(meta),clipIds:[...saved.clipIds],
     filters:{...(saved.filters||{})}});
 }
-export function youtubePlayerCommand(func,args){
+export function hostedVideoPlayerCommand(func,args){
   const player=$("clipConsultPlayer");
   if(!player||!player.contentWindow)return false;
-  player.contentWindow.postMessage(JSON.stringify({
-    event:"command",func,args:args||[]}),YouTubeAdapter.playerOrigin);
+  player.contentWindow.postMessage(HostedVideoAdapter.playerCommand(func,args),HostedVideoAdapter.playerOrigin);
   return true;
 }
 export function consultationStatusText(){
@@ -343,22 +342,21 @@ export function showConsultationClip(g,index,autoplay){
   clipConsultSequence.seekIssuedAt=Date.now();
   clipConsultSequence.seekArmed=false;
   if(player.hidden||!player.src){
-    player.src=HandballClipConsultation.youtubeEmbedUrl(
+    player.src=HandballClipConsultation.hostedVideoEmbedUrl(
       meta.videoId,clip.startSeconds,{autoplay:!!autoplay,
         origin:window.location.origin});
     player.hidden=false;
     if(empty)empty.hidden=true;
     player.onload=()=>{
-      if(player.contentWindow)player.contentWindow.postMessage(JSON.stringify({
-        event:"listening",id:"clipConsultPlayer"}),YouTubeAdapter.playerOrigin);
+      if(player.contentWindow)player.contentWindow.postMessage(HostedVideoAdapter.playerListening("clipConsultPlayer"),HostedVideoAdapter.playerOrigin);
       if(clipConsultSequence&&clipConsultSequence.playing){
-        youtubePlayerCommand("seekTo",[clip.startSeconds,true]);
-        youtubePlayerCommand("playVideo",[]);
+        hostedVideoPlayerCommand("seekTo",[clip.startSeconds,true]);
+        hostedVideoPlayerCommand("playVideo",[]);
       }
     };
   }else{
-    youtubePlayerCommand("seekTo",[clip.startSeconds,true]);
-    youtubePlayerCommand(autoplay?"playVideo":"pauseVideo",[]);
+    hostedVideoPlayerCommand("seekTo",[clip.startSeconds,true]);
+    hostedVideoPlayerCommand(autoplay?"playVideo":"pauseVideo",[]);
   }
   updateConsultationStatus();
   player.scrollIntoView({behavior:"smooth",block:"center"});
@@ -391,14 +389,14 @@ export function stepConsultationSequence(g,delta){
 }
 export function stopConsultationSequence(){
   if(clipConsultSequence)clipConsultSequence.playing=false;
-  youtubePlayerCommand("pauseVideo",[]);
+  hostedVideoPlayerCommand("pauseVideo",[]);
   updateConsultationStatus();
 }
 export function bindConsultationMessage(g){
   if(clipConsultMessageBound)return;
   clipConsultMessageBound=true;
   window.addEventListener("message",event=>{
-    if(!/^https:\/\/(www\.)?youtube(-nocookie)?\.com$/.test(event.origin))return;
+    if(!HostedVideoAdapter.isPlayerOrigin(event.origin))return;
     if(!clipConsultSequence||!clipConsultSequence.playing)return;
     let data=event.data;
     if(typeof data==="string"){try{data=JSON.parse(data);}catch(e){return;}}
@@ -416,7 +414,7 @@ export function bindConsultationMessage(g){
     }else if(advance.action==="done"&&Number(info.currentTime)>=current.endSeconds-0.25){
       clipConsultSequence.lastAdvanceId=current.id;
       clipConsultSequence.playing=false;
-      youtubePlayerCommand("pauseVideo",[]);
+      hostedVideoPlayerCommand("pauseVideo",[]);
       const el=$("clipConsultStatus");
       if(el)el.textContent="Sequência terminada · "+clipConsultSequence.queue.length+" corte(s).";
     }
@@ -518,7 +516,7 @@ export function bindConsultationSection(g,rerender){
     const clip=clipConsultSequence.queue[clipConsultSequence.index];
     const meta=postgameMeta(g);
     if(player&&clip&&meta.videoId){
-      player.src=HandballClipConsultation.youtubeEmbedUrl(
+      player.src=HandballClipConsultation.hostedVideoEmbedUrl(
         meta.videoId,clip.startSeconds,{autoplay:false,origin:window.location.origin});
       player.hidden=false;
       if(empty)empty.hidden=true;

@@ -1,7 +1,7 @@
 // handball_muse nucleo lazy: relatorios/leitura/treino/pos-jogo so quando
 // abertos (bloco C, extraido de contexto.mjs sem mudar comportamento).
-import { ctx, registerModule } from "./contexto.mjs?v=v8.101.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.101.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.102.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.102.0";
 
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
@@ -21,7 +21,7 @@ const POSJOGO_APIS = [
   ["26-exportacao-cortes.mjs", "HandballClipExport"],
   ["27-consulta-cortes.mjs", "HandballClipConsultation"],
   ["28-analise-local-mp4.mjs", "HandballLocalAnalysis"],
-  ["29-poc-nvidia.mjs", "HandballNvidiaPoc"],
+  ["29-poc-nvidia.mjs", "HandballAiPoc"],
   ["30-tracking-poc.mjs", "HandballTrackingPoc"],
   ["31-video-abas-nvidia.mjs", "HandballVideoTabs"]
 ];

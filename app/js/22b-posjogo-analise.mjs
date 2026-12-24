@@ -1,7 +1,7 @@
 // handball_muse dominio pos-jogo: 22b-posjogo-analise.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Analise local, POC Nvidia e tracking anonimo: normalizacao/fusao puras.
-import { NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
-import { cleanSecond, cleanTeam, cleanText, cleanToken, isObj, iso, mergeUnknown, numOrNull, withUnknown } from "./22a-posjogo-base.mjs?v=v8.101.0";
+import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
+import { cleanSecond, cleanTeam, cleanText, cleanToken, isObj, iso, mergeUnknown, numOrNull, withUnknown } from "./22a-posjogo-base.mjs?v=v8.102.0";
 
 const cleanRatio = v => {
   const n = numOrNull(v);
@@ -208,14 +208,14 @@ export function mergeLocalAnalysis(local, remote) {
 // Etapa 9: POC Nvidia. Guardam-se definicoes (modelo,
 // limites, preco opcional), execucoes e sugestoes como metadados. A
 // chave/frames/MP4 nunca sincronizam.
-export function normalizeNvidiaPocSettings(raw) {
+export function normalizeAiPocSettings(raw) {
   const src = isObj(raw) ? raw : {};
   const model = cleanText(src.model, 120);
   const maxClips = numOrNull(src.maxClips);
   const price = numOrNull(src.pricePerMillionTokensEur);
   return withUnknown(src, {
-    model: /^[A-Za-z0-9._\/-]+$/.test(model) && !model.includes("llama-3.2-11b")
-      ? model : NvidiaAdapter.defaultModel,
+    model: /^[A-Za-z0-9._\/-]+$/.test(model) && !AiHelperAdapter.isDeprecatedModel(model)
+      ? model : AiHelperAdapter.defaultModel,
     maxClips: maxClips === null ? 6
       : Math.max(1, Math.min(12, Math.round(maxClips))),
     pricePerMillionTokensEur: price === null || price <= 0 ? null
@@ -223,7 +223,7 @@ export function normalizeNvidiaPocSettings(raw) {
     updatedAt: iso(src.updatedAt)
   });
 }
-export function normalizeNvidiaPocRun(raw) {
+export function normalizeAiPocRun(raw) {
   if (!isObj(raw) || !raw.id) return null;
   const nonNeg = v => Math.abs(cleanSigned(v, 100000000) || 0);
   return withUnknown(raw, {
@@ -276,10 +276,10 @@ export function normalizeNvidiaPocRun(raw) {
     deviceRole: cleanToken(raw.deviceRole) || null
   });
 }
-export function normalizeNvidiaPocRuns(raw) {
+export function normalizeAiPocRuns(raw) {
   const byId = {};
   (Array.isArray(raw) ? raw : []).forEach(item => {
-    const run = normalizeNvidiaPocRun(item);
+    const run = normalizeAiPocRun(item);
     if (!run) return;
     const prev = byId[run.id];
     if (!prev || String(run.updatedAt || "") >= String(prev.updatedAt || ""))
@@ -290,17 +290,17 @@ export function normalizeNvidiaPocRuns(raw) {
       .localeCompare(String(b.finishedAt || b.startedAt || "")) || a.id.localeCompare(b.id))
     .slice(-100);
 }
-export function normalizeNvidiaPoc(raw) {
+export function normalizeAiPoc(raw) {
   const src = isObj(raw) ? raw : {};
   return withUnknown(src, {
-    settings: normalizeNvidiaPocSettings(src.settings),
-    runs: normalizeNvidiaPocRuns(src.runs),
+    settings: normalizeAiPocSettings(src.settings),
+    runs: normalizeAiPocRuns(src.runs),
     suggestions: normalizeLocalAnalysisSuggestions(src.suggestions),
     updatedAt: iso(src.updatedAt)
   });
 }
-export function mergeNvidiaPoc(local, remote) {
-  const a = normalizeNvidiaPoc(local), b = normalizeNvidiaPoc(remote);
+export function mergeAiPoc(local, remote) {
+  const a = normalizeAiPoc(local), b = normalizeAiPoc(remote);
   const newerSettings = String(b.settings.updatedAt || "") >
       String(a.settings.updatedAt || "") ||
     (String(b.settings.updatedAt || "") === String(a.settings.updatedAt || "") &&
@@ -310,7 +310,7 @@ export function mergeNvidiaPoc(local, remote) {
     String(b.updatedAt || "") > String(a.updatedAt || "") ? a : b,
     String(b.updatedAt || "") > String(a.updatedAt || "") ? b : a, {
     settings: newerSettings,
-    runs: normalizeNvidiaPocRuns([...a.runs, ...b.runs]),
+    runs: normalizeAiPocRuns([...a.runs, ...b.runs]),
     suggestions: normalizeLocalAnalysisSuggestions([
       ...Object.values(a.suggestions), ...Object.values(b.suggestions)]),
     updatedAt: [a.updatedAt, b.updatedAt].filter(Boolean).sort().pop() || null

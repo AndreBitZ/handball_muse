@@ -1,33 +1,33 @@
 // handball_muse dominio drive: 09f-drive-derivados.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
-import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
-const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
-const DRIVE_FAP_NAME = ctx.DRIVE_FAP_NAME;
-const chooseDriveFolder = (...args) => callModule("chooseDriveFolder", ...args);
-const findAuthorizedDriveFolder = (...args) => callModule("findAuthorizedDriveFolder", ...args);
+const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
+const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
+const chooseCloudFolder = (...args) => callModule("chooseCloudFolder", ...args);
+const findAuthorizedCloudFolder = (...args) => callModule("findAuthorizedCloudFolder", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const csvContent = (...args) => callModule("csvContent", ...args);
 const download = (...args) => callModule("download", ...args);
-const driveAccessToken = (...args) => callModule("driveAccessToken", ...args);
-const driveFetch = (...args) => callModule("driveFetch", ...args);
-const driveGamePath = (...args) => callModule("driveGamePath", ...args);
-const driveStatus = (...args) => callModule("driveStatus", ...args);
-const dryRunDriveSync = (...args) => callModule("dryRunDriveSync", ...args);
+const cloudAccessToken = (...args) => callModule("cloudAccessToken", ...args);
+const cloudFetch = (...args) => callModule("cloudFetch", ...args);
+const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
+const cloudStatus = (...args) => callModule("cloudStatus", ...args);
+const dryRunCloudSync = (...args) => callModule("dryRunCloudSync", ...args);
 const emptyUnfinishedGames = (...args) => callModule("emptyUnfinishedGames", ...args);
-const ensureDrivePath = (...args) => callModule("ensureDrivePath", ...args);
-const findDriveChild = (...args) => callModule("findDriveChild", ...args);
-const findDriveFile = (...args) => callModule("findDriveFile", ...args);
-const findDriveFiles = (...args) => callModule("findDriveFiles", ...args);
-const driveFileMetadata = (...args) => callModule("driveFileMetadata", ...args);
+const ensureCloudPath = (...args) => callModule("ensureCloudPath", ...args);
+const findCloudChild = (...args) => callModule("findCloudChild", ...args);
+const findCloudFile = (...args) => callModule("findCloudFile", ...args);
+const findCloudFiles = (...args) => callModule("findCloudFiles", ...args);
+const cloudFileMetadata = (...args) => callModule("cloudFileMetadata", ...args);
 const isLiveLocked = (...args) => callModule("isLiveLocked", ...args);
 const jsonContent = (...args) => callModule("jsonContent", ...args);
 const localBackupContent = (...args) => callModule("localBackupContent", ...args);
@@ -35,19 +35,19 @@ const mergeSessionGame = (...args) => callModule("mergeSessionGame", ...args);
 const newGame = (...args) => callModule("newGame", ...args);
 const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
-const readDriveConfigFromInputs = (...args) => callModule("readDriveConfigFromInputs", ...args);
+const readCloudConfigFromInputs = (...args) => callModule("readCloudConfigFromInputs", ...args);
 const realGames = (...args) => callModule("realGames", ...args);
 const render = (...args) => callModule("render", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const renderPreflight = (...args) => callModule("renderPreflight", ...args);
 const restoreStore = (...args) => callModule("restoreStore", ...args);
 const save = (...args) => callModule("save", ...args);
-const saveDriveConfig = (...args) => callModule("saveDriveConfig", ...args);
+const saveCloudConfig = (...args) => callModule("saveCloudConfig", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const teamCatalog = (...args) => callModule("teamCatalog", ...args);
-const testDriveConnection = (...args) => callModule("testDriveConnection", ...args);
-const translateDriveError = (...args) => callModule("translateDriveError", ...args);
-const uploadDriveFile = (...args) => callModule("uploadDriveFile", ...args);
+const testCloudConnection = (...args) => callModule("testCloudConnection", ...args);
+const translateCloudError = (...args) => callModule("translateCloudError", ...args);
+const uploadCloudFile = (...args) => callModule("uploadCloudFile", ...args);
 const validateGame = (...args) => callModule("validateGame", ...args);
 const deviceRole = (...args) => callModule("deviceRole", ...args);
 const deviceDisplayName = (...args) => callModule("deviceDisplayName", ...args);
@@ -59,7 +59,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { syncGames } from "./09e-drive-merge.mjs?v=v8.101.0";
+import { syncGames } from "./09e-drive-merge.mjs?v=v8.102.0";
 // __HM_BODY__
 // Assinatura incremental por conteudo (nao so updatedAt/contagens):
 // editar zona/jogadora/resultado/plantel/nome/video muda a assinatura e
@@ -77,7 +77,7 @@ export function derivedKeyOf(g){
 }
 export async function verifyUploadedText(saved,expectedText,label){
   if(!saved||!saved.id)throw new Error("Leitura de volta: "+label+" sem id devolvido pela Drive.");
-  const back=await driveFetch(DriveAdapter.mediaUrl(saved.id),{rawText:true});
+  const back=await cloudFetch(CloudFilesAdapter.mediaUrl(saved.id),{rawText:true});
   if(String(back)!==String(expectedText))
     throw new Error("Leitura de volta de "+label+" não bate com o conteúdo gravado. Fica pendente; a base canónica não foi alterada por este derivado.");
   return true;
@@ -90,7 +90,7 @@ export function derivedRegistry(){
 }
 export function derivedEntryForGame(g){
   classifyGame(g);
-  return {gameId:g.id,path:driveGamePath(g),
+  return {gameId:g.id,path:cloudGamePath(g),
     oppPath:[g.season,g.escalao,g.oppName,g.competition,"Jogos"],
     season:g.season,escalao:g.escalao,oppName:g.oppName,competition:g.competition,
     updatedAt:new Date().toISOString()};
@@ -113,23 +113,23 @@ export function recordDerivedPath(g){
   if(old&&(!samePath(old.path,entry.path)||!samePath(old.oppPath,entry.oppPath)))
     queueDerivedCleanup(old,"jogo-mudou-de-caminho");
   derivedRegistry()[g.id]=entry;
-  saveDriveConfig();
+  saveCloudConfig();
   return entry;
 }
-export async function findDriveFolderPath(parts){
+export async function findCloudFolderPath(parts){
   let parentId=ctx.driveConfig.folderId;
   if(!parentId)return null;
   for(const name of parts||[]){
-    const folder=await findDriveChild(name,parentId,"application/vnd.google-apps.folder");
+    const folder=await findCloudChild(name,parentId,CloudFilesAdapter.folderMimeType);
     if(!folder)return null;
     parentId=folder.id;
   }
   return parentId;
 }
 export async function trashDerivedFile(folderId,name){
-  const file=await findDriveFile(name,folderId);
+  const file=await findCloudFile(name,folderId);
   if(!file)return false;
-  await driveFetch(DriveAdapter.fileUrl(file.id),
+  await cloudFetch(CloudFilesAdapter.fileUrl(file.id),
     {method:"PATCH",headers:{"Content-Type":"application/json"},
      body:JSON.stringify({trashed:true})});
   return true;
@@ -138,14 +138,14 @@ export async function processDerivedCleanups(generation){
   const cleanups=[...(ctx.driveConfig.pendingDerivedCleanups||[])];
   if(!cleanups.length)return {done:0,failed:[]};
   const aliveGames=syncGames().filter(g=>!g.teste);
-  const alivePaths=new Set(aliveGames.map(g=>driveGamePath(g).join("/")));
+  const alivePaths=new Set(aliveGames.map(g=>cloudGamePath(g).join("/")));
   const doneKeys=new Set(),failed=[];
   for(const cleanup of cleanups){
     try{
       if(!derivedCanRun()||Number(ctx.driveConfig.configGeneration||0)!==generation)
         throw new Error("Configuração/papel/credenciais mudaram durante limpeza de derivados.");
       if(!alivePaths.has((cleanup.path||[]).join("/"))){
-        const folderId=await findDriveFolderPath(cleanup.path);
+        const folderId=await findCloudFolderPath(cleanup.path);
         if(folderId){
           await trashDerivedFile(folderId,"eventos.csv");
           await trashDerivedFile(folderId,"jogo.json");
@@ -156,12 +156,12 @@ export async function processDerivedCleanups(generation){
             updatedAt:new Date().toISOString()};
           assertNoLocalCredentials(tombstone,"derivado_apagado.json");
           const text=JSON.stringify(tombstone);
-          const saved=await uploadDriveFile("derivado_apagado.json",text,
+          const saved=await uploadCloudFile("derivado_apagado.json",text,
             "application/json",undefined,folderId);
           await verifyUploadedText(saved,text,"derivado_apagado.json");
         }
       }
-      const oppFolderId=await findDriveFolderPath(cleanup.oppPath);
+      const oppFolderId=await findCloudFolderPath(cleanup.oppPath);
       if(oppFolderId){
         const pointer={equipa:cleanup.oppName,
           nota:"Índice de apontadores. O registo canónico vive nos fragmentos/manifesto e no espelho central.",
@@ -169,10 +169,10 @@ export async function processDerivedCleanups(generation){
             x.escalao===cleanup.escalao&&x.season===cleanup.season&&
             x.competition===cleanup.competition)
             .map(x=>({id:x.id,data:x.date,jornada:x.jornada,
-              caminhoCanonico:"handballmuse/"+driveGamePath(x).join("/")}))};
+              caminhoCanonico:"handballmuse/"+cloudGamePath(x).join("/")}))};
         assertNoLocalCredentials(pointer,"indice_jogos.json limpeza derivado");
         const text=JSON.stringify(pointer);
-        const saved=await uploadDriveFile("indice_jogos.json",text,
+        const saved=await uploadCloudFile("indice_jogos.json",text,
           "application/json",undefined,oppFolderId);
         await verifyUploadedText(saved,text,"indice_jogos.json limpeza derivado");
       }
@@ -183,7 +183,7 @@ export async function processDerivedCleanups(generation){
   }
   ctx.driveConfig.pendingDerivedCleanups=
     (ctx.driveConfig.pendingDerivedCleanups||[]).filter(x=>!doneKeys.has(x.key));
-  saveDriveConfig();
+  saveCloudConfig();
   return {done:doneKeys.size,failed};
 }
 export function queueDerivedGames(revision){
@@ -211,7 +211,7 @@ export function queueDerivedGames(revision){
   changed.forEach(g=>keys.add(g.id));
   ctx.driveConfig.pendingDerivedKeys=[...keys];
   ctx.driveConfig.pendingDerivedRevision=revision||ctx.driveConfig.lastRevision||null;
-  saveDriveConfig();
+  saveCloudConfig();
   scheduleDerivedGames();
   return changed.length+cleanupsQueued;
 }
@@ -244,8 +244,8 @@ export async function flushDerivedGames(){
   const cleanupCount=(ctx.driveConfig.pendingDerivedCleanups||[]).length;
   if(!keys.length&&!cleanupCount) return 0;
   if(!derivedCanRun()){
-    if(document.getElementById("driveStatus"))
-      driveStatus(deviceRole()==="postgame"
+    if(document.getElementById("cloudStatus"))
+      cloudStatus(deviceRole()==="postgame"
         ? "Derivados pendentes ("+(keys.length+cleanupCount)+"): no Mac (Pós-jogo) não se gravam derivados de jogos; retomam no iPad (Ao vivo)."
         : "Derivados pendentes ("+(keys.length+cleanupCount)+"): retomam quando a conta Google estiver ligada nesta sessão.");
     return 0;
@@ -263,13 +263,13 @@ export async function flushDerivedGames(){
           throw new Error("Configuração/papel/credenciais mudaram durante derivados; fila parada.");
         classifyGame(g);
         const keyAtStart=derivedKeyOf(g);
-        const folderId=await ensureDrivePath(driveGamePath(g));
+        const folderId=await ensureCloudPath(cloudGamePath(g));
         const csv=csvContent(g),json=jsonContent(g);
         assertNoLocalCredentialsInText(csv,"eventos.csv derivado");
         assertNoLocalCredentialsInText(json,"jogo.json derivado");
-        const savedCsv=await uploadDriveFile("eventos.csv",csv,"text/csv",undefined,folderId);
+        const savedCsv=await uploadCloudFile("eventos.csv",csv,"text/csv",undefined,folderId);
         await verifyUploadedText(savedCsv,csv,"eventos.csv derivado");
-        const savedJson=await uploadDriveFile("jogo.json",json,"application/json",undefined,folderId);
+        const savedJson=await uploadCloudFile("jogo.json",json,"application/json",undefined,folderId);
         await verifyUploadedText(savedJson,json,"jogo.json derivado");
         if(derivedKeyOf(g)===keyAtStart){
           g.derivedKey=keyAtStart; g.derivedRevision=revision; done.add(g.id);
@@ -280,14 +280,14 @@ export async function flushDerivedGames(){
     const oppKeys=[...new Map(doneGames.map(g=>[g.season+"|"+g.escalao+"|"+g.oppName+"|"+g.competition,g])).values()];
     await HandballFragments.mapLimit(oppKeys,2,async g=>{
       try{
-        const oppFolderId=await ensureDrivePath([g.season,g.escalao,g.oppName,g.competition,"Jogos"]);
+        const oppFolderId=await ensureCloudPath([g.season,g.escalao,g.oppName,g.competition,"Jogos"]);
         const pointer={equipa:g.oppName,nota:"Índice de apontadores. O registo canónico vive nos fragmentos/manifesto e no espelho central.",
           jogos:syncGames().filter(x=>!x.teste&&x.oppName===g.oppName&&x.escalao===g.escalao&&x.season===g.season&&x.competition===g.competition)
             .map(x=>({id:x.id,data:x.date,jornada:x.jornada,
-              caminhoCanonico:"handballmuse/"+driveGamePath(x).join("/")}))};
+              caminhoCanonico:"handballmuse/"+cloudGamePath(x).join("/")}))};
         assertNoLocalCredentials(pointer,"indice_jogos.json derivado");
       const pointerText=JSON.stringify(pointer);
-      const savedPointer=await uploadDriveFile("indice_jogos.json",pointerText,"application/json",undefined,oppFolderId);
+      const savedPointer=await uploadCloudFile("indice_jogos.json",pointerText,"application/json",undefined,oppFolderId);
       await verifyUploadedText(savedPointer,pointerText,"indice_jogos.json derivado");
       }catch(e){
         errors.push(e);
@@ -301,7 +301,7 @@ export async function flushDerivedGames(){
     const alive=new Set(syncGames().filter(g=>!g.teste).map(g=>g.id));
     ctx.driveConfig.pendingDerivedKeys=(ctx.driveConfig.pendingDerivedKeys||[])
       .filter(k=>alive.has(k)&&!done.has(k));
-    saveDriveConfig();
+    saveCloudConfig();
     ctx.applyingRemote=true; save(); ctx.applyingRemote=false;
     if(errors.length) throw errors[0];
     return done.size+cleanupResult.done;
@@ -309,8 +309,8 @@ export async function flushDerivedGames(){
   let flushOk=false;
   try{ const n=await ctx._derivedPromise; flushOk=true; return n; }
   catch(e){
-    if(document.getElementById("driveStatus"))
-      driveStatus("Sincronização concluída; derivados em segundo plano pendentes ("+(e.message||e)+"). Retomam na próxima abertura/sincronização.");
+    if(document.getElementById("cloudStatus"))
+      cloudStatus("Sincronização concluída; derivados em segundo plano pendentes ("+(e.message||e)+"). Retomam na próxima abertura/sincronização.");
     throw e;
   } finally{ ctx._derivedPromise=null;
     // So reagendar apos sucesso (jogo editado durante a gravacao); em

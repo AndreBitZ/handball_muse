@@ -164,25 +164,35 @@ for (const name of pureFiles) {
 // plataforma nomeadas, nao modulos da app.
 {
   const adapter = fs.readFileSync(path.join(root, "app/js/00e-adaptadores.mjs"), "utf8");
-  for (const needle of ["DriveAdapter", "FapAdapter", "YouTubeAdapter",
-      "NvidiaAdapter", "HandballAdapters"])
+  for (const needle of ["CloudFilesAdapter", "OfficialDataAdapter", "HostedVideoAdapter",
+      "AiHelperAdapter", "HandballAdapters"])
     if (!adapter.includes(needle)) throw new Error(`adaptador em falta: ${needle}`);
   if (/\b(document|localStorage|sessionStorage|navigator|caches)\b|contexto\.mjs/.test(adapter))
     throw new Error("00e-adaptadores atravessou fronteira (DOM/storage/contexto)");
-  const providerLiteral = /googleapis\.com\/(drive|upload|auth)|accounts\.google\.com|apis\.google\.com|127\.0\.0\.1:8765|localhost:8765|youtube\.com\/watch|youtube-nocookie|nemotron-3|drive\.google\.com|docs\.google\.com|(^|[^a-z])fpa\.pt/;
+  const providerLiteral = /googleapis\.com\/(drive|upload|auth)|accounts\.google\.com|apis\.google\.com|127\.0\.0\.1:8765|localhost:8765|youtube\.com\/watch|youtube-nocookie|nemotron-3|drive\.google\.com|docs\.google\.com|(^|[^a-z])fpa\.pt|application\/vnd\.google-apps|apps\.googleusercontent\.com|\bgoogle\.(accounts|picker)\b|\bgapi\b|\bnvapi|llama-3\.2-11b/;
+  const providerFunction = /(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>|export\s+const\s+([A-Z][A-Z0-9_]*)\b/g;
   for (const file of walk(path.join(root, "app/js"))) {
     if (path.basename(file) === "00e-adaptadores.mjs") continue;
     const text = fs.readFileSync(file, "utf8");
     if (providerLiteral.test(text))
-      throw new Error(`${path.relative(root, file)} conhece endpoint/host de fornecedor fora do adaptador etapa6`);
+      throw new Error(`${path.relative(root, file)} conhece endpoint/host/protocolo de fornecedor fora do adaptador blocoE`);
+    for (const m of text.matchAll(providerFunction)) {
+      const name = m[1] || m[2] || m[3] || "";
+      if (/google|drive|youtube|nvidia|fap/i.test(name))
+        throw new Error(`${path.relative(root, file)} expoe funcao de fornecedor ${name} fora do adaptador blocoE`);
+    }
   }
+  for (const needle of ["cloud: CloudFilesAdapter", "official: OfficialDataAdapter",
+      "hostedVideo: HostedVideoAdapter", "ai: AiHelperAdapter",
+      "validateCollection", "createTokenClient", "isPlayerOrigin"])
+    if (!adapter.includes(needle)) throw new Error(`adaptador blocoE sem ${needle}`);
   for (const [file, needle] of [
       ["app/js/main.mjs", "00e-adaptadores.mjs"],
       ["app/sw.js", "00e-adaptadores.mjs"],
-      ["app/js/09k-drive-ligacao-ficheiros.mjs", "DriveAdapter"],
-      ["app/js/01-utils-xg.mjs", "FapAdapter"],
-      ["app/js/22a-posjogo-base.mjs", "YouTubeAdapter"],
-      ["app/js/29-poc-nvidia.mjs", "NvidiaAdapter"]]) {
+      ["app/js/09k-drive-ligacao-ficheiros.mjs", "CloudFilesAdapter"],
+      ["app/js/01-utils-xg.mjs", "OfficialDataAdapter"],
+      ["app/js/22a-posjogo-base.mjs", "HostedVideoAdapter"],
+      ["app/js/29-poc-nvidia.mjs", "AiHelperAdapter"]]) {
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem adaptador etapa6 ${needle}`);
   }
@@ -302,7 +312,7 @@ for (const name of pureFiles) {
       throw new Error(`componentes blocoD sem ${needle}`);
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E`);
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para
 // suites soltas ou caminhos locais. O runner e a fonte unica local+CI.

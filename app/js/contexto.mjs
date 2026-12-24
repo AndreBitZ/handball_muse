@@ -4,8 +4,8 @@
 // ctx.store/game/currentTab/liveView/... sao compatibilidade para os
 // modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
 // Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.101.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.101.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.102.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.102.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({

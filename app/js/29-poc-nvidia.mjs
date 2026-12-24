@@ -8,9 +8,9 @@
 // Comparacao obrigatoria contra o metodo local: precisao (cortes
 // confirmados), tempo, custo (pedidos/tokens; EUR so com preco definido
 // pelo utilizador) e privacidade (frames que saem do Mac).
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
-import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.101.0";
-import { NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { HandballLocalAnalysis } from "./28-analise-local-mp4.mjs?v=v8.102.0";
+import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 
 // A Nvidia nao devolve cabecalhos CORS para a origem da app. Alem disso,
 // o Safari bloqueia como mixed content uma pagina HTTPS a chamar
@@ -19,17 +19,17 @@ import { NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
 // esta app HTTPS num iframe e reencaminha /health, /test e /chat por
 // postMessage validado. Chrome/Firefox podem usar o pedido directo com
 // codigo. Em ambos os casos a chave vive so na memoria do ajudante.
-export const NVIDIA_LOCAL_BASE = NvidiaAdapter.helperBase;
-export const NVIDIA_BRIDGE_URL = NvidiaAdapter.bridgeUrl;
-export const NVIDIA_BRIDGE_TEST_URL = NvidiaAdapter.bridgeTestUrl;
-export const NVIDIA_HEALTH_ENDPOINT = NvidiaAdapter.healthEndpoint;
-export const NVIDIA_ENDPOINT = NvidiaAdapter.chatEndpoint;
-export const NVIDIA_TEST_ENDPOINT = NvidiaAdapter.testEndpoint;
-export const NVIDIA_MODELS_ENDPOINT = NVIDIA_TEST_ENDPOINT;
-export const NVIDIA_BRIDGE_ORIGINS = NvidiaAdapter.bridgeOrigins;
-export const NVIDIA_DEFAULT_MODEL = NvidiaAdapter.defaultModel;
-export const NVIDIA_MIN_COMPARABLE_CONFIRMED = 5;
-export const NVIDIA_LIMITS = Object.freeze({
+export const AI_LOCAL_BASE = AiHelperAdapter.helperBase;
+export const AI_BRIDGE_URL = AiHelperAdapter.bridgeUrl;
+export const AI_BRIDGE_TEST_URL = AiHelperAdapter.bridgeTestUrl;
+export const AI_HEALTH_ENDPOINT = AiHelperAdapter.healthEndpoint;
+export const AI_ENDPOINT = AiHelperAdapter.chatEndpoint;
+export const AI_TEST_ENDPOINT = AiHelperAdapter.testEndpoint;
+export const AI_MODELS_ENDPOINT = AI_TEST_ENDPOINT;
+export const AI_BRIDGE_ORIGINS = AiHelperAdapter.bridgeOrigins;
+export const AI_DEFAULT_MODEL = AiHelperAdapter.defaultModel;
+export const AI_MIN_COMPARABLE_CONFIRMED = 5;
+export const AI_LIMITS = Object.freeze({
   maxClips: 12,            // cortes por execucao POC
   defaultClips: 6,
   framesPerClip: 4,        // antes do inicio, inicio, evento, fim
@@ -53,8 +53,8 @@ const round3 = v => Math.round(v * 1000) / 1000;
 // Plano POC: mesmos cortes activos da analise local, limitados. Frames
 // em segundos absolutos do video; nenhum nome de atleta/equipa entra no
 // pedido, so tipo de lance e tempos.
-export function buildNvidiaPlan(clips, options = {}) {
-  const settings = HandballPostgameSync.normalizeNvidiaPocSettings(options);
+export function buildAiPlan(clips, options = {}) {
+  const settings = HandballPostgameSync.normalizeAiPocSettings(options);
   const warnings = [];
   const active = HandballLocalAnalysis.analysisClips(clips, "ativos");
   // Prioridade 8: o plano reserva lugares para confirmados cuja janela
@@ -70,7 +70,7 @@ export function buildNvidiaPlan(clips, options = {}) {
   });
   const proposed = active.filter(clip => clip.status === "proposto");
   const measurementSlots = Math.min(settings.maxClips,
-    Math.max(NVIDIA_MIN_COMPARABLE_CONFIRMED,
+    Math.max(AI_MIN_COMPARABLE_CONFIRMED,
       Math.ceil(settings.maxClips / 2)));
   const chosen = [];
   const choose = list => list.forEach(clip => {
@@ -89,15 +89,15 @@ export function buildNvidiaPlan(clips, options = {}) {
     warnings.push("POC limitado a " + selected.length + " de " +
       active.length + " cortes activos: aumenta o limite ou confirma " +
       "mais cortes para medir melhor.");
-  if (selectedConfirmed < NVIDIA_MIN_COMPARABLE_CONFIRMED)
+  if (selectedConfirmed < AI_MIN_COMPARABLE_CONFIRMED)
     warnings.push("Só " + selectedConfirmed + " confirmado(s) " +
       "independente(s) neste plano; a comparação Nvidia/local exige " +
-      "pelo menos " + NVIDIA_MIN_COMPARABLE_CONFIRMED +
+      "pelo menos " + AI_MIN_COMPARABLE_CONFIRMED +
       " no mesmo conjunto e não dará veredicto de ganho/perda abaixo disso.");
   if (!selected.length)
     warnings.push("Sem cortes activos para o POC. Gera cortes primeiro " +
       "(etapa 4); o núcleo local não precisa da Nvidia.");
-  const radius = NVIDIA_LIMITS.searchRadiusSeconds;
+  const radius = AI_LIMITS.searchRadiusSeconds;
   const items = selected.map(clip => {
     const start = Math.round(clip.startSeconds);
     const end = Math.round(clip.endSeconds);
@@ -106,7 +106,7 @@ export function buildNvidiaPlan(clips, options = {}) {
     const times = [...new Set([
       Math.max(0, start - Math.min(6, radius)),
       start, event, end
-    ])].sort((a, b) => a - b).slice(0, NVIDIA_LIMITS.framesPerClip);
+    ])].sort((a, b) => a - b).slice(0, AI_LIMITS.framesPerClip);
     return {
       clipId: clip.id, status: clip.status,
       type: String(clip.type || clip.category || "lance").slice(0, 60),
@@ -120,7 +120,7 @@ export function buildNvidiaPlan(clips, options = {}) {
     settings, items, warnings,
     confirmedIndependent: selectedConfirmed,
     proposed: selected.filter(clip => clip.status === "proposto").length,
-    minimumConfirmed: NVIDIA_MIN_COMPARABLE_CONFIRMED,
+    minimumConfirmed: AI_MIN_COMPARABLE_CONFIRMED,
     estimatedFrames: items.reduce((n, i) => n + i.frameTimes.length, 0),
     estimatedRequests: items.length
   };
@@ -128,9 +128,9 @@ export function buildNvidiaPlan(clips, options = {}) {
 
 // Pedido OpenAI-compativel da Nvidia NIM. Frames como data URI JPEG;
 // texto sem nomes, sem CIPA, sem dados pessoais.
-export function buildNvidiaRequest(item, frames, options = {}) {
-  const model = String(options.model || NVIDIA_DEFAULT_MODEL).trim() ||
-    NVIDIA_DEFAULT_MODEL;
+export function buildAiRequest(item, frames, options = {}) {
+  const model = String(options.model || AI_DEFAULT_MODEL).trim() ||
+    AI_DEFAULT_MODEL;
   const frameList = (frames || []).filter(f => f && f.dataUrl);
   const prompt = [
     "You are reviewing selected frames from a handball match video.",
@@ -157,7 +157,7 @@ export function buildNvidiaRequest(item, frames, options = {}) {
   return {
     model,
     messages: [{ role: "user", content }],
-    max_tokens: NVIDIA_LIMITS.maxTokensPerClip,
+    max_tokens: AI_LIMITS.maxTokensPerClip,
     temperature: 0.1,
     stream: false
   };
@@ -174,7 +174,7 @@ function extractJsonObject(text) {
 
 // Valida a resposta: fora do raio ou sem JSON = sem sugestao,
 // nunca janela inventada.
-export function parseNvidiaResponse(payload, item, options = {}) {
+export function parseAiResponse(payload, item, options = {}) {
   const now = options.now || new Date().toISOString();
   const runId = options.runId || "";
   const choice = payload && Array.isArray(payload.choices)
@@ -251,7 +251,7 @@ export function parseNvidiaResponse(payload, item, options = {}) {
   return { ok: true, evaluation, suggestion, tokens };
 }
 
-export function nvidiaBridgeOrigin(env = {}) {
+export function aiBridgeOrigin(env = {}) {
   const win = env.window || (typeof window !== "undefined" ? window : null);
   const doc = env.document || (typeof document !== "undefined" ? document : null);
   const loc = env.location || (win && win.location) ||
@@ -264,18 +264,18 @@ export function nvidiaBridgeOrigin(env = {}) {
   let referrerOrigin = "";
   try { referrerOrigin = new URL(doc.referrer || "").origin; }
   catch (e) { return ""; }
-  return NVIDIA_BRIDGE_ORIGINS.includes(referrerOrigin) ? referrerOrigin : "";
+  return AI_BRIDGE_ORIGINS.includes(referrerOrigin) ? referrerOrigin : "";
 }
 
-export function isNvidiaBridgeMode(env = {}) {
-  return !!nvidiaBridgeOrigin(env);
+export function isAiBridgeMode(env = {}) {
+  return !!aiBridgeOrigin(env);
 }
 
 function bridgeRequest(path, payload, options = {}) {
   if (typeof options.bridgeRequest === "function")
     return options.bridgeRequest(path, payload, options);
   const win = options.window || (typeof window !== "undefined" ? window : null);
-  const origin = options.bridgeOrigin || nvidiaBridgeOrigin(options);
+  const origin = options.bridgeOrigin || aiBridgeOrigin(options);
   if (!win || !win.parent || win.parent === win || !origin)
     return Promise.reject(new Error("ponte local indisponivel"));
   const timeoutMs = Math.max(1000, Math.min(90000,
@@ -319,7 +319,7 @@ function bridgeRequest(path, payload, options = {}) {
 
 async function helperRequest(path, payload, pair, options = {}) {
   const viaBridge = typeof options.bridgeRequest === "function" ||
-    isNvidiaBridgeMode(options);
+    isAiBridgeMode(options);
   if (viaBridge) return bridgeRequest(path, payload, options);
   const fetchImpl = options.fetchImpl ||
     (typeof fetch === "function" ? fetch : null);
@@ -334,7 +334,7 @@ async function helperRequest(path, payload, pair, options = {}) {
   if (options.signal && controller)
     options.signal.addEventListener("abort", onAbort, { once: true });
   try {
-    const response = await fetchImpl(NVIDIA_LOCAL_BASE + path, {
+    const response = await fetchImpl(AI_LOCAL_BASE + path, {
       method: path === "/health" ? "GET" : "POST",
       headers: path === "/health"
         ? { "Accept": "application/json" }
@@ -367,28 +367,28 @@ function isSafariHttps(options = {}) {
 // nunca tenta a chamada directa que o Safari bloqueia. A accao e abrir a
 // ponte ja activa com ?test=1; dentro dela o teste arranca sozinho. Com
 // codigo noutro browser, o teste directo continua disponivel.
-export function nvidiaTestAction(pairCode, options = {}) {
+export function aiTestAction(pairCode, options = {}) {
   const bridge = typeof options.bridgeRequest === "function" ||
-    isNvidiaBridgeMode(options);
+    isAiBridgeMode(options);
   const pair = String(pairCode || "").trim().toUpperCase();
   if (bridge) return { action: "direct", bridge: true, url: "" };
   if (isSafariHttps(options) || pair.length < 6)
-    return { action: "bridge", bridge: false, url: NVIDIA_BRIDGE_TEST_URL };
+    return { action: "bridge", bridge: false, url: AI_BRIDGE_TEST_URL };
   return { action: "direct", bridge: false, url: "" };
 }
 
-export function nvidiaHelperUnavailableMessage(options = {}) {
+export function aiHelperUnavailableMessage(options = {}) {
   if (isSafariHttps(options))
     return "No Safari o teste faz-se dentro da ponte local. Carrega " +
       "Abrir ponte e testar Nvidia: a ponte abre e o teste comeca la " +
       "dentro, sem codigo. Se a ponte nao abrir, corre o ajudante no " +
       "Terminal, cola a chave escondida e carrega outra vez.";
-  return "Ajudante local Nvidia nao respondeu em " + NvidiaAdapter.helperBase.replace("http://","") + ". " +
+  return "Ajudante local Nvidia nao respondeu em " + AiHelperAdapter.helperBase.replace("http://","") + ". " +
     "Confirma no Terminal: 1/3 ajudante activo, 2/3 chave colada e Enter, " +
     "3/3 chave pronta. Mantem a janela aberta; isto nao testa nem expoe a chave.";
 }
 
-export async function probeNvidiaHelper(options = {}) {
+export async function probeAiHelper(options = {}) {
   try {
     const result = await helperRequest("/health", {}, "", {
       ...options, timeoutMs: options.timeoutMs || 4000
@@ -406,11 +406,11 @@ export async function probeNvidiaHelper(options = {}) {
       message: "A porta 8765 respondeu, mas nao confirmou o ajudante handball_muse." };
   } catch (error) {
     return { ok: false, state: "sem-resposta", keyReady: false,
-      viaBridge: false, message: nvidiaHelperUnavailableMessage(options) };
+      viaBridge: false, message: aiHelperUnavailableMessage(options) };
   }
 }
 
-export function classifyNvidiaError(status, message) {
+export function classifyAiError(status, message) {
   const text = String(message || "").slice(0, 180);
   if (status === 409)
     return { kind: "waiting_key", stop: true, message:
@@ -435,7 +435,7 @@ export function classifyNvidiaError(status, message) {
     return { kind: "pedido", stop: false, message:
       "Nvidia recusou o pedido (HTTP " + status + "). " + text };
   return { kind: "rede", stop: true, message:
-    nvidiaHelperUnavailableMessage() + (text ? " " + text : "") +
+    aiHelperUnavailableMessage() + (text ? " " + text : "") +
     " O núcleo local continua disponível." };
 }
 
@@ -443,9 +443,9 @@ export function classifyNvidiaError(status, message) {
 // browsers vai directo com codigo. O ajudante faz um pedido minimo de
 // texto a Nvidia. /v1/models e publico e aceita ate chave invalida,
 // por isso nao serve para validar.
-export async function testNvidiaApiKey(pairCode, options = {}) {
+export async function testAiApiKey(pairCode, options = {}) {
   const pair = String(pairCode || "").trim().toUpperCase();
-  const action = nvidiaTestAction(pair, options);
+  const action = aiTestAction(pair, options);
   const viaBridge = action.bridge;
   if (action.action === "bridge")
     return { ok: false, kind: "abrir-ponte", status: 0,
@@ -455,7 +455,7 @@ export async function testNvidiaApiKey(pairCode, options = {}) {
         "ponte nao abrir, corre o ajudante e carrega outra vez." };
   try {
     const result = await helperRequest("/test",
-      { model: options.model || NVIDIA_DEFAULT_MODEL }, pair,
+      { model: options.model || AI_DEFAULT_MODEL }, pair,
       { ...options, timeoutMs: options.timeoutMs || 50000 });
     const status = result.status;
     const payload = result.payload;
@@ -464,7 +464,7 @@ export async function testNvidiaApiKey(pairCode, options = {}) {
       return { ok: true, kind: "aceite", status: upstream,
         viaBridge: !!result.viaBridge,
         message: "Chave e modelo Nvidia aceites (" +
-          (payload.model || NVIDIA_DEFAULT_MODEL) +
+          (payload.model || AI_DEFAULT_MODEL) +
           "). Teste de texto minimo, sem frames. A chave ficou so no ajudante local deste Mac." };
     if (status === 409 || (payload && payload.kind === "waiting_key"))
       return { ok: false, kind: "waiting_key", status: 409,
@@ -478,7 +478,7 @@ export async function testNvidiaApiKey(pairCode, options = {}) {
         message: "Nvidia recusou a chave do ajudante local (HTTP " + upstream + "). Fecha o ajudante, corre outra vez e cola a chave completa escondida no Terminal." };
     if (upstream === 404)
       return { ok: false, kind: "modelo", status: upstream,
-        message: "Modelo Nvidia nao encontrado (HTTP 404). Usa " + NVIDIA_DEFAULT_MODEL + " ou confirma o modelo na tua conta." };
+        message: "Modelo Nvidia nao encontrado (HTTP 404). Usa " + AI_DEFAULT_MODEL + " ou confirma o modelo na tua conta." };
     if (upstream === 429)
       return { ok: true, kind: "limite", status: upstream,
         message: "Chave reconhecida, mas a conta atingiu o limite Nvidia (HTTP 429). Tenta mais tarde." };
@@ -488,14 +488,14 @@ export async function testNvidiaApiKey(pairCode, options = {}) {
     return { ok: false, kind: "ajudante", status: 0,
       message: viaBridge
         ? "A ponte local Nvidia nao respondeu. Confirma que o Terminal continua aberto em 3/3 chave pronta e recarrega a ponte; isto nao testa nem expoe a chave."
-        : nvidiaHelperUnavailableMessage(options) };
+        : aiHelperUnavailableMessage(options) };
   }
 }
 
 // Executa o POC com fetch injectavel (testes usam mock; nunca há chave
 // em testes). Consentimento e chave sao obrigatorios ANTES de qualquer
 // pedido. Erros de chave/limite/modelo param a execucao sem repetir.
-export async function runNvidiaPoc(options = {}) {
+export async function runAiPoc(options = {}) {
   const startedMs = Date.now();
   if (options.consent !== true)
     return { ok: false, blocked: "consentimento", requests: 0,
@@ -503,7 +503,7 @@ export async function runNvidiaPoc(options = {}) {
         "Nvidia. O núcleo local continua disponível." };
   const pairCode = String(options.pairCode || options.apiKey || "")
     .trim().toUpperCase();
-  const action = nvidiaTestAction(pairCode, options);
+  const action = aiTestAction(pairCode, options);
   const viaBridge = action.bridge;
   if (action.action === "bridge")
     return { ok: false, blocked: "abrir-ponte", requests: 0,
@@ -511,7 +511,7 @@ export async function runNvidiaPoc(options = {}) {
       error: "O POC faz-se dentro da ponte local. Carrega Abrir ponte " +
         "e testar Nvidia nas Definicoes; depois volta ao Video dentro " +
         "da ponte. O nucleo local nao precisa dele." };
-  const items = (options.items || []).slice(0, NVIDIA_LIMITS.maxClips);
+  const items = (options.items || []).slice(0, AI_LIMITS.maxClips);
   const suggestions = {}, evaluations = [], failures = [];
   let requests = 0, framesSent = 0, bytesSent = 0;
   const tokens = { prompt: 0, completion: 0, total: 0 };
@@ -522,17 +522,17 @@ export async function runNvidiaPoc(options = {}) {
       break;
     }
     const frames = (entry.frames || [])
-      .filter(f => f && f.dataUrl).slice(0, NVIDIA_LIMITS.framesPerClip);
+      .filter(f => f && f.dataUrl).slice(0, AI_LIMITS.framesPerClip);
     if (!frames.length) {
       failures.push({ clipId: entry.item.clipId, kind: "sem-frames",
         message: "Sem frames extraídos deste corte; nada enviado." });
       continue;
     }
-    const requestBody = JSON.stringify(buildNvidiaRequest(entry.item, frames,
+    const requestBody = JSON.stringify(buildAiRequest(entry.item, frames,
       { model: options.model }));
     const frameBytes = new TextEncoder().encode(requestBody).length;
-    if (framesSent + frames.length > NVIDIA_LIMITS.maxFrames ||
-        bytesSent + frameBytes > NVIDIA_LIMITS.maxTotalBytes) {
+    if (framesSent + frames.length > AI_LIMITS.maxFrames ||
+        bytesSent + frameBytes > AI_LIMITS.maxTotalBytes) {
       failures.push({ clipId: entry.item.clipId, kind: "limite-local",
         message: "Limite local do POC atingido (frames/bytes); " +
           "restantes cortes não enviados." });
@@ -544,7 +544,7 @@ export async function runNvidiaPoc(options = {}) {
       bytesSent += frameBytes;
       const result = await helperRequest("/chat",
         JSON.parse(requestBody), pairCode,
-        { ...options, timeoutMs: NVIDIA_LIMITS.timeoutMs });
+        { ...options, timeoutMs: AI_LIMITS.timeoutMs });
       const payload = result.payload;
       if (result.status < 200 || result.status >= 300) {
         const detail = payload && (payload.message || payload.detail ||
@@ -553,12 +553,12 @@ export async function runNvidiaPoc(options = {}) {
             payload.kind === "emparelhamento"
           ? { kind: "emparelhamento", stop: true, message:
               "Codigo de emparelhamento errado. Usa a ponte local, sem codigo." }
-          : classifyNvidiaError(result.status, detail);
+          : classifyAiError(result.status, detail);
         failures.push({ clipId: entry.item.clipId, ...classified });
         if (classified.stop) break;
         continue;
       }
-      const parsed = parseNvidiaResponse(payload, entry.item,
+      const parsed = parseAiResponse(payload, entry.item,
         { runId: options.runId, now: options.now });
       tokens.prompt += parsed.tokens.prompt;
       tokens.completion += parsed.tokens.completion;
@@ -575,7 +575,7 @@ export async function runNvidiaPoc(options = {}) {
       const cancelled = options.signal && options.signal.aborted;
       const classified = cancelled
         ? { kind: "cancelado", stop: true, message: "POC cancelado por ti." }
-        : classifyNvidiaError(0, error && error.message);
+        : classifyAiError(0, error && error.message);
       failures.push({ clipId: entry.item.clipId, ...classified });
       if (classified.stop) break;
     } finally {
@@ -606,9 +606,9 @@ export async function runNvidiaPoc(options = {}) {
 // sem avaliacoes nem clipIds nao prova o mesmo conjunto: nao compara.
 // Custo EUR so existe se o utilizador definir preco por milhao de
 // tokens; sem preco, custo = pedidos/tokens/frames, sem inventar EUR.
-export function compareNvidiaVsLocal(clips, nvidia, local, options = {}) {
+export function compareAiVsLocal(clips, nvidia, local, options = {}) {
   const minimumConfirmed = Math.max(1, Math.round(
-    num(options.minimumConfirmed) ?? NVIDIA_MIN_COMPARABLE_CONFIRMED));
+    num(options.minimumConfirmed) ?? AI_MIN_COMPARABLE_CONFIRMED));
   const nvidiaEvaluations = (nvidia && nvidia.evaluations) || [];
   const localEvaluations = local && Array.isArray(local.evaluations)
     ? local.evaluations : null;
@@ -726,8 +726,8 @@ export function compareNvidiaVsLocal(clips, nvidia, local, options = {}) {
   };
 }
 
-export function nvidiaPocSummary(poc) {
-  const normalized = HandballPostgameSync.normalizeNvidiaPoc(poc);
+export function aiPocSummary(poc) {
+  const normalized = HandballPostgameSync.normalizeAiPoc(poc);
   const suggestions = Object.values(normalized.suggestions);
   return {
     settings: normalized.settings,
@@ -744,22 +744,22 @@ export function nvidiaPocSummary(poc) {
 
 // Aplicar/ignorar reutiliza a regra da etapa 8: so IDs pedidos, so
 // cortes por rever, so sugestoes em proposta. Confirmados intactos.
-export function applyNvidiaSuggestions(clips, suggestions, ids, options = {}) {
+export function applyAiSuggestions(clips, suggestions, ids, options = {}) {
   return HandballLocalAnalysis.applyLocalAnalysisSuggestions(
     clips, suggestions, ids, { ...options, provenance: "nvidia" });
 }
 export const ignoreNvidiaSuggestions =
   HandballLocalAnalysis.ignoreLocalAnalysisSuggestions;
 
-export const HandballNvidiaPoc = Object.freeze({
-  NVIDIA_LOCAL_BASE, NVIDIA_BRIDGE_URL, NVIDIA_BRIDGE_TEST_URL,
-  NVIDIA_BRIDGE_ORIGINS,
-  NVIDIA_HEALTH_ENDPOINT, NVIDIA_ENDPOINT, NVIDIA_TEST_ENDPOINT,
-  NVIDIA_MODELS_ENDPOINT, NVIDIA_DEFAULT_MODEL, NVIDIA_LIMITS,
-  NVIDIA_MIN_COMPARABLE_CONFIRMED, nvidiaBridgeOrigin,
-  isNvidiaBridgeMode, nvidiaTestAction, nvidiaHelperUnavailableMessage,
-  probeNvidiaHelper,
-  buildNvidiaPlan, buildNvidiaRequest, parseNvidiaResponse,
-  classifyNvidiaError, testNvidiaApiKey, runNvidiaPoc, compareNvidiaVsLocal,
-  nvidiaPocSummary, applyNvidiaSuggestions, ignoreNvidiaSuggestions
+export const HandballAiPoc = Object.freeze({
+  AI_LOCAL_BASE, AI_BRIDGE_URL, AI_BRIDGE_TEST_URL,
+  AI_BRIDGE_ORIGINS,
+  AI_HEALTH_ENDPOINT, AI_ENDPOINT, AI_TEST_ENDPOINT,
+  AI_MODELS_ENDPOINT, AI_DEFAULT_MODEL, AI_LIMITS,
+  AI_MIN_COMPARABLE_CONFIRMED, aiBridgeOrigin,
+  isAiBridgeMode, aiTestAction, aiHelperUnavailableMessage,
+  probeAiHelper,
+  buildAiPlan, buildAiRequest, parseAiResponse,
+  classifyAiError, testAiApiKey, runAiPoc, compareAiVsLocal,
+  aiPocSummary, applyAiSuggestions, ignoreNvidiaSuggestions
 });

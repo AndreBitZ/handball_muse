@@ -1,4 +1,4 @@
-import { YouTubeAdapter, NvidiaAdapter, DriveAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { HostedVideoAdapter, AiHelperAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 // handball_muse dominio pos-jogo: 22a-posjogo-base.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Base pura: URL/margens/calibracao/MP4/cortes/exportacao/seleccoes.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
@@ -100,7 +100,7 @@ export function sanitizePostgameVideoUrl(value) {
     const u = new URL(raw);
     if (u.protocol !== "https:" && u.protocol !== "http:") return "";
     // Links de ficheiro local/Drive nunca sao metadado sincronizavel.
-    if (DriveAdapter.isVideoHost(u.href)) return "";
+    if (CloudFilesAdapter.isVideoHost(u.href)) return "";
     return u.toString();
   } catch (e) { return ""; }
 }
@@ -109,9 +109,9 @@ export function sanitizePostgameVideoUrl(value) {
 // do video, por isso guarda apenas a confirmacao explicita do utilizador.
 // MP4 local e fonte futura de analise/exportacao no Mac: sincroniza-se so a
 // referencia (nome/tamanho/duracao), nunca o ficheiro nem um URL local.
-export function parseYouTubeUrl(value) { return YouTubeAdapter.parse(value); }
-export function youtubeTimestampUrl(value, seconds) {
-  return YouTubeAdapter.timestampUrl(value, seconds);
+export function parseHostedVideoUrl(value) { return HostedVideoAdapter.parse(value); }
+export function hostedVideoTimestampUrl(value, seconds) {
+  return HostedVideoAdapter.timestampUrl(value, seconds);
 }
 
 export const VIDEO_MARGIN_CATEGORIES = Object.freeze([

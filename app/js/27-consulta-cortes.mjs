@@ -1,4 +1,4 @@
-import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 // handball_muse modulo 27-consulta-cortes.mjs - etapa 7 pos-jogo.
 // Modulo PURO: consulta de cortes no iPad por timestamps YouTube,
 // filtros premium, Minha seleccao/listas guardadas e sequencia.
@@ -369,8 +369,8 @@ export function consultationPlaybackQueue(clipsInput, startClipId) {
     duplicateIds: unique.flatMap(g => g.duplicateIds) };
 }
 
-export function youtubeEmbedUrl(videoId, startSeconds, options) {
-  return YouTubeAdapter.embedUrl(text(videoId), startSeconds,
+export function hostedVideoEmbedUrl(videoId, startSeconds, options) {
+  return HostedVideoAdapter.embedUrl(text(videoId), startSeconds,
     isObj(options) ? options : {});
 }
 
@@ -435,6 +435,6 @@ export const HandballClipConsultation = Object.freeze({
   consultationFilterOptions, filterConsultationClips, isSupportedConsultationClip,
   consultationClipsSamePlay, uniqueConsultationClips, consultationSummary,
   toggleConsultationSelection, selectionConsultationClips,
-  consultationPlaybackQueue, youtubeEmbedUrl, consultationSequenceAdvance,
+  consultationPlaybackQueue, hostedVideoEmbedUrl, consultationSequenceAdvance,
   consultationSequenceMessageDecision
 });

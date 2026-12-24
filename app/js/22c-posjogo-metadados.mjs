@@ -1,7 +1,7 @@
 // handball_muse dominio pos-jogo: 22c-posjogo-metadados.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Metadados por jogo, fusao por campo, tombstones, scrub e resumo.
-import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseYouTubeUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.101.0";
-import { mergeLocalAnalysis, mergeNvidiaPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeNvidiaPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.101.0";
+import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.102.0";
+import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.102.0";
 
 export function eventVideoWindow(metadata, event) {
   const at = eventPartAndSecond(event);
@@ -37,7 +37,7 @@ function normalizeGameMeta(raw) {
   // existir proveniencia ganham-na a partir da sugestao aplicada cuja
   // janela coincide, lado a lado (so o lado que a sugestao mudou).
   [["analise-local", normalizeLocalAnalysis(g.localAnalysis).suggestions],
-   ["nvidia", normalizeNvidiaPoc(g.nvidiaPoc).suggestions]].forEach(([source, suggestions]) => {
+   ["nvidia", normalizeAiPoc(g.nvidiaPoc).suggestions]].forEach(([source, suggestions]) => {
     Object.values(suggestions || {}).forEach(suggestion => {
       const clip = suggestion && clips[suggestion.clipId];
       if (!clip || suggestion.status !== "aplicada") return;
@@ -52,7 +52,7 @@ function normalizeGameMeta(raw) {
     });
   });
   const off = isObj(g.videoOffsets) ? g.videoOffsets : {};
-  const parsedVideo = parseYouTubeUrl(g.videoUrl);
+  const parsedVideo = parseHostedVideoUrl(g.videoUrl);
   const privacyKey = parsedVideo
     ? privacyConfirmationKey(parsedVideo.videoId, parsedVideo.playlistId) : "";
   const privacyFor = cleanText(g.privacyConfirmedFor, 120);
@@ -91,7 +91,7 @@ function normalizeGameMeta(raw) {
     clips, deletedClips,
     exports: normalizeExportRecords(g.exports),
     localAnalysis: normalizeLocalAnalysis(g.localAnalysis),
-    nvidiaPoc: normalizeNvidiaPoc(g.nvidiaPoc),
+    nvidiaPoc: normalizeAiPoc(g.nvidiaPoc),
     trackingPoc: normalizeTrackingPoc(g.trackingPoc),
     selections: (() => {
       const deletedSelections = {};
@@ -229,7 +229,7 @@ export function applyPostgamePatch(prevRaw, patch, now) {
   const versions = { ...prev.fieldVersions };
   const nextRaw = { ...prev, ...p };
   if ("videoUrl" in p || "privacyConfirmedAt" in p) {
-    const nextVideo = parseYouTubeUrl(p.videoUrl ?? prev.videoUrl);
+    const nextVideo = parseHostedVideoUrl(p.videoUrl ?? prev.videoUrl);
     const nextUrl = nextVideo ? nextVideo.url : sanitizePostgameVideoUrl(p.videoUrl ?? "");
     if (nextUrl !== prev.videoUrl ||
         (p.privacyConfirmedAt ?? null) !== prev.privacyConfirmedAt)
@@ -365,7 +365,7 @@ function mergeGameMeta(local, remote) {
     localAnalysis: mergeLocalAnalysis(a.localAnalysis, b.localAnalysis),
     // POC Nvidia: definicoes/execucoes/sugestoes fundem por ID; chave e
     // frames nunca entram no fragmento.
-    nvidiaPoc: mergeNvidiaPoc(a.nvidiaPoc, b.nvidiaPoc),
+    nvidiaPoc: mergeAiPoc(a.nvidiaPoc, b.nvidiaPoc),
     // Tracking POC: execucoes/trilhos anonimos e identidade manual fundem
     // por ID; frames e MP4 nunca entram no fragmento.
     trackingPoc: mergeTrackingPoc(a.trackingPoc, b.trackingPoc),

@@ -1,33 +1,33 @@
 // handball_muse dominio drive: 09d-drive-inspeccao.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
-import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
-const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
-const DRIVE_FAP_NAME = ctx.DRIVE_FAP_NAME;
-const chooseDriveFolder = (...args) => callModule("chooseDriveFolder", ...args);
-const findAuthorizedDriveFolder = (...args) => callModule("findAuthorizedDriveFolder", ...args);
+const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
+const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
+const chooseCloudFolder = (...args) => callModule("chooseCloudFolder", ...args);
+const findAuthorizedCloudFolder = (...args) => callModule("findAuthorizedCloudFolder", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const csvContent = (...args) => callModule("csvContent", ...args);
 const download = (...args) => callModule("download", ...args);
-const driveAccessToken = (...args) => callModule("driveAccessToken", ...args);
-const driveFetch = (...args) => callModule("driveFetch", ...args);
-const driveGamePath = (...args) => callModule("driveGamePath", ...args);
-const driveStatus = (...args) => callModule("driveStatus", ...args);
-const dryRunDriveSync = (...args) => callModule("dryRunDriveSync", ...args);
+const cloudAccessToken = (...args) => callModule("cloudAccessToken", ...args);
+const cloudFetch = (...args) => callModule("cloudFetch", ...args);
+const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
+const cloudStatus = (...args) => callModule("cloudStatus", ...args);
+const dryRunCloudSync = (...args) => callModule("dryRunCloudSync", ...args);
 const emptyUnfinishedGames = (...args) => callModule("emptyUnfinishedGames", ...args);
-const ensureDrivePath = (...args) => callModule("ensureDrivePath", ...args);
-const findDriveChild = (...args) => callModule("findDriveChild", ...args);
-const findDriveFile = (...args) => callModule("findDriveFile", ...args);
-const findDriveFiles = (...args) => callModule("findDriveFiles", ...args);
-const driveFileMetadata = (...args) => callModule("driveFileMetadata", ...args);
+const ensureCloudPath = (...args) => callModule("ensureCloudPath", ...args);
+const findCloudChild = (...args) => callModule("findCloudChild", ...args);
+const findCloudFile = (...args) => callModule("findCloudFile", ...args);
+const findCloudFiles = (...args) => callModule("findCloudFiles", ...args);
+const cloudFileMetadata = (...args) => callModule("cloudFileMetadata", ...args);
 const isLiveLocked = (...args) => callModule("isLiveLocked", ...args);
 const jsonContent = (...args) => callModule("jsonContent", ...args);
 const localBackupContent = (...args) => callModule("localBackupContent", ...args);
@@ -35,19 +35,19 @@ const mergeSessionGame = (...args) => callModule("mergeSessionGame", ...args);
 const newGame = (...args) => callModule("newGame", ...args);
 const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
-const readDriveConfigFromInputs = (...args) => callModule("readDriveConfigFromInputs", ...args);
+const readCloudConfigFromInputs = (...args) => callModule("readCloudConfigFromInputs", ...args);
 const realGames = (...args) => callModule("realGames", ...args);
 const render = (...args) => callModule("render", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const renderPreflight = (...args) => callModule("renderPreflight", ...args);
 const restoreStore = (...args) => callModule("restoreStore", ...args);
 const save = (...args) => callModule("save", ...args);
-const saveDriveConfig = (...args) => callModule("saveDriveConfig", ...args);
+const saveCloudConfig = (...args) => callModule("saveCloudConfig", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const teamCatalog = (...args) => callModule("teamCatalog", ...args);
-const testDriveConnection = (...args) => callModule("testDriveConnection", ...args);
-const translateDriveError = (...args) => callModule("translateDriveError", ...args);
-const uploadDriveFile = (...args) => callModule("uploadDriveFile", ...args);
+const testCloudConnection = (...args) => callModule("testCloudConnection", ...args);
+const translateCloudError = (...args) => callModule("translateCloudError", ...args);
+const uploadCloudFile = (...args) => callModule("uploadCloudFile", ...args);
 const validateGame = (...args) => callModule("validateGame", ...args);
 const deviceRole = (...args) => callModule("deviceRole", ...args);
 const deviceDisplayName = (...args) => callModule("deviceDisplayName", ...args);
@@ -59,8 +59,8 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.101.0";
-import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.101.0";
+import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.102.0";
+import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.102.0";
 // __HM_BODY__
 export function currentWriter(revision){
   return HandballDeviceSafety.makeWriter({
@@ -91,32 +91,32 @@ export function recordKnownBase(summary,writer){
   if(summary)ctx.driveConfig.knownBaseSummary=summary;
   const w=HandballDeviceSafety.sanitizeWriter(writer);
   if(w)ctx.driveConfig.lastKnownWriter=w;
-  saveDriveConfig();
+  saveCloudConfig();
   if(document.getElementById("deviceSecurityStatus"))renderDeviceSecurity();
 }
 // Inspeccao SO LEITURA da base da Drive: nao cria pastas, nao funde, nao
 // grava nada na Drive. Mostra pasta/base/jogos/eventos/revisao/escritor e
 // guarda a impressao (pasta+revisao+checksum+contagens) para confirmacao.
-export async function inspectDriveBaseReadOnly(){
+export async function inspectCloudBaseReadOnly(){
   // Trava so-leitura: nem derivados pendentes nem sync automatica podem
   // gravar na Drive enquanto se inspecciona.
   ctx._readOnlyInspection=true;
-  try{ return await inspectDriveBaseReadOnlyInner(); }
+  try{ return await inspectCloudBaseReadOnlyInner(); }
   finally{ ctx._readOnlyInspection=false; }
 }
-export async function inspectDriveBaseReadOnlyInner(){
-  readDriveConfigFromInputs();
+export async function inspectCloudBaseReadOnlyInner(){
+  readCloudConfigFromInputs();
   if(!ctx.driveConfig.folderChosen||!ctx.driveConfig.folderId)
     throw new Error("Escolhe primeiro a pasta raiz handballmuse existente. Nada foi gravado.");
-  await driveAccessToken(false);
-  const root=await driveFetch(DriveAdapter.fileUrl(ctx.driveConfig.folderId,"?fields=id,name,mimeType"));
-  const databaseFolder=await findDriveChild("00 - Base de Dados",ctx.driveConfig.folderId,
-    "application/vnd.google-apps.folder");
+  await cloudAccessToken(false);
+  const root=await cloudFetch(CloudFilesAdapter.fileUrl(ctx.driveConfig.folderId,"?fields=id,name,mimeType"));
+  const databaseFolder=await findCloudChild("00 - Base de Dados",ctx.driveConfig.folderId,
+    CloudFilesAdapter.folderMimeType);
   let remote=null,source="sem base",manifest=null;
   if(databaseFolder){
-    const prefetched=await findDriveFiles(
-      [DRIVE_DATABASE_NAME,HandballFragments.MANIFEST_NAME,DRIVE_FAP_NAME],databaseFolder.id);
-    const existing=prefetched[DRIVE_DATABASE_NAME]||null;
+    const prefetched=await findCloudFiles(
+      [CLOUD_DATABASE_NAME,HandballFragments.MANIFEST_NAME,CLOUD_OFFICIAL_NAME],databaseFolder.id);
+    const existing=prefetched[CLOUD_DATABASE_NAME]||null;
     try{
       const fragRead=await readFragmentedRemote(databaseFolder.id,existing,prefetched);
       manifest=fragRead.manifest; remote=fragRead.remote;
@@ -128,7 +128,7 @@ export async function inspectDriveBaseReadOnlyInner(){
       source="base central (manifesto inválido: "+(e.message||e)+")";
     }
     if(!remote&&existing){
-      remote=await driveFetch(DriveAdapter.mediaUrl(existing.id));
+      remote=await cloudFetch(CloudFilesAdapter.mediaUrl(existing.id));
       await verifyDatabaseChecksum(remote,"base inspeccionada da Drive");
       source="base central";
     }
@@ -164,7 +164,7 @@ export async function inspectDriveBaseReadOnlyInner(){
     context:inspectionContext,
     blockers:assessment.blockers,strongConfirmations:assessment.strongConfirmations,
     warnings:assessment.warnings};
-  saveDriveConfig(); renderDrive();
+  saveCloudConfig(); renderCloud();
   const el=$("driveInspectResult");
   const html="<b>Inspecção só leitura — nada foi gravado na Drive.</b>"+
     "<div>Pasta: "+escHtmlSafe(root.name||"")+" · fonte: "+escHtmlSafe(source)+"</div>"+
@@ -181,7 +181,7 @@ export async function inspectDriveBaseReadOnlyInner(){
         ?"<div><b>Há confirmação forte a decidir.</b> No primeiro acesso, lê o resumo e confirma explicitamente; nada foi gravado.</div>"
         :"<div><b>Sem bloqueios nem confirmações fortes.</b> No primeiro acesso a app confirma e sincroniza automaticamente; a sincronização volta a verificar revisão/checksum antes de gravar.</div>"));
   if(el)el.innerHTML=html;
-  driveStatus("Inspecção só leitura concluída: "+(remote?HandballDeviceSafety.summaryText(summary):"base não encontrada")+
+  cloudStatus("Inspecção só leitura concluída: "+(remote?HandballDeviceSafety.summaryText(summary):"base não encontrada")+
     ". Nada foi gravado na Drive.");
   return {root,remote,summary,assessment,source};
 }
@@ -219,7 +219,7 @@ export async function confirmInspectedBase(opts){
     confirmationMode:confirmedInFlow?(opts.automatic?"automatica-segura":"confirmada-no-fluxo"):"manual",
     context:inspectionContextNow(pending.source),summary};
   recordKnownBase(summary,summary.lastWriter);
-  saveDriveConfig(); renderDrive();
+  saveCloudConfig(); renderCloud();
   mostrarMensagem("Base inspeccionada confirmada ("+HandballDeviceSafety.summaryText(summary)+
     (confirmedInFlow?"). A sincronizar a seguir; a app volta a verificar revisão/checksum e faz backup antes de gravar.":
       "). Ainda nada foi gravado. Agora carrega Sincronizar agora; a app volta a verificar revisão/checksum e faz backup antes de gravar."));
@@ -255,11 +255,11 @@ export function assertSyncSafety(remote,manual){
       (assessment.conflict.localPending?
         "; alterações locais por enviar":"; sem alterações locais");
   if(assessment.blockers.length){
-    saveDriveConfig();
+    saveCloudConfig();
     throw new Error(assessment.blockers.join("\n\n"));
   }
   if(assessment.strongConfirmations.length){
-    saveDriveConfig();
+    saveCloudConfig();
     if(!manual)
       throw new Error("Sincronização automática parada por segurança: "+
         assessment.strongConfirmations.join(" ")+
@@ -298,7 +298,7 @@ export async function assertRoleWriteScope(remote,previousManifest,reusedFapEntr
     ctx.store.games.forEach(classifyGame);
     const built=await HandballFragments.buildFragments(syncStoreView(),
       Math.max(1,(Number(remote.revision)||0)+1),
-      {gamePathParts:driveGamePath,reuseEntries:reusedFapEntry?{fap:reusedFapEntry}:{}});
+      {gamePathParts:cloudGamePath,reuseEntries:reusedFapEntry?{fap:reusedFapEntry}:{}});
     localFragments=built.fragments;
   }catch(e){ localFragments=null; }
   const assessment=HandballPostgameSync.assessRoleWrite({
@@ -387,7 +387,7 @@ export function assertPostMergeNoUnexpectedShrink(remote,safety,manual){
 }
 export async function verifyCentralReadBack(saved,revision,payloadText){
   if(!saved||!saved.id)throw new Error("Leitura de volta: espelho central sem id devolvido pela Drive. Sincronização não declarada concluída.");
-  const back=await driveFetch(DriveAdapter.mediaUrl(saved.id));
+  const back=await cloudFetch(CloudFilesAdapter.mediaUrl(saved.id));
   await verifyDatabaseChecksum(back,"espelho central relido da Drive");
   const expected=JSON.parse(payloadText);
   const backSummary=HandballDeviceSafety.databaseSummary(back);
@@ -396,4 +396,4 @@ export async function verifyCentralReadBack(saved,revision,payloadText){
     throw new Error("Leitura de volta do espelho central não bate (revisão/checksum/contagens). Não declarar sincronizado; inspecciona a base em só leitura.");
   return backSummary;
 }
-export const api = registerModule("09d-drive-inspeccao.mjs", { inspectDriveBaseReadOnly, confirmInspectedBase, assertSyncSafety, currentWriter }, "drive");
+export const api = registerModule("09d-drive-inspeccao.mjs", { inspectCloudBaseReadOnly, confirmInspectedBase, assertSyncSafety, currentWriter }, "drive");

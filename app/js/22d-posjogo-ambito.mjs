@@ -201,11 +201,11 @@ export function localEditsBeyondRemote(localStore, remoteStore) {
           String(r.updatedAt || r.posicaoEditadaEm || ""))
       edits.push("atletas:" + cipa);
   });
-  const fapStamp = f => String((f && (f.actualizado || f.updatedAt || f.dataRecolha)) || "");
+  const officialStamp = f => String((f && (f.actualizado || f.updatedAt || f.dataRecolha)) || "");
   if (localStore && localStore.fap && localStore.fap.escaloes &&
       remoteStore && remoteStore.fap && remoteStore.fap.escaloes &&
       !sameContent(localStore.fap, remoteStore.fap) &&
-      fapStamp(localStore.fap) > fapStamp(remoteStore.fap))
+      officialStamp(localStore.fap) > officialStamp(remoteStore.fap))
     edits.push("fap");
   return [...new Set(edits)];
 }

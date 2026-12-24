@@ -15,6 +15,8 @@
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 //   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
+
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
   live: "Ao vivo (iPad)",
@@ -41,9 +43,9 @@ export function canRegisterLive(role) {
 // PIN/login local. Um aparelho
 // parcialmente configurado retoma no passo em falta sem repetir valores
 // ja guardados (campos mascarados nascem vazios = manter).
-export function googleOnboardingState(config) {
+export function cloudAccountOnboardingState(config) {
   const c = config || {};
-  const credentials = /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(c.clientId || "") &&
+  const credentials = CloudFilesAdapter.isClientId(c.clientId || "") &&
     String(c.apiKey || "").length >= 20;
   const role = !!normalizeDeviceRole(c.deviceRole) || !!c.lastSync; // legado ja sincronizado = Ao vivo
   const folder = !!(c.folderChosen && c.folderId);
@@ -66,8 +68,8 @@ export function googleOnboardingState(config) {
   else if (!synced) step = "sync";
   return { credentials, role, folder, inspected, inspectionBlocked, confirmed, synced, complete, step };
 }
-export function googleOnboardingComplete(config) {
-  return googleOnboardingState(config).complete;
+export function cloudAccountOnboardingComplete(config) {
+  return cloudAccountOnboardingState(config).complete;
 }
 
 const gamesOf = db => (db && Array.isArray(db.games) ? db.games : []);
@@ -75,7 +77,7 @@ const gamesOf = db => (db && Array.isArray(db.games) ? db.games : []);
 // usa as duas; base so com TESTE nunca conta como base real.
 export function isTestGame(game) { return !!(game && (game.teste || game.isTest)); }
 function countObj(v) { return v && typeof v === "object" ? Object.keys(v).length : 0; }
-function fapCounts(fap) {
+function officialCounts(fap) {
   const out = { fapEscaloes: 0, fapEquipas: 0, fapAtletas: 0, fapCalendario: 0, fapBoletins: 0 };
   if (!fap || typeof fap !== "object") return out;
   const escaloes = fap.escaloes && typeof fap.escaloes === "object" ? Object.values(fap.escaloes) : [];
@@ -123,7 +125,7 @@ export function databaseSummary(db) {
     deletedGames: countObj(db && db.deletedGames),
     deletedAtletas: countObj(db && db.deletedAtletas),
     deletedTreinos: countObj(db && db.deletedTreinos),
-    ...fapCounts(db && db.fap),
+    ...officialCounts(db && db.fap),
     ...postgameCounts(db && db.posjogo),
     checksum: db && typeof db.checksum === "string" ? db.checksum : null,
     manifestChecksum: db && typeof db.manifestChecksum === "string" ? db.manifestChecksum : null,
@@ -440,8 +442,7 @@ export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, opt
 const CREDENTIAL_KEY_PATTERNS = [
   /clientid/, /clientsecret/, /apikey/, /apisecret/, /accesstoken/,
   /refreshtoken/, /idtoken/, /authorization/, /bearer/, /password/,
-  /passwd/, /secret/, /credential/, /privatekey/, /nvapi/, /nvidia.*key/,
-  /google.*key/, /pinhash/, /pinsalt/, /pin/, /recoverycode/, /recoveryhash/, /recoverysalt/, /locallock/, /sessiontoken/
+  /passwd/, /secret/, /credential/, /privatekey/, AiHelperAdapter.credentialKeyPattern, /google.*key/, /pinhash/, /pinsalt/, /pin/, /recoverycode/, /recoveryhash/, /recoverysalt/, /locallock/, /sessiontoken/
 ];
 function credentialKeyHit(key) {
   const norm = String(key || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -496,7 +497,7 @@ export function findCredentialLeaksInText(text, secrets) {
     .filter(v => v.length >= 4).forEach(secret => {
       if (secretVariants(secret).some(v => body.includes(v))) leaks.push("texto:valor");
     });
-  if (/"(?:client[_-]?id|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|nvapi[^"]*|pin[_-]?hash|recovery[_-]?code)"\s*:/i.test(body))
+  if (AiHelperAdapter.credentialValuePattern.test(body) || /"(?:client[_-]?id|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|pin[_-]?hash|recovery[_-]?code)"\s*:/i.test(body))
     leaks.push("texto:chave");
   return [...new Set(leaks)];
 }
@@ -516,7 +517,7 @@ export function assertNoCredentialsInText(text, secrets, label) {
 
 export const HandballDeviceSafety = Object.freeze({
   DEVICE_ROLES, ROLE_LABELS, normalizeDeviceRole, roleLabel, canRegisterLive,
-  googleOnboardingState, googleOnboardingComplete, isTestGame,
+  cloudAccountOnboardingState, cloudAccountOnboardingComplete, isTestGame,
   databaseSummary, summaryText, writerText, sanitizeWriter, makeWriter,
   inspectionFingerprint, confirmationMatches, credentialFingerprint, inspectionContext, assessSyncSafety,
   shrinkingDeletions, unexpectedSummaryShrink, findCredentialLeaks, findCredentialLeaksInText, assertNoCredentials,

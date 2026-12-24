@@ -1,11 +1,11 @@
 // handball_muse dominio equipas: 08a-equipas-catalogo.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.101.0";
-import { normalizeEscalao, fapKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.101.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.102.0";
+import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.102.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -17,7 +17,7 @@ const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const pointsOf = (...args) => callModule("pointsOf", ...args);
 const realGames = (...args) => callModule("realGames", ...args);
 const render = (...args) => callModule("render", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const renderTabs = (...args) => callModule("renderTabs", ...args);
 const renderVoicePanel = (...args) => callModule("renderVoicePanel", ...args);
 const restoreStore = (...args) => callModule("restoreStore", ...args);
@@ -31,7 +31,7 @@ const logoEquipaUrl = (name, escalao) => {
   const esc = normalizeEscalao(escalao);
   const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
   if (fromLazy) return fromLazy;
-  const key = fapKeyForEscalao(esc);
+  const key = officialKeyForEscalao(esc);
   const escFap = key && ctx.store && ctx.store.fap && ctx.store.fap.escaloes
     ? ctx.store.fap.escaloes[key] : null;
   const match = escFap ? HandballIdentity.matchTeamIdentity(name, escFap.equipas || []).match : null;
@@ -85,7 +85,7 @@ export function rosterForTeam(team,season,escalao){
   // Plantel criado/inscricoes complementado pelo FAP do mesmo escalao/epoca:
   // CIPA primeiro, depois numero+nome; nunca duplicar nem exigir nome exacto.
   // Etapa 3: plantel FAP so do escalao exacto; nunca herdar de outro escalao.
-  const fapKey=fapKeyForEscalao(escalao);
+  const fapKey=officialKeyForEscalao(escalao);
   const escFap=fapKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[fapKey]:null;
   if(escFap&&(!escFap.epoca||!season||escFap.epoca===season||escFap.season===season)){
     const tm=HandballIdentity.matchTeamIdentity(team,escFap.equipas||[]);const t=tm.match;
@@ -116,7 +116,7 @@ export function uniqueRoster(roster){
 }
 export function knownGoalkeeper(roster,team,escalao){
   const esc=normalizeEscalao(escalao);
-  const fapKey=fapKeyForEscalao(esc);
+  const fapKey=officialKeyForEscalao(esc);
   const escFap=fapKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[fapKey]:null;
   const fapTeam=escFap?HandballIdentity.matchTeamIdentity(team,escFap.equipas||[]).match:null;
   return (roster||[]).find(p=>{
@@ -196,12 +196,12 @@ export function criarJogoComEquipas(opts,teste){
   save();setTab("live");render();
   return {game:g,...applied};
 }
-export function fapCompletoDisponivel(){
+export function officialCompletoDisponivel(){
   return !!(ctx.store.fap&&ctx.store.fap.escaloes&&
     Object.values(ctx.store.fap.escaloes).some(e=>(e.equipas||[]).some(t=>(t.plantel||[]).length)));
 }
-export async function garantirFapCompleto(){
-  if(fapCompletoDisponivel())return true;
+export async function garantirOfficialCompleto(){
+  if(officialCompletoDisponivel())return true;
   if(typeof ctx.loadDeferredData==="function"){
     try{await ctx.loadDeferredData();}catch(e){}
   }
@@ -263,4 +263,4 @@ export function scoreOf(g){
   return [evs.filter(e=>e.equipa==="MinhaEquipa"&&e.resultado==="Golo").length,
           evs.filter(e=>e.equipa==="Adversário"&&e.resultado==="Golo").length];
 }
-export const api = registerModule("08a-equipas-catalogo.mjs", { TABS, teamCatalog, rosterForTeam, uniqueRoster, knownGoalkeeper, aplicarEquipasAoJogo, criarJogoComEquipas, fapCompletoDisponivel, garantirFapCompleto, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf }, "equipas");
+export const api = registerModule("08a-equipas-catalogo.mjs", { TABS, teamCatalog, rosterForTeam, uniqueRoster, knownGoalkeeper, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, garantirOfficialCompleto, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf }, "equipas");

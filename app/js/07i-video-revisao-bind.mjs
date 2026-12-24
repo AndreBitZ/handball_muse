@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07i-video-revisao-bind.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -20,26 +20,26 @@ const HandballClipReview = lazyPostgameApi("HandballClipReview");
 const HandballClipExport = lazyPostgameApi("HandballClipExport");
 const HandballClipConsultation = lazyPostgameApi("HandballClipConsultation");
 const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
-const HandballNvidiaPoc = lazyPostgameApi("HandballNvidiaPoc");
+const HandballAiPoc = lazyPostgameApi("HandballAiPoc");
 const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
 const HandballVideoTabs = lazyPostgameApi("HandballVideoTabs");
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
-const driveGamePath = (...args) => callModule("driveGamePath", ...args);
+const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { download } from "./07a-exportacao.mjs?v=v8.101.0";
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.101.0";
-import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, hasLocalVideo, localVideoFiles, localVideoGenerations, parseVideoOffset, postgameMeta, postgameOperationRunning, stepLocalPlaylist, stopLocalPlaylist, updatePlaylistStatus, videoEventLabel, videoSecond } from "./07c-video-base-cortes.mjs?v=v8.101.0";
-import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.101.0";
-import { bindLocalAnalysisSection } from "./07e-video-analise-local.mjs?v=v8.101.0";
-import { bindNvidiaSection } from "./07f-video-nvidia.mjs?v=v8.101.0";
-import { bindTrackingPocSection } from "./07g-video-tracking.mjs?v=v8.101.0";
-import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.101.0";
+import { download } from "./07a-exportacao.mjs?v=v8.102.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.102.0";
+import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, hasLocalVideo, localVideoFiles, localVideoGenerations, parseVideoOffset, postgameMeta, postgameOperationRunning, stepLocalPlaylist, stopLocalPlaylist, updatePlaylistStatus, videoEventLabel, videoSecond } from "./07c-video-base-cortes.mjs?v=v8.102.0";
+import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.102.0";
+import { bindLocalAnalysisSection } from "./07e-video-analise-local.mjs?v=v8.102.0";
+import { bindAiSection } from "./07f-video-nvidia.mjs?v=v8.102.0";
+import { bindTrackingPocSection } from "./07g-video-tracking.mjs?v=v8.102.0";
+import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.102.0";
 // __HM_BODY__
 // Etapa 5: toda a revisao grava so no fragmento posjogo (clips + padroes
 // de margem aprendidos). Jogos/eventos nunca mudam ao rever.
@@ -232,16 +232,16 @@ export function readVideoMarginsFromForm(){
 }
 export function bindVideoSection(g,rerender){
   const videoRoot=document.querySelector('[data-game-section="video"]');
-  const goNvidiaSettings=()=>{
+  const goAiSettings=()=>{
     setTab("definicoes");
     const card=$("nvidiaSettingsCard"),input=$("nvidiaApiKey");
     if(card)card.scrollIntoView({behavior:"smooth",block:"start"});
     if(input&&!input.disabled)input.focus({preventScroll:true});
   };
   HandballVideoTabs.bindVideoWorkTabs(videoRoot,g.id,
-    {goSettings:goNvidiaSettings});
+    {goSettings:goAiSettings});
   if(videoRoot)videoRoot.querySelectorAll("[data-nvidia-settings-go]")
-    .forEach(button=>button.onclick=goNvidiaSettings);
+    .forEach(button=>button.onclick=goAiSettings);
   const exp=$("sessionExportBtn");
   if(exp)exp.onclick=()=>download(sessionFileName(g),sessionContent(g),"application/json");
   clipReviewShared.rerender=rerender;
@@ -259,7 +259,7 @@ export function bindVideoSection(g,rerender){
   bindExportSection(g,rerender);
   bindConsultationSection(g,rerender);
   bindLocalAnalysisSection(g,rerender);
-  bindNvidiaSection(g,rerender);
+  bindAiSection(g,rerender);
   bindTrackingPocSection(g,rerender);
   if(deviceRole()!=="postgame")return;
   const selectVisibleBtn=$("clipSelectVisibleBtn");
@@ -303,7 +303,7 @@ export function bindVideoSection(g,rerender){
 
   const urlInput=$("videoUrlInput"),privacyConfirm=$("videoPrivacyConfirm");
   if(urlInput&&privacyConfirm)urlInput.oninput=()=>{
-    const parsed=HandballPostgameSync.parseYouTubeUrl(urlInput.value);
+    const parsed=HandballPostgameSync.parseHostedVideoUrl(urlInput.value);
     const meta=postgameMeta(g);
     if(!parsed||parsed.videoId!==meta.videoId||parsed.playlistId!==meta.playlistId)
       privacyConfirm.checked=false;
@@ -311,7 +311,7 @@ export function bindVideoSection(g,rerender){
   const saveBtn=$("videoSaveBtn");
   if(saveBtn)saveBtn.onclick=()=>{
     const raw=$("videoUrlInput").value.trim();
-    const parsed=raw?HandballPostgameSync.parseYouTubeUrl(raw):null;
+    const parsed=raw?HandballPostgameSync.parseHostedVideoUrl(raw):null;
     const off1Raw=$("videoOffset1Input").value.trim();
     const off2Raw=$("videoOffset2Input").value.trim();
     const off1=parseVideoOffset(off1Raw);

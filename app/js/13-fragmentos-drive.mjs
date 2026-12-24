@@ -20,8 +20,9 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.102.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -123,23 +124,16 @@ export function orphanRetentionPlan(files, manifest, now){
     policy:"referenciados sempre; candidatos orfaos >90 dias; nada apagado sem aprovacao"};
 }
 // FAP: escolher o mais rico/recente; empate fica o local (sem regressao).
-export function fapScore(fap){
-  if(!fap||!fap.escaloes) return -1;
-  let n=0; Object.values(fap.escaloes).forEach(e=>{ if(!e)return;
-    n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.calendario||[]).length*4+
-      (e.calendario||[]).filter(j=>j&&j.golosCasa==null).length*2+(e.classificacao||[]).length*5+
-      (e.equipas||[]).reduce((m,t)=>m+((t&&t.plantel)||[]).length,0); });
-  return n;
-}
-export function chooseFap(local,remote){
+export function officialScore(fap){ return OfficialDataAdapter.score(fap); }
+export function chooseOfficial(local,remote){
   if(!remote||!remote.escaloes) return local||remote||null;
   if(!local||!local.escaloes) return remote;
   const lt=Date.parse(local.actualizado||local.updatedAt||local.dataRecolha||"")||0;
   const rt=Date.parse(remote.actualizado||remote.updatedAt||remote.dataRecolha||"")||0;
   let winner,loser;
-  if(rt>lt&&fapScore(remote)>=fapScore(local)*0.9){winner=remote;loser=local;}
-  else if(lt>rt&&fapScore(local)>=fapScore(remote)*0.9){winner=local;loser=remote;}
-  else if(fapScore(remote)>fapScore(local)){winner=remote;loser=local;}
+  if(rt>lt&&officialScore(remote)>=officialScore(local)*0.9){winner=remote;loser=local;}
+  else if(lt>rt&&officialScore(local)>=officialScore(remote)*0.9){winner=local;loser=remote;}
+  else if(officialScore(remote)>officialScore(local)){winner=remote;loser=local;}
   else{winner=local;loser=remote;}
   // Nunca perder calendario/jogos/classificacao na escolha entre blocos:
   // um bloco antigo sem calendario nao pode esconder o fim de semana.
@@ -160,10 +154,8 @@ export function chooseFap(local,remote){
   });
   return out;
 }
-export function fapIsComplete(fap){ return !fap||!!fap.escaloes; }
-export function fapIsRefPlaceholder(fap){
-  return !!(fap&&fap.ref&&!fap.escaloes);
-}
+export function officialIsComplete(fap){ return OfficialDataAdapter.isComplete(fap); }
+export function officialIsRefPlaceholder(fap){ return OfficialDataAdapter.isRefPlaceholder(fap); }
 // Atleta: campos do mais recente, lacunas preenchidas pelo outro,
 // inscricoes unidas (nunca perder inscricao por merge).
 export function mergeAthlete(local,remote){
@@ -217,7 +209,7 @@ function defaultGameFolderParts(g) {
 // Cada fragmento: { key, kind, path (partes, incl. nome do ficheiro),
 // fileName, revision, checksum, bytes, data, content (JSON do ficheiro) }.
 // opts.gamePathParts(g) pode injectar o caminho canonico da app
-// (driveGamePath); sem ele usa a mesma convencao epoca/escalao/equipa/
+// (cloudGamePath); sem ele usa a mesma convencao epoca/escalao/equipa/
 // campeonato/Jogos/jogo.
 export async function buildFragments(store, revision, opts) {
   if (!store || !Array.isArray(store.games))
@@ -228,7 +220,7 @@ export async function buildFragments(store, revision, opts) {
   // FAP apenas referenciado (lazy por resolver) nunca entra num fragmento
   // novo: substituia o bloco completo no manifesto. So reutilizar a
   // entrada remota existente, ou resolver antes de construir.
-  if(fapIsRefPlaceholder(store.fap)&&!((opts&&opts.reuseEntries)&&(opts.reuseEntries.fap)))
+  if(officialIsRefPlaceholder(store.fap)&&!((opts&&opts.reuseEntries)&&(opts.reuseEntries.fap)))
     throw new Error("Fragmentos: FAP por resolver (so referencia). Nada foi gravado; resolve o bloco FAP completo ou reutiliza a entrada remota.");
   const seen = new Set();
   store.games.forEach(g => {
@@ -394,7 +386,7 @@ export function diffFragments(fragments, previousManifest) {
 }
 
 // assembleFragments(manifest, fragmentsByKey) -> objecto de base remota com
-// o mesmo formato que mergeDriveDatabase consome da base central.
+// o mesmo formato que mergeCloudDatabase consome da base central.
 // fragmentsByKey: Map ou objecto simples key -> objecto do ficheiro.
 // Qualquer checksum que nao bata lanca erro; quem chama cai para a central
 // ou recusa sem sobrescrever.
@@ -487,7 +479,7 @@ export function pendingEntries(fragments, revision, error, queuedAt) {
 export const HandballFragments = Object.freeze({
   FRAGMENT_SCHEMA, MANIFEST_SCHEMA, MANIFEST_NAME, FRAGMENT_VERSION,
   canonicalJson, sha256Hex, fragmentChecksum, contentChecksum, mapLimit,
-  centralMirrorDue, backupDue, compactJson, formatSyncTimings, fapIsComplete, fapIsRefPlaceholder,
-  backupRetention, orphanRetentionPlan, fapScore, chooseFap, mergeAthlete, buildFragments, buildManifest,
+  centralMirrorDue, backupDue, compactJson, formatSyncTimings, officialIsComplete, officialIsRefPlaceholder,
+  backupRetention, orphanRetentionPlan, officialScore, chooseOfficial, mergeAthlete, buildFragments, buildManifest,
   validateManifest, diffFragments, assembleFragments, pendingEntries
 });

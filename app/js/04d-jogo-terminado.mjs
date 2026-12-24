@@ -1,12 +1,12 @@
 // handball_muse dominio equipas: 04d-jogo-terminado.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.101.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.102.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.102.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -19,8 +19,8 @@ const bindFase4 = g => { if(ctx.bindFase4) ctx.bindFase4(g); };
 const fase5Html = g => ctx.fase5Html ? ctx.fase5Html(g) : "";
 const bindFase5 = g => { if(ctx.bindFase5) ctx.bindFase5(g); };
 const classifyGame = (...args) => callModule("classifyGame", ...args);
-const fapData = (...args) => callModule("fapData", ...args);
-const fapHistoricoHtml = (...args) => callModule("fapHistoricoHtml", ...args);
+const officialData = (...args) => callModule("officialData", ...args);
+const officialHistoricoHtml = (...args) => callModule("officialHistoricoHtml", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
 const homeLabel = (...args) => callModule("homeLabel", ...args);
 const logoEquipaUrl = (...args) => callModule("logoEquipaUrl", ...args);
@@ -39,8 +39,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml } from "./04a-jogos.mjs?v=v8.101.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.101.0";
+import { fotoHtml } from "./04a-jogos.mjs?v=v8.102.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.102.0";
 // __HM_BODY__
 export function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));} // legado: converter indice, nao e o rating ajustado
 export function ratingHtml(rating,known=true){if(known===false||rating==null)return `<span style="background:#64748b;color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">— sem minutos</span>`;
@@ -306,7 +306,7 @@ export function abrirJogo(id,backCipa){
     <section data-game-section="video" hidden>${ctx.lazyLoaded&&ctx.lazyLoaded.posjogo
       ? videoSectionHtml(g)+defensiveReviewHtml(g)
       : '<div class="detailBox"><h3>Vídeo pós-jogo</h3><p class="hint">Os módulos de cortes, revisão, exportação e análise só carregam ao abrir esta aba, para não pesar o arranque e o registo ao vivo no iPad.</p><p id="posjogoLazyStatus" class="hint">A carregar quando abrires Vídeo…</p></div>'}</section>
-    <section data-game-section="fap" hidden>${reconciliationHtml(g)}${fapHistoricoHtml(g.teamName,g.escalao,g.season)}${fapHistoricoHtml(g.oppName,g.escalao,g.season)}</section>
+    <section data-game-section="fap" hidden>${reconciliationHtml(g)}${officialHistoricoHtml(g.teamName,g.escalao,g.season)}${officialHistoricoHtml(g.oppName,g.escalao,g.season)}</section>
   </div>`;
   abrirOverlayPerfil();
   const grb=$("gameReportBtn"); if(grb)grb.onclick=()=>abrirRelatorios(g.id,g.oppName,g.escalao,g.season);

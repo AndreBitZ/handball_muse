@@ -331,3 +331,29 @@ tempo real (evento, plantel, campo e minutos) e, em erro, repõe o
 snapshot no mesmo objecto sem despachar a acção. Avisos não bloqueiam o
 registo ao vivo. O histórico central guarda só tipo/sequência e
 metadados da última mutação, nunca payloads.
+
+## Arquitectura bloco E — fornecedores e tipos
+
+Fora de `00e-adaptadores.mjs` a app usa portas neutras:
+`CloudFilesAdapter`, `OfficialDataAdapter`, `HostedVideoAdapter` e
+`AiHelperAdapter` (`HandballAdapters.cloud/official/hostedVideo/ai`).
+Funções/constantes exportadas já não levam nome de fornecedor; globais
+Google/Picker, MIME de pasta, formato de Client ID, origem/comandos do
+player de vídeo, modelo depreciado e padrões de credencial IA vivem no
+adaptador. Texto visível (Drive, FAP, YouTube, Nvidia), IDs DOM e chaves
+guardadas/sincronizadas mantêm-se para não mudar comportamento nem dados.
+
+A recolha oficial continua externa à app por desenho: entra como bloco
+sincronizado e a fronteira é `OfficialDataAdapter.validateCollection`
+(forma, escalões sénior/Sub18, contagens e época), com
+`score/calendarCount/collectionSeason/isComplete/isRefPlaceholder`
+delegados pelos módulos de sync/leitura. A app não recolhe, não inventa
+e não mistura Dados obtidos com Dados FAP.
+
+Tipos JSDoc são verificados sem build: `npm run tipos`
+(`scripts/tipos.mjs` + `tsconfig.json`, `tsc --noEmit`, TypeScript só
+devDependency) cobre contratos, versão, estado central, componentes,
+adaptadores e núcleo estatístico. O runner de qualidade inclui
+`tipos-jsdoc` no rápido e no completo; CI corre a mesma qualidade
+completa depois de `npm install`. Não há ficheiros gerados nem runtime
+novo na app.

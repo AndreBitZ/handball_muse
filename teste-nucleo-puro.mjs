@@ -7,12 +7,12 @@ import fs from "node:fs";
 import {
   HandballStats, XG, xgOf, ratingBreakdown, goalkeeperRatingBreakdown,
   pointsOf, pairInfo, isPaceSimpleEvent, isPaceCompleteEvent
-} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.100.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.100.0";
-import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.100.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.100.0";
-import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.100.0";
-import { HandballAdapters, DriveAdapter, FapAdapter, YouTubeAdapter, NvidiaAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.100.0";
+} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.102.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.102.0";
+import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.102.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.102.0";
+import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.102.0";
+import { HandballAdapters, CloudFilesAdapter, OfficialDataAdapter, HostedVideoAdapter, AiHelperAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.102.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -134,28 +134,58 @@ ok("fronteira pura: sem browser/storage/rede/interface", () => {
 });
 
 ok("adaptadores etapa6: Drive/FAP/YouTube/Nvidia isolados e comportamento igual", () => {
-  assert.equal(HandballAdapters.drive, DriveAdapter);
-  assert.match(DriveAdapter.mediaUrl("a/b"), /files\/a%2Fb\?alt=media$/);
-  assert.match(DriveAdapter.uploadUrl(null, "id,name"), /uploadType=multipart&fields=id%2Cname$/);
-  assert.equal(DriveAdapter.isVideoHost("https://drive.google.com/file/x"), true);
-  assert.equal(FapAdapter.safeImageUrl("https://portal.fpa.pt/foto.jpg"), "https://portal.fpa.pt/foto.jpg");
-  assert.equal(FapAdapter.safeImageUrl("https://exemplo.pt/foto.jpg"), "");
-  assert.equal(FapAdapter.escalaoKey("Sub18 Feminino"), "sub18");
-  assert.equal(FapAdapter.escalaoKey("Sub16 Feminino"), null);
-  const parsed = YouTubeAdapter.parse("https://youtu.be/abcDEF123_-?list=PLabcDEF123");
+  assert.deepEqual(Object.keys(HandballAdapters), ["cloud", "official", "hostedVideo", "ai"]);
+  assert.equal(HandballAdapters.cloud, CloudFilesAdapter);
+  assert.match(CloudFilesAdapter.mediaUrl("a/b"), /files\/a%2Fb\?alt=media$/);
+  assert.match(CloudFilesAdapter.uploadUrl(null, "id,name"), /uploadType=multipart&fields=id%2Cname$/);
+  assert.equal(CloudFilesAdapter.isVideoHost("https://drive.google.com/file/x"), true);
+  assert.equal(OfficialDataAdapter.safeImageUrl("https://portal.fpa.pt/foto.jpg"), "https://portal.fpa.pt/foto.jpg");
+  assert.equal(OfficialDataAdapter.safeImageUrl("https://exemplo.pt/foto.jpg"), "");
+  assert.equal(OfficialDataAdapter.escalaoKey("Sub18 Feminino"), "sub18");
+  assert.equal(OfficialDataAdapter.escalaoKey("Sub16 Feminino"), null);
+  const parsed = HostedVideoAdapter.parse("https://youtu.be/abcDEF123_-?list=PLabcDEF123");
   assert.equal(parsed.videoId, "abcDEF123_-");
-  assert.equal(YouTubeAdapter.timestampUrl(parsed.url, 65), parsed.url + "&t=65");
-  assert.match(YouTubeAdapter.embedUrl(parsed.videoId, 5, { autoplay: true }),
+  assert.equal(HostedVideoAdapter.timestampUrl(parsed.url, 65), parsed.url + "&t=65");
+  assert.match(HostedVideoAdapter.embedUrl(parsed.videoId, 5, { autoplay: true }),
     /enablejsapi=1.*start=5.*autoplay=1/);
-  assert.equal(YouTubeAdapter.parse("https://exemplo.pt/watch?v=abcDEF123"), null);
-  assert.equal(NvidiaAdapter.isBridgeOrigin(NvidiaAdapter.helperBase), true);
-  assert.equal(NvidiaAdapter.bridgeOrigin({ origin: "https://exemplo.pt" }), "");
-  assert.ok(NvidiaAdapter.defaultModel.includes("nemotron"));
+  assert.equal(HostedVideoAdapter.parse("https://exemplo.pt/watch?v=abcDEF123"), null);
+  assert.equal(AiHelperAdapter.isBridgeOrigin(AiHelperAdapter.helperBase), true);
+  assert.equal(AiHelperAdapter.bridgeOrigin({ origin: "https://exemplo.pt" }), "");
+  assert.ok(AiHelperAdapter.defaultModel.includes("nemotron"));
+  // Bloco E: globais/protocolo do fornecedor so no adaptador.
+  const calls = [];
+  const env = {
+    google: {accounts:{oauth2:{initTokenClient:o=>({options:o})}},
+      picker:{PickerBuilder:class{}, DocsView:class{setIncludeFolders(){return this}setSelectFolderEnabled(){return this}setMimeTypes(m){calls.push(m);return this}},
+        ViewId:{DOCS:"docs"}, Action:{LOADED:"loaded"}}},
+    gapi:{load:(name,options)=>calls.push(name)}
+  };
+  assert.equal(CloudFilesAdapter.isIdentityReady(env), true);
+  assert.equal(CloudFilesAdapter.isPickerReady(env), true);
+  assert.equal(CloudFilesAdapter.createTokenClient(env,{scope:"x"}).options.scope, "x");
+  CloudFilesAdapter.loadPicker(env,{}); CloudFilesAdapter.createFolderView(env);
+  assert.deepEqual(calls, ["picker", CloudFilesAdapter.folderMimeType]);
+  assert.equal(CloudFilesAdapter.pickerAction(env,"LOADED"), "loaded");
+  assert.match(CloudFilesAdapter.folderQuery("handballmuse"), /mimeType = 'application\/vnd\.google-apps\.folder'/);
+  assert.equal(HostedVideoAdapter.isPlayerOrigin("https://www.youtube-nocookie.com"), true);
+  assert.equal(HostedVideoAdapter.isPlayerOrigin("https://exemplo.pt"), false);
+  assert.deepEqual(JSON.parse(HostedVideoAdapter.playerCommand("seekTo",[5,true])),
+    {event:"command",func:"seekTo",args:[5,true]});
+  assert.equal(AiHelperAdapter.isDeprecatedModel("meta/llama-3.2-11b-vision"), true);
+  const collection = {actualizado:"2026-12-21", escaloes:{senior:{equipas:[{nome:"A",plantel:[{cipa:"1"}]}],
+    jogos:[{data:"2026-12-20"}], calendario:[{data:"2027-01-09",golosCasa:null}], classificacao:[{}]}}};
+  const report = OfficialDataAdapter.validateCollection(collection);
+  assert.equal(report.ok, true); assert.equal(report.season, "2026-27");
+  assert.deepEqual(report.counts, {escaloes:1,equipas:1,atletas:1,jogos:1,calendario:1,classificacao:1});
+  assert.equal(OfficialDataAdapter.calendarCount(collection), 1);
+  assert.ok(OfficialDataAdapter.score(collection) > 0);
+  assert.equal(OfficialDataAdapter.validateCollection({escaloes:{sub16:{}}}).ok, false);
+  assert.equal(OfficialDataAdapter.validateCollection({ref:"fap.json"}).ok, true);
 });
 {
   let seen = null;
-  const res = await DriveAdapter.request({
-    url: DriveAdapter.mediaUrl("x"), token: "token-teste",
+  const res = await CloudFilesAdapter.request({
+    url: CloudFilesAdapter.mediaUrl("x"), token: "token-teste",
     fetchImpl: async (url, options) => { seen = { url, options }; return { ok: true }; }
   });
   assert.equal(res.ok, true);

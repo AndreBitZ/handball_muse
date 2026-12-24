@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.101.0";
-import { normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.101.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.102.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.102.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -17,7 +17,7 @@ const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const pointsOf = (...args) => callModule("pointsOf", ...args);
 const realGames = (...args) => callModule("realGames", ...args);
 const render = (...args) => callModule("render", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const renderTabs = (...args) => callModule("renderTabs", ...args);
 const renderVoicePanel = (...args) => callModule("renderVoicePanel", ...args);
 const restoreStore = (...args) => callModule("restoreStore", ...args);
@@ -31,7 +31,7 @@ const logoEquipaUrl = (name, escalao) => {
   const esc = normalizeEscalao(escalao);
   const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
   if (fromLazy) return fromLazy;
-  const key = fapKeyForEscalao(esc);
+  const key = officialKeyForEscalao(esc);
   const escFap = key && ctx.store && ctx.store.fap && ctx.store.fap.escaloes
     ? ctx.store.fap.escaloes[key] : null;
   const match = escFap ? HandballIdentity.matchTeamIdentity(name, escFap.equipas || []).match : null;
@@ -138,7 +138,7 @@ export function renderSettingsTab(){
   if(phY)phY.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.photosYouth=!!phY.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["photosYouth","prefsUpdatedAt"]});if(!phY.checked)clearPhotoCacheAll();save({touchGame:false});render();};
   const psb=$("playsSaveBtn");
   if(psb)psb.onclick=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["plays","prefsUpdatedAt"]});save({touchGame:false});render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
-  renderDrive();
+  renderCloud();
   restoreFormState($("panel-definicoes"),preserved);
 }
 // v8.33.0: cache compacta do calendario (so fixtures proximos + logos),

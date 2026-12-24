@@ -17,7 +17,7 @@ export function normalizeEscalao(value, keyHint) {
   if (/\b(senior|seniores)\b/.test(flat)) return masc ? "Sénior Masculino" : "Sénior Feminino";
   return raw;
 }
-export function fapKeyForEscalao(value, keyHint) {
+export function officialKeyForEscalao(value, keyHint) {
   const esc = normalizeEscalao(value, keyHint);
   return esc === "Sénior Feminino" ? "senior" : esc === "Sub18 Feminino" ? "sub18" : null;
 }

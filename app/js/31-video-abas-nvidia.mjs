@@ -2,8 +2,8 @@
 // Video por abas de trabalho; a chave Nvidia vive nas Definicoes.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.101.0";
-import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.101.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.102.0";
+import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.102.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },
@@ -123,7 +123,7 @@ export function bindVideoWorkTabs(root, gameId, deps = {}) {
 
 // Avancado mostra apenas estado e atalho: o campo da chave vive nas
 // Definicoes, para nao haver duas entradas nem valores duplicados.
-export function nvidiaKeyStatusHtml(configured, canEdit) {
+export function aiKeyStatusHtml(configured, canEdit) {
   if (!canEdit) return `<div class="videoCard nvidiaKeyCard" id="nvidiaKeyCard">
     <h4>API Nvidia — só no Mac</h4>
     <p class="hint">O ajudante local corre no Mac, a partir de <b>Mais → Definições → API Nvidia</b>.
@@ -182,5 +182,5 @@ export const HandballVideoTabs = Object.freeze({
   VIDEO_WORK_TABS, isVideoWorkTab, rememberedVideoWorkTab,
   rememberVideoWorkTab, initialVideoWorkTab, videoWorkTabsHtml,
   videoPanelOpenHtml, videoNextBannerHtml, activateVideoWorkTab,
-  bindVideoWorkTabs, videoNextByTab, nvidiaKeyStatusHtml
+  bindVideoWorkTabs, videoNextByTab, aiKeyStatusHtml
 });

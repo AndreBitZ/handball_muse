@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 07b-drive-config.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.101.0";
-import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.102.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -21,27 +21,27 @@ const HandballClipReview = lazyPostgameApi("HandballClipReview");
 const HandballClipExport = lazyPostgameApi("HandballClipExport");
 const HandballClipConsultation = lazyPostgameApi("HandballClipConsultation");
 const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
-const HandballNvidiaPoc = lazyPostgameApi("HandballNvidiaPoc");
+const HandballAiPoc = lazyPostgameApi("HandballAiPoc");
 const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
 const HandballVideoTabs = lazyPostgameApi("HandballVideoTabs");
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
-const driveGamePath = (...args) => callModule("driveGamePath", ...args);
+const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
 const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
 // __HM_BODY__
 // Google Drive: OAuth no browser (drive.file), sem segredos na app publicada.
 // A pasta raiz handballmuse é autorizada uma vez no Google Picker; a app cria a estrutura.
-export const DRIVE_SCOPE = DriveAdapter.scope;
+export const CLOUD_SCOPE = CloudFilesAdapter.scope;
 ctx.driveConfig= {};
 try { ctx.driveConfig = JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}"); } catch(e) { ctx.driveConfig = {}; }
 ctx.driveToken= null; ctx.driveTokenExpiry= 0;
-export const DRIVE_DATABASE_NAME = "handball_muse_base_dados.json";
-export const DRIVE_FAP_NAME = "handball_muse_fap.json";
+export const CLOUD_DATABASE_NAME = "handball_muse_base_dados.json";
+export const CLOUD_OFFICIAL_NAME = "handball_muse_fap.json";
 ctx.driveSyncPromise= null; ctx.driveSyncTimer= null;
 if(ctx.driveConfig.database===undefined) ctx.driveConfig.database = true;
 // Fase 3 activa por defeito (v6.2.0, ordem do André): aparelhos novos e
@@ -90,7 +90,7 @@ export function firstConnectionConfirmed(){
     (fc.status==="confirmed"&&(!fc.folderId||fc.folderId===ctx.driveConfig.folderId)&&
       (!fc.configGeneration||Number(fc.configGeneration)===Number(ctx.driveConfig.configGeneration||0))));
 }
-export function invalidateDriveTrust(reason){
+export function invalidateCloudTrust(reason){
   ctx.driveToken=null; ctx.driveTokenExpiry=0; ctx.driveTokenClientId=null;
   ctx._driveTokenPromise=null;
   ctx.driveConfig.configGeneration=Number(ctx.driveConfig.configGeneration||0)+1;
@@ -109,7 +109,7 @@ export function invalidateDriveTrust(reason){
   ctx.driveConfig.fragmentBaseline=null;
   ctx.driveConfig.derivedPaths={};
   ctx.driveConfig.pendingDerivedCleanups=[];
-  saveDriveConfig(); renderDrive();
+  saveCloudConfig(); renderCloud();
   return ctx.driveConfig.configGeneration;
 }
 export function credentialValues(){
@@ -123,9 +123,9 @@ export function assertNoLocalCredentials(value,label){
 export function assertNoLocalCredentialsInText(text,label){
   return HandballDeviceSafety.assertNoCredentialsInText(text,credentialValues(),label);
 }
-export const driveStatus = msg => { $("driveStatus").textContent = msg; };
+export const cloudStatus = msg => { $("cloudStatus").textContent = msg; };
 export let driveConfigQuotaWarned=false;
-export function pruneDriveIdCaches(){
+export function pruneCloudIdCaches(){
   // IDs em cache crescem sem limite (pastas/fragmentos por epoca): poda
   // os mais antigos; um ID podado so custa uma nova pesquisa na Drive.
   for(const field of ["folderIds","fileIds"]){
@@ -135,8 +135,8 @@ export function pruneDriveIdCaches(){
     if(keys.length>300) keys.slice(0,keys.length-300).forEach(k=>delete cache[k]);
   }
 }
-export function saveDriveConfig(){
-  pruneDriveIdCaches();
+export function saveCloudConfig(){
+  pruneCloudIdCaches();
   try{ localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(ctx.driveConfig)); }
   catch(e){
     // Quota cheia: libertar caches de IDs e tentar uma vez; avisar uma vez
@@ -150,4 +150,4 @@ export function saveDriveConfig(){
   }
 }
 
-export const api = registerModule("07b-drive-config.mjs", { DRIVE_SCOPE, DRIVE_DATABASE_NAME, DRIVE_FAP_NAME, driveStatus, saveDriveConfig, deviceRole, deviceDisplayName, firstConnectionConfirmed, invalidateDriveTrust, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText }, "definicoes");
+export const api = registerModule("07b-drive-config.mjs", { CLOUD_SCOPE, CLOUD_DATABASE_NAME, CLOUD_OFFICIAL_NAME, cloudStatus, saveCloudConfig, deviceRole, deviceDisplayName, firstConnectionConfirmed, invalidateCloudTrust, credentialValues, assertNoLocalCredentials, assertNoLocalCredentialsInText }, "definicoes");

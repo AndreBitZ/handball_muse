@@ -4,8 +4,9 @@
 // confirma automaticamente apenas sem bloqueios/confirmacoes fortes e
 // sincroniza. Risco para e pede confirmacao explicita no mesmo ecra;
 // pasta manual so aparece se a procura autorizada falhar. Sem PIN.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.102.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);
@@ -18,7 +19,7 @@ let strongFingerprint = null;
 let lastCredentialsConfigured = null;
 
 function state() {
-  return HandballDeviceSafety.googleOnboardingState(ctx.driveConfig || {});
+  return HandballDeviceSafety.cloudAccountOnboardingState(ctx.driveConfig || {});
 }
 function setMessage(text, isError) {
   const node = el("localLockMessage");
@@ -42,7 +43,7 @@ function stageIndex() {
   const i = STAGES.findIndex(([key]) => key === flowStage);
   return i < 0 ? -1 : i;
 }
-export function renderGoogleOnboarding() {
+export function renderCloudAccountOnboarding() {
   const view = el("localLockView-google");
   if (!view) return state();
   const s = state();
@@ -145,10 +146,10 @@ function saveCredentialsAndRole() {
   const candidateClientId = clientId || ctx.driveConfig.clientId || "";
   const candidateApiKey = apiKey || ctx.driveConfig.apiKey || "";
   clearCredentialInputs();
-  if (!/^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(candidateClientId)) {
+  if (!CloudFilesAdapter.isClientId(candidateClientId)) {
     const details = el("onboardingCredentialsDetails");
     if (details) details.open = true;
-    throw new Error("Falta um Client ID Google válido (termina em .apps.googleusercontent.com). Cola-o uma vez e volta a Ligar e sincronizar.");
+    throw new Error("Falta um Client ID Google válido (termina em " + CloudFilesAdapter.clientIdSuffix + "). Cola-o uma vez e volta a Ligar e sincronizar.");
   }
   if (String(candidateApiKey).length < 20) {
     const details = el("onboardingCredentialsDetails");
@@ -158,8 +159,8 @@ function saveCredentialsAndRole() {
   const trustChanged = candidateClientId !== ctx.driveConfig.clientId ||
     candidateApiKey !== ctx.driveConfig.apiKey ||
     role !== ctx.driveConfig.deviceRole;
-  if (trustChanged && typeof ctx.invalidateDriveTrust === "function")
-    ctx.invalidateDriveTrust("onboarding-configuracao-mudou");
+  if (trustChanged && typeof ctx.invalidateCloudTrust === "function")
+    ctx.invalidateCloudTrust("onboarding-configuracao-mudou");
   ctx.driveConfig.clientId = candidateClientId;
   ctx.driveConfig.apiKey = candidateApiKey;
   ctx.driveConfig.deviceRole = role;
@@ -167,9 +168,9 @@ function saveCredentialsAndRole() {
   ["onboardingRole", "onboardingDeviceName"].forEach(id => {
     const n = el(id); if (n) delete n.dataset.dirty;
   });
-  call("saveDriveConfig");
-  if (typeof ctx.renderDrive === "function") ctx.renderDrive();
-  renderGoogleOnboarding();
+  call("saveCloudConfig");
+  if (typeof ctx.renderCloud === "function") ctx.renderCloud();
+  renderCloudAccountOnboarding();
 }
 function showInspection(r) {
   const box = el("onboardingInspectResult");
@@ -188,32 +189,32 @@ function showInspection(r) {
   box.style.whiteSpace = "pre-line";
 }
 function afterSync() {
-  const s = renderGoogleOnboarding();
+  const s = renderCloudAccountOnboarding();
   if (!s.complete && typeof ctx.shellSyncBlock === "function" && ctx.shellSyncBlock().length) {
     setMessage("Sincronização parada pelas cascas vazias deste aparelho. Apaga-as no botão abaixo e carrega Ligar e sincronizar outra vez.", true);
     return false;
   }
-  if (s.complete && typeof ctx.continueAfterGoogleOnboarding === "function") {
+  if (s.complete && typeof ctx.continueAfterCloudAccountOnboarding === "function") {
     flowStage = "done";
     setMessage("Google sincronizado. A abrir directamente no Hoje.");
-    renderGoogleOnboarding();
-    ctx.continueAfterGoogleOnboarding();
+    renderCloudAccountOnboarding();
+    ctx.continueAfterCloudAccountOnboarding();
     return true;
   }
   return s.complete;
 }
 async function run(label, fn, after, onError) {
   if (busy) return;
-  busy = true; renderGoogleOnboarding(); setStatus(label);
+  busy = true; renderCloudAccountOnboarding(); setStatus(label);
   try {
     const result = await fn();
     busy = false; pickerAbort = null;
-    renderGoogleOnboarding();
+    renderCloudAccountOnboarding();
     if (after) after(result);
   } catch (e) {
-    busy = false; pickerAbort = null; clearCredentialInputs(); renderGoogleOnboarding();
-    const msg = typeof ctx.translateDriveError === "function"
-      ? ctx.translateDriveError(e) : (e.message || String(e));
+    busy = false; pickerAbort = null; clearCredentialInputs(); renderCloudAccountOnboarding();
+    const msg = typeof ctx.translateCloudError === "function"
+      ? ctx.translateCloudError(e) : (e.message || String(e));
     setMessage(msg, true);
     setStatus("Fluxo parado e app desbloqueada. Nada foi apagado; segue a instrução acima.");
     if (onError) onError(e);
@@ -228,18 +229,18 @@ async function connectAndSync(opts) {
   if (shells.length)
     throw new Error("Há " + shells.length + " jogo(s) vazio(s) neste aparelho a bloquear a primeira sincronização. Apaga só essas cascas no botão abaixo e volta a Ligar e sincronizar; jogos reais não são tocados.");
 
-  flowStage = "connect"; renderGoogleOnboarding();
+  flowStage = "connect"; renderCloudAccountOnboarding();
   setStatus("A ligar à conta Google…");
-  await call("driveAccessToken", false);
+  await call("cloudAccessToken", false);
 
-  flowStage = "folder"; renderGoogleOnboarding();
+  flowStage = "folder"; renderCloudAccountOnboarding();
   if (!ctx.driveConfig.folderChosen || !ctx.driveConfig.folderId || manualFolder) {
     if (manualFolder) {
       setStatus("A abrir o selector da pasta handballmuse existente…");
       pickerAbort = typeof AbortController !== "undefined" ? new AbortController() : null;
-      renderGoogleOnboarding();
+      renderCloudAccountOnboarding();
       try {
-        await call("chooseDriveFolder", msg => setStatus(msg),
+        await call("chooseCloudFolder", msg => setStatus(msg),
           pickerAbort ? { signal: pickerAbort.signal } : {});
       } finally {
         pickerAbort = null;
@@ -248,25 +249,25 @@ async function connectAndSync(opts) {
     } else {
       setStatus("A procurar a pasta handballmuse existente já autorizada, só leitura…");
       try {
-        await call("findAuthorizedDriveFolder", msg => setStatus(msg));
+        await call("findAuthorizedCloudFolder", msg => setStatus(msg));
         manualFolderVisible = false;
       } catch (e) {
         manualFolderVisible = true;
-        renderGoogleOnboarding();
+        renderCloudAccountOnboarding();
         throw e;
       }
     }
   }
 
-  flowStage = "inspect"; renderGoogleOnboarding();
+  flowStage = "inspect"; renderCloudAccountOnboarding();
   setStatus("A inspeccionar a base em só leitura…");
-  const inspection = await call("inspectDriveBaseReadOnly");
+  const inspection = await call("inspectCloudBaseReadOnly");
   showInspection(inspection);
   const blockers = inspection.assessment.blockers || [];
   const strong = inspection.assessment.strongConfirmations || [];
   if (blockers.length) {
     strongConfirmVisible = false; strongFingerprint = null;
-    renderGoogleOnboarding();
+    renderCloudAccountOnboarding();
     throw new Error("Base com bloqueios de segurança; não foi confirmada nem sincronizada. Corrige pasta, conta ou papel e volta a Ligar e sincronizar. Nada foi gravado.");
   }
   const fingerprint = ctx.driveConfig.pendingInspection &&
@@ -274,13 +275,13 @@ async function connectAndSync(opts) {
   if (strong.length && (!strongConfirmed || fingerprint !== strongFingerprint)) {
     strongConfirmVisible = true;
     strongFingerprint = fingerprint;
-    renderGoogleOnboarding();
+    renderCloudAccountOnboarding();
     setMessage("Inspecção concluída sem gravar. Há um risco a decidir: lê o resumo e carrega Confirmar esta base e sincronizar só se for a base certa.", true);
     return;
   }
   strongConfirmVisible = false; strongFingerprint = null;
 
-  flowStage = "confirm"; renderGoogleOnboarding();
+  flowStage = "confirm"; renderCloudAccountOnboarding();
   setStatus(strong.length
     ? "A confirmar a base que aprovaste…"
     : "Inspecção segura. A confirmar automaticamente…");
@@ -291,13 +292,13 @@ async function connectAndSync(opts) {
   if (!confirmed)
     throw new Error("A base não foi confirmada. Nada foi gravado; volta a Ligar e sincronizar.");
 
-  flowStage = "sync"; renderGoogleOnboarding();
+  flowStage = "sync"; renderCloudAccountOnboarding();
   setStatus("A sincronizar com a Drive…");
-  await call("syncDriveDatabase", true);
+  await call("syncCloudDatabase", true);
   if (!afterSync())
     throw new Error("A sincronização não concluiu neste aparelho. Lê a mensagem de segurança acima e volta a Ligar e sincronizar; nada foi apagado.");
 }
-export function initGoogleOnboarding() {
+export function initCloudAccountOnboarding() {
   if (typeof document === "undefined") return null;
   const bind = (id, fn) => { const n = el(id); if (n) n.addEventListener("click", fn); };
   ["onboardingRole", "onboardingDeviceName"].forEach(id => {
@@ -324,24 +325,24 @@ export function initGoogleOnboarding() {
       ? "Ainda há cascas vazias por apagar. Nada real foi apagado."
       : "Cascas vazias apagadas. Agora carrega Ligar e sincronizar.");
   }));
-  renderGoogleOnboarding();
+  renderCloudAccountOnboarding();
   setInterval(() => {
     const overlay = el("localLockOverlay"), view = el("localLockView-google");
     if (overlay && !overlay.hidden && view && !view.hidden && !busy)
-      renderGoogleOnboarding();
+      renderCloudAccountOnboarding();
   }, 1000);
-  if (typeof ctx.continueAfterGoogleOnboarding === "function")
-    ctx.continueAfterGoogleOnboarding();
+  if (typeof ctx.continueAfterCloudAccountOnboarding === "function")
+    ctx.continueAfterCloudAccountOnboarding();
   return state();
 }
 
-export const HandballGoogleOnboarding = Object.freeze({
-  renderGoogleOnboarding, initGoogleOnboarding, connectAndSync
+export const HandballCloudOnboarding = Object.freeze({
+  renderCloudAccountOnboarding, initCloudAccountOnboarding, connectAndSync
 });
 if (typeof document !== "undefined") {
-  ctx.HandballGoogleOnboarding = HandballGoogleOnboarding;
+  ctx.HandballCloudOnboarding = HandballCloudOnboarding;
   registerModule("23-onboarding-google.mjs", {
-    renderGoogleOnboarding, initGoogleOnboarding, connectAndSync
+    renderCloudAccountOnboarding, initCloudAccountOnboarding, connectAndSync
   });
-  initGoogleOnboarding();
+  initCloudAccountOnboarding();
 }

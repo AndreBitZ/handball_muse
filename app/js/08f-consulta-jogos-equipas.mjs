@@ -1,10 +1,10 @@
 // handball_muse dominio equipas: 08f-consulta-jogos-equipas.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.101.0";
-import { normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.101.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.102.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.102.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -13,8 +13,8 @@ const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const deleteEmptyGame = (...args) => callModule("deleteEmptyGame", ...args);
 const deleteGameWithTombstone = (...args) => callModule("deleteGameWithTombstone", ...args);
 const emptyUnfinishedGames = (...args) => callModule("emptyUnfinishedGames", ...args);
-const fapEscalaoHtml = (...args) => tryCallModule("fapEscalaoHtml", "", ...args);
-const fapHistoricoHtml = (...args) => tryCallModule("fapHistoricoHtml", "", ...args);
+const officialEscalaoHtml = (...args) => tryCallModule("officialEscalaoHtml", "", ...args);
+const officialHistoricoHtml = (...args) => tryCallModule("officialHistoricoHtml", "", ...args);
 const fecharPerfil = (...args) => callModule("fecharPerfil", ...args);
 const filterHtml = (...args) => callModule("filterHtml", ...args);
 const filterValues = (...args) => callModule("filterValues", ...args);
@@ -41,7 +41,7 @@ const logoEquipaUrl = (name, escalao) => {
   const esc = normalizeEscalao(escalao);
   const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
   if (fromLazy) return fromLazy;
-  const key = fapKeyForEscalao(esc);
+  const key = officialKeyForEscalao(esc);
   const escFap = key && ctx.store && ctx.store.fap && ctx.store.fap.escaloes
     ? ctx.store.fap.escaloes[key] : null;
   const match = escFap ? HandballIdentity.matchTeamIdentity(name, escFap.equipas || []).match : null;
@@ -51,7 +51,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.101.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.102.0";
 // __HM_BODY__
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
@@ -221,7 +221,7 @@ export function renderTeamsTab(){
     const f=filterValues("team"); const games=filteredGames("team",true); const agg=aggregateEvents(games);
     const escKey=f.escalao==="Sénior Feminino"?"senior":f.escalao==="Sub18 Feminino"?"sub18":null;
     const fapEscRaw=escKey&&ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap.escaloes[escKey]:null;
-    const fapSeason=fapEscRaw?fapCollectionSeason(ctx.store.fap,fapEscRaw):"";
+    const fapSeason=fapEscRaw?officialCollectionSeason(ctx.store.fap,fapEscRaw):"";
     const fapEsc=fapEscRaw&&(!f.season||!fapSeason||fapSeason===f.season)?fapEscRaw:null;
     const entities=[];
     const ensure=(name,season)=>{

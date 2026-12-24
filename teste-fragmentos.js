@@ -160,7 +160,7 @@ const setFragmented = (dev, on) => {
     dev.d.getElementById("driveFragmentStatus").textContent.includes("ligada por defeito") &&
     dev.d.getElementById("driveFragmentStatus").textContent.includes("todos os aparelhos"));
   let mark = drive.calls.length;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const upsA = drive.uploadsSince(mark);
   const iFragA = upsA.findIndex(n => n.startsWith("fragmento_"));
   const iManA = upsA.indexOf("handball_muse_manifesto.json");
@@ -180,7 +180,7 @@ const setFragmented = (dev, on) => {
   // A2: prova delta pedida ao Andre: segunda sync sem alteracoes = 0 fragmentos
   mark = drive.calls.length;
   const alertsA2 = dev.alerts.length;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const upsA2 = drive.uploadsSince(mark);
   check("segunda sync sem alteracoes: 0 fragmentos gravados (prova delta)",
     upsA2.filter(n => n.startsWith("fragmento_")).length === 0 &&
@@ -200,7 +200,7 @@ const setFragmented = (dev, on) => {
   check("desligar explicito guarda fragmented=false + fragmentedExplicit=true",
     savedConfig(dev).fragmented === false && savedConfig(dev).fragmentedExplicit === true);
   mark = drive.calls.length;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const upsOff = drive.uploadsSince(mark);
   check("desligada explicita: grava central, sem fragmentos nem manifesto novos",
     upsOff.includes("handball_muse_base_dados.json") &&
@@ -209,7 +209,7 @@ const setFragmented = (dev, on) => {
   setFragmented(dev, true);
   check("religar explicito guarda fragmented=true + fragmentedExplicit=true",
     savedConfig(dev).fragmented === true && savedConfig(dev).fragmentedExplicit === true);
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
 
   // C: delta, um evento num jogo -> so esse fragmento (+manifesto+central)
   const g1 = dev.ctx.store.games.find(g => g.id === "g1");
@@ -217,7 +217,7 @@ const setFragmented = (dev, on) => {
     jogadora: "Jogadora Um", resultado: "Golo", tipo: "7m", situacao: "Igualdade" });
   g1.updatedAt = "2026-12-16T12:00:00.000Z";
   mark = drive.calls.length;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const fragUpsC = drive.uploadsSince(mark).filter(n => n.startsWith("fragmento_"));
   check("delta: so o fragmento do jogo alterado e gravado",
     fragUpsC.length === 1 && fragUpsC[0].startsWith("fragmento_jogo_"));
@@ -233,14 +233,14 @@ const setFragmented = (dev, on) => {
   dev.w.localStorage.removeItem("muse_andebol_fragment_cache_v1");
   setFragmented(dev, false);
   const alertsBefore = dev.alerts.length;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   check("checksum adulterado: fallback para a central antiga, sync conclui",
     dev.d.body.textContent.includes("usada a base central antiga") &&
     dev.ctx.store.games.find(g => g.id === "g1").events.length === 2);
   check("checksum adulterado: reparacao registada na fila pendentes",
     (savedConfig(dev).pendingFragments || []).some(p => p.key === "jogo:g1"));
   setFragmented(dev, true);
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const repaired = JSON.parse(drive.byName(g1FileName)[0].content);
   check("reparacao: fragmento regravado correcto e fila limpa",
     repaired.data.game.events[0].resultado === "Golo" &&
@@ -255,7 +255,7 @@ const setFragmented = (dev, on) => {
   g2.updatedAt = "2026-12-16T13:00:00.000Z";
   drive.failUploadName = "handball_muse_manifesto.json";
   const alertsF = dev.alerts.length;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const manifestAfterF = drive.contentOf("handball_muse_manifesto.json");
   const centralAfterF = drive.contentOf("handball_muse_base_dados.json");
   check("interrompido antes do manifesto: manifesto antigo intacto",
@@ -273,7 +273,7 @@ const setFragmented = (dev, on) => {
   check("interrompido: manifesto antigo ainda monta a base antiga",
     assembledOld.games.find(g => g.id === "g2").events.length === 1);
   drive.failUploadName = null;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   check("retomar: manifesto actualizado, fila limpa, espelho diario pode ficar atras",
     drive.contentOf("handball_muse_manifesto.json").revision >
       drive.contentOf("handball_muse_base_dados.json").revision &&
@@ -285,10 +285,10 @@ const setFragmented = (dev, on) => {
   const devNovo = makeDevice(drive, emptyStore(), { lastSync: undefined,
     deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-teste" });
   mark = drive.calls.length;
-  const blockedFirst = await devNovo.ctx.syncDriveDatabase(true);
+  const blockedFirst = await devNovo.ctx.syncCloudDatabase(true);
   check("primeiro Mac sem inspeccao nao sincroniza nem grava",
     blockedFirst === null && drive.uploadsSince(mark).length === 0);
-  const inspection = await devNovo.ctx.inspectDriveBaseReadOnly();
+  const inspection = await devNovo.ctx.inspectCloudBaseReadOnly();
   const inspectionDownloads = drive.downloadsSince(mark);
   check("inspeccao primeiro Mac so leitura mostra base revisao escritor sem gravar",
     inspection.summary.realGames === 2 && inspection.summary.revision > 0 &&
@@ -296,7 +296,7 @@ const setFragmented = (dev, on) => {
     devNovo.d.getElementById("driveInspectResult").textContent.includes("nada foi gravado"));
   await devNovo.ctx.confirmInspectedBase();
   mark = drive.calls.length;
-  await devNovo.ctx.syncDriveDatabase(true);
+  await devNovo.ctx.syncCloudDatabase(true);
   await new Promise(r=>setTimeout(r,30));
   if(devNovo.ctx._deferredFapPromise) await devNovo.ctx._deferredFapPromise;
   const downloadsG = drive.downloadsSince(mark);
@@ -329,12 +329,12 @@ const setFragmented = (dev, on) => {
   // I: tombstone atravessa fragmentos; aparelho novo nao ve o jogo apagado
   dev.ctx.deleteGameWithTombstone("g2");
   clearTimeout(dev.ctx.driveSyncTimer);
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const devNovo2 = makeDevice(drive, emptyStore(), { lastSync: undefined, deviceId: "dev-novo-2",
     deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-teste-2" });
-  await devNovo2.ctx.inspectDriveBaseReadOnly();
+  await devNovo2.ctx.inspectCloudBaseReadOnly();
   await devNovo2.ctx.confirmInspectedBase();
-  await devNovo2.ctx.syncDriveDatabase(true);
+  await devNovo2.ctx.syncCloudDatabase(true);
   check("tombstone preservado via fragmentos: jogo apagado nao regressa",
     !devNovo2.ctx.store.games.some(g => g.id === "g2") &&
     !!devNovo2.ctx.store.deletedGames["g2"] &&
@@ -348,7 +348,7 @@ const setFragmented = (dev, on) => {
   const devCasca = makeDevice(drive, shellStore, { lastSync: undefined, deviceId: "dev-casca",
     deviceRole: "postgame", localDeviceId: "mac-casca" });
   mark = drive.calls.length;
-  const shellResult = await devCasca.ctx.syncDriveDatabase(true);
+  const shellResult = await devCasca.ctx.syncCloudDatabase(true);
   check("cascas vazias bloqueiam primeira sync sem escrever",
     shellResult === null && drive.uploadsSince(mark).length === 0);
 
@@ -364,11 +364,11 @@ const setFragmented = (dev, on) => {
     devExplicito.d.getElementById("driveFragmentStatus").textContent.includes("preferência explícita"));
 
   // L: etapa4 cache+FAP inalterado na segunda sync; cascas fora do payload
-  await dev.ctx.syncDriveDatabase(true); // aquece cache/FAP lazy
+  await dev.ctx.syncCloudDatabase(true); // aquece cache/FAP lazy
   await new Promise(r=>setTimeout(r,30));
   if(dev.ctx._deferredFapPromise)await dev.ctx._deferredFapPromise;
   mark=drive.calls.length;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const upsL=drive.uploadsSince(mark), downsL=drive.downloadsSince(mark);
   check("etapa4 FAP inalterado nao reescrito e fragmentos em cache",
     !upsL.includes("handball_muse_fap.json") &&
@@ -378,7 +378,7 @@ const setFragmented = (dev, on) => {
   const shell2=Object.assign(game("casca2","Sénior Feminino","J08","Equipa B"),{events:[],finished:false});
   const activeShell=Object.assign(game("activa","Sénior Feminino","J08","Equipa B"),{events:[],finished:false});
   dev.ctx.store.games.push(shell2,activeShell); dev.ctx.store.activeGameId="activa";
-  await dev.ctx.syncDriveDatabase(true,{forceCentralMirror:true});
+  await dev.ctx.syncCloudDatabase(true,{forceCentralMirror:true});
   const centralL=drive.contentOf("handball_muse_base_dados.json");
   const manifestL=drive.contentOf("handball_muse_manifesto.json");
   check("etapa4 casca nao activa fora central/manifesto, activa dentro",
@@ -393,7 +393,7 @@ const setFragmented = (dev, on) => {
     drive.add({name:"handball_muse_base_dados_"+d.toISOString().slice(0,10)+"_0900_rev"+(100+i)+".json",
       mimeType:"application/json",parents:[backupsFolder.id],content:"{}"}); }
   dev.ctx.driveConfig.lastBackupDate=null;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const backupsAlive=[...drive.files.values()].filter(f=>f.parents.includes(backupsFolder.id)&&!f.trashed&&f.name.startsWith("handball_muse_base_dados_"));
   const backupsTrashed=[...drive.files.values()].filter(f=>f.parents.includes(backupsFolder.id)&&f.trashed);
   check("etapa4 rotacao backups mantem recentes e lixo recuperavel",
@@ -404,13 +404,13 @@ const setFragmented = (dev, on) => {
     const c=d.byName("handball_muse_base_dados.json")[0];
     c.appProperties={hmRevision:String(centralBeforeN.revision+50)}; d.onUpload=null; } };
   let concErr="";
-  try{ await dev.ctx.syncDriveDatabase(true,{forceBackup:true}); }catch(e){ concErr=String(e.message||e); }
+  try{ await dev.ctx.syncCloudDatabase(true,{forceBackup:true}); }catch(e){ concErr=String(e.message||e); }
   check("etapa4 concorrencia aborta sem ultimo-ganha silencioso",
     /conflito drive|outro aparelho sincronizou/i.test(concErr) &&
     drive.contentOf("handball_muse_base_dados.json").revision===centralBeforeN.revision);
   const cFix=drive.byName("handball_muse_base_dados.json")[0];
   cFix.appProperties={hmRevision:String(centralBeforeN.revision)};
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   check("etapa4 sync seguinte funde e conclui (manifesto manda, espelho diario pode ficar)",
     drive.contentOf("handball_muse_manifesto.json").revision>=centralBeforeN.revision &&
     dev.d.body.textContent.includes("0 fragmento(s) gravado(s)"));
@@ -422,7 +422,7 @@ const setFragmented = (dev, on) => {
   check("v8.26 desligar flag guarda preferencia explicita",
     savedConfig(dev).centralMirrorDaily===false && savedConfig(dev).centralMirrorDailyExplicit===true);
   mark=drive.calls.length;
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   check("v8.26 flag desligada volta a espelho em cada sync",
     drive.uploadsSince(mark).includes("handball_muse_base_dados.json"));
   mirrorBox.checked=true; mirrorBox.dispatchEvent(new dev.w.MouseEvent("change",{bubbles:true}));
@@ -471,7 +471,7 @@ const setFragmented = (dev, on) => {
   dev.ctx.driveConfig.lastFragmentRevision=manifestBeforeP.revision;
   dev.ctx.driveConfig.lastBackupDate=new Date().toISOString().slice(0,10);
   dev.w.localStorage.removeItem("muse_andebol_fragment_cache_v1");
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const calP=Object.values(dev.ctx.store.fap.escaloes).reduce((n,e)=>n+(e.calendario||[]).length,0);
   check("externo stale: sync adopta calendario Estarreja/Garrett com pendentes locais",
     calP===2 && dev.ctx.store.pendingDriveSync===false &&
@@ -498,7 +498,7 @@ const setFragmented = (dev, on) => {
   dev.ctx.store.fap={escaloes:{senior:{equipas:[{nome:"Equipa A"}]}}};
   dev.ctx.store.pendingDriveSync=true;
   dev.w.localStorage.removeItem("muse_andebol_fragment_cache_v1");
-  await dev.ctx.syncDriveDatabase(true);
+  await dev.ctx.syncCloudDatabase(true);
   const calQ=Object.values(dev.ctx.store.fap.escaloes).reduce((n,e)=>n+(e.calendario||[]).length,0);
   let centralChecksumOkQ=true;
   try{await dev.ctx.verifyDatabaseChecksum(drive.contentOf("handball_muse_base_dados.json"),"teste Q");}catch(e){centralChecksumOkQ=false;}
@@ -511,12 +511,12 @@ const setFragmented = (dev, on) => {
   {
     const drive2 = new FakeDrive();
     const ipad = makeDevice(drive2, seedStore(), {});
-    await ipad.ctx.syncDriveDatabase(true);
+    await ipad.ctx.syncCloudDatabase(true);
     const mac = makeDevice(drive2, emptyStore(), { lastSync: undefined,
       deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-etapa2" });
-    await mac.ctx.inspectDriveBaseReadOnly();
+    await mac.ctx.inspectCloudBaseReadOnly();
     await mac.ctx.confirmInspectedBase();
-    await mac.ctx.syncDriveDatabase(true);
+    await mac.ctx.syncCloudDatabase(true);
     check("etapa2 Mac descarrega mesma base iPad",
       mac.ctx.store.games.length === 2 &&
       mac.ctx.store.games.find(g => g.id === "g1").events.length === 1);
@@ -609,9 +609,9 @@ const setFragmented = (dev, on) => {
     mg1.videoUrl = "https://www.youtube.com/watch?v=abc123&list=PL123456789";
     mg1.videoOffsets = { 1: 12, 2: 2100 }; mg1.videoOffsetSeconds = 12;
     mac.ctx.store.pendingDriveSync = true;
-    await ipad.ctx.syncDriveDatabase(true);
+    await ipad.ctx.syncCloudDatabase(true);
     mark = drive2.calls.length;
-    await mac.ctx.syncDriveDatabase(true);
+    await mac.ctx.syncCloudDatabase(true);
     const macFragUps = drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_"));
     const manifestR = drive2.contentOf("handball_muse_manifesto.json");
     const posEntry = manifestR.fragments.find(e => e.kind === "posjogo");
@@ -626,11 +626,11 @@ const setFragmented = (dev, on) => {
       posFrag.data.posjogo.games.g1.clips.c1.startSeconds === 303 &&
       posFrag.data.posjogo.games.g1.clips.c1.categories.includes("golos"));
     mark = drive2.calls.length;
-    await mac.ctx.syncDriveDatabase(true);
+    await mac.ctx.syncCloudDatabase(true);
     check("etapa2 segunda sync Mac 0 fragmentos",
       drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
       mac.d.body.textContent.includes("0 fragmento(s) gravado(s)"));
-    await ipad.ctx.syncDriveDatabase(true);
+    await ipad.ctx.syncCloudDatabase(true);
     check("etapa5 iPad adopta YouTube calibracao margens MP4 corte revisto e padroes sem duplicar evento",
       ipad.ctx.store.games.find(g => g.id === "g1").videoUrl.includes("youtube") &&
       ipad.ctx.store.posjogo.games.g1.calibrationPoints.length === 1 &&
@@ -661,7 +661,7 @@ const setFragmented = (dev, on) => {
       !JSON.stringify(ipad.ctx.store.posjogo).includes("/Users/") &&
       macFragUps.length === 1);
     mark = drive2.calls.length;
-    await ipad.ctx.syncDriveDatabase(true);
+    await ipad.ctx.syncCloudDatabase(true);
     check("etapa2 segunda sync iPad 0 fragmentos",
       drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
 
@@ -672,9 +672,9 @@ const setFragmented = (dev, on) => {
       ipad.ctx.store.games.find(g => g.id === "g1"), "Lista iPad", ["c1"],
       { category: "golos", zone: "Ponta Dir", situation: "Igualdade", system: "6-0" });
     ipad.ctx.store.pendingDriveSync = true;
-    await ipad.ctx.syncDriveDatabase(true);
+    await ipad.ctx.syncCloudDatabase(true);
     mark = drive2.calls.length;
-    await mac.ctx.syncDriveDatabase(true);
+    await mac.ctx.syncCloudDatabase(true);
     const macSelectionFragUps = drive2.uploadsSince(mark)
       .filter(n => n.startsWith("fragmento_"));
     check("etapa7 Mac recebe Minha seleccao e lista iPad sem MP4 nem duplicar",
@@ -695,7 +695,7 @@ const setFragmented = (dev, on) => {
     mac.ctx.store.pendingDriveSync = true;
     mark = drive2.calls.length;
     let scopeErr = "";
-    try { await mac.ctx.syncDriveDatabase(true); } catch (e) { scopeErr = String(e.message || e); }
+    try { await mac.ctx.syncCloudDatabase(true); } catch (e) { scopeErr = String(e.message || e); }
     check("etapa2 Mac editar evento bloqueia sem gravar fragmentos",
       scopeErr.includes("Âmbito de escrita do Mac") &&
       drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
@@ -709,12 +709,12 @@ const setFragmented = (dev, on) => {
   {
     const drive3 = new FakeDrive();
     const ipad3 = makeDevice(drive3, seedStore(), {});
-    await ipad3.ctx.syncDriveDatabase(true);
+    await ipad3.ctx.syncCloudDatabase(true);
     const mac3 = makeDevice(drive3, emptyStore(), { lastSync: undefined,
       deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-prioridade1" });
-    await mac3.ctx.inspectDriveBaseReadOnly();
+    await mac3.ctx.inspectCloudBaseReadOnly();
     await mac3.ctx.confirmInspectedBase();
-    await mac3.ctx.syncDriveDatabase(true);
+    await mac3.ctx.syncCloudDatabase(true);
     const mg1s = mac3.ctx.store.games.find(g => g.id === "g1");
     const updatedAtBefore = mg1s.updatedAt;
     const gameFragBefore = drive3.contentOf("handball_muse_manifesto.json")
@@ -734,7 +734,7 @@ const setFragmented = (dev, on) => {
       Object.keys(mac3.ctx.store.posjogo.games.g1.clips).length > 0 &&
       mac3.ctx.store.pendingDriveSync === true);
     mark = drive3.calls.length;
-    await mac3.ctx.syncDriveDatabase(true);
+    await mac3.ctx.syncCloudDatabase(true);
     const upsS1 = drive3.uploadsSince(mark);
     check("prioridade1 UI Mac sincroniza so fragmento posjogo, jogo intacto",
       upsS1.filter(n => n.startsWith("fragmento_")).length === 1 &&
@@ -743,7 +743,7 @@ const setFragmented = (dev, on) => {
         .fragments.find(e => e.key === "jogo:g1").checksum === gameFragBefore &&
       mac3.ctx.store.games.find(g => g.id === "g1").updatedAt === updatedAtBefore);
     mark = drive3.calls.length;
-    await mac3.ctx.syncDriveDatabase(true);
+    await mac3.ctx.syncCloudDatabase(true);
     const upsS2 = drive3.uploadsSince(mark);
     check("prioridade1 segunda sync Mac 0 fragmentos sem manifesto nem central",
       upsS2.filter(n => n.startsWith("fragmento_")).length === 0 &&
@@ -754,7 +754,7 @@ const setFragmented = (dev, on) => {
     mac3.ctx.store.games.find(g => g.id === "g1").updatedAt = "2026-12-21T13:00:00.000Z";
     mac3.ctx.store.pendingDriveSync = true;
     mark = drive3.calls.length;
-    await mac3.ctx.syncDriveDatabase(true);
+    await mac3.ctx.syncCloudDatabase(true);
     check("prioridade1 updatedAt envenenado sincroniza e adopta Drive",
       drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
       mac3.ctx.store.games.find(g => g.id === "g1").updatedAt === updatedAtBefore);
@@ -762,7 +762,7 @@ const setFragmented = (dev, on) => {
     mac3.ctx.store.equipas = [{ name: "Equipa Inventada Mac" }];
     mac3.ctx.store.pendingDriveSync = true;
     mark = drive3.calls.length;
-    await mac3.ctx.syncDriveDatabase(true);
+    await mac3.ctx.syncCloudDatabase(true);
     check("prioridade1 meta equipas Mac nao devolvida e aviso mostrado",
       drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
       !JSON.stringify(mac3.ctx.store.equipas).includes("Inventada") &&
@@ -773,7 +773,7 @@ const setFragmented = (dev, on) => {
     mac3.ctx.store.pendingDriveSync = true;
     mark = drive3.calls.length;
     let tombErr = "";
-    try { await mac3.ctx.syncDriveDatabase(true); } catch (e) { tombErr = String(e.message || e); }
+    try { await mac3.ctx.syncCloudDatabase(true); } catch (e) { tombErr = String(e.message || e); }
     check("prioridade1 tombstone jogo Mac bloqueia sem gravar fragmentos",
       tombErr.includes("apagamentos marcados") &&
       drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
@@ -784,7 +784,7 @@ const setFragmented = (dev, on) => {
     mac3.ctx.driveConfig.pendingDerivedKeys = ["g1"];
     mark = drive3.calls.length;
     const derivedRan = await mac3.ctx.flushDerivedGames();
-    await mac3.ctx.uploadGameToDrive();
+    await mac3.ctx.uploadGameToCloud();
     const upsDerived = drive3.uploadsSince(mark);
     check("prioridade1 derivados e upload manual bloqueados no Mac",
       derivedRan === 0 &&
@@ -798,15 +798,15 @@ const setFragmented = (dev, on) => {
   {
     const drive4 = new FakeDrive();
     const ipad4 = makeDevice(drive4, seedStore(), { fragmented: false, fragmentedExplicit: true });
-    await ipad4.ctx.syncDriveDatabase(true);
+    await ipad4.ctx.syncCloudDatabase(true);
     check("prioridade1 base central-only sem manifesto",
       !!drive4.contentOf("handball_muse_base_dados.json") &&
       !drive4.contentOf("handball_muse_manifesto.json"));
     const mac4 = makeDevice(drive4, emptyStore(), { lastSync: undefined,
       deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-central" });
-    await mac4.ctx.inspectDriveBaseReadOnly();
+    await mac4.ctx.inspectCloudBaseReadOnly();
     await mac4.ctx.confirmInspectedBase();
-    await mac4.ctx.syncDriveDatabase(true);
+    await mac4.ctx.syncCloudDatabase(true);
     const centralGamesBefore = JSON.stringify(
       drive4.contentOf("handball_muse_base_dados.json").games);
     mac4.ctx.abrirJogo("g1");
@@ -818,7 +818,7 @@ const setFragmented = (dev, on) => {
     mac4.d.getElementById("videoSaveBtn").click();
     mac4.d.getElementById("automaticClipsGenerateBtn").click();
     mark = drive4.calls.length;
-    await mac4.ctx.syncDriveDatabase(true);
+    await mac4.ctx.syncCloudDatabase(true);
     const upsMig = drive4.uploadsSince(mark);
     const centralAfter = drive4.contentOf("handball_muse_base_dados.json");
     check("prioridade1 Mac central-only nao migra fragmentos, central leva posjogo",
@@ -829,7 +829,7 @@ const setFragmented = (dev, on) => {
       JSON.stringify(centralAfter.games) === centralGamesBefore &&
       mac4.d.body.textContent.includes("Migração fragmentada não é feita no Mac"));
     mark = drive4.calls.length;
-    await mac4.ctx.syncDriveDatabase(true);
+    await mac4.ctx.syncCloudDatabase(true);
     const upsMig2 = drive4.uploadsSince(mark);
     check("prioridade1 Mac central-only segunda sync 0 fragmentos sem central",
       upsMig2.filter(n => n.startsWith("fragmento_")).length === 0 &&
@@ -841,7 +841,7 @@ const setFragmented = (dev, on) => {
   {
     const driveP3 = new FakeDrive();
     const devP3 = makeDevice(driveP3, seedStore(), {});
-    await devP3.ctx.syncDriveDatabase(true);
+    await devP3.ctx.syncCloudDatabase(true);
     await devP3.ctx.flushDerivedGames().catch(()=>{});
     const derivedJson = driveP3.byName("jogo.json").map(f=>f.content).join("\n");
     const derivedCsv = driveP3.byName("eventos.csv").map(f=>f.content).join("\n");
@@ -856,7 +856,7 @@ const setFragmented = (dev, on) => {
       content:manifestFileP3.content,appProperties:{...manifestFileP3.appProperties}});
     mark = driveP3.calls.length;
     let duplicateErr="";
-    try{await devP3.ctx.syncDriveDatabase(true);}catch(e){duplicateErr=String(e.message||e);}
+    try{await devP3.ctx.syncCloudDatabase(true);}catch(e){duplicateErr=String(e.message||e);}
     check("P3 manifesto duplicado alarme e zero uploads",
       duplicateErr.includes("Duplicado na Drive") &&
       duplicateErr.includes("não escolhe o mais recente") &&
@@ -866,7 +866,7 @@ const setFragmented = (dev, on) => {
       parents:[driveP3.root.id]});
     mark = driveP3.calls.length;
     duplicateErr="";
-    try{await devP3.ctx.syncDriveDatabase(true);}catch(e){duplicateErr=String(e.message||e);}
+    try{await devP3.ctx.syncCloudDatabase(true);}catch(e){duplicateErr=String(e.message||e);}
     check("P3 pasta base duplicada alarme e zero uploads",
       duplicateErr.includes("Duplicado na Drive") &&
       duplicateErr.includes("pastas") &&
@@ -885,13 +885,13 @@ const setFragmented = (dev, on) => {
       }
     };
     let sameRevisionErr="";
-    try{await devP3.ctx.syncDriveDatabase(true,{forceBackup:true});}
+    try{await devP3.ctx.syncCloudDatabase(true,{forceBackup:true});}
     catch(e){sameRevisionErr=String(e.message||e);}
     check("P3 mesma revisao manifesto modificado durante sync aborta",
       sameRevisionErr.includes("Conflito Drive") &&
       sameRevisionErr.includes("mesmo sem subir a revisão") &&
       driveP3.contentOf("handball_muse_manifesto.json").revision===manifestBeforeP3.revision);
-    await devP3.ctx.syncDriveDatabase(true);
+    await devP3.ctx.syncCloudDatabase(true);
     check("P3 sync seguinte apos conflito mesma revisao conclui",
       driveP3.contentOf("handball_muse_manifesto.json").revision===manifestBeforeP3.revision+1 &&
       devP3.errors.length===0);

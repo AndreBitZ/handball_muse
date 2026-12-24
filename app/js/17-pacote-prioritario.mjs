@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
+import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -73,7 +73,7 @@ export function normalizeDashboardTiles(value) {
 }
 
 function teamMatches(a, b) { return HandballIdentity.sameTeamIdentity(a,b); }
-export function findFapGame(game, fap) {
+export function findOfficialGame(game, fap) {
   if (!game || !fap || !fap.escaloes) return null;
   const key = game.escalao === "Sénior Feminino" ? "senior" :
     game.escalao === "Sub18 Feminino" ? "sub18" : null;
@@ -143,7 +143,7 @@ function eventHasIdentity(e) {
 }
 
 export function reconcileGame(game, fap) {
-  const found = findFapGame(game, fap);
+  const found = findOfficialGame(game, fap);
   if (!found || found.ambiguous) return { matched: false, ambiguous:!!(found&&found.ambiguous), reason: found&&found.reason||"Sem jogo FAP correspondente neste escalao na base sincronizada.",
     differences: [], proposals: [], teams: [], players: [] };
   const fg = found.game;
@@ -395,7 +395,7 @@ function modalMyTeam(store, excludeId) {
 }
 export function invertedIdentityEvidence(game, store) {
   if (!game || isTestGame(game) || !game.finished || game.migracaoIdentidade) return null;
-  const found = findFapGame(game, store && store.fap);
+  const found = findOfficialGame(game, store && store.fap);
   if (!found || found.ambiguous) return null;
   const fg = found.game;
   if (!teamMatches(game.oppName, fg.casa) || !teamMatches(game.teamName, fg.fora)) return null;
@@ -648,7 +648,7 @@ export function playlistAdvance(queue, index) {
 }
 
 export const HandballPriority = Object.freeze({ DASHBOARD_TILES, DEFAULT_DASHBOARD_TILES,
-  normalizeDashboardTiles, weekendWindow, weekendFixtures, findFapGame, reconcileGame, applyReconciliation,
+  normalizeDashboardTiles, weekendWindow, weekendFixtures, findOfficialGame, reconcileGame, applyReconciliation,
   undoReconciliation, isTestGame, invertedIdentityEvidence,
   swapGameSides, migrateInvertedGameIdentity, migrateInvertedGames,
   undoInvertedGameIdentity, normalizeInvertedVersions, focusSummary, DEFENSIVE_GRADES, normalizeDefensiveReview,

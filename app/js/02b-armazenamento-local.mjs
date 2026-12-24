@@ -40,7 +40,7 @@ function gameFingerprint(g){
     JSON.stringify(g.minutesByCourt||{}),JSON.stringify(g.onCourt||[]),JSON.stringify(g.onCourtByTeam||{}),JSON.stringify(g.lineupStints||[]),g.fastMode?1:0,g.videoUrl||"",g.videoOffsetSeconds||0,
     g.trackingRef?JSON.stringify(g.trackingRef):"",JSON.stringify(g.videoOffsets||{}),JSON.stringify(g.focusPlayer||null),JSON.stringify(g.reconciliacao||{}).length,JSON.stringify(g.targets||{})].join("|");
 }
-function fapFingerprint(fap){
+function officialFingerprint(fap){
   if(!fap)return "null";
   // Atalho seguro: bloco FAP recolhido traz checksum/revisao proprios;
   // serializar 350KB+ a cada save era custo puro. Sem checksum, completo.
@@ -68,7 +68,7 @@ function signatures(store){
   const settings=settingsFromStore(store||{}); delete settings.posjogo;
   return {games,settings:fingerprint(settings),
     atletas:fingerprint(store&&store.atletas||{}),treinos:fingerprint(store&&store.treinos||[]),
-    fap:fapFingerprint(store&&store.fap||null),
+    fap:officialFingerprint(store&&store.fap||null),
     posjogo:posjogoFingerprint(store&&store.posjogo||null)};
 }
 function diffSignatures(prev,next,currentGameId){
@@ -105,4 +105,4 @@ function measureWrite(store,gameId){
 }
 export const HandballLocalStorage=Object.freeze({SETTINGS_KEYS:Object.freeze(SETTINGS_KEYS.slice()),
   settingsFromStore,emergencySnapshot,isEmergency,storeFromEmergency,gameFingerprint,
-  signatures,fapFingerprint,posjogoFingerprint,diffSignatures,quotaState,chooseBootSource,measureWrite,fingerprint});
+  signatures,officialFingerprint,posjogoFingerprint,diffSignatures,quotaState,chooseBootSource,measureWrite,fingerprint});

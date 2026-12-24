@@ -1,11 +1,11 @@
 // handball_muse dominio equipas: 08e-criar-hoje.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.101.0";
-import { normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.101.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.102.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.102.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.102.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -17,7 +17,7 @@ const nomeCurto = (...args) => callModule("nomeCurto", ...args);
 const pointsOf = (...args) => callModule("pointsOf", ...args);
 const realGames = (...args) => callModule("realGames", ...args);
 const render = (...args) => callModule("render", ...args);
-const renderDrive = (...args) => callModule("renderDrive", ...args);
+const renderCloud = (...args) => callModule("renderCloud", ...args);
 const renderTabs = (...args) => callModule("renderTabs", ...args);
 const renderVoicePanel = (...args) => callModule("renderVoicePanel", ...args);
 const restoreStore = (...args) => callModule("restoreStore", ...args);
@@ -31,7 +31,7 @@ const logoEquipaUrl = (name, escalao) => {
   const esc = normalizeEscalao(escalao);
   const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
   if (fromLazy) return fromLazy;
-  const key = fapKeyForEscalao(esc);
+  const key = officialKeyForEscalao(esc);
   const escFap = key && ctx.store && ctx.store.fap && ctx.store.fap.escaloes
     ? ctx.store.fap.escaloes[key] : null;
   const match = escFap ? HandballIdentity.matchTeamIdentity(name, escFap.equipas || []).match : null;
@@ -47,8 +47,8 @@ const localIsoDate = (d = new Date()) => {
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, fapCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirFapCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.101.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.101.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.102.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.102.0";
 // __HM_BODY__
 export function renderCreateTab(){
   const preserved=captureFormState($("panel-inicio"));
@@ -57,7 +57,7 @@ export function renderCreateTab(){
   const teams=teamCatalog();
   const namesFor=(season,esc)=>[...new Set(teams.filter(t=>normalizeEscalao(t.escalao)===normalizeEscalao(esc)&&(!t.season||t.season===season)).map(t=>t.name))].sort();
   const compsForEsc=esc=>[...new Set(ctx.store.games.filter(g=>normalizeEscalao(g.escalao)===normalizeEscalao(esc)).map(g=>g.competition).filter(Boolean)
-    .concat(((ctx.store.fap&&ctx.store.fap.escaloes||{})[fapKeyForEscalao(esc)]?.competicao||[])))];
+    .concat(((ctx.store.fap&&ctx.store.fap.escaloes||{})[officialKeyForEscalao(esc)]?.competicao||[])))];
   const names=namesFor(seasonOf(localIsoDate()),"Sénior Feminino");
   const finished=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const last=finished[0];
@@ -172,7 +172,7 @@ export function renderCreateTab(){
   refreshLists(); preview();
   bindDashboard();
   const wsb=$("weekendSyncBtn"); if(wsb)wsb.onclick=async()=>{wsb.disabled=true;wsb.textContent="A sincronizar com a Drive…";
-    try{await callModule("syncDriveDatabase",true);renderCreateTab();}
+    try{await callModule("syncCloudDatabase",true);renderCreateTab();}
     catch(e){renderCreateTab();
       mostrarMensagem("Sincronização parada: "+(e.message||e)+"\nNada foi apagado. O diagnóstico no Hoje mostra a revisão/calendário vistos na Drive e a causa.");}};
   const drh=$("deferredRetryHoje"); if(drh)drh.onclick=async()=>{drh.disabled=true;drh.textContent="A tentar…";
@@ -194,7 +194,7 @@ export function renderCreateTab(){
   document.querySelectorAll("[data-weekend-test]").forEach(btn=>btn.onclick=async()=>{
     const j=fimSemana.jogos[Number(btn.dataset.weekendTest)];if(!j)return;
     btn.disabled=true;btn.textContent="A carregar plantéis…";
-    if(!fapCompletoDisponivel())await garantirFapCompleto();
+    if(!officialCompletoDisponivel())await garantirOfficialCompleto();
     const mineHome=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa);
     const mineAway=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.fora);
     const home=mineAway?j.fora:j.casa,away=mineAway?j.casa:j.fora;
@@ -211,7 +211,7 @@ export function renderCreateTab(){
   document.querySelectorAll("[data-delete-empty-hoje]").forEach(btn=>btn.onclick=async()=>{
     if(await deleteEmptyGame(btn.dataset.deleteEmptyHoje)){renderCreateTab();renderTabs();}});
   const esb=$("emptySyncBtn"); if(esb)esb.onclick=()=>{setTab("definicoes");
-    const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};
+    const dd=$("driveDetails"); if(dd)dd.open=true; renderCloud();};
   $("createTeamBtn").onclick=()=>{
     const name=$("createNewTeam").value.trim(); if(!name)return mostrarMensagem("Escreve o nome da nova equipa.");
     if(!Array.isArray(ctx.store.equipas))
@@ -232,9 +232,9 @@ export function renderCreateTab(){
     const home=$("createHome").value.trim(),away=$("createAway").value.trim();
     if(!home||!away)return mostrarMensagem("Escreve as duas equipas, ou sincroniza com a Drive para as carregar.");
     if(HandballIdentity.sameTeamIdentity(home,away))return mostrarMensagem("As duas equipas têm de ser diferentes.");
-    if($("createGameBtn").dataset.preparadoFimSemana&&!fapCompletoDisponivel()&&
+    if($("createGameBtn").dataset.preparadoFimSemana&&!officialCompletoDisponivel()&&
       (!rosterForTeam(home,season,esc).length||!rosterForTeam(away,season,esc).length))
-      await garantirFapCompleto();
+      await garantirOfficialCompleto();
     const jornada=($("createJornada").value.match(/\d+/)||[""])[0];
     const created=criarJogoComEquipas({season,escalao:esc,home,away,
       competition:$("createCompetition").value.trim()||"Campeonato",

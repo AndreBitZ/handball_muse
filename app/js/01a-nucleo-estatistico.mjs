@@ -80,6 +80,7 @@ export const ratingOfPoints = pts => Math.max(4,Math.min(10,6.5+((pts??100)-100)
 // rating fica neutro 6,5, confianca 0 e ratingKnown=false.
 export const RATING_MODEL = Object.freeze({ base:6.5, pointsPerRating:18,
   priorMinutes:30, min:4, max:10 });
+/** @param {{delta?:number,minutes?:number,events?:number,games?:number,faced?:number,priorMinutes?:number}} [input] */
 export function ratingBreakdown({delta=0,minutes=0,events=0,games=0,faced=0,priorMinutes=RATING_MODEL.priorMinutes}={}){
   const d=Number(delta)||0, m=Math.max(0,Number(minutes)||0);
   const ev=Math.max(0,Number(events)||0), fc=Math.max(0,Number(faced)||0);

@@ -1,13 +1,13 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.101.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.101.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.101.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.101.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.101.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.101.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.101.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.101.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.102.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.102.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.102.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.102.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.102.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.102.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.102.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.102.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -40,16 +40,16 @@ const teamCatalog = (...args) => callModule("teamCatalog", ...args);
 const rosterForTeam = (...args) => callModule("rosterForTeam", ...args);
 const aplicarEquipasAoJogo = (...args) => callModule("aplicarEquipasAoJogo", ...args);
 const criarJogoComEquipas = (...args) => callModule("criarJogoComEquipas", ...args);
-const garantirFapCompleto = (...args) => callModule("garantirFapCompleto", ...args);
-const fapCompletoDisponivel = (...args) => callModule("fapCompletoDisponivel", ...args);
+const garantirOfficialCompleto = (...args) => callModule("garantirOfficialCompleto", ...args);
+const officialCompletoDisponivel = (...args) => callModule("officialCompletoDisponivel", ...args);
 const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.101.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.101.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.101.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.101.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.102.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.102.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.102.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.102.0";
 // __HM_BODY__
 // Prioridade 4: cada vista Ao vivo constroi-se so quando esta visivel.
 // Contentores dinamicos das vistas escondidas sao limpos para nao manter
@@ -250,8 +250,8 @@ export function renderTestRepair(){
     const selSeason=$("repairSeason").value.trim()||season;
     const selEsc=normalizeEscalao($("repairEscalao").value);
     const selHome=$("repairHome").value,selAway=$("repairAway").value;
-    if(!fapCompletoDisponivel()&&(!rosterForTeam(selHome,selSeason,selEsc).length||
-      !rosterForTeam(selAway,selSeason,selEsc).length))await garantirFapCompleto();
+    if(!officialCompletoDisponivel()&&(!rosterForTeam(selHome,selSeason,selEsc).length||
+      !rosterForTeam(selAway,selSeason,selEsc).length))await garantirOfficialCompleto();
     const useFixture=fixture&&selEsc===fixtureEsc&&
       ((HandballIdentity.sameTeamIdentity(selHome,fixture.casa)&&HandballIdentity.sameTeamIdentity(selAway,fixture.fora))||
        (HandballIdentity.sameTeamIdentity(selHome,fixture.fora)&&HandballIdentity.sameTeamIdentity(selAway,fixture.casa)));
@@ -543,9 +543,9 @@ $("testGameBtn").onclick=async()=>{
   if(fixture){
     const mineAway=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,fixture.fora);
     const home=mineAway?fixture.fora:fixture.casa,away=mineAway?fixture.casa:fixture.fora;
-    if(!fapCompletoDisponivel()&&(!rosterForTeam(home,seasonOf(fixture.data),normalizeEscalao(fixture.escalao,fixture.escalaoKey)).length||
+    if(!officialCompletoDisponivel()&&(!rosterForTeam(home,seasonOf(fixture.data),normalizeEscalao(fixture.escalao,fixture.escalaoKey)).length||
       !rosterForTeam(away,seasonOf(fixture.data),normalizeEscalao(fixture.escalao,fixture.escalaoKey)).length))
-      await garantirFapCompleto();
+      await garantirOfficialCompleto();
     const created=criarJogoComEquipas({season:seasonOf(fixture.data),
       escalao:normalizeEscalao(fixture.escalao,fixture.escalaoKey),home,away,
       competition:fixture.competicao||"Campeonato",jornada:fixture.jornada||"",date:fixture.data,

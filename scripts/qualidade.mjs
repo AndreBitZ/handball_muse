@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos medidos em v8.100.0 com margem curta: crescimento acima disto
+// Orcamentos medidos em v8.102.0 com margem curta: crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
@@ -60,7 +60,7 @@ function budgets() {
       throw new Error(name + " com caminho local fixo; usar loadJsdom() do harness");
   }
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  if (!pkg.devDependencies?.jsdom || !pkg.scripts?.qualidade)
+  if (!pkg.devDependencies?.jsdom || !pkg.devDependencies?.typescript || !pkg.scripts?.qualidade || !pkg.scripts?.tipos)
     throw new Error("package.json sem jsdom/scripts de qualidade");
   const workflow = fs.readFileSync(path.join(root, ".github/workflows/verificar.yml"), "utf8");
   for (const needle of ["actions/checkout", "actions/setup-node", "npm install", "qualidade.mjs --completo"])
@@ -71,12 +71,14 @@ function budgets() {
 const SUITES = {
   rapido: [
     ["verificar", "scripts/verificar.mjs", 60_000],
+    ["tipos-jsdoc", "scripts/tipos.mjs", 120_000],
     ["contratos", "teste-contratos.mjs", 60_000],
     ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
     ["core", "teste-core.mjs", 180_000]
   ],
   completo: [
     ["verificar", "scripts/verificar.mjs", 60_000],
+    ["tipos-jsdoc", "scripts/tipos.mjs", 120_000],
     ["contratos", "teste-contratos.mjs", 60_000],
     ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
     ["core", "teste-core.mjs", 180_000],

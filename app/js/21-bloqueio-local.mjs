@@ -5,8 +5,8 @@
 // Este modulo e apenas o gate de onboarding Google e a limpeza do
 // estado PIN antigo. Nunca apaga jogos, configuracao Google, papel
 // do aparelho nem dados Drive. Seguranca Drive/papel vive no modulo 20.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.101.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.101.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.102.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.102.0";
 
 export const LEGACY_LOCK_STORAGE_KEY = "muse_andebol_lock_v1";
 export const LEGACY_LOCK_SESSION_KEY = "hm-local-unlocked-v1";
@@ -27,13 +27,13 @@ export function clearLegacyPinState() {
   return removed;
 }
 
-function driveConfigLocal() {
+function cloudConfigLocal() {
   if (ctx.driveConfig && Object.keys(ctx.driveConfig).length) return ctx.driveConfig;
   try { return JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}"); }
   catch (e) { return {}; }
 }
-function googleOnboarding() { return HandballDeviceSafety.googleOnboardingState(driveConfigLocal()); }
-function needsGoogleOnboarding() { return !googleOnboarding().complete; }
+function cloudAccountOnboarding() { return HandballDeviceSafety.cloudAccountOnboardingState(cloudConfigLocal()); }
+function needsCloudAccountOnboarding() { return !cloudAccountOnboarding().complete; }
 
 export function isPreparedGame(g) {
   if (!g || g.finished || !g.rosters) return false;
@@ -111,7 +111,7 @@ function trapGateFocus(ev) {
     ev.preventDefault(); first.focus();
   }
 }
-function showGoogleGate() {
+function showCloudAccountGate() {
   const overlay = el("localLockOverlay");
   if (!overlay) return;
   overlay.hidden = false;
@@ -142,19 +142,19 @@ function hideGate() {
   if (message) { message.textContent = ""; message.className = "localLockMessage"; }
 }
 
-export function continueAfterGoogleOnboarding() {
+export function continueAfterCloudAccountOnboarding() {
   clearLegacyPinState();
   if (activeGameNow()) { hideGate(); return "active-game"; }
-  if (needsGoogleOnboarding()) { showGoogleGate(); return "google"; }
+  if (needsCloudAccountOnboarding()) { showCloudAccountGate(); return "google"; }
   hideGate();
   return "open";
 }
 function checkGate() {
   // Sem inactividade nem bloqueio: so reavalia se o onboarding Google
   // continua em falta (ex.: configuracao removida) fora de jogo activo.
-  if (activeGameNow() || !needsGoogleOnboarding()) { hideGate(); return; }
+  if (activeGameNow() || !needsCloudAccountOnboarding()) { hideGate(); return; }
   const overlay = el("localLockOverlay");
-  if (!overlay || overlay.hidden) showGoogleGate();
+  if (!overlay || overlay.hidden) showCloudAccountGate();
 }
 export function initAccessGate() {
   if (!hasDom) return null;
@@ -166,13 +166,13 @@ export function initAccessGate() {
   });
   window.addEventListener("pageshow", checkGate);
   window.addEventListener("focus", checkGate);
-  const state = continueAfterGoogleOnboarding();
-  return { pinEnabled: false, googleComplete: !needsGoogleOnboarding(), state };
+  const state = continueAfterCloudAccountOnboarding();
+  return { pinEnabled: false, cloudComplete: !needsCloudAccountOnboarding(), state };
 }
 export function accessGateState() {
   return {
     pinEnabled: false, needsSetup: false,
-    googleComplete: !needsGoogleOnboarding(), googleStep: googleOnboarding().step,
+    cloudComplete: !needsCloudAccountOnboarding(), cloudStep: cloudAccountOnboarding().step,
     unlocked: true, idleMinutes: 0,
     activeGame: hasDom ? activeGameNow() : false
   };
@@ -181,12 +181,12 @@ export function accessGateState() {
 export const HandballAccessGate = Object.freeze({
   LEGACY_LOCK_STORAGE_KEY, LEGACY_LOCK_SESSION_KEY,
   clearLegacyPinState, isPreparedGame, isRecordingGame,
-  initAccessGate, accessGateState, continueAfterGoogleOnboarding
+  initAccessGate, accessGateState, continueAfterCloudAccountOnboarding
 });
 if (hasDom) {
   ctx.HandballAccessGate = HandballAccessGate;
   registerModule("21-bloqueio-local.mjs", {
-    initAccessGate, accessGateState, continueAfterGoogleOnboarding
+    initAccessGate, accessGateState, continueAfterCloudAccountOnboarding
   });
   initAccessGate();
 }
