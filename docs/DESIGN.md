@@ -160,6 +160,11 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
 
 ## Consulta e relatórios
 
+- **Coach OS no Hoje.** Um ecrã premium por cards/cores, sénior e Sub18
+  separados: próximo jogo com contagem, semana de treinos, carga de
+  minutos/atletas em risco por carga registada, prioridades da adversária
+  com amostra e estado da equipa. Sem score de recuperação nem carga
+  muscular inventada.
 - **Hoje é o fim de semana.** Mostra sempre os jogos do fim de semana, sénior
   e Sub18 em separado, e à segunda-feira passa ao seguinte. Sem checklist de
   sábado/domingo.

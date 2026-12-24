@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 199000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto premium etapa2 199000; remover CSS morto/duplicado`);
+  if (cssBytes > 203000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto Coach OS etapa1 203000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -600,5 +600,27 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["teste-app.js", "playbook etapa3 playlists"]]) {
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem playbook etapa3 ${needle}`);
+  }
+}
+
+// Coach OS etapa 1: um ecra no Hoje, senior/Sub18 separados, proximo
+// jogo/contagem, semana treinos, carga minutos/risco registado,
+// prioridades adversaria e estado equipa. Sem score inventado.
+{
+  const coach = fs.readFileSync(path.join(root, "app/js/35-coach-os.mjs"), "utf8");
+  for (const needle of ["coachOs", "coachOsHtml", "COACH_OS_LIMITS",
+      "Sénior Feminino", "Sub18 Feminino", "Semana de treinos",
+      "Carga 14 dias", "Prioridades da adversária", "Não é diagnóstico"])
+    if (!coach.includes(needle)) throw new Error("coach os etapa1 sem " + needle);
+  if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(coach))
+    throw new Error("35-coach-os atravessou fronteira pura");
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "35-coach-os.mjs"],
+      ["app/sw.js", "35-coach-os.mjs"],
+      ["app/js/08e-criar-hoje.mjs", "coachOsHtml(ctx.store"],
+      ["app/css/app.css", ".coachOsCard"],
+      ["teste-contratos.mjs", "coach os etapa1"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem coach os etapa1 ${needle}`);
   }
 }

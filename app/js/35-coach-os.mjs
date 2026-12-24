@@ -1,0 +1,233 @@
+// @ts-check
+// Coach OS etapa 1: um ecra no Hoje, senior e Sub18 sempre separados.
+// Le apenas dados registados (calendario FAP guardado, jogos terminados,
+// treinos com presenca/RPE). Sem score de recuperacao, sem carga muscular
+// inventada: risco = carga registada alta, com limiares visiveis.
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.118.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.118.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.118.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.118.0";
+
+export const COACH_OS_ESCALOES = Object.freeze([
+  { key: "senior", label: "Sénior Feminino", short: "Sénior" },
+  { key: "sub18", label: "Sub18 Feminino", short: "Sub18" }
+]);
+export const COACH_OS_LIMITS = Object.freeze({
+  gameMinutes14: 150, totalMinutes14: 420, rpeLoad14: 3000, lastRpe: 9
+});
+const iso = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset());
+  return x.toISOString().slice(0, 10); };
+const addDays = (dateIso, n) => { const d = new Date(dateIso + "T12:00:00");
+  d.setDate(d.getDate() + n); return iso(d); };
+const fixtureDate = v => { const t = String(v || "").trim();
+  let m = t.match(/^(\d{4})-(\d{2})-(\d{2})/); if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  m = t.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})/);
+  return m ? `${m[3]}-${m[2].padStart(2, "0")}-${m[1].padStart(2, "0")}` : ""; };
+const same = (a, b) => !!(a && b && HandballIdentity.sameTeamIdentity(a, b));
+const f2 = v => v == null || !Number.isFinite(v) ? "—" : v.toFixed(2).replace(".", ",");
+const pct = (n, d) => d ? Math.round(100 * n / d) + "%" : "—";
+
+function candidatesOf(store, label) {
+  const out = [store?.minhaEquipa];
+  (store?.games || []).forEach(g => {
+    if (normalizeEscalao(g.escalao) === label && g.teamName) out.push(g.teamName); });
+  (store?.treinos || []).forEach(s => {
+    if (normalizeEscalao(s.escalao) === label && s.teamName) out.push(s.teamName); });
+  return [...new Set(out.filter(Boolean))];
+}
+function nextFixture(store, esc, candidates, today, now) {
+  const block = store?.fap?.escaloes?.[esc.key] || {};
+  const seen = new Set(), rows = [];
+  [...(block.calendario || []), ...(block.jogos || [])].forEach(raw => {
+    const data = fixtureDate(raw?.data || raw?.date || raw?.dataJogo);
+    if (!data || data < today || (raw.golosCasa != null && raw.golosFora != null)) return;
+    const id = String(raw.id || raw.jogoNum || `${data}|${raw.casa}|${raw.fora}`);
+    if (seen.has(id)) return; seen.add(id);
+    const home = candidates.some(c => same(c, raw.casa));
+    const away = candidates.some(c => same(c, raw.fora));
+    if (!home && !away) return;
+    rows.push({ ...raw, data, mineHome: home, opponent: home ? raw.fora : raw.casa,
+      mine: home ? raw.casa : raw.fora,
+      competicao: raw.competicao || block.competicao || "" });
+  });
+  rows.sort((a, b) => String(a.data + (a.hora || "99")).localeCompare(String(b.data + (b.hora || "99"))));
+  const next = rows[0] || null;
+  if (!next) return null;
+  const days = Math.round((Number(new Date(next.data + "T12:00:00")) -
+    Number(new Date(today + "T12:00:00"))) / 86400000);
+  let hours = null;
+  const hm = String(next.hora || "").match(/^(\d{1,2})[:h](\d{2})/);
+  if (hm) { const at = new Date(next.data + "T" + hm[1].padStart(2, "0") + ":" + hm[2] + ":00");
+    hours = Math.round((Number(at) - Number(now)) / 3600000); }
+  return { ...next, days, hours,
+    countdown: days === 0 ? (hours != null && hours >= 0 ? "hoje · faltam " + hours + " h" : "hoje")
+      : days === 1 ? "amanhã" : "faltam " + days + " dias" };
+}
+function weekTrainings(store, label, today) {
+  const d = new Date(today + "T12:00:00");
+  const monday = addDays(today, -((d.getDay() + 6) % 7));
+  const sunday = addDays(monday, 6);
+  const sessions = (store?.treinos || [])
+    .filter(s => normalizeEscalao(s.escalao) === label &&
+      fixtureDate(s.date) >= monday && fixtureDate(s.date) <= sunday)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)));
+  const done = sessions.filter(s => fixtureDate(s.date) <= today);
+  const planned = sessions.filter(s => fixtureDate(s.date) > today);
+  let present = 0, roster = 0, load = 0, minutes = 0;
+  done.forEach(s => (s.presencas || []).forEach(p => { roster++;
+    if (p.presente) { present++; minutes += Number(p.duracaoMin) || 0;
+      load += Math.round((Number(p.carga) || 0) * (Number(p.duracaoMin) || 0)); } }));
+  return { monday, sunday, sessions, done: done.length, planned: planned.length,
+    present, roster, load, minutes,
+    focus: [...new Set(sessions.map(s => s.focus).filter(Boolean))] };
+}
+function athleteLoad(store, label, today) {
+  const since = addDays(today, -13), map = new Map();
+  const row = (cipa, numero, nome) => {
+    const key = cipa ? "cipa:" + cipa : "num:" + (numero ?? "") + ":" +
+      semAcentos(String(nome || "")).toLowerCase();
+    if (!map.has(key)) map.set(key, { key, numero: numero ?? null,
+      nome: semAcentos(String(nome || "")).trim(), gameMinutes: 0,
+      trainMinutes: 0, rpeLoad: 0, sessions: 0, lastRpe: null, lastDate: "" });
+    const r = map.get(key);
+    if (numero != null) r.numero = numero;
+    if (nome && !r.nome) r.nome = semAcentos(String(nome)).trim();
+    return r;
+  };
+  (store?.games || []).filter(g => g.finished && !g.teste && !g.isTest &&
+    normalizeEscalao(g.escalao) === label && fixtureDate(g.date) >= since &&
+    fixtureDate(g.date) <= today).forEach(g => {
+    const roster = g.rosters?.MinhaEquipa || [];
+    const byCourt = g.minutesByCourt?.MinhaEquipa || {};
+    const entries = Object.keys(byCourt).length ? Object.entries(byCourt)
+      : Object.entries(g.minutesByCipa || {}).filter(([k]) =>
+          roster.some(pl => String(pl[2] || pl[1]) === String(k)));
+    entries.forEach(([key, sec]) => {
+      const pl = roster.find(p => String(p[2] || p[1]) === String(key) ||
+        String(p[1]) === String(key) || String(p[0] + " " + p[1]) === String(key));
+      if (!pl && !Object.keys(byCourt).length) return;
+      row(pl?.[2] || (Object.keys(byCourt).length ? null : key), pl?.[0],
+        pl?.[1] || key).gameMinutes += (Number(sec) || 0) / 60;
+    });
+  });
+  (store?.treinos || []).filter(s => normalizeEscalao(s.escalao) === label &&
+    fixtureDate(s.date) >= since && fixtureDate(s.date) <= today)
+    .sort((a, b) => String(a.date).localeCompare(String(b.date)))
+    .forEach(s => (s.presencas || []).forEach(p => {
+      if (!p.presente) return;
+      const r = row(p.cipa, p.numero, p.nome);
+      r.trainMinutes += Number(p.duracaoMin) || 0;
+      r.rpeLoad += Math.round((Number(p.carga) || 0) * (Number(p.duracaoMin) || 0));
+      r.sessions++; r.lastRpe = Number(p.carga) || null; r.lastDate = fixtureDate(s.date);
+    }));
+  const rows = [...map.values()].map(r => ({ ...r,
+    gameMinutes: Math.round(r.gameMinutes), trainMinutes: Math.round(r.trainMinutes),
+    totalMinutes: Math.round(r.gameMinutes + r.trainMinutes),
+    reasons: [
+      r.gameMinutes >= COACH_OS_LIMITS.gameMinutes14 ? "minutos de jogo altos" : "",
+      r.gameMinutes + r.trainMinutes >= COACH_OS_LIMITS.totalMinutes14 ? "carga total alta" : "",
+      r.rpeLoad >= COACH_OS_LIMITS.rpeLoad14 ? "RPE×min alto" : "",
+      r.lastRpe >= COACH_OS_LIMITS.lastRpe ? "último RPE " + r.lastRpe : ""
+    ].filter(Boolean) }))
+    .sort((a, b) => b.totalMinutes - a.totalMinutes || b.rpeLoad - a.rpeLoad);
+  return { since, rows, flagged: rows.filter(r => r.reasons.length) };
+}
+function teamState(store, label, candidates) {
+  const games = (store?.games || []).filter(g => g.finished && !g.teste && !g.isTest &&
+    normalizeEscalao(g.escalao) === label &&
+    candidates.some(c => same(c, g.teamName)))
+    .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
+  const st = { games: games.length, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0,
+    xg: 0, xgShots: 0, xgAgainst: 0, xgAgainstShots: 0, perdas: 0, form: [] };
+  games.forEach(g => { let gf = 0, ga = 0;
+    (g.events || []).forEach(e => { if (!e || isAnnulledEvent(e)) return;
+      const x = xgOf(e);
+      if (e.equipa === "MinhaEquipa") {
+        if (e.resultado === "Golo") gf++;
+        if (x != null) { st.xg += x; st.xgShots++; }
+        if (["Perda Bola", "Falha Técnica", "Roubo Sofrido"].includes(e.resultado)) st.perdas++;
+      } else if (e.equipa === "Adversário") {
+        if (e.resultado === "Golo") ga++;
+        if (x != null) { st.xgAgainst += x; st.xgAgainstShots++; }
+      } });
+    st.gf += gf; st.ga += ga;
+    const r = gf > ga ? "V" : gf < ga ? "D" : "E"; st.form.push(r);
+    if (r === "V") st.wins++; else if (r === "D") st.losses++; else st.draws++;
+  });
+  return st;
+}
+export function coachOs(store, now = new Date()) {
+  const today = iso(now);
+  return { today, escaloes: COACH_OS_ESCALOES.map(esc => {
+    const candidates = candidatesOf(store, esc.label);
+    const next = nextFixture(store, esc, candidates, today, now);
+    const games = (store?.games || []).filter(g =>
+      normalizeEscalao(g.escalao) === esc.label);
+    const tendencies = next ? opponentTendencies(games, next.opponent) : null;
+    return { ...esc, candidates, next,
+      week: weekTrainings(store, esc.label, today),
+      load: athleteLoad(store, esc.label, today),
+      state: teamState(store, esc.label, candidates),
+      priorities: tendencies ? tendencies.highlights.slice(0, 3) : [],
+      tendencySample: tendencies ? { jogos: tendencies.totals.jogos,
+        remates: tendencies.totals.remates, amostra: tendencies.amostra } : null };
+  }) };
+}
+const fmtDay = d => new Date(d + "T12:00:00")
+  .toLocaleDateString("pt-PT", { weekday: "short", day: "numeric", month: "short" });
+function escalaoHtml(e, crest) {
+  const n = e.next, w = e.week, s = e.state;
+  const nextHtml = n ? `<div class="coachOsNext">
+      <div class="coachOsCount"><b>${escHtml(n.countdown)}</b><span>próximo jogo</span></div>
+      <div class="coachOsMatch">${crest ? crest(n.mine, e.label) : ""}
+        <div><b>${escHtml(n.mine)} x ${escHtml(n.opponent)}</b>
+        <span>${escHtml(fmtDay(n.data))}${n.hora ? " · " + escHtml(n.hora) : ""}${n.jornada ? " · " + escHtml(n.jornada) : ""}</span>
+        <span>${escHtml(n.competicao || "")}${n.recinto ? " · " + escHtml(n.recinto) : ""} · ${n.mineHome ? "casa" : "fora"}</span></div>
+        ${crest ? crest(n.opponent, e.label) : ""}</div></div>`
+    : `<div class="coachEmpty"><b>Sem próximo jogo no calendário guardado.</b>
+       <span>Sincroniza a Drive para receber o calendário FAP deste escalão.</span></div>`;
+  const loadRows = e.load.rows.slice(0, 5).map(r => `<div class="coachOsRow ${r.reasons.length ? "coachOsRisk" : ""}">
+      <span><b>${r.numero != null ? escHtml(r.numero) + " " : ""}${escHtml(r.nome)}</b>
+      ${r.reasons.length ? `<em>${escHtml(r.reasons.join(" · "))}</em>` : ""}</span>
+      <span class="coachOsNums">${r.gameMinutes}' jogo · ${r.trainMinutes}' treino · <b>${r.totalMinutes}'</b></span>
+      <span class="coachOsBar"><i style="width:${Math.min(100, Math.round(100 * r.totalMinutes / COACH_OS_LIMITS.totalMinutes14))}%"></i></span></div>`).join("");
+  const prio = e.priorities.length ? e.priorities.map(p =>
+      `<li><b>${escHtml(p.title)}.</b> ${escHtml(p.text)}</li>`).join("")
+    : `<li>${n ? "Sem tendência destacável: amostra " +
+        escHtml(e.tendencySample?.amostra || "sem registo") + " (" +
+        (e.tendencySample?.remates || 0) + " remates em " +
+        (e.tendencySample?.jogos || 0) + " jogo(s) registados contra " +
+        escHtml(n.opponent) + "). Não inventar plano." : "Sem adversária definida."}</li>`;
+  return `<article class="hm-card coachOsCard coachOs-${e.key}">
+    <header><span class="coachOsBadge">${escHtml(e.short)}</span>
+      <div><h3>${escHtml(e.label)}</h3><span>Coach OS · um ecrã</span></div>
+      <span class="coachOsForm">${s.form.map(r =>
+        `<span class="formPill form ${r}">${r}</span>`).join("") || "sem jogos"}</span></header>
+    ${nextHtml}
+    <div class="coachOsGrid">
+      <section class="coachOsMini coachOsWeek"><h4>Semana de treinos</h4>
+        <b>${w.done}/${w.done + w.planned}</b><span>sessões feitas/registadas · ${escHtml(fmtDay(w.monday))}–${escHtml(fmtDay(w.sunday))}</span>
+        <span>Presenças ${w.present}/${w.roster} (${pct(w.present, w.roster)}) · carga RPE×min ${w.load}</span>
+        <span>${w.focus.length ? "Foco: " + escHtml(w.focus.join(" · ")) : "Sem foco registado esta semana."}</span></section>
+      <section class="coachOsMini coachOsState"><h4>Estado da equipa</h4>
+        <b>${s.wins}V ${s.draws}E ${s.losses}D</b><span>últimos ${s.games} jogo(s) terminados</span>
+        <span>Golos ${s.gf}–${s.ga} · xG ${f2(s.xg)} (n=${s.xgShots}) contra ${f2(s.xgAgainst)} (n=${s.xgAgainstShots})</span>
+        <span>Perdas sem remate registadas: ${s.perdas}</span></section>
+      <section class="coachOsMini coachOsLoad"><h4>Carga 14 dias · atletas em risco</h4>
+        ${loadRows || `<span>Sem minutos de jogo nem treinos registados desde ${escHtml(fmtDay(e.load.since))}.</span>`}
+        <small>Risco = carga registada: jogo ≥${COACH_OS_LIMITS.gameMinutes14}', total ≥${COACH_OS_LIMITS.totalMinutes14}', RPE×min ≥${COACH_OS_LIMITS.rpeLoad14} ou último RPE ≥${COACH_OS_LIMITS.lastRpe}. Não é diagnóstico.</small></section>
+      <section class="coachOsMini coachOsPrio"><h4>Prioridades da adversária</h4>
+        <ul>${prio}</ul></section>
+    </div></article>`;
+}
+export function coachOsHtml(store, now = new Date(), crest = null) {
+  const os = coachOs(store, now);
+  return `<section class="coachOs" aria-label="Coach OS">
+    <div class="coachOsHead"><div><p class="sectionLead">Coach OS</p>
+      <p class="sectionQuestion">Próximo jogo, semana, carga e prioridades num ecrã.</p></div>
+      <span>Sénior e Sub18 separados · só dados registados</span></div>
+    <div class="coachOsCols">${os.escaloes.map(e => escalaoHtml(e, crest)).join("")}</div>
+  </section>`;
+}
+export const HandballCoachOs = Object.freeze({ coachOs, coachOsHtml,
+  COACH_OS_ESCALOES, COACH_OS_LIMITS });

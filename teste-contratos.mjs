@@ -3,11 +3,12 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.117.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.117.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.117.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.117.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.117.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.118.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.118.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.118.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.118.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.118.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.118.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -329,6 +330,55 @@ ok("playbook etapa3 tendencias adversaria sistema zona atleta momento amostras",
   const small=PBT.opponentTendencies([g2],"Equipa B",{});
   assert.equal(small.highlights.length,0);
   assert.equal(small.amostra,"muito pequena");
+});
+
+ok("coach os etapa1 proximo contagem semana carga risco estado prioridades separados", () => {
+  const ev=(id,equipa,resultado,tipo="6m",zona="Centro")=>({id,equipa,resultado,tipo,zona,
+    numero:7,jogadora:"Ana",situacao:"Igualdade",sistemaDefensivo:"6-0",t:60,parte:1});
+  const seniorGames=[1,2].map(i=>({id:"s"+i,date:"2026-12-1"+i,finished:true,
+    escalao:"Sénior Feminino",teamName:"Equipa A",oppName:"Equipa B",
+    rosters:{MinhaEquipa:[[7,"Ana","A7"]],Adversário:[[7,"Bia","B7"]]},
+    minutesByCourt:{MinhaEquipa:{A7:80*60}},
+    events:[...Array(12)].map((_,j)=>ev("b"+i+j,"Adversário",j<6?"Golo":"Defesa"))
+      .concat([ev("a"+i,"MinhaEquipa","Golo")])}));
+  const store={minhaEquipa:"Equipa A",
+    games:[...seniorGames,{id:"u1",date:"2026-12-13",finished:true,
+      escalao:"Sub18 Feminino",teamName:"Equipa A",oppName:"Equipa C",
+      rosters:{MinhaEquipa:[[9,"Cris","C9"]]},minutesByCourt:{MinhaEquipa:{C9:30*60}},
+      events:[ev("u1e","MinhaEquipa","Golo")]}],
+    treinos:[{id:"t1",date:"2026-12-22",escalao:"Sénior Feminino",teamName:"Equipa A",
+      focus:"Superioridade",durationMin:90,presencas:[{cipa:"A7",numero:7,nome:"Ana",
+      presente:true,carga:9,duracaoMin:90}]},
+      {id:"t2",date:"2026-12-26",escalao:"Sénior Feminino",teamName:"Equipa A",
+      focus:"Transição",durationMin:60,presencas:[]},
+      {id:"t3",date:"2026-12-23",escalao:"Sub18 Feminino",teamName:"Equipa A",
+      focus:"Defesa",durationMin:60,presencas:[{cipa:"C9",numero:9,nome:"Cris",
+      presente:true,carga:5,duracaoMin:60}]}],
+    fap:{escaloes:{senior:{competicao:"Liga",calendario:[
+      {id:"f1",data:"2026-12-27",hora:"18:30",casa:"Equipa B",fora:"Equipa A",jornada:"J09",recinto:"Pavilhão"}]},
+      sub18:{competicao:"Liga Sub18",calendario:[
+      {id:"f2",data:"2026-12-26",hora:"15:00",casa:"Equipa A",fora:"Equipa C",jornada:"J10"}]}}}};
+  const os=COS.coachOs(store,new Date("2026-12-24T10:00:00"));
+  assert.equal(os.escaloes.length,2);
+  assert.equal(os.escaloes[0].next.opponent,"Equipa B");
+  assert.equal(os.escaloes[0].next.countdown,"faltam 3 dias");
+  assert.equal(os.escaloes[1].next.opponent,"Equipa C");
+  assert.equal(os.escaloes[1].next.countdown,"faltam 2 dias");
+  assert.equal(os.escaloes[0].week.done,1);
+  assert.equal(os.escaloes[0].week.planned,1);
+  assert.equal(os.escaloes[0].week.present,1);
+  assert.equal(os.escaloes[1].week.done,1);
+  assert.equal(os.escaloes[0].load.rows[0].gameMinutes,160);
+  assert.equal(os.escaloes[0].load.rows[0].totalMinutes,250);
+  assert.ok(os.escaloes[0].load.flagged[0].reasons.includes("minutos de jogo altos"));
+  assert.equal(os.escaloes[1].load.rows[0].totalMinutes,90);
+  assert.equal(os.escaloes[0].state.games,2);
+  assert.ok(os.escaloes[0].priorities.length>=1);
+  const html=COS.coachOsHtml(store,new Date("2026-12-24T10:00:00"));
+  assert.match(html,/Coach OS/); assert.match(html,/Sénior Feminino/);
+  assert.match(html,/Sub18 Feminino/); assert.match(html,/Semana de treinos/);
+  assert.match(html,/Carga 14 dias/); assert.match(html,/Prioridades da adversária/);
+  assert.doesNotMatch(html,/undefined|NaN|recuperação 84|score mágico/);
 });
 
 console.log(n + "/" + n + " testes contratos OK");
