@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 203000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto Coach OS etapa1 203000; remover CSS morto/duplicado`);
+  if (cssBytes > 207000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto Coach OS etapa2 207000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -622,5 +622,36 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["teste-contratos.mjs", "coach os etapa1"]]) {
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem coach os etapa1 ${needle}`);
+  }
+}
+
+// Coach OS etapa 2: recuperacao manual sono/dor/disponibilidade/prontidao,
+// registo rapido por escalao, fragmento Drive proprio, sem score/diagnostico.
+{
+  const recovery = fs.readFileSync(path.join(root, "app/js/36-recuperacao.mjs"), "utf8");
+  for (const needle of ["emptyRecovery", "upsertRecoveryRecord",
+      "removeRecoveryRecord", "mergeRecovery", "recoverySummary",
+      "recoveryAthleteOptions", "nunca score"])
+    if (!recovery.includes(needle)) throw new Error("coach os etapa2 sem " + needle);
+  if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(recovery))
+    throw new Error("36-recuperacao atravessou fronteira pura");
+  if (/recoveryScore|scoreRecuperacao|diagnosticoAutomatico/.test(recovery))
+    throw new Error("36-recuperacao criou score/diagnostico proibido");
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "36-recuperacao.mjs"],
+      ["app/sw.js", "36-recuperacao.mjs"],
+      ["app/js/35-coach-os.mjs", "Recuperação manual"],
+      ["app/js/35-coach-os.mjs", "Sem score mágico nem diagnóstico"],
+      ["app/js/08e-criar-hoje.mjs", "data-recovery-save"],
+      ["app/js/08e-criar-hoje.mjs", "RECOVERY_UPDATED"],
+      ["app/js/13-fragmentos-drive.mjs", 'kind: "recuperacao"'],
+      ["app/js/09e-drive-merge.mjs", "mergeRecovery"],
+      ["app/js/22d-posjogo-ambito.mjs", '"recuperacao"'],
+      ["app/css/app.css", ".coachOsRecovery"],
+      ["teste-contratos.mjs", "coach os etapa2"],
+      ["teste-fragmentos.js", "recuperacao delta"],
+      ["teste-app.js", "coach os etapa2 registo rapido"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem coach os etapa2 ${needle}`);
   }
 }

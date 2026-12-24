@@ -3,12 +3,13 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.118.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.118.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.118.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.118.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.118.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.118.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.119.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.119.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.119.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.119.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.119.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.119.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.119.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -378,7 +379,76 @@ ok("coach os etapa1 proximo contagem semana carga risco estado prioridades separ
   assert.match(html,/Coach OS/); assert.match(html,/Sénior Feminino/);
   assert.match(html,/Sub18 Feminino/); assert.match(html,/Semana de treinos/);
   assert.match(html,/Carga 14 dias/); assert.match(html,/Prioridades da adversária/);
-  assert.doesNotMatch(html,/undefined|NaN|recuperação 84|score mágico/);
+  assert.doesNotMatch(html,/undefined|NaN|recuperação 84/);
+});
+
+
+ok("coach os etapa2 recuperacao vazia validacao duplicado e escaloes separados", () => {
+  assert.deepEqual(REC.emptyRecovery(), {version:1,records:[],deletedRecords:{}});
+  const senior={id:"r1",date:"2026-12-24",escalao:"Sénior Feminino",
+    team:"Equipa A",cipa:"A7",numero:7,nome:"Ana Ágil",sleepHours:6.5,
+    sleepQuality:2,pain:6,painArea:"joelho",availability:"limitada",
+    readiness:"cautela",notes:"declarado",createdAt:"",updatedAt:""};
+  const book=REC.upsertRecoveryRecord(REC.emptyRecovery(),senior,
+    "2026-12-24T08:00:00.000Z");
+  assert.equal(book.records[0].nome,"Ana Agil");
+  assert.equal(C.validateRecovery(book).ok,true);
+  assert.match(REC.recoveryValidationErrors({...senior,id:"r2"},book).join(" "),
+    /Já existe/);
+  assert.match(REC.recoveryValidationErrors({...senior,id:"r3",sleepHours:null,
+    sleepQuality:null,pain:null,availability:"",readiness:""},book).join(" "),
+    /pelo menos/);
+  const both=REC.upsertRecoveryRecord(book,{...senior,id:"r-sub",
+    escalao:"Sub18 Feminino",cipa:"C9",numero:9,nome:"Cris",sleepHours:8,
+    sleepQuality:5,pain:0,painArea:"",availability:"disponivel",
+    readiness:"pronta"},"2026-12-24T08:05:00.000Z");
+  const sumSenior=REC.recoverySummary(both,"Sénior Feminino","2026-12-24");
+  const sumSub=REC.recoverySummary(both,"Sub18 Feminino","2026-12-24");
+  assert.equal(sumSenior.athletes,1); assert.equal(sumSub.athletes,1);
+  assert.equal(sumSenior.availability.limitada,1);
+  assert.equal(sumSub.availability.disponivel,1);
+  assert.equal(sumSenior.sleepAverage,6.5); assert.equal(sumSenior.sleepN,1);
+  assert.ok(sumSenior.flagged[0].flags.some(x=>x.includes("sono 6,5 h")));
+  assert.ok(sumSenior.flagged[0].flags.some(x=>x.includes("dor 6/10")));
+  assert.equal("score" in sumSenior,false);
+  assert.equal(C.validateRecovery({version:1,deletedRecords:{},
+    records:[senior,senior]}).ok,false);
+  assert.equal(C.validateStore({games:[],atletas:{},treinos:[],
+    recuperacao:both}).counts.recuperacao,2);
+});
+
+ok("coach os etapa2 merge tombstone edicao posterior e opcoes sem inventar", () => {
+  const base={id:"r1",date:"2026-12-24",escalao:"Sénior Feminino",
+    team:"Equipa A",cipa:"A7",numero:7,nome:"Ana",sleepHours:7,
+    sleepQuality:4,pain:1,painArea:"",availability:"disponivel",
+    readiness:"pronta",notes:"",createdAt:"",updatedAt:""};
+  const created=REC.upsertRecoveryRecord(REC.emptyRecovery(),base,
+    "2026-12-24T08:00:00.000Z");
+  const deleted=REC.removeRecoveryRecord(created,"r1",
+    "2026-12-24T09:00:00.000Z");
+  assert.equal(REC.mergeRecovery(deleted,created).records.length,0);
+  const edited=REC.upsertRecoveryRecord(REC.emptyRecovery(),
+    {...base,pain:5,availability:"limitada",readiness:"cautela"},
+    "2026-12-24T10:00:00.000Z");
+  const merged=REC.mergeRecovery(deleted,edited);
+  assert.equal(merged.records.length,1);
+  assert.equal(merged.records[0].pain,5);
+  assert.equal(merged.deletedRecords.r1,undefined);
+  const store={games:[{date:"2026-12-20",escalao:"Sénior Feminino",
+      teamName:"Equipa A",rosters:{MinhaEquipa:[[7,"Ana","A7"]]}},
+    {date:"2026-12-20",escalao:"Sub18 Feminino",teamName:"Equipa A",
+      rosters:{MinhaEquipa:[[9,"Cris","C9"]]}}],
+    treinos:[],atletas:{}};
+  assert.deepEqual(REC.recoveryAthleteOptions(store,"Sénior Feminino",["Equipa A"])
+    .map(a=>a.numero+" "+a.nome),["7 Ana"]);
+  assert.deepEqual(REC.recoveryAthleteOptions(store,"Sub18 Feminino",["Equipa A"])
+    .map(a=>a.numero+" "+a.nome),["9 Cris"]);
+  const html=COS.coachOsHtml({...store,minhaEquipa:"Equipa A",recuperacao:merged},
+    new Date("2026-12-24T10:00:00"));
+  assert.match(html,/Recuperação manual · Sénior/);
+  assert.match(html,/Recuperação manual · Sub18/);
+  assert.match(html,/Sem score mágico nem diagnóstico/);
+  assert.doesNotMatch(html,/A7|C9/);
 });
 
 console.log(n + "/" + n + " testes contratos OK");

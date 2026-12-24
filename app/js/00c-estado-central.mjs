@@ -40,6 +40,7 @@ export const CENTRAL_ACTION_TYPES = Object.freeze({
   TRAINING_REMOVED: "domain/training-removed",
   PREFERENCES_UPDATED: "domain/preferences-updated",
   PLAYBOOK_UPDATED: "domain/playbook-updated",
+  RECOVERY_UPDATED: "domain/recovery-updated",
   STORE_PERSISTED: "domain/store-persisted",
   TEAM_UPDATED: "domain/team-updated",
   TAB_CHANGED: "navigation/tab-changed",
@@ -131,6 +132,7 @@ function reduce(state, action) {
     case CENTRAL_ACTION_TYPES.TRAINING_REMOVED:
     case CENTRAL_ACTION_TYPES.PREFERENCES_UPDATED:
     case CENTRAL_ACTION_TYPES.PLAYBOOK_UPDATED:
+    case CENTRAL_ACTION_TYPES.RECOVERY_UPDATED:
     case CENTRAL_ACTION_TYPES.STORE_PERSISTED:
     case CENTRAL_ACTION_TYPES.TEAM_UPDATED:
       return { ...state, domain: { ...state.domain,

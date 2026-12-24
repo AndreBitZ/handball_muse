@@ -1,12 +1,12 @@
 // @ts-check
-// Coach OS etapa 1: um ecra no Hoje, senior e Sub18 sempre separados.
-// Le apenas dados registados (calendario FAP guardado, jogos terminados,
-// treinos com presenca/RPE). Sem score de recuperacao, sem carga muscular
-// inventada: risco = carga registada alta, com limiares visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.118.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.118.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.118.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.118.0";
+// Coach OS etapas 1-2: um ecra no Hoje, senior e Sub18 sempre separados.
+// Le apenas dados registados e recuperacao manual declarada. Sem score,
+// sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.119.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.119.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.119.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.119.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.119.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -168,6 +168,8 @@ export function coachOs(store, now = new Date()) {
       week: weekTrainings(store, esc.label, today),
       load: athleteLoad(store, esc.label, today),
       state: teamState(store, esc.label, candidates),
+      recovery: HandballRecovery.recoverySummary(store?.recuperacao, esc.label, today),
+      recoveryAthletes: HandballRecovery.recoveryAthleteOptions(store, esc.label, candidates),
       priorities: tendencies ? tendencies.highlights.slice(0, 3) : [],
       tendencySample: tendencies ? { jogos: tendencies.totals.jogos,
         remates: tendencies.totals.remates, amostra: tendencies.amostra } : null };
@@ -175,7 +177,63 @@ export function coachOs(store, now = new Date()) {
 }
 const fmtDay = d => new Date(d + "T12:00:00")
   .toLocaleDateString("pt-PT", { weekday: "short", day: "numeric", month: "short" });
-function escalaoHtml(e, crest) {
+
+const recoveryLabel = (list, key) => list.find(x => x.key === key)?.label || "sem registo";
+function recoveryHtml(e, today, editingId) {
+  const r = e.recovery, athletes = e.recoveryAthletes || [];
+  const editing = editingId ? r.latest.find(x => x.id === editingId) ||
+    (r.recent || []).find(x => x.id === editingId) : null;
+  const athleteIndex = editing ? athletes.findIndex(a =>
+    (editing.cipa && a.cipa === editing.cipa) ||
+    (!editing.cipa && a.numero === editing.numero &&
+      semAcentos(a.nome).toLowerCase() === semAcentos(editing.nome).toLowerCase())) : -1;
+  const opts = (list, value) => `<option value="">Sem registo</option>` + list.map(x =>
+    `<option value="${x.key}"${value === x.key ? " selected" : ""}>${escHtml(x.label)}</option>`).join("");
+  const numOpts = (min, max, value, suffix) => `<option value="">Sem registo</option>` +
+    Array.from({ length: max - min + 1 }, (_, j) => { const i = min + j;
+      return `<option value="${i}"${value === i ? " selected" : ""}>${i}${suffix}</option>`; }).join("");
+  const rows = r.recent.slice(0, 6).map(x => `<div class="recoveryRow ${x.flags.length ? "recoveryFlag" : ""}">
+      <span><b>${x.numero != null ? escHtml(x.numero) + " " : ""}${escHtml(x.nome)}</b>
+      <em>${escHtml(fmtDay(x.date))} · ${escHtml(recoveryLabel(HandballRecovery.RECOVERY_AVAILABILITY, x.availability))} · prontidão ${escHtml(recoveryLabel(HandballRecovery.RECOVERY_READINESS, x.readiness).toLowerCase())}</em>
+      ${x.flags.length ? `<em class="recoveryAlert">${escHtml(x.flags.join(" · "))}</em>` : ""}
+      ${x.notes ? `<em>${escHtml(x.notes)}</em>` : ""}</span>
+      <span class="recoveryActions"><button type="button" class="hm-btn" data-recovery-edit="${e.key}" data-recovery-id="${escHtml(x.id)}">Editar</button>
+      <button type="button" class="hm-btn" data-recovery-delete="${e.key}" data-recovery-id="${escHtml(x.id)}">Apagar</button></span></div>`).join("");
+  const id = "recovery-" + e.key;
+  return `<section class="coachOsRecovery" aria-label="Recuperação manual ${escHtml(e.short)}">
+    <div class="recoveryHead"><div><h4>Recuperação manual · ${escHtml(e.short)}</h4>
+      <span>Sono, dor, disponibilidade e prontidão declarados. Sem score mágico nem diagnóstico.</span></div>
+      <b>${r.athletes}</b><span>atleta(s) · últimos 7 dias</span></div>
+    <div class="recoveryKpis">
+      <span><b>${r.availability.disponivel}</b> disponíveis</span>
+      <span><b>${r.availability.limitada}</b> limitadas</span>
+      <span><b>${r.availability.indisponivel}</b> indisponíveis</span>
+      <span><b>${r.readiness.pronta}</b> prontas</span>
+      <span><b>${r.readiness.cautela}</b> cautela</span>
+      <span><b>${r.readiness["nao-pronta"]}</b> não prontas</span>
+      <span><b>${r.sleepAverage == null ? "—" : String(r.sleepAverage).replace(".", ",") + " h"}</b> sono médio (n=${r.sleepN})</span>
+      <span><b>${r.flagged.length}</b> com sinal visível</span></div>
+    ${rows || `<p class="recoveryEmpty">Sem registos nos últimos 7 dias neste escalão. Regista abaixo; sénior e Sub18 nunca se misturam.</p>`}
+    <div class="recoveryForm" data-recovery-form="${e.key}">
+      <input type="hidden" id="${id}-id" value="${escHtml(editing?.id || "")}">
+      <label>Atleta<select id="${id}-athlete"><option value="">Escolher atleta</option>
+        ${athletes.map((a, i) => `<option value="${i}"${i === athleteIndex ? " selected" : ""}>${a.numero != null ? escHtml(a.numero) + " · " : ""}${escHtml(a.nome)}</option>`).join("")}</select></label>
+      <label>Data<input id="${id}-date" type="date" value="${escHtml(editing?.date || today)}"></label>
+      <label>Sono (h)<input id="${id}-sleep" type="number" min="0" max="16" step="0.5" inputmode="decimal" placeholder="7,5" value="${editing?.sleepHours ?? ""}"></label>
+      <label>Qualidade sono<select id="${id}-quality">${numOpts(1, 5, editing?.sleepQuality, "/5")}</select></label>
+      <label>Dor<select id="${id}-pain">${numOpts(0, 10, editing?.pain, "/10")}</select></label>
+      <label>Zona da dor<input id="${id}-area" maxlength="60" placeholder="Ex.: joelho direito" value="${escHtml(editing?.painArea || "")}"></label>
+      <label>Disponibilidade<select id="${id}-availability">${opts(HandballRecovery.RECOVERY_AVAILABILITY, editing?.availability)}</select></label>
+      <label>Prontidão declarada<select id="${id}-readiness">${opts(HandballRecovery.RECOVERY_READINESS, editing?.readiness)}</select></label>
+      <label class="recoveryNotes">Nota<input id="${id}-notes" maxlength="500" placeholder="Nota curta, sem diagnóstico" value="${escHtml(editing?.notes || "")}"></label>
+      <div class="recoverySave"><button type="button" class="hm-btn hm-btn-primary" data-recovery-save="${e.key}">${editing ? "Guardar alterações" : "Registar recuperação"}</button>
+      ${editing ? `<button type="button" class="hm-btn" data-recovery-cancel="${e.key}">Cancelar edição</button>` : ""}</div>
+    </div>
+    ${athletes.length ? "" : `<p class="recoveryEmpty">Sem atletas conhecidas neste escalão na base. Sincroniza plantéis/jogos ou regista treino; a app não inventa plantel.</p>`}
+    <small>Sinais descritivos: sono &lt;${HandballRecovery.RECOVERY_LIMITS.sleepHours} h, qualidade ≤${HandballRecovery.RECOVERY_LIMITS.sleepQuality}/5, dor ≥${HandballRecovery.RECOVERY_LIMITS.pain}/10, disponibilidade limitada/indisponível ou prontidão cautela/não pronta. Não combinam num score.</small>
+  </section>`;
+}
+function escalaoHtml(e, crest, today, editingId) {
   const n = e.next, w = e.week, s = e.state;
   const nextHtml = n ? `<div class="coachOsNext">
       <div class="coachOsCount"><b>${escHtml(n.countdown)}</b><span>próximo jogo</span></div>
@@ -218,15 +276,15 @@ function escalaoHtml(e, crest) {
         <small>Risco = carga registada: jogo ≥${COACH_OS_LIMITS.gameMinutes14}', total ≥${COACH_OS_LIMITS.totalMinutes14}', RPE×min ≥${COACH_OS_LIMITS.rpeLoad14} ou último RPE ≥${COACH_OS_LIMITS.lastRpe}. Não é diagnóstico.</small></section>
       <section class="coachOsMini coachOsPrio"><h4>Prioridades da adversária</h4>
         <ul>${prio}</ul></section>
-    </div></article>`;
+    </div>${recoveryHtml(e, today, editingId)}</article>`;
 }
-export function coachOsHtml(store, now = new Date(), crest = null) {
+export function coachOsHtml(store, now = new Date(), crest = null, options = {}) {
   const os = coachOs(store, now);
   return `<section class="coachOs" aria-label="Coach OS">
     <div class="coachOsHead"><div><p class="sectionLead">Coach OS</p>
-      <p class="sectionQuestion">Próximo jogo, semana, carga e prioridades num ecrã.</p></div>
+      <p class="sectionQuestion">Próximo jogo, semana, carga, recuperação e prioridades num ecrã.</p></div>
       <span>Sénior e Sub18 separados · só dados registados</span></div>
-    <div class="coachOsCols">${os.escaloes.map(e => escalaoHtml(e, crest)).join("")}</div>
+    <div class="coachOsCols">${os.escaloes.map(e => escalaoHtml(e, crest, os.today, options.recoveryEditing?.[e.key])).join("")}</div>
   </section>`;
 }
 export const HandballCoachOs = Object.freeze({ coachOs, coachOsHtml,

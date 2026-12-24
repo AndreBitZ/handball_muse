@@ -15,7 +15,7 @@
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 //   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.118.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.119.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
@@ -122,6 +122,7 @@ export function databaseSummary(db) {
     atletas: countObj(db && db.atletas),
     treinos: db && Array.isArray(db.treinos) ? db.treinos.length : 0,
     jogadas: db && db.playbook && Array.isArray(db.playbook.plays) ? db.playbook.plays.length : 0,
+    recuperacao: db && db.recuperacao && Array.isArray(db.recuperacao.records) ? db.recuperacao.records.length : 0,
     equipas: db && Array.isArray(db.equipas) ? db.equipas.length : countObj(db && db.equipas),
     deletedGames: countObj(db && db.deletedGames),
     deletedAtletas: countObj(db && db.deletedAtletas),
@@ -133,6 +134,7 @@ export function databaseSummary(db) {
     fapChecksum: db && typeof db.fapChecksum === "string" ? db.fapChecksum : null,
     posjogoChecksum: db && typeof db.posjogoChecksum === "string" ? db.posjogoChecksum : null,
     playbookChecksum: db && typeof db.playbookChecksum === "string" ? db.playbookChecksum : null,
+    recuperacaoChecksum: db && typeof db.recuperacaoChecksum === "string" ? db.recuperacaoChecksum : null,
     updatedAt: db && db.updatedAt ? String(db.updatedAt) : null,
     lastWriter: sanitizeWriter(db && db.lastWriter)
   };
@@ -391,6 +393,10 @@ export function shrinkingDeletions(localStore, remote) {
     .map(play => play && play.id).filter(Boolean));
   Object.keys((localStore.playbook && localStore.playbook.deletedPlays) || {})
     .forEach(id => { if (remotePlays.has(id)) out.jogadas++; });
+  const remoteRecovery = new Set(((remote.recuperacao && remote.recuperacao.records) || [])
+    .map(record => record && record.id).filter(Boolean));
+  Object.keys((localStore.recuperacao && localStore.recuperacao.deletedRecords) || {})
+    .forEach(id => { if (remoteRecovery.has(id)) out.recuperacao++; });
   const localPos = localStore.posjogo && localStore.posjogo.games ? localStore.posjogo.games : {};
   const remotePos = remote.posjogo && remote.posjogo.games ? remote.posjogo.games : {};
   Object.entries(remotePos).forEach(([gameId, r]) => {
@@ -429,6 +435,7 @@ export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, opt
     atletas: s.atletas || 0,
     treinos: s.treinos || 0,
     jogadas: s.jogadas || 0,
+    recuperacao: s.recuperacao || 0,
     posjogoCortes: (s.posjogoCortes || 0) + (s.posjogoCortesJogoApagado || 0),
     posjogoSelecoes: (s.posjogoSelecoes || 0) + (s.posjogoSelecoesJogoApagado || 0)
   };

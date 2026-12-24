@@ -24,9 +24,11 @@
 // @typedef {{schema:string,version:number,kind:string,key:string,checksum:string,data:Object}} SyncFragment
 // @typedef {{id:string,name:string,team:string,season:string,escalao:string,phase:string,system:string,variants:Object[],notes?:string,active?:boolean,createdAt?:string,updatedAt?:string}} PlaybookPlay
 // @typedef {{version?:number,plays?:PlaybookPlay[],deletedPlays?:Object<string,string>}} Playbook
-// @typedef {{games?:HandballGame[],atletas?:Object<string,HandballAthlete>,treinos?:HandballTraining[],posjogo?:PostgameMetadata|null,playbook?:Playbook|null,fap?:Object|null,schemaVersion?:number}} HandballStore
+// @typedef {{id:string,date:string,escalao:string,team:string,cipa?:string,numero?:number|null,nome:string,sleepHours?:number|null,sleepQuality?:number|null,pain?:number|null,painArea?:string,availability?:string,readiness?:string,notes?:string,createdAt?:string,updatedAt?:string}} RecoveryRecord
+// @typedef {{version?:number,records?:RecoveryRecord[],deletedRecords?:Object<string,string>}} Recovery
+// @typedef {{games?:HandballGame[],atletas?:Object<string,HandballAthlete>,treinos?:HandballTraining[],posjogo?:PostgameMetadata|null,playbook?:Playbook|null,recuperacao?:Recovery|null,fap?:Object|null,schemaVersion?:number}} HandballStore
   var SCHEMA_VERSION=1;
-  var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook"];
+  var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao"];
   var DATABASE_SCHEMA="handball_muse_database";
   var DATABASE_VERSION=2;
   var STORAGE_VERSION=2;
@@ -298,6 +300,7 @@
       r.errors.push("store: bloco FAP invalido");
     mergeReport(r,validatePostgameMetadata(store.posjogo));
     mergeReport(r,validatePlaybook(store.playbook));
+    mergeReport(r,validateRecovery(store.recuperacao));
     if(f.gameId&&!gameIds[String(f.gameId)])
       r.errors.push("store: jogo focado desapareceu ("+f.gameId+")");
     if(f.athleteKey)mergeReport(r,validateAthleteMutation(store,f.athleteKey));
@@ -308,7 +311,8 @@
       atletas:Object.keys(isObj(store.atletas)?store.atletas:{}).length,
       treinos:Array.isArray(store.treinos)?store.treinos.length:0,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
-      jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0};
+      jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0};
     return finish(r);
   }
   function validateAthlete(a,cipaKey){
@@ -450,6 +454,62 @@
     var r=report();
     if(!isObj(store)){r.errors.push("playbook: store invalida");return finish(r);}
     mergeReport(r,validatePlaybook(store.playbook));
+    mergeReport(r,validateRecovery(store.recuperacao));
+    return finish(r);
+  }
+
+  function validateRecovery(input){
+    var r=report();
+    if(input===undefined||input===null)return finish(r);
+    if(!isObj(input)){r.errors.push("recuperacao: nao e objecto");return finish(r);}
+    if(input.version!==undefined&&(!isNum(Number(input.version))||Number(input.version)<0))
+      r.errors.push("recuperacao: versao invalida");
+    else if(Number(input.version||1)>1)
+      r.warnings.push("recuperacao: schema futuro v"+input.version+" preservado sem truncar");
+    if(input.records!==undefined&&!Array.isArray(input.records))
+      r.errors.push("recuperacao: registos invalidos");
+    if(input.deletedRecords!==undefined&&!isObj(input.deletedRecords))
+      r.errors.push("recuperacao: deletedRecords invalido");
+    var ids={},scopes={};
+    (Array.isArray(input.records)?input.records:[]).forEach(function(rec,i){
+      var where="recuperacao.registos["+i+"]";
+      if(!isObj(rec)){r.errors.push(where+": nao e objecto");return;}
+      ["id","date","escalao","team","nome"].forEach(function(k){
+        if(!String(rec[k]||"").trim())r.errors.push(where+": "+k+" em falta");
+      });
+      if(rec.date&&!/^\d{4}-\d{2}-\d{2}$/.test(String(rec.date)))
+        r.errors.push(where+": data fora de AAAA-MM-DD");
+      [["sleepHours",0,16],["sleepQuality",1,5],["pain",0,10]].forEach(function(spec){
+        var v=rec[spec[0]];
+        if(v!==undefined&&v!==null&&(!isNum(Number(v))||Number(v)<Number(spec[1])||Number(v)>Number(spec[2])))
+          r.errors.push(where+": "+spec[0]+" fora de "+spec[1]+"-"+spec[2]);
+      });
+      if(rec.availability&&["disponivel","limitada","indisponivel"].indexOf(rec.availability)<0)
+        r.errors.push(where+": disponibilidade invalida");
+      if(rec.readiness&&["pronta","cautela","nao-pronta"].indexOf(rec.readiness)<0)
+        r.errors.push(where+": prontidao invalida");
+      if(rec.sleepHours==null&&rec.sleepQuality==null&&rec.pain==null&&!rec.availability&&!rec.readiness)
+        r.errors.push(where+": sem sono/dor/disponibilidade/prontidao");
+      if(rec.id){
+        if(ids[rec.id])r.errors.push("recuperacao: registo duplicado "+rec.id);
+        ids[rec.id]=1;
+        if(isObj(input.deletedRecords)&&input.deletedRecords[rec.id]&&
+           !(String(rec.updatedAt||"")>String(input.deletedRecords[rec.id])))
+          r.errors.push("recuperacao: registo presente e com tombstone "+rec.id);
+      }
+      var athlete=rec.cipa?"cipa:"+rec.cipa:"num:"+(rec.numero==null?"":rec.numero)+":"+String(rec.nome||"").trim().toLowerCase();
+      var scope=[rec.date,rec.escalao,rec.team,athlete]
+        .map(function(x){return String(x||"").trim().toLowerCase();}).join("|");
+      if(scopes[scope])r.errors.push("recuperacao: atleta duplicada no dia/escalao");
+      scopes[scope]=1;
+    });
+    r.counts={recuperacao:Array.isArray(input.records)?input.records.length:0};
+    return finish(r);
+  }
+  function validateRecoveryMutation(store){
+    var r=report();
+    if(!isObj(store)){r.errors.push("recuperacao: store invalida");return finish(r);}
+    mergeReport(r,validateRecovery(store.recuperacao));
     return finish(r);
   }
   function validateSyncManifest(manifest){
@@ -484,6 +544,7 @@
     });
     if((kinds.posjogo||0)>1)r.errors.push("manifesto: fragmento posjogo duplicado");
     if((kinds.playbook||0)>1)r.errors.push("manifesto: fragmento playbook duplicado");
+    if((kinds.recuperacao||0)>1)r.errors.push("manifesto: fragmento recuperacao duplicado");
     if(!HEX64.test(manifest.checksum||""))r.errors.push("manifesto: sem checksum");
     return finish(r);
   }
@@ -512,6 +573,8 @@
       mergeReport(r,validatePostgameMetadata(fragment.data.posjogo));
     if(fragment.kind==="playbook"&&isObj(fragment.data))
       mergeReport(r,validatePlaybook(fragment.data.playbook));
+    if(fragment.kind==="recuperacao"&&isObj(fragment.data))
+      mergeReport(r,validateRecovery(fragment.data.recuperacao));
     return finish(r);
   }
   function validateDatabaseEnvelope(input){
@@ -564,12 +627,14 @@
       r.errors.push("store: bloco FAP invalido");
     mergeReport(r,validatePostgameMetadata(store.posjogo));
     mergeReport(r,validatePlaybook(store.playbook));
+    mergeReport(r,validateRecovery(store.recuperacao));
     r.counts={jogos:Array.isArray(store.games)?store.games.length:0,
       eventos:(Array.isArray(store.games)?store.games:[]).reduce(function(n,g){return n+((g&&g.events&&g.events.length)||0);},0),
       atletas:Object.keys(isObj(store.atletas)?store.atletas:{}).length,
       treinos:Array.isArray(store.treinos)?store.treinos.length:0,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
-      jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0};
+      jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0};
     return finish(r);
   }
   function eventConfidence(e){
@@ -653,11 +718,14 @@
     mergeReport(r,validatePostgameMetadata(store.posjogo));
     if(store.playbook===undefined)store.playbook={version:1,plays:[],deletedPlays:{}};
     mergeReport(r,validatePlaybook(store.playbook));
+    if(store.recuperacao===undefined)store.recuperacao={version:1,records:[],deletedRecords:{}};
+    mergeReport(r,validateRecovery(store.recuperacao));
     r.counts={jogos:store.games.length,
       eventos:store.games.reduce(function(n,g){return n+((g.events||[]).length);},0),
       atletas:Object.keys(store.atletas).length,treinos:store.treinos.length,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
-      jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0};
+      jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0};
     r.schemaVersion=SCHEMA_VERSION;
     return finish(r);
   }
@@ -691,7 +759,7 @@
       pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",localRevision:Number(s.localRevision)||0,storageVersion:Number(s.storageVersion)||0,appVersion:s.appVersion||"",prefsUpdatedAt:s.prefsUpdatedAt||null,uiTab:s.uiTab||null,
       equipas:s.equipas||[],plays:s.plays||[],
       fastModeDefault:!!s.fastModeDefault,focusModeEnabled:!!s.focusModeEnabled,goalZoneEnabled:!!s.goalZoneEnabled,dashboardTiles:s.dashboardTiles||[],
-      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},
+      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},recuperacao:s.recuperacao||{version:1,records:[],deletedRecords:{}},
       updatedAt:new Date().toISOString()};
     return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta,fap:s.fap||null};
   }
@@ -718,7 +786,7 @@
     var m=entities.meta||{};
     ["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas","photosSenior","photosYouth","minhaEquipa",
      "pendingDriveSync","deviceId","equipas","plays","fastModeDefault","localRevision","storageVersion","appVersion","prefsUpdatedAt","uiTab",
-     "goalZoneEnabled","focusModeEnabled","playEnabled","voiceEnabled","dashboardTiles","posjogo","playbook"].forEach(function(k){
+     "goalZoneEnabled","focusModeEnabled","playEnabled","voiceEnabled","dashboardTiles","posjogo","playbook","recuperacao"].forEach(function(k){
        if(m[k]!==undefined)s[k]=clone(m[k]);
      });
     if(entities.fap!==undefined)s.fap=clone(entities.fap);
@@ -752,7 +820,7 @@ export const HandballContracts=Object.freeze({
     validateClockLifecycle:validateClockLifecycle,
     validateReconciliationState:validateReconciliationState,
     validateAthleteMutation:validateAthleteMutation,
-    validatePostgameMutation:validatePostgameMutation,validatePlaybook:validatePlaybook,validatePlaybookMutation:validatePlaybookMutation,
+    validatePostgameMutation:validatePostgameMutation,validatePlaybook:validatePlaybook,validatePlaybookMutation:validatePlaybookMutation,validateRecovery:validateRecovery,validateRecoveryMutation:validateRecoveryMutation,
     validateStoreMutation:validateStoreMutation,
     validateAthlete:validateAthlete,validateTraining:validateTraining,
     validateVideoClip:validateVideoClip,

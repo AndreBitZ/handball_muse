@@ -32,8 +32,8 @@ export const PERFORMANCE_TARGETS = Object.freeze({
   jsdomLiveHiddenNodes: 150,
   updateProbeMinIntervalMs: 6 * 60 * 60 * 1000,
   secondSyncChangedFragments: 0,
-  appBytes: 2_240_000, jsBytes: 1_995_000, cssBytes: 203_000,
-  precacheBytes: 2_230_000, indexBytes: 32_000,
+  appBytes: 2_285_000, jsBytes: 2_030_000, cssBytes: 207_000, // Coach OS etapa2
+  precacheBytes: 2_275_000, indexBytes: 32_000,
   syntheticContractsMs: 1000, syntheticFragmentsMs: 2000,
   syntheticPostgameMs: 1000
 });

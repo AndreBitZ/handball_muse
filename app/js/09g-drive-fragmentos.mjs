@@ -1,14 +1,15 @@
 // handball_muse dominio drive: 09g-drive-fragmentos.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.118.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.118.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.118.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.118.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.118.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.118.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.118.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.118.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.118.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.119.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.119.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.119.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.119.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.119.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.119.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.119.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.119.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.119.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.119.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
@@ -60,8 +61,8 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.118.0";
-import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.118.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.119.0";
+import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.119.0";
 // __HM_BODY__
 // Leitura por caminho sem criar pastas: ler nunca escreve na Drive.
 export async function findCloudPathFile(parts,opts){
@@ -287,7 +288,7 @@ export async function planFragmentedCloud(revision,previousManifest,repairKeys,r
 export async function writeFragmentedCloud(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan,assertBeforeManifest){
   let built,diff,toWrite,repair;
   // Defesa em profundidade: mesmo com plano errado, o Mac nunca grava
-  // fragmento fora de posjogo/meta/playbook.
+  // fragmento fora de posjogo/meta/playbook/recuperacao.
   if(deviceRole()==="postgame"&&plan&&plan.toWrite&&
      plan.toWrite.some(f=>!HandballPostgameSync.POSTGAME_WRITABLE_KINDS.includes(f.kind)))
     throw new Error("Âmbito de escrita do Mac: plano fragmentado com fragmentos proibidos ("+
@@ -359,7 +360,7 @@ export async function writeFragmentedCloud(revision,previousManifest,manifestFil
   }
 }
 // Etapa 2 (correccao prioridade 1): restringir o plano do Mac em TODOS
-// os casos. So escreve posjogo/meta/playbook; os outros fragmentos reutilizam as
+// os casos. So escreve posjogo/meta/playbook/recuperacao; os outros fragmentos reutilizam as
 // entradas do manifesto. Sem manifesto alinhado com a base lida (sem
 // manifesto, central mais nova ou fragmento proibido sem entrada
 // anterior) nao ha migracao fragmentada pelo Mac: devolve null e a
@@ -447,6 +448,8 @@ export function postgameUnchangedVsRemote(remote){
     prefsUpdatedAt:src.prefsUpdatedAt||null});
   if(canon(HandballPlaybook.normalizePlaybook(ctx.store.playbook))!==
      canon(HandballPlaybook.normalizePlaybook(remote.playbook)))return false;
+  if(canon(HandballRecovery.normalizeRecovery(ctx.store.recuperacao))!==
+     canon(HandballRecovery.normalizeRecovery(remote.recuperacao)))return false;
   return canon(prefsOf(ctx.store))===canon(prefsOf(remote));
 }
 // Guarda de concorrencia: reler identidade canonica antes de gravar e

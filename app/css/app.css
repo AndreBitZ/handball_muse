@@ -2644,3 +2644,25 @@ separados, premium por cards/cores. So dados registados. */
 .coachOsBar{grid-column:1/-1;height:6px;border-radius:999px;background:var(--hm-surface-2);overflow:hidden}
 .coachOsBar i{display:block;height:100%;border-radius:999px;background:linear-gradient(90deg,var(--hm-ok),var(--hm-accent),var(--hm-away))}
 @media (max-width:640px){.coachOsNext{grid-template-columns:1fr}.coachOsCount{padding:11px 13px}.coachOsCard{padding:13px}}
+.coachOsRecovery{margin-top:12px;border:1px solid var(--hm-border);border-left:6px solid #0f766e;border-radius:16px;background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));box-shadow:var(--hm-shadow-sm);padding:14px;min-width:0}
+.coachOs-sub18 .coachOsRecovery{border-left-color:#9333ea}
+.recoveryHead{display:grid;grid-template-columns:1fr auto;gap:2px 12px;align-items:center}
+.recoveryHead h4{margin:0;font-size:15px;font-weight:900}.recoveryHead span{color:var(--hm-muted);font-size:12px;font-weight:650}
+.recoveryHead>b{font-size:28px;line-height:1;text-align:right}.recoveryHead>span{text-align:right}
+.recoveryKpis{display:flex;flex-wrap:wrap;gap:7px;margin:11px 0}
+.recoveryKpis span{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:999px;padding:6px 10px;font-size:12px;font-weight:750}
+.recoveryKpis span:nth-child(1),.recoveryKpis span:nth-child(4){color:var(--hm-ok)}
+.recoveryKpis span:nth-child(2),.recoveryKpis span:nth-child(5),.recoveryKpis span:nth-child(8){color:var(--hm-accent)}
+.recoveryKpis span:nth-child(3),.recoveryKpis span:nth-child(6){color:var(--hm-away)}
+.recoveryRow{display:flex;justify-content:space-between;gap:10px;align-items:center;padding:9px 10px;border:1px solid var(--hm-border);border-radius:12px;background:var(--hm-surface);margin-top:7px;min-width:0}
+.recoveryRow>span:first-child{min-width:0}.recoveryRow em{display:block;color:var(--hm-muted);font-size:12px;font-style:normal;margin-top:2px;overflow-wrap:anywhere}
+.recoveryRow .recoveryAlert{color:var(--hm-accent);font-weight:850}.recoveryFlag{border-color:var(--hm-accent);background:var(--hm-accent-soft)}
+.recoveryActions{display:flex;gap:6px;flex:none}.recoveryActions .hm-btn{min-height:42px;padding-inline:11px}
+.recoveryForm{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin-top:12px}
+.recoveryForm label{display:grid;gap:5px;font-size:11px;font-weight:900;letter-spacing:.04em;text-transform:uppercase;color:var(--hm-muted);min-width:0}
+.recoveryForm input,.recoveryForm select{width:100%;min-height:46px;border:1px solid var(--hm-border);border-radius:11px;background:var(--hm-surface);color:var(--hm-text);padding:9px 10px;font:inherit;font-size:15px;text-transform:none;letter-spacing:0}
+.recoveryNotes{grid-column:span 2}.recoverySave{grid-column:span 2;display:flex;gap:8px;align-items:end}.recoverySave .hm-btn{min-height:48px;flex:1}
+.recoveryEmpty{color:var(--hm-muted);font-size:13px;line-height:1.45}.coachOsRecovery>small{display:block;color:var(--hm-muted);font-size:11px;line-height:1.45;margin-top:10px}
+@media (max-width:900px){.recoveryForm{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:560px){.recoveryForm{grid-template-columns:1fr}.recoveryNotes,.recoverySave{grid-column:auto}.recoveryRow{align-items:flex-start;flex-direction:column}.recoveryActions{width:100%}.recoveryActions .hm-btn{flex:1}}
+

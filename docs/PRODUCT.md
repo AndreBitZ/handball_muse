@@ -61,6 +61,11 @@ em separado: filtros, acumuladas, relatórios e conclusões não juntam escalõe
   com denominadores e cobertura; destaque só com amostra suficiente.
   Playlists de vídeo por jogada e tendência nascem dos cortes guardados,
   lances únicos e rejeitados fora, no scouting e na consulta de vídeo.
+- **Coach OS com recuperação manual.** No Hoje, sénior e Sub18 separados,
+  registo rápido por atleta de sono, qualidade do sono, dor/zona,
+  disponibilidade e prontidão declarada, com resumo descritivo de 7 dias e
+  limiares visíveis. Sincroniza na Drive em fragmento próprio. Nunca combina
+  campos num score, nunca diagnostica e nunca inventa plantel.
 - **Vídeo só pós-jogo.** Sem gravação, stream ou tracking ao vivo sem nova
   decisão do André. Cortes automáticos a partir dos eventos primeiro; ele
   revê e identifica depois. A filmagem segue a bola em parte do campo:

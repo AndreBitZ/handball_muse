@@ -10,16 +10,16 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.118.0: subida consciente do CSS para o premium etapa1
-// (Andre rejeitou o plano, manteve a barra lateral). Crescimento acima disto
+// Orcamentos v8.119.0: subida consciente para Coach OS etapa 2
+// (recuperacao manual + fragmento Drive + formulario premium). Crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_240_000,       // medido 2.033.286
-  jsBytes: 1_995_000,        // medido 1.813.097
-  cssBytes: 203_000,         // tecto premium etapa2 (cards/cores Ao vivo-terminado-Relatorios-Video-Definicoes; André rejeitou o plano)
-  precacheBytes: 2_230_000,  // medido 2.023.327 (85 ficheiros unicos)
+  appBytes: 2_285_000,       // medido 2.033.286
+  jsBytes: 2_030_000,        // medido 1.813.097
+  cssBytes: 207_000,         // tecto premium etapa2 (cards/cores Ao vivo-terminado-Relatorios-Video-Definicoes; André rejeitou o plano)
+  precacheBytes: 2_275_000,  // medido 2.023.327 (85 ficheiros unicos)
   indexBytes: 32_000         // medido 29.969
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.118.0 JS", d.body.textContent.includes("v8.118.0 (JS)"));
+  check("rodapé v8.119.0 JS", d.body.textContent.includes("v8.119.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -49,6 +49,57 @@ try {
     d.querySelector("#panel-inicio .coachOs").textContent.includes("Sub18 Feminino") &&
     d.querySelector("#panel-inicio .coachOs").textContent.includes("Semana de treinos") &&
     d.querySelector("#panel-inicio .coachOs").textContent.includes("Prioridades da adversária"));
+  check("coach os etapa2 registo rapido senior sub18 separados sem score",
+    d.querySelectorAll("#panel-inicio .coachOsRecovery").length===2 &&
+    d.querySelector("#panel-inicio .coachOs-senior .coachOsRecovery").textContent.includes("Recuperação manual · Sénior") &&
+    d.querySelector("#panel-inicio .coachOs-sub18 .coachOsRecovery").textContent.includes("Recuperação manual · Sub18") &&
+    d.querySelector("#panel-inicio .coachOs").textContent.includes("Sem score mágico nem diagnóstico") &&
+    !!d.getElementById("recovery-senior-athlete") && !!d.getElementById("recovery-sub18-athlete"));
+  const recoveryPrev={games:w.__ctx.store.games,minhaEquipa:w.__ctx.store.minhaEquipa,
+    recuperacao:w.__ctx.store.recuperacao,pending:w.__ctx.store.pendingDriveSync};
+  w.__ctx.store.minhaEquipa="Equipa A";
+  w.__ctx.store.games=[
+    {id:"rec-senior",date:"2026-12-20",finished:true,escalao:"Sénior Feminino",
+      teamName:"Equipa A",oppName:"Equipa B",events:[],
+      rosters:{MinhaEquipa:[[7,"Ana","A7"]],"Adversário":[]}},
+    {id:"rec-sub18",date:"2026-12-20",finished:true,escalao:"Sub18 Feminino",
+      teamName:"Equipa A",oppName:"Equipa C",events:[],
+      rosters:{MinhaEquipa:[[9,"Cris","C9"]],"Adversário":[]}}];
+  w.__ctx.store.recuperacao={version:1,records:[],deletedRecords:{}};
+  w.__ctx.renderCreateTab();
+  d.getElementById("recovery-senior-athlete").value="0";
+  d.getElementById("recovery-senior-sleep").value="6.5";
+  d.getElementById("recovery-senior-quality").value="2";
+  d.getElementById("recovery-senior-pain").value="6";
+  d.getElementById("recovery-senior-area").value="joelho";
+  d.getElementById("recovery-senior-availability").value="limitada";
+  d.getElementById("recovery-senior-readiness").value="cautela";
+  click(d.querySelector('[data-recovery-save="senior"]'));
+  check("coach os etapa2 registo rapido guarda senior nao mistura sub18",
+    w.__ctx.store.recuperacao.records.length===1 &&
+    w.__ctx.store.recuperacao.records[0].escalao==="Sénior Feminino" &&
+    w.__ctx.store.recuperacao.records[0].sleepHours===6.5 &&
+    w.__ctx.store.recuperacao.records[0].pain===6 &&
+    w.__ctx.store.pendingDriveSync===true &&
+    d.querySelector(".coachOs-senior .coachOsRecovery").textContent.includes("7 Ana") &&
+    !d.querySelector(".coachOs-sub18 .coachOsRecovery").textContent.includes("7 Ana") &&
+    !d.querySelector(".coachOs").textContent.includes("A7"));
+  click(d.querySelector('[data-recovery-edit="senior"]'));
+  d.getElementById("recovery-senior-pain").value="3";
+  click(d.querySelector('[data-recovery-save="senior"]'));
+  check("coach os etapa2 editar mantem um registo por atleta dia escalao",
+    w.__ctx.store.recuperacao.records.length===1 &&
+    w.__ctx.store.recuperacao.records[0].pain===3);
+  click(d.querySelector('[data-recovery-delete="senior"]'));
+  const recoveryDialog=d.querySelector(".hm-dialog-card");
+  check("coach os etapa2 apagar pede confirmacao na app",
+    !!recoveryDialog && recoveryDialog.textContent.includes("Apagar o registo de recuperação"));
+  if(recoveryDialog)click(recoveryDialog.querySelector("button:not(.hm-btn-primary)"));
+  w.__ctx.store.games=recoveryPrev.games;
+  w.__ctx.store.minhaEquipa=recoveryPrev.minhaEquipa;
+  w.__ctx.store.recuperacao=recoveryPrev.recuperacao;
+  w.__ctx.store.pendingDriveSync=recoveryPrev.pending;
+  w.__ctx.renderCreateTab();
   check("etapa2 detalhe equipa nova recolhido",
     [...d.querySelectorAll("#panel-inicio details.detailBox")].some(x=>!x.open&&x.textContent.includes("Equipa nova")));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
@@ -489,7 +540,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.118.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.119.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2097,7 +2148,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.118.0")&&idx.includes("app.css?v=v8.118.0")&&
+      idx.includes("main.mjs?v=v8.119.0")&&idx.includes("app.css?v=v8.119.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2118,17 +2169,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.118.0')&&vig.includes('TARGET = "v8.118.0"')&&
+      idx.includes('js/atualizar.js?v=v8.119.0')&&vig.includes('TARGET = "v8.119.0"')&&
       vig.includes('cache: "no-cache"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.118.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.118.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.119.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.119.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.118.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.119.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes('cache: f.includes("?v=") ? "default" : "no-cache"')&&
       sw.includes('caches.match("./index.html")')&&!sw.includes('cache: "no-store"')&&
       sw.includes('k !== "fotos-fpa"'));
