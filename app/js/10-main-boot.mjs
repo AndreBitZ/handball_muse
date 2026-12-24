@@ -1,8 +1,8 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.103.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.103.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.103.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.104.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.104.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.104.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -120,151 +120,92 @@ async function confirmLocalSaveForUpdate(){
   try{return await flushLocalSave();}catch(e){return false;}
 }
 if("serviceWorker" in navigator){
-  let swReloaded=false, swRegistration=null, lastSwCheck=0, swUpdatePending=false, swControllerChanged=false;
-  const swError=()=>showBootStatus(
-    "⚠ Sem ligação ou cache incompleta para verificar actualizações. A app continua com a cópia guardada e os dados locais intactos.",
-    "Tentar outra vez",()=>{lastSwCheck=0;checkSwUpdate();});
-  const activateWaitingSw=async()=>{
+  let swReloaded=false,swRegistration=null,swUpdatePending=false,swControllerChanged=false,manualReloadArmed=false;
+  const SW_STATE="hm-sw-check-v1",SW_BACKOFF=[1800000,7200000,21600000,86400000];
+  const swState=()=>{try{return JSON.parse(localStorage.getItem(SW_STATE)||"{}")||{};}catch(e){return{};}};
+  const saveSwState=x=>{try{localStorage.setItem(SW_STATE,JSON.stringify(x));}catch(e){}};
+  const swError=()=>{const st=swState();st.failures=(st.failures||0)+1;
+    st.nextCheckAt=Date.now()+SW_BACKOFF[Math.min(st.failures-1,SW_BACKOFF.length-1)];
+    saveSwState(st);showBootStatus(
+    "⚠ Sem ligação ou limite de pedidos ao verificar actualizações. A app continua com a cópia guardada e os dados locais intactos; nova tentativa automática adiada.");};
+  const autoReloadAllowed=()=>{const st=swState();
+    return !swReloaded&&(manualReloadArmed||Date.now()>=(st.nextAutoReloadAt||0));};
+  const controlledReload=async()=>{
+    if(!autoReloadAllowed()||hasActiveUnfinishedGame()){
+      swUpdatePending=true;swControllerChanged=true;
+      const btn=$("updateBtn");
+      if(btn)btn.textContent="Actualização disponível; carrega para actualizar uma vez";
+      return false;}
+    if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()||!autoReloadAllowed()){
+      swUpdatePending=true;swControllerChanged=true;return false;}
+    const st=swState(),now=Date.now();
+    st.lastAutoReloadAt=now;st.nextAutoReloadAt=now+21600000;saveSwState(st);
+    swReloaded=true;location.reload();return true;};
+  const activateWaitingSw=async(manual=false)=>{
     const waiting=swRegistration&&swRegistration.waiting;
     if(!waiting)return false;
-    if(hasActiveUnfinishedGame()){
-      swUpdatePending=true;
+    if(hasActiveUnfinishedGame()){swUpdatePending=true;
       const btn=$("updateBtn");
-      if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
-      return false;
-    }
-    if(!await confirmLocalSaveForUpdate()){
-      swUpdatePending=true;
-      showBootStatus("⚠ Actualização adiada: a gravação local ainda não foi confirmada pelo IndexedDB. Os jogos ficam intactos.");
-      return false;
-    }
-    if(hasActiveUnfinishedGame()){swUpdatePending=true;return false;}
-    swUpdatePending=false;
-    waiting.postMessage({type:"HM_SKIP_WAITING"});
-    return true;
-  };
+      if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";return false;}
+    if(!manual&&!autoReloadAllowed()){swUpdatePending=true;
+      const btn=$("updateBtn");
+      if(btn)btn.textContent="Actualização disponível; carrega para actualizar uma vez";return false;}
+    if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()){
+      swUpdatePending=true;return false;}
+    swUpdatePending=false;if(manual)manualReloadArmed=true;waiting.postMessage({type:"HM_SKIP_WAITING"});return true;};
   ctx._activateWaitingSw=activateWaitingSw;
-  const watchRegistration=reg=>{
-    swRegistration=reg;
+  const watchRegistration=reg=>{swRegistration=reg;
     if(reg.waiting)activateWaitingSw();
-    reg.addEventListener("updatefound",()=>{
-      const installing=reg.installing;
+    reg.addEventListener("updatefound",()=>{const installing=reg.installing;
       if(!installing)return;
       installing.addEventListener("statechange",()=>{
         if(installing.state==="installed"&&navigator.serviceWorker.controller)
-          activateWaitingSw();
-      });
-    });
-    return reg;
-  };
-  const checkSwUpdate=()=>{ const now=Date.now();
-    if(now-lastSwCheck<60000)return;
-    lastSwCheck=now;
-    if(!swRegistration){
-      navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
-        .then(watchRegistration).then(reg=>reg.update())
-        .then(()=>activateWaitingSw()).then(hideBootStatus).catch(swError);
-      return;
-    }
-    swRegistration.update().then(()=>activateWaitingSw())
-      .then(hideBootStatus).catch(swError); };
-  navigator.serviceWorker.addEventListener("controllerchange",async()=>{
-    // Nunca recarregar a meio de jogo activo; sem jogo, uma vez por pagina.
-    // Sem guarda em sessionStorage: ela podia bloquear a segunda entrega
-    // quando a primeira recarga ainda apanhava a versao antiga no Pages.
-    if(swReloaded)return;
-    if(hasActiveUnfinishedGame()){swUpdatePending=true;swControllerChanged=true;return;}
-    if(!await confirmLocalSaveForUpdate()){swUpdatePending=true;swControllerChanged=true;return;}
-    if(hasActiveUnfinishedGame()){swUpdatePending=true;swControllerChanged=true;return;}
-    swReloaded=true; location.reload();
-  });
-  setInterval(()=>{
-    if(swUpdatePending&&!hasActiveUnfinishedGame()){
-      if(swRegistration&&swRegistration.waiting)activateWaitingSw();
-      else if(swControllerChanged&&navigator.serviceWorker.controller&&!swReloaded){
-        confirmLocalSaveForUpdate().then(ok=>{
-          if(ok&&!hasActiveUnfinishedGame()&&!swReloaded){
-            swReloaded=true;location.reload();
-          }
-        });
-      }
-    }
-  },5000);
-  // URL canonico sem query + updateViaCache none: a verificacao ignora a
-  // cache HTTP. Retomar a app suspensa no iOS nao recarrega a pagina, por
-  // isso voltar a verificar ao ficar visivel/pageshow/focus/online.
+          activateWaitingSw();});});
+    return reg;};
+  const checkSwUpdate=(manual=false)=>{const now=Date.now(),st=swState();
+    if(!manual&&(now<(st.nextCheckAt||0)||navigator.onLine===false))return Promise.resolve(false);
+    st.lastCheckAt=now;st.nextCheckAt=now+21600000;saveSwState(st);
+    const done=()=>{const x=swState();x.failures=0;saveSwState(x);hideBootStatus();return true;};
+    if(!swRegistration)return navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
+      .then(watchRegistration).then(reg=>reg.update())
+      .then(()=>activateWaitingSw(manual)).then(done).catch(()=>{swError();return false;});
+    return swRegistration.update().then(()=>activateWaitingSw(manual))
+      .then(done).catch(()=>{swError();return false;});};
+  ctx._checkSwUpdate=checkSwUpdate;
+  navigator.serviceWorker.addEventListener("controllerchange",()=>{controlledReload();});
+  setInterval(()=>{if(swUpdatePending&&!hasActiveUnfinishedGame()){
+    if(swRegistration&&swRegistration.waiting)activateWaitingSw();
+    else if(swControllerChanged&&navigator.serviceWorker.controller)controlledReload();}},30000);
+  // Registo uma vez; update() no maximo de 6 em 6 horas entre reloads.
+  // Focus/visibility/pageshow/online nao furam o travão persistente.
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
-    .then(reg=>{ watchRegistration(reg); lastSwCheck=Date.now(); return reg.update(); })
-    .then(()=>activateWaitingSw())
+    .then(reg=>{watchRegistration(reg);
+      if(Date.now()>=(swState().nextCheckAt||0))return checkSwUpdate();})
     .catch(swError);
   document.addEventListener("visibilitychange",()=>{
-    if(document.visibilityState==="visible")checkSwUpdate(); });
-  window.addEventListener("pageshow",checkSwUpdate);
-  window.addEventListener("focus",checkSwUpdate);
-  window.addEventListener("online",checkSwUpdate);
+    if(document.visibilityState==="visible")checkSwUpdate();});
+  window.addEventListener("pageshow",()=>checkSwUpdate());
 }
 $("updateBtn").onclick = async () => {
   const btn=$("updateBtn");
   const restore=()=>{if(btn){btn.disabled=false;
-    btn.textContent="Actualizar app (limpa a cache, mantém os jogos)";}};
+    btn.textContent="Actualizar app (mantém os jogos)";}};
   if(hasActiveUnfinishedGame()){
     if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
-    showBootStatus("⚠ Actualização adiada: há um jogo activo por terminar. Nada foi limpo nem recarregado.");
-    return;
-  }
+    showBootStatus("⚠ Actualização adiada: há um jogo activo por terminar. Nada foi limpo nem recarregado.");return;}
   if(btn){btn.disabled=true;btn.textContent="A confirmar gravação local…";}
-  if(!await confirmLocalSaveForUpdate()){
-    restore();
-    showBootStatus("⚠ Actualização adiada: o IndexedDB ainda não confirmou a gravação local. Nada foi limpo nem recarregado.");
-    return;
-  }
-  if(hasActiveUnfinishedGame()){
-    restore();
-    if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
-    return;
-  }
-  if(btn)btn.textContent="A verificar ligação…";
-  try{
-    // Nunca apagar SW/cache offline: sem rede, a copia guardada e a unica
-    // forma de abrir a app. Primeiro provar que o HTML novo responde.
-    if(!navigator.onLine)throw new Error("offline");
-    const probe=await fetch("index.html?sonda="+Date.now(),{cache:"no-store"});
-    if(!probe.ok)throw new Error("HTTP "+probe.status);
-  }catch(e){
-    restore();
-    showBootStatus("⚠ Sem ligação para actualizar. A cópia offline e os jogos ficaram intactos; nada foi limpo.",
-      "Tentar outra vez",()=>$("updateBtn").onclick());
-    return;
-  }
-  if(hasActiveUnfinishedGame()){
-    restore();
-    if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
-    return;
-  }
-  if(btn)btn.textContent="A actualizar…";
-  try{
-    if("serviceWorker" in navigator){
-      const regs = await navigator.serviceWorker.getRegistrations();
-      await Promise.all(regs.map(r => r.unregister()));
-    }
-    if(window.caches){
-      // So caches da app: fotos FPA ficam, dados locais nunca sao tocados.
-      const keys = await caches.keys();
-      await Promise.all(keys.filter(k=>k.startsWith("muse-andebol-")&&
-        k!=="muse-andebol-"+ASSET_VERSION)
-        .map(k => caches.delete(k)));
-    }
-  }catch(e){}
-  if(hasActiveUnfinishedGame()){
-    restore();
-    if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
-    showBootStatus("⚠ Um jogo ficou activo durante a actualização: a navegação foi cancelada e os dados locais ficaram intactos.");
-    return;
-  }
-  // Navegacao nova com query unica: reload simples podia ser servido pela
-  // cache HTTP/CDN com o HTML antigo. Mesmo caminho/origem, por isso
-  // localStorage e IndexedDB (jogos) ficam intactos.
-  location.replace(location.pathname+"?atualizar="+Date.now()+location.hash);
+  if(!await confirmLocalSaveForUpdate()){restore();
+    showBootStatus("⚠ Actualização adiada: o IndexedDB ainda não confirmou a gravação local. Nada foi limpo nem recarregado.");return;}
+  if(hasActiveUnfinishedGame()){restore();return;}
+  if(btn)btn.textContent="A verificar uma vez…";
+  // Manual e explicito: uma verificacao, sem apagar SW/caches nem
+  // cache-busting repetido. Se houver SW em espera, activa e o
+  // controllerchange faz o reload controlado; senao um reload estavel.
+  const ok=ctx._checkSwUpdate?await ctx._checkSwUpdate(true):false;
+  if(hasActiveUnfinishedGame()){restore();return;}
+  if(ok&&ctx._activateWaitingSw&&await ctx._activateWaitingSw(true))return;
+  if(!ok){restore();return;}
+  location.replace(location.pathname+"?atualizar="+ASSET_VERSION+location.hash);
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});

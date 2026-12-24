@@ -1,13 +1,13 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.103.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.103.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.103.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.103.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.103.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.103.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.103.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.103.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.104.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.104.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.104.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.104.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.104.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.104.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.104.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.104.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -46,10 +46,10 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.103.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.103.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.103.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.103.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.104.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.104.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.104.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.104.0";
 // __HM_BODY__
 // Prioridade 4: cada vista Ao vivo constroi-se so quando esta visivel.
 // Contentores dinamicos das vistas escondidas sao limpos para nao manter

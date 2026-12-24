@@ -1,12 +1,15 @@
 // Vigilante de actualizacao (script classico, fora do grafo de modulos).
 // Defeito que corrige: HTML novo com modulos JS antigos servidos da cache
 // HTTP (imports sem versao) ou pagina retomada no iOS sem verificar o SW,
-// deixando o rodape preso na versao anterior. Nunca toca em dados locais:
-// so desregista o SW, apaga caches "muse-andebol-*" e navega com query
-// unica na mesma origem (localStorage/IndexedDB/jogos intactos).
+// deixando o rodape preso na versao anterior. Nunca toca em dados locais,
+// SW ou caches: no maximo um reload controlado por alvo, com backoff
+// persistente entre reloads (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.100.0";
-  var GUARD = "hm-update-guard";
+  var TARGET = "v8.104.0";
+  var STATE = "hm-update-state-v1";
+  var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
+  function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }
+  function saveState(x) { try { localStorage.setItem(STATE, JSON.stringify(x)); } catch (e) {} }
   function parse(v) {
     var m = /v?(\d+)\.(\d+)\.(\d+)/.exec(v || "");
     return m ? [+m[1], +m[2], +m[3]] : null;
@@ -75,7 +78,7 @@
   // Onboarding exacto sem PIN/login local: aparelho novo pede Google e
   // sincroniza; configurado abre directamente. Limpar estado PIN antigo
   // sem tocar jogos, configuracao Google, papel ou Drive.
-  function googleComplete() {
+  function cloudComplete() {
     try {
       var c = JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}");
       return /^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$/i.test(c.clientId || "") &&
@@ -84,7 +87,7 @@
         !!(c.folderChosen && c.folderId && c.lastSync);
     } catch (e) { return false; }
   }
-  (function earlyGoogleGate() {
+  (function earlyCloudGate() {
     try { localStorage.removeItem("muse_andebol_lock_v1"); } catch (e) {}
     try { sessionStorage.removeItem("hm-local-unlocked-v1"); } catch (e) {}
     try {
@@ -93,7 +96,7 @@
         if (overlay) overlay.hidden = true;
         if (document.body) document.body.classList.remove("hm-locked");
       };
-      if (activeGameForOnboarding() || googleComplete()) { open(); return; }
+      if (activeGameForOnboarding() || cloudComplete()) { open(); return; }
       if (overlay) overlay.hidden = false;
       var google = document.getElementById("localLockView-google");
       var title = document.getElementById("localLockTitle");
@@ -114,101 +117,87 @@
       " disponível após o jogo (mantém os jogos)";
   }
   function cleanNavigate(target) {
-    // Prioridade 3: verificar antes de tocar em SW/cache, outra vez
-    // depois das operacoes assincronas e no instante de navegar. Se um
-    // jogo ficar activo entretanto, a actualizacao fica adiada.
     if (activeGame()) { deferForActiveGame(target); return; }
-    // Offline nunca desregistar SW nem apagar cache: a copia guardada e a
-    // unica forma de abrir a app e os jogos continuam locais.
     if (navigator && navigator.onLine === false) {
       var btn0 = document.getElementById("updateBtn");
       if (btn0) btn0.textContent = "Actualização " + target +
         " disponível quando voltar a ligação (cópia offline mantida)";
       return;
     }
-    try {
-      var guard = sessionStorage.getItem(GUARD) || "";
-      var guardAt = Number(guard.split(":")[1] || 0);
-      // Anti-loop com prazo: se a primeira navegacao ainda apanhar HTML
-      // antigo da cache, uma nova tentativa 15 s depois continua possivel
-      // na mesma sessao (era isto que prendia o telemovel na versao velha).
-      if (guard.split(":")[0] === target && Date.now() - guardAt < 15000) return;
-      sessionStorage.setItem(GUARD, target + ":" + Date.now());
-    } catch (e) {}
-    var go = function () {
-      if (navigating) return;
-      if (activeGame()) { deferForActiveGame(target); return; }
-      navigating = true;
-      location.replace(location.pathname + "?atualizar=" + Date.now() + location.hash);
-    };
-    var jobs = [];
-    try {
-      if ("serviceWorker" in navigator)
-        jobs.push(navigator.serviceWorker.getRegistrations()
-          .then(function (regs) {
-            return Promise.all(regs.map(function (r) { return r.unregister(); }));
-          }).catch(function () {}));
-    } catch (e) {}
-    try {
-      if (window.caches)
-        jobs.push(caches.keys().then(function (keys) {
-          // Manter a cache da versao JS carregada: se um jogo ficar
-          // activo e a navegacao for cancelada, os modulos lazy da
-          // pagina actual continuam disponiveis offline.
-          var keep = "muse-andebol-" + footerVersion();
-          return Promise.all(keys.filter(function (k) {
-            return k.indexOf("muse-andebol-") === 0 && k !== keep;
-          }).map(function (k) { return caches.delete(k); }));
-        }).catch(function () {}));
-    } catch (e) {}
-    Promise.all(jobs).then(function () {
-      if (activeGame()) { deferForActiveGame(target); return; }
-      go();
-    }, go);
-    setTimeout(go, 3000); // nunca ficar preso a espera do SW/cache; go() reverifica jogo activo
+    var now = Date.now(), st = state();
+    if (st.target !== target) st = { target: target, attempts: 0,
+      nextProbeAt: st.nextProbeAt || 0, failures: st.failures || 0 };
+    if (now < (st.nextReloadAt || 0) || now < (st.cooldownUntil || 0)) {
+      var btn1 = document.getElementById("updateBtn");
+      if (btn1) btn1.textContent = "Actualização " + target +
+        " detectada; nova tentativa automática adiada para não repetir pedidos";
+      saveState(st); return;
+    }
+    st.attempts = (st.attempts || 0) + 1;
+    st.lastReloadAt = now;
+    st.nextReloadAt = now + BACKOFF[Math.min(st.attempts - 1, BACKOFF.length - 1)];
+    saveState(st);
+    if (navigating || activeGame()) { if (activeGame()) deferForActiveGame(target); return; }
+    navigating = true;
+    location.replace(location.pathname + "?atualizar=" + target + location.hash);
   }
   function maybeUpdate(target) {
     if (!target || target === TARGET && footerIsJs() && footerVersion() === TARGET) {
-      try { sessionStorage.removeItem(GUARD); } catch (e) {}
+      var st = state();
+      if (st.target === TARGET) { st.attempts = 0; st.nextReloadAt = 0; saveState(st); }
       return;
     }
-    if (activeGame()) {
-      deferForActiveGame(target);
-      return; // nunca recarregar a meio de jogo activo
-    }
+    if (activeGame()) { deferForActiveGame(target); return; }
     cleanNavigate(target);
   }
   // 1) HTML/JS desencontrados nesta pagina: o JS carregado nao e o TARGET.
   function checkMismatch() {
     if (footerIsJs() && footerVersion() === TARGET) {
-      try { sessionStorage.removeItem(GUARD); } catch (e) {}
+      var st = state();
+      if (st.target === TARGET && st.attempts) {
+        st.attempts = 0; st.nextReloadAt = 0; saveState(st);
+      }
       return;
     }
     if (footerIsJs() && footerVersion() && footerVersion() !== TARGET)
       maybeUpdate(TARGET);
   }
-  // 2) Pagina retomada antiga: sondar o HTML publicado sem cache. Se houver
-  //    versao mais nova que a deste script, actualizar sem depender do SW.
-  var lastProbe = 0;
+  // 2) Sondagem rara e persistente: no maximo uma de 6 em 6 horas,
+  // mesmo com reload/focus/visibility/online. 429/403/503 ou falha de
+  // rede entra em cooldown exponencial; nunca repetir pedidos em loop.
+  var probing = false;
   function probe() {
-    var now = Date.now();
-    if (now - lastProbe < 60000 || !window.fetch) return;
-    lastProbe = now;
-    fetch("index.html?sonda=" + now, { cache: "no-store" })
-      .then(function (r) { return r.ok ? r.text() : ""; })
+    var now = Date.now(), st = state();
+    if (probing || !window.fetch || navigator.onLine === false ||
+        now < (st.nextProbeAt || 0) || now < (st.cooldownUntil || 0)) return;
+    probing = true;
+    st.lastProbeAt = now; st.nextProbeAt = now + 21600000; saveState(st);
+    fetch("index.html", { cache: "no-cache" })
+      .then(function (r) {
+        if (!r.ok) {
+          var retry = Number(r.headers && r.headers.get("retry-after")) || 0;
+          var wait = retry > 0 ? retry * 1000 :
+            BACKOFF[Math.min(st.failures || 0, BACKOFF.length - 1)];
+          st.failures = (st.failures || 0) + 1;
+          st.cooldownUntil = Date.now() + Math.max(wait, 1800000);
+          st.nextProbeAt = st.cooldownUntil; saveState(st); return "";
+        }
+        st.failures = 0; saveState(st); return r.text();
+      })
       .then(function (html) {
         var m = /id="appVersion"[^<]*?(v\d+\.\d+\.\d+)/.exec(html || "");
         if (m && newer(m[1], TARGET)) maybeUpdate(m[1]);
-      }).catch(function () {});
+      }).catch(function () {
+        st.failures = (st.failures || 0) + 1;
+        st.cooldownUntil = Date.now() +
+          BACKOFF[Math.min(st.failures - 1, BACKOFF.length - 1)];
+        st.nextProbeAt = st.cooldownUntil; saveState(st);
+      }).then(function () { probing = false; });
   }
   setTimeout(checkMismatch, 2500);
-  setTimeout(checkMismatch, 7000);
-  setTimeout(checkMismatch, 16000);
   setTimeout(probe, 4000);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") { checkMismatch(); probe(); }
   });
   window.addEventListener("pageshow", function () { checkMismatch(); probe(); });
-  window.addEventListener("focus", probe);
-  window.addEventListener("online", function () { lastProbe = 0; checkMismatch(); probe(); });
 })();
