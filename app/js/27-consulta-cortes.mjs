@@ -1,4 +1,4 @@
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.116.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.117.0";
 // handball_muse modulo 27-consulta-cortes.mjs - etapa 7 pos-jogo.
 // Modulo PURO: consulta de cortes no iPad por timestamps YouTube,
 // filtros premium, Minha seleccao/listas guardadas e sequencia.

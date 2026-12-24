@@ -2479,3 +2479,130 @@ a[href*="youtube"],a[href*="youtu.be"]{display:inline-flex;align-items:center;mi
 
 :root{--hm-violet:#6d28d9}.teamCollective .tcHeroRecord small,.teamCollective .tcHeroRecord span{color:var(--hm-muted)}.teamCollective .tcLogoFallback{color:#2456c8}
 @media (prefers-color-scheme:dark){:root{--hm-violet:#c4b5fd}}
+
+/* Premium etapa 2 (24 Dez 2026): André aprovou a barra lateral mas
+rejeitou a perda visual do minimalismo plano. Ao vivo, jogo terminado,
+Relatórios, Vídeo e Definições em cards elevados com cor semântica e
+hierarquia fácil de ver, no mesmo sistema da etapa 1. Layout, ordem,
+controlos, alvos de toque e bloqueio ao vivo intactos. */
+#panel-relatorios,#panel-video,#panel-definicoes{max-width:1180px;margin-inline:auto;width:100%}
+#panel-live .hm-card-pad{border-radius:18px;box-shadow:var(--hm-shadow-md);border:1px solid var(--hm-border)}
+#panel-live .hm-card-pad>h2{font-size:12px;font-weight:900;letter-spacing:.1em;text-transform:uppercase;color:var(--hm-primary)}
+.liveGameCard{border-top:5px solid var(--hm-accent)}
+.liveRostersCard{border-top:5px solid var(--hm-primary)}
+.liveContextCard{border-top:5px solid #6d28d9}
+#liveResultCard{border-top:5px solid var(--hm-ok)}
+#courtCard{border-top:5px solid var(--hm-away)}
+header .score{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:5px 14px;font-weight:900;letter-spacing:-.02em}
+header #clock{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);border-radius:12px;padding:5px 12px;font-weight:900;color:#fff}
+header .score .lus{color:#7db4ff} header .score .adv{color:#ff9d94}
+.liveRoster>header span{color:var(--hm-muted)}
+header #partLabel{background:rgba(255,179,64,.22);color:#ffd9a8;border:1px solid rgba(255,179,64,.5);border-radius:999px;padding:5px 12px}
+header #xgChip{background:rgba(167,139,250,.24);color:#ddd6fe;border:1px solid rgba(167,139,250,.55);border-radius:999px;font-weight:850}
+#liveViewNav{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:999px;padding:4px;box-shadow:var(--hm-shadow-sm)}
+#liveViewNav .hm-tab{border-radius:999px;border-color:transparent}
+.liveRoster{border-radius:16px;box-shadow:var(--hm-shadow-sm)}
+.liveRosterAway{background:linear-gradient(180deg,var(--hm-away-soft),var(--hm-surface) 42%);border-top:5px solid var(--hm-away)}
+.liveRosterHome{background:linear-gradient(180deg,var(--hm-primary-soft),var(--hm-surface) 42%);border-top:5px solid var(--hm-primary)}
+.liveRoster>header strong{font-size:19px;font-weight:900;letter-spacing:-.015em}
+.liveRosterAway>header strong{color:var(--hm-away-strong)}
+.liveRosterHome>header strong{color:var(--hm-primary-strong)}
+.livePlayerMain{border-radius:14px;box-shadow:var(--hm-shadow-sm);background:var(--hm-surface)}
+.livePlayerMain b{font-weight:900}
+.liveRosterHome .livePlayerMain b{color:var(--hm-primary)}
+.liveRosterAway .livePlayerMain b{color:var(--hm-away)}
+.livePlayerCard.onCourt .livePlayerMain{background:var(--hm-ok-soft);border-color:var(--hm-ok)}
+.livePlayerCard.sel .livePlayerMain{background:var(--hm-accent-soft);outline:4px solid var(--hm-accent)}
+.res{border-radius:14px;font-weight:800;box-shadow:var(--hm-shadow-sm)}
+.res.golo{background:linear-gradient(150deg,#16a34a,#15803d);color:#fff;border-color:#15803d;box-shadow:var(--hm-shadow-md)}
+.res.remate{background:var(--hm-primary-soft);border-color:var(--hm-primary);color:var(--hm-primary-strong)}
+.res.perda{background:var(--hm-away-soft);border-color:var(--hm-away);color:var(--hm-away-strong)}
+.res.sel{outline:4px solid var(--hm-accent);outline-offset:1px}
+.sit{border-radius:12px;font-weight:800}
+.sit.sel{background:linear-gradient(150deg,#ffb340,#ff7a1a);color:#451a03;border-color:#ff7a1a}
+#courtCard svg{background:linear-gradient(180deg,var(--hm-surface-2),var(--hm-surface));border:1px solid var(--hm-border);border-radius:16px}
+.alert,.liveAlertsCard .alert{border-radius:14px;box-shadow:var(--hm-shadow-sm);border-left:6px solid var(--hm-border-strong)}
+.alert.red{background:var(--hm-away-soft);border-left-color:var(--hm-away);color:var(--hm-away-strong)}
+.alert.amber{background:var(--hm-accent-soft);border-left-color:var(--hm-accent);color:var(--hm-on-accent)}
+.alert.green{background:var(--hm-ok-soft);border-left-color:var(--hm-ok);color:var(--hm-ok-strong)}
+.liveHero,.liveMapsHero,.liveTimelineHero,.liveReplayHero,.finishedIndividualHero{position:relative;overflow:hidden;border-radius:20px;background:linear-gradient(128deg,#0a1f3d 0%,#12335f 58%,#1557a8 100%);color:#fff;border:0;box-shadow:var(--hm-shadow-lg);padding:20px}
+.liveHero::before,.finishedIndividualHero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,#ffb340,#ff7a1a)}
+.liveHeroTeam b,.liveMapsHero b,.liveTimelineHero b,.liveReplayHero b{color:#fff;font-weight:900}
+.liveHeroTeam small,.liveHeroTeam span,.liveMapsHero small,.liveTimelineHero small,.liveReplayHero small,.finishedIndividualHero p,.finishedIndividualHeroStats small{color:#bcd4f2}
+.liveHeroMid,.liveMapsHeroMid,.liveTimelineMid,.liveReplayMid,.finishedIndividualHeroStats span{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:14px}
+.liveHeroMid em,.liveMapsHeroMid small{color:#ffd9a8}
+.finishedIndividualHero h3{color:#fff}
+.liveKpiGrid{gap:10px}
+.liveKpi{background:var(--hm-surface);border:1px solid var(--hm-border);border-top:4px solid var(--hm-primary);border-radius:14px;box-shadow:var(--hm-shadow-sm);padding:12px}
+.liveKpi b{font-size:24px;font-weight:900;letter-spacing:-.02em}
+.liveKpi-green{border-top-color:var(--hm-ok)} .liveKpi-violet{border-top-color:#6d28d9}
+.liveKpi-amber{border-top-color:var(--hm-accent)} .liveKpi-red{border-top-color:var(--hm-away)}
+.liveDimCard,.liveEventCard,.liveIntervalRow{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:14px;box-shadow:var(--hm-shadow-sm)}
+/* Jogo terminado */
+.gameScoreHero{position:relative;overflow:hidden;border-radius:20px;border:0;border-bottom:0;background:linear-gradient(128deg,#0a1f3d 0%,#12335f 58%,#1557a8 100%);color:#fff;box-shadow:var(--hm-shadow-lg);padding:22px;text-align:center}
+.gameScoreHero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,#ffb340,#ff7a1a)}
+.gameScoreHero .teams{font-size:19px;font-weight:850;color:#fff}
+.gameScoreHero .teams .hint{color:#ffd9a8}
+.gameScoreHero .scoreBig{font-size:clamp(52px,9vw,76px);font-weight:900;letter-spacing:-.03em;color:#fff;line-height:1.05}
+.gameScoreHero .scoreHome{color:#7db4ff} .gameScoreHero .scoreAway{color:#ff9d94} .gameScoreHero .scoreDash{color:#fff}
+.finishedPlayerCard,.finishedGrCard{border-radius:16px;box-shadow:var(--hm-shadow-md);border:1px solid var(--hm-border);background:var(--hm-surface)}
+.finishedMinutesBand{background:linear-gradient(90deg,var(--hm-primary),#4da3ff);color:#fff;border-radius:10px;font-weight:850}
+.finishedGrCard .finishedMinutesBand{background:linear-gradient(90deg,#15803d,#22c55e)}
+.finishedPlayerKpis b,.finishedRateGrid b{font-weight:900;color:var(--hm-primary-strong)}
+/* Relatórios */
+.relHubHero,.relHero,.videoHero{position:relative;overflow:hidden;border-radius:20px;border:0;border-bottom:0;background:linear-gradient(128deg,#0a1f3d 0%,#12335f 58%,#1557a8 100%);color:#fff;box-shadow:var(--hm-shadow-lg);padding:24px}
+.relHubHero::before,.relHero::before,.videoHero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,#ffb340,#ff7a1a)}
+.relHubHero h2,.videoHero h3{color:#fff;font-size:clamp(27px,4vw,36px);font-weight:850;letter-spacing:-.025em}
+.relHubHero p,.videoHero p,.relHeroText p{color:#d7e6fa}
+.relHubHero span,.videoHero .screenEyebrow,.relHeroText span{color:#ffd9a8}
+.relHeroTeam b,.relHeroScore{color:#fff;font-weight:900}
+.relHeroVs{background:rgba(255,179,64,.22);color:#ffd9a8;border:1px solid rgba(255,179,64,.5);border-radius:999px}
+.relHubGrid{gap:12px}
+#panel-relatorios .relHubCard{background:var(--hm-surface);border:1px solid var(--hm-border);border-top:5px solid var(--hm-primary);border-radius:16px;box-shadow:var(--hm-shadow-md);padding:16px}
+#panel-relatorios .relHubCard:nth-child(4n+2){border-top-color:var(--hm-ok)}
+#panel-relatorios .relHubCard:nth-child(4n+3){border-top-color:var(--hm-accent)}
+#panel-relatorios .relHubCard:nth-child(4n+4){border-top-color:#6d28d9}
+#panel-relatorios .relHubCard:hover{box-shadow:var(--hm-shadow-lg);border-color:var(--hm-primary)}
+.relSection{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:18px;box-shadow:var(--hm-shadow-md);padding:18px;margin-top:14px}
+.relSectionFap{background:linear-gradient(180deg,var(--hm-accent-soft),var(--hm-surface) 55%)}
+.relSectionHead span{font-size:11px;font-weight:900;letter-spacing:.12em;text-transform:uppercase;color:var(--hm-primary)}
+.relSectionFap .relSectionHead span{color:var(--hm-accent)}
+.relKpis{gap:10px}
+.relKpi{background:var(--hm-surface);border:1px solid var(--hm-border);border-left:1px solid var(--hm-border);border-top:4px solid var(--hm-primary);border-radius:14px;box-shadow:var(--hm-shadow-sm);padding:13px}
+.relKpi:nth-child(4n+2){border-top-color:var(--hm-ok)}
+.relKpi:nth-child(4n+3){border-top-color:var(--hm-accent)}
+.relKpi:nth-child(4n+4){border-top-color:#6d28d9}
+.relKpi b{font-size:27px;font-weight:900;letter-spacing:-.02em}
+.relPlayerCard,.relTeamCard,.relGameCard,.relFocusCard{border-radius:16px;box-shadow:var(--hm-shadow-md);border:1px solid var(--hm-border);background:var(--hm-surface)}
+.relRank{background:var(--hm-primary-soft);color:var(--hm-primary-strong);border-radius:999px;font-weight:900}
+.relNumber{color:var(--hm-primary);font-weight:900}
+/* Vídeo */
+.videoRoleBadge{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.25);color:#d7e6fa;border-radius:999px;font-weight:800}
+.videoNext{background:linear-gradient(120deg,var(--hm-primary-soft),var(--hm-surface));border:1px solid var(--hm-primary);border-left:6px solid var(--hm-primary);border-radius:16px;box-shadow:var(--hm-shadow-md);padding:16px}
+.videoNext b{font-size:21px;font-weight:850;letter-spacing:-.015em}
+.videoKpis span,.clipConsultKpis span{background:var(--hm-surface);border:1px solid var(--hm-border);border-left:1px solid var(--hm-border);border-top:4px solid #6d28d9;border-radius:14px;box-shadow:var(--hm-shadow-sm);padding:12px}
+.videoKpis b,.clipConsultKpis b{font-size:24px;font-weight:900}
+#panel-video .videoCard,.clipConsultCard{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:16px;box-shadow:var(--hm-shadow-md);padding:16px}
+.clipConsultItem{background:var(--hm-surface);border:1px solid var(--hm-border);border-left:5px solid #6d28d9;border-radius:14px;box-shadow:var(--hm-shadow-sm);padding:12px}
+.clipConsultFilters,.clipSelectionSave{background:var(--hm-surface-2);border:1px solid var(--hm-border);border-radius:14px;box-shadow:var(--hm-shadow-sm);padding:12px}
+.clipStatusBadge,.clipHealthBadge{border-radius:999px;font-weight:900}
+#panel-video .hm-tabs{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:999px;padding:4px;box-shadow:var(--hm-shadow-sm)}
+#panel-video .hm-tab{border-radius:999px;border-color:transparent}
+/* Definições */
+#panel-definicoes .hm-card-pad{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:18px;box-shadow:var(--hm-shadow-md);padding:18px}
+#panel-definicoes .hm-card-pad>h2,#panel-definicoes .hm-card-pad>h3{font-size:17px;font-weight:850;letter-spacing:-.01em;color:var(--hm-text);text-transform:none}
+#panel-definicoes .detailBox{background:var(--hm-surface-2);border:1px solid var(--hm-border);border-top:1px solid var(--hm-border);border-radius:14px;padding:14px;margin-top:12px}
+#panel-definicoes input,#panel-definicoes select,#panel-definicoes textarea{background:var(--hm-surface);border:1px solid var(--hm-border-strong);border-radius:11px;padding:11px 12px}
+#panel-definicoes label{font-weight:750}
+@media (prefers-color-scheme:dark){
+.liveRosterAway>header strong{color:#fca5a5}
+.liveRosterHome>header strong{color:#93c5fd}
+.res.remate{color:#bfdbfe} .res.perda{color:#fecaca}
+.alert.red{color:#fecaca} .alert.amber{color:#fde68a} .alert.green{color:#bbf7d0}
+.relSectionFap .relSectionHead span{color:#fcd34d}
+}
+@media (max-width:760px){
+.relHubHero,.relHero,.videoHero,.gameScoreHero,.liveHero{padding:18px 16px}
+#panel-definicoes .hm-card-pad,#panel-video .videoCard{padding:14px}
+}
+@media (prefers-reduced-motion:reduce){#panel-relatorios .relHubCard{transition:none}}

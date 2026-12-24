@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 186000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto premium etapa1 186000; remover CSS morto/duplicado`);
+  if (cssBytes > 199000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto premium etapa2 199000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -345,7 +345,7 @@ for (const name of pureFiles) {
     throw new Error("app.css sem componente comum estrutural hm-card blocoF");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa5 · premium etapa1`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa5 · premium etapa2`);
 
 // Bloco 1 Boris Cherny: verificacao ponta a ponta segura nao pode sair
 // da rotina. Skill + doc + script sintetico + integracao na qualidade.
@@ -458,15 +458,26 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("Jogos premium etapa1: barra Remates sem denominador das duas equipas");
 }
 
-// Redesign etapa 4: Ao vivo/terminado/Relatorios/Video/Definicoes
-// planos e minimalistas; layout, controlos e toque intactos.
+// Premium etapa 2 (24 Dez 2026): Ao vivo, terminado, Relatorios,
+// Video e Definicoes em cards elevados com cor semantica e hierarquia,
+// mesmo sistema da etapa 1; layout, controlos e toque intactos. O
+// plano da redesign etapa 4 fica substituido nestas superficies.
 {
   const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
-  for(const needle of ["Redesign etapa 4: Ao vivo, terminado, Relatorios, Video e",
-      ".relHubHero,.relHero,.videoHero{background:none",
-      ".videoNext{background:none;border:0;border-left:1px solid var(--hm-primary)",
-      "#panel-definicoes .hm-card-pad{border:0;background:none"])
-    if(!css.includes(needle))throw new Error("design etapa4 sem "+needle);
+  for(const needle of ["Premium etapa 2 (24 Dez 2026)",
+      "#panel-live .hm-card-pad{border-radius:18px;box-shadow:var(--hm-shadow-md)",
+      ".liveRosterAway{background:linear-gradient(180deg,var(--hm-away-soft)",
+      ".liveRosterHome{background:linear-gradient(180deg,var(--hm-primary-soft)",
+      ".res.golo{background:linear-gradient(150deg,#16a34a,#15803d)",
+      ".gameScoreHero{position:relative;overflow:hidden;border-radius:20px",
+      ".relHubHero,.relHero,.videoHero{position:relative;overflow:hidden;border-radius:20px",
+      ".videoNext{background:linear-gradient(120deg,var(--hm-primary-soft)",
+      ".clipConsultItem{background:var(--hm-surface);border:1px solid var(--hm-border);border-left:5px solid #6d28d9",
+      "#panel-definicoes .hm-card-pad{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:18px",
+      ".relKpi{background:var(--hm-surface);border:1px solid var(--hm-border)"])
+    if(!css.includes(needle))throw new Error("premium etapa2 sem "+needle);
+  const gradients=(css.match(/linear-gradient|radial-gradient/g)||[]).length;
+  if(gradients>64)throw new Error("gradientes a mais no premium etapa2: "+gradients);
 }
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para

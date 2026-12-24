@@ -55,7 +55,7 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   inventar plantel. Vídeo lista jogos terminados e abre directamente a aba
   Vídeo desse jogo; cortes/revisão/exportação continuam no pós-jogo.
 
-## Sistema visual premium (premium etapa 1, v8.116.0)
+## Sistema visual premium (premium etapa 1, v8.117.0)
 
 Substitui o sistema plano das etapas 2–3 do redesign minimalista, que o
 André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
@@ -92,21 +92,26 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
   abaixo de 44px por estética. Gradiente só em hero, barra lateral,
   cabeçalho, bloco de data e estado — com tecto verificado no CSS.
 
-## Superfícies de trabalho (redesign etapa 4, v8.111.0 — premium etapa 2 pendente)
+## Superfícies de trabalho (premium etapa 2, v8.117.0)
 
-- **Ao vivo calmo, controlos iguais.** Marcador e relógio sem caixa,
-  cartões sem sombra nem barra lateral grossa, selecção por tinta e
-  contorno fino. Layout exacto, ordem, botões e alvos de toque não
-  mudam por estética; leitura do marcador/relógio continua dominante.
-- **Terminado e Relatórios sem hero.** Marcador final em faixa plana
-  com divisor, hub e relatório abrem em texto sobre fundo neutro,
-  KPI sem caixa com divisor lateral e cor só no valor. Cartões de
-  jogadora/equipa planos, sem sombra em repouso.
-- **Vídeo e Definições em lista.** Cabeçalho de vídeo plano, «Próximo
-  passo» com fio azul fino em vez de bloco saturado, cartões e
-  filtros planos; Definições em secções divididas por linha, sem
-  cartão dentro de cartão. Abas Vídeo/Cortes/Rever/Exportar/Avançado
-  e controlos intactos.
+- **Ao vivo em cards com cor.** Cartões elevados com fio de cor por
+  função (Jogo laranja, Plantéis azul, Contexto violeta, Resultado
+  verde, Mapa vermelho), marcador/relógio em vidro no cabeçalho
+  azul-marinho, plantéis adversária vermelha e equipa azul em fundo
+  suave, em campo verde suave, seleccionada laranja. Resultado lê-se
+  por cor: Golo verde cheio, remate azul suave, perda vermelha suave.
+  Layout exacto, ordem, botões e alvos de toque não mudam por estética.
+- **Terminado com hero de marcador.** Marcador final em hero
+  azul-marinho com fio laranja e número dominante; cartões de
+  jogadora/GR elevados, banda de minutos azul (verde na GR).
+- **Relatórios e Vídeo com hero e KPI em cards.** Hub, relatório e
+  vídeo abrem em hero azul-marinho; KPI em cards com fio de cor por
+  métrica; secções em cards, Dados FAP em fundo laranja suave,
+  «Próximo passo» em card azul suave com fio azul. Abas
+  Vídeo/Cortes/Rever/Exportar/Avançado e controlos intactos.
+- **Definições em cards.** Cada secção é um card elevado com título
+  legível; caixas de detalhe em superfície suave, campos com borda
+  forte. Nada escondido em Avançado por estética.
 
 ## Auditoria visual (redesign etapa 5, v8.112.0)
 
