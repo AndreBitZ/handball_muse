@@ -1,12 +1,13 @@
 // handball_muse dominio ao-vivo: 06c-live-resumo.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.113.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.113.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.113.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.113.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.113.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.113.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.114.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.114.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.114.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.114.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.114.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.114.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.114.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.114.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -126,7 +127,8 @@ export function renderSummary(){
       ${liveKpi((poss.MinhaEquipa.posses?fmt2(poss.MinhaEquipa.golosPorPosse):"—")+"–"+(poss["Adversário"].posses?fmt2(poss["Adversário"].golosPorPosse):"—"),"Golos / posse",homeLabel()+" contra "+oppLabel(),"blue")}
       ${liveKpi((poss.MinhaEquipa.posses?fmt2(poss.MinhaEquipa.xgPorPosse):"—")+"–"+(poss["Adversário"].posses?fmt2(poss["Adversário"].xgPorPosse):"—"),"xG / posse","criação por posse ligada","violet")}
       ${liveKpi((poss.MinhaEquipa.posses?fmt2(poss.MinhaEquipa.perdasPorPosse):"—")+"–"+(poss["Adversário"].posses?fmt2(poss["Adversário"].perdasPorPosse):"—"),"Perdas / posse","custo por posse ligada","red")}
-    </div>`+liveExact("Ver posses exactas",possTable);
+    </div>`+liveExact("Ver posses exactas",possTable)+
+    liveExact("Playbook — eficácia por jogada",HandballPlaybookEfficacy.playbookStatsHtml(ctx.game));
 }
 export function efficacyRows(keyFn, labels){
   const cell = (team,label) => {

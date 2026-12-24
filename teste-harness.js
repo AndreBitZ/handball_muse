@@ -59,6 +59,7 @@ function inlineModules() {
     strip(read("01-utils-xg.mjs")),
     "const HandballCourt=(()=>{\n"+strip(read("01b-campo-oficial.mjs"))+"\nreturn HandballCourt;})();",
     "const HandballPossessions=(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\nreturn HandballPossessions;})();",
+    "const HandballPlaybookEfficacy=(()=>{\n"+strip(read("33-playbook-eficacia.mjs"))+"\nreturn HandballPlaybookEfficacy;})();",
     "const HandballPostgameSync=(()=>{\n"+["22a-posjogo-base.mjs","22b-posjogo-analise.mjs","22c-posjogo-metadados.mjs","22d-posjogo-ambito.mjs","22-posjogo-sync.mjs"].map(f=>strip(read(f))).join("\n")+"\nreturn HandballPostgameSync;})();",
     "const HandballAutomaticClips=(()=>{\n"+strip(read("24-cortes-automaticos.mjs"))+"\nreturn HandballAutomaticClips;})();",
     "const HandballClipReview=(()=>{\n"+strip(read("25-revisao-cortes.mjs"))+"\nreturn HandballClipReview;})();",

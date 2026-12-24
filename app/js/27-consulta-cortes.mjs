@@ -1,4 +1,4 @@
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.113.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.114.0";
 // handball_muse modulo 27-consulta-cortes.mjs - etapa 7 pos-jogo.
 // Modulo PURO: consulta de cortes no iPad por timestamps YouTube,
 // filtros premium, Minha seleccao/listas guardadas e sequencia.
@@ -117,7 +117,7 @@ function countOptions(items) {
 // zona/situacao/sistema/sete sem registo simplesmente nao aparecem.
 export function consultationFilterOptions(clipsInput, categories) {
   const clips = sortedClips(clipsInput);
-  const athletes = [], zones = [], situations = [], systems = [], sevens = [];
+  const athletes = [], zones = [], situations = [], systems = [], sevens = [], plays = [];
   const categoryCounts = {};
   // Contagens por lance unico: posse+evento do mesmo lance nao inflam
   // atleta/zona/categoria; valores de qualquer representacao contam 1x.
@@ -127,7 +127,7 @@ export function consultationFilterOptions(clipsInput, categories) {
     const groupClips = [group.clip,
       ...group.duplicateIds.map(id => byId.get(id)).filter(Boolean)];
     const seenAthletes = new Set(), seenZones = new Set(),
-      seenSituations = new Set(), seenSystems = new Set(),
+      seenSituations = new Set(), seenSystems = new Set(), seenPlays = new Set(),
       seenSevens = new Set(), seenCategories = new Set();
     groupClips.forEach(clip => {
       consultationClipPeople(clip).forEach(person => {
@@ -161,6 +161,13 @@ export function consultationFilterOptions(clipsInput, categories) {
             (names ? " — " + names : "")
         });
       });
+      const playKey = clip.playId ? clip.playId + "|" + (clip.playVariantId || "")
+        : (clip.playLabel ? "legado|" + clip.playLabel : "");
+      if (playKey && !seenPlays.has(playKey)) {
+        seenPlays.add(playKey);
+        plays.push({ key: playKey, label: (clip.playLabel || clip.playId) +
+          (clip.playTeam ? " · " + clip.playTeam : "") });
+      }
       (clip.categories || []).forEach(key => seenCategories.add(key));
     });
     seenCategories.forEach(key => {
@@ -177,6 +184,7 @@ export function consultationFilterOptions(clipsInput, categories) {
     zones: countOptions(zones),
     situations: countOptions(situations),
     systems: countOptions(systems),
+    plays: countOptions(plays),
     sevens: countOptions(sevens)
   };
 }
@@ -204,6 +212,11 @@ export function filterConsultationClips(clipsInput, filters, selectionIds) {
     if (f.zone && text(clip.zone) !== f.zone) return false;
     if (f.situation && text(clip.situation) !== f.situation) return false;
     if (f.system && text(clip.system) !== f.system) return false;
+    if (f.play) {
+      const playKey = clip.playId ? clip.playId + "|" + (clip.playVariantId || "")
+        : (clip.playLabel ? "legado|" + clip.playLabel : "");
+      if (playKey !== f.play) return false;
+    }
     if (f.seven && !clipSevenEntries(clip).some(e => e.key === f.seven)) return false;
     if (f.onlySelection && !selected.has(String(clip.id))) return false;
     if (search) {
@@ -211,7 +224,8 @@ export function filterConsultationClips(clipsInput, filters, selectionIds) {
         clip.label, clip.teamName, clip.defendingTeamName,
         personLabel(clip.athlete), personLabel(clip.counterpart),
         clip.outcome, clip.result, clip.type, clip.zone, clip.situation,
-        clip.system, (clip.categories || []).join(" ")
+        clip.system, clip.playLabel, clip.playTeam, clip.playPhase,
+        clip.playSystem, (clip.categories || []).join(" ")
       ].join(" "));
       if (!search.split(" ").every(word => haystack.includes(word))) return false;
     }

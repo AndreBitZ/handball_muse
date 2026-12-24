@@ -1,12 +1,13 @@
 // handball_muse dominio equipas: 04d-jogo-terminado.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.113.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.113.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.113.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.113.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.113.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.113.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.114.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.114.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.114.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.114.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.114.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.114.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.114.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.114.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -39,8 +40,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml } from "./04a-jogos.mjs?v=v8.113.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.113.0";
+import { fotoHtml } from "./04a-jogos.mjs?v=v8.114.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.114.0";
 // __HM_BODY__
 export function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));} // legado: converter indice, nao e o rating ajustado
 export function ratingHtml(rating,known=true){if(known===false||rating==null)return `<span style="background:#64748b;color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">— sem minutos</span>`;
@@ -251,14 +252,8 @@ export function abrirJogo(id,backCipa,initialTab){
             return [z,{value:gl+"/"+df,bg:style.bg,title:z+": "+gl+" golos sofridos / "+df+" defesas · "+style.sample+" · cor encolhida pela amostra"}];})))
           :'<p class="hint">Sem zona da baliza registada neste jogo.</p>'}
           <p class="hint">Zona da baliza em ${withZone.length} de ${faced.length} remates enquadrados sofridos${faced.length-withZone.length?" · "+(faced.length-withZone.length)+" sem zona registada (dados antigos ou saltado, não inventado)":""}.</p></div>`;};
-      const playSummaryHtml=()=>{
-        const rows={};
-        g.events.filter(e=>!isAnnulledEvent(e)&&e.jogada).forEach(e=>{rows[e.jogada]=rows[e.jogada]||{ev:0,g:0,rem:0,perd:0};
-          rows[e.jogada].ev++; if(e.resultado==="Golo")rows[e.jogada].g++;
-          if(SHOT_RESULTS.includes(e.resultado))rows[e.jogada].rem++;
-          if(["Perda Bola","Falha Técnica"].includes(e.resultado)||pairInfo(e)?.kind==="roubo")rows[e.jogada].perd++;});
-        const ks=Object.keys(rows);
-        return ks.length?`<h3>Jogadas ofensivas registadas</h3>${ks.map(k=>`<div class="gameRow"><span><b>${escHtml(k)}</b></span><span>${rows[k].g} golos · ${rows[k].rem} remates · ${rows[k].perd} perdas · ${rows[k].ev} eventos</span></div>`).join("")}`:"";};
+      const playSummaryHtml=()=>HandballPlaybookEfficacy.playbookStatsHtml(g,
+        Object.values(ctx.store.posjogo?.games?.[g.id]?.clips||{}));
       const blocks=Array.from({length:12},(_,i)=>{const lo=i*300,hi=lo+300;
         return [g.events.filter(e=>!isAnnulledEvent(e)&&e.equipa==="MinhaEquipa"&&e.resultado==="Golo"&&e.t>=lo&&e.t<hi).length,
                 g.events.filter(e=>!isAnnulledEvent(e)&&e.equipa==="Adversário"&&e.resultado==="Golo"&&e.t>=lo&&e.t<hi).length];});

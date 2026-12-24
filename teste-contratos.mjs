@@ -3,9 +3,10 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.113.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.113.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.113.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.114.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.114.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.114.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.114.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -202,6 +203,52 @@ ok("playbook opcoes ao vivo filtram equipa epoca escalao activas variantes",()=>
     season:"2026-27",escalao:"Sénior Feminino"});
   assert.deepEqual(options.map(o=>o.playId+":"+o.variantId),
     ["a:","a:v-a","b:","b:v-b"]);
+});
+
+ok("playbook etapa2 eficacia por posse ambas equipas 7m situacao cortes",()=>{
+  const ref=(id,label,phase,system,team,variantId="")=>({jogada:label,jogadaId:id,
+    jogadaVarianteId:variantId,jogadaFase:phase,jogadaSistema:system,jogadaEquipa:team});
+  const game={id:"g-pb",finished:true,teamName:"Equipa A",oppName:"Equipa B",
+    season:"2026-27",escalao:"Sénior Feminino",events:[
+    {id:"e1",t:60,parte:1,equipa:"MinhaEquipa",resultado:"7m",situacao:"Igualdade",
+      ...ref("p1","Jogada A","ofensiva","3:3","Equipa A","v1")},
+    {id:"e2",t:70,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"7m",
+      situacao:"Superioridade",...ref("p1","Jogada A","ofensiva","3:3","Equipa A","v1")},
+    {id:"e3",t:120,parte:1,equipa:"Adversário",resultado:"Golo",tipo:"Penetração",
+      zona:"Centro",situacao:"Igualdade",...ref("p2","Jogada B","ofensiva","3:3","Equipa B")},
+    {id:"e4",t:180,parte:1,equipa:"MinhaEquipa",resultado:"Perda Bola",
+      situacao:"Igualdade",...ref("p1","Jogada A","ofensiva","3:3","Equipa A","v1")},
+    {id:"e5",t:240,parte:1,equipa:"Adversário",resultado:"Defesa",tipo:"9m",
+      zona:"Centro",situacao:"Inferioridade",
+      ...ref("p3","Defesa A","defensiva","6:0","Equipa A")},
+    {id:"e6",t:300,parte:1,equipa:"MinhaEquipa",resultado:"Golo",tipo:"CA1",situacao:"Igualdade"}
+  ]};
+  const clips=[{id:"c1",status:"confirmado",eventIds:["e1","e2"],possessionId:1},
+    {id:"c2",status:"proposto",eventIds:["e5"]},
+    {id:"c3",status:"rejeitado",eventIds:["e3"]}];
+  const st=PBE.playbookGameStats(game,clips);
+  const a=st.rows.find(r=>r.playId==="p1"), b=st.rows.find(r=>r.playId==="p2"),
+    d=st.rows.find(r=>r.playId==="p3");
+  assert.equal(st.possesTotal,5); assert.equal(st.possesLigadas,4);
+  assert.equal(a.posses,2); assert.equal(a.golos,1); assert.equal(a.perdas,1);
+  assert.equal(a.seteGanhos,1); assert.equal(a.seteGolos,1); assert.equal(a.seteRemates,1);
+  assert.ok(Math.abs(a.xg-0.74)<1e-9); assert.equal(a.rematesComXg,1);
+  assert.equal(a.situacoes.Superioridade,1); assert.equal(a.situacoes.Igualdade,1);
+  assert.equal(a.cortes,1); assert.equal(a.cortesConfirmados,1);
+  assert.equal(b.posses,1); assert.equal(b.golos,1); assert.equal(b.cortes,0);
+  assert.equal(d.side,"MinhaEquipa"); assert.equal(d.posses,1);
+  assert.equal(d.golos,0); assert.equal(d.remates,1); assert.equal(d.cortes,1);
+  assert.equal(st.totals.MinhaEquipa.possesLigadas,3);
+  assert.equal(st.totals["Adversário"].possesLigadas,1);
+  assert.equal(st.confronto.golos,0);
+  const html=PBE.playbookStatsHtml(game,clips);
+  assert.match(html,/Playbook — eficácia por jogada/);
+  assert.match(html,/xG total 0,74 \(n=1 remates/);
+  assert.match(html,/7m ganhos 1/);
+  const agg=PBE.playbookAggregateStats([game,{...game,id:"g-teste",teste:true}],
+    {"g-pb":clips});
+  assert.equal(agg.jogos,1);
+  assert.equal(agg.rows.find(r=>r.playId==="p1").posses,2);
 });
 
 console.log(n + "/" + n + " testes contratos OK");

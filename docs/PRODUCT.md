@@ -49,9 +49,12 @@ em separado: filtros, acumuladas, relatórios e conclusões não juntam escalõe
 - **Playbook por âmbito.** Biblioteca de jogadas nomeadas criada pelo André
   em Definições, por equipa, época e escalão, com fase ofensiva/defensiva,
   sistema e variantes; nasce vazia, sincroniza na Drive em fragmento próprio
-  e o Ao vivo só oferece jogadas activas do âmbito do jogo. Etapa 1 é
-  biblioteca/CRUD/registo com IDs; eficácia, tendências e playlists de vídeo
-  por jogada são etapas seguintes, não leitura inventada a partir do nome.
+  e o Ao vivo só oferece jogadas activas do âmbito do jogo. Etapa 2 liga
+  jogada a posse, eventos e corte de vídeo e mede eficácia por posse ligada
+  (golos, xG total com n, remates, perdas, 7m e situação) nas duas equipas,
+  com cobertura/amostra/denominadores; sem jogada registada não há
+  atribuição inventada. Tendências e playlists por jogada são etapas
+  seguintes.
 - **Vídeo só pós-jogo.** Sem gravação, stream ou tracking ao vivo sem nova
   decisão do André. Cortes automáticos a partir dos eventos primeiro; ele
   revê e identifica depois. A filmagem segue a bola em parte do campo:

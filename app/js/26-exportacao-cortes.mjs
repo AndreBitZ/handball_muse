@@ -13,9 +13,9 @@
 //   exportacao (nomes de ficheiros, nunca blob/caminho local). O iPad
 //   recebe os timestamps e abre o YouTube nao listado em cada corte.
 // - Nomes de ficheiro e de atletas sem acentos nem letras especiais.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.113.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.113.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.113.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.114.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.114.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.114.0";
 
 export const EXPORT_SCOPES = Object.freeze([
   { key: "confirmados", label: "Só confirmados" },
@@ -230,6 +230,10 @@ export function timestampsManifest(game, metadata, plan, options = {}) {
         type: semAcentos(String(c.type || "")), zone: semAcentos(String(c.zone || "")),
         situation: semAcentos(String(c.situation || "")),
         system: c.system || "",
+        playId: c.playId || null, playVariantId: c.playVariantId || null,
+        playLabel: semAcentos(String(c.playLabel || "")),
+        playPhase: c.playPhase || "", playSystem: c.playSystem || "",
+        playTeam: semAcentos(String(c.playTeam || "")),
         xg: c.xg ?? null, xgShots: c.xgShots ?? null,
         confidence: c.confidence || null
       };
@@ -247,14 +251,17 @@ const csvField = value => {
 export function timestampsCsv(manifest) {
   const head = "ordem,ficheiro,corte_id,estado,categorias,parte,inicio_s,fim_s," +
     "duracao_s,inicio_video,fim_video,youtube,equipa,defende,numero,jogadora," +
-    "resultado,desfecho,tipo,zona,situacao,sistema,xg,xg_remates,confianca\n";
+    "resultado,desfecho,tipo,zona,situacao,sistema,jogada_id,jogada_variante_id," +
+    "jogada,jogada_fase,jogada_sistema,jogada_equipa,xg,xg_remates,confianca\n";
   const body = (manifest.clips || []).map(c => [
     c.order, c.fileName, c.clipId, c.status, (c.categories || []).join("|"),
     c.part ?? "", c.startSeconds, c.endSeconds, c.durationSeconds,
     exportClock(c.startSeconds), exportClock(c.endSeconds), c.youtubeUrl || "",
     c.teamName, c.defendingTeamName, c.athlete?.numero ?? "",
     c.athlete?.nome || "", c.result, c.outcome, c.type, c.zone,
-    c.situation, c.system, c.xg ?? "", c.xgShots ?? "", c.confidence || ""
+    c.situation, c.system, c.playId || "", c.playVariantId || "",
+    c.playLabel || "", c.playPhase || "", c.playSystem || "", c.playTeam || "",
+    c.xg ?? "", c.xgShots ?? "", c.confidence || ""
   ].map(csvField).join(",")).join("\n");
   return head + body + (body ? "\n" : "");
 }

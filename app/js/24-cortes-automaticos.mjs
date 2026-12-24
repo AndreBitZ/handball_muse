@@ -4,9 +4,10 @@
 // A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
 // nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
 // apenas metadados; o iPad consulta timestamps e estados.
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.113.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.113.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.113.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.114.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.114.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.114.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.114.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -333,6 +334,10 @@ function baseClip(game, metadata, rosters, spec) {
   const anchorKey = spec.anchorKey || spec.events[spec.events.length - 1].key ||
     eventFingerprint(main);
   const shots = spec.events.map(x => x.e).filter(e => SHOTS.includes(e.resultado));
+  // Playbook etapa2: corte herda jogada dominante dos seus eventos.
+  const playRef = HandballPlaybookEfficacy.possessionPlayRef(game, {
+    equipa: attackingTeam, events: [...spec.events, ...(spec.extraEvents || [])].map(x => x.e),
+    adminEventObjects: [], transitionEvent: null });
   const xgValues = shots.map(xgOf).filter(v => v != null);
   /** @type {any} */ const clip = {
     id: spec.id,
@@ -344,7 +349,7 @@ function baseClip(game, metadata, rosters, spec) {
     sourceEventKeys: [...spec.events, ...(spec.extraEvents || [])]
       .map(x => x.key || eventFingerprint(x.e)),
     kind: spec.kind,
-    categories: [...new Set(spec.categories)],
+    categories: [...new Set([...spec.categories, ...(playRef ? ["jogadas"] : [])])],
     part: partOf(main),
     gameStartSeconds: Math.round(Number(first.t)),
     gameEndSeconds: Math.round(Number(last.t)),
@@ -374,6 +379,9 @@ function baseClip(game, metadata, rosters, spec) {
     goalZone: main.zonaBaliza || "",
     situation: main.situacao || "",
     system: main.sistemaDefensivo || "",
+    playId: playRef?.playId || null, playVariantId: playRef?.variantId || null,
+    playLabel: playRef?.label || "", playPhase: playRef?.phase || "",
+    playSystem: playRef?.system || "", playTeam: playRef?.team || "",
     xg: spec.xg === undefined
       ? (xgValues.length ? xgValues.reduce((n, v) => n + v, 0) : null) : spec.xg,
     xgShots: xgValues.length,
@@ -403,6 +411,9 @@ function baseClip(game, metadata, rosters, spec) {
     counterpartTeam: clip.counterpartTeam, result: clip.result,
     outcome: clip.outcome, type: clip.type, zone: clip.zone,
     goalZone: clip.goalZone, situation: clip.situation, system: clip.system,
+    playId: clip.playId, playVariantId: clip.playVariantId,
+    playLabel: clip.playLabel, playPhase: clip.playPhase,
+    playSystem: clip.playSystem, playTeam: clip.playTeam,
     categories: clip.categories, marginBefore: clip.marginBefore,
     marginAfter: clip.marginAfter,
     marginBeforeCategory: clip.marginBeforeCategory,
@@ -714,6 +725,7 @@ export function clipHealth(game, metadata, clips, generatedClips) {
         const fields = [["eventGameSecond", "tempo do evento"],
           ["result", "resultado"], ["type", "tipo"], ["zone", "zona"],
           ["situation", "situação"], ["system", "sistema"],
+          ["playId", "jogada Playbook"], ["playLabel", "nome da jogada"],
           ["team", "equipa"], ["defendingTeam", "equipa defensora"],
           ["outcome", "desfecho"]];
         fields.forEach(([field, label]) => {

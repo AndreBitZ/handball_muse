@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07h-video-consulta.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.113.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.113.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.113.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.113.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.113.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.114.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.114.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.114.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.114.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.114.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -32,17 +32,17 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.113.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.113.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.113.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.113.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.114.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.114.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.114.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.114.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
 // nos metadados posjogo e sincronizam iPad <-> Mac; o MP4 nunca entra
 // nesta consulta e nao e preciso no iPad.
 export let clipConsultFilters = { gameId:null, status:"ativos", category:"", team:"",
-  athlete:"", zone:"", situation:"", system:"", seven:"", search:"",
+  athlete:"", zone:"", situation:"", system:"", play:"", seven:"", search:"",
   onlySelection:false };
 export let clipConsultVisibleIds = [];
 export let clipConsultSequence = null; // {gameId,queue,index,label,playing,lastAdvanceId,seekIssuedAt,seekArmed}
@@ -57,7 +57,7 @@ export function myClipSelection(meta){
 export function consultationFiltersFor(g){
   if(clipConsultFilters.gameId!==g.id)
     clipConsultFilters={gameId:g.id,status:"ativos",category:"",team:"",
-      athlete:"",zone:"",situation:"",system:"",seven:"",search:"",
+      athlete:"",zone:"",situation:"",system:"",play:"",seven:"",search:"",
       onlySelection:false};
   return clipConsultFilters;
 }
@@ -127,6 +127,7 @@ export function consultationSectionHtml(g,meta,canEdit){
     ${select("clipConsultZone","Zona","Todas as zonas",options.zones,filters.zone)}
     ${select("clipConsultSituation","Situação","Todas as situações",options.situations,filters.situation)}
     ${select("clipConsultSystem","Sistema","Todos os sistemas",options.systems,filters.system)}
+    ${select("clipConsultPlay","Jogada Playbook","Todas as jogadas",options.plays||[],filters.play)}
     ${select("clipConsultSeven","Sete","Todos os setes",options.sevens,filters.seven)}
     <label class="clipConsultFilter"><span>Equipa</span><select id="clipConsultTeam">
       ${consultationOption("","As duas equipas",filters.team)}
@@ -175,7 +176,7 @@ export function consultationCardRows(g,clips,myIds,groupsByRepId){
         (counterpartPerson?" · contra "+counterpartPerson.label:""),
       clip.outcome,clip.type].filter(Boolean).join(" · ");
     const chips=[...(clip.categories||[]).map(clipCategoryLabel),clip.zone,clip.situation,
-      clip.system,seven,xg].filter(Boolean);
+      clip.system,clip.playLabel,seven,xg].filter(Boolean);
     const group=groupsByRepId&&groupsByRepId.get(clip.id);
     const groupIds=group?[clip.id,...group.duplicateIds]:[clip.id];
     const inMine=groupIds.some(id=>selected.has(id));
@@ -428,6 +429,7 @@ export function readConsultationFilters(g){
   filters.zone=value("clipConsultZone");
   filters.situation=value("clipConsultSituation");
   filters.system=value("clipConsultSystem");
+  filters.play=value("clipConsultPlay");
   filters.seven=value("clipConsultSeven");
   filters.team=value("clipConsultTeam");
   filters.status=value("clipConsultStatusFilter")||"ativos";
@@ -453,7 +455,7 @@ export function bindConsultationSection(g,rerender){
   const clear=$("clipConsultClearFilters");
   if(clear)clear.onclick=()=>{
     clipConsultFilters={gameId:g.id,status:"ativos",category:"",team:"",
-      athlete:"",zone:"",situation:"",system:"",seven:"",search:"",
+      athlete:"",zone:"",situation:"",system:"",play:"",seven:"",search:"",
       onlySelection:false};
     rerender();
   };

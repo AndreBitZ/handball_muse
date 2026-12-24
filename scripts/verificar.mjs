@@ -549,3 +549,24 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       throw new Error(`${file} sem playbook etapa1 ${needle}`);
   }
 }
+
+// Playbook etapa 2: jogada->posse->evento->corte, eficacia confrontada
+// com denominadores; corte herda jogada e consulta filtra por jogada.
+{
+  for (const [file, needle] of [
+      ["app/js/33-playbook-eficacia.mjs", "playbookGameStats"],
+      ["app/js/33-playbook-eficacia.mjs", "possesLigadas"],
+      ["app/js/main.mjs", "33-playbook-eficacia.mjs"],
+      ["app/sw.js", "33-playbook-eficacia.mjs"],
+      ["app/js/04d-jogo-terminado.mjs", "playbookStatsHtml"],
+      ["app/js/06c-live-resumo.mjs", "playbookStatsHtml"],
+      ["app/js/24-cortes-automaticos.mjs", "playLabel"],
+      ["app/js/22a-posjogo-base.mjs", '"jogadas"'],
+      ["app/js/27-consulta-cortes.mjs", "f.play"],
+      ["app/js/07h-video-consulta.mjs", "clipConsultPlay"],
+      ["app/js/26-exportacao-cortes.mjs", "jogada_id"],
+      ["teste-contratos.mjs", "playbook etapa2"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem playbook etapa2 ${needle}`);
+  }
+}

@@ -1,4 +1,4 @@
-import { HostedVideoAdapter, AiHelperAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.113.0";
+import { HostedVideoAdapter, AiHelperAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.114.0";
 // handball_muse dominio pos-jogo: 22a-posjogo-base.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Base pura: URL/margens/calibracao/MP4/cortes/exportacao/seleccoes.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
@@ -292,7 +292,8 @@ export const AUTOMATIC_CLIP_CATEGORIES = Object.freeze([
   { key: "seteMetros", label: "7m" },
   { key: "exclusoes", label: "Exclusões" },
   { key: "contraAtaques", label: "Contra-ataques" },
-  { key: "situacoes", label: "Situações" }
+  { key: "situacoes", label: "Situações" },
+  { key: "jogadas", label: "Jogadas Playbook" }
 ]);
 const CLIP_CATEGORY_KEYS = new Set(AUTOMATIC_CLIP_CATEGORIES.map(c => c.key));
 export const cleanText = (v, max=120) => String(v || "").slice(0, max);
@@ -350,6 +351,9 @@ function normalizeClipSourceSnapshot(raw) {
     type: cleanText(raw.type, 60), zone: cleanText(raw.zone, 60),
     goalZone: cleanText(raw.goalZone, 60),
     situation: cleanText(raw.situation, 60), system: cleanText(raw.system, 60),
+    playId: cleanText(raw.playId, 80), playVariantId: cleanText(raw.playVariantId, 80),
+    playLabel: cleanText(raw.playLabel, 120), playPhase: cleanText(raw.playPhase, 20),
+    playSystem: cleanText(raw.playSystem, 40), playTeam: cleanText(raw.playTeam, 80),
     categories,
     marginBefore: cleanSecond(raw.marginBefore),
     marginAfter: cleanSecond(raw.marginAfter),
@@ -442,6 +446,12 @@ export function normalizeClip(raw, gameId) {
     goalZone: cleanText(raw.goalZone, 60),
     situation: cleanText(raw.situation, 60),
     system: cleanText(raw.system, 60),
+    playId: cleanText(raw.playId, 80) || null,
+    playVariantId: cleanText(raw.playVariantId, 80) || null,
+    playLabel: cleanText(raw.playLabel, 120),
+    playPhase: cleanText(raw.playPhase, 20),
+    playSystem: cleanText(raw.playSystem, 40),
+    playTeam: cleanText(raw.playTeam, 80),
     xg: cleanDecimal(raw.xg),
     xgShots: cleanSecond(raw.xgShots),
     shotEventIds: [...new Set((Array.isArray(raw.shotEventIds)
