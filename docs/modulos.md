@@ -17,8 +17,23 @@ pública histórica. Submódulos importam directamente dos irmãos
 (live bindings ESM); APIs registadas vivem congeladas em
 `ctx.domains[dominio][modulo]` e `callModule` resolve pelo registo,
 sem copiar funções para `ctx`. Tecto de 60 KB por módulo de
-ecrã/domínio em `scripts/verificar.mjs` (excepção nomeada:
-`22-posjogo-sync.mjs`, contrato puro único).
+ecrã/domínio em `scripts/verificar.mjs`, sem excepções.
+
+## Arquitectura bloco C — pós-jogo, Drive e contexto partidos
+
+`22-posjogo-sync.mjs` deixou de ser o contrato puro único de 108 KB:
+`22a-posjogo-base` (URL/margens/calibração/MP4/cortes/exportação/
+selecções), `22b-posjogo-analise` (análise local/Nvidia/tracking),
+`22c-posjogo-metadados` (janela de vídeo, fusão por campo, tombstones,
+scrub, resumo) e `22d-posjogo-ambito` (escrita por papel). A entrada
+`22-posjogo-sync.mjs` só reexporta os nomes públicos e monta
+`HandballPostgameSync` na ordem histórica. `09-drive.mjs` partiu em
+`09j-drive-ui-restauro` e `09k-drive-ligacao-ficheiros`, com entrada
+histórica de registo. As entradas históricas registam o subconjunto
+exacto com `registerEntry` em `contexto.mjs`, sem repetir listas de
+import/export. `contexto.mjs` ficou só estado/registo/transacções:
+escalão/formulário em `00f-ecra-escalao.mjs`, carregamento lazy em
+`00g-carregamento-lazy.mjs`, imports mortos do contexto removidos.
 
 ## Arquitectura etapa 5 — componentes e CSS reutilizáveis
 

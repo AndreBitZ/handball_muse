@@ -1,9 +1,8 @@
-// handball_muse entrada de dominio (definicoes, equipas): etapa 4.
-// So importa os submodulos pequenos na ordem original e regista a API
-// publica historica; implementacao vive nos submodulos, sem globals cruzados.
-import { registerModule } from "./contexto.mjs?v=v8.99.0";
-import { TABS, teamCatalog, rosterForTeam, uniqueRoster, knownGoalkeeper, aplicarEquipasAoJogo, criarJogoComEquipas, fapCompletoDisponivel, garantirFapCompleto, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf } from "./08a-equipas-catalogo.mjs?v=v8.99.0";
-import { renderSettingsTab, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.99.0";
-import { renderCreateTab } from "./08e-criar-hoje.mjs?v=v8.99.0";
-export const api = registerModule("08-tabs-consulta.mjs", { TABS, teamCatalog, rosterForTeam, uniqueRoster, knownGoalkeeper, aplicarEquipasAoJogo, criarJogoComEquipas, fapCompletoDisponivel, garantirFapCompleto, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf, renderSettingsTab, renderCreateTab, weekendCacheWrite }, "equipas");
-export { TABS, teamCatalog, rosterForTeam, uniqueRoster, knownGoalkeeper, aplicarEquipasAoJogo, criarJogoComEquipas, fapCompletoDisponivel, garantirFapCompleto, aggregateEvents, filterValues, filteredGames, filterHtml, scoreOf, renderSettingsTab, renderCreateTab, weekendCacheWrite };
+// handball_muse entrada historica pequena (bloco C): submodulos
+// implementam e registam; aqui fica so o subconjunto historico.
+import { registerEntry } from "./contexto.mjs?v=v8.100.0";
+import { api as api0 } from "./08a-equipas-catalogo.mjs?v=v8.100.0";
+import { api as api1 } from "./08c-definicoes.mjs?v=v8.100.0";
+import { api as api2 } from "./08e-criar-hoje.mjs?v=v8.100.0";
+export const api = registerEntry("08-tabs-consulta.mjs", "equipas", [api0, api1, api2],
+  "TABS teamCatalog rosterForTeam uniqueRoster knownGoalkeeper aplicarEquipasAoJogo criarJogoComEquipas fapCompletoDisponivel garantirFapCompleto aggregateEvents filterValues filteredGames filterHtml scoreOf renderSettingsTab renderCreateTab weekendCacheWrite");

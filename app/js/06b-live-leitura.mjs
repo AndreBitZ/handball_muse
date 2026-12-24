@@ -1,11 +1,10 @@
-// handball_muse entrada de dominio (ao-vivo): etapa 4.
-// So importa os submodulos pequenos na ordem original e regista a API
-// publica historica; implementacao vive nos submodulos, sem globals cruzados.
-import { registerModule } from "./contexto.mjs?v=v8.99.0";
-import { renderSummary, efficacyRows, renderEfficacy, renderBlocks, grIndividual, renderGrGeneral, grForShot, grAggregate, renderLiveHeader } from "./06c-live-resumo.mjs?v=v8.99.0";
-import { renderScorers, renderIndex, playerStats, renderIndividual } from "./06d-live-individual.mjs?v=v8.99.0";
-import { renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo } from "./06e-live-eventos.mjs?v=v8.99.0";
-import { renderLiveMaps, renderPlusMinus, plusMinusHtml } from "./06f-live-mapas-plusminus.mjs?v=v8.99.0";
-import { setLiveView, renderLiveReplay, render, renderLivePanel, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton } from "./06g-live-render.mjs?v=v8.99.0";
-export const api = registerModule("06b-live-leitura.mjs", { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderPlusMinus, plusMinusHtml, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderLivePanel, renderLiveHeader, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton }, "ao-vivo");
-export { renderSummary, efficacyRows, renderEfficacy, renderBlocks, renderScorers, grIndividual, renderGrGeneral, grForShot, grAggregate, setLiveView, renderLiveReplay, renderIndex, playerStats, renderIndividual, renderLiveMaps, renderPlusMinus, plusMinusHtml, renderEvents, openEventEditor, renderTimeline, renderAlerts, renderTargets, renderDefSystems, renderIntervalo, render, renderLivePanel, renderLiveHeader, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton };
+// handball_muse entrada historica pequena (bloco C): submodulos
+// implementam e registam; aqui fica so o subconjunto historico.
+import { registerEntry } from "./contexto.mjs?v=v8.100.0";
+import { api as api0 } from "./06c-live-resumo.mjs?v=v8.100.0";
+import { api as api1 } from "./06d-live-individual.mjs?v=v8.100.0";
+import { api as api2 } from "./06e-live-eventos.mjs?v=v8.100.0";
+import { api as api3 } from "./06f-live-mapas-plusminus.mjs?v=v8.100.0";
+import { api as api4 } from "./06g-live-render.mjs?v=v8.100.0";
+export const api = registerEntry("06b-live-leitura.mjs", "ao-vivo", [api0, api1, api2, api3, api4],
+  "renderSummary efficacyRows renderEfficacy renderBlocks renderScorers grIndividual renderGrGeneral grForShot grAggregate setLiveView renderLiveReplay renderIndex playerStats renderIndividual renderLiveMaps renderPlusMinus plusMinusHtml renderEvents openEventEditor renderTimeline renderAlerts renderTargets renderDefSystems renderIntervalo render renderLivePanel renderLiveHeader renderTestRepair testePrecisaReparacao proximoJogoFimSemana wizardAdvance setWakeLock renderClockPartButtons renderWizardButton");

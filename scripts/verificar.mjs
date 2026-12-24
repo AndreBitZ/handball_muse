@@ -41,18 +41,13 @@ for (const file of walk(path.join(root, "app/js"))) {
     if (pattern.test(text)) throw new Error(`Padrão proibido ${pattern} em ${path.relative(root, file)}`);
 }
 
-// Etapa 4: modulos de dominio pequenos. Tecto geral 60 KB por modulo de
-// ecra/dominio; 22-posjogo-sync e contrato puro unico (excepcao nomeada).
-const budgets = { "22-posjogo-sync.mjs": 109500 };
+// Etapa 4 + bloco C: nenhum modulo acima de 60 KB, sem excepcao para
+// pos-jogo. 22a-22d e 09j/09k sao os submodulos; entradas so registam.
 for (const file of walk(path.join(root, "app/js"))) {
   const name = path.basename(file);
-  if (name === "22-posjogo-sync.mjs" || name === "atualizar.js") continue;
+  if (name === "atualizar.js") continue;
   const size = fs.statSync(file).size;
-  if (size > 60000) throw new Error(`${name} tem ${size} bytes, acima do tecto etapa4 60000; partir por dominio`);
-}
-for (const [name, max] of Object.entries(budgets)) {
-  const size = fs.statSync(path.join(root, "app/js", name)).size;
-  if (size > max) throw new Error(`${name} tem ${size} bytes, acima do tecto ${max}; partir módulo ou rever tecto conscientemente`);
+  if (size > 60000) throw new Error(`${name} tem ${size} bytes, acima do tecto 60000; partir por dominio`);
 }
 // Arquitectura etapa 2: fronteira do núcleo puro. Estatística/xG/rating,
 // posses, agregados e Plus/Minus não podem voltar a importar interface,
@@ -93,15 +88,28 @@ for (const name of pureFiles) {
       !contexto.includes('"ao-vivo": {}'))
     throw new Error("contexto.mjs sem registo por dominio da etapa 4");
   const entries = ["04-jogos-equipas-perfis.mjs","06b-live-leitura.mjs","07-export-drive-config.mjs",
-    "08-tabs-consulta.mjs","08b-consulta-abas.mjs","09b-drive-merge-sync.mjs"];
+    "08-tabs-consulta.mjs","08b-consulta-abas.mjs","09b-drive-merge-sync.mjs",
+    "09-drive.mjs","22-posjogo-sync.mjs"];
   for (const name of entries) {
     const size = fs.statSync(path.join(root, "app/js", name)).size;
     if (size > 6000) throw new Error(`${name} deixou de ser entrada pequena (${size} bytes)`);
+    const text = fs.readFileSync(path.join(root, "app/js", name), "utf8");
+    if (name !== "22-posjogo-sync.mjs" && !text.includes("registerEntry("))
+      throw new Error(`${name} sem registerEntry do bloco C`);
   }
+  if (fs.statSync(path.join(root, "app/js/contexto.mjs")).size > 16000)
+    throw new Error("contexto.mjs voltou a crescer acima de 16000 bytes (bloco C)");
+  if (!contexto.includes("registerEntry") || contexto.includes("function ensureLazy") ||
+      contexto.includes("function captureFormState") || contexto.includes("function normalizeEscalao"))
+    throw new Error("contexto.mjs sem reducao bloco C (ecra/lazy fora, registerEntry dentro)");
   const sw = fs.readFileSync(path.join(root, "app/sw.js"), "utf8");
   const main = fs.readFileSync(path.join(root, "app/js/main.mjs"), "utf8");
   for (const name of ["04b-perfil-atleta.mjs","06g-live-render.mjs","07i-video-revisao-bind.mjs",
-      "08c-definicoes.mjs","09h-drive-sync.mjs"]) {
+      "08c-definicoes.mjs","09h-drive-sync.mjs","00f-ecra-escalao.mjs",
+      "00g-carregamento-lazy.mjs","09j-drive-ui-restauro.mjs",
+      "09k-drive-ligacao-ficheiros.mjs","22a-posjogo-base.mjs",
+      "22b-posjogo-analise.mjs","22c-posjogo-metadados.mjs",
+      "22d-posjogo-ambito.mjs"]) {
     if (!sw.includes(name) || !main.includes(name))
       throw new Error(`${name} fora do precache/EAGER da etapa 4`);
   }
@@ -171,9 +179,9 @@ for (const name of pureFiles) {
   for (const [file, needle] of [
       ["app/js/main.mjs", "00e-adaptadores.mjs"],
       ["app/sw.js", "00e-adaptadores.mjs"],
-      ["app/js/09-drive.mjs", "DriveAdapter"],
+      ["app/js/09k-drive-ligacao-ficheiros.mjs", "DriveAdapter"],
       ["app/js/01-utils-xg.mjs", "FapAdapter"],
-      ["app/js/22-posjogo-sync.mjs", "YouTubeAdapter"],
+      ["app/js/22a-posjogo-base.mjs", "YouTubeAdapter"],
       ["app/js/29-poc-nvidia.mjs", "NvidiaAdapter"]]) {
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem adaptador etapa6 ${needle}`);
@@ -235,7 +243,7 @@ for (const name of pureFiles) {
     "06g-live-render.mjs":["CLOCK_CHANGED","GAME_LIFECYCLE_CHANGED","GAME_ADDED"],
     "07i-video-revisao-bind.mjs":["POSTGAME_UPDATED","STORE_IMPORTED"],
     "08g-navegacao.mjs":["CLOCK_CHANGED","GAME_LIFECYCLE_CHANGED"],
-    "09-drive.mjs":["STORE_IMPORTED","STORE_RESTORED"],
+    "09j-drive-ui-restauro.mjs":["STORE_IMPORTED","STORE_RESTORED"],
     "09d-drive-inspeccao.mjs":["STORE_SYNC_MERGED"],
     "09e-drive-merge.mjs":["ATHLETE_UPDATED","STORE_SYNC_MERGED"],
     "09g-drive-fragmentos.mjs":["STORE_SYNC_MERGED"],
@@ -259,7 +267,7 @@ for (const name of pureFiles) {
   }
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C`);
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para
 // suites soltas ou caminhos locais. O runner e a fonte unica local+CI.
