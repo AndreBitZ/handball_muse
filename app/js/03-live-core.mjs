@@ -1,9 +1,9 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.97.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.97.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.97.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.97.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.98.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.98.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.98.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
@@ -126,7 +126,7 @@ function addEvent(tipo, zona, extra){
   const nowMs = Date.now();
   if(key===ctx.lastAddKey && nowMs-ctx.lastAddAt<600) return false; // anti-duplo-toque
   ctx.lastAddKey = key; ctx.lastAddAt = nowMs;
-  ctx.game.events.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
+  const novoEvento={id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
     t:Math.round(clockSec()), equipa:ctx.game.team,
     numero:ctx.game.player?ctx.game.player[0]:null, jogadora:ctx.game.player?semAcentos(ctx.game.player[1]):null,
     cipa:ctx.game.player&&ctx.game.player[2]?String(ctx.game.player[2]):null,
@@ -136,9 +136,16 @@ function addEvent(tipo, zona, extra){
     situacao:situacaoOverride||ctx.game.situacao, gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
     lineups:HandballPlusMinus.lineupSnapshot(ctx.game),
     sistemaDefensivo: ctx.game.team==="MinhaEquipa" ? ctx.game.defAdv : ctx.game.defLus,
-    campoVirado: false, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
+    campoVirado: false, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95};
+  try{
+    ctx.mutateGame(ctx.domainActions.EVENT_ADDED,g=>{g.events.push(novoEvento);},
+      {focus:{eventId:novoEvento.id}});
+  }catch(e){
+    mostrarMensagem("Evento recusado pelo contrato e nada foi gravado: "+e.message);
+    return false;
+  }
   const wasTimeout = ctx.pendingResult==="Time-out";
-  const ev = ctx.game.events[ctx.game.events.length-1];
+  const ev = novoEvento;
   // Par bloco/roubo: evento ja gravado; identificacao da contraparte e
   // passo seguinte opcional e nunca bloqueia nem perde o registo.
   ctx.pairPrompt = PAIR_RESULTS.includes(ev.resultado) ? {eventId:ev.id,gameId:ctx.game.id} : null;

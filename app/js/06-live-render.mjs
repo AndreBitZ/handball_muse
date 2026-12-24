@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.97.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.97.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.97.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.97.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.98.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.98.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -64,7 +64,7 @@ function guidedLiveScroll(target,options){
 }
 const COURT_TEAMS=["MinhaEquipa","Adversário"];
 const courtKey=pl=>String(pl&&pl[2]||pl&&pl[1]||"");
-function normalizeCourtState(g){
+function normalizeCourtStateRaw(g){
   g=g||ctx.game; if(!g)return g;
   g.courtFlip=false; // campo sempre normal, sem espelho em nenhuma parte
   if(!g.rosters)g.rosters={MinhaEquipa:[],"Adversário":[]};
@@ -94,6 +94,18 @@ function normalizeCourtState(g){
   if(g===ctx.game){try{HandballPlusMinus.syncLineupStints(g,clockSec());}catch(e){}}
   return g;
 }
+const courtSignature=g=>JSON.stringify({
+  rosters:g.rosters,onCourt:g.onCourt,onCourtByTeam:g.onCourtByTeam,
+  minutesByCipa:g.minutesByCipa,minutesByCourt:g.minutesByCourt,
+  gr:g.gr||null,grAdv:g.grAdv||null,lineupStints:g.lineupStints||[],
+  plusMinusCoverageStart:g.plusMinusCoverageStart??null,courtFlip:!!g.courtFlip});
+function normalizeCourtState(g){
+  g=g||ctx.game; if(!g)return g;
+  if(g!==ctx.game)return normalizeCourtStateRaw(g);
+  return ctx.mutateGame(ctx.domainActions.COURT_CHANGED,
+    game=>normalizeCourtStateRaw(game),
+    {validate:"court",signature:courtSignature});
+}
 function grPlayerOf(team,g){
   g=g||ctx.game; const value=team==="MinhaEquipa"?g.gr:g.grAdv;
   return (g.rosters[team]||[]).find(pl=>value===pl[1]||value===pl[0]+" "+pl[1])||null;
@@ -101,21 +113,28 @@ function grPlayerOf(team,g){
 function seleccionarGR(team,pl){
   const g=normalizeCourtState(ctx.game); if(!pl)return false;
   const key=courtKey(pl),selected=g.onCourtByTeam[team];
-  if(!selected.includes(key)){
-    if(selected.length>=7){
-      const old=grPlayerOf(team,g),oldKey=old?courtKey(old):null;
-      if(oldKey&&selected.includes(oldKey))g.onCourtByTeam[team]=selected.filter(k=>k!==oldKey);
-      else{
-        mostrarMensagem("Já estão 7 em campo em "+(team==="MinhaEquipa"?homeLabel():oppLabel())+
-          ". Tira uma jogadora antes de pôr esta GR em campo. Nada foi alterado.");
-        return false;
-      }
+  if(!selected.includes(key)&&selected.length>=7){
+    const old=grPlayerOf(team,g),oldKey=old?courtKey(old):null;
+    if(!(oldKey&&selected.includes(oldKey))){
+      mostrarMensagem("Já estão 7 em campo em "+(team==="MinhaEquipa"?homeLabel():oppLabel())+
+        ". Tira uma jogadora antes de pôr esta GR em campo. Nada foi alterado.");
+      return false;
     }
-    g.onCourtByTeam[team].push(key);
   }
-  if(team==="MinhaEquipa")g.gr=pl[0]+" "+pl[1]; else g.grAdv=pl[0]+" "+pl[1];
-  g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
-  return true;
+  return ctx.mutateGame(ctx.domainActions.COURT_CHANGED,game=>{
+    const sel=game.onCourtByTeam[team];
+    if(!sel.includes(key)){
+      if(sel.length>=7){
+        const old=grPlayerOf(team,game),oldKey=old?courtKey(old):null;
+        game.onCourtByTeam[team]=sel.filter(k=>k!==oldKey);
+      }
+      game.onCourtByTeam[team].push(key);
+    }
+    if(team==="MinhaEquipa")game.gr=pl[0]+" "+pl[1];
+    else game.grAdv=pl[0]+" "+pl[1];
+    game.onCourt=[...game.onCourtByTeam.MinhaEquipa];
+    return true;
+  },{validate:"court",team});
 }
 function renderPlayers(){
   const _focusEl=document.activeElement;
@@ -195,18 +214,20 @@ function renderPlayers(){
     const outgoingWasGr=!!grBefore&&courtKey(grBefore)===outKey;
     // Troca atomica na mesma posicao: um so fecho/abertura de periodo
     // Plus/Minus na sincronizacao seguinte, minutos sem dupla contagem.
-    ctx.game.onCourtByTeam[team]=selected.map(k=>k===outKey?pend.key:k);
-    if(pend.asGr){
-      if(team==="MinhaEquipa")ctx.game.gr=pend.player[0]+" "+pend.player[1];
-      else ctx.game.grAdv=pend.player[0]+" "+pend.player[1];
-    }else if(outgoingWasGr){
-      // Regra GR clara: quem entra sem marca GR nao herda a baliza em
-      // silencio; a GR fica por escolher ate tocar GR numa das sete.
-      if(team==="MinhaEquipa")ctx.game.gr=null; else ctx.game.grAdv=null;
-    }
+    ctx.mutateGame(ctx.domainActions.COURT_CHANGED,g=>{
+      g.onCourtByTeam[team]=selected.map(k=>k===outKey?pend.key:k);
+      if(pend.asGr){
+        if(team==="MinhaEquipa")g.gr=pend.player[0]+" "+pend.player[1];
+        else g.grAdv=pend.player[0]+" "+pend.player[1];
+      }else if(outgoingWasGr){
+        // Regra GR clara: quem entra sem marca GR nao herda a baliza em
+        // silencio; a GR fica por escolher ate tocar GR numa das sete.
+        if(team==="MinhaEquipa")g.gr=null; else g.grAdv=null;
+      }
+      g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
+      g.updatedAt=new Date().toISOString();
+    },{validate:"court",team});
     ctx.pendingSubstitution=null;
-    ctx.game.onCourt=[...ctx.game.onCourtByTeam.MinhaEquipa];
-    ctx.game.updatedAt=new Date().toISOString();
     save();renderPlayers();
     mostrarMensagem("Substituição "+courtLabel(team)+": entra nº"+pend.player[0]+" "+
       nomeCurto(pend.player[1])+(pend.asGr?" como GR":"")+", sai nº"+outgoing[0]+" "+
@@ -287,8 +308,9 @@ function renderPlayers(){
       completeSubstitution(team,pl);return;
     }
     if(ctx.game.focusPlayer){ mostrarMensagem("Modo uma jogadora activo. Escolhe Sem jogadora focada ou desactiva o modo nas Definições."); return; }
-    ctx.game.team=team;
-    ctx.game.player=pl;
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+      g.team=team; g.player=pl;
+    },{validate:"court",team});
     save(); renderPlayers();
     const wiz=wizardValido();
     if(wiz&&(wiz.step===1||wiz.step===2))guidedLiveScroll("#seteGuiado");
@@ -309,9 +331,14 @@ function renderPlayers(){
       completeSubstitution(team,pl);return;
     }
     if(selected.includes(key)){
-      ctx.game.onCourtByTeam[team]=selected.filter(x=>x!==key);
-      const gr=grPlayerOf(team,ctx.game);
-      if(gr&&courtKey(gr)===key){ if(team==="MinhaEquipa")ctx.game.gr=null; else ctx.game.grAdv=null; }
+      ctx.mutateGame(ctx.domainActions.COURT_CHANGED,g=>{
+        g.onCourtByTeam[team]=selected.filter(x=>x!==key);
+        const gr=grPlayerOf(team,g);
+        if(gr&&courtKey(gr)===key){ if(team==="MinhaEquipa")g.gr=null; else g.grAdv=null; }
+        g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
+        g.updatedAt=new Date().toISOString();
+      },{validate:"court",team});
+      save();renderPlayers();return;
     }else{
       if(selected.length>=7){
         // Sete cheias: Entrar no banco arma a substituicao e sobe para a
@@ -324,10 +351,12 @@ function renderPlayers(){
         return;
       }
       ctx.pendingSubstitution=null;
-      ctx.game.onCourtByTeam[team]=[...selected,key];
+      ctx.mutateGame(ctx.domainActions.COURT_CHANGED,g=>{
+        g.onCourtByTeam[team]=[...selected,key];
+        g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
+        g.updatedAt=new Date().toISOString();
+      },{validate:"court",team});
     }
-    ctx.game.onCourt=[...ctx.game.onCourtByTeam.MinhaEquipa];
-    ctx.game.updatedAt=new Date().toISOString();
     save();renderPlayers();});
   document.querySelectorAll("[data-gr-select]").forEach(b=>b.onclick=()=>{
     const team=b.dataset.grTeam;
@@ -344,18 +373,29 @@ function renderPlayers(){
     }
     const atual=grPlayerOf(team,ctx.game);
     if(atual&&courtKey(atual)===courtKey(pl)){
-      if(team==="MinhaEquipa")ctx.game.gr=null; else ctx.game.grAdv=null;
-    }else if(!seleccionarGR(team,pl))return;
-    ctx.game.updatedAt=new Date().toISOString();
+      ctx.mutateGame(ctx.domainActions.COURT_CHANGED,g=>{
+        if(team==="MinhaEquipa")g.gr=null; else g.grAdv=null;
+        g.updatedAt=new Date().toISOString();
+      },{validate:"court",team});
+    }else{
+      if(!seleccionarGR(team,pl))return;
+      ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+        g.updatedAt=new Date().toISOString();
+      },{validate:"court",team});
+    }
     save();renderPlayers();});
   $("situacao").innerHTML = SITUACOES.map(s =>
     `<button class="sit ${ctx.game.situacaoManual&&ctx.game.situacao===s?"sel":""}" data-s="${s}">${s}</button>`).join("") +
     `<button class="sit ${!ctx.game.situacaoManual?"sel":""}" data-s-auto="1" title="Situação calculada pelas exclusões activas">Automática</button>` +
     (ctx.game.situacaoManual?`<span class="hint">manual: ${escHtml(ctx.game.situacao)} fica até mudares</span>`:`<span class="hint">automática: ${escHtml(ctx.game.situacao)}</span>`);
   document.querySelectorAll("#situacao [data-s]").forEach(b => b.onclick = () => {
-    ctx.game.situacao=b.dataset.s; ctx.game.situacaoManual=true; save(); renderPlayers(); });
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+      g.situacao=b.dataset.s; g.situacaoManual=true;
+    },{validate:"court"}); save(); renderPlayers(); });
   document.querySelectorAll("#situacao [data-s-auto]").forEach(b => b.onclick = () => {
-    ctx.game.situacaoManual=false; autoSituacao(); save(); renderPlayers(); });
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+      g.situacaoManual=false;
+    },{validate:"court"}); autoSituacao(); save(); renderPlayers(); });
   $("minutesHint").textContent=ctx.game.fastMode
     ? "Registo rápido activo nas Definições: minutos/substituições escondidos; os dois plantéis continuam visíveis para seleccionar o evento."
     : ["Adversário","MinhaEquipa"].map(team=>
@@ -399,13 +439,17 @@ function renderPlayers(){
       pairEl.querySelectorAll("[data-pair-player]").forEach(b=>b.onclick=()=>{
         const pl=(ctx.game.rosters[team]||[]).find(x=>String(x[0])===String(b.dataset.pairPlayer));
         if(!pl)return;
-        ev.contraparteNumero=pl[0];
-        ev.contraparteJogadora=semAcentos(pl[1]);
-        ev.contraparteCipa=pl[2]?String(pl[2]):null;
-        ev.contraparteEquipa=team;
-        ev.contrapartePapel=pair.counterpartRole;
-        ev.editadoEm=new Date().toISOString();
-        ctx.game.updatedAt=ev.editadoEm;
+        ctx.mutateGame(ctx.domainActions.EVENT_UPDATED,g=>{
+          const alvo=g.events.find(e=>e===ev||(ev.id&&String(e.id)===String(ev.id)));
+          if(!alvo)return false;
+          alvo.contraparteNumero=pl[0];
+          alvo.contraparteJogadora=semAcentos(pl[1]);
+          alvo.contraparteCipa=pl[2]?String(pl[2]):null;
+          alvo.contraparteEquipa=team;
+          alvo.contrapartePapel=pair.counterpartRole;
+          alvo.editadoEm=new Date().toISOString();
+          g.updatedAt=alvo.editadoEm;
+        },{focus:ev.id?{eventId:ev.id}:{}});
         ctx.pairPrompt=null;
         save(); render();
         const done=pairInfo(ev);
@@ -429,8 +473,8 @@ function renderSystems(){
       SISTEMAS.map(sy=>`<button class="sit ${current===sy?"sel":""}" data-sy="${sy}">${sy}</button>`).join("");
     $(elId).querySelectorAll(".sit").forEach(b=>b.onclick=()=>{ set(b.dataset.sy); save(); renderSystems(); });
   };
-  row("defLusRow","Defesa "+homeLabel(),ctx.game.defLus,v=>ctx.game.defLus=v);
-  row("defAdvRow","Defesa "+oppLabel(),ctx.game.defAdv,v=>ctx.game.defAdv=v);
+  row("defLusRow","Defesa "+homeLabel(),ctx.game.defLus,v=>ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g.defLus=v;},{validate:"court"}));
+  row("defAdvRow","Defesa "+oppLabel(),ctx.game.defAdv,v=>ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g.defAdv=v;},{validate:"court"}));
 }
 function renderPlayPicker(){
   const el=$("playPicker"); if(!el)return;
@@ -440,7 +484,9 @@ function renderPlayPicker(){
     <div class="row"><button class="sit ${!ctx.game.currentPlay?"sel":""}" data-play="">Sem jogada</button>
     ${plays.map(pl=>`<button class="sit ${ctx.game.currentPlay===pl?"sel":""}" data-play="${escHtml(pl)}">${escHtml(pl)}</button>`).join("")}</div>
     ${plays.length?"":'<p class="hint">Sem jogadas definidas. Edita a lista em Mais → Definições.</p>'}`;
-  el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{ctx.game.currentPlay=b.dataset.play||null;save();renderPlayPicker();});
+  el.querySelectorAll("[data-play]").forEach(b=>b.onclick=()=>{
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g.currentPlay=b.dataset.play||null;},{validate:"court"});
+    save();renderPlayPicker();});
 }
 const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
 function finishShot(tipo,zona){

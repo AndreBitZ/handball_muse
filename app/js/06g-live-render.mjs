@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.97.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.97.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.97.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.97.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.97.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.97.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.97.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.98.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.98.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.98.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.98.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.98.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,10 +45,10 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.97.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.97.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.97.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.97.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.98.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.98.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.98.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.98.0";
 // __HM_BODY__
 // Prioridade 4: cada vista Ao vivo constroi-se so quando esta visivel.
 // Contentores dinamicos das vistas escondidas sao limpos para nao manter
@@ -383,7 +383,8 @@ export function scheduleClockCap(){
   ctx._clockCapTimer=setTimeout(()=>{
     if(ctx.game.clockStart&&partSec()>=1800){
       ctx.game.clockElapsed=1800; ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null;
-      HandballPlusMinus.closeLineupStints(ctx.game,(ctx.game.part-1)*1800+1800);
+      ctx.mutateGame(ctx.domainActions.LINEUP_STINTS_CHANGED,g=>
+        HandballPlusMinus.closeLineupStints(g,(g.part-1)*1800+1800),{validate:"court"});
       setWakeLock(false); save(); render();
       mostrarMensagem("⏰ 30:00 — fim da "+ctx.game.part+".ª parte. Relógio parado no tecto; toca "+
         (ctx.game.part===1?"Fim da 1.ª parte.":"Fim do jogo."));
@@ -406,13 +407,20 @@ export function registarTimeOut(equipa){
     ctx.game.clockElapsed=partSec(); ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null;
     clearTimeout(ctx._clockCapTimer); setWakeLock(false);
   }
-  ctx.game.events.push({id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
+  const novoTimeout={id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
     t, equipa, numero:null, jogadora:null, cipa:null, resultado:"Time-out",
     tipo:null, zona:null, zonaBaliza:null, jogada:null, situacao:ctx.game.situacao,
     gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
     lineups:HandballPlusMinus.lineupSnapshot(ctx.game),
     sistemaDefensivo: equipa==="MinhaEquipa" ? ctx.game.defAdv : ctx.game.defLus,
-    campoVirado:false, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95});
+    campoVirado:false, schemaVersion:1, origem:"app", confianca:"alta", confiancaScore:0.95};
+  try{
+    ctx.mutateGame(ctx.domainActions.EVENT_ADDED,g=>{g.events.push(novoTimeout);},
+      {focus:{eventId:novoTimeout.id},team:equipa});
+  }catch(e){
+    mostrarMensagem("Time-out recusado pelo contrato e nada foi gravado: "+e.message);
+    return false;
+  }
   fecharTimeOutPicker(); save(); render();
   const le=$("lastEvent");
   $("lastEventTxt").textContent="Time-out · "+(equipa==="MinhaEquipa"?homeLabel():oppLabel())+" · relógio pausado";
@@ -456,7 +464,8 @@ $("partBtn").onclick = () => {
   ctx.pendingResult=null; ctx.pendingShot=null;
   if($("goalZonePicker"))$("goalZonePicker").innerHTML="";
   clearTimeout(ctx._clockCapTimer);
-  HandballPlusMinus.closeLineupStints(ctx.game,1800);
+  ctx.mutateGame(ctx.domainActions.LINEUP_STINTS_CHANGED,g=>
+    HandballPlusMinus.closeLineupStints(g,1800),{validate:"court"});
   ctx.game.part=2; ctx.game._clockStarted=false; ctx.game.clockElapsed=0; ctx.game.clockStart=null;
   ctx.game.clockHeartbeatAt=null; ctx.game.courtFlip=false; setWakeLock(false);
   save(); render();
@@ -468,16 +477,25 @@ $("endBtn").onclick = () => {
   ctx.pendingResult=null; ctx.pendingShot=null;
   clearTimeout(ctx._clockCapTimer);
   ctx.game.clockElapsed=partSec(); ctx.game.clockStart=null; ctx.game.clockHeartbeatAt=null;
-  HandballPlusMinus.closeLineupStints(ctx.game,(ctx.game.part-1)*1800+partSec());
+  ctx.mutateGame(ctx.domainActions.LINEUP_STINTS_CHANGED,g=>
+    HandballPlusMinus.closeLineupStints(g,(g.part-1)*1800+partSec()),{validate:"court"});
   ctx.game.finished=true;
   ctx.store.activeGameId=null; ctx.selectedGameId=ctx.game.id;
   setWakeLock(false); setLiveView("recolha"); setTab("jogos"); save(); render();
   mostrarMensagem(`Fim do jogo: ${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}.\n\nAbas desbloqueadas. Sincroniza com a Drive e não apagues o jogo até a sincronização estar confirmada.`);
 };
-$("undoBtn").onclick = () => { const ev=ctx.game.events.pop(); if(ctx.pairPrompt&&ev&&ctx.pairPrompt.eventId===ev.id)ctx.pairPrompt=null;
-  if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])]; save(); render(); };
-$("lastUndo").onclick = () => { const ev=ctx.game.events.pop();
-  if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])]; $("lastEvent").style.display="none"; save(); render(); };
+const desfazerUltimoEvento=()=>{
+  let ev=null;
+  ctx.mutateGame(ctx.domainActions.EVENT_REMOVED,g=>{
+    ev=g.events.pop()||null;
+    if(ev&&ev.id)g.deletedEventIds=[...new Set([...(g.deletedEventIds||[]),ev.id])];
+  });
+  return ev;
+};
+$("undoBtn").onclick = () => { const ev=desfazerUltimoEvento(); if(ctx.pairPrompt&&ev&&ctx.pairPrompt.eventId===ev.id)ctx.pairPrompt=null;
+  save(); render(); };
+$("lastUndo").onclick = () => { desfazerUltimoEvento();
+  $("lastEvent").style.display="none"; save(); render(); };
 $("gameSel").onchange = e => { if(isLiveLocked()){renderGames();return;} limparWizard(""); ctx.pendingResult=null; ctx.pendingShot=null; ctx.store.current = e.target.value;
   ctx.game = ctx.store.games.find(g=>g.id===ctx.store.current); ctx.pendingResult=null; save(); render(); };
 $("minhaEquipaInput").value=ctx.store.minhaEquipa||"";
@@ -567,18 +585,34 @@ $("saveRosters").onclick = () => {
     }
     return cipa ? [numero,nomeCurto,cipa] : [numero,nomeCurto];
   }).filter(Boolean);
-  ctx.game.season=$("season").value.trim()||seasonOf(ctx.game.date);
-  ctx.game.escalao=$("escalao").value; ctx.game.teamName=$("teamName").value.trim()||ctx.store.minhaEquipa||"A minha equipa";
-  ctx.game.competition=$("competition").value.trim()||COMPETITIONS[ctx.game.escalao]||"Campeonato";
-  ctx.game.jornada=$("jornada").value.trim().toUpperCase(); ctx.game.date=$("gameDate").value||ctx.game.date;
-  ctx.game.fpaGame=$("fpaGame").value.trim();
-  ctx.game.oppName = $("oppName").value.trim() || "Adversário";
-  ctx.game.homeName = semAcentos($("homeName").value.trim()) || "MinhaEquipa";
-  const lus = parse($("rosterLus").value,ctx.game.rosters.MinhaEquipa,ctx.game.teamName);
-  const adv = parse($("rosterAdv").value,ctx.game.rosters["Adversário"],ctx.game.oppName);
-  if(lus.length) ctx.game.rosters.MinhaEquipa = lus;
-  if(adv.length) ctx.game.rosters["Adversário"] = adv;
-  ctx.game.player = null; save(); render(); mostrarMensagem("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
+  const seasonNova=$("season").value.trim()||seasonOf(ctx.game.date);
+  const escalaoNovo=$("escalao").value;
+  const teamNameNovo=$("teamName").value.trim()||ctx.store.minhaEquipa||"A minha equipa";
+  const oppNameNovo=$("oppName").value.trim() || "Adversário";
+  const lus = parse($("rosterLus").value,ctx.game.rosters.MinhaEquipa,teamNameNovo);
+  const adv = parse($("rosterAdv").value,ctx.game.rosters["Adversário"],oppNameNovo);
+  try{
+    ctx.mutateGame(ctx.domainActions.ROSTER_REPLACED,g=>{
+      g.season=seasonNova; g.escalao=escalaoNovo; g.teamName=teamNameNovo;
+      g.competition=$("competition").value.trim()||COMPETITIONS[escalaoNovo]||"Campeonato";
+      g.jornada=$("jornada").value.trim().toUpperCase(); g.date=$("gameDate").value||g.date;
+      g.fpaGame=$("fpaGame").value.trim(); g.oppName=oppNameNovo;
+      g.homeName=semAcentos($("homeName").value.trim()) || "MinhaEquipa";
+      if(lus.length)g.rosters.MinhaEquipa=lus;
+      if(adv.length)g.rosters["Adversário"]=adv;
+      // Plantel novo pode deixar campo/GR apontados a quem saiu.
+      ["MinhaEquipa","Adversário"].forEach(team=>{
+        const keys=new Set((g.rosters[team]||[]).map(pl=>String(pl[2]||pl[1])));
+        if(g.onCourtByTeam)g.onCourtByTeam[team]=(g.onCourtByTeam[team]||[]).filter(k=>keys.has(String(k)));
+      });
+      if(g.onCourtByTeam)g.onCourt=[...(g.onCourtByTeam.MinhaEquipa||[])];
+      g.player=null;
+    });
+  }catch(e){
+    mostrarMensagem("Plantéis recusados pelo contrato e nada foi alterado no jogo: "+e.message);
+    return;
+  }
+  save(); render(); mostrarMensagem("Classificação e plantéis guardados. Na app ficam só número, primeiro e último nome."); };
 // Etapa 3: Ao vivo e uma vista do scheduler central.
 ctx.registerViewRenderer("live",render);
 export const api = registerModule("06g-live-render.mjs", { setLiveView, renderLiveReplay, render, renderLivePanel, renderTestRepair, testePrecisaReparacao, proximoJogoFimSemana, wizardAdvance, setWakeLock, renderClockPartButtons, renderWizardButton }, "ao-vivo");

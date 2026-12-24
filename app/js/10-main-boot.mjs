@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.97.0";
+import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.98.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -62,22 +62,24 @@ setInterval(() => {
     ?ctx.game.onCourtByTeam:{MinhaEquipa:(ctx.game&&ctx.game.onCourt)||[],"Adversário":[]};
   const anyOnCourt=["MinhaEquipa","Adversário"].some(team=>(courtSelections[team]||[]).length);
   if(ctx.game&&!ctx.game.fastMode&&ctx.game.clockStart&&!ctx.game.finished&&partSec()<1800&&anyOnCourt){
-    if(!ctx.game.minutesByCipa)ctx.game.minutesByCipa={};
-    if(!ctx.game.minutesByCourt||typeof ctx.game.minutesByCourt!=="object")
-      ctx.game.minutesByCourt={MinhaEquipa:{},"Adversário":{}};
     const cappedDelta=Math.min(delta,Math.max(0,1800-(partSec()-delta)));
-    ["MinhaEquipa","Adversário"].forEach(team=>{
-      if(!ctx.game.minutesByCourt[team])ctx.game.minutesByCourt[team]={};
-      [...new Set((courtSelections[team]||[]).map(String))].forEach(k=>{
-        const next=Math.min(3600,(Number(ctx.game.minutesByCourt[team][k])||0)+cappedDelta);
-        ctx.game.minutesByCourt[team][k]=next;
-        const pl=(ctx.game.rosters&&ctx.game.rosters[team]||[]).find(x=>String(x[2]||x[1])===k);
-        // Espelho legado por CIPA (identidade unica) e equipa da casa.
-        if(team==="MinhaEquipa"||(pl&&pl[2]&&String(pl[2])===k))
-          ctx.game.minutesByCipa[k]=Math.max(Number(ctx.game.minutesByCipa[k])||0,next);
+    ctx.mutateGame(ctx.domainActions.MINUTES_TICKED,g=>{
+      if(!g.minutesByCipa)g.minutesByCipa={};
+      if(!g.minutesByCourt||typeof g.minutesByCourt!=="object")
+        g.minutesByCourt={MinhaEquipa:{},"Adversário":{}};
+      ["MinhaEquipa","Adversário"].forEach(team=>{
+        if(!g.minutesByCourt[team])g.minutesByCourt[team]={};
+        [...new Set((courtSelections[team]||[]).map(String))].forEach(k=>{
+          const next=Math.min(3600,(Number(g.minutesByCourt[team][k])||0)+cappedDelta);
+          g.minutesByCourt[team][k]=next;
+          const pl=(g.rosters&&g.rosters[team]||[]).find(x=>String(x[2]||x[1])===k);
+          // Espelho legado por CIPA (identidade unica) e equipa da casa.
+          if(team==="MinhaEquipa"||(pl&&pl[2]&&String(pl[2])===k))
+            g.minutesByCipa[k]=Math.max(Number(g.minutesByCipa[k])||0,next);
+        });
       });
-    });
-    ctx.game._minSave=(ctx.game._minSave||0)+delta;
+      g._minSave=(g._minSave||0)+delta;
+    },{validate:"court",snapshot:false});
     if(ctx.game._minSave>=15){ctx.game._minSave=0;save();}
   }
 }, 500);

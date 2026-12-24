@@ -298,3 +298,15 @@ vazio e posição genérica sem lado não inventa lado. Migração, restore,
 merge, fragmentos e espelho central apagam/ignoram o bloco legado e não o
 voltam a gravar; fragmentos/backups antigos continuam legíveis, sem apagar
 fisicamente cópias antigas da Drive.
+
+## Arquitectura etapa A — mutações internas centrais
+
+Eventos, plantéis, campo/GR/substituições, minutos e períodos Plus/Minus
+mudam por acções nomeadas do estado central (`domain/event-*`,
+`domain/roster-replaced`, `domain/court-changed`,
+`domain/minutes-ticked`, `domain/lineup-stints-changed`).
+`ctx.mutateGame` executa a mutação no objecto vivo, valida contratos em
+tempo real (evento, plantel, campo e minutos) e, em erro, repõe o
+snapshot no mesmo objecto sem despachar a acção. Avisos não bloqueiam o
+registo ao vivo. O histórico central guarda só tipo/sequência e
+metadados da última mutação, nunca payloads.

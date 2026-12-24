@@ -1,6 +1,7 @@
 // @ts-check
 // handball_muse modulo 00-contratos-dados.mjs
-// Arquitectura etapa 1: contratos de dados versionados e validacao unica.
+// Arquitectura etapa 1/A: contratos de dados versionados e validacao unica,
+// incluindo mutacoes em tempo real (evento, plantel, campo e minutos).
 // ES module sem dependencias: valida e migra jogo/evento/atleta/treino e
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
@@ -84,6 +85,104 @@
       if(e&&e.id){if(ids[e.id])r.errors.push("jogo: evento duplicado "+e.id);ids[e.id]=1;}
     });
     if(!g.season||!g.escalao||g.escalao==="Escalão desconhecido")r.warnings.push("jogo: classificacao epoca/escalao incompleta");
+    return finish(r);
+  }
+
+  function validateRealtimeEvent(e){
+    var r=validateEvent(e);
+    if(!isObj(e))return r;
+    if(!e.id)r.errors.push("evento tempo real: sem id");
+    if(["MinhaEquipa","Adversário"].indexOf(e.equipa)<0)
+      r.errors.push("evento tempo real: equipa obrigatoria");
+    if(!e.resultado)r.errors.push("evento tempo real: resultado obrigatorio");
+    if(e.t===undefined||e.t===null||!isNum(e.t)||e.t<0||e.t>3600)
+      r.errors.push("evento tempo real: tempo fora de 0-3600");
+    if([1,2].indexOf(e.parte)<0)r.errors.push("evento tempo real: parte obrigatoria 1-2");
+    if(e.resultado!=="Time-out"&&e.numero==null&&!e.jogadora&&!e.cipa)
+      r.errors.push("evento tempo real: jogadora obrigatoria");
+    return finish(r);
+  }
+  function validateRoster(roster,label){
+    var r=report(),where=label||"plantel";
+    if(!Array.isArray(roster)){r.errors.push(where+": nao e lista");return finish(r);}
+    var nums={},cipas={};
+    roster.forEach(function(pl,i){
+      var at=where+"["+i+"]";
+      if(!Array.isArray(pl)||pl.length<2){r.errors.push(at+": linha invalida");return;}
+      var numero=Number(pl[0]);
+      if(!Number.isInteger(numero)||numero<0||numero>999)
+        r.errors.push(at+": numero invalido");
+      else if(nums[numero])r.errors.push(where+": numero duplicado "+numero);
+      nums[numero]=1;
+      if(!String(pl[1]||"").trim())r.errors.push(at+": nome em falta");
+      if(pl[2]!==undefined&&pl[2]!==null&&String(pl[2]).trim()){
+        var cipa=String(pl[2]);
+        if(cipas[cipa])r.errors.push(where+": CIPA duplicado");
+        cipas[cipa]=1;
+      }
+    });
+    if(roster.length>16)r.warnings.push(where+": mais de 16 atletas");
+    return finish(r);
+  }
+  function validateCourtState(g){
+    var r=report();
+    if(!isObj(g)){r.errors.push("campo: jogo invalido");return finish(r);}
+    if(g.rosters!==undefined&&!isObj(g.rosters))r.errors.push("campo: planteis invalidos");
+    ["MinhaEquipa","Adversário"].forEach(function(team){
+      var roster=isObj(g.rosters)?g.rosters[team]:undefined;
+      if(roster!==undefined)mergeReport(r,validateRoster(roster,"plantel "+team));
+      var keys=new Set((Array.isArray(roster)?roster:[]).map(function(pl){
+        return String(pl&&pl[2]||pl&&pl[1]||"");
+      }));
+      var selected=isObj(g.onCourtByTeam)&&Array.isArray(g.onCourtByTeam[team])
+        ?g.onCourtByTeam[team]:[];
+      if(selected.length>7)r.errors.push("campo "+team+": mais de 7 em campo");
+      var seen={};
+      selected.forEach(function(key){
+        key=String(key);
+        if(seen[key])r.errors.push("campo "+team+": atleta duplicada em campo");
+        seen[key]=1;
+        if(keys.size&&!keys.has(key))
+          r.errors.push("campo "+team+": atleta fora do plantel");
+      });
+      var minutes=isObj(g.minutesByCourt)&&isObj(g.minutesByCourt[team])
+        ?g.minutesByCourt[team]:{};
+      Object.entries(minutes).forEach(function(pair){
+        if(!isNum(Number(pair[1]))||Number(pair[1])<0||Number(pair[1])>3600)
+          r.errors.push("minutos "+team+": valor invalido");
+      });
+    });
+    if(g.minutesByCipa!==undefined&&!isObj(g.minutesByCipa))
+      r.errors.push("minutos: minutesByCipa invalido");
+    Object.values(isObj(g.minutesByCipa)?g.minutesByCipa:{}).forEach(function(v){
+      if(!isNum(Number(v))||Number(v)<0||Number(v)>3600)
+        r.errors.push("minutos: valor legado invalido");
+    });
+    if(Array.isArray(g.lineupStints))g.lineupStints.forEach(function(st,i){
+      if(!isObj(st)||["MinhaEquipa","Adversário"].indexOf(st.equipa)<0||
+         !Array.isArray(st.jogadoras)||st.jogadoras.length>7)
+        r.errors.push("lineupStints["+i+"]: periodo invalido");
+    });
+    return finish(r);
+  }
+  function validateGameMutation(g,focus){
+    var r=report();
+    if(!isObj(g)){r.errors.push("mutacao: jogo invalido");return finish(r);}
+    if(!g.id)r.errors.push("mutacao: jogo sem id");
+    if(g.events!==undefined&&!Array.isArray(g.events))r.errors.push("mutacao: eventos invalidos");
+    var ids={};
+    (Array.isArray(g.events)?g.events:[]).forEach(function(e,i){
+      if(e&&e.id){if(ids[e.id])r.errors.push("mutacao: evento duplicado "+e.id);ids[e.id]=1;}
+      if(focus&&focus.eventId&&e&&String(e.id)===String(focus.eventId))
+        mergeReport(r,validateRealtimeEvent(e));
+      else if(e&&typeof e==="object"){
+        var er=validateEvent(e);
+        er.errors.forEach(function(m){r.errors.push("mutacao.eventos["+i+"] "+m);});
+      }else r.errors.push("mutacao.eventos["+i+"]: nao e objecto");
+    });
+    if(focus&&focus.eventId&&!ids[focus.eventId])
+      r.errors.push("mutacao: evento focado desapareceu");
+    mergeReport(r,validateCourtState(g));
     return finish(r);
   }
   function validateAthlete(a,cipaKey){
@@ -458,7 +557,9 @@ export const HandballContracts=Object.freeze({
     SYNC_FRAGMENT_SCHEMA:SYNC_FRAGMENT_SCHEMA,SYNC_VERSION:SYNC_VERSION,
     POSTGAME_VERSION:POSTGAME_VERSION,
     SYNC_REQUIRED_KINDS:Object.freeze(SYNC_REQUIRED_KINDS.slice()),
-    validateEvent:validateEvent,validateGame:validateGame,
+    validateEvent:validateEvent,validateRealtimeEvent:validateRealtimeEvent,
+    validateRoster:validateRoster,validateCourtState:validateCourtState,
+    validateGameMutation:validateGameMutation,validateGame:validateGame,
     validateAthlete:validateAthlete,validateTraining:validateTraining,
     validateVideoClip:validateVideoClip,
     validateVideoGameMetadata:validateVideoGameMetadata,

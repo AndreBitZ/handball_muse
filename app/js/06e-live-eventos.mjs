@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06e-live-eventos.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.97.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.97.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.97.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.97.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.97.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.97.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.97.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao } from "./contexto.mjs?v=v8.98.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.98.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.98.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.98.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.98.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -45,8 +45,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.97.0";
-import { render } from "./06g-live-render.mjs?v=v8.97.0";
+import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.98.0";
+import { render } from "./06g-live-render.mjs?v=v8.98.0";
 // __HM_BODY__
 // Etapa 1: edicao geral de evento registado. Mesmo id (merge/tombstones
 // intactos), confirmacao com resumo e auditoria antes/depois no evento.
@@ -165,18 +165,27 @@ export function openEventEditor(index,opts={}){
       resultado:ev.resultado,tipo:ev.tipo||null,zona:ev.zona||null,situacao:ev.situacao||null,
       t:ev.t??null,parte:ev.parte??null,tempoDesconhecido:!!ev.tempoDesconhecido||ev.t==null};
     if(!confirm("Gravar edição?\n\nAntes: "+eventSummary(ev,game)+"\nDepois: "+eventSummary(Object.assign({},ev,depois),game)))return;
-    Object.assign(ev,depois);
-    if(!SHOT_RESULTS.includes(resultado)&&!anulado)ev.zonaBaliza=null;
-    ev.editadoEm=new Date().toISOString();
-    ev.edicoes=[...(ev.edicoes||[]),{em:ev.editadoEm,antes,depois}].slice(-10);
-    // Sem tempo fica no fim, na ordem relativa: nunca ordenado como 00:00.
-    const ordenados=game.events.map((e,i)=>({e,i})).sort((a,b)=>{
-      const at=a.e.t!=null,bt=b.e.t!=null;
-      if(at!==bt)return at?-1:1;
-      if(!at)return a.i-b.i;
-      return ((a.e.parte||1)-(b.e.parte||1))||(a.e.t-b.e.t)||(a.i-b.i);
-    }).map(x=>x.e);
-    game.events.splice(0,game.events.length,...ordenados);
+    try{
+      ctx.mutateGame(ctx.domainActions.EVENT_UPDATED,g=>{
+        const alvo=g.events.find(e=>e===ev||(ev.id&&String(e.id)===String(ev.id)));
+        if(!alvo)throw new Error("evento desapareceu antes de gravar");
+        Object.assign(alvo,depois);
+        if(!SHOT_RESULTS.includes(resultado)&&!anulado)alvo.zonaBaliza=null;
+        alvo.editadoEm=new Date().toISOString();
+        alvo.edicoes=[...(alvo.edicoes||[]),{em:alvo.editadoEm,antes,depois}].slice(-10);
+        // Sem tempo fica no fim, na ordem relativa: nunca ordenado como 00:00.
+        const ordenados=g.events.map((e,i)=>({e,i})).sort((a,b)=>{
+          const at=a.e.t!=null,bt=b.e.t!=null;
+          if(at!==bt)return at?-1:1;
+          if(!at)return a.i-b.i;
+          return ((a.e.parte||1)-(b.e.parte||1))||(a.e.t-b.e.t)||(a.i-b.i);
+        }).map(x=>x.e);
+        g.events.splice(0,g.events.length,...ordenados);
+      },{game,focus:ev.id?{eventId:ev.id}:{}});
+    }catch(e){
+      mostrarMensagem("Edição recusada pelo contrato e nada foi alterado: "+e.message);
+      return;
+    }
     ctx.editingEventIndex=null; save(); if(opts.onDone)opts.onDone();else render();
   };
   $("eventEditor").scrollIntoView({behavior:"smooth",block:"center"});
@@ -207,23 +216,33 @@ export function renderEvents(){
   if(eventsMore)eventsMore.onclick=()=>{ctx.liveEventsLimit=eventLimit+80;renderEvents();};
   const fixAll = $("fixAllGoals");
   if(fixAll) fixAll.onclick = () => {
-    ctx.game.events.forEach(ev => { if(!RESULTS.includes(ev.resultado)){
-      ev.resultado="Golo"; ev.tipo="CA 1ª"; ev.zona=null; } });
+    ctx.mutateGame(ctx.domainActions.EVENT_UPDATED,g=>{
+      g.events.forEach(ev => { if(!RESULTS.includes(ev.resultado)){
+        ev.resultado="Golo"; ev.tipo="CA 1ª"; ev.zona=null; } });
+    });
     save(); render(); };
   document.querySelectorAll("[data-fix]").forEach(b => b.onclick = () => {
-    const ev = ctx.game.events[+b.dataset.fix], opt = b.dataset.opt;
-    if(opt.startsWith("Golo ")){ ev.resultado="Golo"; ev.tipo=opt.slice(5); }
-    else if(opt==="Defesa CA"){ ev.resultado="Defesa"; ev.tipo="CA 1ª"; }
-    else { ev.resultado="Fora / Poste"; ev.tipo="CA 1ª"; }
+    const opt = b.dataset.opt;
+    ctx.mutateGame(ctx.domainActions.EVENT_UPDATED,g=>{
+      const ev=g.events[+b.dataset.fix]; if(!ev)return false;
+      if(opt.startsWith("Golo ")){ ev.resultado="Golo"; ev.tipo=opt.slice(5); }
+      else if(opt==="Defesa CA"){ ev.resultado="Defesa"; ev.tipo="CA 1ª"; }
+      else { ev.resultado="Fora / Poste"; ev.tipo="CA 1ª"; }
+    });
     save(); render(); });
   document.querySelectorAll("[data-edittipo]").forEach(b => b.onclick = () => {
-    const ev = ctx.game.events[+b.dataset.edittipo];
-    ev.tipo = b.dataset.t; ev.zona = null;
+    ctx.mutateGame(ctx.domainActions.EVENT_UPDATED,g=>{
+      const ev=g.events[+b.dataset.edittipo]; if(!ev)return false;
+      ev.tipo=b.dataset.t; ev.zona=null;
+    });
     save(); render(); });
   document.querySelectorAll("[data-edit-event]").forEach(b => b.onclick = () => openEventEditor(+b.dataset.editEvent));
   document.querySelectorAll(".del").forEach(b => b.onclick = () => {
-    if(confirm("Apagar este evento?")){ const ev=ctx.game.events.splice(+b.dataset.i,1)[0];
-      if(ev && ev.id) ctx.game.deletedEventIds=[...new Set([...(ctx.game.deletedEventIds||[]),ev.id])];
+    if(confirm("Apagar este evento?")){
+      ctx.mutateGame(ctx.domainActions.EVENT_REMOVED,g=>{
+        const ev=g.events.splice(+b.dataset.i,1)[0];
+        if(ev&&ev.id)g.deletedEventIds=[...new Set([...(g.deletedEventIds||[]),ev.id])];
+      });
       save(); render(); } });
 }
 ctx.tlFilter= "Todos";

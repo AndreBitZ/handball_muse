@@ -1,13 +1,13 @@
 // handball_muse dominio drive: 09h-drive-sync.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.97.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.97.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.97.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.97.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.97.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.97.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.97.0";
-import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.97.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.98.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.98.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.98.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.98.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
+import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.98.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -59,10 +59,10 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.97.0";
-import { assertCompleteDatabase, driveDatabasePayload, mergeDriveDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.97.0";
-import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.97.0";
-import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalFapComplete, fapCalendarCount, fetchDeferredFap, localFapNeedsRemote, planFragmentedDrive, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterFapAdoption, resolveRemoteFap, restrictPostgamePlan, rotateBackups, scheduleDeferredFap, writeFragmentedDrive } from "./09g-drive-fragmentos.mjs?v=v8.97.0";
+import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.98.0";
+import { assertCompleteDatabase, driveDatabasePayload, mergeDriveDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.98.0";
+import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.98.0";
+import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalFapComplete, fapCalendarCount, fetchDeferredFap, localFapNeedsRemote, planFragmentedDrive, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterFapAdoption, resolveRemoteFap, restrictPostgamePlan, rotateBackups, scheduleDeferredFap, writeFragmentedDrive } from "./09g-drive-fragmentos.mjs?v=v8.98.0";
 // __HM_BODY__
 export async function syncDriveDatabase(manual,opts){
   opts=opts||{};

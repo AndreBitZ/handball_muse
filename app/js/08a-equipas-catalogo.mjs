@@ -1,10 +1,10 @@
 // handball_muse dominio equipas: 08a-equipas-catalogo.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.97.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.97.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.97.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.97.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.97.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.98.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.98.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -135,34 +135,43 @@ export function aplicarEquipasAoJogo(g,opts){
   const rosterHome=uniqueRoster(rosterForTeam(home,season,escalao));
   const rosterAway=uniqueRoster(rosterForTeam(away,season,escalao));
   // Reparacao/criacao nunca toca eventos, relogio, parte ou marcador:
-  // so identidade das equipas, plantéis e seleccoes que deixaram de existir.
-  Object.assign(g,{season,escalao,teamName:home,homeName:home,oppName:away,
-    competition:opts.competition||g.competition||"Campeonato",
-    jornada:opts.jornada||g.jornada||"",date:opts.date||g.date,
-    fpaGame:opts.fpaGame||g.fpaGame||"",
-    fixtureHome:opts.fixtureHome||g.fixtureHome||home,
-    fixtureAway:opts.fixtureAway||g.fixtureAway||away,
-    fixtureHora:opts.fixtureHora||g.fixtureHora||"",fixtureRecinto:opts.fixtureRecinto||g.fixtureRecinto||""});
-  g.rosters.MinhaEquipa=rosterHome;g.rosters["Adversário"]=rosterAway;
-  const inRoster=(roster,value)=>!!value&&(roster||[]).some(p=>value===p[1]||value===p[0]+" "+p[1]);
-  const grHome=knownGoalkeeper(rosterHome,home,escalao);
-  const grAway=knownGoalkeeper(rosterAway,away,escalao);
-  if(!inRoster(rosterHome,g.gr))g.gr=grHome?grHome[1]:null;
-  if(!inRoster(rosterAway,g.grAdv))g.grAdv=grAway?grAway[0]+" "+grAway[1]:null;
-  if(g.player&&!g.rosters[g.team].some(p=>Number(p[0])===Number(g.player[0])&&
-    HandballIdentity.athleteNameKey(p[1])===HandballIdentity.athleteNameKey(g.player[1])))g.player=null;
-  if(!g.onCourtByTeam||typeof g.onCourtByTeam!=="object")
-    g.onCourtByTeam={MinhaEquipa:[...(g.onCourt||[])],"Adversário":[]};
-  [["MinhaEquipa",rosterHome],["Adversário",rosterAway]].forEach(([team,roster])=>{
-    const keys=new Set(roster.map(p=>String(p[2]||p[1])));
-    g.onCourtByTeam[team]=(g.onCourtByTeam[team]||[]).filter(k=>keys.has(String(k)));
-  });
-  g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
-  if(g.focusPlayer){
-    const fr=g.rosters[g.focusPlayer.equipa]||[];
-    if(!fr.some(p=>Number(p[0])===Number(g.focusPlayer.numero)))g.focusPlayer=null;
+  // so identidade das equipas, planteis e seleccoes que deixaram de existir.
+  // Etapa A: uma so transaccao central validada; contrato invalido repõe.
+  let grHome=null,grAway=null;
+  try{
+    ctx.mutateGame(ctx.domainActions.ROSTER_REPLACED,game=>{
+        Object.assign(game,{season,escalao,teamName:home,homeName:home,oppName:away,
+          competition:opts.competition||g.competition||"Campeonato",
+          jornada:opts.jornada||g.jornada||"",date:opts.date||g.date,
+          fpaGame:opts.fpaGame||g.fpaGame||"",
+          fixtureHome:opts.fixtureHome||g.fixtureHome||home,
+          fixtureAway:opts.fixtureAway||g.fixtureAway||away,
+          fixtureHora:opts.fixtureHora||g.fixtureHora||"",fixtureRecinto:opts.fixtureRecinto||g.fixtureRecinto||""});
+        game.rosters.MinhaEquipa=rosterHome;game.rosters["Adversário"]=rosterAway;
+        const inRoster=(roster,value)=>!!value&&(roster||[]).some(p=>value===p[1]||value===p[0]+" "+p[1]);
+        grHome=knownGoalkeeper(rosterHome,home,escalao);
+        grAway=knownGoalkeeper(rosterAway,away,escalao);
+        if(!inRoster(rosterHome,game.gr))game.gr=grHome?grHome[1]:null;
+        if(!inRoster(rosterAway,game.grAdv))game.grAdv=grAway?grAway[0]+" "+grAway[1]:null;
+        if(game.player&&!game.rosters[game.team].some(p=>Number(p[0])===Number(game.player[0])&&
+          HandballIdentity.athleteNameKey(p[1])===HandballIdentity.athleteNameKey(game.player[1])))game.player=null;
+        if(!game.onCourtByTeam||typeof game.onCourtByTeam!=="object")
+          game.onCourtByTeam={MinhaEquipa:[...(game.onCourt||[])],"Adversário":[]};
+        [["MinhaEquipa",rosterHome],["Adversário",rosterAway]].forEach(([team,roster])=>{
+          const keys=new Set(roster.map(p=>String(p[2]||p[1])));
+          game.onCourtByTeam[team]=(game.onCourtByTeam[team]||[]).filter(k=>keys.has(String(k)));
+        });
+        game.onCourt=[...game.onCourtByTeam.MinhaEquipa];
+        if(game.focusPlayer){
+          const fr=game.rosters[game.focusPlayer.equipa]||[];
+          if(!fr.some(p=>Number(p[0])===Number(game.focusPlayer.numero)))game.focusPlayer=null;
+        }
+        game.updatedAt=new Date().toISOString();classifyGame(game);
+    },{game:g});
+  }catch(e){
+    mostrarMensagem("Equipas/plantéis recusados pelo contrato e nada foi alterado: "+e.message);
+    return null;
   }
-  g.updatedAt=new Date().toISOString();classifyGame(g);
   return {rosterHome,rosterAway,grHome,grAway};
 }
 export function criarJogoComEquipas(opts,teste){

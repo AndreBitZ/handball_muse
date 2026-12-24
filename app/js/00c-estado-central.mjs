@@ -2,14 +2,23 @@
 // handball_muse modulo 00c-estado-central.mjs
 // Arquitectura etapa 3: fonte unica de verdade para as fatias nucleares
 // (dominio, navegacao e sessao), alteradas por accoes nomeadas. Modulo
-// puro: sem DOM, storage, rede ou interface. Os objectos de dominio
-// (store/game) continuam mutaveis por dentro nesta etapa; o que fica
-// centralizado e a sua identidade/substituicao e todo o estado de
-// navegacao/sessao. Credenciais, tokens e handles do browser ficam fora.
+// puro: sem DOM, storage, rede ou interface. Etapa A: mutacoes internas
+// de eventos/planteis/campo/minutos tambem entram por accoes nomeadas;
+// o reducer guarda revisao e metadados, nunca payloads. A transaccao e
+// validacao/rollback vivem na camada de contexto. Credenciais fora.
 
 export const CENTRAL_ACTION_TYPES = Object.freeze({
   STORE_REPLACED: "domain/store-replaced",
   GAME_SELECTED: "domain/game-selected",
+  EVENT_ADDED: "domain/event-added",
+  EVENT_UPDATED: "domain/event-updated",
+  EVENT_REMOVED: "domain/event-removed",
+  EVENTS_REORDERED: "domain/events-reordered",
+  ROSTER_REPLACED: "domain/roster-replaced",
+  COURT_CHANGED: "domain/court-changed",
+  MINUTES_TICKED: "domain/minutes-ticked",
+  LINEUP_STINTS_CHANGED: "domain/lineup-stints-changed",
+  GAME_PATCHED: "domain/game-patched",
   TAB_CHANGED: "navigation/tab-changed",
   LIVE_VIEW_CHANGED: "navigation/live-view-changed",
   GAME_OPENED: "navigation/game-opened",
@@ -32,7 +41,9 @@ function initialSlices(initial = {}) {
   return {
     domain: {
       store: domain.store ?? null,
-      game: domain.game ?? null
+      game: domain.game ?? null,
+      revision: Number(domain.revision) || 0,
+      lastMutation: domain.lastMutation ?? null
     },
     navigation: {
       currentTab: navigation.currentTab || "inicio",
@@ -58,6 +69,24 @@ function reduce(state, action) {
       return { ...state, domain: { ...state.domain, store: p.store ?? null } };
     case CENTRAL_ACTION_TYPES.GAME_SELECTED:
       return { ...state, domain: { ...state.domain, game: p.game ?? null } };
+    case CENTRAL_ACTION_TYPES.EVENT_ADDED:
+    case CENTRAL_ACTION_TYPES.EVENT_UPDATED:
+    case CENTRAL_ACTION_TYPES.EVENT_REMOVED:
+    case CENTRAL_ACTION_TYPES.EVENTS_REORDERED:
+    case CENTRAL_ACTION_TYPES.ROSTER_REPLACED:
+    case CENTRAL_ACTION_TYPES.COURT_CHANGED:
+    case CENTRAL_ACTION_TYPES.MINUTES_TICKED:
+    case CENTRAL_ACTION_TYPES.LINEUP_STINTS_CHANGED:
+    case CENTRAL_ACTION_TYPES.GAME_PATCHED:
+      return { ...state, domain: { ...state.domain,
+        revision: state.domain.revision + 1,
+        lastMutation: Object.freeze({
+          type: action.type,
+          gameId: p.gameId ?? null,
+          eventId: p.eventId ?? null,
+          team: p.team ?? null,
+          events: Number.isFinite(Number(p.events)) ? Number(p.events) : null
+        }) } };
     case CENTRAL_ACTION_TYPES.TAB_CHANGED:
       return { ...state, navigation: { ...state.navigation, currentTab: p.tab } };
     case CENTRAL_ACTION_TYPES.LIVE_VIEW_CHANGED:

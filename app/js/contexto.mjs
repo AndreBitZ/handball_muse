@@ -4,7 +4,8 @@
 // ctx.store/game/currentTab/liveView/... sao compatibilidade para os
 // modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
 // Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.97.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.98.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.98.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -25,6 +26,69 @@ export function flushVisibleRender(...args) {
   return renderScheduler.flushVisible(...args);
 }
 
+// Etapa A: transaccao unica para mutacoes internas do jogo. O mutator
+// trabalha no objecto vivo (identidade preservada para store/ecra), mas
+// qualquer erro de contrato repõe o snapshot no mesmo objecto e nenhuma
+// accao e despachada. Avisos nao bloqueiam o registo ao vivo; erros sim.
+const cloneDomainValue = value => {
+  if (value == null) return value;
+  if (typeof structuredClone === "function") return structuredClone(value);
+  return JSON.parse(JSON.stringify(value));
+};
+export function mutateGame(type, mutator, options = {}) {
+  const game = options.game || centralState.getState().domain.game;
+  if (!game || typeof game !== "object")
+    throw new Error("Mutacao central sem jogo");
+  if (typeof mutator !== "function")
+    throw new Error("Mutacao central sem mutator");
+  const snapshot = options.snapshot === false ? null : cloneDomainValue(game);
+  const signatureBefore = typeof options.signature === "function"
+    ? options.signature(game) : null;
+  let result;
+  try {
+    result = mutator(game);
+    if (result === false) {
+      if (snapshot) {
+        for (const key of Object.keys(game)) delete game[key];
+        Object.assign(game, snapshot);
+      }
+      return false;
+    }
+    if (signatureBefore !== null && options.signature(game) === signatureBefore)
+      return result === undefined ? true : result;
+    const focus = typeof options.focus === "function"
+      ? options.focus(result, game) : options.focus;
+    const report = options.validate === "court"
+      ? HandballContracts.validateCourtState(game)
+      : options.validate === "event"
+        ? HandballContracts.validateRealtimeEvent(
+            (game.events || []).find(e => String(e.id) === String(focus && focus.eventId)))
+        : HandballContracts.validateGameMutation(game, focus || {});
+    if (!report.ok) {
+      const error = new Error("Contrato recusou mutacao " + type + ": " +
+        report.errors.slice(0, 4).join("; "));
+      error.validationReport = report;
+      throw error;
+    }
+    centralState.dispatch({ type, payload: {
+      gameId: game.id ?? null,
+      eventId: focus && focus.eventId ? focus.eventId : null,
+      team: options.team ?? null,
+      events: Array.isArray(game.events) ? game.events.length : null
+    }});
+    return result === undefined ? true : result;
+  } catch (error) {
+    if (snapshot) {
+      for (const key of Object.keys(game)) delete game[key];
+      Object.assign(game, snapshot);
+    }
+    if (options.onError) options.onError(error);
+    if (options.rethrow === false) return false;
+    throw error;
+  }
+}
+export const domainActions = ACTIONS;
+
 export const ctx = {
   modules: {},
   // Etapa 4: APIs vivem em dominios congelados, nao copiadas para ctx.
@@ -42,6 +106,8 @@ export const ctx = {
   centralState,
   centralActionTypes: ACTIONS,
   dispatch: dispatchCentral,
+  mutateGame,
+  domainActions,
   getCentralState,
   subscribeCentral,
   registerViewRenderer,
@@ -229,7 +295,7 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.97.0";
+export const ASSET_VERSION = "v8.98.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],

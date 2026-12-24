@@ -3,7 +3,7 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.97.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.98.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -51,6 +51,22 @@ ok("contrato video/posjogo nao inventa nem aceita lixo estrutural", () => {
   assert.equal(C.validatePostgameMetadata({}).ok, true);
   assert.equal(C.validateVideoClip({}).ok, true);
   assert.ok(C.POSTGAME_VERSION >= 1);
+});
+
+
+ok("contrato tempo real evento plantel campo minutos", () => {
+  assert.equal(C.validateRealtimeEvent({id:"e1",equipa:"MinhaEquipa",numero:7,
+    jogadora:"Atleta A",resultado:"Golo",t:60,parte:1}).ok,true);
+  assert.equal(C.validateRealtimeEvent({equipa:"MinhaEquipa",resultado:"Golo"}).ok,false);
+  assert.equal(C.validateRoster([[7,"Atleta A","A7"],[8,"Atleta B"]]).ok,true);
+  assert.equal(C.validateRoster([[7,"Atleta A"],[7,"Atleta B"]]).ok,false);
+  const game={id:"g1",events:[],rosters:{MinhaEquipa:[[7,"Atleta A","A7"]],"Adversário":[]},
+    onCourtByTeam:{MinhaEquipa:["A7"],"Adversário":[]},
+    minutesByCourt:{MinhaEquipa:{A7:60},"Adversário":{}},minutesByCipa:{A7:60}};
+  assert.equal(C.validateCourtState(game).ok,true);
+  assert.equal(C.validateCourtState({...game,
+    onCourtByTeam:{MinhaEquipa:["fora"],"Adversário":[]}}).ok,false);
+  assert.equal(C.validateGameMutation(game).ok,true);
 });
 
 console.log(n + "/" + n + " testes contratos OK");
