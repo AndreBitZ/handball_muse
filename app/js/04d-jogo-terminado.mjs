@@ -1,12 +1,12 @@
 // handball_muse dominio equipas: 04d-jogo-terminado.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.107.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.107.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.107.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.107.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.107.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.107.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.107.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.108.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.108.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.108.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.108.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.108.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.108.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.108.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -39,8 +39,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml } from "./04a-jogos.mjs?v=v8.107.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.107.0";
+import { fotoHtml } from "./04a-jogos.mjs?v=v8.108.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.108.0";
 // __HM_BODY__
 export function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));} // legado: converter indice, nao e o rating ajustado
 export function ratingHtml(rating,known=true){if(known===false||rating==null)return `<span style="background:#64748b;color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">— sem minutos</span>`;
@@ -187,7 +187,7 @@ export function finishedIndividualHtml(g,agg,pmByPlayer){
   return {html:hero+`<div class="livePlayerStatGrid finishedPlayerGrid">${cards}</div>`+grHtml,
     rows,hasMinutesData,pmOf};
 }
-export function abrirJogo(id,backCipa){
+export function abrirJogo(id,backCipa,initialTab){
   const g=ctx.store.games.find(x=>x.id===id); if(!g)return;
   if(g.teste||!g.finished){
     mostrarMensagem(g.teste?"Jogo TESTE não entra na leitura de jogo terminado nem nas estatísticas.":"Este jogo ainda não está terminado; retoma-o em Ao vivo. A leitura de terminado só abre depois do fim do jogo.");
@@ -355,5 +355,6 @@ export function abrirJogo(id,backCipa){
     document.querySelectorAll("#gamePlayersTable tr[data-team], [data-finished-player]").forEach(tr=>{
       tr.style.display=(btn.dataset.playerTab==="geral"||tr.dataset.team===btn.dataset.playerTab)?"":"none";});
   });
+  if(initialTab){const b=document.querySelector(`[data-game-tab="${initialTab}"]`);if(b)b.click();}
 }
 export const api = registerModule("04d-jogo-terminado.mjs", { ratingOf, ratingHtml, vsBarHtml, abrirJogo }, "equipas");

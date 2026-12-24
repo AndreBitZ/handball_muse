@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 161500)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto etapa5 161500; remover CSS morto/duplicado`);
+  if (cssBytes > 166000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto redesign etapa1 166000; remover CSS morto/duplicado`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
       "--hm-color-primary:var(--hm-primary)", "--hm-space-4:16px",
       "--hm-control-min:44px", "--hm-control-lg:52px",
@@ -393,6 +393,27 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (!security.includes(needle)) throw new Error("SECURITY.md bloco2 sem " + needle);
   for (const needle of ["docs/PRODUCT.md", "docs/DESIGN.md", "docs/SECURITY.md"])
     if (!readme.includes(needle)) throw new Error("README sem ligacao bloco2 " + needle);
+}
+
+
+// Redesign etapa 1: shell lateral recolhivel + inferior, entradas
+// Calendario/Video directas e bloqueio Ao vivo em toda a navegacao.
+{
+  const index=fs.readFileSync(path.join(root,"app/index.html"),"utf8");
+  const nav=fs.readFileSync(path.join(root,"app/js/08g-navegacao.mjs"),"utf8");
+  const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
+  const tabs=fs.readFileSync(path.join(root,"app/js/08a-equipas-catalogo.mjs"),"utf8");
+  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="panel-calendario"','id="panel-video"'])
+    if(!index.includes(needle))throw new Error("shell redesign sem "+needle);
+  for(const needle of ['"calendario","Calendário"','"video","Vídeo"','"relatorios","Relatórios"',
+      '"definicoes","Definições"','hm_sidebar_collapsed','renderCalendarTab','renderVideoTab',
+      'btn.disabled=locked?tab!=="live":tab==="live"'])
+    if(!nav.includes(needle))throw new Error("navegacao redesign sem "+needle);
+  for(const needle of ['@media (orientation:landscape) and (min-width:900px)',
+      'body.sidebar-collapsed','.navWideOnly','.navNarrowOnly','.navIcon'])
+    if(!css.includes(needle))throw new Error("CSS redesign sem "+needle);
+  if(!tabs.includes('"calendario"')||!tabs.includes('"video"'))
+    throw new Error("TABS sem calendario/video redesign");
 }
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para

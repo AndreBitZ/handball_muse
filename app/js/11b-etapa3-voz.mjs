@@ -1,7 +1,7 @@
 // handball_muse modulo 11b-etapa3-voz.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.107.0";
-import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.107.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.108.0";
+import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.108.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);

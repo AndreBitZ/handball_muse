@@ -12,8 +12,9 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   Letra pode encolher para caber, alvos de toque não: mínimo 44 px nos
   controlos ao vivo, inputs a 16 px para o Safari não fazer zoom.
 - **Nomes exactos.** Rótulos ditados pelo André aparecem como ditados:
-  Iniciar, Pausar, Retomar, Fim da 1.ª parte, Fim do jogo; abas Hoje, Ao
-  vivo, Jogos, Equipas, Mais; Vídeo por Vídeo, Cortes, Rever, Exportar,
+  Iniciar, Pausar, Retomar, Fim da 1.ª parte, Fim do jogo; navegação Hoje,
+  Calendário, Ao vivo, Jogos, Equipas, Vídeo, Relatórios e Definições, com
+  Atletas e Treino / Foco como ferramentas; Vídeo por Vídeo, Cortes, Rever, Exportar,
   Avançado, com cartão «Próximo passo» em cada painel.
 - **Sem duplicar leitura.** Recolha só regista; leitura vive nas abas abaixo
   dos controlos (Estatística Geral, Estatística Individual, Mapas, Plus /
@@ -33,6 +34,23 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
 - **Amostra visível.** Percentagens, rankings, percentis e cores de mapa
   mostram sempre numerador/denominador ou `n`. Amostra curta não pode parecer
   certeza: cor encolhe com a amostra e o texto diz o que falta.
+
+## Shell e navegação (redesign etapa 1, v8.108.0)
+
+- **Uma só navegação.** Em landscape largo (iPad/Mac) é barra lateral
+  recolhível para só ícones, com preferência guardada neste aparelho; em
+  portrait e telemóvel é barra inferior Hoje, Ao vivo, Jogos, Equipas e
+  Mais. Calendário, Vídeo, Relatórios e Definições são entradas directas na
+  lateral e vivem em Mais na barra inferior, sem duplicar ecrãs.
+- **Minimalista profissional.** Superfícies planas, uma fronteira, ícones SVG
+  de traço consistentes, activo por tinta suave e indicador, sem sombras nem
+  botões cheios na navegação. Recolher nunca esconde o bloqueio Ao vivo:
+  sem jogo activo Ao vivo fica bloqueada; com jogo activo todo o resto fica
+  bloqueado até Fim do jogo.
+- **Calendário e Vídeo são portas, não cópias.** Calendário lê o calendário
+  oficial guardado, sénior/Sub18 separados, e Preparar preenche o Hoje sem
+  inventar plantel. Vídeo lista jogos terminados e abre directamente a aba
+  Vídeo desse jogo; cortes/revisão/exportação continuam no pós-jogo.
 
 ## Ao vivo
 

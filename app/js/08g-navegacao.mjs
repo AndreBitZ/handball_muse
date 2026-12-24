@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.107.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.107.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.107.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.107.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.107.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.107.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.108.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.108.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.108.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.108.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.108.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.108.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -52,8 +52,138 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.107.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.108.0";
 // __HM_BODY__
+
+// Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
+// landscape largo (iPad/Mac) e barra inferior em portrait/telemovel.
+// Icones SVG de traco, sem emoji; Mais so existe na barra inferior.
+const NAV_ICONS={
+ inicio:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',
+ calendario:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v5M16 3v5M4 10h16"/>',
+ live:'<circle cx="12" cy="12" r="3"/><path d="M7 7a7 7 0 0 0 0 10M17 7a7 7 0 0 1 0 10M4.5 4.5a11 11 0 0 0 0 15M19.5 4.5a11 11 0 0 1 0 15"/>',
+ jogos:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v4M8 21h8M12 18v3"/>',
+ equipas:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 1 3 3 3 5"/>',
+ video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+ relatorios:'<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 16v-4M12 16V9M15 16v-2"/>',
+ definicoes:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
+ mais:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
+ jogadoras:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+ treino:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'
+};
+const NAV_PRIMARY=[["inicio","Hoje"],["calendario","Calendário","wide"],["live","Ao vivo"],
+ ["jogos","Jogos"],["equipas","Equipas"],["video","Vídeo","wide"],
+ ["relatorios","Relatórios","wide"],["definicoes","Definições","wide"],["mais","Mais","narrow"]];
+const NAV_SECONDARY=[["jogadoras","Atletas"],["treino","Treino / Foco"]];
+const navButton=([tab,label,scope])=>`<button class="hm-tab hm-tab-nav hm-btn${scope==="wide"?" navWideOnly":scope==="narrow"?" navNarrowOnly":""}" id="tab-${tab}" data-tab="${tab}" title="${label}" aria-label="${label}"><svg class="navIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${NAV_ICONS[tab]||""}</svg><span class="navLabel">${label}</span><span class="navLock" aria-hidden="true" hidden>🔒</span></button>`;
+export function buildNavigation(){
+  const primary=$("navPrimary"),secondary=$("navSecondary"),toggle=$("sidebarToggle");
+  if(!primary||primary.dataset.built)return;
+  primary.innerHTML=NAV_PRIMARY.map(navButton).join("");
+  if(secondary)secondary.innerHTML=NAV_SECONDARY.map(navButton).join("");
+  primary.dataset.built="1";
+  let collapsed=null;
+  try{const saved=localStorage.getItem("hm_sidebar_collapsed");
+    collapsed=saved==null?window.matchMedia("(max-width:1180px)").matches:saved==="1";}catch(e){collapsed=false;}
+  const apply=()=>{
+    document.body.classList.toggle("sidebar-collapsed",!!collapsed);
+    if(toggle){toggle.textContent=collapsed?"›":"‹";
+      toggle.setAttribute("aria-expanded",collapsed?"false":"true");
+      toggle.setAttribute("aria-label",collapsed?"Expandir menu":"Recolher menu");
+      toggle.title=collapsed?"Expandir menu":"Recolher menu";}
+  };
+  if(toggle)toggle.onclick=()=>{collapsed=!collapsed;apply();
+    try{localStorage.setItem("hm_sidebar_collapsed",collapsed?"1":"0");}catch(e){}};
+  apply();
+}
+let calendarRows=[];
+const isoFixtureDate=value=>{
+  const raw=String(value||"").trim();
+  if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);
+  const m=raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
+  return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:"";
+};
+export function renderCalendarTab(){
+  const panel=$("panel-calendario");if(!panel)return;
+  const selected=($("calendarEscalao")&&$("calendarEscalao").value)||"";
+  const seen=new Set();calendarRows=[];
+  Object.entries((ctx.store.fap&&ctx.store.fap.escaloes)||{}).forEach(([key,esc])=>{
+    const escalao=normalizeEscalao(esc&&esc.label||esc&&esc.escalao,key);
+    [...((esc&&esc.calendario)||[]),...((esc&&esc.jogos)||[])].forEach(j=>{
+      if(!j)return;const data=isoFixtureDate(j.data);
+      const row={...j,data,escalao,competicao:j.competicao||esc.competicao||""};
+      const id=[j.id||j.jogoNum||"",data,row.casa,row.fora,escalao].join("|");
+      if(!data||seen.has(id))return;seen.add(id);calendarRows.push(row);
+    });
+  });
+  const today=new Date();today.setMinutes(today.getMinutes()-today.getTimezoneOffset());
+  const todayIso=today.toISOString().slice(0,10);
+  const escaloes=[...new Set(calendarRows.map(j=>j.escalao))].sort();
+  const rows=calendarRows.filter(j=>!selected||j.escalao===selected);
+  const future=rows.filter(j=>j.data>=todayIso&&j.golosCasa==null)
+    .sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)).slice(0,80);
+  const past=rows.filter(j=>!(j.data>=todayIso&&j.golosCasa==null))
+    .sort((a,b)=>(b.data+b.hora).localeCompare(a.data+a.hora)).slice(0,40);
+  const fmt=d=>new Date(d+"T12:00:00").toLocaleDateString("pt-PT",
+    {weekday:"short",day:"numeric",month:"short",year:"numeric"});
+  const rowHtml=j=>{const i=calendarRows.indexOf(j),played=j.golosCasa!=null&&j.golosFora!=null;
+    return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(fmt(j.data))}</b><span>${escHtml(j.hora||"hora por confirmar")}</span></div>
+    <div class="calendarMatch"><b>${escHtml(j.casa||"?")} <span>x</span> ${escHtml(j.fora||"?")}</b>
+    <small>${escHtml(j.escalao)}${j.jornada?" · "+escHtml(j.jornada):""}${j.competicao?" · "+escHtml(j.competicao):""}${j.recinto?" · "+escHtml(j.recinto):""}</small></div>
+    ${played?`<strong class="calendarScore">${escHtml(j.golosCasa)}–${escHtml(j.golosFora)}</strong>`
+      :`<button class="hm-btn" data-calendar-prepare="${i}">Preparar</button>`}</article>`;};
+  panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Calendário</span>
+    <h2>Próximos jogos e resultados</h2><p>Calendário oficial guardado na base, sénior e Sub18 separados. Preparar não inventa plantel.</p>
+    <div class="heroStats"><div class="heroStat"><b>${future.length}</b><span>próximos</span></div>
+    <div class="heroStat"><b>${past.length}</b><span>resultados recentes</span></div>
+    <div class="heroStat"><b>${calendarRows.length}</b><span>jogos no calendário</span></div></div></div>
+    <label>Escalão <select id="calendarEscalao"><option value="">Todos</option>
+    ${escaloes.map(e=>`<option ${e===selected?"selected":""}>${escHtml(e)}</option>`).join("")}</select></label>
+    ${calendarRows.length?`<h3>Próximos</h3><div class="calendarList">${future.map(rowHtml).join("")||'<p class="emptyState">Sem jogos futuros neste escalão.</p>'}</div>
+    <h3>Resultados recentes</h3><div class="calendarList">${past.map(rowHtml).join("")||'<p class="emptyState">Sem resultados neste escalão.</p>'}</div>`
+    :'<p class="emptyState">Calendário oficial ainda não está neste aparelho. Sincroniza com a Drive em Definições; nada é inventado.</p>'}
+    </section>`;
+  const filter=$("calendarEscalao");if(filter)filter.onchange=renderCalendarTab;
+  panel.querySelectorAll("[data-calendar-prepare]").forEach(btn=>btn.onclick=()=>{
+    const j=calendarRows[Number(btn.dataset.calendarPrepare)];if(!j)return;
+    setTab("inicio");
+    const mineHome=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa);
+    const y=+j.data.slice(0,4),m=+j.data.slice(5,7),start=m>=7?y:y-1;
+    if($("createSeason"))$("createSeason").value=`${start}-${String(start+1).slice(2)}`;
+    if($("createEscalao"))$("createEscalao").value=j.escalao;
+    if($("createCompetition"))$("createCompetition").value=j.competicao||"Campeonato";
+    if($("createJornada"))$("createJornada").value=j.jornada||"";
+    if($("createDate"))$("createDate").value=j.data;
+    if($("createFpa"))$("createFpa").value=[j.jogoNum,j.id].filter(Boolean).join(" / ");
+    if($("createHome"))$("createHome").value=mineHome?j.casa:j.fora;
+    if($("createAway"))$("createAway").value=mineHome?j.fora:j.casa;
+    if($("createGameBtn")){$("createGameBtn").dataset.preparadoFimSemana="1";
+      $("createGameBtn").scrollIntoView({behavior:"smooth",block:"center"});}
+    mostrarMensagem("Jogo preparado no Hoje. Confirma equipas e plantéis antes de criar; nenhum plantel foi inventado.");
+  });
+}
+export function renderVideoTab(){
+  const panel=$("panel-video");if(!panel)return;
+  const games=(ctx.store.games||[]).filter(g=>g.finished&&!g.teste)
+    .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const metaOf=g=>((ctx.store.posjogo&&ctx.store.posjogo.games)||{})[g.id]||{};
+  const withVideo=games.filter(g=>{const m=metaOf(g);
+    return m.videoUrl||m.localMp4||Object.keys(m.clips||{}).length;});
+  panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Vídeo</span>
+    <h2>Pós-jogo, cortes e revisão</h2><p>Abre directamente a aba Vídeo do jogo terminado. O vídeo continua só pós-jogo e nunca vai para a Drive.</p>
+    <div class="heroStats"><div class="heroStat"><b>${games.length}</b><span>jogos terminados</span></div>
+    <div class="heroStat"><b>${withVideo.length}</b><span>com vídeo ou cortes</span></div></div></div>
+    ${games.length?`<div class="calendarList">${games.map(g=>{const m=metaOf(g),
+      clips=Object.values(m.clips||{}),confirmed=clips.filter(c=>c.status==="confirmado").length,
+      proposed=clips.filter(c=>c.status==="proposto").length;
+      return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(g.date||"")}</b><span>${escHtml(normalizeEscalao(g.escalao))}</span></div>
+      <div class="calendarMatch"><b>${escHtml(g.teamName)} x ${escHtml(g.oppName)}</b>
+      <small>${m.videoUrl?"YouTube ligado":m.localMp4?"MP4 local referenciado":"Sem vídeo ligado"} · ${clips.length} corte(s) · ${confirmed} confirmado(s) · ${proposed} por rever</small></div>
+      <button class="hm-btn hm-btn-primary" data-action="abrir-jogo-video" data-id="${escHtml(g.id)}">Abrir vídeo</button></article>`;}).join("")}</div>`
+    :'<p class="emptyState">Sem jogos terminados. O vídeo abre depois do Fim do jogo, a partir dos eventos registados.</p>'}
+    </section>`;
+}
+
 export function renderMaisTab(){
   $("panel-mais").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Mais</span>
     <h2>O que queres consultar?</h2><p>Atletas, relatórios, treino ou definições. O registo continua só em Ao vivo.</p></div>
@@ -224,18 +354,23 @@ export function setTab(tab){
 }
 export function renderTabs(){
   const locked=!!normalizeLiveState();
-  const mainTab=["mais","jogadoras","relatorios","treino","definicoes"].includes(ctx.currentTab)?"mais":ctx.currentTab;
+  const mainTab=ctx.currentTab;
   document.querySelectorAll(".hm-tab-nav").forEach(btn=>{
     const tab=btn.dataset.tab;
-    btn.classList.toggle("sel",tab===mainTab);
+    btn.classList.toggle("sel",tab===mainTab||(tab==="mais"&&["mais","jogadoras","treino"].includes(mainTab)));
     if(tab===mainTab)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");
     btn.disabled=locked?tab!=="live":tab==="live";
-    btn.textContent=({inicio:"Hoje",live:"Ao vivo",jogos:"Jogos",equipas:"Equipas",mais:"Mais"}[tab]||tab)+
-      ((locked&&tab!=="live")||(!locked&&tab==="live")?" 🔒":"");
+    const label=(btn.querySelector(".navLabel")||{}).textContent||tab;
+    const isLocked=(locked&&tab!=="live")||(!locked&&tab==="live");
+    const lock=btn.querySelector(".navLock");if(lock)lock.hidden=!isLocked;
+    btn.setAttribute("title",isLocked?label+" (bloqueado)":label);
+    btn.setAttribute("aria-label",isLocked?label+" bloqueado":label);
   });
   $("liveLockBar").style.display=locked?"block":"none";
   $("panel-live").hidden=ctx.currentTab!=="live";
   $("panel-inicio").hidden=ctx.currentTab!=="inicio";
+  $("panel-calendario").hidden=ctx.currentTab!=="calendario";
+  $("panel-video").hidden=ctx.currentTab!=="video";
   $("panel-relatorios").hidden=ctx.currentTab!=="relatorios";
   $("panel-definicoes").hidden=ctx.currentTab!=="definicoes";
   $("panel-jogos").hidden=ctx.currentTab!=="jogos";
@@ -262,6 +397,7 @@ export function setupTabs(){
   if(!active&&!TABS.includes(ctx.currentTab))ctx.currentTab="inicio";
   // Separadores primeiro: se render do Hoje falhar, Ao vivo terminado
   // continua escondido e bloqueado em vez de ficar como HTML inicial.
+  buildNavigation();
   renderTabs();
   document.querySelectorAll(".hm-tab-nav").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.tab));
   $("exitLiveBtn").onclick=async()=>{
@@ -290,6 +426,8 @@ export function setupTabs(){
 }
 // Etapa 3: registo dos renderers por vista no scheduler central.
 ctx.registerViewRenderer("inicio",renderCreateTab);
+ctx.registerViewRenderer("calendario",renderCalendarTab);
+ctx.registerViewRenderer("video",renderVideoTab);
 ctx.registerViewRenderer("relatorios",renderReportsTab);
 ctx.registerViewRenderer("definicoes",renderSettingsTab);
 ctx.registerViewRenderer("jogos",renderGamesTab);
@@ -297,4 +435,4 @@ ctx.registerViewRenderer("equipas",renderTeamsTab);
 ctx.registerViewRenderer("jogadoras",renderPlayersTab);
 ctx.registerViewRenderer("mais",renderMaisTab);
 ctx.registerViewRenderer("treino",renderTreinoTab);
-export const api = registerModule("08g-navegacao.mjs", { renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving }, "definicoes");
+export const api = registerModule("08g-navegacao.mjs", { buildNavigation, renderCalendarTab, renderVideoTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving }, "definicoes");

@@ -2183,3 +2183,49 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 .hm-map{min-width:0}
 .hm-map-legend{margin:6px 0 0}
 .hm-dialog-actions{min-width:0}
+
+/* Redesign etapa 1: shell profissional minimalista. Uma navegacao:
+   inferior em portrait/telemovel, lateral recolhivel em landscape largo. */
+:root{--hm-sidebar-w:232px;--hm-sidebar-collapsed-w:72px}
+#tabNav{padding:6px 8px calc(6px + env(safe-area-inset-bottom));box-shadow:none}
+.navBrand,.navGroupLabel,#navSecondary{display:none}
+.navGroup{display:contents}
+#tabNav .hm-tab-nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:6px 2px;border-color:transparent;background:transparent;color:var(--hm-muted);font-size:11px;font-weight:650;box-shadow:none}
+#tabNav .hm-tab-nav.sel{background:transparent;color:var(--hm-primary);box-shadow:none}
+#tabNav .hm-tab-nav:disabled{opacity:.38}
+.navIcon{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.navLabel{line-height:1.05;white-space:nowrap}
+.navLock{position:absolute;top:3px;right:5px;font-size:10px}
+.navWideOnly{display:none!important}
+.calendarList{display:grid;gap:0;border-top:1px solid var(--hm-border)}
+.calendarRow{display:grid;grid-template-columns:150px minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 2px;border-bottom:1px solid var(--hm-border)}
+.calendarWhen{display:grid;gap:2px;color:var(--hm-muted);font-size:13px}.calendarWhen b{color:var(--hm-text)}
+.calendarMatch{display:grid;gap:3px;min-width:0}.calendarMatch b{overflow-wrap:anywhere}.calendarMatch b span{color:var(--hm-muted);font-weight:500}
+.calendarMatch small{color:var(--hm-muted);line-height:1.35}.calendarScore{font-size:20px;font-variant-numeric:tabular-nums}
+@media(max-width:640px){.calendarRow{grid-template-columns:minmax(0,1fr) auto}.calendarWhen{grid-column:1/-1;display:flex;gap:8px}}
+@media (orientation:landscape) and (min-width:900px){
+ body{padding:0 0 0 var(--hm-sidebar-w);transition:padding-left .18s ease}
+ body.sidebar-collapsed{padding-left:var(--hm-sidebar-collapsed-w)}
+ #tabNav{left:0;right:auto;top:0;bottom:0;width:var(--hm-sidebar-w);display:flex;flex-direction:column;gap:2px;padding:14px 12px calc(14px + env(safe-area-inset-bottom));border-top:0;border-right:1px solid var(--hm-border);transition:width .18s ease;overflow-y:auto}
+ body.sidebar-collapsed #tabNav{width:var(--hm-sidebar-collapsed-w);padding-inline:10px}
+ .navBrand{display:flex;align-items:center;gap:9px;min-height:44px;margin-bottom:14px;padding:0 4px}
+ .navMark{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:9px;background:var(--hm-primary);color:var(--hm-on-primary);font-weight:850}
+ .navBrandText{font-weight:750;letter-spacing:-.01em;white-space:nowrap}
+ #sidebarToggle{margin-left:auto;width:36px;min-height:36px;padding:0;border-color:transparent;background:transparent;color:var(--hm-muted);font-size:22px}
+ .navGroup,#navSecondary{display:grid;gap:2px}
+ .navGroupLabel{display:block;margin:18px 10px 6px;color:var(--hm-muted);font-size:11px;font-weight:750;letter-spacing:.08em;text-transform:uppercase}
+ #tabNav .hm-tab-nav{flex-direction:row;justify-content:flex-start;gap:11px;min-height:44px;padding:9px 11px;border-radius:10px;font-size:14px;text-align:left}
+ #tabNav .hm-tab-nav:hover:not(:disabled){background:var(--hm-surface-2);color:var(--hm-text)}
+ #tabNav .hm-tab-nav.sel{background:var(--hm-primary-soft);color:var(--hm-primary);box-shadow:inset 3px 0 0 var(--hm-primary)}
+ .navWideOnly{display:flex!important}.navNarrowOnly{display:none!important}
+ .navLock{position:static;margin-left:auto}
+ body.sidebar-collapsed .navBrand{justify-content:center;padding:0}
+ body.sidebar-collapsed .navBrandText,body.sidebar-collapsed .navGroupLabel,body.sidebar-collapsed .navLabel,body.sidebar-collapsed .navLock{display:none}
+ body.sidebar-collapsed #sidebarToggle{position:absolute;top:58px;left:18px;margin:0}
+ body.sidebar-collapsed #navPrimary{margin-top:42px}
+ body.sidebar-collapsed #tabNav .hm-tab-nav{justify-content:center;padding-inline:0}
+ .appFeedback{left:calc(50% + var(--hm-sidebar-w)/2)}
+ body.sidebar-collapsed .appFeedback{left:calc(50% + var(--hm-sidebar-collapsed-w)/2)}
+}
+@media (prefers-reduced-motion:reduce){body,#tabNav{transition:none}}
+@media print{body{padding-left:0!important}}
