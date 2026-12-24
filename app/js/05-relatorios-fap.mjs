@@ -1,12 +1,13 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.114.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.114.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.114.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.114.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.114.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.114.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.114.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.115.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.115.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.115.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.115.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.115.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.115.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.115.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.115.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 function officialEscalaoData(escalao,season){
@@ -46,6 +47,12 @@ function officialHistoryData(team,escalao,season){
       legacy&&legacy.classificacao||"",
     jogos:jogos.length?jogos:(legacy&&legacy.jogos||[]),equipaOficial:official,
     plantel:fapTeam&&fapTeam.plantel||[],ambiguous,candidates};
+}
+function clipsByGameForReports(gs){
+  const out={}; const metaGames=(ctx.store.posjogo&&ctx.store.posjogo.games)||{};
+  (gs||[]).forEach(g=>{const meta=metaGames[g.id]||{};
+    out[g.id]={clips:Object.values(meta.clips||{}),videoUrl:meta.videoUrl||""};});
+  return out;
 }
 function gamesForTeam(games,team,escalao,season){
   return games.filter(g=>(!escalao||g.escalao===escalao)&&(!season||g.season===season)&&(sameTeam(g.teamName,team)||sameTeam(g.oppName,team)));
@@ -241,6 +248,8 @@ function relatorioTexto(tipo){
     lines.push("","Principais jogadoras (dados obtidos; posição manual/FAP):");
     playersForTeamGames(gs,team).sort((a,b)=>b.goals-a.goals)
       .forEach(pl=>lines.push(`- ${pl.numero} ${pl.name} · ${positionForPlayer(pl,team,esc,season)}: ${pl.goals} golos em ${pl.games.size} jogo(s), ${pl.shots} remates, xG total ${fmtRel(pl.xg)} (n=${pl.xgShots} com xG)`));
+    lines.push("",HandballPlaybookTendencies.opponentTendenciesText(gs,team,
+      {clipsByGame:clipsByGameForReports(gs)}));
     const f=officialHistoryData(team,esc,season);
     lines.push("","Dados FAP (oficial, separados):");
     if(f){lines.push(`${f.equipaOficial} — ${f.competicao}: ${f.classificacao}`);
@@ -439,6 +448,10 @@ function scoutingVisual(){
     ${reportSectionHtml("Dados obtidos · app","De onde marca",
       HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=oppGoalsByZone(z);return [z,{value:String(n),bg:"var(--border)",title:z+": "+n+" golos registados · contagem, não eficácia; cor só intensidade encolhida, sem denominador de remates nesta leitura"}];}))),
       "Golos registados por zona; contagem sem denominador de remates, amostra pequena não é sentença.")}
+    ${reportSectionHtml("Dados obtidos · app","Tendências da adversária e playlists",
+      HandballPlaybookTendencies.opponentTendenciesHtml(games,team,
+        {clipsByGame:clipsByGameForReports(games)}),
+      "Sistema, zona, atleta, jogada e momento com amostras e denominadores; playlists nascem dos cortes guardados.")}
     ${reportSectionHtml("Dados FAP · oficial","Ameaças oficiais",
       reportPlayersHtml(fapThreats,()=>fapTeam?fapTeam.nome:team,esc,season,
         pl=>[[pl.golosFAP!=null?pl.golosFAP:"—","golos FAP"],[pl.jogosFAP!=null?pl.jogosFAP:"—","jogos FAP"]],true))}

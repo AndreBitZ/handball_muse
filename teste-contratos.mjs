@@ -3,10 +3,11 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.114.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.114.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.114.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.114.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.115.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.115.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.115.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.115.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.115.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -249,6 +250,85 @@ ok("playbook etapa2 eficacia por posse ambas equipas 7m situacao cortes",()=>{
     {"g-pb":clips});
   assert.equal(agg.jogos,1);
   assert.equal(agg.rows.find(r=>r.playId==="p1").posses,2);
+});
+
+
+ok("playbook etapa3 tendencias adversaria sistema zona atleta momento amostras",()=>{
+  const ref={jogada:"Jogada B",jogadaId:"pb",jogadaVarianteId:"",
+    jogadaFase:"ofensiva",jogadaSistema:"3:3",jogadaEquipa:"Equipa B"};
+  const shots=(prefix,n,side,extra)=>Array.from({length:n},(_,i)=>({
+    id:prefix+i,t:60+i*60,parte:1,equipa:side,
+    resultado:i%2?"Defesa":"Golo",situacao:"Igualdade",...extra}));
+  const g1={id:"g-t1",date:"2026-12-01",finished:true,teamName:"Equipa A",
+    oppName:"Equipa B",season:"2026-27",escalao:"Sénior Feminino",events:[
+    ...shots("b",12,"Adversário",{numero:7,jogadora:"Ana",tipo:"Penetração",
+      zona:"Centro",sistemaDefensivo:"6-0",...ref}),
+    ...shots("c",8,"Adversário",{numero:9,jogadora:"Bea",tipo:"Ponta",
+      zona:"Esq",sistemaDefensivo:"5-1",parte:2,situacao:"Superioridade"}),
+    ...shots("a",10,"MinhaEquipa",{numero:4,jogadora:"Cata",tipo:"9m",
+      zona:"Centro",sistemaDefensivo:"6-0"}),
+    {id:"loss",t:1500,parte:1,equipa:"Adversário",numero:7,jogadora:"Ana",
+      resultado:"Perda Bola",situacao:"Igualdade"}]};
+  // Bea shots need part 2 / situation: shots() defaults are overridden by extra.
+  const g2={id:"g-t2",date:"2026-12-08",finished:true,teamName:"Equipa B",
+    oppName:"Equipa A",season:"2026-27",escalao:"Sénior Feminino",events:
+    shots("d",4,"MinhaEquipa",{numero:null,jogadora:"",tipo:"",zona:""})};
+  const clips=[{id:"c1",kind:"posse",status:"confirmado",eventIds:["b0","b1"],
+      possessionId:1,startSeconds:100,endSeconds:130,team:"Adversário",
+      defendingTeam:"MinhaEquipa",system:"6-0",type:"Penetração",zone:"Centro",
+      situation:"Igualdade",part:1,eventGameSecond:60,playId:"pb",
+      playLabel:"Jogada B",playTeam:"Equipa B",
+      athlete:{numero:7,nome:"Ana"},athleteTeam:"Adversário"},
+    {id:"c2",kind:"evento",status:"proposto",eventIds:["b0"],possessionId:1,
+      startSeconds:105,endSeconds:120,team:"Adversário",system:"6-0",
+      playId:"pb",playLabel:"Jogada B",playTeam:"Equipa B"},
+    {id:"c3",kind:"evento",status:"rejeitado",eventIds:["c0"],
+      startSeconds:200,endSeconds:220,team:"Adversário",system:"5-1",
+      type:"Ponta",zone:"Esq"},
+    {id:"c4",kind:"evento",status:"proposto",eventIds:["c1"],
+      startSeconds:300,endSeconds:325,team:"Adversário",
+      defendingTeam:"MinhaEquipa",system:"5-1",type:"Ponta",zone:"Esq",
+      situation:"Superioridade",part:2,eventGameSecond:1900,
+      athlete:{numero:9,nome:"Bea"},athleteTeam:"Adversário"}];
+  const opts={clipsByGame:{"g-t1":{clips,
+    videoUrl:"https://www.youtube.com/watch?v=abc123"}}};
+  const st=PBT.opponentTendencies([g1,g2,{...g1,id:"g-teste",teste:true}],
+    "Equipa B",opts);
+  assert.equal(st.totals.jogos,2);
+  assert.equal(st.totals.remates,24);
+  assert.equal(st.dimensions.sistemaAtaque.rows[0].label,"Contra 6-0");
+  assert.equal(st.dimensions.sistemaAtaque.rows[0].remates,12);
+  assert.equal(st.dimensions.sistemaAtaque.denominadorRemates,24);
+  assert.equal(st.dimensions.sistemaDefesa.rows[0].label,"6-0");
+  assert.equal(st.dimensions.sistemaDefesa.rows[0].remates,10);
+  assert.equal(st.dimensions.zona.rows[0].label,"Penetração Centro");
+  assert.equal(st.dimensions.atleta.rows[0].label,"7 Ana");
+  assert.equal(st.dimensions.atleta.rows[0].perdas,1);
+  assert.ok(st.dimensions.sistemaAtaque.rows
+    .some(r=>r.label==="Sistema sem registo"&&r.remates===4));
+  assert.ok(st.dimensions.situacao.rows
+    .some(r=>r.label==="Superioridade"&&r.remates===8));
+  assert.ok(st.dimensions.bloco.rows.length>=2);
+  assert.equal(st.jogadas[0].label,"Jogada B");
+  assert.equal(st.jogadas[0].posses,12);
+  assert.ok(st.highlights.some(h=>h.dimension==="zona"));
+  assert.ok(st.highlights.some(h=>h.dimension==="jogada"));
+  const playList=st.playlists.find(p=>p.kind==="jogada");
+  assert.equal(playList.total,1); // posse+evento mesmo lance, 1x
+  assert.equal(playList.confirmados,1);
+  assert.match(playList.clips[0].youtubeUrl,/t=100/);
+  assert.equal(st.playlists.filter(p=>p.kind==="zona").length,2);
+  assert.ok(st.playlists.filter(p=>p.kind==="zona").every(p=>p.total===1));
+  assert.ok(!st.playlists.some(p=>p.clips.some(c=>c.clipId==="c3")));
+  const html=PBT.opponentTendenciesHtml([g1,g2],"Equipa B",opts);
+  assert.match(html,/Sistema defensivo dela/);
+  assert.match(html,/Playlists de vídeo por jogada e tendência/);
+  assert.match(html,/12\/24 remates/);
+  assert.match(PBT.opponentTendenciesText([g1,g2],"Equipa B",opts),
+    /Playlist Jogada · Jogada B/);
+  const small=PBT.opponentTendencies([g2],"Equipa B",{});
+  assert.equal(small.highlights.length,0);
+  assert.equal(small.amostra,"muito pequena");
 });
 
 console.log(n + "/" + n + " testes contratos OK");

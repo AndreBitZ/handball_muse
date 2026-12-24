@@ -570,3 +570,29 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       throw new Error(`${file} sem playbook etapa2 ${needle}`);
   }
 }
+
+// Playbook etapa 3: tendencias adversaria (sistema/zona/atleta/jogada/
+// momento) com amostras/denominadores, playlists video por jogada e
+// tendencia no scouting e na consulta; TESTE fora, rejeitados fora.
+{
+  const tendencias = fs.readFileSync(path.join(root,
+    "app/js/34-playbook-tendencias.mjs"), "utf8");
+  for (const needle of ["opponentTendencies", "tendencyPlaylists",
+      "TENDENCY_SAMPLE", "Sistema sem registo", "amostra"])
+    if (!tendencias.includes(needle))
+      throw new Error("playbook etapa3 sem " + needle);
+  if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(tendencias))
+    throw new Error("34-playbook-tendencias atravessou fronteira pura");
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "34-playbook-tendencias.mjs"],
+      ["app/sw.js", "34-playbook-tendencias.mjs"],
+      ["app/js/05-relatorios-fap.mjs", "opponentTendenciesHtml"],
+      ["app/js/05-relatorios-fap.mjs", "opponentTendenciesText"],
+      ["app/js/07h-video-consulta.mjs", "data-tendency-play"],
+      ["app/js/07h-video-consulta.mjs", "Playlists por jogada e tendência"],
+      ["teste-contratos.mjs", "playbook etapa3"],
+      ["teste-app.js", "playbook etapa3 playlists"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem playbook etapa3 ${needle}`);
+  }
+}

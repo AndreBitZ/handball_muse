@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07h-video-consulta.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.114.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.114.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.114.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.114.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.114.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.115.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.115.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.115.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.115.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.115.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -32,10 +32,11 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.114.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.114.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.114.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.114.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.115.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.115.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.115.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.115.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.115.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
@@ -82,6 +83,16 @@ export function consultationSectionHtml(g,meta,canEdit){
   const select=(id,label,allLabel,items,current)=>`<label class="clipConsultFilter"><span>${label}</span>
     <select id="${id}">${consultationOption("",allLabel,current)}${items.map(item=>
       consultationOption(item.key,item.label+" ("+item.count+")",current)).join("")}</select></label>`;
+  const tendencyPlaylists=HandballPlaybookTendencies.tendencyPlaylists(
+    [g],g.oppName,{clipsByGame:{[g.id]:{clips,videoUrl:meta.videoUrl||""}}})
+    .slice(0,12);
+  const tendencyRows=tendencyPlaylists.map((pl,i)=>`<div class="clipSavedSelection">
+    <span><b>${escHtml(pl.label)}</b>
+    <small>${pl.total} lance(s) único(s) · ${pl.confirmados} confirmado(s), ${pl.propostos} por rever · ${fmtClock(pl.duracaoSegundos)} · adversária ${escHtml(g.oppName)}</small></span>
+    <span class="clipSavedActions">
+    <button class="hm-btn" type="button" data-tendency-play="${i}" ${meta.videoId?"":"disabled"}>▶ Playlist</button>
+    <button class="hm-btn" type="button" data-tendency-load="${i}">Minha selecção</button>
+    <button class="hm-btn" type="button" data-tendency-save="${i}">Guardar lista</button></span></div>`).join("");
   const savedRows=saved.map(selection=>{
     const resolved=HandballClipConsultation.selectionConsultationClips(clips,selection);
     const dur=HandballClipConsultation.consultationSummary(resolved.clips).durationSeconds;
@@ -144,6 +155,9 @@ export function consultationSectionHtml(g,meta,canEdit){
     <label class="clipConsultOnly"><input id="clipConsultOnlySelection" type="checkbox" ${filters.onlySelection?"checked":""}> Só Minha selecção</label>
     <button class="hm-btn" type="button" id="clipConsultClearFilters">Limpar filtros</button>
   </div>
+  <div class="clipSelectionSave"><h5>Playlists por jogada e tendência da adversária</h5>
+    <p class="hint">Geradas dos cortes deste jogo: jogada Playbook, sistema, zona, atleta e momento. Lances únicos, rejeitados fora; guardar cria lista sincronizável nos metadados posjogo.</p>
+    ${tendencyRows||'<p class="hint">Sem cortes activos da adversária para playlists. Gera cortes automáticos primeiro.</p>'}</div>
   <div id="clipConsultList" class="clipConsultList"></div>
   <div class="clipSelectionSave">
     <h5>Listas guardadas</h5>
@@ -491,6 +505,30 @@ export function bindConsultationSection(g,rerender){
     const filters=readConsultationFilters(g);
     saveSelection(HandballClipConsultation.uniqueConsultationClips(consultationClipsForGame(g,filters)).map(gr=>gr.clip.id),{...filters});
   };
+  const tendencyPlaylistAt=index=>HandballPlaybookTendencies.tendencyPlaylists(
+    [g],g.oppName,{clipsByGame:{[g.id]:{clips:Object.values(postgameMeta(g).clips||{}),
+      videoUrl:postgameMeta(g).videoUrl||""}}}).slice(0,12)[Number(index)];
+  document.querySelectorAll("[data-tendency-play]").forEach(btn=>btn.onclick=()=>{
+    const pl=tendencyPlaylistAt(btn.dataset.tendencyPlay); if(!pl)return;
+    const byId=new Map(Object.values(postgameMeta(g).clips||{}).map(c=>[String(c.id),c]));
+    playConsultationSequence(g,pl.clips.map(c=>byId.get(c.clipId)).filter(Boolean),pl.label,0);
+  });
+  document.querySelectorAll("[data-tendency-load]").forEach(btn=>btn.onclick=()=>{
+    if(!deviceRole()){mostrarMensagem("Escolhe primeiro o papel deste aparelho em Definições.");return;}
+    const pl=tendencyPlaylistAt(btn.dataset.tendencyLoad); if(!pl)return;
+    upsertClipSelection(g,{...myClipSelection(postgameMeta(g)),
+      clipIds:pl.clips.map(c=>c.clipId),filters:{tendencia:pl.id}});
+    save({touchGame:false}); rerender();
+    mostrarMensagem("Playlist carregada na Minha selecção: "+pl.label+".");
+  });
+  document.querySelectorAll("[data-tendency-save]").forEach(btn=>btn.onclick=()=>{
+    const pl=tendencyPlaylistAt(btn.dataset.tendencySave); if(!pl)return;
+    const selection=saveNamedSelectionForGame(g,pl.label.slice(0,80),
+      pl.clips.map(c=>c.clipId),{tendencia:pl.id});
+    if(!selection){mostrarMensagem("Escolhe primeiro o papel deste aparelho em Definições.");return;}
+    save({touchGame:false}); rerender();
+    mostrarMensagem("Playlist guardada: "+selection.name+" ("+selection.clipIds.length+" corte(s)).");
+  });
   document.querySelectorAll("[data-consult-saved-play]").forEach(btn=>btn.onclick=()=>{
     const meta=postgameMeta(g);
     const selection=(meta.selections||[]).find(s=>s.id===btn.dataset.consultSavedPlay);

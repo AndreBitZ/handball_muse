@@ -2,8 +2,8 @@
 // Video por abas de trabalho; a chave Nvidia vive nas Definicoes.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.114.0";
-import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.114.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.115.0";
+import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.115.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },

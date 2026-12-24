@@ -162,6 +162,9 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
 - **Mapas comparáveis.** Mapas das duas equipas lado a lado com nomes reais,
   filtros Bloco 5 min, Parte, Sistema defensivo, Situação numérica e Tipo,
   um recorte de cada vez. Acumuladas e por jogo onde o assunto é lido.
+- **Scouting com tendências e playlists.** Barras de quota com
+  denominador, amostra nomeada e playlists tocáveis por jogada/tendência;
+  sem destaque quando a amostra é ruído.
 - **Relatório frio e visual.** Cartões premium, KPIs grandes, barras e
   gráficos, pontos fortes e fracos sem suavizar, prioridades implementáveis.
   Nas apresentações do Lusitano, o padrão aprovado é escuro com azul e

@@ -53,8 +53,14 @@ em separado: filtros, acumuladas, relatórios e conclusões não juntam escalõe
   jogada a posse, eventos e corte de vídeo e mede eficácia por posse ligada
   (golos, xG total com n, remates, perdas, 7m e situação) nas duas equipas,
   com cobertura/amostra/denominadores; sem jogada registada não há
-  atribuição inventada. Tendências e playlists por jogada são etapas
-  seguintes.
+  atribuição inventada. Etapa 3 acrescenta tendências da adversária e
+  playlists por jogada/tendência (bullet seguinte).
+- **Tendências da adversária com amostra.** Scouting cruza sistema
+  (ataque dela contra o nosso e defesa dela), zona, atleta, jogada Playbook
+  e momento (parte, bloco de 5 min, situação) só de jogos terminados reais,
+  com denominadores e cobertura; destaque só com amostra suficiente.
+  Playlists de vídeo por jogada e tendência nascem dos cortes guardados,
+  lances únicos e rejeitados fora, no scouting e na consulta de vídeo.
 - **Vídeo só pós-jogo.** Sem gravação, stream ou tracking ao vivo sem nova
   decisão do André. Cortes automáticos a partir dos eventos primeiro; ele
   revê e identifica depois. A filmagem segue a bola em parte do campo:
