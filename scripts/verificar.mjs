@@ -343,7 +343,7 @@ for (const name of pureFiles) {
     throw new Error("app.css sem componente comum estrutural hm-card blocoF");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2`);
 
 // Bloco 1 Boris Cherny: verificacao ponta a ponta segura nao pode sair
 // da rotina. Skill + doc + script sintetico + integracao na qualidade.
@@ -369,6 +369,30 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("qualidade sem ponta-a-ponta no rapido e completo");
   if (!pkg.scripts?.["verificar:ponta-a-ponta"])
     throw new Error("package.json sem verificar:ponta-a-ponta");
+}
+
+
+// Bloco 2 Boris Cherny: principios de produto, design e seguranca com
+// modelo de ameaca vivem no repo e nao podem sair nem esvaziar.
+{
+  const product = fs.readFileSync(path.join(root, "docs/PRODUCT.md"), "utf8");
+  const design = fs.readFileSync(path.join(root, "docs/DESIGN.md"), "utf8");
+  const security = fs.readFileSync(path.join(root, "docs/SECURITY.md"), "utf8");
+  const readme = fs.readFileSync(path.join(root, "README.md"), "utf8");
+  for (const needle of ["Não é uma app só do Lusitano", "Confronto sempre",
+      "Nada inventado", "Dados obtidos", "TESTE não contamina",
+      "Vídeo só pós-jogo", "Publicado não é visto"])
+    if (!product.includes(needle)) throw new Error("PRODUCT.md bloco2 sem " + needle);
+  for (const needle of ["Um só dashboard", "Campo sempre normal",
+      "Bloco Sofrido e Roubo Sofrido", "Popups e toasts são opacos",
+      "Hoje é o fim de semana", "foto pequena fixa"])
+    if (!design.includes(needle)) throw new Error("DESIGN.md bloco2 sem " + needle);
+  for (const needle of ["Modelo de ameaça", "CIPA", "menores",
+      "base paralela", "compare-and-swap", "sem PIN por decisão do André",
+      "Nunca mandar apagar dados do Safari", "Nunca rodar a chave Google"])
+    if (!security.includes(needle)) throw new Error("SECURITY.md bloco2 sem " + needle);
+  for (const needle of ["docs/PRODUCT.md", "docs/DESIGN.md", "docs/SECURITY.md"])
+    if (!readme.includes(needle)) throw new Error("README sem ligacao bloco2 " + needle);
 }
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para

@@ -2,11 +2,11 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { registerModule, callModule } from "./contexto.mjs?v=v8.105.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.105.0";
-import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.105.0";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.105.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.105.0";
+import { registerModule, callModule } from "./contexto.mjs?v=v8.106.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.106.0";
+import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.106.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.106.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.106.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);

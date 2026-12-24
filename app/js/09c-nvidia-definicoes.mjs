@@ -3,10 +3,10 @@
 // esse modulo nao crescer. A chave nunca entra nesta pagina: vive so na
 // memoria do ajudante local. Fora da ponte, um clique abre a ponte activa
 // e o teste arranca la dentro; dentro, o mesmo botao testa directamente.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.105.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.105.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.105.0";
-import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.105.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.106.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.106.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.106.0";
+import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.106.0";
 const $ = (...args) => callModule("$", ...args);
 const deviceRole = (...args) => callModule("deviceRole", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);

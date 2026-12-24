@@ -10,6 +10,13 @@ Ferramentas de análise ao vivo de andebol do Lusitano sénior feminino, constru
 - **docs/especificacao-app.md** — especificação da web app.
 - **modelo/xgolo.md** — modelo xGolo: mapa de zonas, fórmula e valores ajustados.
 
+## Documentos orientadores
+
+- **docs/PRODUCT.md** — para quem, princípios, não-objectivos, autoridade e limites do André, prova e sucesso.
+- **docs/DESIGN.md** — hierarquia visual, Ao vivo, consulta, relatórios e regras de mudança/defeito.
+- **docs/SECURITY.md** — activos, fronteiras, modelo de ameaça, limites duros e publicação/incidente.
+- **docs/definicoes.md** — definições literais do André; **docs/verificacao-ponta-a-ponta.md** — verificação automatizada e no aparelho.
+
 ## Princípios
 
 1. A análise ao vivo nunca é só a nossa equipa: é Lusitano, adversário e o confronto entre elas, em todas as variáveis.
