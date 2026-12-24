@@ -1,11 +1,11 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, normalizeEscalao } from "./contexto.mjs?v=v8.98.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.98.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.98.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, normalizeEscalao } from "./contexto.mjs?v=v8.99.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.99.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.99.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleDriveSync = (...args) => callModule("scheduleDriveSync", ...args);
@@ -169,7 +169,7 @@ function freezeRecoveredClocks(store){
     if(g&&g.clockStart){
       const hb=Number(g.clockHeartbeatAt)||0;
       const delta=hb>g.clockStart?Math.max(0,(hb-g.clockStart)/1000):0;
-      g.clockElapsed=(Number(g.clockElapsed)||0)+delta;
+      g.clockElapsed=Math.min(1800,(Number(g.clockElapsed)||0)+delta);
       g.clockStart=null; g.clockRecoveredPaused=true; changed=true;
     }
   });
@@ -224,43 +224,47 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
 if(!ctx.store || !Array.isArray(ctx.store.games)){
   ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
 }
-ctx.store.appVersion = APP_VERSION;
-if(!Number.isFinite(Number(ctx.store.localRevision)))ctx.store.localRevision=0;
-if(!Number.isFinite(Number(ctx.store.storageVersion)))ctx.store.storageVersion=0;
-if(!ctx.store.deletedGames) ctx.store.deletedGames = {};
-if(!ctx.store.deletedAtletas||typeof ctx.store.deletedAtletas!=="object")ctx.store.deletedAtletas={};
+ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,store=>{
+store.appVersion = APP_VERSION;
+if(!Number.isFinite(Number(store.localRevision)))store.localRevision=0;
+if(!Number.isFinite(Number(store.storageVersion)))store.storageVersion=0;
+if(!store.deletedGames) store.deletedGames = {};
+if(!store.deletedAtletas||typeof store.deletedAtletas!=="object")store.deletedAtletas={};
 // Etapa 6 privacidade: fotos jovens desligadas por defeito, ligaveis em Definicoes.
-if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
-if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
-if(!Array.isArray(ctx.store.dashboardTiles))ctx.store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
-delete ctx.store.posicoesZerozero;
+if(store.photosSenior===undefined)store.photosSenior=true;
+if(store.photosYouth===undefined)store.photosYouth=false;
+if(!Array.isArray(store.dashboardTiles))store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
+delete store.posicoesZerozero;
 // Etapa 2: metadados pos-jogo separados dos jogos/eventos.
-ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
-  deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});
-if(ctx.store.pendingDriveSync===undefined) ctx.store.pendingDriveSync = true;
-if(!ctx.store.deviceId) ctx.store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
-if(!ctx.store.atletas) ctx.store.atletas = {};
-if(ctx.store.focusModeEnabled===undefined)
-  ctx.store.focusModeEnabled=(ctx.store.games||[]).some(g=>g&&!g.finished&&g.focusPlayer);
-if(ctx.store.goalZoneEnabled===undefined) ctx.store.goalZoneEnabled=false;
-if(ctx.store.playEnabled===undefined) ctx.store.playEnabled=false;
-if(!Array.isArray(ctx.store.plays)) ctx.store.plays=[];
-if(!Array.isArray(ctx.store.treinos)) ctx.store.treinos=[];
-if(!ctx.store.deletedTreinos||typeof ctx.store.deletedTreinos!=="object") ctx.store.deletedTreinos={};
-if(ctx.store.voiceEnabled===undefined) ctx.store.voiceEnabled=false;
-freezeRecoveredClocks(ctx.store);
-ctx.store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; classifyGame(g); });
+store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
+  deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
+if(store.pendingDriveSync===undefined) store.pendingDriveSync = true;
+if(!store.deviceId) store.deviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,9);
+if(!store.atletas) store.atletas = {};
+if(store.focusModeEnabled===undefined)
+  store.focusModeEnabled=(store.games||[]).some(g=>g&&!g.finished&&g.focusPlayer);
+if(store.goalZoneEnabled===undefined) store.goalZoneEnabled=false;
+if(store.playEnabled===undefined) store.playEnabled=false;
+if(!Array.isArray(store.plays)) store.plays=[];
+if(!Array.isArray(store.treinos)) store.treinos=[];
+if(!store.deletedTreinos||typeof store.deletedTreinos!=="object") store.deletedTreinos={};
+if(store.voiceEnabled===undefined) store.voiceEnabled=false;
+freezeRecoveredClocks(store);
+store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; classifyGame(g); });
 // Fase 1 camadas: contratos versionados, migracao aditiva nao destrutiva.
 // Erros de contrato nao bloqueiam registo; ficam em contractReport p/ diagnostico.
-ctx.contractReport= (typeof HandballContracts!=="undefined") ? HandballContracts.migrateStore(ctx.store) : null;
-sanitizeDeletedGames(ctx.store);
+ctx.contractReport= (typeof HandballContracts!=="undefined") ? HandballContracts.migrateStore(store) : null;
+sanitizeDeletedGames(store);
+});
 ctx.game= ctx.store.games.find(g => g.id===ctx.store.current) || ctx.store.games[0] || newGame("Sem jogo");
 ctx.applyingRemote= false; ctx.localChangeCounter= 0;
 ctx.pendingResult= null; ctx.wakeLock= null; ctx.wizard= null; ctx.pendingShot= null;
 // Migração de jogos guardados por versões anteriores
-if(ctx.game.defLus===undefined) ctx.game.defLus = "6-0";
-if(ctx.game.defAdv===undefined) ctx.game.defAdv = "6-0";
-ctx.game.courtFlip=false; // campo nunca espelhado, tambem em jogos antigos por terminar
+ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+  if(g.defLus===undefined) g.defLus = "6-0";
+  if(g.defAdv===undefined) g.defAdv = "6-0";
+  g.courtFlip=false; // campo nunca espelhado, tambem em jogos antigos por terminar
+},{validate:"lifecycle",snapshot:false});
 const $ = id => document.getElementById(id);
 // Etapa 7: IndexedDB por entidades e a fonte principal de arranque.
 // localStorage guarda apenas definicoes/emergencia do jogo activo; a copia
@@ -432,7 +436,10 @@ async function idbWritePlan(plan){
 function buildPersistPlan(full){
   if(!ctx._coreAdopted)
     throw new Error("Base ainda nao adoptada; persistencia recusada para nao gravar base parcial");
-  ctx.store.storageVersion=2;
+  if(ctx.store.storageVersion!==2)
+    ctx.mutateStore(ctx.domainActions.STORE_PERSISTED,store=>{
+      store.storageVersion=2;
+    },{snapshotKeys:["storageVersion"]});
   const sig=HandballLocalStorage.signatures(ctx.store);
   if(!ctx._deferredLoaded){
     // FAP/treinos ainda nao adoptados: as assinaturas em memoria sao de
@@ -583,25 +590,29 @@ async function idbReadEntities(includeDeferred){
   return out;
 }
 function adoptStore(store){
-  ctx.store=sanitizeDeletedGames(store);
-  if(!Array.isArray(ctx.store.games))ctx.store.games=[];
-  if(!ctx.store.atletas)ctx.store.atletas={};
-  if(!Array.isArray(ctx.store.treinos))ctx.store.treinos=[];
-  if(!ctx.store.deletedGames)ctx.store.deletedGames={};
-  if(!ctx.store.deletedAtletas)ctx.store.deletedAtletas={};
-  if(!ctx.store.deletedTreinos)ctx.store.deletedTreinos={};
-  ctx.store.appVersion=APP_VERSION;
-  freezeRecoveredClocks(ctx.store);
-  ctx.store.games.forEach(g=>{if(!g.updatedAt)g.updatedAt=g.createdAt||"1970-01-01T00:00:00.000Z";classifyGame(g);});
-  // P0 dados: identidade invertida so migra com FAP presente e prova
-  // completa; sem FAP (diferido) espera por loadDeferredData/sync.
-  if(ctx.store.fap&&ctx.store.fap.escaloes)
-    HandballPriority.migrateInvertedGames(ctx.store);
-  ctx.contractReport=HandballContracts.migrateStore(ctx.store);
+  const candidate=sanitizeDeletedGames(store);
+  ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,next=>{
+    if(!Array.isArray(next.games))next.games=[];
+    if(!next.atletas)next.atletas={};
+    if(!Array.isArray(next.treinos))next.treinos=[];
+    if(!next.deletedGames)next.deletedGames={};
+    if(!next.deletedAtletas)next.deletedAtletas={};
+    if(!next.deletedTreinos)next.deletedTreinos={};
+    next.appVersion=APP_VERSION;
+    freezeRecoveredClocks(next);
+    next.games.forEach(g=>{if(!g.updatedAt)g.updatedAt=g.createdAt||"1970-01-01T00:00:00.000Z";classifyGame(g);});
+    // P0 dados: identidade invertida so migra com FAP presente e prova
+    // completa; sem FAP (diferido) espera por loadDeferredData/sync.
+    if(next.fap&&next.fap.escaloes)
+      HandballPriority.migrateInvertedGames(next);
+    ctx.contractReport=HandballContracts.migrateStore(next);
+    const activeNow=next.games.find(g=>g.id===next.activeGameId&&!g.finished);
+    if(!activeNow){next.activeGameId=null;if(next.uiTab==="live")next.uiTab="inicio";}
+    if(activeNow)next.current=activeNow.id;
+  },{store:candidate});
+  ctx.replaceStore(ctx.domainActions.STORE_ADOPTED,candidate);
   const active=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished);
-  if(!active){ctx.store.activeGameId=null;if(ctx.store.uiTab==="live")ctx.store.uiTab="inicio";}
   ctx.game=active||ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
-  if(active)ctx.store.current=active.id;
   const sig=HandballLocalStorage.signatures(ctx.store);
   if(!ctx._deferredLoaded){
     // Nucleo adoptado, FAP/treinos ainda nao: nao reclamar assinaturas
@@ -640,14 +651,17 @@ async function loadDeferredData(){
       if(deletedAt&&String(t.updatedAt||"")<=String(deletedAt))return;
       treinoById.set(t.id,t);
     });
-    ctx.store.treinos=[...treinoById.values()];
     const score=f=>{if(!f||!f.escaloes)return -1;let n=0;Object.values(f.escaloes).forEach(e=>{if(e)n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.calendario||[]).length*4+(e.calendario||[]).filter(j=>j&&j.golosCasa==null).length*2+(e.classificacao||[]).length*5;});return n;};
-    if(fap&&score(fap)>=score(ctx.store.fap))ctx.store.fap=fap;
-    sanitizeDeletedGames(ctx.store);
     // P0 dados: com FAP adoptado, migrar identidade invertida provada
     // antes de qualquer leitura agregada; persistencia abaixo grava-a.
-    const identityMigrations=ctx.store.fap&&ctx.store.fap.escaloes
-      ? HandballPriority.migrateInvertedGames(ctx.store) : [];
+    const identityMigrations=ctx.mutateStore(
+      ctx.domainActions.STORE_MIGRATED,store=>{
+        store.treinos=[...treinoById.values()];
+        if(fap&&score(fap)>=score(store.fap))store.fap=fap;
+        sanitizeDeletedGames(store);
+        return store.fap&&store.fap.escaloes
+          ? HandballPriority.migrateInvertedGames(store) : [];
+      });
     // So agora, depois de ler e fundir na store adoptada, esta carregado.
     ctx._deferredLoaded=true; ctx._deferredError=null;
     ctx.bootTimings=Object.assign({},ctx.bootTimings,{deferredMs:Math.round((typeof performance!=="undefined"?performance.now():Date.now())-_t0)});
@@ -691,10 +705,13 @@ async function idbBootOnce(){
       throw new Error("Leitura IndexedDB incompleta (jogos/eventos nao batem); base parcial nao adoptada nem gravada");
     const store=HandballContracts.reconstructStore(ent,{});
     if(source==="entidades+emergencia"&&emergency&&emergency.activeGame){
-      const i=store.games.findIndex(g=>g.id===emergency.activeGame.id);
-      if(i>=0)store.games[i]=emergency.activeGame;else store.games.push(emergency.activeGame);
-      Object.assign(store,emergency.settings||{});
-      store.localRevision=emergency.localRevision;
+      ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,next=>{
+        const i=next.games.findIndex(g=>g.id===emergency.activeGame.id);
+        if(i>=0)next.games[i]=emergency.activeGame;
+        else next.games.push(emergency.activeGame);
+        Object.assign(next,emergency.settings||{});
+        next.localRevision=emergency.localRevision;
+      },{store});
     }
     ctx._deferredLoaded=false;
     adoptStore(store);
@@ -782,12 +799,17 @@ const save = (opts) => {
     // Pos-jogo/preferencias gravam metadados sem tocar no jogo: updatedAt
     // so muda quando o registo do jogo muda (senao o Mac bloqueava a
     // propria sincronizacao de posjogo pelo ambito de escrita).
-    if(ctx.game&&!(opts&&opts.touchGame===false))ctx.game.updatedAt=new Date().toISOString();
-    ctx.store.pendingDriveSync=true;
+    if(ctx.game&&!(opts&&opts.touchGame===false))
+      ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+        g.updatedAt=new Date().toISOString();
+      },{validate:"lifecycle",snapshot:false});
     ctx.localChangeCounter++;
   }
-  ctx.store.localRevision=(Number(ctx.store.localRevision)||0)+1;
-  ctx.store.storageVersion=2;
+  ctx.mutateStore(ctx.domainActions.STORE_PERSISTED,store=>{
+    if(!ctx.applyingRemote)store.pendingDriveSync=true;
+    store.localRevision=(Number(store.localRevision)||0)+1;
+    store.storageVersion=2;
+  },{snapshotKeys:["pendingDriveSync","localRevision","storageVersion"]});
   const generation=++ctx._saveGeneration;
   const emergencyOk=writeEmergency();
   setSaveStatus("a-guardar",generation,emergencyOk);
@@ -804,18 +826,20 @@ function emptyUnfinishedGames(){
 }
 function realGames(){ return ctx.store.games.filter(g=>!g.teste && !isEmptyGame(g)); }
 function deleteGameWithTombstone(id){
-  if(!ctx.store.deletedGames) ctx.store.deletedGames={};
   const deletedAt=new Date().toISOString();
-  ctx.store.deletedGames[id]=deletedAt; // tombstone: não volta no sync
-  // O mesmo tombstone nos metadados pos-jogo: cortes/video do jogo apagado
-  // nao ressuscitam de uma copia antiga do outro aparelho.
-  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
-  deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});
-  ctx.store.posjogo.deletedGames[id]=deletedAt;
-  delete ctx.store.posjogo.games[id];
-  ctx.store.games=ctx.store.games.filter(g=>g.id!==id);
-  if(ctx.store.activeGameId===id) ctx.store.activeGameId=null;
-  if(ctx.store.current===id) ctx.store.current=ctx.store.games[0]?ctx.store.games[0].id:null;
+  ctx.mutateStore(ctx.domainActions.GAME_REMOVED,store=>{
+    if(!store.deletedGames) store.deletedGames={};
+    store.deletedGames[id]=deletedAt; // tombstone: não volta no sync
+    // O mesmo tombstone nos metadados pos-jogo: cortes/video do jogo apagado
+    // nao ressuscitam de uma copia antiga do outro aparelho.
+    store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
+      deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
+    store.posjogo.deletedGames[id]=deletedAt;
+    delete store.posjogo.games[id];
+    store.games=store.games.filter(g=>g.id!==id);
+    if(store.activeGameId===id) store.activeGameId=null;
+    if(store.current===id) store.current=store.games[0]?store.games[0].id:null;
+  },{focus:{gameId:null}});
   if(typeof ctx.selectedGameId!=="undefined" && ctx.selectedGameId===id) ctx.selectedGameId=null;
   if(ctx.game && ctx.game.id===id){ ctx.game=ctx.store.games[0]||newGame("Sem jogo"); ctx.pendingResult=null; }
   save();
@@ -882,13 +906,16 @@ function scrubAthleteIdentity(store,cipa,knownNames,deletedAt){
 }
 function deleteAthleteWithTombstone(cipa){
   const key=String(cipa||""); if(!key)return false;
-  if(!ctx.store.deletedAtletas)ctx.store.deletedAtletas={};
   const deletedAt=new Date().toISOString();
-  ctx.store.deletedAtletas[key]=deletedAt;
   const fotoApagar=ctx.store.atletas&&ctx.store.atletas[key]&&ctx.store.atletas[key].fotoUrl;
-  scrubAthleteIdentity(ctx.store,key,null,deletedAt);
+  ctx.mutateStore(ctx.domainActions.ATHLETE_REMOVED,store=>{
+    if(!store.deletedAtletas)store.deletedAtletas={};
+    store.deletedAtletas[key]=deletedAt;
+    scrubAthleteIdentity(store,key,null,deletedAt);
+    store.pendingDriveSync=true;
+  },{validate:"athlete",focus:{athleteKey:key}});
   if(fotoApagar)clearPhotoCacheUrls([fotoApagar]).catch(()=>{});
-  ctx.store.pendingDriveSync=true; save(); return true;
+  save(); return true;
 }
 export const api = registerModule("02-store-migracao.mjs", { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, flushLocalSave, setSaveStatus, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone });
 export { LEGACY_HOME_KEY, normalizeGameKeys, classifyGame, validateGame, newGame, _rawStore, $, idbOpen, idbTxDone, idbGet, idbGetAll, idbQueryIndex, idbMirror, idbReadEntities, idbRestoreIfNeeded, idbBoot, loadDeferredData, queuePersist, flushLocalSave, setSaveStatus, writeEmergency, refreshQuotaStatus, save, isEmptyGame, emptyUnfinishedGames, realGames, deleteGameWithTombstone, deleteEmptyGame, freezeRecoveredClocks, sanitizeDeletedGames, scrubAthleteIdentity, deleteAthleteWithTombstone };

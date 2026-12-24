@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.98.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.99.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.99.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -145,8 +145,12 @@ function renderPlayers(){
     : "";
   // Scouting focado e registo rapido so se activam/desactivam nas
   // Definicoes. O Ao vivo apenas respeita a preferencia guardada.
-  if(!ctx.game.finished)ctx.game.fastMode=!!ctx.store.fastModeDefault;
-  if(!ctx.store.focusModeEnabled)ctx.game.focusPlayer=null;
+  if((!ctx.game.finished&&ctx.game.fastMode!==!!ctx.store.fastModeDefault)||
+     (!ctx.store.focusModeEnabled&&ctx.game.focusPlayer!==null))
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+      if(!g.finished)g.fastMode=!!ctx.store.fastModeDefault;
+      if(!ctx.store.focusModeEnabled)g.focusPlayer=null;
+    },{validate:"lifecycle",snapshot:false});
   normalizeCourtState(ctx.game);
   autoSituacao();
   const courtLabel=team=>team==="MinhaEquipa"?homeLabel():oppLabel();

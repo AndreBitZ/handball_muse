@@ -1,12 +1,12 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.98.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.98.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.99.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.99.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -58,12 +58,13 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.98.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.99.0";
 // __HM_BODY__
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
   if(!atletas.length) return;
-  ctx.store.games.forEach(g=>{
+  ctx.mutateStore(ctx.domainActions.ATHLETE_UPDATED,store=>{
+  store.games.forEach(g=>{
     classifyGame(g);
     [["MinhaEquipa",g.teamName],["Adversário",g.oppName]].forEach(([key,team])=>{
       if(!g.rosters || !Array.isArray(g.rosters[key])) return;
@@ -85,18 +86,20 @@ export function linkAthletesToRosters(){
       });
     });
   });
+  },{snapshotKeys:["games"]});
 }
 export function mergeDriveDatabase(remote){
   if(!remote || remote.schema !== "handball_muse_database" || !Array.isArray(remote.games))
     throw new Error("O ficheiro de base de dados na Drive não tem formato reconhecido. Nada foi apagado.");
   if((Number(remote.version)||1) > 2)
     throw new Error("A base de dados na Drive é de uma versão mais nova ("+remote.version+"). Actualiza a app antes de sincronizar; nada foi sobrescrito.");
-  const deleted = Object.assign({}, ctx.store.deletedGames || {});
+  ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
+  const deleted = Object.assign({}, store.deletedGames || {});
   Object.entries(remote.deletedGames || {}).forEach(([id,when]) => {
     if(!deleted[id] || when > deleted[id]) deleted[id] = when;
   });
   const versionsById = new Map();
-  [...ctx.store.games, ...remote.games].forEach(g => { normalizeGameKeys(g);
+  [...store.games, ...remote.games].forEach(g => { normalizeGameKeys(g);
     if(!g || !g.id || !Array.isArray(g.events)) return;
     if(!versionsById.has(g.id)) versionsById.set(g.id,[]);
     versionsById.get(g.id).push(g);
@@ -166,14 +169,14 @@ export function mergeDriveDatabase(remote){
     const deletedAt = deleted[g.id];
     return !deletedAt || (g.updatedAt || "") > deletedAt;
   });
-  const currentId = games.some(g => g.id === ctx.store.current) ? ctx.store.current :
+  const currentId = games.some(g => g.id === store.current) ? store.current :
     (games.some(g => g.id === remote.current) ? remote.current : (games[0]?games[0].id:null));
-  const deletedTreinos=Object.assign({},ctx.store.deletedTreinos||{});
+  const deletedTreinos=Object.assign({},store.deletedTreinos||{});
   Object.entries(remote.deletedTreinos||{}).forEach(([id,when])=>{
     if(!deletedTreinos[id]||when>deletedTreinos[id])deletedTreinos[id]=when;
   });
   const treinoById=new Map();
-  [...(ctx.store.treinos||[]),...(remote.treinos||[])].forEach(t=>{
+  [...(store.treinos||[]),...(remote.treinos||[])].forEach(t=>{
     if(!t||!t.id||!t.date||!t.escalao||!t.teamName)return;
     const prev=treinoById.get(t.id);
     if(!prev||String(t.updatedAt||"")>=String(prev.updatedAt||""))treinoById.set(t.id,t);
@@ -182,17 +185,17 @@ export function mergeDriveDatabase(remote){
     const deletedAt=deletedTreinos[t.id];
     return !deletedAt||String(t.updatedAt||"")>deletedAt;
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
-  const deletedAtletas=Object.assign({},ctx.store.deletedAtletas||{});
+  const deletedAtletas=Object.assign({},store.deletedAtletas||{});
   Object.entries(remote.deletedAtletas||{}).forEach(([cipa,when])=>{
     if(!deletedAtletas[cipa]||when>deletedAtletas[cipa])deletedAtletas[cipa]=when;});
-  const atletas=Object.assign({},ctx.store.atletas||{});
+  const atletas=Object.assign({},store.atletas||{});
   Object.entries(remote.atletas||{}).forEach(([cipa,a])=>{
     if(deletedAtletas[cipa])return;
     atletas[cipa]=HandballFragments.mergeAthlete(atletas[cipa],a);
   });
   // Atleta apagada (tombstone local ou remoto): foto sai da cache local.
   const fotosApagadas=Object.keys(deletedAtletas)
-    .map(k=>(ctx.store.atletas||{})[k]&&(ctx.store.atletas||{})[k].fotoUrl).filter(Boolean);
+    .map(k=>(store.atletas||{})[k]&&(store.atletas||{})[k].fotoUrl).filter(Boolean);
   if(fotosApagadas.length)clearPhotoCacheUrls(fotosApagadas).catch(()=>{});
   Object.keys(deletedAtletas).forEach(k=>delete atletas[k]);
   Object.values(atletas).forEach(a=>{
@@ -202,43 +205,43 @@ export function mergeDriveDatabase(remote){
   });
   games.forEach(classifyGame);
   const equipas=new Map();
-  [...(remote.equipas||[]),...(ctx.store.equipas||[])].forEach(t=>{
+  [...(remote.equipas||[]),...(store.equipas||[])].forEach(t=>{
     if(!t||!t.name)return; const k=[t.season||"",t.escalao||"",slugId(t.name)].join("|");
     const prev=equipas.get(k);
     if(!prev||String(t.updatedAt||"")>String(prev.updatedAt||"")||Object.keys(t).length>Object.keys(prev).length)equipas.set(k,t);
   });
   ctx.applyingRemote = true;
-  if(!ctx.store.minhaEquipa && remote.minhaEquipa) ctx.store.minhaEquipa=remote.minhaEquipa;
-  ctx.store.equipas=[...equipas.values()];
-  ctx.store.atletas = atletas;
-  ctx.store.fap = HandballFragments.chooseFap(ctx.store.fap,remote.fap);
-  delete ctx.store.posicoesZerozero;
+  if(!store.minhaEquipa && remote.minhaEquipa) store.minhaEquipa=remote.minhaEquipa;
+  store.equipas=[...equipas.values()];
+  store.atletas = atletas;
+  store.fap = HandballFragments.chooseFap(store.fap,remote.fap);
+  delete store.posicoesZerozero;
   // Preferencias com carimbo: vence o mais recente; sem carimbo remoto,
   // nunca regredir a escolha local (desligar explicito fica desligado).
-  const localPrefsAt=String(ctx.store.prefsUpdatedAt||""), remotePrefsAt=String(remote.prefsUpdatedAt||"");
+  const localPrefsAt=String(store.prefsUpdatedAt||""), remotePrefsAt=String(remote.prefsUpdatedAt||"");
   if(remotePrefsAt && remotePrefsAt>localPrefsAt){
-    if(remote.fastModeDefault!==undefined)ctx.store.fastModeDefault=!!remote.fastModeDefault;
-    if(remote.focusModeEnabled!==undefined)ctx.store.focusModeEnabled=!!remote.focusModeEnabled;
-    if(remote.goalZoneEnabled!==undefined)ctx.store.goalZoneEnabled=!!remote.goalZoneEnabled;
-    if(remote.playEnabled!==undefined)ctx.store.playEnabled=!!remote.playEnabled;
-    if(Array.isArray(remote.plays))ctx.store.plays=remote.plays;
-    if(remote.voiceEnabled!==undefined)ctx.store.voiceEnabled=!!remote.voiceEnabled;
-    if(remote.photosSenior!==undefined)ctx.store.photosSenior=!!remote.photosSenior;
-    if(remote.photosYouth!==undefined)ctx.store.photosYouth=!!remote.photosYouth;
-    if(Array.isArray(remote.dashboardTiles))ctx.store.dashboardTiles=remote.dashboardTiles;
-    ctx.store.prefsUpdatedAt=remotePrefsAt;
+    if(remote.fastModeDefault!==undefined)store.fastModeDefault=!!remote.fastModeDefault;
+    if(remote.focusModeEnabled!==undefined)store.focusModeEnabled=!!remote.focusModeEnabled;
+    if(remote.goalZoneEnabled!==undefined)store.goalZoneEnabled=!!remote.goalZoneEnabled;
+    if(remote.playEnabled!==undefined)store.playEnabled=!!remote.playEnabled;
+    if(Array.isArray(remote.plays))store.plays=remote.plays;
+    if(remote.voiceEnabled!==undefined)store.voiceEnabled=!!remote.voiceEnabled;
+    if(remote.photosSenior!==undefined)store.photosSenior=!!remote.photosSenior;
+    if(remote.photosYouth!==undefined)store.photosYouth=!!remote.photosYouth;
+    if(Array.isArray(remote.dashboardTiles))store.dashboardTiles=remote.dashboardTiles;
+    store.prefsUpdatedAt=remotePrefsAt;
   }else if(!localPrefsAt && !remotePrefsAt){
-    if(ctx.store.fastModeDefault===undefined && remote.fastModeDefault!==undefined)ctx.store.fastModeDefault=!!remote.fastModeDefault;
-    if(Array.isArray(remote.plays) && remote.plays.length && !(ctx.store.plays||[]).length)ctx.store.plays=remote.plays;
-    if(remote.voiceEnabled!==undefined && ctx.store.voiceEnabled===undefined)ctx.store.voiceEnabled=!!remote.voiceEnabled;
+    if(store.fastModeDefault===undefined && remote.fastModeDefault!==undefined)store.fastModeDefault=!!remote.fastModeDefault;
+    if(Array.isArray(remote.plays) && remote.plays.length && !(store.plays||[]).length)store.plays=remote.plays;
+    if(remote.voiceEnabled!==undefined && store.voiceEnabled===undefined)store.voiceEnabled=!!remote.voiceEnabled;
   }
-  ctx.store.treinos=treinos;
-  ctx.store.deletedTreinos=deletedTreinos;
-  ctx.store.deletedAtletas=deletedAtletas;
+  store.treinos=treinos;
+  store.deletedTreinos=deletedTreinos;
+  store.deletedAtletas=deletedAtletas;
   const deletedAthleteNames={};
   Object.keys(deletedAtletas).forEach(cipa=>{
     const names=new Set();
-    [ctx.store.atletas,remote.atletas,atletas].forEach(src=>{
+    [store.atletas,remote.atletas,atletas].forEach(src=>{
       const a=src&&src[cipa]; if(a){[a.nome,a.nomeCompleto,a.nomeCurto].filter(Boolean).forEach(n=>names.add(n));}});
     [...games,...(remote.games||[])].forEach(g=>{
       (g.events||[]).forEach(e=>{if(String(e.cipa||"")===cipa&&e.jogadora)names.add(e.jogadora);});
@@ -248,7 +251,7 @@ export function mergeDriveDatabase(remote){
     deletedAthleteNames[cipa]=[...names];
   });
   // Tombstone limpa identidade tambem em jogos/treinos vindos de outro aparelho.
-  Object.keys(deletedAtletas).forEach(k=>{try{ctx.scrubAthleteIdentity&&ctx.scrubAthleteIdentity(ctx.store,k);}catch(e){}});
+  Object.keys(deletedAtletas).forEach(k=>{try{ctx.scrubAthleteIdentity&&ctx.scrubAthleteIdentity(store,k);}catch(e){}});
   games.forEach(g=>Object.keys(deletedAtletas).forEach(k=>{
     (g.events||[]).forEach(e=>{if(String(e.cipa||"")===k){delete e.cipa;e.jogadora="";}});
     Object.values(g.rosters||{}).forEach(r=>(r||[]).forEach(pl=>{if(String(pl[2]||"")===k){pl[1]="";pl[2]="";}}));
@@ -258,31 +261,32 @@ export function mergeDriveDatabase(remote){
   // os metadados uma vez; depois os metadados mandam na leitura do video.
   // Prioridade 6: limpeza DEPOIS da fusao; copia remota antiga nao
   // ressuscita nome/CIPA/link/cortes de atleta ou jogo apagado.
-  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(
+  store.posjogo=HandballPostgameSync.applyPostgameDeletions(
     HandballPostgameSync.seedPostgameFromGames(
-      HandballPostgameSync.mergePostgameMetadata(ctx.store.posjogo,remote.posjogo),games),
+      HandballPostgameSync.mergePostgameMetadata(store.posjogo,remote.posjogo),games),
     {deletedGames:deleted,deletedAtletas,athleteNames:deletedAthleteNames});
   games.forEach(g=>{
-    const meta=ctx.store.posjogo.games[g.id];
+    const meta=store.posjogo.games[g.id];
     if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
       g.videoOffsetSeconds=meta.videoOffsets[1]||0;
       if(meta.localMp4)g.videoLocal={...meta.localMp4}; else delete g.videoLocal; }
     else { g.videoUrl=""; g.videoOffsets={1:0,2:0}; g.videoOffsetSeconds=0; delete g.videoLocal; }
   });
-  ctx.store.games = games;
+  store.games = games;
   // P0 dados: FAP ja escolhido; migrar identidade invertida provada
   // antes de gravar, para a Drive receber o jogo corrigido uma vez.
-  HandballPriority.migrateInvertedGames(ctx.store);
-  ctx.store.deletedGames = deleted;
-  ctx.store.current = currentId;
+  HandballPriority.migrateInvertedGames(store);
+  store.deletedGames = deleted;
+  store.current = currentId;
   linkAthletesToRosters();
   ctx.game = games.find(g => g.id === currentId) || games[0] || newGame("Sem jogo");
   // Modos so mudam nas Definicoes: preferencia guardada manda no jogo
   // activo apos fusao, sem controlo escondido no Ao vivo.
   games.forEach(g=>{ if(!g.finished){
-    g.fastMode=!!ctx.store.fastModeDefault;
-    if(!ctx.store.focusModeEnabled)g.focusPlayer=null;
+    g.fastMode=!!store.fastModeDefault;
+    if(!store.focusModeEnabled)g.focusPlayer=null;
   }});
+  },{onError:()=>{ctx.applyingRemote=false;}});
   save();
   ctx.applyingRemote = false;
   render();

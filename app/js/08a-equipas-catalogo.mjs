@@ -1,10 +1,10 @@
 // handball_muse dominio equipas: 08a-equipas-catalogo.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.98.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.99.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -188,7 +188,10 @@ export function criarJogoComEquipas(opts,teste){
   g.teste=!!teste;
   const applied=aplicarEquipasAoJogo(g,{...opts,jornada:jornada?"J"+String(+jornada[0]).padStart(2,"0"):""});
   if(!applied)return null;
-  ctx.store.games.push(g);ctx.store.current=g.id;ctx.store.activeGameId=g.id;ctx.game=g;
+  ctx.mutateStore(ctx.domainActions.GAME_ADDED,store=>{
+    store.games.push(g);store.current=g.id;store.activeGameId=g.id;
+  },{snapshotKeys:["games","current","activeGameId"]});
+  ctx.game=g;
   save();setTab("live");render();
   return {game:g,...applied};
 }

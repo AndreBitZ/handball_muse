@@ -1,21 +1,29 @@
 // handball_muse modulo 11b-etapa3-voz.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
-import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.99.0";
+import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const finishShot = (...args) => callModule("finishShot", ...args);
 function ensureTrainingStore(){
-  if(!Array.isArray(ctx.store.treinos))ctx.store.treinos=[];
-  if(!ctx.store.deletedTreinos||typeof ctx.store.deletedTreinos!=="object")ctx.store.deletedTreinos={};
+  if(!Array.isArray(ctx.store.treinos)||
+     !ctx.store.deletedTreinos||typeof ctx.store.deletedTreinos!=="object")
+    ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,store=>{
+      if(!Array.isArray(store.treinos))store.treinos=[];
+      if(!store.deletedTreinos||typeof store.deletedTreinos!=="object")
+        store.deletedTreinos={};
+    },{snapshotKeys:["treinos","deletedTreinos"]});
   // Voz OFF por defeito (extra opcional). Preferencia explicita existente
   // respeita-se: ligar em Definicoes grava voiceEnabled=true E
   // prefsUpdatedAt. Um true antigo sem prefsUpdatedAt e o defeito antigo
   // da app, nao uma escolha distinguivel: passa a desligado uma vez.
-  if(ctx.store.voiceEnabled===undefined)ctx.store.voiceEnabled=false;
-  else if(ctx.store.voiceEnabled===true && !ctx.store.prefsUpdatedAt && !ctx.store.voiceExplicit)
-    ctx.store.voiceEnabled=false;
+  if(ctx.store.voiceEnabled===undefined||
+     (ctx.store.voiceEnabled===true&&!ctx.store.prefsUpdatedAt&&
+      !ctx.store.voiceExplicit))
+    ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
+      store.voiceEnabled=false;
+    },{snapshotKeys:["voiceEnabled"]});
   return ctx.store.treinos;
 }
 // ---------- Voz opcional, sempre confirmada ----------
@@ -117,7 +125,10 @@ function cancelVoicePreview(){
 function confirmVoicePreview(){
   if(!ctx.voicePending||!ctx.voicePending.valid)return false;
   const cmd=ctx.voicePending;ctx.voicePending=null;
-  ctx.game.team=cmd.equipa;ctx.game.player=cmd.player;ctx.pendingResult=cmd.resultado;
+  ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+    g.team=cmd.equipa;g.player=cmd.player;
+  },{validate:"lifecycle",snapshot:false});
+  ctx.pendingResult=cmd.resultado;
   if($("voicePreview"))$("voicePreview").hidden=true;
   const gravou=SHOT_RESULTS.includes(cmd.resultado)?finishShot(cmd.tipo,cmd.zona):addEvent(cmd.tipo,cmd.zona);
   if($("voiceStatus"))$("voiceStatus").textContent=gravou

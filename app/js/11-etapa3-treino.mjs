@@ -1,7 +1,7 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.99.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
@@ -86,17 +86,21 @@ function saveTrainingSession(session){
     createdAt:session.createdAt||now,updatedAt:now,schemaVersion:1,origem:"app",confianca:"alta",confiancaScore:0.9
   };
   clean.presencas.forEach(p=>p.cargaTotal=trainingLoadOf(p));
-  const i=ctx.store.treinos.findIndex(s=>s.id===clean.id);
-  if(i>=0)ctx.store.treinos[i]=clean;else ctx.store.treinos.push(clean);
-  delete ctx.store.deletedTreinos[clean.id];
+  ctx.mutateStore(ctx.domainActions.TRAINING_UPDATED,store=>{
+    const i=store.treinos.findIndex(s=>s.id===clean.id);
+    if(i>=0)store.treinos[i]=clean;else store.treinos.push(clean);
+    delete store.deletedTreinos[clean.id];
+  },{snapshotKeys:["treinos","deletedTreinos"]});
   save();
   return clean;
 }
 async function deleteTrainingSession(id){
   ensureTrainingStore();
   if(!await confirmarNaApp("Apagar esta sessão de treino? Fica marcada como apagada para não voltar na sincronização."))return false;
-  ctx.store.deletedTreinos[id]=new Date().toISOString();
-  ctx.store.treinos=ctx.store.treinos.filter(s=>s.id!==id);
+  ctx.mutateStore(ctx.domainActions.TRAINING_REMOVED,store=>{
+    store.deletedTreinos[id]=new Date().toISOString();
+    store.treinos=store.treinos.filter(s=>s.id!==id);
+  },{snapshotKeys:["treinos","deletedTreinos"]});
   save();return true;
 }
 function renderTrainingSessions(){

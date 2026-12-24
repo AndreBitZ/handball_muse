@@ -1,6 +1,6 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, ASSET_VERSION, prefetchLazy } from "./contexto.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -41,7 +41,11 @@ function hideBootStatus(){
 }
 // Batimento do relogio: gravado de 5 em 5 s e ao esconder/fechar, para
 // reabrir congelar aqui e nao somar tempo com a app fechada.
-const clockHeartbeat=()=>{ if(ctx.game&&ctx.game.clockStart){ctx.game.clockHeartbeatAt=Date.now();save();} };
+const clockHeartbeat=()=>{ if(ctx.game&&ctx.game.clockStart){
+  const heartbeatAt=Date.now();
+  ctx.mutateGame(ctx.domainActions.CLOCK_CHANGED,g=>{g.clockHeartbeatAt=heartbeatAt;},
+    {validate:"lifecycle",snapshot:false});
+  save();} };
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")clockHeartbeat();});
 window.addEventListener("pagehide",clockHeartbeat);
 setInterval(() => {
@@ -49,14 +53,21 @@ setInterval(() => {
   $("clock").textContent = fmtClock(partSec()); renderTimers();
   const now=Date.now(),delta=(now-ctx.lastMinuteTick)/1000;ctx.lastMinuteTick=now;
   if(ctx.game&&ctx.game.clockStart&&!ctx.game.finished){
-    ctx.game.clockHeartbeatAt=now;
+    ctx.mutateGame(ctx.domainActions.CLOCK_CHANGED,g=>{g.clockHeartbeatAt=now;},
+      {validate:"lifecycle",snapshot:false});
     if(now-ctx.lastClockSave>=5000){ctx.lastClockSave=now;save();}
     const last=ctx.game.events.length?ctx.game.events[ctx.game.events.length-1].t:0;
     const idle=clockSec()-last;
     if(idle>180){ctx._idleAlert={title:"Sem registo há "+Math.floor(idle/60)+" min",
       text:"Relógio a correr e nenhum evento. Confirma se estás a registar."};
-      if(!ctx.game._idleWarned){ctx.game._idleWarned=true;mostrarMensagem(ctx._idleAlert.title+". "+ctx._idleAlert.text);}}
-    if(idle<=180){ctx.game._idleWarned=false;ctx._idleAlert=null;}
+      if(!ctx.game._idleWarned){
+        ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g._idleWarned=true;},
+          {validate:"lifecycle",snapshot:false});
+        mostrarMensagem(ctx._idleAlert.title+". "+ctx._idleAlert.text);}}
+    if(idle<=180){
+      if(ctx.game._idleWarned)ctx.mutateGame(ctx.domainActions.GAME_PATCHED,
+        g=>{g._idleWarned=false;},{validate:"lifecycle",snapshot:false});
+      ctx._idleAlert=null;}
   }
   const courtSelections=ctx.game&&ctx.game.onCourtByTeam&&typeof ctx.game.onCourtByTeam==="object"
     ?ctx.game.onCourtByTeam:{MinhaEquipa:(ctx.game&&ctx.game.onCourt)||[],"Adversário":[]};
@@ -80,7 +91,10 @@ setInterval(() => {
       });
       g._minSave=(g._minSave||0)+delta;
     },{validate:"court",snapshot:false});
-    if(ctx.game._minSave>=15){ctx.game._minSave=0;save();}
+    if(ctx.game._minSave>=15){
+      ctx.mutateGame(ctx.domainActions.MINUTES_TICKED,g=>{g._minSave=0;},
+        {validate:"court",snapshot:false});
+      save();}
   }
 }, 500);
 { const fv=$("appVersion"); if(fv) fv.textContent="muse_andebol app · "+ASSET_VERSION+" (JS)"; }

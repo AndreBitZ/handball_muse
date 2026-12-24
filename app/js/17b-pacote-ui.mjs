@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video continua MP4 local/YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
-import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.99.0";
+import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -90,8 +90,11 @@ function bindDashboard() {
     if (box.checked && !selected.includes(box.dataset.dashboardTile)) selected.push(box.dataset.dashboardTile);
     if (!box.checked) selected = selected.filter(id => id !== box.dataset.dashboardTile);
     if (!selected.length) { mostrarMensagem("Mantem pelo menos um tile no Hoje."); box.checked = true; return; }
-    ctx.store.dashboardTiles = selected;
-    ctx.store.prefsUpdatedAt = new Date().toISOString(); save();
+    ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
+      store.dashboardTiles=selected;
+      store.prefsUpdatedAt=new Date().toISOString();
+    },{snapshotKeys:["dashboardTiles","prefsUpdatedAt"]});
+    save();
     callModule("renderCreateTab");
   });
   document.querySelectorAll("[data-dashboard-move]").forEach(btn => btn.onclick = () => {
@@ -100,8 +103,11 @@ function bindDashboard() {
     const i = selected.indexOf(id), j = i + Number(delta);
     if (i < 0 || j < 0 || j >= selected.length) return;
     [selected[i], selected[j]] = [selected[j], selected[i]];
-    ctx.store.dashboardTiles = selected;
-    ctx.store.prefsUpdatedAt = new Date().toISOString(); save();
+    ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
+      store.dashboardTiles=selected;
+      store.prefsUpdatedAt=new Date().toISOString();
+    },{snapshotKeys:["dashboardTiles","prefsUpdatedAt"]});
+    save();
     callModule("renderCreateTab");
   });
 }
@@ -123,7 +129,9 @@ function applyFocusSelection() {
   const p = (ctx.game.rosters[f.equipa] || []).find(x =>
     (f.cipa && String(x[2] || "") === String(f.cipa)) || Number(x[0]) === Number(f.numero));
   if (!p) return false;
-  ctx.game.team = f.equipa; ctx.game.player = p;
+  ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+    g.team=f.equipa;g.player=p;
+  },{validate:"lifecycle",snapshot:false});
   return true;
 }
 function renderFocusPanel() {
@@ -131,7 +139,10 @@ function renderFocusPanel() {
   // Activar/desactivar e so nas Definicoes. Desactivado: sem controlo no
   // Ao vivo e sem foco antigo a bloquear equipa/7m.
   if (!ctx.store.focusModeEnabled) {
-    ctx.game.focusPlayer = null;
+    if(ctx.game.focusPlayer!==null)
+      ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+        g.focusPlayer=null;
+      },{validate:"lifecycle",snapshot:false});
     host.innerHTML = "";
     return;
   }
@@ -148,9 +159,12 @@ function renderFocusPanel() {
   const sel = $("focusPlayerSel");
   if (sel) sel.onchange = () => {
     const found = opts.find(o => o.value === sel.value);
-    ctx.game.focusPlayer = found ? found.focus : null;
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+      g.focusPlayer=found ? found.focus : null;
+      g.updatedAt=new Date().toISOString();
+    },{validate:"lifecycle"});
     if (found) applyFocusSelection();
-    ctx.game.updatedAt = new Date().toISOString(); save(); render();
+    save(); render();
   };
   if (f) applyFocusSelection();
 }
@@ -204,13 +218,18 @@ function bindReconciliation(g, rerender) {
     if (!await confirmarNaApp("Aplicar correccao de reconciliacao?\n\n" + p.label +
       "\n\nO original fica preservado na auditoria e podes desfazer.")) return;
     try {
-      HandballPriority.applyReconciliation(g, p, { eventIds: candidateIds });
+      ctx.mutateGame(ctx.domainActions.RECONCILIATION_APPLIED,game=>
+        HandballPriority.applyReconciliation(game,p,{eventIds:candidateIds}),
+        {game:g,validate:"reconciliation"});
       save(); rerender();
     } catch (e) { mostrarMensagem(e.message); }
   });
   document.querySelectorAll("[data-rec-undo]").forEach(btn => btn.onclick = async () => {
     if (!await confirmarNaApp("Desfazer esta correccao de reconciliacao e restaurar o original?")) return;
-    if (HandballPriority.undoReconciliation(g, btn.dataset.recUndo)) { save(); rerender(); }
+    const undone=ctx.mutateGame(ctx.domainActions.RECONCILIATION_UNDONE,game=>
+      HandballPriority.undoReconciliation(game,btn.dataset.recUndo),
+      {game:g,validate:"reconciliation"});
+    if (undone) { save(); rerender(); }
   });
 }
 

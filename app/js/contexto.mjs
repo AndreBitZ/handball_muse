@@ -4,8 +4,8 @@
 // ctx.store/game/currentTab/liveView/... sao compatibilidade para os
 // modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
 // Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.98.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.98.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.99.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.99.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -26,7 +26,7 @@ export function flushVisibleRender(...args) {
   return renderScheduler.flushVisible(...args);
 }
 
-// Etapa A: transaccao unica para mutacoes internas do jogo. O mutator
+// Etapas A/B: transaccao unica para mutacoes internas do jogo/store. O mutator
 // trabalha no objecto vivo (identidade preservada para store/ecra), mas
 // qualquer erro de contrato repõe o snapshot no mesmo objecto e nenhuma
 // accao e despachada. Avisos nao bloqueiam o registo ao vivo; erros sim.
@@ -60,7 +60,11 @@ export function mutateGame(type, mutator, options = {}) {
       ? options.focus(result, game) : options.focus;
     const report = options.validate === "court"
       ? HandballContracts.validateCourtState(game)
-      : options.validate === "event"
+      : options.validate === "lifecycle"
+        ? HandballContracts.validateClockLifecycle(game)
+        : options.validate === "reconciliation"
+          ? HandballContracts.validateReconciliationState(game)
+          : options.validate === "event"
         ? HandballContracts.validateRealtimeEvent(
             (game.events || []).find(e => String(e.id) === String(focus && focus.eventId)))
         : HandballContracts.validateGameMutation(game, focus || {});
@@ -87,6 +91,106 @@ export function mutateGame(type, mutator, options = {}) {
     throw error;
   }
 }
+// Etapa B: transaccao unica para mutacoes da store (relogio/ciclo via
+// jogo, atletas, sync/migracao/reconciliacao/importacao e pos-jogo).
+// Snapshot completo ou por chaves; rollback no mesmo objecto para a
+// identidade store/jogo/ecra nao mudar. Erros de contrato pre-existentes
+// nao bloqueiam uma mutacao alheia: so erros NOVOS recusam e repõem.
+function storeMutationReport(store, options) {
+  const focus = typeof options.focus === "function"
+    ? options.focus(store) : (options.focus || {});
+  return options.validate === "athlete"
+    ? HandballContracts.validateAthleteMutation(store, focus.athleteKey)
+    : options.validate === "postgame"
+      ? HandballContracts.validatePostgameMutation(store, focus.postgameGameId)
+      : HandballContracts.validateStoreMutation(store, focus);
+}
+function restoreObjectInPlace(target, snapshot, keys) {
+  if (Array.isArray(keys)) {
+    for (const key of keys) {
+      if (Object.prototype.hasOwnProperty.call(snapshot, key))
+        target[key] = snapshot[key];
+      else delete target[key];
+    }
+    return;
+  }
+  for (const key of Object.keys(target)) delete target[key];
+  Object.assign(target, snapshot);
+}
+export function mutateStore(type, mutator, options = {}) {
+  const store = options.store || centralState.getState().domain.store;
+  if (!store || typeof store !== "object")
+    throw new Error("Mutacao central sem store");
+  if (typeof mutator !== "function")
+    throw new Error("Mutacao central sem mutator");
+  const keys = Array.isArray(options.snapshotKeys) ? options.snapshotKeys : null;
+  const snapshot = options.snapshot === false ? null
+    : keys
+      ? Object.fromEntries(keys.filter(k =>
+          Object.prototype.hasOwnProperty.call(store, k))
+          .map(k => [k, cloneDomainValue(store[k])]))
+      : cloneDomainValue(store);
+  const errorsBefore = new Set(
+    storeMutationReport(store, options).errors);
+  let result;
+  try {
+    result = mutator(store);
+    if (result === false) {
+      if (snapshot) restoreObjectInPlace(store, snapshot, keys);
+      return false;
+    }
+    const report = storeMutationReport(store, options);
+    const newErrors = report.errors.filter(e => !errorsBefore.has(e));
+    if (newErrors.length) {
+      const error = new Error("Contrato recusou mutacao " + type + ": " +
+        newErrors.slice(0, 4).join("; "));
+      error.validationReport = report;
+      throw error;
+    }
+    const focus = typeof options.focus === "function"
+      ? options.focus(store) : (options.focus || {});
+    centralState.dispatch({ type, payload: {
+      gameId: focus.gameId ?? focus.postgameGameId ?? null,
+      events: report.counts ? report.counts.eventos : null,
+      games: report.counts ? report.counts.jogos : null,
+      athletes: report.counts ? report.counts.atletas : null
+    }});
+    return result === undefined ? true : result;
+  } catch (error) {
+    if (snapshot) restoreObjectInPlace(store, snapshot, keys);
+    if (options.onError) options.onError(error);
+    if (options.rethrow === false) return false;
+    throw error;
+  }
+}
+// Substituicao inteira da store (adopcao/importacao/restauro): valida a
+// candidata antes de a tornar fonte de verdade e despacha a accao B.
+// Erros legados nao novos em relacao a store actual nao bloqueiam, para
+// nao mudar o comportamento de restauros ja validados a montante.
+export function replaceStore(type, nextStore, options = {}) {
+  if (!nextStore || typeof nextStore !== "object")
+    throw new Error("Substituicao central sem store");
+  const current = centralState.getState().domain.store;
+  const errorsBefore = current && typeof current === "object"
+    ? new Set(storeMutationReport(current, options).errors) : new Set();
+  const report = storeMutationReport(nextStore, options);
+  const newErrors = report.errors.filter(e => !errorsBefore.has(e));
+  if (newErrors.length && options.allowNewErrors !== true) {
+    const error = new Error("Contrato recusou substituicao " + type + ": " +
+      newErrors.slice(0, 4).join("; "));
+    error.validationReport = report;
+    if (options.onError) options.onError(error);
+    if (options.rethrow === false) return false;
+    throw error;
+  }
+  centralState.dispatch({ type, payload: {
+    store: nextStore,
+    events: report.counts ? report.counts.eventos : null,
+    games: report.counts ? report.counts.jogos : null,
+    athletes: report.counts ? report.counts.atletas : null
+  }});
+  return nextStore;
+}
 export const domainActions = ACTIONS;
 
 export const ctx = {
@@ -107,6 +211,8 @@ export const ctx = {
   centralActionTypes: ACTIONS,
   dispatch: dispatchCentral,
   mutateGame,
+  mutateStore,
+  replaceStore,
   domainActions,
   getCentralState,
   subscribeCentral,
@@ -295,7 +401,7 @@ export function restoreFormState(root, state) {
     }
   }
 }
-export const ASSET_VERSION = "v8.98.0";
+export const ASSET_VERSION = "v8.99.0";
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],

@@ -1,10 +1,10 @@
 // handball_muse dominio equipas: 08e-criar-hoje.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.98.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.99.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -46,8 +46,8 @@ const localIsoDate = (d = new Date()) => {
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, fapCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirFapCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.98.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.98.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, fapCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirFapCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.99.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.99.0";
 // __HM_BODY__
 export function renderCreateTab(){
   const preserved=captureFormState($("panel-inicio"));
@@ -213,11 +213,16 @@ export function renderCreateTab(){
     const dd=$("driveDetails"); if(dd)dd.open=true; renderDrive();};
   $("createTeamBtn").onclick=()=>{
     const name=$("createNewTeam").value.trim(); if(!name)return mostrarMensagem("Escreve o nome da nova equipa.");
-    ctx.store.equipas=ctx.store.equipas||[];
+    if(!Array.isArray(ctx.store.equipas))
+      ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,store=>{
+        store.equipas=[];
+      },{snapshotKeys:["equipas"]});
     const rec={id:slugId(name),name,season:$("createSeason").value,escalao:normalizeEscalao($("createEscalao").value),
       competition:$("createCompetition").value};
     if(!ctx.store.equipas.some(t=>t.id===rec.id&&t.season===rec.season&&t.escalao===rec.escalao))
-      ctx.store.equipas.push(rec);
+      ctx.mutateStore(ctx.domainActions.TEAM_UPDATED,store=>{
+        store.equipas.push(rec);
+      },{snapshotKeys:["equipas"]});
     save(); renderCreateTab(); renderTabs();
     mostrarMensagem("Equipa criada na base local e marcada para sincronizar com a Drive: "+name);
   };

@@ -1,9 +1,9 @@
 // handball_muse dominio equipas: 08f-consulta-jogos-equipas.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.98.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.99.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.99.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -50,7 +50,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.98.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.99.0";
 // __HM_BODY__
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
@@ -165,8 +165,11 @@ export function renderGamesTab(){
     document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
       if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame"){
         mostrarMensagem("Este aparelho está em modo Pós-jogo (Mac): não retoma registo ao vivo. Retoma no iPad (Ao vivo); aqui consultas e produzes o pós-jogo.");return;}
-      ctx.game=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame); ctx.store.current=ctx.game.id;
-      ctx.store.activeGameId=ctx.game.id; save(); setTab("live"); render();
+      ctx.game=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame);
+      ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
+        store.current=ctx.game.id;store.activeGameId=ctx.game.id;
+      },{snapshotKeys:["current","activeGameId"]});
+      save(); setTab("live"); render();
     });
     document.querySelectorAll("[data-delete-empty-game]").forEach(btn=>btn.onclick=async ev=>{
       ev.stopPropagation();

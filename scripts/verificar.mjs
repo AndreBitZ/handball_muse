@@ -180,7 +180,86 @@ for (const name of pureFiles) {
   }
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7`);
+
+// Arquitectura etapa A: mutacoes internas eventos/planteis/campo/minutos
+// por accoes centrais transaccionais com contratos em tempo real.
+{
+  const central = fs.readFileSync(path.join(root, "app/js/00c-estado-central.mjs"), "utf8");
+  const contexto = fs.readFileSync(path.join(root, "app/js/contexto.mjs"), "utf8");
+  const contratos = fs.readFileSync(path.join(root, "app/js/00-contratos-dados.mjs"), "utf8");
+  for (const needle of ["EVENT_ADDED", "EVENT_UPDATED", "EVENT_REMOVED",
+      "ROSTER_REPLACED", "COURT_CHANGED", "MINUTES_TICKED",
+      "LINEUP_STINTS_CHANGED", "lastMutation"])
+    if (!central.includes(needle)) throw new Error(`estado central etapaA sem ${needle}`);
+  for (const needle of ["mutateGame", "validateGameMutation", "validateCourtState",
+      "Object.assign(game, snapshot)"])
+    if (!contexto.includes(needle)) throw new Error(`contexto etapaA sem ${needle}`);
+  for (const needle of ["validateRealtimeEvent", "validateRoster",
+      "validateCourtState", "validateGameMutation"])
+    if (!contratos.includes(needle)) throw new Error(`contratos etapaA sem ${needle}`);
+  const liveFiles = ["03-live-core.mjs", "06-live-render.mjs",
+    "06e-live-eventos.mjs", "06g-live-render.mjs",
+    "08a-equipas-catalogo.mjs", "10-main-boot.mjs"];
+  for (const name of liveFiles) {
+    const text = fs.readFileSync(path.join(root, "app/js", name), "utf8");
+    if (!text.includes("ctx.mutateGame(ctx.domainActions."))
+      throw new Error(`${name} sem mutacao central etapaA`);
+    if (/ctx\.game\.events\.(push|splice|pop)\b|ctx\.game\.(?:rosters|onCourtByTeam)(?:\.[A-Za-zÀ-ÿ]+|\[[^\]\n]+\])\s*=(?![=>])/.test(text))
+      throw new Error(`${name} voltou a mutar eventos/plantel/campo fora da accao central`);
+  }
+}
+
+// Arquitectura etapa B: restantes mutacoes nucleares (relogio/ciclo,
+// store, atletas, sync/migracao/reconciliacao/importacao, pos-jogo,
+// treinos/preferencias) por accoes nomeadas e contratos transaccionais.
+{
+  const central=fs.readFileSync(path.join(root,"app/js/00c-estado-central.mjs"),"utf8");
+  const contexto=fs.readFileSync(path.join(root,"app/js/contexto.mjs"),"utf8");
+  const contratos=fs.readFileSync(path.join(root,"app/js/00-contratos-dados.mjs"),"utf8");
+  for(const needle of ["CLOCK_CHANGED","GAME_LIFECYCLE_CHANGED","GAME_ADDED",
+      "GAME_REMOVED","STORE_ADOPTED","STORE_MIGRATED","STORE_SYNC_MERGED",
+      "STORE_IMPORTED","STORE_RESTORED","ATHLETE_UPDATED","ATHLETE_REMOVED",
+      "RECONCILIATION_APPLIED","RECONCILIATION_UNDONE","POSTGAME_UPDATED",
+      "POSTGAME_MERGED","TRAINING_UPDATED","PREFERENCES_UPDATED"])
+    if(!central.includes(needle))throw new Error(`estado central etapaB sem ${needle}`);
+  for(const needle of ["mutateStore","replaceStore","erros NOVOS",
+      "restoreObjectInPlace"])
+    if(!contexto.includes(needle))throw new Error(`contexto etapaB sem ${needle}`);
+  for(const needle of ["validateClockLifecycle","validateReconciliationState",
+      "validateAthleteMutation","validatePostgameMutation",
+      "validateStoreMutation"])
+    if(!contratos.includes(needle))throw new Error(`contratos etapaB sem ${needle}`);
+  const routed={
+    "02-store-migracao.mjs":["STORE_MIGRATED","STORE_ADOPTED","GAME_REMOVED","ATHLETE_REMOVED"],
+    "04b-perfil-atleta.mjs":["ATHLETE_UPDATED"],
+    "06g-live-render.mjs":["CLOCK_CHANGED","GAME_LIFECYCLE_CHANGED","GAME_ADDED"],
+    "07i-video-revisao-bind.mjs":["POSTGAME_UPDATED","STORE_IMPORTED"],
+    "08g-navegacao.mjs":["CLOCK_CHANGED","GAME_LIFECYCLE_CHANGED"],
+    "09-drive.mjs":["STORE_IMPORTED","STORE_RESTORED"],
+    "09d-drive-inspeccao.mjs":["STORE_SYNC_MERGED"],
+    "09e-drive-merge.mjs":["ATHLETE_UPDATED","STORE_SYNC_MERGED"],
+    "09g-drive-fragmentos.mjs":["STORE_SYNC_MERGED"],
+    "10-main-boot.mjs":["CLOCK_CHANGED"],
+    "17b-pacote-ui.mjs":["RECONCILIATION_APPLIED","RECONCILIATION_UNDONE"]
+  };
+  for(const [name,actions] of Object.entries(routed)){
+    const text=fs.readFileSync(path.join(root,"app/js",name),"utf8");
+    for(const action of actions)
+      if(!text.includes("ctx.domainActions."+action))
+        throw new Error(`${name} sem accao etapaB ${action}`);
+  }
+  // Nenhum modulo volta a atribuir directamente campos nucleares da
+  // store/jogo: mutator recebe store/g e escreve dentro da transaccao.
+  for(const name of jsFiles.filter(f=>String(f).includes("/app/js/"))){
+    const text=fs.readFileSync(path.isAbsolute(name)?name:path.join(root,"app/js",name),"utf8");
+    if(/ctx\.(?:store|game)\.[A-Za-z_$][\w$]*(?:\[[^\]\n]+\])?(?:\.[A-Za-z_$][\w$]*)?\s*(?:\+|-)?=(?![=>])/.test(text))
+      throw new Error(`${name} voltou a mutar store/jogo fora da accao central etapaB`);
+    if(/ctx\.(?:store|game)\.[A-Za-z_$][\w$]*\.(?:push|splice|pop|shift|unshift)\s*\(/.test(text))
+      throw new Error(`${name} voltou a mutar lista nuclear fora da accao central etapaB`);
+  }
+}
+
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B`);
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para
 // suites soltas ou caminhos locais. O runner e a fonte unica local+CI.

@@ -1,13 +1,13 @@
 // handball_muse dominio drive: 09d-drive-inspeccao.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.98.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.98.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
-import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.99.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.99.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
+import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -59,8 +59,8 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.98.0";
-import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.98.0";
+import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.99.0";
+import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.99.0";
 // __HM_BODY__
 export function currentWriter(revision){
   return HandballDeviceSafety.makeWriter({
@@ -316,31 +316,33 @@ export function enforcePostgameScope(remote){
   const clone=v=>JSON.parse(JSON.stringify(v??null));
   const shells=(ctx.store.games||[]).filter(g=>isShellGame(g)&&
     !(remote.games||[]).some(r=>r.id===g.id));
-  ctx.store.games=[...clone(remote.games||[]),...shells];
-  ctx.store.atletas=clone(remote.atletas||{});
-  ctx.store.treinos=clone(remote.treinos||[]);
-  ctx.store.equipas=clone(remote.equipas||[]);
-  ctx.store.deletedGames=clone(remote.deletedGames||{});
-  ctx.store.deletedTreinos=clone(remote.deletedTreinos||{});
-  ctx.store.deletedAtletas=clone(remote.deletedAtletas||{});
-  ctx.store.minhaEquipa=remote.minhaEquipa||"";
-  delete ctx.store.posicoesZerozero;
+  ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
+  store.games=[...clone(remote.games||[]),...shells];
+  store.atletas=clone(remote.atletas||{});
+  store.treinos=clone(remote.treinos||[]);
+  store.equipas=clone(remote.equipas||[]);
+  store.deletedGames=clone(remote.deletedGames||{});
+  store.deletedTreinos=clone(remote.deletedTreinos||{});
+  store.deletedAtletas=clone(remote.deletedAtletas||{});
+  store.minhaEquipa=remote.minhaEquipa||"";
+  delete store.posicoesZerozero;
   // FAP e do iPad/recolha: copia local mais rica nao volta pelo Mac.
   // So se mantem o FAP local completo quando a Drive so tem a referencia
   // lazy desse mesmo bloco (checksum igual), para o espelho nao sair
   // incompleto.
-  if(remote.fap&&remote.fap.escaloes)ctx.store.fap=clone(remote.fap);
-  else if(!(remote.fap&&remote.fap.ref&&ctx.store.fap&&ctx.store.fap.escaloes))
-    ctx.store.fap=clone(remote.fap||null);
-  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(
-    HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,ctx.store.games),{
-      deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});
-  ctx.store.games.forEach(g=>{
-    const meta=ctx.store.posjogo.games[g.id];
+  if(remote.fap&&remote.fap.escaloes)store.fap=clone(remote.fap);
+  else if(!(remote.fap&&remote.fap.ref&&store.fap&&store.fap.escaloes))
+    store.fap=clone(remote.fap||null);
+  store.posjogo=HandballPostgameSync.applyPostgameDeletions(
+    HandballPostgameSync.seedPostgameFromGames(store.posjogo,store.games),{
+      deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
+  store.games.forEach(g=>{
+    const meta=store.posjogo.games[g.id];
     if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
       g.videoOffsetSeconds=meta.videoOffsets[1]||0;
       if(meta.localMp4)g.videoLocal={...meta.localMp4}; else delete g.videoLocal; }
     else { g.videoUrl=""; g.videoOffsets={1:0,2:0}; g.videoOffsetSeconds=0; delete g.videoLocal; }
+  });
   });
   ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||ctx.game;
 }

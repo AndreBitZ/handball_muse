@@ -1,7 +1,9 @@
 // @ts-check
 // handball_muse modulo 00-contratos-dados.mjs
-// Arquitectura etapa 1/A: contratos de dados versionados e validacao unica,
-// incluindo mutacoes em tempo real (evento, plantel, campo e minutos).
+// Arquitectura etapa 1/A/B: contratos de dados versionados e validacao
+// unica, incluindo mutacoes em tempo real (evento, plantel, campo,
+// minutos, relogio/ciclo, store, atletas, sync/migracao/reconciliacao/
+// importacao e pos-jogo).
 // ES module sem dependencias: valida e migra jogo/evento/atleta/treino e
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
@@ -183,6 +185,126 @@
     if(focus&&focus.eventId&&!ids[focus.eventId])
       r.errors.push("mutacao: evento focado desapareceu");
     mergeReport(r,validateCourtState(g));
+    return finish(r);
+  }
+  function validateClockLifecycle(g){
+    var r=report();
+    if(!isObj(g)){r.errors.push("relogio: jogo invalido");return finish(r);}
+    if(g.part!==undefined&&[1,2].indexOf(Number(g.part))<0)
+      r.errors.push("relogio: parte fora de 1-2");
+    if(g.clockElapsed!==undefined&&g.clockElapsed!==null&&
+       (!isNum(Number(g.clockElapsed))||Number(g.clockElapsed)<0||Number(g.clockElapsed)>1800))
+      r.errors.push("relogio: clockElapsed fora de 0-1800");
+    ["clockStart","clockHeartbeatAt"].forEach(function(k){
+      if(g[k]!==undefined&&g[k]!==null&&(!isNum(Number(g[k]))||Number(g[k])<0))
+        r.errors.push("relogio: "+k+" invalido");
+    });
+    if(g.clockStart&&g.clockHeartbeatAt&&Number(g.clockHeartbeatAt)<Number(g.clockStart))
+      r.warnings.push("relogio: batimento anterior ao arranque");
+    if(g.finished&&g.clockStart)
+      r.errors.push("ciclo: jogo terminado com relogio a correr");
+    ["finished","_clockStarted","clockRecoveredPaused","teste","isTest"].forEach(function(k){
+      if(g[k]!==undefined&&typeof g[k]!=="boolean")
+        r.warnings.push("ciclo: "+k+" nao booleano");
+    });
+    return finish(r);
+  }
+  function validateReconciliationState(g){
+    var r=report();
+    if(!isObj(g)){r.errors.push("reconciliacao: jogo invalido");return finish(r);}
+    if(g.reconciliacao===undefined||g.reconciliacao===null)return finish(r);
+    if(!isObj(g.reconciliacao)){r.errors.push("reconciliacao: estado invalido");return finish(r);}
+    if(g.reconciliacao.decisoes!==undefined&&!Array.isArray(g.reconciliacao.decisoes))
+      r.errors.push("reconciliacao: decisoes nao e lista");
+    var ids={};
+    (Array.isArray(g.reconciliacao.decisoes)?g.reconciliacao.decisoes:[]).forEach(function(d,i){
+      if(!isObj(d)||!d.id){r.errors.push("reconciliacao.decisoes["+i+"]: sem id");return;}
+      if(ids[d.id])r.errors.push("reconciliacao: decisao duplicada "+d.id);
+      ids[d.id]=1;
+      if(d.addedEventIds!==undefined&&!Array.isArray(d.addedEventIds))
+        r.errors.push("reconciliacao.decisoes["+i+"]: addedEventIds invalido");
+      if(d.changed!==undefined&&!Array.isArray(d.changed))
+        r.errors.push("reconciliacao.decisoes["+i+"]: changed invalido");
+    });
+    return finish(r);
+  }
+  function validateAthleteMutation(store,cipaKey){
+    var r=report();
+    if(!isObj(store)){r.errors.push("atleta: store invalida");return finish(r);}
+    if(store.atletas!==undefined&&!isObj(store.atletas))
+      r.errors.push("atleta: atletas invalido");
+    if(store.deletedAtletas!==undefined&&!isObj(store.deletedAtletas))
+      r.errors.push("atleta: deletedAtletas invalido");
+    var key=cipaKey==null?null:String(cipaKey);
+    if(key){
+      var athlete=isObj(store.atletas)?store.atletas[key]:undefined;
+      if(athlete!==undefined)mergeReport(r,validateAthlete(athlete,key),"atleta");
+      if(athlete!==undefined&&isObj(store.deletedAtletas)&&store.deletedAtletas[key])
+        r.errors.push("atleta: presente e com tombstone ao mesmo tempo");
+    }
+    return finish(r);
+  }
+  function validatePostgameMutation(store,gameId){
+    var r=report();
+    if(!isObj(store)){r.errors.push("posjogo: store invalida");return finish(r);}
+    mergeReport(r,validatePostgameMetadata(store.posjogo));
+    if(gameId&&isObj(store.posjogo)&&isObj(store.posjogo.games)&&
+       store.posjogo.games[gameId]!==undefined)
+      mergeReport(r,validateVideoGameMetadata(
+        store.posjogo.games[gameId],"posjogo.jogo"));
+    return finish(r);
+  }
+  function validateStoreMutation(store,focus){
+    var r=report(),f=isObj(focus)?focus:{};
+    if(!isObj(store)){r.errors.push("store: nao e objecto");return finish(r);}
+    if(store.games!==undefined&&!Array.isArray(store.games))
+      r.errors.push("store: games nao e lista");
+    var gameIds={};
+    (Array.isArray(store.games)?store.games:[]).forEach(function(g,i){
+      if(!isObj(g)||!String(g.id||"")){r.errors.push("store.jogos["+i+"]: jogo invalido");return;}
+      if(gameIds[String(g.id)])r.errors.push("store: jogo duplicado ("+g.id+")");
+      gameIds[String(g.id)]=1;
+      if(g.events!==undefined&&!Array.isArray(g.events))
+        r.errors.push("store.jogo "+g.id+": events nao e lista");
+      mergeReport(r,validateClockLifecycle(g),"store.jogo "+g.id);
+      mergeReport(r,validateReconciliationState(g),"store.jogo "+g.id);
+    });
+    ["atletas","deletedGames","deletedAtletas","deletedTreinos"].forEach(function(k){
+      if(store[k]!==undefined&&!isObj(store[k]))r.errors.push("store: "+k+" invalido");
+    });
+    ["treinos","equipas","plays","dashboardTiles"].forEach(function(k){
+      if(store[k]!==undefined&&!Array.isArray(store[k]))r.errors.push("store: "+k+" invalido");
+    });
+    if(store.current!=null&&Array.isArray(store.games)&&store.games.length&&
+       !gameIds[String(store.current)])
+      r.errors.push("store: current sem jogo correspondente");
+    if(store.activeGameId!=null){
+      var active=(Array.isArray(store.games)?store.games:[]).find(function(g){
+        return String(g&&g.id)===String(store.activeGameId);});
+      if(!active)r.errors.push("store: activeGameId sem jogo correspondente");
+      else if(active.finished)r.errors.push("store: jogo activo terminado");
+    }
+    Object.entries(isObj(store.atletas)?store.atletas:{}).forEach(function(pair){
+      mergeReport(r,validateAthlete(pair[1],pair[0]),"store.atletas."+pair[0]);
+      if(isObj(store.deletedAtletas)&&store.deletedAtletas[pair[0]])
+        r.errors.push("store.atletas."+pair[0]+": presente e com tombstone");
+    });
+    (Array.isArray(store.treinos)?store.treinos:[]).forEach(function(t,i){
+      mergeReport(r,validateTraining(t),"store.treinos["+i+"]");
+    });
+    if(store.fap!==undefined&&store.fap!==null&&!isObj(store.fap))
+      r.errors.push("store: bloco FAP invalido");
+    mergeReport(r,validatePostgameMetadata(store.posjogo));
+    if(f.gameId&&!gameIds[String(f.gameId)])
+      r.errors.push("store: jogo focado desapareceu ("+f.gameId+")");
+    if(f.athleteKey)mergeReport(r,validateAthleteMutation(store,f.athleteKey));
+    if(f.postgameGameId)mergeReport(r,validatePostgameMutation(store,f.postgameGameId));
+    r.counts={jogos:Array.isArray(store.games)?store.games.length:0,
+      eventos:(Array.isArray(store.games)?store.games:[]).reduce(function(n,g){
+        return n+((g&&g.events&&g.events.length)||0);},0),
+      atletas:Object.keys(isObj(store.atletas)?store.atletas:{}).length,
+      treinos:Array.isArray(store.treinos)?store.treinos.length:0,
+      posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length};
     return finish(r);
   }
   function validateAthlete(a,cipaKey){
@@ -560,6 +682,11 @@ export const HandballContracts=Object.freeze({
     validateEvent:validateEvent,validateRealtimeEvent:validateRealtimeEvent,
     validateRoster:validateRoster,validateCourtState:validateCourtState,
     validateGameMutation:validateGameMutation,validateGame:validateGame,
+    validateClockLifecycle:validateClockLifecycle,
+    validateReconciliationState:validateReconciliationState,
+    validateAthleteMutation:validateAthleteMutation,
+    validatePostgameMutation:validatePostgameMutation,
+    validateStoreMutation:validateStoreMutation,
     validateAthlete:validateAthlete,validateTraining:validateTraining,
     validateVideoClip:validateVideoClip,
     validateVideoGameMetadata:validateVideoGameMetadata,

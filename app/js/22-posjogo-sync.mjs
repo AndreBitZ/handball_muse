@@ -1,4 +1,4 @@
-import { YouTubeAdapter, NvidiaAdapter, DriveAdapter } from "./00e-adaptadores.mjs?v=v8.98.0";
+import { YouTubeAdapter, NvidiaAdapter, DriveAdapter } from "./00e-adaptadores.mjs?v=v8.99.0";
 // handball_muse modulo 22-posjogo-sync.mjs - etapas 2-10 pos-jogo.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
 // offsets/calibracao/margens, referencia MP4 local, cortes automaticos,

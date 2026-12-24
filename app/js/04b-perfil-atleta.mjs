@@ -1,12 +1,12 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.98.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.98.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.98.0";
-import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.99.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, fapCollectionSeason, fapEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.99.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.99.0";
+import { YouTubeAdapter } from "./00e-adaptadores.mjs?v=v8.99.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -39,8 +39,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.98.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.98.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.99.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.99.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -106,10 +106,18 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
   const objectivo={golos:(objStored&&objStored.golos)??objLegacy.golos,
     rating:(objStored&&objStored.rating)??objLegacy.rating};
   const saveObjectivo=(field,value)=>{
-    a.objectivos=a.objectivos||{};
-    a.objectivos[objKey]=Object.assign({},a.objectivos[objKey]||objectivo,{[field]:value});
-    if(seasonSel===seasonOf()){ delete a.objectivoGolos; delete a.objectivoRating; }
-    a.updatedAt=new Date().toISOString(); save();
+    ctx.mutateStore(ctx.domainActions.ATHLETE_UPDATED,store=>{
+      const athlete=store.atletas[cipa];
+      athlete.objectivos=athlete.objectivos||{};
+      athlete.objectivos[objKey]=Object.assign({},
+        athlete.objectivos[objKey]||objectivo,{[field]:value});
+      if(seasonSel===seasonOf()){
+        delete athlete.objectivoGolos; delete athlete.objectivoRating;
+      }
+      athlete.updatedAt=new Date().toISOString();
+    },{validate:"athlete",focus:{athleteKey:cipa},
+      snapshotKeys:["atletas"]});
+    save();
     abrirPerfilJogadora(cipa,backTeam,escSel);
   };
   let renderAthleteMaps=null;
@@ -597,7 +605,15 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     deleteAthleteWithTombstone(cipa);
     clearPhotoCacheUrls([fotoApagar]).catch(()=>{});
     fecharPerfil(); mostrarMensagem("Atleta apagada. Sincroniza com a Drive para propagar o tombstone."); };
-  const posSel=$("perfilPosicao"); if(posSel)posSel.onchange=()=>{a.posicao=posSel.value;a.posicaoOrigem="manual";a.posicaoEditadaEm=new Date().toISOString();a.updatedAt=a.posicaoEditadaEm;save();};
+  const posSel=$("perfilPosicao"); if(posSel)posSel.onchange=()=>{
+    ctx.mutateStore(ctx.domainActions.ATHLETE_UPDATED,store=>{
+      const athlete=store.atletas[cipa];
+      athlete.posicao=posSel.value;athlete.posicaoOrigem="manual";
+      athlete.posicaoEditadaEm=new Date().toISOString();
+      athlete.updatedAt=athlete.posicaoEditadaEm;
+    },{validate:"athlete",focus:{athleteKey:cipa},
+      snapshotKeys:["atletas"]});
+    save();};
   const og=$("perfilObjGolos"),or=$("perfilObjRating");
   if(og)og.onchange=()=>saveObjectivo("golos",Number(og.value)||null);
   if(or)or.onchange=()=>saveObjectivo("rating",Number(or.value)||null);

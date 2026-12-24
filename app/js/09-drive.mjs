@@ -1,12 +1,12 @@
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.98.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.98.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
-import { DriveAdapter, NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.99.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.99.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.99.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
+import { DriveAdapter, NvidiaAdapter } from "./00e-adaptadores.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -309,44 +309,53 @@ async function restoreStore(newStore,label){
   if(!await confirmarNaApp(message,"Restaurar")) return false;
   await snapshotBeforeRestore();
   const previousDeviceId=ctx.store&&ctx.store.deviceId;
-  ctx.store=validated.store;
-  if(!ctx.store.deletedGames) ctx.store.deletedGames={};
-  if(!ctx.store.deletedTreinos) ctx.store.deletedTreinos={};
-  if(!ctx.store.deletedAtletas) ctx.store.deletedAtletas={};
-  if(!ctx.store.atletas) ctx.store.atletas={};
-  if(!Array.isArray(ctx.store.treinos)) ctx.store.treinos=[];
-  if(!Array.isArray(ctx.store.equipas)) ctx.store.equipas=[];
-  if(!Array.isArray(ctx.store.plays)) ctx.store.plays=[];
-  if(!Array.isArray(ctx.store.dashboardTiles))
-    ctx.store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
-  const fotosApagadas=Object.keys(ctx.store.deletedAtletas).map(k=>ctx.store.atletas[k]&&ctx.store.atletas[k].fotoUrl).filter(Boolean);
-  Object.keys(ctx.store.deletedAtletas).forEach(k=>delete ctx.store.atletas[k]);
-  if(fotosApagadas.length)clearPhotoCacheUrls(fotosApagadas).catch(()=>{});
-  if(ctx.store.photosSenior===undefined)ctx.store.photosSenior=true;
-  if(ctx.store.photosYouth===undefined)ctx.store.photosYouth=false;
-  if(ctx.store.goalZoneEnabled===undefined)ctx.store.goalZoneEnabled=false;
-  if(ctx.store.playEnabled===undefined)ctx.store.playEnabled=false;
-  if(ctx.store.voiceEnabled===undefined)ctx.store.voiceEnabled=false;
-  if(ctx.store.focusModeEnabled===undefined)ctx.store.focusModeEnabled=false;
-  if(ctx.store.fastModeDefault===undefined)ctx.store.fastModeDefault=false;
+  const candidate=validated.store;
+  const fotosApagadas=ctx.mutateStore(ctx.domainActions.STORE_IMPORTED,store=>{
+  if(!store.deletedGames) store.deletedGames={};
+  if(!store.deletedTreinos) store.deletedTreinos={};
+  if(!store.deletedAtletas) store.deletedAtletas={};
+  if(!store.atletas) store.atletas={};
+  if(!Array.isArray(store.treinos)) store.treinos=[];
+  if(!Array.isArray(store.equipas)) store.equipas=[];
+  if(!Array.isArray(store.plays)) store.plays=[];
+  if(!Array.isArray(store.dashboardTiles))
+    store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
+  const fotos=Object.keys(store.deletedAtletas).map(k=>store.atletas[k]&&store.atletas[k].fotoUrl).filter(Boolean);
+  Object.keys(store.deletedAtletas).forEach(k=>delete store.atletas[k]);
+  
+  if(store.photosSenior===undefined)store.photosSenior=true;
+  if(store.photosYouth===undefined)store.photosYouth=false;
+  if(store.goalZoneEnabled===undefined)store.goalZoneEnabled=false;
+  if(store.playEnabled===undefined)store.playEnabled=false;
+  if(store.voiceEnabled===undefined)store.voiceEnabled=false;
+  if(store.focusModeEnabled===undefined)store.focusModeEnabled=false;
+  if(store.fastModeDefault===undefined)store.fastModeDefault=false;
   // Identidade deste aparelho nao vem do backup.
-  ctx.store.deviceId=previousDeviceId||ctx.store.deviceId||
+  store.deviceId=previousDeviceId||store.deviceId||
     Date.now().toString(36)+Math.random().toString(36).slice(2,9);
-  ctx.store.pendingDriveSync=true;
-  ctx.store.games.forEach(classifyGame);
-  ctx.store.games.forEach(normalizeGameKeys);
-  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
-    deletedGames:ctx.store.deletedGames,deletedAtletas:ctx.store.deletedAtletas});
+  store.pendingDriveSync=true;
+  store.games.forEach(classifyGame);
+  store.games.forEach(normalizeGameKeys);
+  store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
+    deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
   // P0 dados: restauro antigo com FAP migra identidade invertida
   // provada; snapshot antes do restauro ja foi confirmado.
-  if(ctx.store.fap&&ctx.store.fap.escaloes)
-    HandballPriority.migrateInvertedGames(ctx.store);
-  const activeRestored=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished);
-  if(!activeRestored)ctx.store.activeGameId=null;
-  ctx.game=activeRestored||ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
-  ctx.store.current=ctx.store.games.length?ctx.game.id:null;
+  if(store.fap&&store.fap.escaloes)
+    HandballPriority.migrateInvertedGames(store);
+  const activeRestored=store.games.find(g=>g.id===store.activeGameId&&!g.finished);
+  if(!activeRestored)store.activeGameId=null;
+  const selected=activeRestored||store.games.find(g=>g.id===store.current)||store.games[0]||null;
+  store.current=store.games.length&&selected?selected.id:null;
+  return fotos;
+  },{store:candidate});
+  if(fotosApagadas.length)clearPhotoCacheUrls(fotosApagadas).catch(()=>{});
+  ctx.replaceStore(ctx.domainActions.STORE_RESTORED,candidate);
+  ctx.game=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished)||
+    ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
   ctx.applyingRemote=true; save({full:true}); ctx.applyingRemote=false;
-  ctx.store.pendingDriveSync=true;
+  ctx.mutateStore(ctx.domainActions.STORE_RESTORED,store=>{
+    store.pendingDriveSync=true;
+  },{snapshotKeys:["pendingDriveSync"]});
   const persisted=await flushLocalSave();
   if(typeof ctx.writeEmergency==="function")ctx.writeEmergency();
   render(); renderDrive(); renderPreflight();

@@ -2,8 +2,10 @@
 // handball_muse modulo 00c-estado-central.mjs
 // Arquitectura etapa 3: fonte unica de verdade para as fatias nucleares
 // (dominio, navegacao e sessao), alteradas por accoes nomeadas. Modulo
-// puro: sem DOM, storage, rede ou interface. Etapa A: mutacoes internas
-// de eventos/planteis/campo/minutos tambem entram por accoes nomeadas;
+// puro: sem DOM, storage, rede ou interface. Etapas A/B: mutacoes internas
+// de eventos/planteis/campo/minutos e restantes (relogio/ciclo, store,
+// atletas, sync/migracao/reconciliacao/importacao e pos-jogo) entram por
+// accoes nomeadas;
 // o reducer guarda revisao e metadados, nunca payloads. A transaccao e
 // validacao/rollback vivem na camada de contexto. Credenciais fora.
 
@@ -19,6 +21,26 @@ export const CENTRAL_ACTION_TYPES = Object.freeze({
   MINUTES_TICKED: "domain/minutes-ticked",
   LINEUP_STINTS_CHANGED: "domain/lineup-stints-changed",
   GAME_PATCHED: "domain/game-patched",
+  CLOCK_CHANGED: "domain/clock-changed",
+  GAME_LIFECYCLE_CHANGED: "domain/game-lifecycle-changed",
+  GAME_ADDED: "domain/game-added",
+  GAME_REMOVED: "domain/game-removed",
+  STORE_ADOPTED: "domain/store-adopted",
+  STORE_MIGRATED: "domain/store-migrated",
+  STORE_SYNC_MERGED: "domain/store-sync-merged",
+  STORE_IMPORTED: "domain/store-imported",
+  STORE_RESTORED: "domain/store-restored",
+  ATHLETE_UPDATED: "domain/athlete-updated",
+  ATHLETE_REMOVED: "domain/athlete-removed",
+  RECONCILIATION_APPLIED: "domain/reconciliation-applied",
+  RECONCILIATION_UNDONE: "domain/reconciliation-undone",
+  POSTGAME_UPDATED: "domain/postgame-updated",
+  POSTGAME_MERGED: "domain/postgame-merged",
+  TRAINING_UPDATED: "domain/training-updated",
+  TRAINING_REMOVED: "domain/training-removed",
+  PREFERENCES_UPDATED: "domain/preferences-updated",
+  STORE_PERSISTED: "domain/store-persisted",
+  TEAM_UPDATED: "domain/team-updated",
   TAB_CHANGED: "navigation/tab-changed",
   LIVE_VIEW_CHANGED: "navigation/live-view-changed",
   GAME_OPENED: "navigation/game-opened",
@@ -66,7 +88,21 @@ function reduce(state, action) {
   const p = action.payload || {};
   switch (action.type) {
     case CENTRAL_ACTION_TYPES.STORE_REPLACED:
-      return { ...state, domain: { ...state.domain, store: p.store ?? null } };
+    case CENTRAL_ACTION_TYPES.STORE_ADOPTED:
+    case CENTRAL_ACTION_TYPES.STORE_IMPORTED:
+    case CENTRAL_ACTION_TYPES.STORE_RESTORED:
+      // A mesma accao serve transaccao no lugar (sem payload) e
+      // substituicao da referencia (com payload): sem payload nunca
+      // anula a store central.
+      return { ...state, domain: { ...state.domain,
+        store: Object.prototype.hasOwnProperty.call(p,"store")
+          ? (p.store ?? null) : state.domain.store,
+        revision: state.domain.revision + 1,
+        lastMutation: Object.freeze({ type: action.type, gameId: null,
+          eventId: null, team: null,
+          events: Number.isFinite(Number(p.events)) ? Number(p.events) : null,
+          games: Number.isFinite(Number(p.games)) ? Number(p.games) : null,
+          athletes: Number.isFinite(Number(p.athletes)) ? Number(p.athletes) : null }) } };
     case CENTRAL_ACTION_TYPES.GAME_SELECTED:
       return { ...state, domain: { ...state.domain, game: p.game ?? null } };
     case CENTRAL_ACTION_TYPES.EVENT_ADDED:
@@ -78,6 +114,23 @@ function reduce(state, action) {
     case CENTRAL_ACTION_TYPES.MINUTES_TICKED:
     case CENTRAL_ACTION_TYPES.LINEUP_STINTS_CHANGED:
     case CENTRAL_ACTION_TYPES.GAME_PATCHED:
+    case CENTRAL_ACTION_TYPES.CLOCK_CHANGED:
+    case CENTRAL_ACTION_TYPES.GAME_LIFECYCLE_CHANGED:
+    case CENTRAL_ACTION_TYPES.GAME_ADDED:
+    case CENTRAL_ACTION_TYPES.GAME_REMOVED:
+    case CENTRAL_ACTION_TYPES.STORE_MIGRATED:
+    case CENTRAL_ACTION_TYPES.STORE_SYNC_MERGED:
+    case CENTRAL_ACTION_TYPES.ATHLETE_UPDATED:
+    case CENTRAL_ACTION_TYPES.ATHLETE_REMOVED:
+    case CENTRAL_ACTION_TYPES.RECONCILIATION_APPLIED:
+    case CENTRAL_ACTION_TYPES.RECONCILIATION_UNDONE:
+    case CENTRAL_ACTION_TYPES.POSTGAME_UPDATED:
+    case CENTRAL_ACTION_TYPES.POSTGAME_MERGED:
+    case CENTRAL_ACTION_TYPES.TRAINING_UPDATED:
+    case CENTRAL_ACTION_TYPES.TRAINING_REMOVED:
+    case CENTRAL_ACTION_TYPES.PREFERENCES_UPDATED:
+    case CENTRAL_ACTION_TYPES.STORE_PERSISTED:
+    case CENTRAL_ACTION_TYPES.TEAM_UPDATED:
       return { ...state, domain: { ...state.domain,
         revision: state.domain.revision + 1,
         lastMutation: Object.freeze({
@@ -85,7 +138,9 @@ function reduce(state, action) {
           gameId: p.gameId ?? null,
           eventId: p.eventId ?? null,
           team: p.team ?? null,
-          events: Number.isFinite(Number(p.events)) ? Number(p.events) : null
+          events: Number.isFinite(Number(p.events)) ? Number(p.events) : null,
+          games: Number.isFinite(Number(p.games)) ? Number(p.games) : null,
+          athletes: Number.isFinite(Number(p.athletes)) ? Number(p.athletes) : null
         }) } };
     case CENTRAL_ACTION_TYPES.TAB_CHANGED:
       return { ...state, navigation: { ...state.navigation, currentTab: p.tab } };

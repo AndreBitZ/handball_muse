@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07i-video-revisao-bind.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.98.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.99.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.99.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.99.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 const lazyPostgameApi = name => new Proxy({}, {
@@ -32,22 +32,25 @@ const save = (...args) => callModule("save", ...args);
 const renderDrive = (...args) => callModule("renderDrive", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { download } from "./07a-exportacao.mjs?v=v8.98.0";
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.98.0";
-import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, hasLocalVideo, localVideoFiles, localVideoGenerations, parseVideoOffset, postgameMeta, postgameOperationRunning, stepLocalPlaylist, stopLocalPlaylist, updatePlaylistStatus, videoEventLabel, videoSecond } from "./07c-video-base-cortes.mjs?v=v8.98.0";
-import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.98.0";
-import { bindLocalAnalysisSection } from "./07e-video-analise-local.mjs?v=v8.98.0";
-import { bindNvidiaSection } from "./07f-video-nvidia.mjs?v=v8.98.0";
-import { bindTrackingPocSection } from "./07g-video-tracking.mjs?v=v8.98.0";
-import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.98.0";
+import { download } from "./07a-exportacao.mjs?v=v8.99.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.99.0";
+import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, hasLocalVideo, localVideoFiles, localVideoGenerations, parseVideoOffset, postgameMeta, postgameOperationRunning, stepLocalPlaylist, stopLocalPlaylist, updatePlaylistStatus, videoEventLabel, videoSecond } from "./07c-video-base-cortes.mjs?v=v8.99.0";
+import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.99.0";
+import { bindLocalAnalysisSection } from "./07e-video-analise-local.mjs?v=v8.99.0";
+import { bindNvidiaSection } from "./07f-video-nvidia.mjs?v=v8.99.0";
+import { bindTrackingPocSection } from "./07g-video-tracking.mjs?v=v8.99.0";
+import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.99.0";
 // __HM_BODY__
 // Etapa 5: toda a revisao grava so no fragmento posjogo (clips + padroes
 // de margem aprendidos). Jogos/eventos nunca mudam ao rever.
 export function writeClipReview(g,clips){
   writePostgameVideo(g,{clips});
   const patterns=HandballClipReview.learnMarginPatterns(ctx.store.posjogo);
-  ctx.store.posjogo=HandballPostgameSync.normalizePostgameMetadata(
-    {...ctx.store.posjogo,marginPatterns:patterns});
+  ctx.mutateStore(ctx.domainActions.POSTGAME_UPDATED,store=>{
+    store.posjogo=HandballPostgameSync.normalizePostgameMetadata(
+      {...store.posjogo,marginPatterns:patterns});
+  },{validate:"postgame",focus:{postgameGameId:g&&g.id},
+    snapshotKeys:["posjogo"]});
   return patterns;
 }
 export function reviewClipsForGame(g,action,ids,options){
@@ -182,29 +185,41 @@ export function generateAutomaticClipsForGame(g){
 // Mac nao toca em jogos/eventos; e a unica escrita devolvida a Drive.
 export function writePostgameVideo(g,patch){
   const now=new Date().toISOString();
-  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
-    deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
-  // Jogo apagado nao ressuscita por escrita tardia da UI.
-  if(g&&ctx.store.deletedGames&&ctx.store.deletedGames[g.id]&&
-     !(ctx.store.games||[]).some(x=>x.id===g.id))return postgameMeta(g);
-  const prev=postgameMeta(g);
-  // Prioridade 3: carimba versoes so nos campos de configuracao que
-  // mudaram (link/offsets/margens/MP4/calibracao com tombstones), para a
-  // fusao por campo nao ressuscitar apagados nem pisar o outro aparelho.
-  const next=HandballPostgameSync.applyPostgamePatch(prev,
-    {clips:prev.clips||{},deletedClips:prev.deletedClips||{},
-     selections:prev.selections||[],deletedSelections:prev.deletedSelections||{},
-     ...patch},now);
-  ctx.store.posjogo.games[g.id]=next;
-  ctx.store.posjogo=HandballPostgameSync.applyPostgameDeletions(ctx.store.posjogo,{
-    deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
-  const cleanNext=ctx.store.posjogo.games[g.id]||next;
-  if((ctx.store.games||[]).some(x=>x.id===g.id))
-    delete ctx.store.posjogo.deletedGames[g.id];
-  g.videoUrl=cleanNext.videoUrl; g.videoOffsetSeconds=cleanNext.videoOffsets[1]||0;
-  g.videoOffsets={...cleanNext.videoOffsets};
-  if(cleanNext.localMp4)g.videoLocal={...cleanNext.localMp4}; else delete g.videoLocal;
-  return cleanNext;
+  return ctx.mutateStore(ctx.domainActions.POSTGAME_UPDATED,store=>{
+    store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
+      deletedGames:store.deletedGames||{},
+      deletedAtletas:store.deletedAtletas||{}});
+    // Jogo apagado nao ressuscita por escrita tardia da UI.
+    if(g&&store.deletedGames&&store.deletedGames[g.id]&&
+       !(store.games||[]).some(x=>x.id===g.id))return postgameMeta(g);
+    const prev=postgameMeta(g);
+    // Prioridade 3: carimba versoes so nos campos de configuracao que
+    // mudaram (link/offsets/margens/MP4/calibracao com tombstones), para a
+    // fusao por campo nao ressuscitar apagados nem pisar o outro aparelho.
+    const next=HandballPostgameSync.applyPostgamePatch(prev,
+      {clips:prev.clips||{},deletedClips:prev.deletedClips||{},
+       selections:prev.selections||[],
+       deletedSelections:prev.deletedSelections||{},
+       ...patch},now);
+    store.posjogo.games[g.id]=next;
+    store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
+      deletedGames:store.deletedGames||{},
+      deletedAtletas:store.deletedAtletas||{}});
+    const cleanNext=store.posjogo.games[g.id]||next;
+    if((store.games||[]).some(x=>x.id===g.id))
+      delete store.posjogo.deletedGames[g.id];
+    const storedGame=(store.games||[]).find(x=>x.id===g.id);
+    [g,storedGame].forEach(game=>{
+      if(!game)return;
+      game.videoUrl=cleanNext.videoUrl;
+      game.videoOffsetSeconds=cleanNext.videoOffsets[1]||0;
+      game.videoOffsets={...cleanNext.videoOffsets};
+      if(cleanNext.localMp4)game.videoLocal={...cleanNext.localMp4};
+      else delete game.videoLocal;
+    });
+    return cleanNext;
+  },{validate:"postgame",focus:{postgameGameId:g&&g.id},
+    snapshotKeys:["posjogo","games"]});
 }
 export function readVideoMarginsFromForm(){
   const margins={};
@@ -439,12 +454,13 @@ export function mergeSessionGame(incoming){
   const g=incoming&&incoming.schema==="handball_muse_session"?incoming.game:incoming;
   if(!g||!Array.isArray(g.events)) throw new Error("formato");
   normalizeGameKeys(g); g.videoUrl=sanitizeVideoUrl(g.videoUrl);
-  const existing=g.id&&ctx.store.games.find(x=>x.id===g.id);
+  const result=ctx.mutateStore(ctx.domainActions.STORE_IMPORTED,store=>{
+  const existing=g.id&&store.games.find(x=>x.id===g.id);
   if(!existing){
     if(!g.id)g.id=Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-    g.updatedAt=new Date().toISOString(); delete ctx.store.deletedGames[g.id];
-    ctx.store.games.push(g); ctx.store.current=g.id; ctx.game=g;
-    if(ctx.store.fap&&ctx.store.fap.escaloes)HandballPriority.migrateInvertedGames(ctx.store);
+    g.updatedAt=new Date().toISOString(); delete store.deletedGames[g.id];
+    store.games.push(g); store.current=g.id; 
+    if(store.fap&&store.fap.escaloes)HandballPriority.migrateInvertedGames(store);
     return {added:(g.events||[]).length,total:(g.events||[]).length,created:true,code:sessionCode(g)};
   }
   const deletedIds=new Set([...(existing.deletedEventIds||[]),...(g.deletedEventIds||[])]);
@@ -467,9 +483,12 @@ export function mergeSessionGame(incoming){
   existing.videoUrl=sanitizeVideoUrl(existing.videoUrl);
   if(!existing.videoUrl&&g.videoUrl){existing.videoUrl=sanitizeVideoUrl(g.videoUrl);existing.videoOffsetSeconds=g.videoOffsetSeconds||0;existing.videoOffsets=g.videoOffsets||{1:existing.videoOffsetSeconds,2:existing.videoOffsetSeconds};}
   if(g.finished)existing.finished=true;
-  existing.updatedAt=new Date().toISOString(); delete ctx.store.deletedGames[existing.id];
-  ctx.store.current=existing.id; ctx.game=existing;
-  if(ctx.store.fap&&ctx.store.fap.escaloes)HandballPriority.migrateInvertedGames(ctx.store);
+  existing.updatedAt=new Date().toISOString(); delete store.deletedGames[existing.id];
+  store.current=existing.id; 
+  if(store.fap&&store.fap.escaloes)HandballPriority.migrateInvertedGames(store);
   return {added,total:existing.events.length,created:false,code:sessionCode(existing)};
+  },{snapshotKeys:["games","current","deletedGames","fap"]});
+  ctx.game=ctx.store.games.find(x=>x.id===ctx.store.current)||ctx.game;
+  return result;
 }
 export const api = registerModule("07i-video-revisao-bind.mjs", { generateAutomaticClipsForGame, reviewClipsForGame, correctAutomaticClip, applyMarginPatternsForGame, bindVideoSection, sessionCode, sessionContent, sessionFileName, mergeSessionGame }, "video");

@@ -1,13 +1,13 @@
 // handball_muse dominio drive: 09h-drive-sync.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.98.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.98.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
-import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, ensureLazy } from "./contexto.mjs?v=v8.99.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.99.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
+import { DriveAdapter } from "./00e-adaptadores.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const DRIVE_DATABASE_NAME = ctx.DRIVE_DATABASE_NAME;
@@ -59,10 +59,10 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.98.0";
-import { assertCompleteDatabase, driveDatabasePayload, mergeDriveDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.98.0";
-import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.98.0";
-import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalFapComplete, fapCalendarCount, fetchDeferredFap, localFapNeedsRemote, planFragmentedDrive, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterFapAdoption, resolveRemoteFap, restrictPostgamePlan, rotateBackups, scheduleDeferredFap, writeFragmentedDrive } from "./09g-drive-fragmentos.mjs?v=v8.98.0";
+import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.99.0";
+import { assertCompleteDatabase, driveDatabasePayload, mergeDriveDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.99.0";
+import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.99.0";
+import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalFapComplete, fapCalendarCount, fetchDeferredFap, localFapNeedsRemote, planFragmentedDrive, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterFapAdoption, resolveRemoteFap, restrictPostgamePlan, rotateBackups, scheduleDeferredFap, writeFragmentedDrive } from "./09g-drive-fragmentos.mjs?v=v8.99.0";
 // __HM_BODY__
 export async function syncDriveDatabase(manual,opts){
   opts=opts||{};
@@ -354,12 +354,16 @@ export async function syncDriveDatabase(manual,opts){
         (previousManifest&&previousManifest.revision)||expectedRevision,canonicalSeen);
       mark("concorrencia");
       // FAP separado: so se o fragmento FAP mudou e nao foi reutilizado lazy.
-      ctx.store._fapSeparateSaved=!!reusedFapEntry;
-      ctx.store._fapChecksum=null;
+      ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
+        store._fapSeparateSaved=!!reusedFapEntry;
+        store._fapChecksum=null;
+      },{snapshotKeys:["_fapSeparateSaved","_fapChecksum"]});
       const fapChanged=deviceRole()!=="postgame"&&(!plan||plan.toWrite.some(f=>f.kind==="fap"));
       if(!reusedFapEntry&&fapChanged&&ctx.store.fap&&ctx.store.fap.escaloes){
         const fapChecksum=await HandballFragments.contentChecksum(ctx.store.fap).catch(()=>null);
-        ctx.store._fapChecksum=fapChecksum;
+        ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
+          store._fapChecksum=fapChecksum;
+        },{snapshotKeys:["_fapChecksum"]});
         const existingChecksum=existingFapFile&&existingFapFile.appProperties?existingFapFile.appProperties.hmFapChecksum:null;
         if(!fapChecksum){
           fragmentNote+=" ⚠ FAP separado não gravado: sem SHA-256 para o verificar.";
@@ -380,7 +384,9 @@ export async function syncDriveDatabase(manual,opts){
           if(fapMeta)canonicalSeen.fapModified=fapMeta.modifiedTime||canonicalSeen.fapModified;
           fragmentNote+=" FAP separado gravado e relido com checksum.";
         }
-        ctx.store._fapSeparateSaved=true;
+        ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
+          store._fapSeparateSaved=true;
+        },{snapshotKeys:["_fapSeparateSaved"]});
       }else if(reusedFapEntry){
         fragmentNote+=" FAP separado não reescrito (lazy).";
       }
@@ -480,7 +486,10 @@ export async function syncDriveDatabase(manual,opts){
     progress(100,"concluído");
     ctx.driveConfig.lastSync=new Date().toLocaleString("pt-PT");
     recordSyncDiagnostic(remote,null);
-    if(ctx.localChangeCounter===snapshotCounter)ctx.store.pendingDriveSync=false;
+    if(ctx.localChangeCounter===snapshotCounter)
+      ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
+        store.pendingDriveSync=false;
+      },{snapshotKeys:["pendingDriveSync"]});
     phases.total=Date.now()-syncStart;
     const timings=HandballFragments.formatSyncTimings(phases,ctx._syncStats);
     ctx.driveConfig.lastSyncTimings=timings;
@@ -578,7 +587,10 @@ export async function uploadGameToDrive(){
   if((ctx.driveConfig.pendingDerivedCleanups||[]).length)scheduleDerivedGames();
   ctx.driveConfig.lastUpload = new Date().toLocaleString("pt-PT");
   saveDriveConfig(); renderDrive();
-  ctx.game.driveSavedAt = new Date().toISOString(); save();
+  ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+    g.driveSavedAt=new Date().toISOString();
+  },{validate:"lifecycle",snapshot:false});
+  save();
   mostrarMensagem("Base de dados sincronizada.\n\nJogo guardado em:\nhandballmuse/"+path.join("/")+"\n\n"+csv.name+"\n"+json.name);
 }
 export const driveAction = fn => async () => {

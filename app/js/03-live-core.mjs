@@ -1,9 +1,9 @@
 // handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.98.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.98.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.99.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.99.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
@@ -35,7 +35,12 @@ function autoSituacao(){
   const adv = act.filter(e=>e.equipa==="Adversário").length;
   const mine = ctx.game.team==="MinhaEquipa" ? lus : adv;
   const theirs = ctx.game.team==="MinhaEquipa" ? adv : lus;
-  ctx.game.situacao = mine<theirs ? "Superioridade" : mine>theirs ? "Inferioridade" : "Igualdade";
+  const situacao=mine<theirs ? "Superioridade" :
+    mine>theirs ? "Inferioridade" : "Igualdade";
+  if(ctx.game.situacao!==situacao)
+    ctx.mutateGame(ctx.domainActions.COURT_CHANGED,g=>{
+      g.situacao=situacao;
+    },{snapshot:false});
 }
 
 // --- Wizard 7m: validade estrita, sem contaminar registos seguintes ---
@@ -154,7 +159,10 @@ function addEvent(tipo, zona, extra){
   if(ctx.game.focusPlayer){
     try{callModule("applyFocusSelection");}catch(e){}
   }else if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito"].includes(ev.resultado) && !wizardExpected){
-    ctx.game.team = ctx.game.team==="MinhaEquipa" ? "Adversário" : "MinhaEquipa"; ctx.game.player=null; }
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+      g.team=g.team==="MinhaEquipa" ? "Adversário" : "MinhaEquipa";
+      g.player=null;
+    },{validate:"lifecycle",snapshot:false}); }
   ctx.pendingResult=null;
   if(wizardCompletes) limparWizard("7m guiado completo: 3 linhas registadas.");
   autoSituacao(); save(); flash(); render();

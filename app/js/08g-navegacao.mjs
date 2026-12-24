@@ -1,9 +1,9 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.98.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, tryCallModule, ensureLazy, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.99.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, fapCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.99.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -50,7 +50,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.98.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.99.0";
 // __HM_BODY__
 export function renderMaisTab(){
   $("panel-mais").innerHTML=`<section class="card"><div class="screenHero"><span class="screenEyebrow">Mais</span>
@@ -108,20 +108,37 @@ export function normalizeLiveState(){
   // Mac Pos-jogo nunca fica preso no Ao vivo, mesmo que um jogo por
   // terminar tenha vindo por sincronizacao/restauro: fica guardado e
   // retoma-se no iPad.
-  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame"){
-    ctx.store.activeGameId=null;
-    if(ctx.currentTab==="live"||ctx.store.uiTab==="live"){ctx.currentTab="inicio";ctx.store.uiTab="inicio";}
+  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame") {
+    if(ctx.store.activeGameId!==null||ctx.store.uiTab==="live")
+      ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
+        store.activeGameId=null;
+        if(store.uiTab==="live")store.uiTab="inicio";
+      },{snapshotKeys:["activeGameId","uiTab"]});
+    if(ctx.currentTab==="live")ctx.currentTab="inicio";
     return null;
   }
   const active=activeUnfinishedGame();
-  if(active){ctx.game=active;ctx.store.current=active.id;ctx.currentTab="live";ctx.store.uiTab="live";return active;}
+  if(active){
+    ctx.game=active;
+    if(ctx.store.current!==active.id||ctx.store.uiTab!=="live")
+      ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
+        store.current=active.id;store.uiTab="live";
+      },{snapshotKeys:["current","uiTab"]});
+    ctx.currentTab="live";return active;
+  }
   // Jogo terminado/ausente nunca e activo, mesmo que activeGameId/uiTab
   // antigos tenham sobrevivido a actualizacao, sync ou restauro.
-  ctx.store.activeGameId=null;
-  if(ctx.currentTab==="live"||ctx.store.uiTab==="live"){
-    ctx.currentTab=TABS.includes(ctx.store.uiTab)&&ctx.store.uiTab!=="live"?ctx.store.uiTab:"inicio";
-    ctx.store.uiTab=ctx.currentTab;
-  }
+  const nextTab=ctx.currentTab==="live"||ctx.store.uiTab==="live"
+    ? (TABS.includes(ctx.store.uiTab)&&ctx.store.uiTab!=="live"
+      ? ctx.store.uiTab:"inicio")
+    : ctx.currentTab;
+  const liveTab=ctx.currentTab==="live"||ctx.store.uiTab==="live";
+  if(ctx.store.activeGameId!==null||liveTab)
+    ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
+      store.activeGameId=null;
+      if(liveTab)store.uiTab=nextTab;
+    },{snapshotKeys:["activeGameId","uiTab"]});
+  ctx.currentTab=nextTab;
   return null;
 }
 export function isLiveLocked(){
@@ -162,7 +179,10 @@ export function setTab(tab){
   // Etapa 3: navegacao muda por accao nomeada no estado central;
   // uiTab na store e so a copia persistida dessa mesma verdade.
   ctx.dispatch({type:ctx.centralActionTypes.TAB_CHANGED,payload:{tab}});
-  ctx.store.uiTab=tab;
+  if(ctx.store.uiTab!==tab)
+    ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
+      store.uiTab=tab;
+    },{snapshotKeys:["uiTab"]});
   renderTabs();
   // Diferidos: render ja com o nucleo; quando FAP/treinos adoptarem,
   // redesenhar a mesma aba preservando formulario/pesquisa/filtros.
@@ -232,7 +252,10 @@ export function renderTabs(){
   if(snap)snap.innerHTML=ctx.game&&ctx.game.preGameSnapshot?`<p class="hint"><b>Antes do jogo:</b> ${escHtml(ctx.game.preGameSnapshot)}</p>`:"";
 }
 export function setupTabs(){
-  if(!ctx.store.equipas)ctx.store.equipas=[];
+  if(!Array.isArray(ctx.store.equipas))
+    ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,store=>{
+      store.equipas=[];
+    },{snapshotKeys:["equipas"]});
   const active=normalizeLiveState();
   if(!active&&!TABS.includes(ctx.currentTab))ctx.currentTab="inicio";
   // Separadores primeiro: se render do Hoje falhar, Ao vivo terminado
@@ -242,8 +265,15 @@ export function setupTabs(){
   $("exitLiveBtn").onclick=async()=>{
     if(!await confirmarNaApp("Sair do Ao vivo sem terminar?\n\nO jogo fica guardado por terminar e pode ser retomado na aba Jogos. As outras abas desbloqueiam."))return;
     if(!await confirmarNaApp("Confirmas a saída de emergência? O relógio pára neste momento."))return;
-    ctx.game.clockElapsed=partSec();ctx.game.clockStart=null;ctx.game.clockHeartbeatAt=null;setWakeLock(false);
-    ctx.store.activeGameId=null;save();setTab("inicio");render();
+    const elapsed=partSec(),exitGameId=ctx.game.id;
+    ctx.mutateGame(ctx.domainActions.CLOCK_CHANGED,g=>{
+      g.clockElapsed=elapsed;g.clockStart=null;g.clockHeartbeatAt=null;
+    },{validate:"lifecycle"});
+    setWakeLock(false);
+    ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
+      store.activeGameId=null;
+    },{focus:{gameId:exitGameId},snapshotKeys:["activeGameId"]});
+    save();setTab("inicio");render();
   };
   renderCreateTab();renderTabs();
   const lazyNeeds=ctx.currentTab==="relatorios"?["relatorios"]:

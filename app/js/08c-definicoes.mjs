@@ -1,10 +1,10 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.98.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.98.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.98.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.98.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.98.0";
+import { ctx, registerModule, callModule, tryCallModule, normalizeEscalao, fapKeyForEscalao, captureFormState, restoreFormState } from "./contexto.mjs?v=v8.99.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.99.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.99.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.99.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.99.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -104,31 +104,39 @@ export function renderSettingsTab(){
     restoreStore(JSON.parse(snap.raw),"o snapshot pré-migração de "+new Date(snap.savedAt).toLocaleString("pt-PT")); };
   const fme=$("focusModeEnabled");
   if(fme)fme.onchange=()=>{
-    ctx.store.focusModeEnabled=!!fme.checked;
-    if(!ctx.store.focusModeEnabled)(ctx.store.games||[]).forEach(g=>{
-      if(g&&!g.finished&&g.focusPlayer){g.focusPlayer=null;g.updatedAt=new Date().toISOString();}
-    });
-    ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();
+    ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
+      store.focusModeEnabled=!!fme.checked;
+      if(!store.focusModeEnabled)(store.games||[]).forEach(g=>{
+        if(g&&!g.finished&&g.focusPlayer){
+          g.focusPlayer=null;g.updatedAt=new Date().toISOString();}
+      });
+      store.prefsUpdatedAt=new Date().toISOString();
+    },{snapshotKeys:["focusModeEnabled","prefsUpdatedAt","games"]});
+    save({touchGame:false});render();
   };
   const fmd=$("fastModeDefault");
   if(fmd)fmd.onchange=()=>{
-    ctx.store.fastModeDefault=!!fmd.checked;
-    (ctx.store.games||[]).forEach(g=>{
-      if(g&&!g.finished){g.fastMode=!!fmd.checked;g.updatedAt=new Date().toISOString();}
-    });
-    ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();
+    ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
+      store.fastModeDefault=!!fmd.checked;
+      (store.games||[]).forEach(g=>{
+        if(g&&!g.finished){
+          g.fastMode=!!fmd.checked;g.updatedAt=new Date().toISOString();}
+      });
+      store.prefsUpdatedAt=new Date().toISOString();
+    },{snapshotKeys:["fastModeDefault","prefsUpdatedAt","games"]});
+    save({touchGame:false});render();
   };
   const gze=$("goalZoneEnabled");
-  if(gze)gze.onchange=()=>{ctx.store.goalZoneEnabled=!!gze.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();};
+  if(gze)gze.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.goalZoneEnabled=!!gze.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["goalZoneEnabled","prefsUpdatedAt"]});save({touchGame:false});render();};
   const ple=$("playEnabled");
-  if(ple)ple.onchange=()=>{ctx.store.playEnabled=!!ple.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();};
+  if(ple)ple.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.playEnabled=!!ple.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["playEnabled","prefsUpdatedAt"]});save({touchGame:false});render();};
   const ven=$("voiceEnabled");
-  if(ven)ven.onchange=()=>{ctx.store.voiceEnabled=!!ven.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});if(typeof ctx.renderVoicePanel==="function")renderVoicePanel();};
+  if(ven)ven.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.voiceEnabled=!!ven.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["voiceEnabled","prefsUpdatedAt"]});save({touchGame:false});if(typeof ctx.renderVoicePanel==="function")renderVoicePanel();};
   const phS=$("photosSenior"),phY=$("photosYouth");
-  if(phS)phS.onchange=()=>{ctx.store.photosSenior=!!phS.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();if(!phS.checked)clearPhotoCacheAll();save({touchGame:false});render();};
-  if(phY)phY.onchange=()=>{ctx.store.photosYouth=!!phY.checked;ctx.store.prefsUpdatedAt=new Date().toISOString();if(!phY.checked)clearPhotoCacheAll();save({touchGame:false});render();};
+  if(phS)phS.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.photosSenior=!!phS.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["photosSenior","prefsUpdatedAt"]});if(!phS.checked)clearPhotoCacheAll();save({touchGame:false});render();};
+  if(phY)phY.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.photosYouth=!!phY.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["photosYouth","prefsUpdatedAt"]});if(!phY.checked)clearPhotoCacheAll();save({touchGame:false});render();};
   const psb=$("playsSaveBtn");
-  if(psb)psb.onclick=()=>{ctx.store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);ctx.store.prefsUpdatedAt=new Date().toISOString();save({touchGame:false});render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
+  if(psb)psb.onclick=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["plays","prefsUpdatedAt"]});save({touchGame:false});render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
   renderDrive();
   restoreFormState($("panel-definicoes"),preserved);
 }
