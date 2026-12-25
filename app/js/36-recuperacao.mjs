@@ -3,8 +3,9 @@
 // Sono, dor, disponibilidade e prontidao sao registo do treinador/atleta,
 // nunca score calculado nem diagnostico. Senior e Sub18 sempre separados
 // pelo campo escalao; modulo puro, sem DOM/storage/rede e sem dados embutidos.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.123.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.123.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.124.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 
 export const RECOVERY_VERSION = 1;
 export const RECOVERY_AVAILABILITY = Object.freeze([
@@ -47,8 +48,11 @@ export function normalizeRecoveryRecord(input) {
     ? input.availability : "";
   const readiness = RECOVERY_READINESS.some(x => x.key === input.readiness)
     ? input.readiness : "";
+  const ent = HandballOrganization.teamEntityFor(input.team, input.escalao, input);
   return {
     id: text(input.id, 100),
+    clubId: ent.clubId, clubName: ent.clubName,
+    teamEntityId: ent.teamEntityId, teamEntityName: ent.teamEntityName,
     date: dateOnly(input.date),
     escalao: normalizeEscalao(input.escalao, input.escalao) || text(input.escalao, 60),
     team: text(input.team, 80),
@@ -72,7 +76,7 @@ export function recoveryScopeKey(record) {
   /** @type {any} */ const r = normalizeRecoveryRecord(record) || {};
   const athlete = r.cipa ? "cipa:" + r.cipa
     : "num:" + (r.numero ?? "") + ":" + keyText(r.nome);
-  return [r.date || "", keyText(r.escalao), keyText(r.team), athlete].join("|");
+  return [r.date || "", r.teamEntityId || keyText(r.team), athlete].join("|");
 }
 
 export function normalizeRecovery(input) {

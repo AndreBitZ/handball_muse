@@ -32,7 +32,7 @@ handballmuse/
 
 ## Regras
 
-- Hierarquia fixa: **época → escalão → equipa → campeonato → Jogos → jogo**.
+- Hierarquia fixa: **época → clube → equipa → competição → Jogos → jogo**; escalão é atributo da equipa.
 - O jogo fica arquivado uma vez, na equipa do André. A pasta da equipa adversária recebe `indice_jogos.json`, um apontador para o caminho canónico, sem duplicar o registo do jogo.
 - A base central em `00 - Base de Dados` é a **fonte canónica**: guarda épocas, escalões, equipas, campeonatos, atletas, jogos, eventos, índice de adversários, validação, checksum e marcas de jogos/eventos apagados. `jogo.json` e `eventos.csv` são derivados.
 - Antes de sobrescrever a base remota numa sincronização manual, e na primeira sincronização de cada dia, a app guarda uma cópia datada em `00 - Base de Dados/Backups/` e uma cópia local anterior à fusão.

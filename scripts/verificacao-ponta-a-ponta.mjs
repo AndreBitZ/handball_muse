@@ -33,8 +33,8 @@ export const PERFORMANCE_TARGETS = Object.freeze({
   jsdomLiveHiddenNodes: 150,
   updateProbeMinIntervalMs: 15 * 60 * 1000,
   secondSyncChangedFragments: 0,
-  appBytes: 2_345_000, jsBytes: 2_070_000, cssBytes: 226_000, // glass premium v8.121.0
-  precacheBytes: 2_320_000, indexBytes: 32_000,
+  appBytes: 2_405_000, jsBytes: 2_100_000, cssBytes: 226_000, // organizacao por equipas v8.124.0
+  precacheBytes: 2_370_000, indexBytes: 32_000,
   syntheticContractsMs: 1000, syntheticFragmentsMs: 2000,
   syntheticPostgameMs: 1000
 });

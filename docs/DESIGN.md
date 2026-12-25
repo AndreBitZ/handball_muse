@@ -229,3 +229,4 @@ e amber sobre dashboard escuro em cards.
   exclusões/pontos sai dos cards de atleta ao vivo e jogo terminado;
   esse detalhe fica na tabela completa/detalhe exacto, perfil e
   relatórios. GR mantém só linha curta xG/pontos/taxas.
+- **Organização por equipas.** Hoje/Coach OS, Calendário, Jogos, Equipas, perfil e Relatórios mostram clube → equipa e escalão como atributo. Equipas agrupa por clube; perfil mostra memberships e carga física total sem juntar rendimento.

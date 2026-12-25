@@ -1,7 +1,8 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.123.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.123.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.124.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
@@ -23,11 +24,14 @@ function trainingSessions(season,escalao,teamName){
 function trainingRoster(teamName,season,escalao){
   if(!teamName)return [];
   let roster=(typeof ctx.rosterForTeam==="function")?rosterForTeam(teamName,season,escalao):[];
-  if(roster.length)return roster;
+  const dedupe=rows=>{const seen=new Set();return (rows||[]).filter(pl=>{
+    const key=pl[2]?"cipa:"+pl[2]:"num:"+pl[0]+"|"+semAcentos(pl[1]||"").toLowerCase();
+    if(seen.has(key))return false;seen.add(key);return true;});};
+  if(roster.length)return dedupe(roster);
   const last=[...ctx.store.games].filter(g=>g.season===season&&g.escalao===escalao&&
     (g.teamName===teamName||g.oppName===teamName))
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-  if(last)return JSON.parse(JSON.stringify(last.teamName===teamName?last.rosters.MinhaEquipa:last.rosters["Adversário"]));
+  if(last)return dedupe(JSON.parse(JSON.stringify(last.teamName===teamName?last.rosters.MinhaEquipa:last.rosters["Adversário"])));
   return [];
 }
 function trainingLoadOf(p){return p&&p.presente?Math.round((Number(p.carga)||0)*(Number(p.duracaoMin)||0)):0;}
@@ -54,7 +58,7 @@ function trainingHistoryHtml(cipa,nome,escalao){
       <div class="kpi" style="background:#b45309"><b>${st.present?st.avgRpe.toFixed(1).replace(".",","):"—"}</b><span>Carga percebida média</span></div>
       <div class="kpi" style="background:#7c3aed"><b>${st.load}</b><span>Carga total RPE×min</span></div>
     </div>
-    ${st.rows.slice(0,8).map(({session:s,presence:p})=>`<div class="gameRow"><span>${escHtml(s.date)} · ${escHtml(s.teamName)} · ${escHtml(s.focus||"sem foco")}</span><span>${p.presente?`presente · ${p.duracaoMin}' · RPE ${p.carga} · carga ${trainingLoadOf(p)}`:"ausente"}</span></div>`).join("")}`;
+    ${st.rows.slice(0,8).map(({session:s,presence:p})=>`<div class="gameRow"><span>${escHtml(s.date)} · ${escHtml(s.teamEntityName||s.teamName)} · ${escHtml(s.focus||"sem foco")}</span><span>${p.presente?`presente · ${p.duracaoMin}' · RPE ${p.carga} · carga ${trainingLoadOf(p)}`:"ausente"}</span></div>`).join("")}`;
 }
 function weeklyFocusSuggestion(escalao,teamName){
   const last=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===escalao&&
@@ -73,10 +77,13 @@ function weeklyFocusSuggestion(escalao,teamName){
 function saveTrainingSession(session){
   ensureTrainingStore();
   const now=new Date().toISOString();
+  const ent=HandballOrganization.teamEntityFor(session.teamName,session.escalao,session);
   const clean={
     id:session.id||("treino-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),
     date:session.date,season:session.season||seasonOf(session.date),escalao:session.escalao,
-    teamName:String(session.teamName||"").trim(),focus:semAcentos(session.focus||""),
+    teamName:String(session.teamName||"").trim(),clubId:ent.clubId,clubName:ent.clubName,
+    teamEntityId:ent.teamEntityId,teamEntityName:ent.teamEntityName,
+    focus:semAcentos(session.focus||""),
     durationMin:Math.max(1,Number(session.durationMin)||0),
     presencas:(session.presencas||[]).map(p=>({
       cipa:p.cipa?String(p.cipa):null,numero:Number(p.numero)||null,nome:semAcentos(p.nome||""),
@@ -90,7 +97,8 @@ function saveTrainingSession(session){
     const i=store.treinos.findIndex(s=>s.id===clean.id);
     if(i>=0)store.treinos[i]=clean;else store.treinos.push(clean);
     delete store.deletedTreinos[clean.id];
-  },{snapshotKeys:["treinos","deletedTreinos"]});
+    HandballOrganization.applyOrganization(store);
+  },{snapshotKeys:["treinos","deletedTreinos","organizacao"]});
   save();
   return clean;
 }
@@ -118,7 +126,7 @@ function renderTrainingSessions(){
   const athleteTotal=history.reduce((n,s)=>n+(s.presencas||[]).length,0);
   const loadTotal=history.reduce((n,s)=>n+(s.presencas||[]).reduce((m,p)=>m+trainingLoadOf(p),0),0);
   host.innerHTML=`<section class="hm-card hm-card-pad"><h2>Sessões de treino e carga</h2>
-    <p class="hint">Sénior e Sub18 sempre separados. Presença, duração e carga percebida (RPE 1–10) por atleta; carga total = RPE × minutos. Sincroniza na Drive com a base.</p>
+    <p class="hint">Sessão por clube e equipa; escalão é atributo e rendimento continua separado. Presença, duração e carga percebida (RPE 1–10) por atleta global; carga física total soma entre equipas. Sincroniza na Drive com a base.</p>
     <div class="filters">
       <input id="trainingSeason" value="${escHtml(ctx.trainingDraft.season)}" placeholder="Época" aria-label="Época do treino">
       <select id="trainingEscalao" aria-label="Escalão do treino">${escaloes.map(x=>`<option ${x===ctx.trainingDraft.escalao?"selected":""}>${x}</option>`).join("")}</select>
@@ -144,7 +152,7 @@ function renderTrainingSessions(){
       }).join("")}</table></div>`
       :'<p class="hint">Sem plantel nesta época/escalão/equipa. Sincroniza a Drive ou confirma equipa, época e escalão. A sessão pode ficar guardada sem atletas, mas sem presenças nem carga individual.</p>'}
     <p class="row"><button class="hm-btn hm-btn-primary" id="trainingSaveBtn" style="flex:1;padding:16px">Guardar sessão de treino</button></p>
-    <h3>Histórico — ${escHtml(ctx.trainingDraft.escalao)}${ctx.trainingDraft.teamName?" · "+escHtml(ctx.trainingDraft.teamName):""}</h3>
+    <h3>Histórico — ${escHtml(HandballOrganization.teamEntityFor(ctx.trainingDraft.teamName,ctx.trainingDraft.escalao).teamEntityName)} · escalão ${escHtml(ctx.trainingDraft.escalao)}</h3>
     <p class="hint">${history.length} sessão(ões) · presenças ${presentTotal}/${athleteTotal} · carga total acumulada ${loadTotal}</p>
     ${history.length?history.map(s=>{
       const pres=(s.presencas||[]).filter(p=>p.presente);
@@ -203,7 +211,7 @@ function renderTrainingSessions(){
     });
     ctx.trainingDraft.rows={};
     renderTrainingSessions();
-    mostrarMensagem("Sessão guardada: "+session.date+" · "+session.escalao+" · "+session.teamName+". Sincroniza na Drive quando puderes.");
+    mostrarMensagem("Sessão guardada: "+session.date+" · "+session.teamEntityName+" · escalão "+session.escalao+". Sincroniza na Drive quando puderes.");
   };
   host.querySelectorAll("[data-delete-training]").forEach(btn=>btn.onclick=async()=>{
     if(await deleteTrainingSession(btn.dataset.deleteTraining))renderTrainingSessions();

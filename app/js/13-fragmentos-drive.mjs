@@ -20,12 +20,13 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.123.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.123.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.123.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.123.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.123.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.123.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.124.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.124.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.124.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.124.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.124.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -193,6 +194,7 @@ function sanitizeAtletas(atletas, deletedAtletas) {
     // copia de trabalho sincronizada, so o ano.
     if(copy.posicaoOrigem==="zerozero"){delete copy.posicao;delete copy.posicaoOrigem;delete copy.posicaoEditadaEm;}
     delete copy.posicaoZerozero;
+    delete copy.organizacao; // derivado: vive no fragmento organizacao
     if (copy.dataNascimento) {
       copy.anoNascimento = copy.anoNascimento || String(copy.dataNascimento).slice(0, 4);
       delete copy.dataNascimento;
@@ -203,17 +205,15 @@ function sanitizeAtletas(atletas, deletedAtletas) {
 }
 
 function defaultGameFolderParts(g) {
-  const leaf = g.date + " - " + (g.jornada || "Jogo") + " - " +
-    String(g.name || "").replace(/\s+—\s+J\d+$/, "");
-  return [g.season, g.escalao, g.teamName, g.competition, "Jogos", leaf];
+  // Organizacao por equipas: epoca/clube/equipa/competicao/Jogos/jogo.
+  return HandballOrganization.cloudGamePathParts(g);
 }
 
 // buildFragments(store, revision, opts?) -> { revision, fragments: [...] }
 // Cada fragmento: { key, kind, path (partes, incl. nome do ficheiro),
 // fileName, revision, checksum, bytes, data, content (JSON do ficheiro) }.
 // opts.gamePathParts(g) pode injectar o caminho canonico da app
-// (cloudGamePath); sem ele usa a mesma convencao epoca/escalao/equipa/
-// campeonato/Jogos/jogo.
+// (cloudGamePath); sem ele usa epoca/clube/equipa/competicao/Jogos/jogo.
 export async function buildFragments(store, revision, opts) {
   if (!store || !Array.isArray(store.games))
     throw new Error("Fragmentos: store sem jogos reconhecidos. Nada foi gravado.");
@@ -261,7 +261,16 @@ export async function buildFragments(store, revision, opts) {
     // Coach OS cobertura/entrevista: fragmento proprio; guardar objectivo,
     // habitos ou cor nao reescreve jogos/eventos/meta/recuperacao.
     { kind: "coachos", key: "coachos", data: {
-        coachOs: HandballCoachCoverage.normalizeCoachOsPrefs(store.coachOs) } },
+        coachOs: (() => { const prefs = HandballCoachCoverage.normalizeCoachOsPrefs(store.coachOs);
+          delete prefs.organizacao; return prefs; })() } },
+    // Organizacao por equipas em fragmento proprio: clubes, equipas e
+    // memberships CIPA nao reescrevem jogos/eventos quando so mudam nomes.
+    { kind: "organizacao", key: "organizacao", data: {
+        // Canonica sem proveniencia/contagens volateis: editar evento,
+        // playbook ou recuperacao nao reescreve a organizacao se clubes,
+        // equipas e memberships nao mudaram.
+        organizacao: HandballOrganization.canonicalOrganization(
+          HandballOrganization.deriveOrganization(store)) } },
     { kind: "meta", key: "meta", data: {
         // current e navegacao deste aparelho: fora do meta sincronizado,
         // para consultar no Mac nao mudar fragmento nem roubar o jogo
@@ -323,7 +332,7 @@ export async function buildFragments(store, revision, opts) {
         ? opts.gamePathParts(spec.game) : defaultGameFolderParts(spec.game);
       if (!Array.isArray(folder) || folder.some(p => !String(p || "").trim()))
         throw new Error("Fragmentos: classificacao incompleta do jogo " + spec.game.id +
-          " (epoca/escalao/equipa/campeonato). Nada foi gravado.");
+          " (epoca/clube/equipa/competicao). Nada foi gravado.");
     } else {
       folder = ["00 - Base de Dados", "fragmentos"];
     }
@@ -476,6 +485,7 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     playbook: HandballPlaybook.normalizePlaybook((byKind.playbook || {}).playbook),
     recuperacao: HandballRecovery.normalizeRecovery((byKind.recuperacao || {}).recuperacao),
     coachOs: HandballCoachCoverage.normalizeCoachOsPrefs((byKind.coachos || {}).coachOs),
+    organizacao: (byKind.organizacao || {}).organizacao || null,
     _fapIncomplete: !!reusedEntries.fap,
     _reusedFragmentEntries: reusedEntries
   };

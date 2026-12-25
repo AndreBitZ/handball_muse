@@ -3,14 +3,15 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.123.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.123.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.123.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.123.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.123.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.123.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.123.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.123.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.124.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.124.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.124.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.124.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.124.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.124.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.124.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.124.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.124.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -362,9 +363,10 @@ ok("coach os etapa1 proximo contagem semana carga risco estado prioridades separ
       {id:"f2",data:"2026-12-26",hora:"15:00",casa:"Equipa A",fora:"Equipa C",jornada:"J10"}]}}}};
   const os=COS.coachOs(store,new Date("2026-12-24T10:00:00"));
   assert.equal(os.escaloes.length,2);
-  assert.equal(os.escaloes[0].next.opponent,"Equipa B");
+  assert.equal(os.escaloes[0].next.opponent,"Equipa Sénior Feminino B");
+  assert.equal(os.escaloes[0].next.opponentRaw,"Equipa B");
   assert.equal(os.escaloes[0].next.countdown,"faltam 3 dias");
-  assert.equal(os.escaloes[1].next.opponent,"Equipa C");
+  assert.equal(os.escaloes[1].next.opponent,"Equipa C Sub18 Feminino");
   assert.equal(os.escaloes[1].next.countdown,"faltam 2 dias");
   assert.equal(os.escaloes[0].week.done,1);
   assert.equal(os.escaloes[0].week.planned,1);
@@ -526,6 +528,63 @@ ok("coach os cobertura ligacoes faltas e validacao de totais", () => {
   assert.match(html, /Drive por configurar/);
   assert.match(html, /data-coach-interview-save/);
   assert.doesNotMatch(html, /undefined|NaN|A7|C9/);
+});
+
+
+ok("organizacao clube equipas atleta global memberships carga separada", () => {
+  const store = { minhaEquipa: "Clube X", deletedAtletas: {}, deletedTreinos: {},
+    equipas: [{ name: "Clube X", escalao: "Sénior Feminino" },
+      { name: "Clube X", escalao: "Sub18 Feminino" }],
+    games: [
+      { id: "s1", date: "2026-12-12", finished: true, season: "2026-27",
+        escalao: "Sénior Feminino", competition: "PO10", teamName: "Clube X",
+        oppName: "Clube Y", events: [{ id: "e1" }],
+        rosters: { MinhaEquipa: [[7, "Ana", "A7"]], "Adversário": [] },
+        minutesByCourt: { MinhaEquipa: { A7: 30*60 }, "Adversário": {} } },
+      { id: "u1", date: "2026-12-13", finished: true, season: "2026-27",
+        escalao: "Sub18 Feminino", competition: "PO12", teamName: "Clube X",
+        oppName: "Clube Y", events: [{ id: "e2" }],
+        rosters: { MinhaEquipa: [[7, "Ana", "A7"]], "Adversário": [] },
+        minutesByCourt: { MinhaEquipa: { A7: 20*60 }, "Adversário": {} } }],
+    atletas: { A7: { cipa: "A7", nomeCurto: "Ana", inscricoes: [
+      { epoca: "2026-27", escalao: "Sénior Feminino", equipa: "Clube X", numero: 7 },
+      { epoca: "2026-27", escalao: "Sub18 Feminino", equipa: "Clube X", numero: 7 }] } },
+    treinos: [{ id: "t1", date: "2026-12-22", season: "2026-27",
+      escalao: "Sub18 Feminino", teamName: "Clube X",
+      presencas: [{ cipa: "A7", presente: true, duracaoMin: 90, carga: 5 }] }],
+    fap: { escaloes: { senior: { equipas: [{ nome: "Clube Y", plantel: [] }],
+      calendario: [] }, sub18: { equipas: [{ nome: "Clube Y", plantel: [] }],
+      calendario: [] } } } };
+  const before = structuredClone(store);
+  const org = ORG.applyOrganization(store);
+  assert.equal(org.counts.migrationPreserved, true);
+  assert.equal(store.games.length, before.games.length);
+  assert.equal(store.games.reduce((n,g)=>n+g.events.length,0), 2);
+  assert.equal(Object.keys(store.atletas).length, 1);
+  assert.equal(store.treinos.length, 1);
+  assert.equal(org.clubs.filter(c=>c.name==="Clube X").length, 1);
+  assert.equal(org.teams.filter(t=>t.clubName==="Clube X").length, 2);
+  assert.equal(org.teams.filter(t=>t.clubName==="Clube Y").length, 2);
+  assert.equal(ORG.membershipsForAthlete(org, "A7").length, 2);
+  assert.notEqual(store.games[0].teamEntityId, store.games[1].teamEntityId);
+  assert.equal(store.games[0].clubId, store.games[1].clubId);
+  assert.deepEqual(ORG.cloudGamePathParts(store.games[0], org).slice(0,5),
+    ["2026-27", "Clube X", "Clube X Sénior Feminino", "PO10", "Jogos"]);
+  const load = ORG.physicalLoad(store, { today: "2026-12-24", days: 14, cipa: "A7" }).rows[0];
+  assert.equal(load.totalMinutes, 140);
+  assert.equal(Object.keys(load.byTeam).length, 2);
+  const again = ORG.deriveOrganization(store);
+  assert.deepEqual(
+    { clubs: again.clubs, teams: again.teams, memberships: again.memberships },
+    { clubs: org.clubs, teams: org.teams, memberships: org.memberships });
+  assert.equal(C.validateOrganization(org).ok, true);
+  assert.equal(C.validateOrganization({ version: 1,
+    clubs: [{ id: "clube:x" }, { id: "clube:x" }], teams: [], memberships: [] }).ok, false);
+  assert.equal(C.validateSyncFragment({ schema: C.SYNC_FRAGMENT_SCHEMA,
+    version: C.SYNC_VERSION, checksum: "a".repeat(64),
+    kind: "organizacao", key: "organizacao",
+    data: { organizacao: org } }).ok, true);
+  assert.equal(C.validateStore(store).counts.memberships, 2);
 });
 
 console.log(n + "/" + n + " testes contratos OK");

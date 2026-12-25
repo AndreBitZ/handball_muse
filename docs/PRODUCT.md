@@ -14,7 +14,7 @@ avaliar depois, com dados melhores do que memória ou folha solta:
 2. ler o confronto entre as duas equipas em tempo útil, incluindo intervalo;
 3. avaliar jogo, equipa e atleta depois, com limites e amostras visíveis;
 4. transformar conclusões em prioridades de treino implementáveis;
-5. guardar histórico longo por época, escalão, equipa e campeonato.
+5. guardar histórico longo por época, clube, equipa e competição, com escalão como atributo da equipa e atleta global por CIPA.
 
 Não é uma app só do Lusitano. O André pode mudar de clube sem perder a base
 nem misturar contextos. Sénior feminino e Sub18 feminino analisam-se sempre
@@ -121,3 +121,4 @@ a meio do jogo, leitura útil ao intervalo, sincronização limpa com segunda
 sincronização a escrever 0 fragmentos, actualização que entra sem luta com a
 cache e vídeo real de ponta a ponta Mac → iPad. Enquanto isso não estiver
 provado, funcionalidade nova não compensa prova em falta.
+- **Organização por equipas.** Clube contém equipas; cada equipa tem escalão como atributo. Atleta é pessoa global por CIPA e pode pertencer a várias equipas. Rendimento nunca mistura entre equipas; carga física total soma minutos/RPE entre equipas porque o corpo é um.

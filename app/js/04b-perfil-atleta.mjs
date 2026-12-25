@@ -1,12 +1,13 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.123.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.123.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.123.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.123.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.123.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.123.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.123.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.124.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.124.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.124.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.124.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.124.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.124.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -39,8 +40,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.123.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.123.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.124.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.124.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -120,16 +121,23 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     save();
     abrirPerfilJogadora(cipa,backTeam,escSel);
   };
+  const memberships=HandballOrganization.membershipsForAthlete(
+    ctx.store.organizacao,cipa).slice().sort((x,y)=>
+      String(y.season).localeCompare(String(x.season))||
+      x.teamEntityName.localeCompare(y.teamEntityName,"pt"));
+  const physical=HandballOrganization.physicalLoad(ctx.store,{cipa,days:14});
+  const physicalRow=physical.rows[0]||null;
+  const chronologicalGames=ctx.store.games.filter(g=>g.finished&&!g.teste&&
+    g.events.some(e=>e.cipa===cipa||e.contraparteCipa===cipa))
+    .sort((x,y)=>String(y.date).localeCompare(String(x.date)));
   let renderAthleteMaps=null;
   const sections=escSet.map(esc=>{
     const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===esc&&g.events.some(e=>e.cipa===cipa||e.contraparteCipa===cipa));
     const agg=aggregateEvents(games);
     const pRows=Object.values(agg.players||{}).filter(row=>String(row.cipa||"")===String(cipa));
-    const p=pRows.length?pRows.reduce((acc,row)=>{
-      ["goals","shots","xg","xgShots","perdas","faltas","sete","excl","blocosFeitos","blocosSofridos","roubosFeitos","roubosSofridos","minutes","ptsDelta"].forEach(k=>acc[k]=(acc[k]||0)+(row[k]||0));
-      (row.games||[]).forEach(id=>acc.games.add(id));return acc;
-    },{games:new Set()}):null;
-    if(p){const rb=p.minutes?{rating:Math.max(4,Math.min(10,6.5+((p.ptsDelta*60/(p.minutes+30))/18)))}:{rating:null};p.rating=rb.rating;}
+    // Rendimento separado por equipa: mesma CIPA em duas equipas do mesmo
+    // escalao gera duas linhas, nunca uma soma escondida.
+    const p=pRows[0]||null;
     const hist=games.sort((x,y)=>String(y.date).localeCompare(String(x.date))).map(g=>{
       const ev=g.events.filter(e=>!isAnnulledEvent(e)&&e.cipa===cipa);
       const golos=ev.filter(e=>e.resultado==="Golo").length;
@@ -137,16 +145,22 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       const mins=Math.floor(minutosAtletaJogo(g,cipa,a.nomeCurto)/60);
       return `<div class="gameRow nomeClicavel" data-action="abrir-jogo" data-id="${escHtml(g.id)}" data-back="${escHtml(cipa)}" role="button" tabindex="0" aria-label="Abrir jogo ${escHtml(g.date)} ${escHtml(g.teamName)} contra ${escHtml(g.oppName)}"><span>${escHtml(g.date)} · ${escHtml(g.jornada||"")} · ${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</span><span><b>${golos} G</b> · ${rem} rem.${mins?" · "+mins+"'":""} ›</span></div>`;
     }).join("");
+    const teamTables=pRows.map(row=>`<h4>${escHtml(row.teamEntityName||row.team)} · ${escHtml(row.clubName||"")} · escalão ${escHtml(esc)}</h4>
+      <div class="tableWrap"><table><tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>xG total</th><th>Min.</th><th>Rating</th></tr>
+      <tr><td>${row.games.size||row.gamesCount||0}</td><td>${row.goals}</td><td>${row.shots}</td><td>${fmtPt(row.xg)} (n=${row.xgShots})</td><td>${Math.floor(row.minutes||0)}'</td><td>${row.rating==null?"— sem minutos":ratingHtml(row.rating,row.ratingKnown)}</td></tr></table></div>`).join("");
     return (typeof ctx.trainingHistoryHtml==="function"?trainingHistoryHtml(cipa,a.nomeCurto,esc):"")+
-      `<h3>${escHtml(esc)} — acumulado (todas as épocas)</h3>`+(p?`<details class="detailBox"><summary>Tabela acumulada completa</summary><div class="tableWrap"><table>
+      `<h3>${escHtml(esc)} — rendimento por equipa (todas as épocas)</h3>${teamTables}`+(p?`<details class="detailBox"><summary>Tabela acumulada completa · ${escHtml(p.teamEntityName||p.team)}</summary><div class="tableWrap"><table>
       <tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG/rem.</th><th>Perdas</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th><th>Rating</th></tr>
       <tr><td>${p.games.size}</td><td>${p.goals}</td><td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
       <td>${p.xgShots?(p.xg/p.xgShots).toFixed(3).replace(".",","):"—"}</td><td>${p.perdas}</td><td>${p.blocosFeitos||0}/${p.blocosSofridos||0}</td><td>${p.roubosFeitos||0}/${p.roubosSofridos||0}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${p.rating==null?"— sem minutos":ratingHtml(p.rating,p.ratingKnown)}</td></tr></table></div></details>
       <h3>Histórico de jogos</h3>${hist||'<p class="hint">Sem jogos registados.</p>'}`:'<p class="hint">Sem eventos registados neste escalão.</p>');
   }).join("");
-  const equipasHist=[...new Map(insc.map(i=>[i.epoca+"|"+i.escalao+"|"+i.equipa,i])).values()]
-    .sort((x,y)=>String(y.epoca).localeCompare(String(x.epoca)))
-    .map(i=>`<div class="gameRow"><span><b>${escHtml(i.equipa)}</b></span><span class="hint">${escHtml(i.escalao)} · ${escHtml(i.epoca)} · nº ${escHtml(i.numero)}</span></div>`).join("");
+  const equipasHist=(memberships.length?memberships.map(m=>({equipa:m.teamEntityName,
+      clube:m.clubName,escalao:m.escalao,epoca:m.season,numero:m.numero}))
+    :[...new Map(insc.map(i=>[i.epoca+"|"+i.escalao+"|"+i.equipa,i])).values()])
+    .sort((x,y)=>String(y.epoca).localeCompare(String(x.epoca))||
+      String(x.equipa).localeCompare(String(y.equipa),"pt"))
+    .map(i=>`<div class="gameRow"><span><b>${escHtml(i.equipa)}</b></span><span class="hint">${escHtml(i.clube||"")} · escalão ${escHtml(i.escalao)} · ${escHtml(i.epoca)} · nº ${escHtml(i.numero??"—")}</span></div>`).join("");
   const posEf=HandballIdentity.effectivePosition(a);
   $("perfilOverlay").innerHTML=`<div class="hm-card perfilCard athletePremium" data-athlete-profile="premium">
     ${backTeam?`<p><button class="hm-btn" data-action="perfil-equipa" data-team="${escHtml(backTeam.team)}" data-season="${escHtml(backTeam.season)}" data-escalao="${escHtml(backTeam.escalao)}" style="font-weight:800">← Retroceder para a equipa</button></p>`:""}
@@ -156,13 +170,13 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
         <span class="screenEyebrow">Perfil da atleta · Dados obtidos</span>
         <h2 id="perfilTitulo">${escHtml(a.nomeCurto)}</h2>
         <div class="athleteChips">
-          <span>${escHtml((inscSel&&inscSel.equipa)||(backTeam&&backTeam.team)||"Equipa por definir")}</span>
+          <span>${escHtml((memberships.find(m=>m.escalao===escSel&&m.season===seasonSel)||{}).teamEntityName||(inscSel&&inscSel.equipa)||(backTeam&&backTeam.team)||"Equipa por definir")}</span>
           <span>nº ${escHtml(inscSel&&inscSel.numero!=null?inscSel.numero:"—")}</span>
           <span>${escHtml(posEf.posicao||"Posição por definir")}</span>
           <span>${escHtml(escSel||"Escalão por definir")}</span><span>${escHtml(seasonSel)}</span>
           ${a.anoNascimento?`<span>Ano ${escHtml(a.anoNascimento)}</span>`:""}
         </div>
-        <p class="hint">${insc.map(i=>escHtml(i.equipa)+" · "+escHtml(i.escalao)+" · nº "+escHtml(i.numero)+" · "+escHtml(i.epoca)).join("<br>")}</p>
+        <p class="hint">Atleta global por CIPA · ${memberships.length} ligação(ões) a equipas. Rendimento separado por equipa; carga física soma.</p>
         <details class="athleteEdit"><summary>Editar posição e objectivos</summary>
           <label>Posição principal <select id="perfilPosicao" style="font-size:16px;padding:8px">
           ${["","GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(x=>`<option ${posEf.posicao===x?"selected":""}>${x}</option>`).join("")}
@@ -174,6 +188,16 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       </div>
       <button class="hm-btn" data-action="fechar-perfil" style="font-weight:800">Fechar</button>
     </header>
+    <section class="athleteSection athleteOrganization"><div class="athleteSectionHead"><div><span>Clube → equipas</span><h3>Ligações da atleta</h3></div><strong>${memberships.length}</strong></div>
+      ${memberships.length?memberships.map(m=>`<div class="gameRow"><span><b>${escHtml(m.teamEntityName)}</b></span><span class="hint">${escHtml(m.clubName)} · escalão ${escHtml(m.escalao)} · ${escHtml(m.season||"época por definir")} · nº ${escHtml(m.numero??"—")}</span></div>`).join(""):'<p class="hint">Sem membership registada; sincroniza plantéis/FAP.</p>'}
+      <h4>Carga física total · 14 dias</h4>
+      ${physicalRow?`<p><b>${physicalRow.totalMinutes}' total</b> · ${physicalRow.gameMinutes}' jogo · ${physicalRow.trainMinutes}' treino · RPE×min ${physicalRow.rpeLoad}</p>
+        <p class="hint">${Object.values(physicalRow.byTeam).map(b=>escHtml(b.teamEntityName)+" "+b.totalMinutes+"'").join(" · ")}</p>`
+        :'<p class="hint">Sem minutos registados nos últimos 14 dias.</p>'}
+      <p class="hint">Minutos somam entre equipas porque o corpo é um. Golos, xG, rating e Plus/Minus continuam separados por equipa/escalão.</p>
+      <details class="detailBox"><summary>Histórico cronológico (${chronologicalGames.length} jogo(s))</summary>
+      ${chronologicalGames.map(g=>`<div class="gameRow"><span>${escHtml(g.date)} · ${escHtml(g.teamEntityName||g.teamName)} x ${escHtml(g.oppTeamEntityName||g.oppName)}</span><span class="hint">escalão ${escHtml(g.escalao)} · ${escHtml(g.season||"")}</span></div>`).join("")||'<p class="hint">Sem jogos registados.</p>'}</details>
+    </section>
     <p class="row"><button class="hm-btn" id="athleteReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios</button>
     <button class="hm-btn" id="athleteDeleteBtn" style="flex:1;padding:14px;font-weight:800;color:var(--adv)">Apagar atleta</button></p>
     <details class="detailBox"><summary>Apagar atleta — o que acontece</summary><p class="hint">Apagar atleta remove identidade, foto e objectivos e limpa nome/CIPA de eventos, plantéis e treinos. Resultados e totais de equipa ficam. Tombstone sincroniza para não regressar; backups antigos e fonte oficial FAP fora da app não são apagados por este botão.</p></details>

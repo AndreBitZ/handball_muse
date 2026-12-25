@@ -6,6 +6,7 @@
 // dois aparelhos por ID com tombstones e filtra para o jogo. Nenhum dado
 // de equipa/jogada vem embutido: a biblioteca nasce vazia e so tem o que
 // o utilizador criar no aparelho ou descarregar da Drive.
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 
 export const PLAYBOOK_VERSION = 1;
 export const PLAYBOOK_PHASES = Object.freeze(["ofensiva", "defensiva"]);
@@ -49,7 +50,10 @@ export function normalizePlay(input) {
       return true;
     });
   const phase = PLAYBOOK_PHASES.includes(input.phase) ? input.phase : "";
+  const ent = HandballOrganization.teamEntityFor(input.team, input.escalao, input);
   return {
+    clubId: ent.clubId, clubName: ent.clubName,
+    teamEntityId: ent.teamEntityId, teamEntityName: ent.teamEntityName,
     id: text(input.id, 80),
     name: text(input.name, 80),
     team: text(input.team, 80),
@@ -94,7 +98,7 @@ export function normalizePlaybook(input) {
 
 export function playScopeKey(play) {
   const p = /** @type {any} */ (normalizePlay(play) || {});
-  return [keyText(p.team), keyText(p.season), keyText(p.escalao),
+  return [p.teamEntityId || keyText(p.team), keyText(p.season), keyText(p.escalao),
     p.phase || "", keyText(p.system), keyText(p.name)].join("|");
 }
 
@@ -166,7 +170,8 @@ export function playMatchesGame(play, game) {
   if (!p || !p.active || !isObj(game)) return false;
   if (playValidationErrors(p, emptyPlaybook()).length) return false;
   const teams = [game.teamName, game.oppName, game.homeName].map(keyText).filter(Boolean);
-  return teams.includes(keyText(p.team)) &&
+  const teamIds = [game.teamEntityId, game.oppTeamEntityId].filter(Boolean);
+  return (teamIds.includes(p.teamEntityId) || teams.includes(keyText(p.team))) &&
     keyText(p.season) === keyText(String(game.season || "").replace("/", "-")) &&
     keyText(p.escalao) === keyText(game.escalao);
 }
@@ -177,11 +182,13 @@ export function playOptionsForGame(playbook, game) {
   return normalizePlaybook(playbook).plays
     .filter(p => playMatchesGame(p, game))
     .flatMap(p => [
-      { playId: p.id, variantId: "", label: p.name, phase: p.phase, system: p.system, team: p.team },
+      { playId: p.id, variantId: "", label: p.name, phase: p.phase, system: p.system, team: p.team,
+        clubId: p.clubId, teamEntityId: p.teamEntityId, teamEntityName: p.teamEntityName },
       ...p.variants.map(v => ({
         playId: p.id, variantId: v.id,
         label: p.name + " · " + v.name,
-        phase: p.phase, system: p.system, team: p.team
+        phase: p.phase, system: p.system, team: p.team,
+        clubId: p.clubId, teamEntityId: p.teamEntityId, teamEntityName: p.teamEntityName
       }))
     ]);
 }

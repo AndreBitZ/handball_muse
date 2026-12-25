@@ -38,7 +38,7 @@ Ficheiro JSON `handball_muse_tracking`, `schemaVersion: 2` (v1 aceite, área ass
   disso a posição é tratada como anónima
 
 Anexo Drive: envelope `handball_muse_anexo_jogo` em
-`época/escalão/equipa/campeonato/Jogos/<jogo>/Anexos/anexo_tracking_<jogo>_<checksum>.json`,
+`época/clube/equipa/competição/Jogos/<jogo>/Anexos/anexo_tracking_<jogo>_<checksum>.json`,
 descarregado só ao abrir esse jogo. Na base normal sincroniza apenas
 `trackingRef` (nome, checksum, tamanho, frames, cobertura, confiança,
 erro declarado). Tracking completo nunca entra na base nem no sync

@@ -1,9 +1,10 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.123.0";
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.123.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.123.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.124.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.124.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -16,7 +17,7 @@ export { pointsOf };
 export function hashGame(g) {
   let h = 0x811c9dc5;
   const mix = s => { s = String(s ?? ""); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } h ^= 0x2f; h = Math.imul(h, 0x01000193); };
-  mix(g && g.id); mix(g && g.teamName); mix(g && g.oppName); mix(g && g.season); mix(g && g.escalao);
+  mix(g && g.id); mix(g && g.teamName); mix(g && g.oppName); mix(g && g.clubId); mix(g && g.teamEntityId); mix(g && g.oppClubId); mix(g && g.oppTeamEntityId); mix(g && g.season); mix(g && g.escalao);
   mix(g && g.competition); mix(g && g.date); mix(g && g.jornada); mix(g && g.gr); mix(g && g.grAdv);
   mix(g && g.finished ? 1 : 0); mix(g && g.teste ? 1 : 0);
   // Plantéis fazem parte da identidade dos agregados (número/nome/CIPA e
@@ -47,8 +48,8 @@ export const gamesKey = games => (games || []).map(g => g.id + ":" + hashGame(g)
 // Agregado serializavel (players.games = array) para cache e worker.
 // Nucleo unico: acumulados excluem TESTE e jogos por terminar; um jogo
 // isolado pode ser lido ao vivo/terminado com os mesmos totais. A chave
-// inclui epoca+escalao, por isso a mesma CIPA/equipa nunca funde seniores
-// com Sub18 nem epocas. Aliases nao-enumeraveis (players[cipa],
+// inclui epoca+escalao+equipa, por isso a mesma CIPA global nunca funde
+// rendimento entre equipas/escaloes/epocas; carga fisica soma fora daqui. Aliases nao-enumeraveis (players[cipa],
 // teams[nome]) so existem quando sao inequivocos no recorte.
 export function aggregateGames(inputGames, options={}) {
   const opts=options||{};
@@ -86,7 +87,13 @@ export function aggregateGames(inputGames, options={}) {
     addDim(d.systems,systemKey||"Sistema não registado",e,extra);
     addDim(d.parts,String(e.parte||(Number(e.t)>=1800?2:1)),e,extra);
   };
-  const blankTeam = (key,name,g) => ({ key, name, season:g.season||"", escalao:g.escalao||"",
+  const identityFor=(g,name)=>name===g.teamName
+    ? HandballOrganization.teamEntityFor(name,g.escalao,{clubId:g.clubId,clubName:g.clubName,teamEntityId:g.teamEntityId,teamEntityName:g.teamEntityName})
+    : HandballOrganization.teamEntityFor(name,g.escalao,{clubId:g.oppClubId,clubName:g.oppClubName,teamEntityId:g.oppTeamEntityId,teamEntityName:g.oppTeamEntityName});
+  const blankTeam = (key,name,g) => { const ent=identityFor(g,name);
+    return { key, name, clubId:ent.clubId, clubName:ent.clubName,
+    teamEntityId:ent.teamEntityId, teamEntityName:ent.teamEntityName,
+    season:g.season||"", escalao:g.escalao||"",
     scope:scopeOf(g), competitions:[], games:0, wins:0, draws:0, losses:0, goals:0, conceded:0,
     events:0, shots:0, shotsAgainst:0, saves:0, xg:0, xgAgainst:0, xgShots:0, xgShotsAgainst:0,
     xgUnknown:0, xgAgainstUnknown:0,
@@ -98,19 +105,22 @@ export function aggregateGames(inputGames, options={}) {
     coverage:{events:0,withPlayer:0,withSituation:0,withTime:0,shots:0,shotsWithXg:0,annulledExcluded:0},
     attack:dims(), defence:dims(),
     possessions:{posses:0,golos:0,xg:0,remates:0,rematesComXg:0,perdas:0,terminais:0,semTempo:0,
-      possesComTempo:0,duracao:0,desfechos:{}} });
-  const teamKey=(g,name)=>scopeOf(g)+"|"+name;
+      possesComTempo:0,duracao:0,desfechos:{}} }; };
+  const teamKey=(g,name)=>scopeOf(g)+"|"+identityFor(g,name).teamEntityId;
   const ensureTeam=(g,name)=>{
     const key=teamKey(g,name), t=teams[key]=teams[key]||blankTeam(key,name,g);
     if(g.competition&&!t.competitions.includes(g.competition))t.competitions.push(g.competition);
     return t;
   };
-  const blankPlayer = (key,cipa,name,team,numero,g) => ({ key, cipa:cipa||"", name:name||"", team,
+  const blankPlayer = (key,cipa,name,team,numero,g) => { const ent=identityFor(g,team);
+    return { key, cipa:cipa||"", name:name||"", team,
+    clubId:ent.clubId, clubName:ent.clubName, teamEntityId:ent.teamEntityId,
+    teamEntityName:ent.teamEntityName,
     teams:team?[team]:[], numero:numero??null, season:g.season||"", escalao:g.escalao||"", scope:scopeOf(g),
     games:[], eventGames:[], minuteGames:[], events:0, goals:0, shots:0, savesAgainst:0, foraPoste:0, xg:0, xgShots:0, xgUnknown:0,
     perdas:0, perdasSemRemate:0, perdaBola:0, falhaTecnica:0, faltas:0, sete:0, seteShots:0, seteGoals:0,
     excl:0, exclusoes:0, desqualificacoes:0, blocosFeitos:0, blocosSofridos:0,
-    roubosFeitos:0, roubosSofridos:0, pts:100, ptsDelta:0, minutesSec:0, ...dims() });
+    roubosFeitos:0, roubosSofridos:0, pts:100, ptsDelta:0, minutesSec:0, ...dims() }; };
   const ensurePlayer=(key,cipa,name,team,numero,game)=>{
     const p=players[key]=players[key]||blankPlayer(key,cipa,name,team,numero,game);
     if(game&&game.id&&!p.games.includes(game.id))p.games.push(game.id);
@@ -119,7 +129,7 @@ export function aggregateGames(inputGames, options={}) {
     if(numero!=null)p.numero=numero; if(cipa)p.cipa=String(cipa);
     return p;
   };
-  const playerKey=(g,cipa,name,team,numero)=>scopeOf(g)+"|"+(cipa?String(cipa):team+"|"+numero+"|"+name);
+  const playerKey=(g,cipa,name,team,numero)=>scopeOf(g)+"|"+identityFor(g,team).teamEntityId+"|"+(cipa?String(cipa):numero+"|"+name);
   for (const g of games) {
     const sides = [["MinhaEquipa", g.teamName], ["Adversário", g.oppName]];
     const score = { MinhaEquipa:0, "Adversário":0 };
@@ -231,8 +241,10 @@ export function aggregateGames(inputGames, options={}) {
         }):null;
         const grName=rp?semAcentos(rp[1]):(grRaw?String(grRaw).replace(/^\d+\s+/,""):"GR não identificada");
         const identity=rp&&rp[2]?String(rp[2]):grRaw?semAcentos(String(grRaw)).toLowerCase():"nao-identificada";
-        const key=scopeOf(g)+"|"+grTeam+"|"+identity;
+        const grEnt=identityFor(g,grTeam); const key=scopeOf(g)+"|"+grEnt.teamEntityId+"|"+identity;
         const gr=goalkeepers[key]=goalkeepers[key]||{key,name:grName,team:grTeam,
+          clubId:grEnt.clubId,clubName:grEnt.clubName,teamEntityId:grEnt.teamEntityId,
+          teamEntityName:grEnt.teamEntityName,
           cipa:rp&&rp[2]?String(rp[2]):"",numero:rp?rp[0]:null,identified:!!grRaw,
           season:g.season||"",escalao:g.escalao||"",scope:scopeOf(g),
           games:[],faced:0,saves:0,conceded:0,concededKnownXg:0,
@@ -252,7 +264,8 @@ export function aggregateGames(inputGames, options={}) {
       const roster=(g.rosters&&g.rosters[side])||[];
       const rp=roster.find(pl=>String(pl[2]||pl[1])===String(key)||String(pl[1])===String(key)||
         String(pl[0]+" "+pl[1])===String(key));
-      let p=Object.values(players).find(x=>x.scope===scopeOf(g)&&x.teams.includes(teamName)&&
+      let p=Object.values(players).find(x=>x.scope===scopeOf(g)&&
+        x.teamEntityId===identityFor(g,teamName).teamEntityId&&
         ((rp&&rp[2]&&x.cipa===String(rp[2]))||x.cipa===String(key)||x.name===key||
           (rp&&x.numero===rp[0]&&x.name===rp[1])));
       if(!p&&rp)p=ensurePlayer(playerKey(g,rp[2],rp[1],teamName,rp[0]),rp[2],rp[1],teamName,rp[0],g);
@@ -295,7 +308,8 @@ export function aggregateGames(inputGames, options={}) {
     p.blocosFeitosPer60=per60(p.blocosFeitos); p.roubosFeitosPer60=per60(p.roubosFeitos);
   }
   for(const gr of Object.values(goalkeepers)){
-    const match=Object.values(players).find(p=>p.scope===gr.scope&&p.teams.includes(gr.team)&&
+    const match=Object.values(players).find(p=>p.scope===gr.scope&&
+      p.teamEntityId===gr.teamEntityId&&
       ((gr.cipa&&p.cipa===gr.cipa)||gr.name===p.name||gr.name===p.numero+" "+p.name));
     if(match){gr.minutesSec=match.minutesSec;if(!gr.cipa)gr.cipa=match.cipa;if(gr.numero==null)gr.numero=match.numero;
       gr.gamesWithEvents=gr.games.length;

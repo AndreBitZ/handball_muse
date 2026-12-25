@@ -10,18 +10,18 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.121.0: subida consciente para glass premium
-// (paleta slate/teal/sage/mint/cream/amber, aurora, sidebar capsula,
-// cards fumados opacos em todas as superficies, blur limitado).
+// Orcamentos v8.124.0: subida consciente para organizacao por equipas
+// (modulo canonico clube/equipa/memberships, migracao, fragmento,
+// UI Hoje/Calendario/Jogos/Equipas/perfil/Relatorios e carga fisica).
 // Crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_345_000,       // glass premium v8.121.0
-  jsBytes: 2_070_000,        // medido 1.813.097
+  appBytes: 2_405_000,       // organizacao por equipas v8.124.0
+  jsBytes: 2_100_000,        // organizacao por equipas v8.124.0
   cssBytes: 226_000,         // tecto glass premium (todas as superficies; blur so shell/cabecalho/KPI)
-  precacheBytes: 2_335_000,  // glass premium v8.121.0
+  precacheBytes: 2_370_000,  // organizacao por equipas v8.124.0
   indexBytes: 32_000         // medido 29.969
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

@@ -1,11 +1,12 @@
 // handball_muse dominio equipas: 04c-perfil-equipa.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.123.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.123.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.123.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.123.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.123.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.123.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.124.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.124.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.124.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.124.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.124.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -38,11 +39,18 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.123.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.123.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.124.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.124.0";
 // __HM_BODY__
 export function abrirPerfilEquipa(teamName,season,escalao,competition){
   const same=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
+  const teamEnt=HandballOrganization.teamEntityFor(teamName,escalao);
+  const orgTeam=(ctx.store.organizacao&&ctx.store.organizacao.teams||[])
+    .find(t=>t.id===teamEnt.teamEntityId)||null;
+  const clubName=(orgTeam&&orgTeam.clubName)||teamEnt.clubName;
+  const teamEntityName=(orgTeam&&orgTeam.name)||teamEnt.teamEntityName;
+  const membershipCount=(ctx.store.organizacao&&ctx.store.organizacao.memberships||[])
+    .filter(m=>m.teamEntityId===teamEnt.teamEntityId&&(!season||m.season===season)).length;
   const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&(!season||g.season===season)&&
     g.escalao===escalao&&(!competition||g.competition===competition)&&
     (same(g.teamName,teamName)||same(g.oppName,teamName)))
@@ -440,17 +448,17 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       teamMapState.valueByDim[dim]=btn.dataset.teamMapValue;renderTeamMaps();
     });
   };
-  $("perfilOverlay").innerHTML=`<div class="hm-card perfilCard teamCollective" data-team-collective="${escHtml(teamName)}">
+  $("perfilOverlay").innerHTML=`<div class="hm-card perfilCard teamCollective" data-team-collective="${escHtml(teamEnt.teamEntityId)}" data-club="${escHtml(teamEnt.clubId)}">
     <div class="tcTopActions">
       <button class="hm-btn" type="button" data-action="voltar-equipas">← Voltar a Equipas</button>
       <button class="hm-btn" type="button" data-action="fechar-perfil">Fechar</button>
     </div>
     <header class="perfilTopo tcHero">${logo}
       <div class="tcHeroMain">
-        <span class="screenEyebrow">Acumuladas gerais colectivas</span>
-        <h2 id="perfilTitulo">${escHtml(teamName)}</h2>
+        <span class="screenEyebrow">Acumuladas gerais colectivas · clube → equipa</span>
+        <h2 id="perfilTitulo">${escHtml(teamEntityName)}</h2>
         <div class="tcHeroChips">
-          <span>${escHtml(escalao)}</span><span>${escHtml(seasonLabel)}</span>
+          <span>${escHtml(clubName)}</span><span>escalão ${escHtml(escalao)}</span><span>${escHtml(seasonLabel)}</span><span>${membershipCount} ligação(ões) CIPA</span>
           ${competition?`<span>${escHtml(competition)}</span>`:""}
           <span>${games.length} jogo(s) terminado(s) registado(s)</span>
           <span>${roster.length} atleta(s) no plantel único</span>

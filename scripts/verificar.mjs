@@ -452,7 +452,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       throw new Error("painel premium etapa1 sem pagePro: "+id);
   if(!hoje.includes('class="diagBox"')||!hoje.includes("Diagnóstico da base e sincronização"))
     throw new Error("Hoje premium etapa1 sem diagnostico recolhido");
-  if(!consulta.includes('class="pageHead"')||!consulta.includes("Uma identidade por equipa"))
+  if(!consulta.includes('class="pageHead"')||!consulta.includes("Clubes e equipas"))
     throw new Error("Equipas premium etapa1 sem cabecalho pageHead");
   if(!consulta.includes('vsBarHtml("Remates",sA.shots,sB.shots)'))
     throw new Error("Jogos premium etapa1: barra Remates sem denominador das duas equipas");
@@ -685,6 +685,43 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem coach os cobertura ${needle}`);
   }
+}
+
+
+// Organizacao por equipas (25 Dez 2026): clube -> equipas, escalao
+// atributo, atleta global CIPA com memberships multiplas, rendimento
+// separado por equipa, carga fisica total somada, Drive
+// epoca/clube/equipa/competicao/Jogos, fragmento proprio derivado.
+{
+  const org = fs.readFileSync(path.join(root, "app/js/38-organizacao-equipas.mjs"), "utf8");
+  for (const needle of ["deriveOrganization", "applyOrganization",
+      "mergeOrganization", "membershipsForAthlete", "physicalLoad",
+      "cloudGamePathParts", "migrationPreserved"])
+    if (!org.includes(needle)) throw new Error("organizacao equipas sem " + needle);
+  if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(org))
+    throw new Error("38-organizacao-equipas atravessou fronteira pura");
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "38-organizacao-equipas.mjs"],
+      ["app/sw.js", "38-organizacao-equipas.mjs"],
+      ["app/js/02-store-migracao.mjs", "applyOrganization(store)"],
+      ["app/js/13-fragmentos-drive.mjs", 'kind: "organizacao"'],
+      ["app/js/09e-drive-merge.mjs", "mergeOrganization"],
+      ["app/js/09e-drive-merge.mjs", "organizacaoChecksum"],
+      ["app/js/22d-posjogo-ambito.mjs", 'organizacao: "organizacao por equipas"'],
+      ["app/js/35-coach-os.mjs", "coachOsPhysical"],
+      ["app/js/08g-navegacao.mjs", "calendarTeam"],
+      ["app/js/08f-consulta-jogos-equipas.mjs", "Clubes e equipas"],
+      ["app/js/04b-perfil-atleta.mjs", "athleteOrganization"],
+      ["app/js/05-relatorios-fap.mjs", "teamLabel"],
+      ["app/css/app.css", ".clubGroup"],
+      ["teste-contratos.mjs", "organizacao clube equipas"],
+      ["teste-fragmentos.js", "organizacao delta"]]) {
+    if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
+      throw new Error(`${file} sem organizacao equipas ${needle}`);
+  }
+  const scope = fs.readFileSync(path.join(root, "app/js/22d-posjogo-ambito.mjs"), "utf8");
+  if (/POSTGAME_WRITABLE_KINDS[^;]*"organizacao"/.test(scope))
+    throw new Error("Mac pos-jogo nao pode escrever organizacao derivada");
 }
 
 // Glass premium (25 Dez 2026): referencia slate/teal/sage/mint/cream/

@@ -40,7 +40,7 @@ compatibilidade e só depois reconcilia com IndexedDB. Tornar o IndexedDB a
    (contratos → posses → utilidades → consulta → Drive → registo ao vivo),
    com imports/exports explícitos e testes por módulo. Sem big-bang.
 3. **Drive fragmentada com delta**: base central leve + ficheiros por
-   época/escalão/jogo, sincronizar só entidades alteradas desde a última
+   época/clube/equipa/jogo, sincronizar só entidades alteradas desde a última
    revisão, com checksum por fragmento e rollback por revisão.
 4. **Lazy loading e worker de cache**: carregar relatórios/scouting/FAP só
    quando abertos; service worker com cache por camada e actualização
@@ -105,7 +105,7 @@ Nada é apagado na Drive, nunca.
 - Fragmentos: `atletas`, `fap`, `treinos`, `meta` (current/deviceId/
   minhaEquipa/equipas/tombstones/prefs) em
   `00 - Base de Dados/fragmentos/`, e um fragmento por jogo na pasta
-  canónica época/escalão/equipa/campeonato/Jogos/jogo. Cada fragmento leva
+  canónica época/clube/equipa/competição/Jogos/jogo. Cada fragmento leva
   revisão + checksum; o checksum cobre `{kind,key,data}`, nunca a revisão,
   senão o delta desaparecia.
 - Fragmentos imutáveis: o nome do ficheiro leva o checksum

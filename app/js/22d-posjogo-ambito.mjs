@@ -12,7 +12,7 @@ export function roleWriteScopeText(role) {
 
 const KIND_LABELS = {
   jogo: "jogos/eventos", atletas: "atletas", treinos: "treinos",
-  fap: "dados FAP", meta: "preferências/apagamentos", posjogo: "metadados pós-jogo", playbook: "biblioteca Playbook", recuperacao: "recuperação manual Coach OS", coachos: "cobertura/entrevista Coach OS"
+  fap: "dados FAP", meta: "preferências/apagamentos", posjogo: "metadados pós-jogo", playbook: "biblioteca Playbook", recuperacao: "recuperação manual Coach OS", coachos: "cobertura/entrevista Coach OS", organizacao: "organizacao por equipas"
 };
 
 // baseline: {key: checksum} da ultima sincronizacao deste aparelho, ou
@@ -92,6 +92,10 @@ function fragmentEquivalentToRemote(fragment, remoteStore) {
     return sameContent(data.atletas || {}, remoteStore.atletas || {});
   if (fragment.kind === "treinos")
     return sameContent(data.treinos || [], remoteStore.treinos || []);
+  // Organizacao e derivada de jogos/atletas/FAP: sozinha nao e edicao
+  // do Mac. Se a fonte proibida mudou, esse fragmento bloqueia na mesma;
+  // o plano reutiliza a organizacao da Drive ate o iPad a migrar.
+  if (fragment.kind === "organizacao") return true;
   if (fragment.kind === "fap")
     return sameContent(data.fap || null, remoteStore.fap || null);
   return false;

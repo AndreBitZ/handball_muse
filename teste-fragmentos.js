@@ -166,13 +166,13 @@ const setFragmented = (dev, on) => {
   const iManA = upsA.indexOf("handball_muse_manifesto.json");
   const iCentralA = upsA.lastIndexOf("handball_muse_base_dados.json");
   check("defeito: fragmentos, manifesto e central espelho gravados por esta ordem",
-    upsA.filter(n => n.startsWith("fragmento_")).length === 10 &&
+    upsA.filter(n => n.startsWith("fragmento_")).length === 11 &&
     iFragA >= 0 && iManA > iFragA && iCentralA > iManA);
   const manifestA = drive.contentOf("handball_muse_manifesto.json");
   const centralA = drive.contentOf("handball_muse_base_dados.json");
   check("manifesto e central na mesma revisao, central espelho completo",
     manifestA.revision === centralA.revision && centralA.games.length === 2 &&
-    manifestA.fragments.length === 10 && manifestA.fragments.some(e=>e.kind==="playbook") && manifestA.fragments.some(e=>e.kind==="recuperacao") && manifestA.fragments.some(e=>e.kind==="coachos"));
+    manifestA.fragments.length === 11 && manifestA.fragments.some(e=>e.kind==="organizacao") && manifestA.fragments.some(e=>e.kind==="playbook") && manifestA.fragments.some(e=>e.kind==="recuperacao") && manifestA.fragments.some(e=>e.kind==="coachos"));
   check("fila pendentes vazia apos sucesso",
     (savedConfig(dev).pendingFragments || []).length === 0 &&
     dev.d.getElementById("driveFragmentStatus").textContent.includes("sem fragmentos pendentes"));
@@ -184,7 +184,7 @@ const setFragmented = (dev, on) => {
   const upsA2 = drive.uploadsSince(mark);
   check("segunda sync sem alteracoes: 0 fragmentos gravados (prova delta)",
     upsA2.filter(n => n.startsWith("fragmento_")).length === 0 &&
-    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 10 reutilizado(s)"));
+    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 11 reutilizado(s)"));
   check("v8.26 segunda sync sem delta: manifesto/espelho nao reescritos, revisao fica",
     !upsA2.includes("handball_muse_manifesto.json") &&
     !upsA2.includes("handball_muse_base_dados.json") &&
@@ -246,8 +246,8 @@ const setFragmented = (dev, on) => {
   // Coach OS etapa2: registar recuperacao grava so fragmento recuperacao;
   // segunda sync volta a 0 fragmentos.
   dev.ctx.store.recuperacao={version:1,deletedRecords:{},records:[{id:"rec1",
-    date:"2026-12-24",escalao:"Sénior Feminino",team:"Equipa A",cipa:"A7",
-    numero:7,nome:"Ana",sleepHours:6.5,sleepQuality:2,pain:6,
+    date:"2026-12-24",escalao:"Sénior Feminino",team:"Equipa A",cipa:"111111",
+    numero:11,nome:"Jogadora Um",sleepHours:6.5,sleepQuality:2,pain:6,
     painArea:"joelho",availability:"limitada",readiness:"cautela",notes:"",
     createdAt:"2026-12-24T08:00:00.000Z",updatedAt:"2026-12-24T08:00:00.000Z"}]};
   dev.ctx.store.pendingDriveSync=true;
@@ -258,7 +258,7 @@ const setFragmented = (dev, on) => {
   const recoveryFile=manifestREC.fragments.find(e=>e.kind==="recuperacao").path.slice(-1)[0];
   check("recuperacao delta: so fragmento recuperacao, manifesto aponta registo",
     fragUpsREC.length===1 && fragUpsREC[0].startsWith("fragmento_recuperacao") &&
-    drive.contentOf(recoveryFile).data.recuperacao.records[0].nome==="Ana");
+    drive.contentOf(recoveryFile).data.recuperacao.records[0].nome==="Jogadora Um");
   mark = drive.calls.length;
   await dev.ctx.syncCloudDatabase(true);
   check("recuperacao segunda sync: 0 fragmentos",
@@ -285,6 +285,29 @@ const setFragmented = (dev, on) => {
   mark = drive.calls.length;
   await dev.ctx.syncCloudDatabase(true);
   check("coachos segunda sync: 0 fragmentos",
+    drive.uploadsSince(mark).filter(n=>n.startsWith("fragmento_")).length===0);
+
+  // Organizacao por equipas: membership anterior nova grava so o
+  // fragmento organizacao; segunda sync volta a 0 fragmentos.
+  dev.ctx.store.organizacao=dev.ctx.store.organizacao||{version:1,clubs:[],teams:[],memberships:[]};
+  dev.ctx.store.organizacao.memberships=[...(dev.ctx.store.organizacao.memberships||[]),
+    {id:"membership:111111:equipa-equipa-sub18-feminino-b:2026-27",cipa:"111111",
+     clubId:"clube:equipa",clubName:"Equipa",
+     teamEntityId:"equipa:equipa:sub18-feminino:b",
+     teamEntityName:"Equipa Sub18 Feminino B",escalao:"Sub18 Feminino",
+     season:"2026-27",numero:11,nome:"Jogadora Um",source:"teste"}];
+  dev.ctx.store.pendingDriveSync=true;
+  mark = drive.calls.length;
+  await dev.ctx.syncCloudDatabase(true);
+  const fragUpsORG = drive.uploadsSince(mark).filter(n => n.startsWith("fragmento_"));
+  const manifestORG=drive.contentOf("handball_muse_manifesto.json");
+  const orgFile=manifestORG.fragments.find(e=>e.kind==="organizacao").path.slice(-1)[0];
+  check("organizacao delta: so fragmento organizacao, membership preservada",
+    fragUpsORG.length===1 && fragUpsORG[0].startsWith("fragmento_organizacao") &&
+    drive.contentOf(orgFile).data.organizacao.memberships.some(m=>m.cipa==="111111"&&m.teamEntityId==="equipa:equipa:sub18-feminino:b"));
+  mark = drive.calls.length;
+  await dev.ctx.syncCloudDatabase(true);
+  check("organizacao segunda sync: 0 fragmentos",
     drive.uploadsSince(mark).filter(n=>n.startsWith("fragmento_")).length===0);
 
   // E: checksum adulterado -> fallback central sem sobrescrever dados bons,

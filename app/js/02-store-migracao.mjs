@@ -1,15 +1,16 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.123.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.123.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.123.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.123.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.123.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.123.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.123.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.123.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.123.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.123.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.124.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.124.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.124.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.124.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.124.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.124.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.124.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.124.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.124.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
@@ -236,7 +237,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], playbook:HandballPlaybook.emptyPlaybook(), recuperacao:HandballRecovery.emptyRecovery(),coachOs:HandballCoachCoverage.emptyCoachOsPrefs(), treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], playbook:HandballPlaybook.emptyPlaybook(), recuperacao:HandballRecovery.emptyRecovery(),coachOs:HandballCoachCoverage.emptyCoachOsPrefs(), organizacao:HandballOrganization.emptyOrganization(), treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
 }
 ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,store=>{
 store.appVersion = APP_VERSION;
@@ -272,6 +273,10 @@ store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-0
 // Erros de contrato nao bloqueiam registo; ficam em contractReport p/ diagnostico.
 ctx.contractReport= (typeof HandballContracts!=="undefined") ? HandballContracts.migrateStore(store) : null;
 sanitizeDeletedGames(store);
+// Organizacao por equipas: migracao aditiva clube->equipas, atleta global
+// por CIPA. Snapshot de versao ja foi guardado acima; contagens conferidas
+// dentro de applyOrganization e campos legados preservados.
+HandballOrganization.applyOrganization(store);
 });
 ctx.game= ctx.store.games.find(g => g.id===ctx.store.current) || ctx.store.games[0] || newGame("Sem jogo");
 ctx.applyingRemote= false; ctx.localChangeCounter= 0;

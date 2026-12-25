@@ -2857,3 +2857,14 @@ header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
   .hm-card-pad,.dashCard,.gameCard,.relSection,.coachOsCard{background:#fff!important;box-shadow:none!important}
   header,#tabNav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
 }
+
+/* Organizacao por equipas: clube -> equipas, escalao atributo. */
+.clubGroup{margin:18px 0}.clubGroupTitle{margin:0 0 10px;padding:10px 14px;
+  border-radius:16px;background:linear-gradient(135deg,var(--hm-slate),var(--hm-teal));
+  color:#fff;box-shadow:var(--hm-shadow-sm)}
+.teamClubLine{margin:2px 0 8px;color:var(--hm-muted);font-weight:650}
+.coachOsPhysical,.athleteOrganization{margin-top:14px;padding:16px;border-radius:20px;
+  background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));
+  border:1px solid var(--hm-border);box-shadow:var(--hm-shadow-md)}
+.coachOsPhysical h4,.athleteOrganization h4{margin:0 0 6px}
+.coachOsPhysical p{color:var(--hm-muted)}

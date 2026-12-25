@@ -1,11 +1,12 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.123.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.123.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.123.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.123.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.123.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.123.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.124.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.124.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.124.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.124.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.124.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -52,7 +53,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.123.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.124.0";
 // __HM_BODY__
 
 // Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
@@ -105,21 +106,31 @@ const isoFixtureDate=value=>{
 };
 export function renderCalendarTab(){
   const panel=$("panel-calendario");if(!panel)return;
-  const selected=($("calendarEscalao")&&$("calendarEscalao").value)||"";
+  const selected=($("calendarTeam")&&$("calendarTeam").value)||($("calendarEscalao")&&$("calendarEscalao").value)||"";
   const seen=new Set();calendarRows=[];
   Object.entries((ctx.store.fap&&ctx.store.fap.escaloes)||{}).forEach(([key,esc])=>{
     const escalao=normalizeEscalao(esc&&esc.label||esc&&esc.escalao,key);
     [...((esc&&esc.calendario)||[]),...((esc&&esc.jogos)||[])].forEach(j=>{
       if(!j)return;const data=isoFixtureDate(j.data);
-      const row={...j,data,escalao,competicao:j.competicao||esc.competicao||""};
+      const casaEnt=HandballOrganization.teamEntityFor(j.casa,escalao);
+      const foraEnt=HandballOrganization.teamEntityFor(j.fora,escalao);
+      const row={...j,data,escalao,competicao:j.competicao||esc.competicao||"",
+        casaClubId:casaEnt.clubId,casaClubName:casaEnt.clubName,
+        casaTeamEntityId:casaEnt.teamEntityId,casaTeamEntityName:casaEnt.teamEntityName,
+        foraClubId:foraEnt.clubId,foraClubName:foraEnt.clubName,
+        foraTeamEntityId:foraEnt.teamEntityId,foraTeamEntityName:foraEnt.teamEntityName};
       const id=[j.id||j.jogoNum||"",data,row.casa,row.fora,escalao].join("|");
       if(!data||seen.has(id))return;seen.add(id);calendarRows.push(row);
     });
   });
   const today=new Date();today.setMinutes(today.getMinutes()-today.getTimezoneOffset());
   const todayIso=today.toISOString().slice(0,10);
-  const escaloes=[...new Set(calendarRows.map(j=>j.escalao))].sort();
-  const rows=calendarRows.filter(j=>!selected||j.escalao===selected);
+  const teamOptions=[...new Map(calendarRows.flatMap(j=>[
+    [j.casaTeamEntityId,{id:j.casaTeamEntityId,name:j.casaTeamEntityName,club:j.casaClubName,escalao:j.escalao}],
+    [j.foraTeamEntityId,{id:j.foraTeamEntityId,name:j.foraTeamEntityName,club:j.foraClubName,escalao:j.escalao}]])).values()]
+    .sort((a,b)=>a.club.localeCompare(b.club,"pt")||a.escalao.localeCompare(b.escalao,"pt"));
+  const rows=calendarRows.filter(j=>!selected||j.casaTeamEntityId===selected||
+    j.foraTeamEntityId===selected||j.escalao===selected);
   const future=rows.filter(j=>j.data>=todayIso&&j.golosCasa==null)
     .sort((a,b)=>(a.data+a.hora).localeCompare(b.data+b.hora)).slice(0,80);
   const past=rows.filter(j=>!(j.data>=todayIso&&j.golosCasa==null))
@@ -128,22 +139,22 @@ export function renderCalendarTab(){
     {weekday:"short",day:"numeric",month:"short",year:"numeric"});
   const rowHtml=j=>{const i=calendarRows.indexOf(j),played=j.golosCasa!=null&&j.golosFora!=null;
     return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(fmt(j.data))}</b><span>${escHtml(j.hora||"hora por confirmar")}</span></div>
-    <div class="calendarMatch"><b>${escHtml(j.casa||"?")} <span>x</span> ${escHtml(j.fora||"?")}</b>
-    <small>${escHtml(j.escalao)}${j.jornada?" · "+escHtml(j.jornada):""}${j.competicao?" · "+escHtml(j.competicao):""}${j.recinto?" · "+escHtml(j.recinto):""}</small></div>
+    <div class="calendarMatch"><b>${escHtml(j.casaTeamEntityName||j.casa||"?")} <span>x</span> ${escHtml(j.foraTeamEntityName||j.fora||"?")}</b>
+    <small>${escHtml(j.casaClubName||"")} · ${escHtml(j.foraClubName||"")} · escalão ${escHtml(j.escalao)}${j.jornada?" · "+escHtml(j.jornada):""}${j.competicao?" · "+escHtml(j.competicao):""}${j.recinto?" · "+escHtml(j.recinto):""}</small></div>
     ${played?`<strong class="calendarScore">${escHtml(j.golosCasa)}–${escHtml(j.golosFora)}</strong>`
       :`<button class="hm-btn" data-calendar-prepare="${i}">Preparar</button>`}</article>`;};
   panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Calendário</span>
-    <h2>Próximos jogos e resultados</h2><p>Calendário oficial guardado na base, sénior e Sub18 separados. Preparar não inventa plantel.</p>
+    <h2>Próximos jogos e resultados</h2><p>Calendário oficial por clube e equipa; escalão é atributo da equipa. Preparar não inventa plantel.</p>
     <div class="heroStats"><div class="heroStat"><b>${future.length}</b><span>próximos</span></div>
     <div class="heroStat"><b>${past.length}</b><span>resultados recentes</span></div>
     <div class="heroStat"><b>${calendarRows.length}</b><span>jogos no calendário</span></div></div></div>
-    <label>Escalão <select id="calendarEscalao"><option value="">Todos</option>
-    ${escaloes.map(e=>`<option ${e===selected?"selected":""}>${escHtml(e)}</option>`).join("")}</select></label>
-    ${calendarRows.length?`<h3>Próximos</h3><div class="calendarList">${future.map(rowHtml).join("")||'<p class="emptyState">Sem jogos futuros neste escalão.</p>'}</div>
-    <h3>Resultados recentes</h3><div class="calendarList">${past.map(rowHtml).join("")||'<p class="emptyState">Sem resultados neste escalão.</p>'}</div>`
+    <label>Equipa <select id="calendarTeam"><option value="">Todas as equipas</option>
+    ${teamOptions.map(t=>`<option value="${escHtml(t.id)}" ${t.id===selected?"selected":""}>${escHtml(t.name)} · ${escHtml(t.escalao)}</option>`).join("")}</select></label>
+    ${calendarRows.length?`<h3>Próximos</h3><div class="calendarList">${future.map(rowHtml).join("")||'<p class="emptyState">Sem jogos futuros nesta equipa.</p>'}</div>
+    <h3>Resultados recentes</h3><div class="calendarList">${past.map(rowHtml).join("")||'<p class="emptyState">Sem resultados nesta equipa.</p>'}</div>`
     :'<p class="emptyState">Calendário oficial ainda não está neste aparelho. Sincroniza com a Drive em Definições; nada é inventado.</p>'}
     </section>`;
-  const filter=$("calendarEscalao");if(filter)filter.onchange=renderCalendarTab;
+  const filter=$("calendarTeam");if(filter)filter.onchange=renderCalendarTab;
   panel.querySelectorAll("[data-calendar-prepare]").forEach(btn=>btn.onclick=()=>{
     const j=calendarRows[Number(btn.dataset.calendarPrepare)];if(!j)return;
     setTab("inicio");
@@ -158,6 +169,10 @@ export function renderCalendarTab(){
     if($("createHome"))$("createHome").value=mineHome?j.casa:j.fora;
     if($("createAway"))$("createAway").value=mineHome?j.fora:j.casa;
     if($("createGameBtn")){$("createGameBtn").dataset.preparadoFimSemana="1";
+      $("createGameBtn").dataset.clubId=mineHome?j.casaClubId:j.foraClubId;
+      $("createGameBtn").dataset.teamEntityId=mineHome?j.casaTeamEntityId:j.foraTeamEntityId;
+      $("createGameBtn").dataset.oppClubId=mineHome?j.foraClubId:j.casaClubId;
+      $("createGameBtn").dataset.oppTeamEntityId=mineHome?j.foraTeamEntityId:j.casaTeamEntityId;
       $("createGameBtn").scrollIntoView({behavior:"smooth",block:"center"});}
     mostrarMensagem("Jogo preparado no Hoje. Confirma equipas e plantéis antes de criar; nenhum plantel foi inventado.");
   });

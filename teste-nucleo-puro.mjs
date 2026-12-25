@@ -7,12 +7,12 @@ import fs from "node:fs";
 import {
   HandballStats, XG, xgOf, ratingBreakdown, goalkeeperRatingBreakdown,
   pointsOf, pairInfo, isPaceSimpleEvent, isPaceCompleteEvent
-} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.123.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.123.0";
-import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.123.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.123.0";
-import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.123.0";
-import { HandballAdapters, CloudFilesAdapter, OfficialDataAdapter, HostedVideoAdapter, AiHelperAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.123.0";
+} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.124.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.124.0";
+import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.124.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.124.0";
+import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.124.0";
+import { HandballAdapters, CloudFilesAdapter, OfficialDataAdapter, HostedVideoAdapter, AiHelperAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.124.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -87,11 +87,13 @@ ok("posses e agregados puros sem DOM", () => {
   assert.equal(poss.MinhaEquipa.paceSimples, 2);
   assert.equal(poss["Adversário"].paceSimples, 1);
   const agg = aggregateGames([game]);
-  const team = agg.teams["2026-27|Sénior Feminino|Equipa A"];
+  const team = Object.values(agg.teams).find(t=>t.name==="Equipa A");
   assert.equal(team.goals, 1);
   assert.equal(team.shots, 1);
   assert.ok(close(team.xg, 0.74));
-  assert.equal(agg.players["2026-27|Sénior Feminino|A7"].goals, 1);
+  const player = Object.values(agg.players).find(pl=>pl.cipa==="A7");
+  assert.equal(player.goals, 1);
+  assert.match(player.teamEntityId, /^equipa:/);
 });
 
 ok("Plus/Minus puro recusa inventar sete sem cobertura", () => {

@@ -1,13 +1,15 @@
 // @ts-check
-// Coach OS etapas 1-2: um ecra no Hoje, senior e Sub18 sempre separados.
+// Coach OS: um ecra no Hoje por equipa do clube; escalao e atributo e
+// rendimento senior/Sub18 nunca se mistura. Carga fisica total e da pessoa.
 // Le apenas dados registados e recuperacao manual declarada. Sem score,
 // sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.123.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.123.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.123.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.123.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.123.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.123.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.124.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.124.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.124.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.124.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.124.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -28,6 +30,21 @@ const same = (a, b) => !!(a && b && HandballIdentity.sameTeamIdentity(a, b));
 const f2 = v => v == null || !Number.isFinite(v) ? "—" : v.toFixed(2).replace(".", ",");
 const pct = (n, d) => d ? Math.round(100 * n / d) + "%" : "—";
 
+function teamIdentityFor(store, esc) {
+  const prefs = HandballCoachCoverage.normalizeCoachOsPrefs(store?.coachOs)
+    .escaloes[esc.key] || {};
+  const mineKey = HandballOrganization.teamEntityFor(store?.minhaEquipa, esc.label).clubKey;
+  const orgTeam = (store?.organizacao?.teams || []).find(t => t.id === prefs.teamEntityId) ||
+    (store?.organizacao?.teams || []).find(t =>
+      normalizeEscalao(t.escalao) === esc.label && t.clubKey === mineKey);
+  if (orgTeam) return { clubId: orgTeam.clubId, clubName: orgTeam.clubName,
+    teamEntityId: orgTeam.id, teamEntityName: orgTeam.name };
+  const ent = HandballOrganization.teamEntityFor(store?.minhaEquipa, esc.label);
+  return { clubId: prefs.clubId || ent.clubId,
+    clubName: prefs.clubName || ent.clubName,
+    teamEntityId: prefs.teamEntityId || ent.teamEntityId,
+    teamEntityName: prefs.teamEntityName || ent.teamEntityName };
+}
 function candidatesOf(store, label) {
   const out = [store?.minhaEquipa];
   (store?.games || []).forEach(g => {
@@ -47,8 +64,12 @@ function nextFixture(store, esc, candidates, today, now) {
     const home = candidates.some(c => same(c, raw.casa));
     const away = candidates.some(c => same(c, raw.fora));
     if (!home && !away) return;
-    rows.push({ ...raw, data, mineHome: home, opponent: home ? raw.fora : raw.casa,
-      mine: home ? raw.casa : raw.fora,
+    const oppRaw = home ? raw.fora : raw.casa, mineRaw = home ? raw.casa : raw.fora;
+    rows.push({ ...raw, data, mineHome: home,
+      opponent: HandballOrganization.teamEntityFor(oppRaw, esc.label).teamEntityName,
+      opponentRaw: oppRaw,
+      mine: HandballOrganization.teamEntityFor(mineRaw, esc.label).teamEntityName,
+      mineRaw,
       competicao: raw.competicao || block.competicao || "" });
   });
   rows.sort((a, b) => String(a.data + (a.hora || "99")).localeCompare(String(b.data + (b.hora || "99"))));
@@ -159,13 +180,15 @@ function teamState(store, label, candidates) {
 }
 export function coachOs(store, now = new Date()) {
   const today = iso(now);
-  return { today, escaloes: COACH_OS_ESCALOES.map(esc => {
+  return { today,
+    physicalLoad: HandballOrganization.physicalLoad(store || {}, { today, days: 14 }),
+    escaloes: COACH_OS_ESCALOES.map(esc => {
     const candidates = candidatesOf(store, esc.label);
     const next = nextFixture(store, esc, candidates, today, now);
     const games = (store?.games || []).filter(g =>
       normalizeEscalao(g.escalao) === esc.label);
-    const tendencies = next ? opponentTendencies(games, next.opponent) : null;
-    return { ...esc, candidates, next,
+    const tendencies = next ? opponentTendencies(games, next.opponentRaw || next.opponent) : null;
+    return { ...esc, ...teamIdentityFor(store, esc), candidates, next,
       week: weekTrainings(store, esc.label, today),
       load: athleteLoad(store, esc.label, today),
       state: teamState(store, esc.label, candidates),
@@ -276,7 +299,7 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
       </section>` : "";
   return `<article class="hm-card coachOsCard coachOs-${e.key}">
     <header><span class="coachOsBadge">${escHtml(e.short)}</span>
-      <div><h3>${escHtml(e.label)}</h3><span>Coach OS · um ecrã</span></div>
+      <div><h3>${escHtml(e.teamEntityName || e.label)}</h3><span>${escHtml(e.clubName || "")} · escalão ${escHtml(e.label)} · Coach OS</span></div>
       <span class="coachOsForm">${s.form.map(r =>
         `<span class="formPill form ${r}">${r}</span>`).join("") || "sem jogos"}</span></header>
     ${nextHtml}${interviewHtml}
@@ -304,8 +327,16 @@ export function coachOsHtml(store, now = new Date(), crest = null, options = {})
   return `<section class="coachOs" aria-label="Coach OS" style="--coach-accent:${accent.color}">
     <div class="coachOsHead"><div><p class="sectionLead">Coach OS</p>
       <p class="sectionQuestion">Próximo jogo, semana, carga, recuperação e prioridades num ecrã.</p></div>
-      <span>Sénior e Sub18 separados · só dados registados</span></div>
+      <span>Equipas separadas por rendimento · só dados registados</span></div>
     <div class="coachOsCols">${os.escaloes.map(e => escalaoHtml(e, crest, os.today, options.recoveryEditing?.[e.key], prefs, store)).join("")}</div>
+    ${(() => { const multi = os.physicalLoad.rows.filter(r =>
+        Object.keys(r.byTeam || {}).length > 1).slice(0, 6);
+      return multi.length ? `<section class="coachOsPhysical"><h4>Carga física total · atleta global</h4>
+        <p>Minutos somam entre equipas porque o corpo é um. Rendimento continua separado por equipa/escalão; isto não é score nem diagnóstico.</p>
+        ${multi.map(r => `<div class="coachOsRow"><span><b>${r.numero != null ? escHtml(r.numero) + " " : ""}${escHtml(r.nome)}</b>
+          <em>${Object.values(r.byTeam).map(b => escHtml(b.teamEntityName) + " " + b.totalMinutes + "'").join(" · ")}</em></span>
+          <span class="coachOsNums">${r.gameMinutes}' jogo · ${r.trainMinutes}' treino · <b>${r.totalMinutes}' total</b></span></div>`).join("")}
+        </section>` : ""; })()}
   </section>`;
 }
 export const HandballCoachOs = Object.freeze({ coachOs, coachOsHtml,

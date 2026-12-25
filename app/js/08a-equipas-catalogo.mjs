@@ -1,11 +1,12 @@
 // handball_muse dominio equipas: 08a-equipas-catalogo.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.123.0";
-import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.123.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.123.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.123.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.123.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.123.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.124.0";
+import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.124.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.124.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.124.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.124.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -61,7 +62,10 @@ export function teamCatalog(){
       (!t.season||!season||t.season===season)&&HandballIdentity.sameTeamIdentity(t.name,name));
     if(existing){if(!existing.season&&season)existing.season=season;return;}
     const key=[season||"",escalao||"",HandballIdentity.teamIdentityKey(name)].join("|");
-    if(!map.has(key)) map.set(key,{id:slugId(name),name,season:season||"",escalao:escalao||"",competition:competition||""});
+    if(!map.has(key)){const ent=HandballOrganization.teamEntityFor(name,escalao);
+      map.set(key,{id:slugId(name),name,season:season||"",escalao:escalao||"",
+        competition:competition||"",clubId:ent.clubId,clubName:ent.clubName,
+        teamEntityId:ent.teamEntityId,teamEntityName:ent.teamEntityName});}
   };
   (ctx.store.equipas||[]).forEach(t=>add(t.name,t.season,t.escalao,t.competition));
   ctx.store.games.forEach(g=>{ classifyGame(g);
@@ -72,7 +76,8 @@ export function teamCatalog(){
   Object.entries((ctx.store.fap&&ctx.store.fap.escaloes)||{}).forEach(([key,esc])=>
     (esc.equipas||[]).forEach(t=>add(t.nome,esc.epoca||esc.season||"",
       normalizeEscalao(esc.label||esc.escalao,key),esc.competicao||"")));
-  return [...map.values()].sort((a,b)=>a.name.localeCompare(b.name));
+  return [...map.values()].sort((a,b)=>a.clubName.localeCompare(b.clubName,"pt")||
+    a.escalao.localeCompare(b.escalao,"pt")||a.name.localeCompare(b.name,"pt"));
 }
 export function rosterForTeam(team,season,escalao){
   escalao=normalizeEscalao(escalao);
@@ -141,7 +146,13 @@ export function aplicarEquipasAoJogo(g,opts){
   let grHome=null,grAway=null;
   try{
     ctx.mutateGame(ctx.domainActions.ROSTER_REPLACED,game=>{
+        const homeEnt=HandballOrganization.teamEntityFor(home,escalao);
+        const awayEnt=HandballOrganization.teamEntityFor(away,escalao);
         Object.assign(game,{season,escalao,teamName:home,homeName:home,oppName:away,
+          clubId:homeEnt.clubId,clubName:homeEnt.clubName,
+          teamEntityId:homeEnt.teamEntityId,teamEntityName:homeEnt.teamEntityName,
+          oppClubId:awayEnt.clubId,oppClubName:awayEnt.clubName,
+          oppTeamEntityId:awayEnt.teamEntityId,oppTeamEntityName:awayEnt.teamEntityName,
           competition:opts.competition||g.competition||"Campeonato",
           jornada:opts.jornada||g.jornada||"",date:opts.date||g.date,
           fpaGame:opts.fpaGame||g.fpaGame||"",
@@ -191,7 +202,8 @@ export function criarJogoComEquipas(opts,teste){
   if(!applied)return null;
   ctx.mutateStore(ctx.domainActions.GAME_ADDED,store=>{
     store.games.push(g);store.current=g.id;store.activeGameId=g.id;
-  },{snapshotKeys:["games","current","activeGameId"]});
+    HandballOrganization.applyOrganization(store);
+  },{snapshotKeys:["games","current","activeGameId","organizacao"]});
   ctx.game=g;
   save();setTab("live");render();
   return {game:g,...applied};

@@ -4,8 +4,9 @@
 // nao sabem (objectivo, habitos, destaque, cor, seccoes). Nada inventado:
 // falta fica visivel, totais sao conferidos por somas independentes.
 // Modulo puro, sem DOM/storage/rede e sem dados de equipas embutidos.
-import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.123.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.123.0";
+import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.124.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.124.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
 
 export const COACH_OS_PREFS_VERSION = 1;
 export const COACH_OS_ACCENTS = Object.freeze([
@@ -83,7 +84,9 @@ function normalizeEscalaoPrefs(input) {
       seen.add(key); habitos.push(habit);
     }
   });
-  return { objetivo: text(src.objetivo, 160),
+  return { clubId: text(src.clubId, 120), clubName: text(src.clubName, 120),
+    teamEntityId: text(src.teamEntityId, 160), teamEntityName: text(src.teamEntityName, 160),
+    objetivo: text(src.objetivo, 160),
     objetivoData: dateOnly(src.objetivoData), meta: text(src.meta, 120),
     referencia: text(src.referencia, 120), habitos,
     jogoDestaqueId: text(src.jogoDestaqueId, 100),
@@ -100,6 +103,7 @@ export function normalizeCoachOsPrefs(input) {
     : COACH_OS_SECTIONS.map(s => s.key);
   const escaloes = isObj(src.escaloes) ? src.escaloes : {};
   return { version: COACH_OS_PREFS_VERSION, accent, sections,
+    organizacao: isObj(src.organizacao) ? clone(src.organizacao) : null,
     updatedAt: stamp(src.updatedAt),
     escaloes: { senior: normalizeEscalaoPrefs(escaloes.senior),
       sub18: normalizeEscalaoPrefs(escaloes.sub18) } };
@@ -130,6 +134,7 @@ export function mergeCoachOsPrefs(local, remote) {
   });
   return normalizeCoachOsPrefs({ version: COACH_OS_PREFS_VERSION,
     accent: globalWinner.accent, sections: globalWinner.sections,
+    organizacao: globalWinner.organizacao || a.organizacao || b.organizacao,
     updatedAt: globalWinner.updatedAt, escaloes });
 }
 export function updateCoachOsPrefs(current, patch, now) {
@@ -140,8 +145,10 @@ export function updateCoachOsPrefs(current, patch, now) {
       ...(isObj(patch?.escaloes) ? patch.escaloes : {}) } });
   next.updatedAt = at;
   ESCALOES.forEach(esc => {
-    const before = JSON.stringify({ ...base.escaloes[esc.key], updatedAt: "" });
-    const after = JSON.stringify({ ...next.escaloes[esc.key], updatedAt: "" });
+    const stripIdentity = row => ({ ...row, updatedAt: "", clubId: "",
+      clubName: "", teamEntityId: "", teamEntityName: "" });
+    const before = JSON.stringify(stripIdentity(base.escaloes[esc.key]));
+    const after = JSON.stringify(stripIdentity(next.escaloes[esc.key]));
     next.escaloes[esc.key].updatedAt = before === after
       ? base.escaloes[esc.key].updatedAt : at;
   });
@@ -184,6 +191,21 @@ function clipRows(store) {
     });
   return rows;
 }
+function teamIdentityFor(store, esc) {
+  const prefs = normalizeCoachOsPrefs(store?.coachOs).escaloes[esc.key] || {};
+  const orgTeam = (store?.organizacao?.teams || []).find(t =>
+    t.id === prefs.teamEntityId) || (store?.organizacao?.teams || []).find(t =>
+      normalizeEscalao(t.escalao) === esc.label &&
+      HandballOrganization.teamEntityFor(store?.minhaEquipa, esc.label).clubKey === t.clubKey);
+  if (orgTeam) return { clubId: orgTeam.clubId, clubName: orgTeam.clubName,
+    teamEntityId: orgTeam.id, teamEntityName: orgTeam.name };
+  if (prefs.teamEntityName) return { clubId: prefs.clubId,
+    clubName: prefs.clubName, teamEntityId: prefs.teamEntityId,
+    teamEntityName: prefs.teamEntityName };
+  const ent = HandballOrganization.teamEntityFor(store?.minhaEquipa, esc.label);
+  return { clubId: ent.clubId, clubName: ent.clubName,
+    teamEntityId: ent.teamEntityId, teamEntityName: ent.teamEntityName };
+}
 function escalaoCoverage(store, esc, today) {
   const games = (store?.games || []).filter(g =>
     normalizeEscalao(g.escalao, g.escalao) === esc.label);
@@ -220,7 +242,7 @@ function escalaoCoverage(store, esc, today) {
   const calendar = Array.isArray(block.calendario) ? block.calendario : [];
   const future = calendar.filter(row => fixtureDate(row.data || row.date) >= today &&
     !(row.golosCasa != null && row.golosFora != null));
-  return { ...esc, seasons, teams, games: games.length, realGames: real.length,
+  return { ...esc, ...teamIdentityFor(store, esc), seasons, teams, games: games.length, realGames: real.length,
     testGames: games.length - real.length, finished: finished.length,
     unfinished: real.length - finished.length, events, realEvents,
     athletes: athleteKeys.size, trainings: trainings.length,
@@ -336,7 +358,7 @@ function connectionRows(report) {
 }
 function coverageEscalaoHtml(e) {
   return `<article class="hm-card coverageCard coverage-${e.key}">
-    <header><b>${escHtml(e.label)}</b><span>${e.seasons.length ? escHtml(e.seasons.join(" · ")) : "sem época registada"}</span></header>
+    <header><b>${escHtml(e.teamEntityName || e.label)}</b><span>${escHtml(e.clubName || "")} · escalão ${escHtml(e.label)} · ${e.seasons.length ? escHtml(e.seasons.join(" · ")) : "sem época registada"}</span></header>
     <div class="coverageNums">
       <span><b>${e.finished}</b> terminados</span><span><b>${e.unfinished}</b> por terminar</span>
       <span><b>${e.realEvents}</b> eventos reais</span><span><b>${e.athletes}</b> atletas</span>
@@ -354,7 +376,7 @@ function interviewEscalaoHtml(store, esc, prefs, today) {
     .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 30);
   const id = "coach-interview-" + esc.key;
   return `<fieldset class="hm-card interviewCard interview-${esc.key}">
-    <legend>${escHtml(esc.label)}</legend>
+    <legend>${escHtml(teamIdentityFor(store, esc).teamEntityName || esc.label)} · ${escHtml(esc.label)}</legend>
     <label>Objectivo da época<input id="${id}-objetivo" maxlength="160"
       placeholder="Ex.: subir de divisão / formar base" value="${escHtml(e.objetivo)}"></label>
     <label>Data do objectivo<input id="${id}-data" type="date" value="${escHtml(e.objetivoData)}"></label>
