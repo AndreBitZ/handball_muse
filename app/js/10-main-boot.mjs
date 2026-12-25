@@ -1,8 +1,8 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.121.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.121.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.121.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.122.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.122.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.122.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -139,7 +139,7 @@ if("serviceWorker" in navigator){
     if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()||!autoReloadAllowed()){
       swUpdatePending=true;swControllerChanged=true;return false;}
     const st=swState(),now=Date.now();
-    st.lastAutoReloadAt=now;st.nextAutoReloadAt=now+21600000;saveSwState(st);
+    st.lastAutoReloadAt=now;st.nextAutoReloadAt=now+900000;saveSwState(st);
     swReloaded=true;location.reload();return true;};
   const activateWaitingSw=async(manual=false)=>{
     const waiting=swRegistration&&swRegistration.waiting;
@@ -162,22 +162,39 @@ if("serviceWorker" in navigator){
         if(installing.state==="installed"&&navigator.serviceWorker.controller)
           activateWaitingSw();});});
     return reg;};
-  const checkSwUpdate=(manual=false)=>{const now=Date.now(),st=swState();
-    if(!manual&&(now<(st.nextCheckAt||0)||navigator.onLine===false))return Promise.resolve(false);
-    st.lastCheckAt=now;st.nextCheckAt=now+21600000;saveSwState(st);
+  // reg.update() resolve antes de o precache terminar: sem esperar pelo
+  // installing, o botao manual via "sem waiting" e recarregava a versao
+  // antiga cache-first. Esperar installed/redundant (tecto 90 s).
+  const waitInstalling=reg=>new Promise(resolve=>{
+    if(!reg||reg.waiting||!reg.installing)return resolve(!!(reg&&reg.waiting));
+    const worker=reg.installing;let settled=false;
+    const finish=()=>{if(!settled){settled=true;resolve(!!reg.waiting);}};
+    worker.addEventListener("statechange",()=>{
+      if(worker.state==="installed"||worker.state==="redundant")finish();});
+    setTimeout(finish,90000);});
+  const checkSwUpdate=(manual=false,force=false)=>{const now=Date.now(),st=swState();
+    if(!manual&&!force&&(now<(st.nextCheckAt||0)||navigator.onLine===false))return Promise.resolve(false);
+    if(navigator.onLine===false)return Promise.resolve(false);
+    st.lastCheckAt=now;st.nextCheckAt=now+900000;saveSwState(st);
     const done=()=>{const x=swState();x.failures=0;saveSwState(x);hideBootStatus();return true;};
     if(!swRegistration)return navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
-      .then(watchRegistration).then(reg=>reg.update())
+      .then(watchRegistration).then(reg=>reg.update().then(()=>waitInstalling(reg)))
       .then(()=>activateWaitingSw(manual)).then(done).catch(()=>{swError();return false;});
-    return swRegistration.update().then(()=>activateWaitingSw(manual))
+    return swRegistration.update().then(()=>waitInstalling(swRegistration))
+      .then(()=>activateWaitingSw(manual))
       .then(done).catch(()=>{swError();return false;});};
   ctx._checkSwUpdate=checkSwUpdate;
+  // A sonda versao.txt (atualizar.js) forca uma verificacao quando o
+  // marcador publicado e mais novo; o travão de 15 min vive na sonda.
+  window.__hmCheckSwUpdate=checkSwUpdate;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{controlledReload();});
   setInterval(()=>{if(swUpdatePending&&!hasActiveUnfinishedGame()){
     if(swRegistration&&swRegistration.waiting)activateWaitingSw();
     else if(swControllerChanged&&navigator.serviceWorker.controller)controlledReload();}},30000);
-  // Registo uma vez; update() no maximo de 6 em 6 horas entre reloads.
-  // Focus/visibility/pageshow/online nao furam o travão persistente.
+  // Registo uma vez; update() automatico no maximo de 15 em 15 minutos
+  // entre reloads (um pedido sw.js; o precache so corre com versao nova
+  // e uma vez por alvo). Focus/visibility/pageshow nao furam o travão;
+  // a sonda versao.txt e o botao manual forcam uma verificacao.
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
     .then(reg=>{watchRegistration(reg);
       if(Date.now()>=(swState().nextCheckAt||0))return checkSwUpdate();})
@@ -198,14 +215,29 @@ $("updateBtn").onclick = async () => {
     showBootStatus("⚠ Actualização adiada: o IndexedDB ainda não confirmou a gravação local. Nada foi limpo nem recarregado.");return;}
   if(hasActiveUnfinishedGame()){restore();return;}
   if(btn)btn.textContent="A verificar uma vez…";
-  // Manual e explicito: uma verificacao, sem apagar SW/caches nem
-  // cache-busting repetido. Se houver SW em espera, activa e o
-  // controllerchange faz o reload controlado; senao um reload estavel.
+  // Manual e explicito: uma verificacao (espera o precache), sem apagar
+  // SW/caches/dados nem cache-busting repetido. Se houver SW em espera,
+  // activa e o controllerchange faz o reload controlado. Sem waiting,
+  // confirmar no marcador versao.txt (so rede): recarregar a versao
+  // antiga cache-first fingindo actualizar foi o defeito de 25 Dez.
   const ok=ctx._checkSwUpdate?await ctx._checkSwUpdate(true):false;
   if(hasActiveUnfinishedGame()){restore();return;}
   if(ok&&ctx._activateWaitingSw&&await ctx._activateWaitingSw(true))return;
   if(!ok){restore();return;}
-  location.replace(location.pathname+"?atualizar="+ASSET_VERSION+location.hash);
+  let published="";
+  try{const r=await fetch("versao.txt",{cache:"no-store"});
+    if(r.ok)published=((await r.text()).match(/v\d+\.\d+\.\d+/)||[])[0]||"";}catch(e){}
+  const newerPublished=published&&published!==ASSET_VERSION&&
+    published.localeCompare(ASSET_VERSION,undefined,{numeric:true})>0;
+  if(newerPublished){
+    if(btn){btn.disabled=false;
+      btn.textContent="Actualização "+published+" detectada; carrega outra vez para instalar";}
+    showBootStatus("⚠ A versão publicada é "+published+" e este aparelho está em "+
+      ASSET_VERSION+". A instalação não concluiu nesta tentativa; nada foi apagado. Carrega outra vez em Actualizar app.");
+    return;}
+  restore();
+  showBootStatus("✓ Já estás na versão publicada "+ASSET_VERSION+
+    " (JS). Dados locais intactos; nada foi limpo.");
 };
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});

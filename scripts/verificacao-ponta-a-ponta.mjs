@@ -9,6 +9,7 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import vm from "node:vm";
 import { HandballContracts as C } from "../app/js/00-contratos-dados.mjs";
 import { buildFragments, buildManifest, validateManifest,
   diffFragments, assembleFragments, FRAGMENT_SCHEMA, FRAGMENT_VERSION }
@@ -30,7 +31,7 @@ export const PERFORMANCE_TARGETS = Object.freeze({
   jsdomLiveRenderMedianMs: 80,
   jsdomLiveNodes: 1500,
   jsdomLiveHiddenNodes: 150,
-  updateProbeMinIntervalMs: 6 * 60 * 60 * 1000,
+  updateProbeMinIntervalMs: 15 * 60 * 1000,
   secondSyncChangedFragments: 0,
   appBytes: 2_345_000, jsBytes: 2_070_000, cssBytes: 226_000, // glass premium v8.121.0
   precacheBytes: 2_320_000, indexBytes: 32_000,
@@ -141,14 +142,24 @@ ok("actualizacao segura rodapé JS precache anti-loop", () => {
   const index = read("app/index.html");
   const boot = read("app/js/10-main-boot.mjs");
   const watcher = read("app/js/atualizar.js");
+  const sw = read("app/sw.js");
+  assert.equal(read("app/versao.txt").trim(), version,
+    "versao.txt divergente da versao JS");
   assert.match(index, new RegExp(`id="appVersion"[^>]*>[^<]*${version.replaceAll(".", "\\.")}`));
   assert.match(boot, /appVersion.*ASSET_VERSION.*\(JS\)/s);
   for (const needle of ["600000", "1800000", "7200000", "21600000",
-      "86400000", "nextProbeAt = now + 21600000"])
+      "86400000", "nextProbeAt = now + 900000",
+      "versao.txt", "__hmCheckSwUpdate(false, true)"])
     assert.ok(watcher.includes(needle), "atualizar.js sem guarda " + needle);
+  assert.ok(!watcher.includes('fetch("index.html"'),
+    "sonda nao pode ler index.html da cache antiga");
+  assert.ok(sw.includes("/versao.txt") && !sw.includes("./versao.txt"),
+    "versao.txt so rede, fora do precache");
+  assert.ok(boot.includes("waitInstalling") &&
+    boot.includes("window.__hmCheckSwUpdate=checkSwUpdate"),
+    "boot espera precache e expoe verificacao forcada");
   assert.ok(!watcher.includes("caches.delete"),
     "vigilante nao pode apagar caches em loop");
-  const sw = read("app/sw.js");
   const listed = [...sw.split("];")[0].matchAll(/"(\.\/[^"]+)"/g)]
     .map(m => m[1]);
   assert.ok(listed.length > 50, "precache demasiado pequeno");
@@ -160,6 +171,41 @@ ok("actualizacao segura rodapé JS precache anti-loop", () => {
       assert.ok(entry.endsWith("?v=" + version),
         "precache versao divergente: " + entry);
   }
+});
+
+await timed("update desde v8.119.0 marcador rede nao cache antiga", 1000, async () => {
+  // SW novo avaliado com mocks: cache antiga tem index v8.119.0, rede
+  // tem marcador novo. versao.txt e sonda index no-store tem de vir da
+  // rede; navegacao normal continua cache-first offline.
+  const handlers = {};
+  const oldIndex = new Response("v8.119.0", { status: 200 });
+  const sandbox = {
+    console, URL, Response, Promise, Date, setTimeout,
+    location: { origin: "https://example.test" },
+    registration: { active: {} },
+    skipWaiting: async () => {}, clients: { claim: async () => {} },
+    addEventListener: (name, fn) => { handlers[name] = fn; },
+    caches: {
+      open: async () => ({ match: async () => oldIndex, put: async () => {},
+        keys: async () => [], delete: async () => true }),
+      match: async () => oldIndex, keys: async () => ["muse-andebol-v8.119.0"],
+      delete: async () => true },
+    fetch: async (req) => new Response(
+      String(req.url || req).includes("versao.txt") ? version : "rede",
+      { status: 200 }) };
+  sandbox.self = sandbox;
+  vm.runInNewContext(read("app/sw.js"), sandbox);
+  const ask = async (url, cache, mode = "cors") => {
+    let promised;
+    handlers.fetch({ request: { url, method: "GET", cache, mode },
+      respondWith: p => { promised = p; } });
+    return (await promised).text(); };
+  assert.equal(await ask("https://example.test/app/versao.txt", "no-store"),
+    version, "marcador tem de vir da rede, nao da cache v8.119.0");
+  assert.equal(await ask("https://example.test/app/index.html", "no-store"),
+    "rede", "sonda index explicita tem de furar cache antiga");
+  assert.equal(await ask("https://example.test/app/", "default", "navigate"),
+    "v8.119.0", "navegacao normal continua cache-first offline");
 });
 
 ok("video por abas e proximo passo presentes", () => {

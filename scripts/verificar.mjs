@@ -712,3 +712,27 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   if (!design.includes("Glass premium (v8.121.0)"))
     throw new Error("DESIGN.md sem glass premium v8.121.0");
 }
+// Actualizacao (25 Dez 2026): aparelho preso em v8.119.0 com v8.121.0
+// publicada. Causas: sonda lia index.html cache-first do SW antigo,
+// check SW/reload travados 6 h e botao manual recarregava a versao
+// antiga sem esperar o precache. Marcador versao.txt so rede, fora do
+// precache, sonda/check 15 min, instalacao esperada, dados intactos.
+{
+  const marker = fs.readFileSync(path.join(root, "app/versao.txt"), "utf8").trim();
+  if (marker !== version)
+    throw new Error("app/versao.txt divergente: " + marker + " vs " + version);
+  const watcher = fs.readFileSync(path.join(root, "app/js/atualizar.js"), "utf8");
+  const sw = fs.readFileSync(path.join(root, "app/sw.js"), "utf8");
+  const boot = fs.readFileSync(path.join(root, "app/js/10-main-boot.mjs"), "utf8");
+  for (const needle of ['fetch("versao.txt", { cache: "no-store" })',
+      "nextProbeAt = now + 900000", "__hmCheckSwUpdate(false, true)"])
+    if (!watcher.includes(needle)) throw new Error("sonda versao sem " + needle);
+  if (watcher.includes('fetch("index.html"'))
+    throw new Error("sonda voltou a ler index.html da cache antiga");
+  if (!sw.includes("/versao.txt") || sw.includes("./versao.txt"))
+    throw new Error("versao.txt tem de ser so rede e fora do precache");
+  for (const needle of ["waitInstalling", "window.__hmCheckSwUpdate=checkSwUpdate",
+      "nextCheckAt=now+900000", "nextAutoReloadAt=now+900000",
+      'fetch("versao.txt",{cache:"no-store"})'])
+    if (!boot.includes(needle)) throw new Error("boot actualizacao sem " + needle);
+}

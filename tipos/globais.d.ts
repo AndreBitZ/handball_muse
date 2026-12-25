@@ -7,6 +7,7 @@ interface Window {
   registration?: ServiceWorkerRegistration;
   skipWaiting?: () => Promise<void>;
   clients?: Clients;
+  __hmCheckSwUpdate?: (manual?: boolean, force?: boolean) => Promise<boolean>;
 }
 interface Error {
   code?: string | number;

@@ -5,7 +5,7 @@
 // SW ou caches: no maximo um reload controlado por alvo, com backoff
 // persistente entre reloads (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.121.0";
+  var TARGET = "v8.122.0";
   var STATE = "hm-update-state-v1";
   var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
   function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }
@@ -162,17 +162,36 @@
     if (footerIsJs() && footerVersion() && footerVersion() !== TARGET)
       maybeUpdate(TARGET);
   }
-  // 2) Sondagem rara e persistente: no maximo uma de 6 em 6 horas,
-  // mesmo com reload/focus/visibility/online. 429/403/503 ou falha de
-  // rede entra em cooldown exponencial; nunca repetir pedidos em loop.
+  // 2) Sondagem persistente do marcador minusculo versao.txt: no maximo
+  // uma de 15 em 15 minutos, mesmo com reload/focus/visibility/online.
+  // NUNCA sondar index.html: o SW antigo serve-o cache-first e a sonda
+  // lia a propria cache (defeito 25 Dez: aparelho preso em v8.119.0 com
+  // v8.122.0 publicada). versao.txt nao entra no precache e o SW novo
+  // serve-o so da rede. 429/403/503 ou falha de rede entra em cooldown
+  // exponencial; nunca repetir pedidos em loop.
   var probing = false;
+  function triggerSwUpdate(target, retry) {
+    if (activeGame()) { deferForActiveGame(target); return; }
+    if (typeof window.__hmCheckSwUpdate === "function") {
+      // Forca uma verificacao SW (a sonda ja esta limitada a 15 min);
+      // activar o SW em espera e o reload controlado vivem no boot,
+      // que confirma a gravacao local e respeita jogo activo.
+      window.__hmCheckSwUpdate(false, true);
+      var btn = document.getElementById("updateBtn");
+      if (btn) btn.textContent = "Actualização " + target +
+        " detectada; a instalar (mantém os jogos)";
+      return;
+    }
+    if (!retry) { setTimeout(function () { triggerSwUpdate(target, true); }, 8000); return; }
+    maybeUpdate(target); // sem SW: reload controlado com backoff
+  }
   function probe() {
     var now = Date.now(), st = state();
     if (probing || !window.fetch || navigator.onLine === false ||
         now < (st.nextProbeAt || 0) || now < (st.cooldownUntil || 0)) return;
     probing = true;
-    st.lastProbeAt = now; st.nextProbeAt = now + 21600000; saveState(st);
-    fetch("index.html", { cache: "no-cache" })
+    st.lastProbeAt = now; st.nextProbeAt = now + 900000; saveState(st);
+    fetch("versao.txt", { cache: "no-store" })
       .then(function (r) {
         if (!r.ok) {
           var retry = Number(r.headers && r.headers.get("retry-after")) || 0;
@@ -184,9 +203,9 @@
         }
         st.failures = 0; saveState(st); return r.text();
       })
-      .then(function (html) {
-        var m = /id="appVersion"[^<]*?(v\d+\.\d+\.\d+)/.exec(html || "");
-        if (m && newer(m[1], TARGET)) maybeUpdate(m[1]);
+      .then(function (txt) {
+        var m = /(v\d+\.\d+\.\d+)/.exec(txt || "");
+        if (m && newer(m[1], TARGET)) triggerSwUpdate(m[1], false);
       }).catch(function () {
         st.failures = (st.failures || 0) + 1;
         st.cooldownUntil = Date.now() +
