@@ -196,3 +196,28 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
 - Actualização nunca pede apagar dados do Safari, nunca entra em loop de
   refresh e nunca recarrega durante jogo activo. Rodapé mostra a versão JS
   realmente carregada; ver `docs/verificacao-ponta-a-ponta.md`.
+
+## Glass premium (v8.121.0)
+
+Referência trazida pelo André a 25 Dez 2026: «Adorei este design e
+paleta de cores, e com aspeto glass» — slate, teal, sage, mint, cream
+e amber sobre dashboard escuro em cards.
+
+- **Paleta e aurora.** Fundo ardósia/verde-acinzentado com aurora subtil
+  teal, sage e amber; heroes slate→teal→sage com fio amber; títulos de
+  ecrã em serif elegante, números e controlos sempre em fonte limpa forte.
+- **Vidro fumado legível.** Cards de Hoje/Coach OS, Calendário, Ao vivo,
+  Jogos, Equipas, Relatórios, Vídeo e Definições são gradiente fumado
+  quase opaco com brilho interior e sombra real — nunca vidro transparente
+  a lavar texto ou alertas no pavilhão. Cor continua semântica: teal/azul
+  informação e equipa de referência, mint/verde positivo, violeta xG,
+  amber atenção/selecção, vermelho adversária/perigo.
+- **Sidebar cápsula.** Em landscape largo a barra lateral flutua como
+  cápsula arredondada e recolhe para ícones; em portrait/telemóvel a barra
+  inferior é cápsula flutuante. Bloqueio ao vivo e ordem intactos.
+- **Blur com tecto.** `backdrop-filter` só em cabeçalho, navegação e KPI
+  de hero (verificado no CSS), para não pesar no iPad nem no registo ao
+  vivo. Popups, toasts e perfil são opacos, sem blur.
+- **Acessibilidade.** Claro/escuro, portrait/landscape, contraste
+  reforçado e transparência reduzida têm regras próprias; alvos de toque,
+  layout, ordem e controlos não mudam por estética.

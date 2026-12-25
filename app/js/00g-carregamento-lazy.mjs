@@ -1,7 +1,7 @@
 // handball_muse nucleo lazy: relatorios/leitura/treino/pos-jogo so quando
 // abertos (bloco C, extraido de contexto.mjs sem mudar comportamento).
-import { ctx, registerModule } from "./contexto.mjs?v=v8.120.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.120.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.121.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.121.0";
 
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],

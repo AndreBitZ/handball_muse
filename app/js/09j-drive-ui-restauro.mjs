@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09j-drive-ui-restauro.mjs (bloco C, extraido de 09-drive.mjs sem mudar comportamento).
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.120.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.120.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.120.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.120.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.120.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.120.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.120.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.120.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.120.0";
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.120.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.121.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.121.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.121.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.121.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.121.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.121.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.121.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.121.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.121.0";
+import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.121.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;

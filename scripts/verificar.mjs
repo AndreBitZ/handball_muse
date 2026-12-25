@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 216000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto Coach OS cobertura/entrevista 216000; remover CSS morto/duplicado`);
+  if (cssBytes > 226000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto glass premium 226000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -441,7 +441,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ".pagePro>.hm-card-pad{background:var(--hm-surface)"])
     if(!css.includes(needle))throw new Error("premium etapa1 sem "+needle);
   const gradients=(css.match(/linear-gradient|radial-gradient/g)||[]).length;
-  if(gradients>48)throw new Error("gradientes a mais no premium etapa1: "+gradients);
+  if(gradients>80)throw new Error("gradientes a mais no premium etapa1+glass: "+gradients);
   if(css.includes(".pagePro>.hm-card-pad{border:0;background:transparent"))
     throw new Error("superficie plana etapa3 voltou ao premium etapa1");
   const index=fs.readFileSync(path.join(root,"app/index.html"),"utf8");
@@ -477,7 +477,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ".relKpi{background:var(--hm-surface);border:1px solid var(--hm-border)"])
     if(!css.includes(needle))throw new Error("premium etapa2 sem "+needle);
   const gradients=(css.match(/linear-gradient|radial-gradient/g)||[]).length;
-  if(gradients>64)throw new Error("gradientes a mais no premium etapa2: "+gradients);
+  if(gradients>80)throw new Error("gradientes a mais no premium etapa2+glass: "+gradients);
 }
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para
@@ -685,4 +685,30 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem coach os cobertura ${needle}`);
   }
+}
+
+// Glass premium (25 Dez 2026): referencia slate/teal/sage/mint/cream/
+// amber do Andre. Aurora subtil, sidebar capsula, cards fumados opacos
+// em todas as superficies, blur limitado, popups opacos, contraste e
+// transparencia reduzida respeitados. Comportamento intacto.
+{
+  const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
+  for (const needle of ["Glass premium (25 Dez 2026)",
+      "--hm-slate:#263746", "--hm-teal:#167a7a", "--hm-sage:#8fb8a8",
+      "--hm-mint:#dff3e4", "--hm-cream:#fff8e7", "--hm-amber:#f2b544",
+      "--hm-opaque:#fffdf6", "--hm-opaque:#273a46",
+      "radial-gradient(900px 520px at 88% -8%,rgba(22,122,122,.28)",
+      ".hm-dialog-card,.hm-toast,.perfilCard{background:var(--hm-opaque)",
+      "#tabNav{left:10px;right:10px", "border-radius:28px",
+      ".coachOsCard,.coachOsMini", ".calendarRow", ".liveRosterHome",
+      "#panel-relatorios .relHubCard", "#panel-video .videoCard",
+      "#panel-definicoes .hm-card-pad",
+      "@media (prefers-reduced-transparency:reduce)",
+      "@media (prefers-contrast:more)"])
+    if (!css.includes(needle)) throw new Error("glass premium sem " + needle);
+  const blurs = (css.match(/backdrop-filter/g) || []).length;
+  if (blurs > 16) throw new Error("blur a mais no glass premium: " + blurs);
+  const design = fs.readFileSync(path.join(root, "docs/DESIGN.md"), "utf8");
+  if (!design.includes("Glass premium (v8.121.0)"))
+    throw new Error("DESIGN.md sem glass premium v8.121.0");
 }

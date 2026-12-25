@@ -2714,3 +2714,146 @@ separados, premium por cards/cores. So dados registados. */
 .interviewBox>small{display:block;color:var(--hm-muted);margin-top:8px;line-height:1.45}
 @media (max-width:900px){.coverageConnections{grid-template-columns:repeat(2,minmax(0,1fr))}.coverageNums{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:640px){.coverageCols,.interviewCols,.interviewGlobal{grid-template-columns:1fr}.coverageConnections{grid-template-columns:1fr}.coverageNums{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* Glass premium (25 Dez 2026): referencia do Andre — slate, teal,
+sage, mint, cream e amber, aspecto glass. Cards de vidro fumado
+opacos e legiveis em pavilhao; blur limitado ao shell/cabecalho/KPI
+para nao pesar no iPad nem no registo ao vivo. Popups/toasts opacos.
+Comportamento, ordem, controlos, toque e bloqueio ao vivo intactos. */
+:root{
+  --hm-slate:#263746;--hm-teal:#167a7a;--hm-sage:#8fb8a8;
+  --hm-mint:#dff3e4;--hm-cream:#fff8e7;--hm-amber:#f2b544;
+  --hm-bg:#dce8e3;--hm-surface:rgba(255,252,243,.94);--surface:rgba(255,252,243,.94);
+  --hm-surface-muted:rgba(223,243,228,.88);--hm-surface-2:rgba(231,242,235,.92);
+  --hm-surface-3:#cfe0d8;--hm-opaque:#fffdf6;
+  --hm-text:#1d2b36;--hm-muted:#465f63;--hm-border:rgba(38,55,70,.20);
+  --hm-border-strong:rgba(38,55,70,.38);
+  --hm-primary:#12647c;--hm-primary-strong:#0b4c63;--hm-primary-soft:#d9edf0;
+  --hm-primary-fill:#12647c;--hm-away:#a83232;--hm-away-strong:#842626;
+  --hm-away-soft:#f7dfdc;--hm-away-fill:#a83232;
+  --hm-accent:#9a5b08;--hm-accent-soft:#fbeccd;--hm-accent-fill:#8a5207;
+  --hm-on-accent:#3d2703;--hm-ok:#1f7049;--hm-ok-strong:#175a3a;
+  --hm-ok-soft:#dff3e4;--hm-ok-fill:#1f7049;--hm-violet:#5f4b9b;
+  --hm-focus:#0b6e7e;--hm-radius-lg:18px;--hm-radius-xl:24px;
+  --hm-shadow-sm:0 2px 8px rgba(38,55,70,.10),inset 0 1px 0 rgba(255,255,255,.72);
+  --hm-shadow-md:0 10px 28px rgba(38,55,70,.16),inset 0 1px 0 rgba(255,255,255,.76);
+  --hm-shadow-lg:0 20px 46px rgba(38,55,70,.22),inset 0 1px 0 rgba(255,255,255,.72);
+}
+@media (prefers-color-scheme:dark){
+  :root{
+    --hm-bg:#17242e;--hm-surface:rgba(39,58,70,.94);--surface:rgba(39,58,70,.94);
+    --hm-surface-muted:rgba(34,52,61,.94);--hm-surface-2:rgba(48,72,84,.94);
+    --hm-surface-3:#3d5a66;--hm-opaque:#273a46;
+    --hm-text:#f4f1e6;--hm-muted:#c2d2ca;--hm-border:rgba(223,243,228,.22);
+    --hm-border-strong:rgba(223,243,228,.42);
+    --hm-primary:#8fd0dd;--hm-primary-strong:#bde7ef;--hm-primary-soft:#234b59;
+    --hm-primary-fill:#12647c;--hm-away:#ffb0a6;--hm-away-strong:#ffd0c9;
+    --hm-away-soft:#56343a;--hm-away-fill:#a83232;
+    --hm-accent:#f4bd55;--hm-accent-soft:#57431f;--hm-accent-fill:#8a5207;
+    --hm-on-accent:#ffe4ae;--hm-ok:#9fe0b2;--hm-ok-strong:#c4f2d2;
+    --hm-ok-soft:#274a3a;--hm-ok-fill:#1f7049;--hm-violet:#c9b8ff;
+    --hm-focus:#f2b544;
+    --hm-shadow-sm:0 2px 10px rgba(0,0,0,.34),inset 0 1px 0 rgba(255,248,231,.10);
+    --hm-shadow-md:0 12px 30px rgba(0,0,0,.42),inset 0 1px 0 rgba(255,248,231,.12);
+    --hm-shadow-lg:0 22px 50px rgba(0,0,0,.52),inset 0 1px 0 rgba(255,248,231,.12);
+  }
+}
+body{background:
+  radial-gradient(900px 520px at 88% -8%,rgba(22,122,122,.28),transparent 62%),
+  radial-gradient(820px 520px at -12% 8%,rgba(143,184,168,.34),transparent 60%),
+  radial-gradient(760px 460px at 55% 112%,rgba(242,181,68,.16),transparent 62%),
+  var(--hm-bg);background-attachment:fixed}
+header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
+  border-bottom:3px solid var(--hm-amber);backdrop-filter:blur(10px) saturate(1.15);
+  -webkit-backdrop-filter:blur(10px) saturate(1.15)}
+.screenHero,.pageHead,.relHubHero,.relHero,.videoHero,.gameScoreHero,
+.liveHero,.liveMapsHero,.liveTimelineHero,.liveReplayHero,.finishedIndividualHero{
+  background:linear-gradient(128deg,#223442 0%,#24565c 52%,#3f7d72 100%);
+  border:1px solid rgba(223,243,228,.28);border-radius:24px}
+.screenHero h2,.pageHead h2,.relHubHero h2,.videoHero h3,.coachOsHead h3,
+.coachOsCard>header h3{font-family:Georgia,"Times New Roman",serif;letter-spacing:-.015em}
+.heroStat,.coachHero .coachLast,.liveHeroMid,.liveMapsHeroMid,.liveTimelineMid,
+.liveReplayMid,.finishedIndividualHeroStats span{
+  background:rgba(255,248,231,.12);border-color:rgba(223,243,228,.34);
+  backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px)}
+.hm-card-pad,.dashCard,.gameCard,.calendarRow,.coachOsCard,.coachOsMini,
+.coachOsMatch,.coachOsInterview,.coachOsRecovery,.coverageRow,.coverageCard,
+.interviewBox,.interviewCard,.interviewGlobal fieldset,.relSection,.relKpi,
+.relPlayerCard,.relTeamCard,.relGameCard,.relFocusCard,#panel-relatorios .relHubCard,
+#panel-video .videoCard,.clipConsultCard,.clipConsultItem,.clipConsultFilters,
+.clipSelectionSave,.finishedPlayerCard,.finishedGrCard,.liveKpi,.liveDimCard,
+.liveEventCard,.liveIntervalRow,.possMetric,.possTeam,.possCoverage,.filters,
+.tableWrap,#panel-equipas .dashCard,#panel-equipas .rosterCard,
+.teamCollective .rosterCard,.athletePremium,.detailBox,.videoNext{
+  background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));
+  border-color:var(--hm-border);box-shadow:var(--hm-shadow-md)}
+.hm-btn,.player,.sit,.res,.temporalChip,.livePlayerMain,.recoveryRow,
+.coverageNums span,.recoveryKpis span,input,select,textarea{
+  background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));
+  border-color:var(--hm-border);box-shadow:var(--hm-shadow-sm)}
+.hm-btn-primary,.maisBtn.hm-btn-primary,#liveViewNav button.sel,
+.liveIndividualTabs button.sel,.liveMapDims button.sel,.liveMapChips button.sel,
+#tlFilters .hm-chip.sel,.teamMapScope>button.sel,.timer.lus,.vsL{
+  background:linear-gradient(145deg,#17748c,#0f5b72);border-color:#0f5b72;color:#fff}
+.res.golo,.res.golo.sel,#lastEvent,.livePlayerActions button.sel{
+  background:linear-gradient(150deg,#2b8a5e,#1f7049);border-color:#1f7049;color:#fff}
+.sit.sel,.pmTabs button.sel{background:linear-gradient(150deg,#f6c65c,#e99b2e);
+  border-color:#d98a1f;color:#3d2703}
+#liveViewNav,#panel-video .hm-tabs,.videoWorkTabs{
+  background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));
+  border-color:var(--hm-border);box-shadow:var(--hm-shadow-md)}
+.liveRoster{border:1px solid var(--hm-border);box-shadow:var(--hm-shadow-md)}
+.liveRosterHome{background:linear-gradient(180deg,var(--hm-primary-soft),var(--hm-surface) 46%)}
+.liveRosterAway{background:linear-gradient(180deg,var(--hm-away-soft),var(--hm-surface) 46%)}
+.livePlayerCard.onCourt .livePlayerMain{background:linear-gradient(145deg,var(--hm-ok-soft),var(--hm-surface))}
+.livePlayerCard.sel .livePlayerMain{background:linear-gradient(145deg,var(--hm-accent-soft),var(--hm-surface));
+  outline-color:var(--hm-amber)}
+.calendarWhen,.coachOsCount{background:linear-gradient(150deg,#263746,#167a7a)}
+.coachOsBadge{background:linear-gradient(135deg,#17748c,#2b8a7a)}
+.coachOs-sub18 .coachOsBadge{background:linear-gradient(135deg,#5f4b9b,#7a68b8)}
+.tableWrap th{background:linear-gradient(180deg,#2c4657,#223442)}
+.gameXg{background:linear-gradient(145deg,#e7e0f7,var(--hm-surface-2))}
+@media (prefers-color-scheme:dark){.gameXg{background:linear-gradient(145deg,#40365e,var(--hm-surface-2))}}
+/* Popups, toasts e perfil: opacos, sem blur, sempre legiveis. */
+.hm-dialog-card,.hm-toast,.perfilCard{background:var(--hm-opaque);color:var(--hm-text);
+  border-color:var(--hm-border-strong);backdrop-filter:none;-webkit-backdrop-filter:none}
+.hm-toast button{background:var(--hm-opaque);color:var(--hm-text)}
+/* Navegacao capsula: inferior em portrait, lateral flutuante em landscape. */
+#tabNav{left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));
+  border:1px solid rgba(223,243,228,.30);border-radius:26px;
+  background:linear-gradient(145deg,rgba(38,55,70,.96),rgba(22,92,96,.94));
+  box-shadow:var(--hm-shadow-lg);backdrop-filter:blur(12px) saturate(1.15);
+  -webkit-backdrop-filter:blur(12px) saturate(1.15)}
+#tabNav .hm-tab-nav{color:#d8e8df;border-radius:18px}
+#tabNav .hm-tab-nav.sel{color:#fff;background:rgba(223,243,228,.16);
+  box-shadow:inset 0 3px 0 var(--hm-amber)}
+@media (orientation:landscape) and (min-width:900px){
+  body{padding-left:calc(var(--hm-sidebar-w) + 24px)}
+  body.sidebar-collapsed{padding-left:calc(var(--hm-sidebar-collapsed-w) + 24px)}
+  #tabNav{left:12px;top:12px;bottom:12px;right:auto;border-radius:28px;
+    background:linear-gradient(180deg,rgba(34,52,66,.97),rgba(22,92,96,.95) 72%,rgba(63,125,114,.95));
+    border:1px solid rgba(223,243,228,.30)}
+  #tabNav .hm-tab-nav{color:#d8e8df;border-radius:16px}
+  #tabNav .hm-tab-nav:hover:not(:disabled){background:rgba(223,243,228,.14);color:#fff}
+  #tabNav .hm-tab-nav.sel{background:linear-gradient(90deg,rgba(23,116,140,.96),rgba(43,138,122,.96));
+    color:#fff;box-shadow:var(--hm-shadow-md),inset 3px 0 0 var(--hm-amber)}
+  .navMark{background:linear-gradient(145deg,#f6c65c,#e99b2e);color:#3d2703;border-radius:12px}
+  #sidebarToggle{background:rgba(255,248,231,.12);border-color:rgba(223,243,228,.34);color:#fff}
+  .appFeedback{left:calc(50% + (var(--hm-sidebar-w) + 24px)/2)}
+  body.sidebar-collapsed .appFeedback{left:calc(50% + (var(--hm-sidebar-collapsed-w) + 24px)/2)}
+}
+@media (prefers-reduced-transparency:reduce){
+  :root{--hm-surface:var(--hm-opaque);--surface:var(--hm-opaque)}
+  header,#tabNav,.heroStat,.coachHero .coachLast{backdrop-filter:none;-webkit-backdrop-filter:none}
+}
+@media (prefers-contrast:more){
+  :root{--hm-muted:#2f474d;--hm-border:rgba(38,55,70,.42);--hm-border-strong:rgba(38,55,70,.66)}
+}
+@media (prefers-color-scheme:dark) and (prefers-contrast:more){
+  :root{--hm-muted:#e2eee7;--hm-border:rgba(223,243,228,.44);--hm-border-strong:rgba(223,243,228,.70)}
+}
+@media print{
+  body{background:#fff!important;padding-left:0!important}
+  .hm-card-pad,.dashCard,.gameCard,.relSection,.coachOsCard{background:#fff!important;box-shadow:none!important}
+  header,#tabNav{backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+}
