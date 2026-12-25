@@ -708,6 +708,23 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (!css.includes(needle)) throw new Error("glass premium sem " + needle);
   const blurs = (css.match(/backdrop-filter/g) || []).length;
   if (blurs > 16) throw new Error("blur a mais no glass premium: " + blurs);
+  // Foto André 25 Dez: valores minutos/confiança/contribuição brancos
+  // sobre células claras e gradiente só nos intervalos ("I" gigantes).
+  for (const needle of [".finishedMinutesBand{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:none;color:var(--hm-text)}",
+      ".finishedMinutesBand b{display:block;color:var(--hm-text)",
+      ".livePlayerStatKpis strong{display:block;color:var(--hm-text)",
+      ".athleteKpi b,.athleteRankGrid b{display:block;color:var(--hm-text)",
+      ".relMetricChips b{color:var(--hm-text)"])
+    if (!css.includes(needle)) throw new Error("card atleta contraste sem " + needle);
+  if (/\.finishedMinutesBand\{background:linear-gradient/.test(css))
+    throw new Error("finishedMinutesBand com gradiente atras das celulas");
+  const finished = fs.readFileSync(path.join(root, "app/js/04d-jogo-terminado.mjs"), "utf8");
+  const liveIndividual = fs.readFileSync(path.join(root, "app/js/06d-live-individual.mjs"), "utf8");
+  if (finished.includes('class="livePlayerStatMeta">${pl.events') ||
+      liveIndividual.includes('class="livePlayerStatMeta">${v.perdas'))
+    throw new Error("card atleta com paragrafo longo eventos/blocos/roubos");
+  for (const needle of ["<th>Eventos</th><th>Faltas sofridas</th><th>7m ganhos</th><th>Excl./desq.</th>"])
+    if (!finished.includes(needle)) throw new Error("tabela completa sem detalhe removido do card " + needle);
   const design = fs.readFileSync(path.join(root, "docs/DESIGN.md"), "utf8");
   if (!design.includes("Glass premium (v8.121.0)"))
     throw new Error("DESIGN.md sem glass premium v8.121.0");

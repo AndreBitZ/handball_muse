@@ -3,8 +3,8 @@
 // Eficacia por POSSE ligada (nunca por evento solto a inflar amostra),
 // confronto das duas equipas, amostras/denominadores sempre visiveis.
 // Sem jogada registada nao se inventa atribuicao: fica cobertura.
-import { escHtml, xgOf, isAnnulledEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.122.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.122.0";
+import { escHtml, xgOf, isAnnulledEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.123.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.123.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];

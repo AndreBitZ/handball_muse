@@ -4,8 +4,8 @@
 // nao sabem (objectivo, habitos, destaque, cor, seccoes). Nada inventado:
 // falta fica visivel, totais sao conferidos por somas independentes.
 // Modulo puro, sem DOM/storage/rede e sem dados de equipas embutidos.
-import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.122.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.122.0";
+import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.123.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.123.0";
 
 export const COACH_OS_PREFS_VERSION = 1;
 export const COACH_OS_ACCENTS = Object.freeze([

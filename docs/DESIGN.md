@@ -221,3 +221,11 @@ e amber sobre dashboard escuro em cards.
 - **Acessibilidade.** Claro/escuro, portrait/landscape, contraste
   reforçado e transparência reduzida têm regras próprias; alvos de toque,
   layout, ordem e controlos não mudam por estética.
+- **Cards de atleta sucintos (foto André, 25 Dez 2026).** Minutos,
+  confiança e contribuição/60 são células glass próprias com texto
+  `--hm-text` explícito nos dois temas — nunca texto branco herdado sobre
+  célula clara nem gradiente escondido atrás das células a aparecer só
+  nos intervalos. O parágrafo longo eventos/blocos/roubos/faltas/7m/
+  exclusões/pontos sai dos cards de atleta ao vivo e jogo terminado;
+  esse detalhe fica na tabela completa/detalhe exacto, perfil e
+  relatórios. GR mantém só linha curta xG/pontos/taxas.

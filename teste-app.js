@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.122.0 JS", d.body.textContent.includes("v8.122.0 (JS)"));
+  check("rodapé v8.123.0 JS", d.body.textContent.includes("v8.123.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -417,6 +417,9 @@ try {
   check("individual aba geral volta as duas equipas",
     [...d.querySelectorAll("#individual .livePlayerStatCard")].some(c=>c.textContent.includes("Equipa A"))&&
     [...d.querySelectorAll("#individual .livePlayerStatCard")].some(c=>c.textContent.includes("Equipa B")));
+  check("card individual ao vivo sucinto sem paragrafo eventos blocos roubos",
+    ![...d.querySelectorAll("#individual .livePlayerStatCard")].some(c=>
+      /blocos .*feitos|roubos .*feitos|faltas sofridas|pontos absolutos/.test(c.textContent)));
   click(d.getElementById("endBtn"));
   check("fim do jogo desbloqueia e abre Jogos",
     !d.getElementById("panel-jogos").hidden && !d.querySelector('[data-tab="equipas"]').disabled &&
@@ -471,6 +474,11 @@ try {
     d.querySelector('[data-game-section="jogadoras"]').textContent.includes("contribuição / 60")&&
     d.querySelector('[data-game-section="jogadoras"]').textContent.includes("confiança")&&
     d.querySelector('[data-game-section="jogadoras"]').textContent.includes("rating GR")&&
+    ![...d.querySelectorAll(".finishedPlayerCard")].some(c=>
+      /eventos · blocos|roubos .*feitos|faltas sofridas|pontos absolutos/.test(c.textContent))&&
+    d.querySelector("#gamePlayersTable").textContent.includes("Eventos")&&
+    d.querySelector("#gamePlayersTable").textContent.includes("Faltas sofridas")&&
+    d.querySelector("#gamePlayersTable").textContent.includes("7m ganhos")&&
     !/undefined|NaN/.test(d.querySelector('[data-game-section="jogadoras"]').textContent));
   click(d.querySelector('[data-player-tab="Equipa B"]'));
   check("jogo terminado individual filtro equipa esconde cartoes outra equipa",
@@ -571,7 +579,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.122.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.123.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2179,7 +2187,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.122.0")&&idx.includes("app.css?v=v8.122.0")&&
+      idx.includes("main.mjs?v=v8.123.0")&&idx.includes("app.css?v=v8.123.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2200,17 +2208,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.122.0')&&vig.includes('TARGET = "v8.122.0"')&&
+      idx.includes('js/atualizar.js?v=v8.123.0')&&vig.includes('TARGET = "v8.123.0"')&&
       vig.includes('fetch("versao.txt", { cache: "no-store" })')&&vig.includes('__hmCheckSwUpdate(false, true)')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.122.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.122.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.123.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.123.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.122.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.123.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes('cache: f.includes("?v=") ? "default" : "no-cache"')&&
       sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));

@@ -1,13 +1,13 @@
 // handball_muse dominio equipas: 04d-jogo-terminado.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.122.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.122.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.122.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.122.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.122.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.122.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.122.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.122.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.123.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.123.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.123.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.123.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.123.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.123.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.123.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.123.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -40,8 +40,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml } from "./04a-jogos.mjs?v=v8.122.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.122.0";
+import { fotoHtml } from "./04a-jogos.mjs?v=v8.123.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.123.0";
 // __HM_BODY__
 export function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));} // legado: converter indice, nao e o rating ajustado
 export function ratingHtml(rating,known=true){if(known===false||rating==null)return `<span style="background:#64748b;color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">— sem minutos</span>`;
@@ -150,9 +150,6 @@ export function finishedIndividualHtml(g,agg,pmByPlayer){
         <span><b>${rate(pl.xgPer60,2)}</b><small>xG / 60</small></span>
         <span><b>${rate(pl.perdasPer60,1)}</b><small>perdas / 60</small></span>
       </div>
-      <p class="livePlayerStatMeta">${pl.events||0} eventos · blocos ${pl.blocosFeitos||0} feitos/${pl.blocosSofridos||0} sofridos ·
-        roubos ${pl.roubosFeitos||0} feitos/${pl.roubosSofridos||0} sofridos · ${pl.faltas||0} faltas sofridas ·
-        ${pl.sete||0} 7m ganhos · ${pl.excl||0} exclusões/desqualificações · ${fmtPt(pl.ptsAbsolute||100,1)} pontos absolutos</p>
       <p class="finishedPmLine">${pm&&pm.seconds
         ?`<b>Plus/Minus ${escHtml(HandballPlusMinus.signed(pm.plusMinus))}</b> (${escHtml(HandballPlusMinus.signed(pm.plusMinusPer60,1))}/60) · xG Plus/Minus ${escHtml(HandballPlusMinus.signed(pm.xgPlusMinus,2))} · ${Math.floor(pm.seconds/60)}'${String(Math.round(pm.seconds%60)).padStart(2,"0")} medidos`
         :"<b>Plus/Minus sem cobertura</b> — sem histórico de sete para esta atleta neste jogo."}</p>
@@ -181,9 +178,7 @@ export function finishedIndividualHtml(g,agg,pmByPlayer){
           <span><strong>${gr.saves||0}</strong><small>defesas</small></span>
           <span><strong>${gr.conceded||0}</strong><small>golos sofridos</small></span>
           <span><strong>${eff==null?"—":eff+"%"}</strong><small>eficácia</small></span></div>
-        <p class="livePlayerStatMeta">xG enfrentado ${fmtPt(gr.xgFaced||0,2)} (n=${gr.xgShots||0} com xG) ·
-          ${fmtPt(gr.ptsAbsolute||100,1)} pontos GR absolutos · defesas/60 ${rate(gr.savesPer60,1)} ·
-          enfrentados/60 ${rate(gr.facedPer60,1)}</p></article>`;
+        <p class="finishedGrMeta">xG enfrentado ${fmtPt(gr.xgFaced||0,2)} (n=${gr.xgShots||0}) · ${fmtPt(gr.ptsAbsolute||100,1)} pontos GR · defesas/60 ${rate(gr.savesPer60,1)} · enfrentados/60 ${rate(gr.facedPer60,1)}</p></article>`;
     }).join("")}</div></section>`:"";
   return {html:hero+`<div class="livePlayerStatGrid finishedPlayerGrid">${cards}</div>`+grHtml,
     rows,hasMinutesData,pmOf};
@@ -212,7 +207,7 @@ export function abrirJogo(id,backCipa,initialTab){
     <td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
   const players=finishedIndividual.rows.map(pl=>
     `<tr data-team="${escHtml(pl.team)}"><td><span class="nomeClicavel" data-action="perfil-jogadora" data-cipa="${escHtml(pl.cipa)}" data-escalao="${escHtml(g.escalao)}">${fotoHtml(pl.cipa,pl.name,false,g.escalao)}${escHtml(pl.team)} · ${escHtml(pl.numero)} ${escHtml(pl.name)}</span></td>
-     <td>${escHtml(HandballIdentity.positionLabel(pl.cipa&&ctx.store.atletas[pl.cipa]))}</td><td>${ratingHtml(pl.rating,pl.ratingKnown)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2).replace(".",",")} (n=${pl.xgShots} com xG)</td><td>${pl.perdas}</td><td>${pl.blocosFeitos||0}/${pl.blocosSofridos||0}</td><td>${pl.roubosFeitos||0}/${pl.roubosSofridos||0}</td><td><b>${escHtml(finishedMinutesLabel(pl,finishedIndividual.hasMinutesData))}</b></td><td>${pl.ptsAbsolute.toFixed(1).replace(".",",")}</td><td>${pl.deltaPer60==null?"—":pl.deltaPer60.toFixed(1).replace(".",",")}</td><td>${(()=>{const r=pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.cipa]||pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.numero+" "+pl.name];return r&&r.seconds?HandballPlusMinus.signed(r.plusMinus)+" ("+HandballPlusMinus.signed(r.plusMinusPer60,1)+"/60)":"—";})()}</td><td>${(()=>{const r=pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.cipa]||pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.numero+" "+pl.name];return r&&r.seconds?HandballPlusMinus.signed(r.xgPlusMinus,2):"—";})()}</td><td>${pl.confidencePct}%</td></tr>`).join("");
+     <td>${escHtml(HandballIdentity.positionLabel(pl.cipa&&ctx.store.atletas[pl.cipa]))}</td><td>${ratingHtml(pl.rating,pl.ratingKnown)}</td><td>${pl.goals}</td><td>${pl.shots}</td><td>${pl.xg.toFixed(2).replace(".",",")} (n=${pl.xgShots} com xG)</td><td>${pl.perdas}</td><td>${pl.blocosFeitos||0}/${pl.blocosSofridos||0}</td><td>${pl.roubosFeitos||0}/${pl.roubosSofridos||0}</td><td>${pl.events||0}</td><td>${pl.faltas||0}</td><td>${pl.sete||0}</td><td>${pl.excl||0}</td><td><b>${escHtml(finishedMinutesLabel(pl,finishedIndividual.hasMinutesData))}</b></td><td>${pl.ptsAbsolute.toFixed(1).replace(".",",")}</td><td>${pl.deltaPer60==null?"—":pl.deltaPer60.toFixed(1).replace(".",",")}</td><td>${(()=>{const r=pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.cipa]||pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.numero+" "+pl.name];return r&&r.seconds?HandballPlusMinus.signed(r.plusMinus)+" ("+HandballPlusMinus.signed(r.plusMinusPer60,1)+"/60)":"—";})()}</td><td>${(()=>{const r=pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.cipa]||pmByPlayer[(pl.team===g.teamName?"MinhaEquipa":"Adversário")+"|"+pl.numero+" "+pl.name];return r&&r.seconds?HandballPlusMinus.signed(r.xgPlusMinus,2):"—";})()}</td><td>${pl.confidencePct}%</td></tr>`).join("");
   const timeline=[...g.events].map((e,i)=>({e,i})).sort((a,b)=>(a.e.parte||1)-(b.e.parte||1)||a.e.t-b.e.t).map(({e,i})=>
     `<div class="gameRow"><span>${e.parte||1}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa==="MinhaEquipa"?g.teamName:g.oppName)} · ${escHtml(e.numero??"")} ${escHtml(e.jogadora??"")} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${e.zonaBaliza?" · baliza "+escHtml(e.zonaBaliza):""}${e.jogada?" · jogada "+escHtml(e.jogada):""}${e.situacao?" · "+escHtml(e.situacao):""}${pairLabel(e)?" · "+escHtml(pairLabel(e)):""}${videoLinkHtml(g,e)}</span><button class="hm-btn hm-chip" data-finished-edit="${i}">Editar</button></div>`).join("");
   $("perfilOverlay").innerHTML=`<div class="hm-card perfilCard">
@@ -296,7 +291,7 @@ export function abrirJogo(id,backCipa,initialTab){
     </div>
     ${finishedIndividual.html}
     <details class="detailBox"><summary>Como é calculado o rating</summary><p class="hint">${escHtml(RATING_FORMULA_PT)}</p></details>
-    <details class="detailBox"><summary>Tabela completa das jogadoras</summary><div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Posição</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Minutos jogados</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Plus/Minus</th><th>xG Plus/Minus</th><th>Confiança</th></tr>${players}</table></div></details></section>
+    <details class="detailBox"><summary>Tabela completa das jogadoras</summary><div class="tableWrap"><table id="gamePlayersTable"><tr><th>Jogadora</th><th>Posição</th><th>Rating</th><th>G</th><th>Rem.</th><th>xG total (n rem.)</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Eventos</th><th>Faltas sofridas</th><th>7m ganhos</th><th>Excl./desq.</th><th>Minutos jogados</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Plus/Minus</th><th>xG Plus/Minus</th><th>Confiança</th></tr>${players}</table></div></details></section>
     <section data-game-section="eventos" hidden><h3>Timeline</h3>${timeline||'<p class="hint">Sem eventos.</p>'}${sessionSectionHtml(g)}</section>
     <section data-game-section="video" hidden>${ctx.lazyLoaded&&ctx.lazyLoaded.posjogo
       ? videoSectionHtml(g)+defensiveReviewHtml(g)
