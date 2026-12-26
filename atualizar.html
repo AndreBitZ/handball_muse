@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Cache-Control" content="no-store">
+<title>handball_muse — actualizar sem apagar dados</title>
+<style>
+body{font-family:system-ui,-apple-system,sans-serif;background:#263746;color:#fff8e7;margin:0;padding:24px;line-height:1.45}
+main{max-width:640px;margin:8vh auto;background:rgba(255,248,231,.08);border:1px solid rgba(223,243,228,.35);border-radius:24px;padding:28px}
+h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;border-radius:999px;padding:14px 20px;margin:8px 8px 0 0;background:#dff3e4;color:#263746;font-weight:700;text-decoration:none;font-size:16px}
+#status{font-size:18px}.hint{color:#dff3e4}
+</style>
+</head>
+<body>
+<main>
+<h1>Actualizar handball_muse</h1>
+<p id="status">A verificar a versão publicada…</p>
+<p class="hint">Esta página fica fora da app antiga para conseguir instalar a versão nova. Não apaga jogos, dados do Safari, IndexedDB nem caches de dados.</p>
+<button id="retry" type="button" hidden>Tentar outra vez</button>
+<a class="btn" href="app/">Abrir app sem actualizar</a>
+</main>
+<script>
+(function () {
+  var status = document.getElementById("status");
+  var retry = document.getElementById("retry");
+  function say(text) { status.textContent = text; }
+  function activeGame() {
+    try {
+      var em = JSON.parse(localStorage.getItem("muse_andebol_v2") || "null");
+      if (!em) return false;
+      if (em.activeGame && !em.activeGame.finished) return true;
+      if (em.schema === "handball_muse_emergency") return false;
+      var id = (em.settings && em.settings.activeGameId) || em.activeGameId;
+      if (!id || !Array.isArray(em.games)) return false;
+      var game = em.games.find(function (g) { return g && g.id === id; });
+      return !!(game && !game.finished);
+    } catch (e) { return false; }
+  }
+  function waitWorker(worker, states, timeout) {
+    return new Promise(function (resolve) {
+      if (!worker) return resolve(false);
+      if (states.indexOf(worker.state) >= 0) return resolve(true);
+      var done = false;
+      var finish = function (ok) { if (!done) { done = true; resolve(ok); } };
+      worker.addEventListener("statechange", function () {
+        if (states.indexOf(worker.state) >= 0) finish(true);
+        if (worker.state === "redundant") finish(false);
+      });
+      setTimeout(function () { finish(states.indexOf(worker.state) >= 0); }, timeout);
+    });
+  }
+  async function installOnce() {
+    var markerResponse = await fetch("app/versao.txt", { cache: "no-store" });
+    if (!markerResponse.ok) throw new Error("marcador HTTP " + markerResponse.status);
+    var marker = ((await markerResponse.text()).match(/v\d+\.\d+\.\d+/) || [])[0] || "";
+    if (!marker) throw new Error("marcador de versão ilegível");
+    say("Versão publicada " + marker + ". A instalar sem apagar dados…");
+    var reg = await navigator.serviceWorker.register("app/sw.js", {
+      scope: "app/", updateViaCache: "none"
+    });
+    await reg.update();
+    if (reg.installing) await waitWorker(reg.installing, ["installed", "activated"], 120000);
+    if (reg.waiting) {
+      var waiting = reg.waiting;
+      waiting.postMessage({ type: "HM_SKIP_WAITING" });
+      var activated = await waitWorker(waiting, ["activated"], 30000);
+      if (!activated && reg.active !== waiting)
+        throw new Error("a versão nova instalou mas ainda não activou");
+    }
+    if (!reg.active) throw new Error("service worker ainda sem versão activa");
+    try {
+      var state = JSON.parse(localStorage.getItem("hm-sw-check-v1") || "{}") || {};
+      state.manualUntil = Date.now() + 600000;
+      state.manualTarget = marker;
+      state.nextCheckAt = 0;
+      state.nextAutoReloadAt = 0;
+      localStorage.setItem("hm-sw-check-v1", JSON.stringify(state));
+    } catch (e) {}
+    say("Versão " + marker + " instalada. A abrir a app…");
+    location.replace("app/?atualizar=" + encodeURIComponent(marker));
+  }
+  async function run() {
+    retry.hidden = true;
+    if (!("serviceWorker" in navigator)) {
+      say("Este browser não suporta service worker. Abre a app normalmente; nada foi apagado.");
+      retry.hidden = false; return;
+    }
+    if (activeGame()) {
+      say("Há um jogo activo por terminar. Actualização adiada; nada foi apagado nem recarregado.");
+      retry.hidden = false; return;
+    }
+    try { await installOnce(); }
+    catch (first) {
+      say("Primeira tentativa não concluiu (" + (first && first.message || first) + "). A repetir uma vez…");
+      await new Promise(function (resolve) { setTimeout(resolve, 2000); });
+      try { await installOnce(); }
+      catch (second) {
+        say("Não concluiu: " + (second && second.message || second) +
+          ". Nada foi apagado. Mantém a ligação, espera um minuto e carrega em Tentar outra vez.");
+        retry.hidden = false;
+      }
+    }
+  }
+  retry.onclick = run;
+  run();
+})();
+</script>
+</body>
+</html>

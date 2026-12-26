@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.124.0 JS", d.body.textContent.includes("v8.124.0 (JS)"));
+  check("rodapé v8.125.0 JS", d.body.textContent.includes("v8.125.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -579,7 +579,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.124.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.125.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2187,7 +2187,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.124.0")&&idx.includes("app.css?v=v8.124.0")&&
+      idx.includes("main.mjs?v=v8.125.0")&&idx.includes("app.css?v=v8.125.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2208,18 +2208,18 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.124.0')&&vig.includes('TARGET = "v8.124.0"')&&
+      idx.includes('js/atualizar.js?v=v8.125.0')&&vig.includes('TARGET = "v8.125.0"')&&
       vig.includes('fetch("versao.txt", { cache: "no-store" })')&&vig.includes('__hmCheckSwUpdate(false, true)')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.124.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.124.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.125.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.125.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.124.0")&&
-      sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes('cache: f.includes("?v=") ? "default" : "no-cache"')&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.125.0")&&
+      sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
     const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06c-live-resumo.mjs","js/06d-live-individual.mjs","js/06e-live-eventos.mjs","js/06f-live-mapas-plusminus.mjs","js/06g-live-render.mjs","js/07a-exportacao.mjs","js/07b-drive-config.mjs","js/07c-video-base-cortes.mjs","js/07d-video-exportacao.mjs","js/07e-video-analise-local.mjs","js/07f-video-nvidia.mjs","js/07g-video-tracking.mjs","js/07h-video-consulta.mjs","js/07i-video-revisao-bind.mjs","js/08a-equipas-catalogo.mjs","js/08c-definicoes.mjs","js/08e-criar-hoje.mjs","js/09j-drive-ui-restauro.mjs","js/09k-drive-ligacao-ficheiros.mjs","js/09d-drive-inspeccao.mjs","js/09e-drive-merge.mjs","js/09f-drive-derivados.mjs","js/09g-drive-fragmentos.mjs","js/09h-drive-sync.mjs","js/09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
@@ -2389,10 +2389,10 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       posicao:"Central",posicaoOrigem:"manual",fotoUrl:"https://si.fpa.pt/foto.png",
       inscricoes:[{equipa:"Academico",escalao:"Sénior Feminino",epoca:seasonNow,numero:11}]}};
     const nowT=new Date(); const dow=nowT.getDay();
-    const sat=new Date(nowT); sat.setDate(nowT.getDate()+((6-dow+7)%7||7));
-    if(dow===6)sat.setDate(nowT.getDate()); if(dow===0)sat.setDate(nowT.getDate()-1);
+    const sat=new Date(nowT); sat.setDate(nowT.getDate()+(dow===0?-1:6-dow));
     const sun=new Date(sat); sun.setDate(sat.getDate()+1);
-    const iso=x=>x.toISOString().slice(0,10);
+    const iso=x=>{const y=new Date(x);y.setMinutes(y.getMinutes()-y.getTimezoneOffset());
+      return y.toISOString().slice(0,10);};
     w.__ctx.store.fap={actualizado:iso(nowT),escaloes:{
       senior:{competicao:"PO10",equipas:[
         {nome:"ACADÉMICO FC / Ribadouro",plantel:[{cipa:"9001",numero:11,nome:"Maria Silva",fotoUrl:"https://si.fpa.pt/foto.png"}]},

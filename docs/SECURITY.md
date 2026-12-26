@@ -47,7 +47,9 @@ Fronteiras de confiança:
   secret, chaves API ou JSON de credenciais. Valor exacto cola-se só dentro
   da app ou do ajudante local, no aparelho do André.
 - Nunca mandar apagar dados do Safari/site para actualizar: pode apagar
-  jogos guardados. Actualizar é fechar e reabrir, confirmar rodapé.
+  jogos guardados. Actualizar é fechar e reabrir, confirmar rodapé; se o
+  bootstrap antigo ficar preso, `atualizar.html` na raiz (fora do âmbito
+  `app/`) instala/activa o service worker novo sem apagar dados.
 - Nunca sincronizar base vazia, cascas vazias ou pasta paralela sobre a base
   real; nunca substituir base maior por menor sem confirmação forte e backup.
 - Nunca publicar dados de atletas, CIPA, datas completas, fotos ou plantéis

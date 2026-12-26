@@ -771,6 +771,10 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
 // check SW/reload travados 6 h e botao manual recarregava a versao
 // antiga sem esperar o precache. Marcador versao.txt so rede, fora do
 // precache, sonda/check 15 min, instalacao esperada, dados intactos.
+// 26 Dez: avancou so ate v8.121.0; bootstrap antigo nao se corrige a si
+// proprio. Pagina raiz atualizar.html fora do scope app/ instala/activa
+// o SW novo, intencao manual persiste entre reloads e precache repete
+// ficheiro falhado em vez de deitar a instalacao inteira abaixo.
 {
   const marker = fs.readFileSync(path.join(root, "app/versao.txt"), "utf8").trim();
   if (marker !== version)
@@ -787,6 +791,19 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("versao.txt tem de ser so rede e fora do precache");
   for (const needle of ["waitInstalling", "window.__hmCheckSwUpdate=checkSwUpdate",
       "nextCheckAt=now+900000", "nextAutoReloadAt=now+900000",
-      'fetch("versao.txt",{cache:"no-store"})'])
+      'fetch("versao.txt",{cache:"no-store"})', "manualUntil=now+600000",
+      "manualIntent()", "precache incompleto"])
     if (!boot.includes(needle)) throw new Error("boot actualizacao sem " + needle);
+  for (const needle of ["fetchPrecache", "attempt < 3"])
+    if (!sw.includes(needle)) throw new Error("precache sem retry " + needle);
+  const recovery = fs.readFileSync(path.join(root, "atualizar.html"), "utf8");
+  for (const needle of ['fetch("app/versao.txt", { cache: "no-store" })',
+      'register("app/sw.js"', 'scope: "app/"', "HM_SKIP_WAITING",
+      "activeGame()", "manualUntil"])
+    if (!recovery.includes(needle))
+      throw new Error("pagina recuperacao actualizacao sem " + needle);
+  for (const forbidden of ["caches.delete", "localStorage.clear",
+      "indexedDB.deleteDatabase", "serviceWorker.unregister"])
+    if (recovery.includes(forbidden))
+      throw new Error("pagina recuperacao apaga dados: " + forbidden);
 }

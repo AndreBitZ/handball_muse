@@ -3,8 +3,8 @@
 // atleta global por CIPA com memberships multiplas. Modulo puro: deriva a
 // organizacao dos dados existentes sem apagar campos legados, para jogos,
 // eventos, treinos e FAP antigos continuarem legiveis e contaveis.
-import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.124.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.124.0";
+import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.125.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.125.0";
 
 export const ORGANIZATION_VERSION = 1;
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));

@@ -20,13 +20,13 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.124.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.124.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.124.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.124.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.124.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.124.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.124.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.125.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.125.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.125.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.125.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.125.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.125.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";

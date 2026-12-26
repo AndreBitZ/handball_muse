@@ -33,7 +33,7 @@ export const PERFORMANCE_TARGETS = Object.freeze({
   jsdomLiveHiddenNodes: 150,
   updateProbeMinIntervalMs: 15 * 60 * 1000,
   secondSyncChangedFragments: 0,
-  appBytes: 2_405_000, jsBytes: 2_100_000, cssBytes: 226_000, // organizacao por equipas v8.124.0
+  appBytes: 2_405_000, jsBytes: 2_100_000, cssBytes: 226_000, // organizacao por equipas v8.125.0
   precacheBytes: 2_370_000, indexBytes: 32_000,
   syntheticContractsMs: 1000, syntheticFragmentsMs: 2000,
   syntheticPostgameMs: 1000
@@ -206,6 +206,49 @@ await timed("update desde v8.119.0 marcador rede nao cache antiga", 1000, async 
     "rede", "sonda index explicita tem de furar cache antiga");
   assert.equal(await ask("https://example.test/app/", "default", "navigate"),
     "v8.119.0", "navegacao normal continua cache-first offline");
+});
+
+
+await timed("update desde v8.121.0 recuperacao raiz e precache retry", 1000, async () => {
+  const recovery = read("atualizar.html");
+  for (const needle of ['fetch("app/versao.txt", { cache: "no-store" })',
+      'register("app/sw.js"', 'scope: "app/"', "HM_SKIP_WAITING",
+      "activeGame()", "manualUntil"])
+    assert.ok(recovery.includes(needle), "recuperacao raiz sem " + needle);
+  for (const forbidden of ["caches.delete", "localStorage.clear",
+      "indexedDB.deleteDatabase", "serviceWorker.unregister"])
+    assert.ok(!recovery.includes(forbidden), "recuperacao apaga dados: " + forbidden);
+  assert.ok(read("app/js/10-main-boot.mjs").includes("manualUntil=now+600000"),
+    "intencao manual tem de persistir entre reloads");
+  // SW novo: um ficheiro falha uma vez (propagacao Pages) e entra no
+  // retry; instalacao completa em vez de ficar na versao antiga.
+  const handlers = {}; let puts = 0, failedOnce = false;
+  const sandbox = {
+    console, URL, Response, Promise, Date,
+    setTimeout: (fn) => { fn(); return 0; },
+    location: { origin: "https://example.test" },
+    registration: { active: {} },
+    skipWaiting: async () => {}, clients: { claim: async () => {} },
+    addEventListener: (name, fn) => { handlers[name] = fn; },
+    caches: {
+      open: async () => ({ match: async () => null,
+        put: async () => { puts++; }, keys: async () => [],
+        delete: async () => true }),
+      match: async () => null, keys: async () => [], delete: async () => true },
+    fetch: async (req) => {
+      const url = String(req && req.url || req);
+      if (!failedOnce && url.includes("38-organizacao-equipas")) {
+        failedOnce = true; return new Response("a propagar", { status: 404 });
+      }
+      return new Response("ok", { status: 200 });
+    } };
+  sandbox.self = sandbox;
+  vm.runInNewContext(read("app/sw.js"), sandbox);
+  let installed;
+  handlers.install({ waitUntil: p => { installed = p; } });
+  await installed;
+  assert.ok(failedOnce && puts > 50,
+    "precache retry tem de completar apos falha transitória: puts=" + puts);
 });
 
 ok("video por abas e proximo passo presentes", () => {

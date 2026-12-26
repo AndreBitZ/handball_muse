@@ -1,8 +1,8 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.124.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.124.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.124.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.125.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.125.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.125.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -128,8 +128,10 @@ if("serviceWorker" in navigator){
     st.nextCheckAt=Date.now()+SW_BACKOFF[Math.min(st.failures-1,SW_BACKOFF.length-1)];
     saveSwState(st);showBootStatus(
     "⚠ Sem ligação ou limite de pedidos ao verificar actualizações. A app continua com a cópia guardada e os dados locais intactos; nova tentativa automática adiada.");};
+  const manualIntent=()=>Date.now()<(swState().manualUntil||0);
   const autoReloadAllowed=()=>{const st=swState();
-    return !swReloaded&&(manualReloadArmed||Date.now()>=(st.nextAutoReloadAt||0));};
+    return !swReloaded&&(manualReloadArmed||manualIntent()||
+      Date.now()>=(st.nextAutoReloadAt||0));};
   const controlledReload=async()=>{
     if(!autoReloadAllowed()||hasActiveUnfinishedGame()){
       swUpdatePending=true;swControllerChanged=true;
@@ -139,7 +141,7 @@ if("serviceWorker" in navigator){
     if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()||!autoReloadAllowed()){
       swUpdatePending=true;swControllerChanged=true;return false;}
     const st=swState(),now=Date.now();
-    st.lastAutoReloadAt=now;st.nextAutoReloadAt=now+900000;saveSwState(st);
+    st.lastAutoReloadAt=now;st.nextAutoReloadAt=now+900000;st.manualUntil=0;saveSwState(st);
     swReloaded=true;location.reload();return true;};
   const activateWaitingSw=async(manual=false)=>{
     const waiting=swRegistration&&swRegistration.waiting;
@@ -152,7 +154,8 @@ if("serviceWorker" in navigator){
       if(btn)btn.textContent="Actualização disponível; carrega para actualizar uma vez";return false;}
     if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()){
       swUpdatePending=true;return false;}
-    swUpdatePending=false;if(manual)manualReloadArmed=true;waiting.postMessage({type:"HM_SKIP_WAITING"});return true;};
+    swUpdatePending=false;if(manual||manualIntent())manualReloadArmed=true;
+    waiting.postMessage({type:"HM_SKIP_WAITING"});return true;};
   ctx._activateWaitingSw=activateWaitingSw;
   const watchRegistration=reg=>{swRegistration=reg;
     if(reg.waiting)activateWaitingSw();
@@ -165,17 +168,22 @@ if("serviceWorker" in navigator){
   // reg.update() resolve antes de o precache terminar: sem esperar pelo
   // installing, o botao manual via "sem waiting" e recarregava a versao
   // antiga cache-first. Esperar installed/redundant (tecto 90 s).
-  const waitInstalling=reg=>new Promise(resolve=>{
+  const waitInstalling=reg=>new Promise((resolve,reject)=>{
     if(!reg||reg.waiting||!reg.installing)return resolve(!!(reg&&reg.waiting));
     const worker=reg.installing;let settled=false;
-    const finish=()=>{if(!settled){settled=true;resolve(!!reg.waiting);}};
+    const finish=()=>{if(settled)return;settled=true;
+      if(worker.state==="redundant"&&!reg.waiting)
+        reject(new Error("precache incompleto; versão anterior mantida"));
+      else resolve(!!reg.waiting);};
     worker.addEventListener("statechange",()=>{
       if(worker.state==="installed"||worker.state==="redundant")finish();});
-    setTimeout(finish,90000);});
+    setTimeout(finish,120000);});
   const checkSwUpdate=(manual=false,force=false)=>{const now=Date.now(),st=swState();
     if(!manual&&!force&&(now<(st.nextCheckAt||0)||navigator.onLine===false))return Promise.resolve(false);
     if(navigator.onLine===false)return Promise.resolve(false);
-    st.lastCheckAt=now;st.nextCheckAt=now+900000;saveSwState(st);
+    st.lastCheckAt=now;st.nextCheckAt=now+900000;
+    if(manual)st.manualUntil=now+600000;
+    saveSwState(st);
     const done=()=>{const x=swState();x.failures=0;saveSwState(x);hideBootStatus();return true;};
     if(!swRegistration)return navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
       .then(watchRegistration).then(reg=>reg.update().then(()=>waitInstalling(reg)))
