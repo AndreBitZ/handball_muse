@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.125.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.125.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.125.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.125.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.125.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.125.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.125.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.125.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.125.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.125.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.126.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.126.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.126.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.126.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.126.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.126.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.126.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.126.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.126.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
@@ -62,7 +62,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.125.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.126.0";
 // __HM_BODY__
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
@@ -481,7 +481,7 @@ export async function cloudDatabasePayload(revision){
     version: 2,
     fonteCanonica: true,
     nota: "Esta base manda. jogo.json e eventos.csv nas pastas dos jogos são derivados.",
-    estrutura: "handballmuse/epoca/clube/equipa/competicao/Jogos/jogo",
+    estrutura: "handballmuse/pais/epoca/clube/equipa/competicao/fase-zona/Jogos/jogo",
     equipas,
     revision, checksum, fapChecksum, posjogo, posjogoChecksum, playbook, playbookChecksum, recuperacao, recuperacaoChecksum, coachOs, coachOsChecksum, organizacao, organizacaoChecksum,
     updatedAt: new Date().toISOString(),

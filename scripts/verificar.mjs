@@ -688,15 +688,17 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
 }
 
 
-// Organizacao por equipas (25 Dez 2026): clube -> equipas, escalao
-// atributo, atleta global CIPA com memberships multiplas, rendimento
-// separado por equipa, carga fisica total somada, Drive
-// epoca/clube/equipa/competicao/Jogos, fragmento proprio derivado.
+// Organizacao Pais/Epoca/Clube/Equipa/Competicoes/Fases (26 Dez 2026):
+// escalao atributo da equipa, campeonato/Taca participacoes da mesma
+// equipa, atleta global CIPA, rendimento separado, carga somada, Drive
+// pais/epoca/clube/equipa/competicao/fase-zona/Jogos, fragmento proprio.
 {
   const org = fs.readFileSync(path.join(root, "app/js/38-organizacao-equipas.mjs"), "utf8");
   for (const needle of ["deriveOrganization", "applyOrganization",
       "mergeOrganization", "membershipsForAthlete", "physicalLoad",
-      "cloudGamePathParts", "migrationPreserved"])
+      "cloudGamePathParts", "migrationPreserved", "DEFAULT_COUNTRY",
+      "parseCompetition", "participationsForTeam", "competitionForGame",
+      "TACA-PORTUGAL", "Fase por definir"])
     if (!org.includes(needle)) throw new Error("organizacao equipas sem " + needle);
   if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(org))
     throw new Error("38-organizacao-equipas atravessou fronteira pura");
@@ -709,7 +711,17 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/js/09e-drive-merge.mjs", "organizacaoChecksum"],
       ["app/js/22d-posjogo-ambito.mjs", 'organizacao: "organizacao por equipas"'],
       ["app/js/35-coach-os.mjs", "coachOsPhysical"],
-      ["app/js/08g-navegacao.mjs", "calendarTeam"],
+      ["app/js/08g-navegacao.mjs", "calendarCountry"],
+      ["app/js/08g-navegacao.mjs", "calendarCompetition"],
+      ["app/js/08g-navegacao.mjs", "calendarPhase"],
+      ["app/js/08a-equipas-catalogo.mjs", "Country"],
+      ["app/js/08a-equipas-catalogo.mjs", "Phase"],
+      ["app/js/08e-criar-hoje.mjs", "createCountry"],
+      ["app/js/08e-criar-hoje.mjs", "createPhase"],
+      ["app/js/08f-consulta-jogos-equipas.mjs", "participationsForTeam"],
+      ["docs/estrutura-drive.md", "País → Época → Clube → Equipa do escalão → Competições → Fases/zonas → Jogos"],
+      ["teste-contratos.mjs", "organizacao pais competicoes fases"],
+      ["teste-app.js", "organizacao pais competicoes fases"],
       ["app/js/08f-consulta-jogos-equipas.mjs", "Clubes e equipas"],
       ["app/js/04b-perfil-atleta.mjs", "athleteOrganization"],
       ["app/js/05-relatorios-fap.mjs", "teamLabel"],

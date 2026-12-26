@@ -6,7 +6,7 @@
 // dois aparelhos por ID com tombstones e filtra para o jogo. Nenhum dado
 // de equipa/jogada vem embutido: a biblioteca nasce vazia e so tem o que
 // o utilizador criar no aparelho ou descarregar da Drive.
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
 
 export const PLAYBOOK_VERSION = 1;
 export const PLAYBOOK_PHASES = Object.freeze(["ofensiva", "defensiva"]);

@@ -5,8 +5,8 @@
 // Este modulo e apenas o gate de onboarding Google e a limpeza do
 // estado PIN antigo. Nunca apaga jogos, configuracao Google, papel
 // do aparelho nem dados Drive. Seguranca Drive/papel vive no modulo 20.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.125.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.125.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.126.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.126.0";
 
 export const LEGACY_LOCK_STORAGE_KEY = "muse_andebol_lock_v1";
 export const LEGACY_LOCK_SESSION_KEY = "hm-local-unlocked-v1";

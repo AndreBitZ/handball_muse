@@ -105,7 +105,7 @@ Nada é apagado na Drive, nunca.
 - Fragmentos: `atletas`, `fap`, `treinos`, `meta` (current/deviceId/
   minhaEquipa/equipas/tombstones/prefs) em
   `00 - Base de Dados/fragmentos/`, e um fragmento por jogo na pasta
-  canónica época/clube/equipa/competição/Jogos/jogo. Cada fragmento leva
+  canónica País/Época/Clube/Equipa/Competição/Fase-zona/Jogos/jogo. Cada fragmento leva
   revisão + checksum; o checksum cobre `{kind,key,data}`, nunca a revisão,
   senão o delta desaparecia.
 - Fragmentos imutáveis: o nome do ficheiro leva o checksum

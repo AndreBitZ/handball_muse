@@ -1,14 +1,14 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.125.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.125.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.125.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.125.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.125.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.125.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.125.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.125.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.126.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.126.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.126.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.126.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.126.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.126.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.126.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 const teamEnt=(name,escalao)=>HandballOrganization.teamEntityFor(name,escalao);
@@ -521,7 +521,9 @@ function relatorioVisual(tipo){
     const agg=aggregateEvents([g]);const ts=Object.values(agg.teams).map(t=>({...t,escalao:g.escalao}));
     const A=ts.find(t=>sameTeam(t.name,g.teamName))||ts[0]||{},B=ts.find(t=>sameTeam(t.name,g.oppName))||ts[1]||{};
     header=reportHeaderHtml("Ficha de jogo",(g.teamEntityName||teamLabel(g.teamName,g.escalao))+" x "+(g.oppTeamEntityName||teamLabel(g.oppName,g.escalao)),
-      g.date+" · "+(g.jornada||"")+" · "+g.escalao+" · "+(g.competition||""),
+      g.date+" · "+(g.countryName||"Portugal")+" · "+(g.season||"")+" · "+
+      (g.jornada||"")+" · "+g.escalao+" · "+(g.competitionName||g.competition||"")+
+      (g.phaseLabel?" · "+g.phaseLabel:""),
       g.teamName,g.oppName,g.escalao,scoreOf(g).join(" – "));
     const byTeam=[g.teamName,g.oppName].map(team=>reportSectionHtml("Dados obtidos · app","Jogadoras · "+teamLabel(team,g.escalao),
       reportPlayersHtml(Object.values(agg.players).filter(pl=>sameTeam(pl.team,team)).sort(compareRatingRows),

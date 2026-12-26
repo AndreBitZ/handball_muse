@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.125.0 JS", d.body.textContent.includes("v8.125.0 (JS)"));
+  check("rodapé v8.126.0 JS", d.body.textContent.includes("v8.126.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -579,7 +579,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.125.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.126.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2187,7 +2187,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.125.0")&&idx.includes("app.css?v=v8.125.0")&&
+      idx.includes("main.mjs?v=v8.126.0")&&idx.includes("app.css?v=v8.126.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2208,17 +2208,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.125.0')&&vig.includes('TARGET = "v8.125.0"')&&
+      idx.includes('js/atualizar.js?v=v8.126.0')&&vig.includes('TARGET = "v8.126.0"')&&
       vig.includes('fetch("versao.txt", { cache: "no-store" })')&&vig.includes('__hmCheckSwUpdate(false, true)')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.125.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.125.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.126.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.126.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.125.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.126.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -2491,6 +2491,13 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     check("Equipas xG decimal portugues sem replace literal",
       equipasTxt2.includes("13,03")&&!equipasTxt2.includes(".replace")&&
       !/\d+\.\d{2}/.test(equipasTxt2));
+    check("organizacao pais competicoes fases filtros participacao criacao",
+      d.getElementById("teamCountry")?.value==="pais:pt"&&
+      !!d.getElementById("teamPhase")&&
+      equipasTxt2.includes("País → Época → Clube → Equipa do escalão → Competições → Fases/zonas → Jogos")&&
+      equipasTxt2.includes("Portugal · "+seasonNow+" · PO10")&&
+      d.getElementById("createCountry")?.value==="Portugal"&&
+      !!d.getElementById("createPhase"));
     check("Equipas clique equipa existe separado clique atleta",
       !!lusTeamBtn&&lusTeamBtn.textContent.includes("Acumuladas colectivas")&&
       [...d.querySelectorAll('#panel-equipas [data-action="perfil-jogadora"]')]

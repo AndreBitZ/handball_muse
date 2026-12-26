@@ -1,14 +1,14 @@
 // handball_muse dominio drive: 09f-drive-derivados.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.125.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.125.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.125.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.125.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.125.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.125.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.125.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.125.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.126.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.126.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.126.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.126.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.126.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.126.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.126.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
@@ -60,7 +60,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { syncGames } from "./09e-drive-merge.mjs?v=v8.125.0";
+import { syncGames } from "./09e-drive-merge.mjs?v=v8.126.0";
 // __HM_BODY__
 // Assinatura incremental por conteudo (nao so updatedAt/contagens):
 // editar zona/jogadora/resultado/plantel/nome/video muda a assinatura e
@@ -94,6 +94,9 @@ export function derivedEntryForGame(g){
   return {gameId:g.id,path:cloudGamePath(g),
     oppPath:HandballOrganization.cloudOpponentPathParts(g,ctx.store&&ctx.store.organizacao),
     season:g.season,escalao:g.escalao,oppName:g.oppName,competition:g.competition,
+    countryId:g.countryId||null,countryName:g.countryName||"Portugal",
+    competitionEntityId:g.competitionEntityId||null,competitionName:g.competitionName||null,
+    phaseEntityId:g.phaseEntityId||null,phaseLabel:g.phaseLabel||null,
     clubId:g.clubId||null,teamEntityId:g.teamEntityId||null,oppClubId:g.oppClubId||null,
     oppClubName:g.oppClubName||null,oppTeamEntityId:g.oppTeamEntityId||null,
     oppTeamEntityName:g.oppTeamEntityName||null,
@@ -170,7 +173,8 @@ export async function processDerivedCleanups(generation){
         const pointer={equipa:cleanup.oppTeamEntityName||cleanup.oppName,clube:cleanup.oppClubName||null,equipaId:cleanup.oppTeamEntityId||null,escalao:cleanup.escalao,
           nota:"Índice de apontadores. O registo canónico vive nos fragmentos/manifesto e no espelho central.",
           jogos:aliveGames.filter(x=>(cleanup.oppTeamEntityId?x.oppTeamEntityId===cleanup.oppTeamEntityId:x.oppName===cleanup.oppName&&x.escalao===cleanup.escalao)&&x.season===cleanup.season&&
-            x.competition===cleanup.competition)
+            (cleanup.phaseEntityId?x.phaseEntityId===cleanup.phaseEntityId:
+              x.competition===cleanup.competition))
             .map(x=>({id:x.id,data:x.date,jornada:x.jornada,
               caminhoCanonico:"handballmuse/"+cloudGamePath(x).join("/")}))};
         assertNoLocalCredentials(pointer,"indice_jogos.json limpeza derivado");
@@ -280,12 +284,12 @@ export async function flushDerivedGames(){
       }catch(e){ errors.push(e); }
     });
     const doneGames=games.filter(g=>done.has(g.id));
-    const oppKeys=[...new Map(doneGames.map(g=>[(g.oppTeamEntityId||g.season+"|"+g.escalao+"|"+g.oppName)+"|"+g.competition,g])).values()];
+    const oppKeys=[...new Map(doneGames.map(g=>[(g.oppTeamEntityId||g.season+"|"+g.escalao+"|"+g.oppName)+"|"+(g.phaseEntityId||g.competition),g])).values()];
     await HandballFragments.mapLimit(oppKeys,2,async g=>{
       try{
         const oppFolderId=await ensureCloudPath(HandballOrganization.cloudOpponentPathParts(g,ctx.store&&ctx.store.organizacao));
-        const pointer={equipa:g.oppTeamEntityName||g.oppName,clube:g.oppClubName||null,equipaId:g.oppTeamEntityId||null,escalao:g.escalao,nota:"Índice de apontadores. O registo canónico vive nos fragmentos/manifesto e no espelho central.",
-          jogos:syncGames().filter(x=>!x.teste&&(g.oppTeamEntityId?x.oppTeamEntityId===g.oppTeamEntityId:x.oppName===g.oppName&&x.escalao===g.escalao)&&x.season===g.season&&x.competition===g.competition)
+        const pointer={pais:g.countryName||"Portugal",paisId:g.countryId||null,epoca:g.season,equipa:g.oppTeamEntityName||g.oppName,clube:g.oppClubName||null,equipaId:g.oppTeamEntityId||null,escalao:g.escalao,competicao:g.competitionName||g.competition,competicaoId:g.competitionEntityId||null,fase:g.phaseLabel||null,faseId:g.phaseEntityId||null,nota:"Índice de apontadores. O registo canónico vive nos fragmentos/manifesto e no espelho central.",
+          jogos:syncGames().filter(x=>!x.teste&&(g.oppTeamEntityId?x.oppTeamEntityId===g.oppTeamEntityId:x.oppName===g.oppName&&x.escalao===g.escalao)&&x.season===g.season&&(g.phaseEntityId?x.phaseEntityId===g.phaseEntityId:x.competition===g.competition))
             .map(x=>({id:x.id,data:x.date,jornada:x.jornada,
               caminhoCanonico:"handballmuse/"+cloudGamePath(x).join("/")}))};
         assertNoLocalCredentials(pointer,"indice_jogos.json derivado");
@@ -294,7 +298,7 @@ export async function flushDerivedGames(){
       await verifyUploadedText(savedPointer,pointerText,"indice_jogos.json derivado");
       }catch(e){
         errors.push(e);
-        doneGames.filter(x=>x.season===g.season&&x.competition===g.competition&&(g.oppTeamEntityId?x.oppTeamEntityId===g.oppTeamEntityId:x.escalao===g.escalao&&x.oppName===g.oppName))
+        doneGames.filter(x=>x.season===g.season&&(g.phaseEntityId?x.phaseEntityId===g.phaseEntityId:x.competition===g.competition)&&(g.oppTeamEntityId?x.oppTeamEntityId===g.oppTeamEntityId:x.escalao===g.escalao&&x.oppName===g.oppName))
           .forEach(x=>done.delete(x.id));
       }
     });

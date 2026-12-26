@@ -10,18 +10,18 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.125.0: subida consciente para organizacao por equipas
-// (modulo canonico clube/equipa/memberships, migracao, fragmento,
-// UI Hoje/Calendario/Jogos/Equipas/perfil/Relatorios e carga fisica).
+// Orcamentos v8.126.0: subida consciente para Pais/Epoca/Clube/
+// Equipa/Competicoes/Fases (IDs participacao, migracao, Drive,
+// filtros Hoje/Calendario/Jogos/Equipas/Relatorios).
 // Crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_405_000,       // organizacao por equipas v8.125.0
-  jsBytes: 2_100_000,        // organizacao por equipas v8.125.0
+  appBytes: 2_430_000,       // pais/clube/competicoes/fases v8.126.0
+  jsBytes: 2_125_000,        // pais/clube/competicoes/fases v8.126.0
   cssBytes: 226_000,         // tecto glass premium (todas as superficies; blur so shell/cabecalho/KPI)
-  precacheBytes: 2_370_000,  // organizacao por equipas v8.125.0
+  precacheBytes: 2_395_000,  // pais/clube/competicoes/fases v8.126.0
   indexBytes: 32_000         // medido 29.969
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

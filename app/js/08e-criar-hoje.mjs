@@ -1,15 +1,15 @@
 // handball_muse dominio equipas: 08e-criar-hoje.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.125.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.125.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.125.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.125.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.125.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.125.0";
-import { coachOs, coachOsHtml } from "./35-coach-os.mjs?v=v8.125.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.125.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.125.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.126.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.126.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.126.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.126.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.126.0";
+import { coachOs, coachOsHtml } from "./35-coach-os.mjs?v=v8.126.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.126.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.126.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -51,8 +51,8 @@ const localIsoDate = (d = new Date()) => {
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.125.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.125.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.126.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.126.0";
 // __HM_BODY__
 const recoveryEditing = {};
 let recoveryForceDefaults = false;
@@ -107,7 +107,7 @@ export function renderCreateTab(){
       <div class="coachTeam">${crest(j.casa,j.escalao,j.casaLogo)}<b>${escHtml(HandballOrganization.teamEntityFor(j.casa,j.escalao).teamEntityName)}</b></div>
       <div class="coachScore"><b>${j.realizado?escHtml(j.golosCasa)+"–"+escHtml(j.golosFora):escHtml(j.hora||"hora por confirmar")}</b>
       <span>${escHtml(fmtData(j.data))} · escalão ${escHtml(j.escalao)}${j.jornada?" · "+escHtml(j.jornada):""}</span>
-      <span>${escHtml(j.competicao||"")}${j.recinto?" · "+escHtml(j.recinto):""}</span>
+      <span>${escHtml(j.countryName||"Portugal")} · ${escHtml(j.competicao||"")}${j.phaseLabel||j.zona?" · "+escHtml(j.phaseLabel||j.zona):""}${j.recinto?" · "+escHtml(j.recinto):""}</span>
       ${j.realizado?"":`<button class="hm-btn hm-btn-primary" data-weekend-prepare="${i}">Preparar jogo</button>
       <button class="hm-btn testBtn" data-weekend-test="${i}" style="margin-top:6px">Criar TESTE com estas equipas</button>`}</div>
       <div class="coachTeam">${crest(j.fora,j.escalao,j.foraLogo)}<b>${escHtml(HandballOrganization.teamEntityFor(j.fora,j.escalao).teamEntityName)}</b></div></article>`).join("")
@@ -156,9 +156,11 @@ export function renderCreateTab(){
   ${weekendHtml}
   <section class="hm-card hm-card-pad"><p class="sectionLead">Próximo jogo</p><p class="sectionQuestion">Quem joga, em que escalão e jornada?</p>
     <div class="filters">
+      <input id="createCountry" value="Portugal" placeholder="País" aria-label="País">
       <input id="createSeason" value="${seasonOf(localIsoDate())}" placeholder="Época">
       <select id="createEscalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option><option>Sub16 Feminino</option><option>Sénior Masculino</option><option>Sub18 Masculino</option><option>Sub16 Masculino</option></select>
       <input id="createCompetition" list="createCompetitionList" placeholder="Campeonato"><datalist id="createCompetitionList">${compsForEsc("Sénior Feminino").map(c=>`<option value="${escHtml(c)}">`).join("")}</datalist>
+      <input id="createPhase" placeholder="Fase/zona (ex.: Fase 1 · Zona 2)">
       <input id="createJornada" placeholder="Jornada">
       <input id="createDate" type="date" value="${localIsoDate()}">
       <input id="createFpa" placeholder="Jogo FPA: número / ID">
@@ -303,6 +305,8 @@ export function renderCreateTab(){
     const j=fimSemana.jogos[Number(btn.dataset.weekendPrepare)]; if(!j)return;
     const mineHome=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa);
     $("createEscalao").value=normalizeEscalao(j.escalao,j.escalaoKey); $("createCompetition").value=j.competicao||"Campeonato";
+    if($("createCountry"))$("createCountry").value=j.countryName||"Portugal";
+    if($("createPhase"))$("createPhase").value=j.phaseLabel||j.zona||"";
     $("createJornada").value=j.jornada||""; $("createDate").value=j.data;
     $("createFpa").value=[j.jogoNum,j.id].filter(Boolean).join(" / ");
     $("createHome").value=mineHome?j.casa:j.fora; $("createAway").value=mineHome?j.fora:j.casa;
@@ -319,7 +323,8 @@ export function renderCreateTab(){
     const mineAway=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.fora);
     const home=mineAway?j.fora:j.casa,away=mineAway?j.casa:j.fora;
     const created=criarJogoComEquipas({season:seasonOf(j.data),escalao:normalizeEscalao(j.escalao,j.escalaoKey),
-      home,away,competition:j.competicao||"Campeonato",jornada:j.jornada||"",date:j.data,
+      home,away,countryName:j.countryName||"Portugal",competition:j.competicao||"Campeonato",
+      phaseLabel:j.phaseLabel||j.zona||"",jornada:j.jornada||"",date:j.data,
       fpaGame:[j.jogoNum,j.id].filter(Boolean).join(" / "),
       fixtureHome:j.casa,fixtureAway:j.fora,fixtureHora:j.hora||"",fixtureRecinto:j.recinto||""},true);
     if(!created){btn.disabled=false;btn.textContent="Criar TESTE com estas equipas";
@@ -340,7 +345,9 @@ export function renderCreateTab(){
       },{snapshotKeys:["equipas"]});
     const recEnt=HandballOrganization.teamEntityFor(name,$("createEscalao").value);
     const rec={id:slugId(name),name,season:$("createSeason").value,escalao:normalizeEscalao($("createEscalao").value),
-      competition:$("createCompetition").value,clubId:recEnt.clubId,clubName:recEnt.clubName,
+      countryName:$("createCountry")?.value||"Portugal",
+      competition:$("createCompetition").value,phaseLabel:$("createPhase")?.value||"",
+      clubId:recEnt.clubId,clubName:recEnt.clubName,
       teamEntityId:recEnt.teamEntityId,teamEntityName:recEnt.teamEntityName};
     if(!ctx.store.equipas.some(t=>t.id===rec.id&&t.season===rec.season&&t.escalao===rec.escalao))
       ctx.mutateStore(ctx.domainActions.TEAM_UPDATED,store=>{
@@ -359,7 +366,9 @@ export function renderCreateTab(){
       await garantirOfficialCompleto();
     const jornada=($("createJornada").value.match(/\d+/)||[""])[0];
     const created=criarJogoComEquipas({season,escalao:esc,home,away,
+      countryName:$("createCountry")?.value.trim()||"Portugal",
       competition:$("createCompetition").value.trim()||"Campeonato",
+      phaseLabel:$("createPhase")?.value.trim()||"",
       jornada:jornada?"J"+String(+jornada).padStart(2,"0"):"",
       date:$("createDate").value||localIsoDate(),fpaGame:$("createFpa").value.trim()},teste);
     if(!created)return mostrarMensagem("Não foi possível criar o jogo com estas equipas.");

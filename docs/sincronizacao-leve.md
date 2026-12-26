@@ -33,7 +33,7 @@ depois da base central, o ficheiro FAP já existe. Testado em simulação.
 Escrita fragmentada desligada por defeito (opção nas Definições Drive).
 Ligada: fragmentos alterados primeiro (ficheiros imutáveis por checksum
 SHA-256: atletas/FAP/treinos/meta-tombstones-prefs + um por jogo na pasta
-época/clube/equipa/competição/Jogos), manifesto pequeno por último,
+País/Época/Clube/Equipa/Competição/Fase-zona/Jogos), manifesto pequeno por último,
 base central completa a seguir como espelho/rollback. Nunca apaga Drive.
 
 Leitura só aceita manifesto válido com todos os checksums a bater e

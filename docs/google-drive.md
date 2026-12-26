@@ -1,6 +1,6 @@
 # Google Drive como base de dados da app
 
-Estrutura fixa: `handballmuse/época/clube/equipa/competição/Jogos/jogo`; escalão é atributo da equipa, não pasta principal. A base central é `handballmuse/00 - Base de Dados/handball_muse_base_dados.json` e contém épocas, clubes, equipas, escalões como atributos, competições, atletas globais por CIPA com memberships, jogos, eventos e registos de jogos apagados. Ver `estrutura-drive.md`.
+Estrutura fixa: `handballmuse/País/Época/Clube/Equipa/Competição/Fase-zona/Jogos/jogo`; escalão é atributo da equipa, não pasta principal. A base central é `handballmuse/00 - Base de Dados/handball_muse_base_dados.json` e contém épocas, clubes, equipas, escalões como atributos, competições, atletas globais por CIPA com memberships, jogos, eventos e registos de jogos apagados. Ver `estrutura-drive.md`.
 
 A app é estática e pública, por isso não guarda segredos no código. A ligação usa OAuth no browser, com o âmbito restrito `drive.file`: a app só acede aos ficheiros que criar e à pasta que o André escolher no Google Picker.
 
@@ -39,5 +39,5 @@ O Client ID e a API key ficam apenas no `localStorage` do aparelho. O token OAut
 - A fusão é por jogo e, dentro do mesmo jogo, por evento (cada evento tem ID único e apagar evento deixa marca). Jogos diferentes criados em aparelhos diferentes ficam todos, e eventos registados em dois aparelhos no mesmo jogo não se apagam um ao outro.
 - Apagar um jogo grava uma marca de apagado na base de dados, para ele não regressar na sincronização seguinte.
 - O aparelho mantém uma cópia local completa para registar offline no pavilhão. Essa cópia é cache de trabalho; a fonte partilhada é a base de dados na Drive.
-- **Guardar CSV + JSON do jogo** sincroniza primeiro a base de dados e depois actualiza `eventos.csv` e `jogo.json` na pasta desse jogo, dentro de época/clube/equipa/competição, sem duplicados.
+- **Guardar CSV + JSON do jogo** sincroniza primeiro a base de dados e depois actualiza `eventos.csv` e `jogo.json` na pasta desse jogo, dentro de País/Época/Clube/Equipa/Competição/Fase-zona, sem duplicados.
 - CSV e JSON manuais continuam disponíveis como recurso offline.

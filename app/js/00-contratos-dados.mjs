@@ -44,6 +44,8 @@
   var SITUACOES=["Igualdade","Superioridade","Inferioridade","7x6"];
   var ORIGENS=["app","drive","fap","sheets","manual","teste","importado","desconhecida"];
   function isObj(x){return !!x&&typeof x==="object"&&!Array.isArray(x);}
+  function orgLen(o,k){return isObj(o)&&Array.isArray(o[k])?o[k].length:0;}
+  function orgCounts(o){return {paises:orgLen(o,"countries"),clubes:orgLen(o,"clubs"),equipasOrganizacao:orgLen(o,"teams"),memberships:orgLen(o,"memberships"),competicoes:orgLen(o,"competitions"),fases:orgLen(o,"phases"),participacoes:orgLen(o,"participations")};}
   function isNum(x){return typeof x==="number"&&isFinite(x);}
   function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
   function future(x){return isObj(x)&&isNum(x.schemaVersion)&&x.schemaVersion>SCHEMA_VERSION;}
@@ -316,7 +318,7 @@
       treinos:Array.isArray(store.treinos)?store.treinos.length:0,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
       jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
-      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),clubes:isObj(store.organizacao)&&Array.isArray(store.organizacao.clubs)?store.organizacao.clubs.length:0,equipasOrganizacao:isObj(store.organizacao)&&Array.isArray(store.organizacao.teams)?store.organizacao.teams.length:0,memberships:isObj(store.organizacao)&&Array.isArray(store.organizacao.memberships)?store.organizacao.memberships.length:0};
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),...orgCounts(store.organizacao)};
     return finish(r);
   }
   function validateAthlete(a,cipaKey){
@@ -574,15 +576,19 @@
   }
   function validateOrganization(input){
     var r=report();
-    if(input===undefined||input===null){r.counts={clubes:0,equipasOrganizacao:0,memberships:0};return finish(r);}
+    if(input===undefined||input===null){r.counts={paises:0,clubes:0,equipasOrganizacao:0,memberships:0,competicoes:0,fases:0,participacoes:0};return finish(r);}
     if(!isObj(input)){r.errors.push("organizacao: nao e objecto");return finish(r);}
     if(input.version!==undefined&&(!isNum(input.version)||input.version<0))
       r.errors.push("organizacao: versao invalida");
-    if(isNum(input.version)&&input.version>1)
+    if(isNum(input.version)&&input.version>2)
       r.warnings.push("organizacao: schema futuro v"+input.version+" preservado sem truncar");
-    ["clubs","teams","memberships","fapTeams"].forEach(function(k){
+    ["countries","seasons","clubs","teams","memberships","competitions","phases","participations","fapTeams"].forEach(function(k){
       if(input[k]!==undefined&&!Array.isArray(input[k]))r.errors.push("organizacao: "+k+" nao e lista");});
-    var clubIds={},teamIds={},membershipKeys={};
+    var countryIds={},clubIds={},teamIds={},membershipKeys={},competitionIds={},phaseIds={},participationKeys={};
+    (Array.isArray(input.countries)?input.countries:[]).forEach(function(c){
+      if(!isObj(c)||!c.id||!c.name)r.errors.push("organizacao: pais invalido");
+      if(c&&countryIds[c.id])r.errors.push("organizacao: pais duplicado "+c.id);
+      if(c)countryIds[c.id]=1;});
     (Array.isArray(input.clubs)?input.clubs:[]).forEach(function(c){
       if(!isObj(c)||!c.id||!c.name)r.errors.push("organizacao: clube invalido");
       if(c&&clubIds[c.id])r.errors.push("organizacao: clube duplicado "+c.id);
@@ -600,9 +606,35 @@
       if(m&&m.teamEntityId&&Object.keys(teamIds).length&&!teamIds[m.teamEntityId])
         r.errors.push("organizacao: membership sem equipa "+key);
       membershipKeys[key]=1;});
-    r.counts={clubes:Array.isArray(input.clubs)?input.clubs.length:0,
+    (Array.isArray(input.competitions)?input.competitions:[]).forEach(function(c){
+      if(!isObj(c)||!c.id||!c.countryId||!c.name)r.errors.push("organizacao: competicao invalida");
+      if(c&&competitionIds[c.id])r.errors.push("organizacao: competicao duplicada "+c.id);
+      if(c&&c.countryId&&Object.keys(countryIds).length&&!countryIds[c.countryId])
+        r.errors.push("organizacao: competicao sem pais "+c.id);
+      if(c)competitionIds[c.id]=1;});
+    (Array.isArray(input.phases)?input.phases:[]).forEach(function(ph){
+      if(!isObj(ph)||!ph.id||!ph.competitionId)r.errors.push("organizacao: fase invalida");
+      if(ph&&phaseIds[ph.id])r.errors.push("organizacao: fase duplicada "+ph.id);
+      if(ph&&ph.competitionId&&Object.keys(competitionIds).length&&!competitionIds[ph.competitionId])
+        r.errors.push("organizacao: fase sem competicao "+ph.id);
+      if(ph)phaseIds[ph.id]=1;});
+    (Array.isArray(input.participations)?input.participations:[]).forEach(function(row){
+      var key=row?[row.teamEntityId,row.phaseId].join("|"):"";
+      if(!isObj(row)||!row.id||!row.teamEntityId||!row.competitionId||!row.phaseId)
+        r.errors.push("organizacao: participacao invalida");
+      if(participationKeys[key])r.errors.push("organizacao: participacao duplicada "+key);
+      if(row&&row.teamEntityId&&Object.keys(teamIds).length&&!teamIds[row.teamEntityId])
+        r.errors.push("organizacao: participacao sem equipa "+key);
+      if(row&&row.phaseId&&Object.keys(phaseIds).length&&!phaseIds[row.phaseId])
+        r.errors.push("organizacao: participacao sem fase "+key);
+      participationKeys[key]=1;});
+    r.counts={paises:Array.isArray(input.countries)?input.countries.length:0,
+      clubes:Array.isArray(input.clubs)?input.clubs.length:0,
       equipasOrganizacao:Array.isArray(input.teams)?input.teams.length:0,
-      memberships:Array.isArray(input.memberships)?input.memberships.length:0};
+      memberships:Array.isArray(input.memberships)?input.memberships.length:0,
+      competicoes:Array.isArray(input.competitions)?input.competitions.length:0,
+      fases:Array.isArray(input.phases)?input.phases.length:0,
+      participacoes:Array.isArray(input.participations)?input.participations.length:0};
     return finish(r);
   }
   function validateOrganizationMutation(store){
@@ -740,7 +772,7 @@
       treinos:Array.isArray(store.treinos)?store.treinos.length:0,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
       jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
-      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),clubes:isObj(store.organizacao)&&Array.isArray(store.organizacao.clubs)?store.organizacao.clubs.length:0,equipasOrganizacao:isObj(store.organizacao)&&Array.isArray(store.organizacao.teams)?store.organizacao.teams.length:0,memberships:isObj(store.organizacao)&&Array.isArray(store.organizacao.memberships)?store.organizacao.memberships.length:0};
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),...orgCounts(store.organizacao)};
     return finish(r);
   }
   function eventConfidence(e){
@@ -827,7 +859,7 @@
     if(store.recuperacao===undefined)store.recuperacao={version:1,records:[],deletedRecords:{}};
     mergeReport(r,validateRecovery(store.recuperacao));
     if(store.coachOs===undefined)store.coachOs={version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}};
-    if(store.organizacao===undefined)store.organizacao={version:1,clubs:[],teams:[],memberships:[],fapTeams:[],counts:{},migratedAt:null};
+    if(store.organizacao===undefined)store.organizacao={version:2,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],fapTeams:[],counts:{},migratedAt:null};
     mergeReport(r,validateCoachOsPrefs(store.coachOs));
     mergeReport(r,validateOrganization(store.organizacao));
     r.counts={jogos:store.games.length,
@@ -835,7 +867,7 @@
       atletas:Object.keys(store.atletas).length,treinos:store.treinos.length,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
       jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
-      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),clubes:isObj(store.organizacao)&&Array.isArray(store.organizacao.clubs)?store.organizacao.clubs.length:0,equipasOrganizacao:isObj(store.organizacao)&&Array.isArray(store.organizacao.teams)?store.organizacao.teams.length:0,memberships:isObj(store.organizacao)&&Array.isArray(store.organizacao.memberships)?store.organizacao.memberships.length:0};
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),...orgCounts(store.organizacao)};
     r.schemaVersion=SCHEMA_VERSION;
     return finish(r);
   }
@@ -871,7 +903,7 @@
       pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",localRevision:Number(s.localRevision)||0,storageVersion:Number(s.storageVersion)||0,appVersion:s.appVersion||"",prefsUpdatedAt:s.prefsUpdatedAt||null,uiTab:s.uiTab||null,
       equipas:s.equipas||[],plays:s.plays||[],
       fastModeDefault:!!s.fastModeDefault,focusModeEnabled:!!s.focusModeEnabled,goalZoneEnabled:!!s.goalZoneEnabled,dashboardTiles:s.dashboardTiles||[],
-      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},recuperacao:s.recuperacao||{version:1,records:[],deletedRecords:{}},coachOs:s.coachOs||{version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}},organizacao:s.organizacao||{version:1,clubs:[],teams:[],memberships:[],fapTeams:[],counts:{},migratedAt:null},
+      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},recuperacao:s.recuperacao||{version:1,records:[],deletedRecords:{}},coachOs:s.coachOs||{version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}},organizacao:s.organizacao||{version:2,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],fapTeams:[],counts:{},migratedAt:null},
       updatedAt:new Date().toISOString()};
     return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta,fap:s.fap||null};
   }

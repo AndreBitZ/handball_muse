@@ -8,33 +8,43 @@ handballmuse/
     handball_muse_base_dados.json
     atletas_fpa.json
     Backups/
-  2026-27/
-    Sénior Feminino/
+  Portugal/
+    2026-27/
       Lusitano FC/
-        PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2/
-          Jogos/
-            2026-12-12 - J07 - Lusitano FC x ACD Monte/
-              jogo.json
-              eventos.csv
-              boletim_fpa.json
+        Lusitano FC Sénior Feminino/
+          PO10/
+            Fase 1 · Zona 2/
+              Jogos/
+                2026-12-12 - J07 - Lusitano FC x ACD Monte/
+                  jogo.json
+                  eventos.csv
+                  boletim_fpa.json
+            Fase 2/
+              Jogos/
+          Taça de Portugal/
+            Eliminatórias/
+              Jogos/
+        Lusitano FC Sub18 Feminino/
+          PO12/
+            Fase 1 · Zona 2/
+              Jogos/
+                2026-12-13 - J09 - ACD Monte x Lusitano FC/
+                  jogo.json
+                  eventos.csv
+                  boletim_fpa.json
       ACD Monte/
-        PO10 - Campeonato Nacional 2ª Divisão Feminina - Zona 2/
-          Jogos/
-    Sub18 Feminino/
-      Lusitano FC/
-        PO12 - Campeonato Nacional Sub18 Feminino - Zona 2/
-          Jogos/
-            2026-12-13 - J09 - ACD Monte x Lusitano FC/
-              jogo.json
-              eventos.csv
-              boletim_fpa.json
+        ACD Monte Sénior Feminino/
+          PO10/
+            Fase 1 · Zona 2/
+              Jogos/
+                indice_jogos.json
 ```
 
 ## Regras
 
-- Hierarquia fixa: **época → clube → equipa → competição → Jogos → jogo**; escalão é atributo da equipa.
+- Hierarquia fixa: **País → Época → Clube → Equipa do escalão → Competições → Fases/zonas → Jogos → jogo**. Escalão é atributo da equipa, não pasta-pai. Campeonato/Taça não são pais da equipa: são **participações** da mesma equipa. Exemplo: a mesma equipa sénior participa em PO10 Fase 1 Zona 2, Taça de Portugal Eliminatórias e, quando existir, PO10 Fase 2, sem mudar de identidade nem mover jogos antigos. Portugal é o país por omissão; outro país só aparece quando os dados o trazem. Sem fase conhecida, a pasta derivada diz **Fase por definir**; a app não inventa fase. IDs estáveis separam competição, fase e participação por época/escalão, preservando IDs antigos de clube/equipa e contagens na migração.
 - O jogo fica arquivado uma vez, na equipa do André. A pasta da equipa adversária recebe `indice_jogos.json`, um apontador para o caminho canónico, sem duplicar o registo do jogo.
-- A base central em `00 - Base de Dados` é a **fonte canónica**: guarda épocas, escalões, equipas, campeonatos, atletas, jogos, eventos, índice de adversários, validação, checksum e marcas de jogos/eventos apagados. `jogo.json` e `eventos.csv` são derivados.
+- A base central em `00 - Base de Dados` é a **fonte canónica**: guarda países, épocas, clubes, equipas com escalão como atributo, competições, fases/zonas, participações equipa–competição, atletas, jogos, eventos, índice de adversários, validação, checksum e marcas de jogos/eventos apagados. `jogo.json` e `eventos.csv` são derivados.
 - Antes de sobrescrever a base remota numa sincronização manual, e na primeira sincronização de cada dia, a app guarda uma cópia datada em `00 - Base de Dados/Backups/` e uma cópia local anterior à fusão.
 - Classificação usa catálogos e normalização: época `2026-27`, jornada `J07`, campeonato com ID `PO10`/`PO12`, ID da prova FPA e ID do jogo FPA. Texto livre não cria pastas duplicadas por acento ou formato.
 - A fusão do mesmo jogo é por evento, com ID único e marcas de eventos apagados, para dois aparelhos não apagarem eventos um do outro.

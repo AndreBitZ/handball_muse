@@ -5,7 +5,7 @@
 // SW ou caches: no maximo um reload controlado por alvo, com backoff
 // persistente entre reloads (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.125.0";
+  var TARGET = "v8.126.0";
   var STATE = "hm-update-state-v1";
   var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
   function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }
@@ -166,7 +166,7 @@
   // uma de 15 em 15 minutos, mesmo com reload/focus/visibility/online.
   // NUNCA sondar index.html: o SW antigo serve-o cache-first e a sonda
   // lia a propria cache (defeito 25 Dez: aparelho preso em v8.119.0 com
-  // v8.125.0 publicada). versao.txt nao entra no precache e o SW novo
+  // v8.126.0 publicada). versao.txt nao entra no precache e o SW novo
   // serve-o so da rede. 429/403/503 ou falha de rede entra em cooldown
   // exponencial; nunca repetir pedidos em loop.
   var probing = false;

@@ -3,13 +3,13 @@
 // rendimento senior/Sub18 nunca se mistura. Carga fisica total e da pessoa.
 // Le apenas dados registados e recuperacao manual declarada. Sem score,
 // sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.125.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.125.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.125.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.125.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.125.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.125.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.126.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.126.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.126.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.126.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.126.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -70,7 +70,12 @@ function nextFixture(store, esc, candidates, today, now) {
       opponentRaw: oppRaw,
       mine: HandballOrganization.teamEntityFor(mineRaw, esc.label).teamEntityName,
       mineRaw,
-      competicao: raw.competicao || block.competicao || "" });
+      competicao: raw.competicao || block.competicao || "",
+      countryName: raw.countryName || raw.pais || block.countryName || block.pais || "Portugal",
+      phaseLabel: HandballOrganization.parseCompetition(
+        raw.competicao || block.competicao || "", { escalao: esc.label,
+          season: block.epoca || block.season, zone: raw.zona || block.zona,
+          phaseName: raw.faseNome || block.faseNome }).phaseLabel });
   });
   rows.sort((a, b) => String(a.data + (a.hora || "99")).localeCompare(String(b.data + (b.hora || "99"))));
   const next = rows[0] || null;
@@ -264,7 +269,7 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
       <div class="coachOsMatch">${crest ? crest(n.mine, e.label) : ""}
         <div><b>${escHtml(n.mine)} x ${escHtml(n.opponent)}</b>
         <span>${escHtml(fmtDay(n.data))}${n.hora ? " · " + escHtml(n.hora) : ""}${n.jornada ? " · " + escHtml(n.jornada) : ""}</span>
-        <span>${escHtml(n.competicao || "")}${n.recinto ? " · " + escHtml(n.recinto) : ""} · ${n.mineHome ? "casa" : "fora"}</span></div>
+        <span>${escHtml(n.countryName || "Portugal")} · ${escHtml(n.competicao || "")}${n.phaseLabel ? " · " + escHtml(n.phaseLabel) : ""}${n.recinto ? " · " + escHtml(n.recinto) : ""} · ${n.mineHome ? "casa" : "fora"}</span></div>
         ${crest ? crest(n.opponent, e.label) : ""}</div></div>`
     : `<div class="coachEmpty"><b>Sem próximo jogo no calendário guardado.</b>
        <span>Sincroniza a Drive para receber o calendário FAP deste escalão.</span></div>`;

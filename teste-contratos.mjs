@@ -3,15 +3,15 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.125.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.125.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.125.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.125.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.125.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.125.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.125.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.125.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.125.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.126.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.126.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.126.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.126.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.126.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.126.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.126.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.126.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.126.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -568,8 +568,12 @@ ok("organizacao clube equipas atleta global memberships carga separada", () => {
   assert.equal(ORG.membershipsForAthlete(org, "A7").length, 2);
   assert.notEqual(store.games[0].teamEntityId, store.games[1].teamEntityId);
   assert.equal(store.games[0].clubId, store.games[1].clubId);
-  assert.deepEqual(ORG.cloudGamePathParts(store.games[0], org).slice(0,5),
-    ["2026-27", "Clube X", "Clube X Sénior Feminino", "PO10", "Jogos"]);
+  assert.deepEqual(ORG.cloudGamePathParts(store.games[0], org).slice(0,7),
+    ["Portugal", "2026-27", "Clube X", "Clube X Sénior Feminino", "PO10",
+     "Fase por definir", "Jogos"]);
+  assert.equal(org.countries[0].name, "Portugal");
+  assert.ok(org.competitions.some(c=>c.code==="PO10"));
+  assert.ok(org.participations.length>=4);
   const load = ORG.physicalLoad(store, { today: "2026-12-24", days: 14, cipa: "A7" }).rows[0];
   assert.equal(load.totalMinutes, 140);
   assert.equal(Object.keys(load.byTeam).length, 2);
@@ -585,6 +589,49 @@ ok("organizacao clube equipas atleta global memberships carga separada", () => {
     kind: "organizacao", key: "organizacao",
     data: { organizacao: org } }).ok, true);
   assert.equal(C.validateStore(store).counts.memberships, 2);
+});
+
+ok("organizacao pais competicoes fases participacoes mesma equipa", () => {
+  const mk=(id,competition,extra={})=>({id,date:"2026-12-12",finished:true,
+    season:"2026-27",escalao:"Sénior Feminino",competition,
+    teamName:"Clube X",oppName:"Clube Y",events:[{id:id+"-e"}],
+    rosters:{MinhaEquipa:[],Adversário:[]},...extra});
+  const store={minhaEquipa:"Clube X",deletedAtletas:{},deletedTreinos:{},
+    equipas:[{name:"Clube X",escalao:"Sénior Feminino",season:"2026-27",
+      competition:"PO10",phaseLabel:"Fase 2"}],
+    games:[mk("j1","PO10 - Campeonato Nacional 2a Divisao Feminina",
+      {phaseLabel:"Fase 1 · Zona 2"}),
+      mk("j2","Taça de Portugal",{phaseLabel:"Eliminatórias"}),
+      mk("j3","PO10",{phaseLabel:"Fase 2"})],
+    atletas:{},treinos:[],fap:{escaloes:{senior:{prova:10025,
+      competicao:"PO10",zona:"1a Fase - Zona 2",equipas:[],calendario:[]}}}};
+  const org=ORG.applyOrganization(store);
+  assert.equal(org.version,2);
+  assert.equal(org.countries.length,1);
+  assert.equal(org.countries[0].id,"pais:pt");
+  assert.equal(org.competitions.length,2);
+  assert.equal(org.phases.length,3);
+  const senior=org.teams.find(t=>t.clubName==="Clube X");
+  const parts=ORG.participationsForTeam(org,senior.id);
+  assert.equal(parts.length,3);
+  assert.ok(parts.some(x=>x.competitionCode==="PO10"&&x.phaseLabel==="Fase 1 · Zona 2"));
+  assert.ok(parts.some(x=>x.competitionCode==="TACA-PORTUGAL"&&x.phaseLabel==="Eliminatórias"));
+  assert.ok(parts.some(x=>x.competitionCode==="PO10"&&x.phaseLabel==="Fase 2"));
+  assert.equal(new Set(store.games.map(g=>g.teamEntityId)).size,1);
+  assert.equal(new Set(store.games.map(g=>g.phaseEntityId)).size,3);
+  assert.deepEqual(ORG.cloudGamePathParts(store.games[0],org).slice(0,7),
+    ["Portugal","2026-27","Clube X","Clube X Sénior Feminino","PO10",
+     "Fase 1 · Zona 2","Jogos"]);
+  assert.equal(org.counts.migrationPreserved,true);
+  assert.equal(store.games.reduce((n,g)=>n+g.events.length,0),3);
+  const again=ORG.deriveOrganization(store);
+  assert.deepEqual(ORG.canonicalOrganization(again),ORG.canonicalOrganization(org));
+  assert.equal(C.validateOrganization(org).ok,true);
+  const bad=structuredClone(org);
+  bad.participations[0].phaseId="fase:inexistente";
+  assert.equal(C.validateOrganization(bad).ok,false);
+  const old={version:1,clubs:org.clubs,teams:org.teams,memberships:[]};
+  assert.equal(C.validateOrganization(old).ok,true);
 });
 
 console.log(n + "/" + n + " testes contratos OK");

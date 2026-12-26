@@ -2,8 +2,8 @@
 // prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
 // avaliacao defensiva pos-jogo e offsets de video por parte.
 // Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.125.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.125.0";
+import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.126.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -56,7 +56,10 @@ export function weekendFixtures(fap,minhaEquipa,now=new Date()){
       if(candidates.length&&!hit)return;
       if(hit&&!equipaUsada)equipaUsada=hit;
       out.push({...j,escalaoKey:key,escalao:(esc&&esc.label)||labels[key]||key,
-        competicao:(esc&&esc.competicao)||"",realizado:j.golosCasa!=null&&j.golosFora!=null});
+        competicao:j.competicao||(esc&&esc.competicao)||"",
+        countryName:j.countryName||j.pais||(esc&&(esc.countryName||esc.pais))||"Portugal",
+        faseNome:j.faseNome||(esc&&esc.faseNome)||"",zona:j.zona||(esc&&esc.zona)||"",
+        phaseLabel:j.phaseLabel||"",realizado:j.golosCasa!=null&&j.golosFora!=null});
     });
   });
   return {janela:w,jogos:out.sort((a,b)=>String(a.data+a.hora).localeCompare(String(b.data+b.hora))),

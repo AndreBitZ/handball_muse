@@ -1,12 +1,12 @@
 // handball_muse dominio equipas: 08a-equipas-catalogo.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.125.0";
-import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.125.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.125.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.125.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.125.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.125.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.126.0";
+import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.126.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.126.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.126.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.126.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -153,7 +153,10 @@ export function aplicarEquipasAoJogo(g,opts){
           teamEntityId:homeEnt.teamEntityId,teamEntityName:homeEnt.teamEntityName,
           oppClubId:awayEnt.clubId,oppClubName:awayEnt.clubName,
           oppTeamEntityId:awayEnt.teamEntityId,oppTeamEntityName:awayEnt.teamEntityName,
+          countryName:opts.countryName||opts.country||g.countryName||"Portugal",
           competition:opts.competition||g.competition||"Campeonato",
+          phaseName:opts.phaseName||"",zone:opts.zone||"",
+          phaseLabel:opts.phaseLabel||g.phaseLabel||"",
           jornada:opts.jornada||g.jornada||"",date:opts.date||g.date,
           fpaGame:opts.fpaGame||g.fpaGame||"",
           fixtureHome:opts.fixtureHome||g.fixtureHome||home,
@@ -241,15 +244,24 @@ export function aggregateEvents(games,options={}){
   return {teams,players,goalkeepers:agg.goalkeepers,scope:agg.scope};
 }
 export function filterValues(prefix){
-  return {season:$(prefix+"Season").value,escalao:$(prefix+"Escalao").value,
-    competition:$(prefix+"Competition").value};
+  const val=id=>{const el=$(prefix+id);return el?el.value:"";};
+  return {country:val("Country"),season:val("Season"),escalao:val("Escalao"),
+    competition:val("Competition"),phase:val("Phase")};
 }
 export function filteredGames(prefix,finishedOnly){
   const f=filterValues(prefix);
   return ctx.store.games.filter(g=>{ classifyGame(g);
+    const parsed=HandballOrganization.parseCompetition(g.competition,
+      {season:g.season,escalao:g.escalao,countryId:g.countryId,
+       countryName:g.countryName,phaseName:g.phaseName,zone:g.zone});
+    const countryId=g.countryId||parsed.country.id;
+    const competitionId=g.competitionEntityId||parsed.competitionId;
+    const phaseId=g.phaseEntityId||parsed.phaseId;
     return (!finishedOnly||g.finished) &&
+      (!f.country||countryId===f.country||g.countryName===f.country) &&
       (!f.season||g.season===f.season)&&(!f.escalao||normalizeEscalao(g.escalao)===normalizeEscalao(f.escalao))&&
-      (!f.competition||g.competition===f.competition);
+      (!f.competition||competitionId===f.competition||g.competition===f.competition)&&
+      (!f.phase||phaseId===f.phase||g.phaseLabel===f.phase);
   }).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 }
 export function filterHtml(prefix,current){
@@ -257,17 +269,54 @@ export function filterHtml(prefix,current){
   const seasons=[...new Set(ctx.store.games.map(g=>g.season).filter(Boolean).concat(currentSeason))].sort().reverse();
   const escaloes=ESCALOES;
   const defEsc=normalizeEscalao((current&&current.escalao)||(ctx.game&&ctx.game.escalao?ctx.game.escalao:"Sénior Feminino"));
-  const compsFor=esc=>[...new Set(ctx.store.games.filter(g=>normalizeEscalao(g.escalao)===normalizeEscalao(esc)).map(g=>g.competition)
-    .concat(COMPETITIONS[normalizeEscalao(esc)]?[COMPETITIONS[normalizeEscalao(esc)]]:[]))];
-  const comps=compsFor(defEsc);
-  setTimeout(()=>{const e=$(prefix+"Escalao"),c=$(prefix+"Competition");if(!e||!c)return;
-    e.addEventListener("change",()=>{const cur=c.value;
-      c.innerHTML=`<option value="">Todos os campeonatos</option>`+compsFor(e.value).map(x=>`<option value="${escHtml(x)}" ${x===cur?"selected":""}>${escHtml(x)}</option>`).join("");});
+  const org=ctx.store.organizacao||{};
+  const countries=(org.countries&&org.countries.length?org.countries:
+    [HandballOrganization.DEFAULT_COUNTRY]);
+  const defCountry=(current&&current.country)||
+    (countries.find(c=>c.id===HandballOrganization.DEFAULT_COUNTRY.id)||countries[0]).id;
+  const compRows=esc=>{
+    const rows=new Map();
+    (org.competitions||[]).filter(c=>normalizeEscalao(c.escalao)===normalizeEscalao(esc))
+      .forEach(c=>rows.set(c.id,{id:c.id,label:c.name+(c.season?" · "+c.season:"")}));
+    ctx.store.games.filter(g=>normalizeEscalao(g.escalao)===normalizeEscalao(esc))
+      .forEach(g=>{const parsed=HandballOrganization.parseCompetition(g.competition,
+        {season:g.season,escalao:g.escalao,countryId:g.countryId,countryName:g.countryName,
+         phaseName:g.phaseName,zone:g.zone});
+        const id=g.competitionEntityId||parsed.competitionId;
+        if(!rows.has(id))rows.set(id,{id,label:(g.competitionName||parsed.name)+
+          (g.season?" · "+g.season:"")});});
+    if(COMPETITIONS[normalizeEscalao(esc)]&&!rows.size){
+      const parsed=HandballOrganization.parseCompetition(COMPETITIONS[normalizeEscalao(esc)],
+        {season:currentSeason,escalao:esc});
+      rows.set(parsed.competitionId,{id:parsed.competitionId,label:parsed.name+" · "+currentSeason});
+    }
+    return [...rows.values()].sort((a,b)=>a.label.localeCompare(b.label,"pt"));
+  };
+  const phaseRows=esc=>{
+    const rows=new Map();
+    (org.phases||[]).filter(ph=>normalizeEscalao(ph.escalao)===normalizeEscalao(esc)&&ph.label)
+      .forEach(ph=>rows.set(ph.id,{id:ph.id,label:ph.label}));
+    ctx.store.games.filter(g=>normalizeEscalao(g.escalao)===normalizeEscalao(esc))
+      .forEach(g=>{const parsed=HandballOrganization.parseCompetition(g.competition,
+        {season:g.season,escalao:g.escalao,countryId:g.countryId,countryName:g.countryName,
+         phaseName:g.phaseName,zone:g.zone});
+        if(parsed.phaseLabel)rows.set(g.phaseEntityId||parsed.phaseId,
+          {id:g.phaseEntityId||parsed.phaseId,label:g.phaseLabel||parsed.phaseLabel});});
+    return [...rows.values()].sort((a,b)=>a.label.localeCompare(b.label,"pt"));
+  };
+  const comps=compRows(defEsc), phases=phaseRows(defEsc);
+  setTimeout(()=>{const e=$(prefix+"Escalao"),c=$(prefix+"Competition"),ph=$(prefix+"Phase");
+    if(!e||!c)return;
+    e.addEventListener("change",()=>{const cur=c.value,curPhase=ph?ph.value:"";
+      c.innerHTML=`<option value="">Todas as competições</option>`+compRows(e.value).map(x=>`<option value="${escHtml(x.id)}" ${x.id===cur?"selected":""}>${escHtml(x.label)}</option>`).join("");
+      if(ph)ph.innerHTML=`<option value="">Todas as fases/zonas</option>`+phaseRows(e.value).map(x=>`<option value="${escHtml(x.id)}" ${x.id===curPhase?"selected":""}>${escHtml(x.label)}</option>`).join("");});
   },0);
-  return `<div class="filters">
-    <select id="${prefix}Season"><option value="">Todas as épocas</option>${seasons.map(x=>`<option value="${escHtml(x)}" ${x===((current&&current.season)||currentSeason)?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
-    <select id="${prefix}Escalao">${escaloes.map(x=>`<option value="${escHtml(x)}" ${x===defEsc?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
-    <select id="${prefix}Competition"><option value="">Todos os campeonatos</option>${comps.map(x=>`<option value="${escHtml(x)}" ${current&&x===current.competition?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
+  return `<div class="filters" aria-label="País, época, escalão, competição e fase">
+    <select id="${prefix}Country" aria-label="País"><option value="">Todos os países</option>${countries.map(x=>`<option value="${escHtml(x.id)}" ${x.id===defCountry?"selected":""}>${escHtml(x.name)}</option>`).join("")}</select>
+    <select id="${prefix}Season" aria-label="Época"><option value="">Todas as épocas</option>${seasons.map(x=>`<option value="${escHtml(x)}" ${x===((current&&current.season)||currentSeason)?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
+    <select id="${prefix}Escalao" aria-label="Escalão da equipa">${escaloes.map(x=>`<option value="${escHtml(x)}" ${x===defEsc?"selected":""}>${escHtml(x)}</option>`).join("")}</select>
+    <select id="${prefix}Competition" aria-label="Competição"><option value="">Todas as competições</option>${comps.map(x=>`<option value="${escHtml(x.id)}" ${current&&x.id===current.competition?"selected":""}>${escHtml(x.label)}</option>`).join("")}</select>
+    <select id="${prefix}Phase" aria-label="Fase ou zona"><option value="">Todas as fases/zonas</option>${phases.map(x=>`<option value="${escHtml(x.id)}" ${current&&x.id===current.phase?"selected":""}>${escHtml(x.label)}</option>`).join("")}</select>
   </div>`;
 }
 export function scoreOf(g){

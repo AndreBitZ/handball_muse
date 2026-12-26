@@ -20,13 +20,13 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.125.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.125.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.125.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.125.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.125.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.125.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.125.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.126.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.126.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.126.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.126.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.126.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.126.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -205,7 +205,7 @@ function sanitizeAtletas(atletas, deletedAtletas) {
 }
 
 function defaultGameFolderParts(g) {
-  // Organizacao por equipas: epoca/clube/equipa/competicao/Jogos/jogo.
+  // Organizacao por equipas: pais/epoca/clube/equipa/competicao/fase-zona/Jogos/jogo.
   return HandballOrganization.cloudGamePathParts(g);
 }
 
@@ -213,7 +213,7 @@ function defaultGameFolderParts(g) {
 // Cada fragmento: { key, kind, path (partes, incl. nome do ficheiro),
 // fileName, revision, checksum, bytes, data, content (JSON do ficheiro) }.
 // opts.gamePathParts(g) pode injectar o caminho canonico da app
-// (cloudGamePath); sem ele usa epoca/clube/equipa/competicao/Jogos/jogo.
+// (cloudGamePath); sem ele usa pais/epoca/clube/equipa/competicao/fase-zona/Jogos/jogo.
 export async function buildFragments(store, revision, opts) {
   if (!store || !Array.isArray(store.games))
     throw new Error("Fragmentos: store sem jogos reconhecidos. Nada foi gravado.");
@@ -332,7 +332,7 @@ export async function buildFragments(store, revision, opts) {
         ? opts.gamePathParts(spec.game) : defaultGameFolderParts(spec.game);
       if (!Array.isArray(folder) || folder.some(p => !String(p || "").trim()))
         throw new Error("Fragmentos: classificacao incompleta do jogo " + spec.game.id +
-          " (epoca/clube/equipa/competicao). Nada foi gravado.");
+          " (pais/epoca/clube/equipa/competicao/fase-zona). Nada foi gravado.");
     } else {
       folder = ["00 - Base de Dados", "fragmentos"];
     }
