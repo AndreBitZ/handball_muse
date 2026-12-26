@@ -1,12 +1,12 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.126.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.126.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.126.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.126.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.126.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.127.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.127.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.127.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.127.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.127.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.127.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.127.0";
 const possessionHtml = HandballPossessions.html;
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
@@ -53,7 +53,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.126.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.127.0";
 // __HM_BODY__
 
 // Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
@@ -73,7 +73,7 @@ const NAV_ICONS={
  treino:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>'
 };
 const NAV_PRIMARY=[["inicio","Hoje"],["calendario","Calendário","wide"],["live","Ao vivo"],
- ["jogos","Jogos"],["equipas","Equipas"],["video","Vídeo","wide"],
+ ["jogos","Jogos"],["equipas","Clubes"],["video","Vídeo","wide"],
  ["relatorios","Relatórios","wide"],["definicoes","Definições","wide"],["mais","Mais","narrow"]];
 const NAV_SECONDARY=[["jogadoras","Atletas"],["treino","Treino / Foco"]];
 const navButton=([tab,label,scope])=>`<button class="hm-tab hm-tab-nav hm-btn${scope==="wide"?" navWideOnly":scope==="narrow"?" navNarrowOnly":""}" id="tab-${tab}" data-tab="${tab}" title="${label}" aria-label="${label}"><svg class="navIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${NAV_ICONS[tab]||""}</svg><span class="navLabel">${label}</span><span class="navLock" aria-hidden="true" hidden>🔒</span></button>`;
@@ -377,13 +377,13 @@ export function setTab(tab){
       else showLazyError(tab,ctx._deferredError,()=>setTab(tab));
     }).catch(e=>{ if(ctx.currentTab===tab)showLazyError(tab,e,()=>setTab(tab)); });
   }
-  const lazyNeeds=tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:[]; // Equipas/Hoje/Jogos: leitura local, sem lazy
+  const lazyNeeds=tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:[]; // Clubes/Hoje/Jogos: leitura local, sem lazy
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
   if(pending){
     pending.then(()=>{ if(ctx.currentTab===tab)setTab(tab); })
       .catch(e=>{
         if(ctx.currentTab!==tab)return;
-        // Equipas/Treino tem leitura local util sem o lazy: mostrar essa
+        // Clubes/Treino tem leitura local util sem o lazy: mostrar essa
         // parte e o erro/retry, em vez de ecra vazio ou crash.
         try{ if(tab==="treino")redrawPreserving(tab,renderTreinoTab); }
         catch(renderErr){ showRenderError(tab,renderErr,()=>setTab(requestedTab)); return; }

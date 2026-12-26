@@ -1,12 +1,12 @@
 // handball_muse dominio equipas: 08a-equipas-catalogo.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.126.0";
-import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.126.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.126.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.126.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.126.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.127.0";
+import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.127.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.127.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.127.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.127.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.127.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.127.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
@@ -49,7 +49,7 @@ const localIsoDate = (d = new Date()) => {
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
 // __HM_BODY__
-// Navegacao principal: Hoje, Ao vivo, Jogos, Equipas, Mais. Bloqueio Ao vivo exacto.
+// Navegacao principal: Hoje, Ao vivo, Jogos, Clubes, Mais. Bloqueio Ao vivo exacto.
 ctx.currentTab= "inicio";
 ctx.selectedGameId= null;
 export const TABS = ["inicio","calendario","live","jogos","equipas","video","relatorios","definicoes","mais","jogadoras","treino"];

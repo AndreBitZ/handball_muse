@@ -1,10 +1,10 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.126.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.126.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.126.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.126.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.126.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.127.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.127.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.127.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.127.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.127.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);

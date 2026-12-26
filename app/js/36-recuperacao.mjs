@@ -3,9 +3,9 @@
 // Sono, dor, disponibilidade e prontidao sao registo do treinador/atleta,
 // nunca score calculado nem diagnostico. Senior e Sub18 sempre separados
 // pelo campo escalao; modulo puro, sem DOM/storage/rede e sem dados embutidos.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.126.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.126.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.127.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.127.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.127.0";
 
 export const RECOVERY_VERSION = 1;
 export const RECOVERY_AVAILABILITY = Object.freeze([

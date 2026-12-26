@@ -13,7 +13,7 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   controlos ao vivo, inputs a 16 px para o Safari não fazer zoom.
 - **Nomes exactos.** Rótulos ditados pelo André aparecem como ditados:
   Iniciar, Pausar, Retomar, Fim da 1.ª parte, Fim do jogo; navegação Hoje,
-  Calendário, Ao vivo, Jogos, Equipas, Vídeo, Relatórios e Definições, com
+  Calendário, Ao vivo, Jogos, Clubes, Vídeo, Relatórios e Definições, com
   Atletas e Treino / Foco como ferramentas; Vídeo por Vídeo, Cortes, Rever, Exportar,
   Avançado, com cartão «Próximo passo» em cada painel.
 - **Sem duplicar leitura.** Recolha só regista; leitura vive nas abas abaixo
@@ -39,7 +39,7 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
 
 - **Uma só navegação.** Em landscape largo (iPad/Mac) é barra lateral
   recolhível para só ícones, com preferência guardada neste aparelho; em
-  portrait e telemóvel é barra inferior Hoje, Ao vivo, Jogos, Equipas e
+  portrait e telemóvel é barra inferior Hoje, Ao vivo, Jogos, Clubes e
   Mais. Calendário, Vídeo, Relatórios e Definições são entradas directas na
   lateral e vivem em Mais na barra inferior, sem duplicar ecrãs.
 - **Barra lateral aprovada, visual premium.** O André adorou a barra lateral
@@ -66,7 +66,7 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
   legível. Azul é acção/equipa de referência, vermelho adversária/perigo,
   verde sucesso, laranja alerta/acento, violeta xG. Cor sempre semântica e
   acompanhada de texto, nunca decoração saturada em todo o lado.
-- **Hero de treinador.** Hoje, Calendário, Jogos e Equipas abrem com hero
+- **Hero de treinador.** Hoje, Calendário, Jogos e Clubes abrem com hero
   azul-marinho em gradiente, fio laranja, eyebrow em pill, título grande
   (27–38px) e KPI em vidro com fio de cor por métrica. Título de ecrã nunca
   é esmagado pela regra genérica de `h2` em cartão.
@@ -82,11 +82,12 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
   fixos, marcador grande azul/vermelho, caixa violeta de xG total com `n`,
   barras de confronto grossas e estado em pill de cor. Barra de remates
   confronta remates das duas equipas, nunca remates contra remates-com-xG.
-- **Equipas por cards.** Tabela em card com cabeçalho azul-marinho, zebra e
-  hover; cada equipa é um card com Dados obtidos (azul suave) e Dados FAP
-  (laranja suave) como secções distintas e plantel em mini-cards com foto
-  fixa, número azul e posição. Tocar na equipa abre acumuladas colectivas;
-  na atleta, o perfil individual com foto pequena fixa.
+- **Clubes só com equipas.** Equipas agrupadas por clube em cards, com
+  Dados obtidos (azul suave) e Dados FAP (laranja suave) como secções
+  distintas, sem tabela acumulada, sem secção de plantéis e sem atletas
+  visíveis. Tocar em qualquer parte do card da equipa abre acumuladas
+  colectivas e plantel; dentro da equipa, tocar numa atleta abre o perfil
+  individual com foto pequena fixa.
 - **Tipografia forte onde decide.** Pesos 800–900 só em título de ecrã,
   marcador e KPI; etiquetas com tracking contido; alvos de toque nunca
   abaixo de 44px por estética. Gradiente só em hero, barra lateral,
@@ -171,9 +172,10 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
 - **Hoje é o fim de semana.** Mostra sempre os jogos do fim de semana, sénior
   e Sub18 em separado, e à segunda-feira passa ao seguinte. Sem checklist de
   sábado/domingo.
-- **Equipas: uma identidade.** Tocar na equipa abre acumuladas gerais
-  colectivas; tocar na atleta abre só o individual. Dentro da equipa, Dados
-  obtidos e Dados FAP separados e visíveis, atletas visíveis sem entrar.
+- **Clubes: uma identidade por equipa.** A página mostra só equipas
+  agrupadas por clube. Tocar na equipa abre acumuladas gerais colectivas e
+  plantel; dentro da equipa, Dados obtidos e Dados FAP ficam separados e
+  tocar na atleta abre só o individual.
 - **Mapas comparáveis.** Mapas das duas equipas lado a lado com nomes reais,
   filtros Bloco 5 min, Parte, Sistema defensivo, Situação numérica e Tipo,
   um recorte de cada vez. Acumuladas e por jogo onde o assunto é lido.
@@ -207,7 +209,7 @@ e amber sobre dashboard escuro em cards.
   teal, sage e amber; heroes slate→teal→sage com fio amber; títulos de
   ecrã em serif elegante, números e controlos sempre em fonte limpa forte.
 - **Vidro fumado legível.** Cards de Hoje/Coach OS, Calendário, Ao vivo,
-  Jogos, Equipas, Relatórios, Vídeo e Definições são gradiente fumado
+  Jogos, Clubes, Relatórios, Vídeo e Definições são gradiente fumado
   quase opaco com brilho interior e sombra real — nunca vidro transparente
   a lavar texto ou alertas no pavilhão. Cor continua semântica: teal/azul
   informação e equipa de referência, mint/verde positivo, violeta xG,
@@ -229,4 +231,4 @@ e amber sobre dashboard escuro em cards.
   exclusões/pontos sai dos cards de atleta ao vivo e jogo terminado;
   esse detalhe fica na tabela completa/detalhe exacto, perfil e
   relatórios. GR mantém só linha curta xG/pontos/taxas.
-- **Organização por equipas.** Hoje/Coach OS, Calendário, Jogos, Equipas, perfil e Relatórios mostram clube → equipa e escalão como atributo. Equipas agrupa por clube; perfil mostra memberships e carga física total sem juntar rendimento.
+- **Organização por equipas.** Hoje/Coach OS, Calendário, Jogos, Clubes, perfil e Relatórios mostram clube → equipa e escalão como atributo. Clubes mostra só equipas agrupadas por clube; plantel só dentro da equipa. Perfil mostra memberships e carga física total sem juntar rendimento.

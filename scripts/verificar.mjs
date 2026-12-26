@@ -452,8 +452,10 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       throw new Error("painel premium etapa1 sem pagePro: "+id);
   if(!hoje.includes('class="diagBox"')||!hoje.includes("Diagnóstico da base e sincronização"))
     throw new Error("Hoje premium etapa1 sem diagnostico recolhido");
-  if(!consulta.includes('class="pageHead"')||!consulta.includes("Clubes e equipas"))
-    throw new Error("Equipas premium etapa1 sem cabecalho pageHead");
+  if(!consulta.includes('class="pageHead"')||!consulta.includes("<h2>Clubes</h2>"))
+    throw new Error("Clubes premium etapa1 sem cabecalho pageHead");
+  if(consulta.includes("Clubes, equipas e plantéis")||consulta.includes("Plantel único"))
+    throw new Error("Clubes voltou a mostrar seccao/plantel fora da pagina da equipa");
   if(!consulta.includes('vsBarHtml("Remates",sA.shots,sB.shots)'))
     throw new Error("Jogos premium etapa1: barra Remates sem denominador das duas equipas");
 }
@@ -722,7 +724,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["docs/estrutura-drive.md", "País → Época → Clube → Equipa do escalão → Competições → Fases/zonas → Jogos"],
       ["teste-contratos.mjs", "organizacao pais competicoes fases"],
       ["teste-app.js", "organizacao pais competicoes fases"],
-      ["app/js/08f-consulta-jogos-equipas.mjs", "Clubes e equipas"],
+      ["app/js/08f-consulta-jogos-equipas.mjs", "<h2>Clubes</h2>"],
       ["app/js/04b-perfil-atleta.mjs", "athleteOrganization"],
       ["app/js/05-relatorios-fap.mjs", "teamLabel"],
       ["app/css/app.css", ".clubGroup"],

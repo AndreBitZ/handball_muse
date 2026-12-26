@@ -3,13 +3,13 @@
 // rendimento senior/Sub18 nunca se mistura. Carga fisica total e da pessoa.
 // Le apenas dados registados e recuperacao manual declarada. Sem score,
 // sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.126.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.126.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.126.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.126.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.126.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.126.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.127.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.127.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.127.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.127.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.127.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.127.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.127.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },

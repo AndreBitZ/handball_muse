@@ -4,8 +4,8 @@
 // equipa: a mesma equipa entra PO10 Fase 1 Zona 2, Taca e Fase 2 sem duplicar
 // plantel/atleta. Atleta global por CIPA com memberships multiplas. Modulo
 // puro: deriva dos dados existentes sem apagar campos legados.
-import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.126.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.126.0";
+import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.127.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.127.0";
 
 export const ORGANIZATION_VERSION = 2;
 export const DEFAULT_COUNTRY = Object.freeze({ id: "pais:pt", code: "PT", name: "Portugal" });

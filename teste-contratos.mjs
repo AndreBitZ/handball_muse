@@ -3,15 +3,15 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.126.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.126.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.126.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.126.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.126.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.126.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.126.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.126.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.126.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.127.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.127.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.127.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.127.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.127.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.127.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.127.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.127.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.127.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
