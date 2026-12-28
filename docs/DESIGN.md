@@ -82,7 +82,7 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
   fixos, marcador grande azul/vermelho, caixa violeta de xG total com `n`,
   barras de confronto grossas e estado em pill de cor. Barra de remates
   confronta remates das duas equipas, nunca remates contra remates-com-xG.
-- **Clubes só com equipas.** Equipas agrupadas por clube em cards, com
+- **Clubes só com equipas.** Só cards de equipas, sem barra/cabeçalho de clube; filtro Clube entre Época e Escalão, com
   Dados obtidos (azul suave) e Dados FAP (laranja suave) como secções
   distintas, sem tabela acumulada, sem secção de plantéis e sem atletas
   visíveis. Tocar em qualquer parte do card da equipa abre acumuladas
@@ -161,8 +161,8 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
 
 ## Consulta e relatórios
 
-- **Coach OS cobertura e entrevista.** Depois dos cards sénior/Sub18, o Hoje mostra ligações (Drive/FAP/calendário/vídeo), cobertura por época/escalão/equipa/jogos/eventos/atletas/treinos/recuperação/cortes, faltas visíveis e validação de totais por somas independentes. A entrevista guarda só o que os dados não sabem (objectivo/data/meta/referência/hábitos/jogo em destaque por escalão, cor e secções), em fragmento Drive próprio; hábitos marcam-se por dia. Sem fonte de saúde externa.
-- **Coach OS no Hoje.** Um ecrã premium por cards/cores, sénior e Sub18
+- **Coach OS cobertura e entrevista.** Depois dos cards sénior/Sub18, a vista Coach OS em Ferramentas mostra ligações (Drive/FAP/calendário/vídeo), cobertura por época/escalão/equipa/jogos/eventos/atletas/treinos/recuperação/cortes, faltas visíveis e validação de totais por somas independentes. A entrevista guarda só o que os dados não sabem (objectivo/data/meta/referência/hábitos/jogo em destaque por escalão, cor e secções), em fragmento Drive próprio; hábitos marcam-se por dia. Sem fonte de saúde externa.
+- **Coach OS em Ferramentas.** Um ecrã premium por cards/cores, sénior e Sub18
   separados: próximo jogo com contagem, semana de treinos, carga de
   minutos/atletas em risco por carga registada, recuperação manual
   (sono/dor/disponibilidade/prontidão declarados, registo rápido por atleta),
@@ -173,7 +173,7 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
   e Sub18 em separado, e à segunda-feira passa ao seguinte. Sem checklist de
   sábado/domingo.
 - **Clubes: uma identidade por equipa.** A página mostra só equipas
-  agrupadas por clube. Tocar na equipa abre acumuladas gerais colectivas e
+  só em cards, sem agrupamento visual por clube. Tocar na equipa abre acumuladas gerais colectivas e
   plantel; dentro da equipa, Dados obtidos e Dados FAP ficam separados e
   tocar na atleta abre só o individual.
 - **Mapas comparáveis.** Mapas das duas equipas lado a lado com nomes reais,
@@ -231,4 +231,5 @@ e amber sobre dashboard escuro em cards.
   exclusões/pontos sai dos cards de atleta ao vivo e jogo terminado;
   esse detalhe fica na tabela completa/detalhe exacto, perfil e
   relatórios. GR mantém só linha curta xG/pontos/taxas.
-- **Organização por equipas.** Hoje/Coach OS, Calendário, Jogos, Clubes, perfil e Relatórios mostram clube → equipa e escalão como atributo. Clubes mostra só equipas agrupadas por clube; plantel só dentro da equipa. Perfil mostra memberships e carga física total sem juntar rendimento.
+- **Organização por equipas.** Hoje/Coach OS, Calendário, Jogos, Clubes, perfil e Relatórios mostram clube → equipa e escalão como atributo. Clubes mostra só cards de equipas, sem barra de clube e com filtro por clube; plantel só dentro da equipa. Perfil mostra memberships e carga física total sem juntar rendimento.
+- **Calendário em agenda.** Grelha mensal navegável (anterior/seguinte/Hoje), hoje e dia seleccionado destacados, chips sénior/Sub18 em cores separadas, detalhe do dia tocado com Preparar; filtros país/equipa/competição/fase. Sem lista longa de próximos/resultados.

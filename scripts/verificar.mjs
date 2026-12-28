@@ -605,7 +605,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   }
 }
 
-// Coach OS etapa 1: um ecra no Hoje, senior/Sub18 separados, proximo
+// Coach OS etapa 1: vista propria em Ferramentas, fora do Hoje, senior/Sub18 separados, proximo
 // jogo/contagem, semana treinos, carga minutos/risco registado,
 // prioridades adversaria e estado equipa. Sem score inventado.
 {
@@ -727,7 +727,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/js/08f-consulta-jogos-equipas.mjs", "<h2>Clubes</h2>"],
       ["app/js/04b-perfil-atleta.mjs", "athleteOrganization"],
       ["app/js/05-relatorios-fap.mjs", "teamLabel"],
-      ["app/css/app.css", ".clubGroup"],
+      ["app/css/app.css", ".agendaGrid"],
       ["teste-contratos.mjs", "organizacao clube equipas"],
       ["teste-fragmentos.js", "organizacao delta"]]) {
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))

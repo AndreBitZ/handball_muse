@@ -1,10 +1,9 @@
 // handball_muse dominio drive: 07a-exportacao.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-// Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.130.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.130.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.130.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.130.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.130.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.131.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.131.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.131.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.131.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.131.0";
 // Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -23,7 +22,6 @@ const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
 const HandballAiPoc = lazyPostgameApi("HandballAiPoc");
 const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
 const HandballVideoTabs = lazyPostgameApi("HandballVideoTabs");
-// Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);

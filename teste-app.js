@@ -36,24 +36,28 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.130.0 JS", d.body.textContent.includes("v8.130.0 (JS)"));
+  check("rodapé v8.131.0 JS", d.body.textContent.includes("v8.131.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
   check("etapa3 Hoje painel treinador com estado vazio honesto",
     d.querySelector("#panel-inicio .coachHero .screenEyebrow").textContent.includes("Painel do treinador") &&
     !!d.querySelector("#panel-inicio .coachEmpty") && !!d.querySelector("#panel-inicio .dashCard .dashLabel"));
-  check("coach os etapa1 Hoje senior sub18 separados cards",
-    d.querySelectorAll("#panel-inicio .coachOsCard").length===2 &&
-    d.querySelector("#panel-inicio .coachOs").textContent.includes("Sénior Feminino") &&
-    d.querySelector("#panel-inicio .coachOs").textContent.includes("Sub18 Feminino") &&
-    d.querySelector("#panel-inicio .coachOs").textContent.includes("Semana de treinos") &&
-    d.querySelector("#panel-inicio .coachOs").textContent.includes("Prioridades da adversária"));
+  w.__ctx.renderCoachTab();
+  check("coach os fora do Hoje vista propria Ferramentas",
+    !d.querySelector("#panel-inicio .coachOs")&&!d.querySelector("#panel-inicio .coachCoverage")&&
+    d.getElementById("panel-coach").textContent.includes("Ferramentas · Coach OS"));
+  check("coach os etapa1 Ferramentas senior sub18 separados cards",
+    d.querySelectorAll("#panel-coach .coachOsCard").length===2 &&
+    d.querySelector("#panel-coach .coachOs").textContent.includes("Sénior Feminino") &&
+    d.querySelector("#panel-coach .coachOs").textContent.includes("Sub18 Feminino") &&
+    d.querySelector("#panel-coach .coachOs").textContent.includes("Semana de treinos") &&
+    d.querySelector("#panel-coach .coachOs").textContent.includes("Prioridades da adversária"));
   check("coach os etapa2 registo rapido senior sub18 separados sem score",
-    d.querySelectorAll("#panel-inicio .coachOsRecovery").length===2 &&
-    d.querySelector("#panel-inicio .coachOs-senior .coachOsRecovery").textContent.includes("Recuperação manual · Sénior") &&
-    d.querySelector("#panel-inicio .coachOs-sub18 .coachOsRecovery").textContent.includes("Recuperação manual · Sub18") &&
-    d.querySelector("#panel-inicio .coachOs").textContent.includes("Sem score mágico nem diagnóstico") &&
+    d.querySelectorAll("#panel-coach .coachOsRecovery").length===2 &&
+    d.querySelector("#panel-coach .coachOs-senior .coachOsRecovery").textContent.includes("Recuperação manual · Sénior") &&
+    d.querySelector("#panel-coach .coachOs-sub18 .coachOsRecovery").textContent.includes("Recuperação manual · Sub18") &&
+    d.querySelector("#panel-coach .coachOs").textContent.includes("Sem score mágico nem diagnóstico") &&
     !!d.getElementById("recovery-senior-athlete") && !!d.getElementById("recovery-sub18-athlete"));
   const recoveryPrev={games:w.__ctx.store.games,minhaEquipa:w.__ctx.store.minhaEquipa,
     recuperacao:w.__ctx.store.recuperacao,pending:w.__ctx.store.pendingDriveSync};
@@ -66,7 +70,7 @@ try {
       teamName:"Equipa A",oppName:"Equipa C",events:[],
       rosters:{MinhaEquipa:[[9,"Cris","C9"]],"Adversário":[]}}];
   w.__ctx.store.recuperacao={version:1,records:[],deletedRecords:{}};
-  w.__ctx.renderCreateTab();
+  w.__ctx.renderCoachTab();
   d.getElementById("recovery-senior-athlete").value="0";
   d.getElementById("recovery-senior-sleep").value="6.5";
   d.getElementById("recovery-senior-quality").value="2";
@@ -99,12 +103,12 @@ try {
   w.__ctx.store.minhaEquipa=recoveryPrev.minhaEquipa;
   w.__ctx.store.recuperacao=recoveryPrev.recuperacao;
   w.__ctx.store.pendingDriveSync=recoveryPrev.pending;
-  w.__ctx.renderCreateTab();
-  check("coach os cobertura entrevista Hoje ligacoes faltas totais",
-    !!d.querySelector("#panel-inicio .coachCoverage") &&
-    d.querySelector("#panel-inicio .coachCoverage").textContent.includes("Cobertura e entrevista") &&
-    d.querySelector("#panel-inicio .coachCoverage").textContent.includes("Validação de totais") &&
-    d.querySelector("#panel-inicio .coachCoverage").textContent.includes("Faltas visíveis") &&
+  w.__ctx.renderCoachTab();
+  check("coach os cobertura entrevista Ferramentas ligacoes faltas totais",
+    !!d.querySelector("#panel-coach .coachCoverage") &&
+    d.querySelector("#panel-coach .coachCoverage").textContent.includes("Cobertura e entrevista") &&
+    d.querySelector("#panel-coach .coachCoverage").textContent.includes("Validação de totais") &&
+    d.querySelector("#panel-coach .coachCoverage").textContent.includes("Faltas visíveis") &&
     !!d.querySelector("[data-coach-interview-save]"));
   const coachPrev={coachOs:w.__ctx.store.coachOs,pending:w.__ctx.store.pendingDriveSync};
   d.getElementById("coach-interview-senior-objetivo").value="Subir";
@@ -130,7 +134,7 @@ try {
     d.querySelector(".coachOs-senior").textContent.includes("✓ Sono"));
   w.__ctx.store.coachOs=coachPrev.coachOs;
   w.__ctx.store.pendingDriveSync=coachPrev.pending;
-  w.__ctx.renderCreateTab();
+  w.__ctx.renderCoachTab();
   check("etapa2 detalhe equipa nova recolhido",
     [...d.querySelectorAll("#panel-inicio details.detailBox")].some(x=>!x.open&&x.textContent.includes("Equipa nova")));
   check("Ao vivo bloqueado sem jogo activo", d.querySelector('[data-tab="live"]').disabled);
@@ -164,7 +168,8 @@ try {
   check("criar jogo abre Ao vivo e bloqueia restantes",
     !d.getElementById("panel-live").hidden && d.getElementById("clockBtn").style.display!=="none" &&
     d.querySelector('[data-tab="jogos"]').disabled &&
-    d.querySelector('[data-tab="equipas"]').disabled && d.querySelector('[data-tab="mais"]').disabled);
+    d.querySelector('[data-tab="equipas"]').disabled && d.querySelector('[data-tab="mais"]').disabled &&
+    d.querySelector('[data-tab="coach"]').disabled && d.querySelector('[data-tab="calendario"]').disabled);
   check("plantéis nascem vazios editáveis",
     d.getElementById("rosterLus").value==="" && d.getElementById("rosterAdv").value==="");
   d.getElementById("rosterLus").value="1 Guarda Um\n11 Jogadora Um\n31 Jogadora Dois";
@@ -525,8 +530,8 @@ try {
   check("Clubes so equipas visiveis", d.getElementById("panel-equipas").querySelector(".pageHead h2").textContent==="Clubes"&&d.getElementById("panel-equipas").textContent.includes("Equipa Sénior Feminino A")&&!d.getElementById("panel-equipas").textContent.includes("Clubes, equipas e plantéis"));
   check("redesign navegacao lateral entradas directas e ferramentas",
     [...d.querySelectorAll("#navPrimary .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Hoje|Calendário|Ao vivo|Jogos|Clubes|Vídeo|Relatórios|Definições|Mais"&&
-    [...d.querySelectorAll("#navSecondary .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Atletas|Treino / Foco"&&
-    d.querySelectorAll("#tabNav .navIcon").length===11&&
+    [...d.querySelectorAll("#navSecondary .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Coach OS|Atletas|Treino / Foco"&&
+    d.querySelectorAll("#tabNav .navIcon").length===12&&
     d.querySelector('[data-tab="calendario"]').classList.contains("navWideOnly")&&
     d.querySelector('[data-tab="mais"]').classList.contains("navNarrowOnly"));
   if(d.body.classList.contains("sidebar-collapsed"))click(d.getElementById("sidebarToggle"));
@@ -539,7 +544,11 @@ try {
   click(d.querySelector('[data-tab="calendario"]'));
   check("calendario directo abre painel oficial",
     !d.getElementById("panel-calendario").hidden&&
-    d.getElementById("panel-calendario").textContent.includes("Próximos jogos e resultados")&&
+    d.getElementById("panel-calendario").textContent.includes("Agenda mensal")&&
+    d.querySelectorAll("#panel-calendario .agendaDay").length===42&&
+    !!d.querySelector("#panel-calendario .agendaToday")&&
+    !!d.querySelector("#panel-calendario .agendaSelected")&&
+    !d.getElementById("panel-calendario").textContent.includes("Resultados recentes")&&
     d.querySelector('[data-tab="calendario"]').classList.contains("sel"));
   click(d.querySelector('[data-tab="video"]'));
   check("video directo lista terminados e abre aba video do jogo",
@@ -547,8 +556,8 @@ try {
     d.getElementById("panel-video").textContent.includes("Pós-jogo, cortes e revisão")&&
     !!d.querySelector('[data-action="abrir-jogo-video"]'));
   click(d.querySelector('[data-tab="mais"]'));
-  check("Mais contém Atletas Relatórios Treino Definições",
-    ["Atletas","Relatórios","Treino / Foco","Definições"].every(x=>d.getElementById("panel-mais").textContent.includes(x)));
+  check("Mais contém Coach OS Atletas Relatórios Treino Definições",
+    ["Coach OS","Atletas","Relatórios","Treino / Foco","Definições"].every(x=>d.getElementById("panel-mais").textContent.includes(x)));
   click(d.querySelector('[data-mais-tab="jogadoras"]'));
   check("acumulado jogadoras visível via Mais", d.getElementById("panel-jogadoras").textContent.includes("Jogadora Um") &&
     d.querySelector('[data-tab="mais"]').classList.contains("sel"));
@@ -579,7 +588,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.130.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.131.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2199,7 +2208,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.130.0")&&idx.includes("app.css?v=v8.130.0")&&
+      idx.includes("main.mjs?v=v8.131.0")&&idx.includes("app.css?v=v8.131.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2220,17 +2229,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.130.0')&&vig.includes('TARGET = "v8.130.0"')&&
+      idx.includes('js/atualizar.js?v=v8.131.0')&&vig.includes('TARGET = "v8.131.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.130.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.130.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.131.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.131.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.130.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.131.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -2420,12 +2429,23 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     check("Clubes identidade unica variantes Academico Monte Felix Nunalves",
       acadCards.length===1&&
       teamCards.every(c=>c.dataset.teamIdentity.startsWith("equipa:")&&c.dataset.clubIdentity.startsWith("clube:"))&&
-      d.querySelectorAll("#panel-equipas .clubGroup").length>0&&
+      d.querySelectorAll("#panel-equipas .clubGroup").length===0&&d.querySelectorAll("#panel-equipas .clubGroupTitle").length===0&&
       d.getElementById("panel-equipas").querySelector(".pageHead h2").textContent==="Clubes"&&
       teamCards.filter(c=>c.textContent.includes("Monte Sénior Feminino")).length===1&&
       teamCards.filter(c=>c.textContent.includes("S. Felix Sénior Feminino")).length===1&&
       teamCards.filter(c=>c.textContent.includes("Nunalves Sénior Feminino")).length===1&&
       teamCards.filter(c=>c.textContent.includes("AD SANJOANENSE Sénior Feminino")).length===1);
+    check("Clubes filtros ordem pais epoca clube escalao competicao fase",
+      [...d.querySelectorAll("#panel-equipas .filters select")].map(x=>x.id).join("|")==="teamCountry|teamSeason|teamClub|teamEscalao|teamCompetition|teamPhase"&&
+      !d.getElementById("gamesClub")&&!d.getElementById("playersClub"));
+    const clubSel=d.getElementById("teamClub");clubSel.value=acadCards[0].dataset.clubIdentity;
+    clubSel.dispatchEvent(new w.Event("change",{bubbles:true}));
+    check("Clubes filtro clube funcional so cards desse clube sem barra",
+      [...d.querySelectorAll("#panel-equipas [data-team-identity]")].length>0&&
+      [...d.querySelectorAll("#panel-equipas [data-team-identity]")].every(c=>c.dataset.clubIdentity===acadCards[0].dataset.clubIdentity)&&
+      d.querySelectorAll("#panel-equipas .clubGroupTitle").length===0);
+    const clubSel2=d.getElementById("teamClub");clubSel2.value="";
+    clubSel2.dispatchEvent(new w.Event("change",{bubbles:true}));
     check("Clubes dados obtidos e FAP separados sem plantel nem atletas",
       acadCards[0].textContent.includes("Dados obtidos")&&acadCards[0].textContent.includes("Dados FAP")&&
       acadCards[0].dataset.action==="perfil-equipa"&&acadCards[0].getAttribute("role")==="button"&&
@@ -2435,7 +2455,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       d.querySelectorAll("#panel-equipas .rosterCard").length===0&&
       d.querySelectorAll('#panel-equipas [data-action="perfil-jogadora"]').length===0&&
       d.querySelectorAll("#panel-equipas table").length===0&&
-      !!d.getElementById("teamCountry")&&!!d.getElementById("teamSeason")&&
+      !!d.getElementById("teamCountry")&&!!d.getElementById("teamSeason")&&!!d.getElementById("teamClub")&&
       !!d.getElementById("teamEscalao")&&!!d.getElementById("teamCompetition")&&
       !!d.getElementById("teamPhase"));
     const cssRoster=fs.readFileSync(APP_DIR+"css/app.css","utf8");
@@ -2461,6 +2481,21 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       d.getElementById("panel-inicio").textContent.includes("CJ A. GARRETT")&&
       d.getElementById("panel-inicio").textContent.includes("calendário FAP 2 jogo(s)")&&
       (w.localStorage.getItem("hm_weekend_cache_v1")||"").includes("ESTARREJA AC"));
+    w.__ctx.renderCalendarTab();
+    const agendaDayBtn=d.querySelector(`[data-calendar-day="${iso(sat)}"]`);
+    if(agendaDayBtn)click(agendaDayBtn);
+    check("agenda mensal senior sub18 cores detalhe preparar sem lista",
+      d.querySelectorAll("#panel-calendario .agendaDay").length===42&&
+      !!d.querySelector("#panel-calendario .agendaChip.agendaSenior")&&
+      !!d.querySelector("#panel-calendario .agendaChip.agendaSub18")&&
+      d.querySelector("#panel-calendario .agendaDetail").textContent.includes("ESTARREJA AC")&&
+      !!d.querySelector("#panel-calendario [data-calendar-prepare]")&&
+      !d.getElementById("panel-calendario").textContent.includes("Resultados recentes"));
+    const agendaMonthBefore=d.querySelector("#panel-calendario .agendaHead h3").textContent;
+    click(d.querySelector('[data-calendar-month="1"]'));
+    check("agenda navega mes seguinte e volta hoje",
+      d.querySelector("#panel-calendario .agendaHead h3").textContent!==agendaMonthBefore&&
+      (click(d.querySelector('[data-calendar-month="today"]')),!!d.querySelector("#panel-calendario .agendaToday.agendaSelected")));
     const syncSrc=["09d-drive-inspeccao.mjs","09e-drive-merge.mjs","09f-drive-derivados.mjs","09g-drive-fragmentos.mjs","09h-drive-sync.mjs","09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+"js/"+f,"utf8")).join("\n");
     check("sync FAP sem calendario ou revisao nova nao fica lazy e redesenha",
       syncSrc.includes("localOfficialNeedsRemote(manifest.revision)")&&

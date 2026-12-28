@@ -1,9 +1,7 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
-// Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.130.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.130.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.130.0";
-// Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.131.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.131.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.131.0";
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const ensureTrainingStore = (...args) => callModule("ensureTrainingStore", ...args);

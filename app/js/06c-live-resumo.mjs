@@ -1,15 +1,13 @@
 // handball_muse dominio ao-vivo: 06c-live-resumo.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-// Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.130.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.130.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.130.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.130.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.130.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.130.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.130.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.130.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.131.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.131.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.131.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.131.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.131.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.131.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.131.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.131.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
-// Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const confrontoTable = (...args) => callModule("confrontoTable", ...args);

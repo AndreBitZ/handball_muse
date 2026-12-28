@@ -2849,9 +2849,14 @@ header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
 }
 
 /* Organizacao por equipas: clube -> equipas, escalao atributo. */
-.clubGroup{margin:18px 0}.clubGroupTitle{margin:0 0 10px;padding:10px 14px;
-  border-radius:16px;background:linear-gradient(135deg,var(--hm-slate),var(--hm-teal));
-  color:#fff;box-shadow:var(--hm-shadow-sm)}
+.agendaHead{display:flex;align-items:center;gap:10px;margin:16px 0 10px}.agendaHead h3{flex:1;text-align:center;text-transform:capitalize;margin:0;font-size:22px}
+.agendaWeek,.agendaGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.agendaWeek span{text-align:center;color:var(--hm-muted);font-weight:850;font-size:12px;text-transform:uppercase}
+.agendaDay{min-height:104px;border:1px solid var(--hm-border);border-radius:15px;background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));color:var(--hm-text);padding:8px;text-align:left;display:flex;flex-direction:column;gap:4px;box-shadow:var(--hm-shadow-sm);min-width:0}
+.agendaDay>b{font-size:16px}.agendaOutside{opacity:.42}.agendaToday{outline:3px solid var(--hm-accent);outline-offset:-3px}.agendaSelected{border-color:var(--hm-primary);box-shadow:0 0 0 2px var(--hm-primary-soft),var(--hm-shadow-md)}
+.agendaChip,.agendaLegend{display:block;border-radius:8px;padding:3px 6px;font-size:10.5px;font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.agendaLegend{display:inline-block}.agendaSenior{background:#167a7a}.agendaSub18{background:#6d4aa0}.agendaOther{background:#b7791f}
+.agendaDetail{margin-top:16px}.agendaDetail>h3{text-transform:capitalize}
+@media(max-width:700px){.agendaWeek,.agendaGrid{gap:4px}.agendaDay{min-height:74px;padding:5px;border-radius:11px}.agendaChip{font-size:0;padding:0;height:8px;border-radius:99px}.agendaHead h3{font-size:18px}}
 .teamClubLine{margin:2px 0 8px;color:var(--hm-muted);font-weight:650}
 #panel-equipas .clubTeamCard{cursor:pointer}
 #panel-equipas .clubTeamCard:hover{border-color:var(--hm-primary);box-shadow:var(--hm-shadow-md)}

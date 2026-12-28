@@ -1,9 +1,7 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
-// Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.130.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.130.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.130.0";
-// Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.131.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.131.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.131.0";
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
