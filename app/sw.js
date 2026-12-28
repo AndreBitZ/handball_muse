@@ -1,115 +1,115 @@
 // muse_andebol — offline primeiro, mas actualizações chegam logo com rede.
-// v8.45.0: precache EXACTO das URLs pedidas pela app (?v=v8.128.0 em
+// v8.45.0: precache EXACTO das URLs pedidas pela app (?v=v8.129.0 em
 // JS/CSS, incluindo lazy 05/11/14c/15b e worker 14b). Guardar sem query e
 // servir com ignoreSearch:false era um miss garantido offline. O bump de
 // versao faz-se por sed global de v8.45.0, por isso as strings ficam
 // literais. Se um ficheiro do precache falhar, a instalacao falha e a
 // cache antiga continua a servir: nunca activar uma versao incompleta.
-const VERSION = "v8.128.0";
+const VERSION = "v8.129.0";
 const CACHE = "muse-andebol-" + VERSION;
 const FILES = [
   "./",
   "./index.html",
-  "./manifest.webmanifest?v=v8.128.0",
-  "./icon.svg?v=v8.128.0",
+  "./manifest.webmanifest?v=v8.129.0",
+  "./icon.svg?v=v8.129.0",
   "./icon.svg",
-  "./nvidia-local.py?v=v8.128.0",
-  "./css/app.css?v=v8.128.0",
-  "./js/atualizar.js?v=v8.128.0",
-  "./js/main.mjs?v=v8.128.0",
-  "./js/contexto.mjs?v=v8.128.0",
-  "./js/00-contratos-dados.mjs?v=v8.128.0",
-  "./js/00b-versao.mjs?v=v8.128.0",
-  "./js/00c-estado-central.mjs?v=v8.128.0",
-  "./js/00d-componentes-ui.mjs?v=v8.128.0",
-  "./js/00e-adaptadores.mjs?v=v8.128.0",
-  "./js/00f-ecra-escalao.mjs?v=v8.128.0",
-  "./js/00g-carregamento-lazy.mjs?v=v8.128.0",
-  "./js/01a-nucleo-estatistico.mjs?v=v8.128.0",
-  "./js/01-utils-xg.mjs?v=v8.128.0",
-  "./js/01b-campo-oficial.mjs?v=v8.128.0",
-  "./js/02-store-migracao.mjs?v=v8.128.0",
-  "./js/02b-armazenamento-local.mjs?v=v8.128.0",
-  "./js/03-live-core.mjs?v=v8.128.0",
-  "./js/04-jogos-equipas-perfis.mjs?v=v8.128.0",
-  "./js/04a-jogos.mjs?v=v8.128.0",
-  "./js/04b-perfil-atleta.mjs?v=v8.128.0",
-  "./js/04c-perfil-equipa.mjs?v=v8.128.0",
-  "./js/04d-jogo-terminado.mjs?v=v8.128.0",
-  "./js/06c-live-resumo.mjs?v=v8.128.0",
-  "./js/06d-live-individual.mjs?v=v8.128.0",
-  "./js/06e-live-eventos.mjs?v=v8.128.0",
-  "./js/06f-live-mapas-plusminus.mjs?v=v8.128.0",
-  "./js/06g-live-render.mjs?v=v8.128.0",
-  "./js/07a-exportacao.mjs?v=v8.128.0",
-  "./js/07b-drive-config.mjs?v=v8.128.0",
-  "./js/07c-video-base-cortes.mjs?v=v8.128.0",
-  "./js/07d-video-exportacao.mjs?v=v8.128.0",
-  "./js/07e-video-analise-local.mjs?v=v8.128.0",
-  "./js/07f-video-nvidia.mjs?v=v8.128.0",
-  "./js/07g-video-tracking.mjs?v=v8.128.0",
-  "./js/07h-video-consulta.mjs?v=v8.128.0",
-  "./js/07i-video-revisao-bind.mjs?v=v8.128.0",
-  "./js/08a-equipas-catalogo.mjs?v=v8.128.0",
-  "./js/08c-definicoes.mjs?v=v8.128.0",
-  "./js/08e-criar-hoje.mjs?v=v8.128.0",
-  "./js/08f-consulta-jogos-equipas.mjs?v=v8.128.0",
-  "./js/08g-navegacao.mjs?v=v8.128.0",
-  "./js/09d-drive-inspeccao.mjs?v=v8.128.0",
-  "./js/09e-drive-merge.mjs?v=v8.128.0",
-  "./js/09f-drive-derivados.mjs?v=v8.128.0",
-  "./js/09g-drive-fragmentos.mjs?v=v8.128.0",
-  "./js/09h-drive-sync.mjs?v=v8.128.0",
-  "./js/09i-drive-definicoes.mjs?v=v8.128.0",
-  "./js/09j-drive-ui-restauro.mjs?v=v8.128.0",
-  "./js/09k-drive-ligacao-ficheiros.mjs?v=v8.128.0",
-  "./js/05-relatorios-fap.mjs?v=v8.128.0",
-  "./js/06-live-render.mjs?v=v8.128.0",
-  "./js/06b-live-leitura.mjs?v=v8.128.0",
-  "./js/07-export-drive-config.mjs?v=v8.128.0",
-  "./js/08-tabs-consulta.mjs?v=v8.128.0",
-  "./js/08b-consulta-abas.mjs?v=v8.128.0",
-  "./js/09-drive.mjs?v=v8.128.0",
-  "./js/09b-drive-merge-sync.mjs?v=v8.128.0",
-  "./js/09c-nvidia-definicoes.mjs?v=v8.128.0",
-  "./js/10-main-boot.mjs?v=v8.128.0",
-  "./js/11-etapa3-treino.mjs?v=v8.128.0",
-  "./js/11b-etapa3-voz.mjs?v=v8.128.0",
-  "./js/12-etapa4-posses.mjs?v=v8.128.0",
-  "./js/13-fragmentos-drive.mjs?v=v8.128.0",
-  "./js/14-fase4-core.mjs?v=v8.128.0",
-  "./js/14b-fase4-worker.mjs?v=v8.128.0",
-  "./js/14c-fase4-ui.mjs?v=v8.128.0",
-  "./js/15-fase5-core.mjs?v=v8.128.0",
-  "./js/15b-fase5-ui.mjs?v=v8.128.0",
-  "./js/16-etapa8-decisao.mjs?v=v8.128.0",
-  "./js/17-pacote-prioritario.mjs?v=v8.128.0",
-  "./js/17b-pacote-ui.mjs?v=v8.128.0",
-  "./js/18-identidade-posicoes.mjs?v=v8.128.0",
-  "./js/19-plus-minus.mjs?v=v8.128.0",
-  "./js/20-seguranca-aparelhos.mjs?v=v8.128.0",
-  "./js/21-bloqueio-local.mjs?v=v8.128.0",
-  "./js/22a-posjogo-base.mjs?v=v8.128.0",
-  "./js/22b-posjogo-analise.mjs?v=v8.128.0",
-  "./js/22c-posjogo-metadados.mjs?v=v8.128.0",
-  "./js/22d-posjogo-ambito.mjs?v=v8.128.0",
-  "./js/22-posjogo-sync.mjs?v=v8.128.0",
-  "./js/23-onboarding-google.mjs?v=v8.128.0",
-  "./js/24-cortes-automaticos.mjs?v=v8.128.0",
-  "./js/25-revisao-cortes.mjs?v=v8.128.0",
-  "./js/26-exportacao-cortes.mjs?v=v8.128.0",
-  "./js/27-consulta-cortes.mjs?v=v8.128.0",
-  "./js/28-analise-local-mp4.mjs?v=v8.128.0",
-  "./js/29-poc-nvidia.mjs?v=v8.128.0",
-  "./js/30-tracking-poc.mjs?v=v8.128.0",
-  "./js/31-video-abas-nvidia.mjs?v=v8.128.0",
-  "./js/32-playbook.mjs?v=v8.128.0",
-  "./js/33-playbook-eficacia.mjs?v=v8.128.0",
-  "./js/34-playbook-tendencias.mjs?v=v8.128.0",
-  "./js/35-coach-os.mjs?v=v8.128.0",
-  "./js/36-recuperacao.mjs?v=v8.128.0",
-  "./js/37-coach-os-cobertura.mjs?v=v8.128.0",
-  "./js/38-organizacao-equipas.mjs?v=v8.128.0"
+  "./nvidia-local.py?v=v8.129.0",
+  "./css/app.css?v=v8.129.0",
+  "./js/atualizar.js?v=v8.129.0",
+  "./js/main.mjs?v=v8.129.0",
+  "./js/contexto.mjs?v=v8.129.0",
+  "./js/00-contratos-dados.mjs?v=v8.129.0",
+  "./js/00b-versao.mjs?v=v8.129.0",
+  "./js/00c-estado-central.mjs?v=v8.129.0",
+  "./js/00d-componentes-ui.mjs?v=v8.129.0",
+  "./js/00e-adaptadores.mjs?v=v8.129.0",
+  "./js/00f-ecra-escalao.mjs?v=v8.129.0",
+  "./js/00g-carregamento-lazy.mjs?v=v8.129.0",
+  "./js/01a-nucleo-estatistico.mjs?v=v8.129.0",
+  "./js/01-utils-xg.mjs?v=v8.129.0",
+  "./js/01b-campo-oficial.mjs?v=v8.129.0",
+  "./js/02-store-migracao.mjs?v=v8.129.0",
+  "./js/02b-armazenamento-local.mjs?v=v8.129.0",
+  "./js/03-live-core.mjs?v=v8.129.0",
+  "./js/04-jogos-equipas-perfis.mjs?v=v8.129.0",
+  "./js/04a-jogos.mjs?v=v8.129.0",
+  "./js/04b-perfil-atleta.mjs?v=v8.129.0",
+  "./js/04c-perfil-equipa.mjs?v=v8.129.0",
+  "./js/04d-jogo-terminado.mjs?v=v8.129.0",
+  "./js/06c-live-resumo.mjs?v=v8.129.0",
+  "./js/06d-live-individual.mjs?v=v8.129.0",
+  "./js/06e-live-eventos.mjs?v=v8.129.0",
+  "./js/06f-live-mapas-plusminus.mjs?v=v8.129.0",
+  "./js/06g-live-render.mjs?v=v8.129.0",
+  "./js/07a-exportacao.mjs?v=v8.129.0",
+  "./js/07b-drive-config.mjs?v=v8.129.0",
+  "./js/07c-video-base-cortes.mjs?v=v8.129.0",
+  "./js/07d-video-exportacao.mjs?v=v8.129.0",
+  "./js/07e-video-analise-local.mjs?v=v8.129.0",
+  "./js/07f-video-nvidia.mjs?v=v8.129.0",
+  "./js/07g-video-tracking.mjs?v=v8.129.0",
+  "./js/07h-video-consulta.mjs?v=v8.129.0",
+  "./js/07i-video-revisao-bind.mjs?v=v8.129.0",
+  "./js/08a-equipas-catalogo.mjs?v=v8.129.0",
+  "./js/08c-definicoes.mjs?v=v8.129.0",
+  "./js/08e-criar-hoje.mjs?v=v8.129.0",
+  "./js/08f-consulta-jogos-equipas.mjs?v=v8.129.0",
+  "./js/08g-navegacao.mjs?v=v8.129.0",
+  "./js/09d-drive-inspeccao.mjs?v=v8.129.0",
+  "./js/09e-drive-merge.mjs?v=v8.129.0",
+  "./js/09f-drive-derivados.mjs?v=v8.129.0",
+  "./js/09g-drive-fragmentos.mjs?v=v8.129.0",
+  "./js/09h-drive-sync.mjs?v=v8.129.0",
+  "./js/09i-drive-definicoes.mjs?v=v8.129.0",
+  "./js/09j-drive-ui-restauro.mjs?v=v8.129.0",
+  "./js/09k-drive-ligacao-ficheiros.mjs?v=v8.129.0",
+  "./js/05-relatorios-fap.mjs?v=v8.129.0",
+  "./js/06-live-render.mjs?v=v8.129.0",
+  "./js/06b-live-leitura.mjs?v=v8.129.0",
+  "./js/07-export-drive-config.mjs?v=v8.129.0",
+  "./js/08-tabs-consulta.mjs?v=v8.129.0",
+  "./js/08b-consulta-abas.mjs?v=v8.129.0",
+  "./js/09-drive.mjs?v=v8.129.0",
+  "./js/09b-drive-merge-sync.mjs?v=v8.129.0",
+  "./js/09c-nvidia-definicoes.mjs?v=v8.129.0",
+  "./js/10-main-boot.mjs?v=v8.129.0",
+  "./js/11-etapa3-treino.mjs?v=v8.129.0",
+  "./js/11b-etapa3-voz.mjs?v=v8.129.0",
+  "./js/12-etapa4-posses.mjs?v=v8.129.0",
+  "./js/13-fragmentos-drive.mjs?v=v8.129.0",
+  "./js/14-fase4-core.mjs?v=v8.129.0",
+  "./js/14b-fase4-worker.mjs?v=v8.129.0",
+  "./js/14c-fase4-ui.mjs?v=v8.129.0",
+  "./js/15-fase5-core.mjs?v=v8.129.0",
+  "./js/15b-fase5-ui.mjs?v=v8.129.0",
+  "./js/16-etapa8-decisao.mjs?v=v8.129.0",
+  "./js/17-pacote-prioritario.mjs?v=v8.129.0",
+  "./js/17b-pacote-ui.mjs?v=v8.129.0",
+  "./js/18-identidade-posicoes.mjs?v=v8.129.0",
+  "./js/19-plus-minus.mjs?v=v8.129.0",
+  "./js/20-seguranca-aparelhos.mjs?v=v8.129.0",
+  "./js/21-bloqueio-local.mjs?v=v8.129.0",
+  "./js/22a-posjogo-base.mjs?v=v8.129.0",
+  "./js/22b-posjogo-analise.mjs?v=v8.129.0",
+  "./js/22c-posjogo-metadados.mjs?v=v8.129.0",
+  "./js/22d-posjogo-ambito.mjs?v=v8.129.0",
+  "./js/22-posjogo-sync.mjs?v=v8.129.0",
+  "./js/23-onboarding-google.mjs?v=v8.129.0",
+  "./js/24-cortes-automaticos.mjs?v=v8.129.0",
+  "./js/25-revisao-cortes.mjs?v=v8.129.0",
+  "./js/26-exportacao-cortes.mjs?v=v8.129.0",
+  "./js/27-consulta-cortes.mjs?v=v8.129.0",
+  "./js/28-analise-local-mp4.mjs?v=v8.129.0",
+  "./js/29-poc-nvidia.mjs?v=v8.129.0",
+  "./js/30-tracking-poc.mjs?v=v8.129.0",
+  "./js/31-video-abas-nvidia.mjs?v=v8.129.0",
+  "./js/32-playbook.mjs?v=v8.129.0",
+  "./js/33-playbook-eficacia.mjs?v=v8.129.0",
+  "./js/34-playbook-tendencias.mjs?v=v8.129.0",
+  "./js/35-coach-os.mjs?v=v8.129.0",
+  "./js/36-recuperacao.mjs?v=v8.129.0",
+  "./js/37-coach-os-cobertura.mjs?v=v8.129.0",
+  "./js/38-organizacao-equipas.mjs?v=v8.129.0"
 ];
 
 self.addEventListener("install", e => {
@@ -128,7 +128,7 @@ self.addEventListener("install", e => {
       for (let attempt = 0; attempt < 3; attempt++) {
         try {
           const res = await fetch(f, { cache: attempt === 0 &&
-            f.includes("?v=") ? "default" : "no-cache" });
+            f.includes("?v=") ? "default" : "reload" });
           if (!res.ok) throw new Error(res.status + " " + f);
           return res;
         } catch (err) {
@@ -240,46 +240,42 @@ self.addEventListener("fetch", e => {
     // offline = 503 explicito (o chamador lazy mostra erro e retry);
     // nunca servir HTML nem codigo de outra versao no lugar do modulo.
     e.respondWith((async () => {
-      const hit = await caches.match(e.request, { ignoreSearch: false });
+      const own = await caches.open(CACHE);
+      const hit = await own.match(e.request, { ignoreSearch: false }) ||
+        await caches.match(e.request, { ignoreSearch: false });
       if (hit) return hit;
       try {
         const res = await fetch(e.request);
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put(e.request, copy));
-        }
+        if (res.ok) own.put(e.request, res.clone());
         return res;
       } catch (err) { return offlineResponse(e.request); }
     })());
     return;
   }
   if (e.request.mode === "navigate") {
-    // Cache-first: abrir/retomar nao gera pedido ao Pages. A versao nova
-    // entra pela verificacao SW limitada (6 h) e um reload controlado;
-    // sem cache, um unico fetch normal, sem retry nem cache-busting.
+    // Cache-first SO da cache desta versao: caches.match global podia
+    // devolver index.html antigo da cache anterior retida (28 Dez:
+    // recuperacao instalava novo e abria HTML velho ate Esvaziar caches).
     e.respondWith((async () => {
-      const hit = await caches.match("./index.html");
+      const own = await caches.open(CACHE);
+      const hit = await own.match("./index.html");
       if (hit) return hit;
       try {
         const res = await fetch(e.request);
-        if (res.ok) {
-          const copy = res.clone();
-          caches.open(CACHE).then(c => c.put("./index.html", copy));
-        }
+        if (res.ok) own.put("./index.html", res.clone());
         return res;
       } catch (err) { return offlineResponse(e.request); }
     })());
     return;
   }
   e.respondWith((async () => {
-    const hit = await caches.match(e.request, { ignoreSearch: false });
+    const own = await caches.open(CACHE);
+    const hit = await own.match(e.request, { ignoreSearch: false }) ||
+      await caches.match(e.request, { ignoreSearch: false });
     if (hit) return hit;
     try {
       const res = await fetch(e.request);
-      if (res.ok) {
-        const copy = res.clone();
-        caches.open(CACHE).then(c => c.put(e.request, copy));
-      }
+      if (res.ok) own.put(e.request, res.clone());
       return res;
     } catch (err) { return offlineResponse(e.request); }
   })());

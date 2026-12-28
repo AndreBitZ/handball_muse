@@ -215,7 +215,8 @@ await timed("update desde v8.119.0 marcador rede nao cache antiga", 1000, async 
 
 await timed("update desde v8.121.0 recuperacao raiz e precache retry", 1000, async () => {
   const recovery = read("atualizar.html");
-  for (const needle of ['fetch("app/versao.txt", { cache: "no-store" })',
+  for (const needle of ['fetch("app/versao.txt?hm=" + Date.now(), { cache: "no-store" })',
+      "data-recovery-version", "freshRecovery", 'fetch("app/sw.js", { cache: "reload" })',,
       'register("app/sw.js"', 'scope: "app/"', "HM_SKIP_WAITING",
       "activeGame()", "manualUntil", "HM_VERSION",
       "service worker activo continua anterior"])
@@ -254,6 +255,46 @@ await timed("update desde v8.121.0 recuperacao raiz e precache retry", 1000, asy
   await installed;
   assert.ok(failedOnce && puts > 50,
     "precache retry tem de completar apos falha transitória: puts=" + puts);
+});
+
+await timed("update cache anterior retida nao serve index antigo", 1000, async () => {
+  // 28 Dez Mac: recuperacao abriu, continuou antigo e so Esvaziar
+  // caches resolveu. Causa provavel no codigo: navegacao usava
+  // caches.match global e a cache anterior retida ganhava ao index
+  // novo. Navegacao le so a cache propria; asset lazy exacto antigo
+  // continua acessivel para pagina antiga ainda aberta.
+  const handlers = {};
+  const prev = version.replace(/\.(\d+)$/, (_, n) => "." + (+n - 1));
+  const ownIndex = new Response(version, { status: 200 });
+  const oldIndex = new Response(prev, { status: 200 });
+  const oldLazy = new Response("lazy-" + prev, { status: 200 });
+  const sandbox = {
+    console, URL, Response, Promise, Date, setTimeout,
+    location: { origin: "https://example.test" },
+    registration: { active: {} }, skipWaiting: async () => {},
+    clients: { claim: async () => {} },
+    addEventListener: (n, fn) => { handlers[n] = fn; },
+    caches: {
+      open: async name => ({ match: async req =>
+          name.endsWith(version) && String(req.url || req).includes("index.html")
+            ? ownIndex.clone() : null,
+        put: async () => {}, keys: async () => [], delete: async () => true }),
+      match: async req => String(req.url || req).includes("lazy")
+        ? oldLazy.clone() : oldIndex.clone(),
+      keys: async () => ["muse-andebol-" + prev, "muse-andebol-" + version],
+      delete: async () => true },
+    fetch: async () => { throw new Error("offline"); } };
+  sandbox.self = sandbox;
+  vm.runInNewContext(read("app/sw.js"), sandbox);
+  const ask = async (url, mode = "cors") => {
+    let promised;
+    handlers.fetch({ request: { url, method: "GET", cache: "default", mode },
+      respondWith: p => { promised = p; } });
+    return (await promised).text(); };
+  assert.equal(await ask("https://example.test/app/?atualizar=" + version, "navigate"),
+    version, "navegacao offline usa index da cache propria, nao anterior");
+  assert.equal(await ask("https://example.test/app/js/lazy.mjs?v=" + prev),
+    "lazy-" + prev, "lazy exacto antigo continua para pagina antiga");
 });
 
 await timed("update aviso visivel e botao forca sem auto-reload", 1000, async () => {

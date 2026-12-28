@@ -1,8 +1,8 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.128.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.128.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.128.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.129.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.129.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.129.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -207,8 +207,9 @@ if("serviceWorker" in navigator){
     if(swRegistration)return swRegistration;
     const reg=await navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});
     return watchRegistration(reg);};
-  const installAttempt=async()=>{
+  const installAttempt=async(forceNetwork=false)=>{
     const reg=await ensureRegistration();
+    if(forceNetwork)await fetch("sw.js",{cache:"reload"});
     await reg.update();
     await waitInstalling(reg);
     return reg;};
@@ -221,7 +222,7 @@ if("serviceWorker" in navigator){
     return installAttempt().then(()=>activateWaitingSw(manual))
       .then(()=>{const x=swState();x.failures=0;saveSwState(x);return true;})
       .catch(()=>{swError();return false;});};
-  ctx._checkSwUpdate=checkSwUpdate;ctx._installAttempt=installAttempt;ctx._workerVersion=workerVersion;
+  ctx._checkSwUpdate=checkSwUpdate;ctx._installAttempt=()=>installAttempt(true);ctx._workerVersion=workerVersion;
   // A sonda versao.txt (atualizar.js) forca uma verificacao quando o
   // marcador publicado e mais novo; o travão de 15 min vive na sonda.
   window.__hmCheckSwUpdate=checkSwUpdate;
@@ -263,7 +264,7 @@ const forceUpdate=async targetHint=>{
     showBootStatus("⚠ Este browser não suporta service worker; actualização não forçada. Nada foi apagado.");return false;}
   if(btn){btn.disabled=true;btn.textContent="A confirmar versão publicada…";}
   let published="";
-  try{const r=await fetch("versao.txt",{cache:"no-store"});
+  try{const r=await fetch("versao.txt?hm="+Date.now(),{cache:"no-store"});
     if(!r.ok)throw new Error("HTTP "+r.status);
     published=((await r.text()).match(/v\d+\.\d+\.\d+/)||[])[0]||"";}
   catch(e){restore(targetHint?"Actualizar agora para "+targetHint+" (mantém os jogos)":undefined);
@@ -313,7 +314,7 @@ const forceUpdate=async targetHint=>{
     recoveryRecent=x.recoveryTarget===published&&Date.now()-(x.recoveryAt||0)<600000;
     if(!recoveryRecent){x.recoveryTarget=published;x.recoveryAt=Date.now();
       localStorage.setItem("hm-sw-check-v1",JSON.stringify(x));}}catch(e){}
-  if(!recoveryRecent){location.assign("../atualizar.html?alvo="+encodeURIComponent(published));return true;}
+  if(!recoveryRecent){location.assign("../atualizar.html?hm="+Date.now()+"&alvo="+encodeURIComponent(published));return true;}
   restore("Actualizar agora para "+published+" (mantém os jogos)");
   if(window.__hmNotifyUpdate)window.__hmNotifyUpdate(published);
   showBootStatus("⚠ "+published+" está publicada, mas o service worker activo continua antigo após forçar e recuperar. Continuas em "+

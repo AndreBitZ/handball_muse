@@ -5,7 +5,7 @@
 // SW ou caches: no maximo um reload controlado por alvo, com backoff
 // persistente entre reloads (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.128.0";
+  var TARGET = "v8.129.0";
   var STATE = "hm-update-state-v1";
   var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
   function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }
@@ -140,7 +140,7 @@
       if (activeGame()) { notifyUpdate(target); return; }
       action.disabled = true; action.textContent = "A instalar " + target + "…";
       if (typeof window.__hmForceUpdate === "function") window.__hmForceUpdate(target);
-      else location.assign("../atualizar.html?alvo=" + encodeURIComponent(target));
+      else location.assign("../atualizar.html?hm=" + Date.now() + "&alvo=" + encodeURIComponent(target));
     };
     box.appendChild(text); box.appendChild(action);
     var btn = document.getElementById("updateBtn");
@@ -203,7 +203,7 @@
   // uma por minuto, mesmo com reload/focus/visibility/online.
   // NUNCA sondar index.html: o SW antigo serve-o cache-first e a sonda
   // lia a propria cache (defeito 25 Dez: aparelho preso em v8.119.0 com
-  // v8.128.0 publicada). versao.txt nao entra no precache e o SW novo
+  // v8.129.0 publicada). versao.txt nao entra no precache e o SW novo
   // serve-o so da rede. 429/403/503 ou falha de rede entra em cooldown
   // exponencial; nunca repetir pedidos em loop.
   var probing = false;
@@ -218,7 +218,7 @@
         now < (st.nextProbeAt || 0) || now < (st.cooldownUntil || 0)) return;
     probing = true;
     st.lastProbeAt = now; st.nextProbeAt = now + 60000; saveState(st);
-    fetch("versao.txt", { cache: "no-store" })
+    fetch("versao.txt?hm=" + now, { cache: "no-store" })
       .then(function (r) {
         if (!r.ok) {
           var retry = Number(r.headers && r.headers.get("retry-after")) || 0;

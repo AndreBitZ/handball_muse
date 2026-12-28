@@ -13,7 +13,7 @@ h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;bor
 </style>
 </head>
 <body>
-<main>
+<main data-recovery-version="v8.129.0">
 <h1>Actualizar handball_muse</h1>
 <p id="status">A verificar a versão publicada…</p>
 <p class="hint">Esta página fica fora da app antiga para conseguir instalar a versão nova. Não apaga jogos, dados do Safari, IndexedDB nem caches de dados.</p>
@@ -22,6 +22,7 @@ h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;bor
 </main>
 <script>
 (function () {
+  var RECOVERY_VERSION = "v8.129.0";
   var status = document.getElementById("status");
   var retry = document.getElementById("retry");
   function say(text) { status.textContent = text; }
@@ -61,16 +62,52 @@ h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;bor
       setTimeout(function () { finish(""); }, 1500);
     });
   }
+  function newer(a, b) {
+    var x = a.split(".").map(function (n) { return parseInt(n.replace(/\D/g, ""), 10) || 0; });
+    var y = b.split(".").map(function (n) { return parseInt(n.replace(/\D/g, ""), 10) || 0; });
+    for (var i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] > y[i];
+    return false;
+  }
+  async function freshRecovery(marker) {
+    // Safari pode servir esta pagina da cache HTTP apesar do meta
+    // no-store (meta nao e header; Pages nao deixa definir headers).
+    // Auto-verificar a copia de rede e saltar uma vez com query nova.
+    try {
+      var r = await fetch("atualizar.html?hm=" + Date.now(), { cache: "no-store" });
+      if (!r.ok) return false;
+      var m = (await r.text()).match(/data-recovery-version="(v\d+\.\d+\.\d+)"/);
+      var tried = "";
+      try { tried = sessionStorage.getItem("hmRecoveryFresh") || ""; } catch (e) {}
+      if (m && newer(m[1], RECOVERY_VERSION) && tried !== m[1]) {
+        try { sessionStorage.setItem("hmRecoveryFresh", m[1]); } catch (e) {}
+        say("Página de recuperação antiga (" + RECOVERY_VERSION + "). A abrir a " + m[1] + "…");
+        location.replace("atualizar.html?hm=" + Date.now() +
+          "&alvo=" + encodeURIComponent(marker));
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
   async function installOnce() {
-    var markerResponse = await fetch("app/versao.txt", { cache: "no-store" });
+    var markerResponse = await fetch("app/versao.txt?hm=" + Date.now(), { cache: "no-store" });
     if (!markerResponse.ok) throw new Error("marcador HTTP " + markerResponse.status);
     var marker = ((await markerResponse.text()).match(/v\d+\.\d+\.\d+/) || [])[0] || "";
     if (!marker) throw new Error("marcador de versão ilegível");
-    say("Versão publicada " + marker + ". A instalar sem apagar dados…");
+    say("Recuperação " + RECOVERY_VERSION + " · versão publicada " + marker +
+      ". A instalar sem apagar dados…");
+    if (await freshRecovery(marker)) return;
     var reg = await navigator.serviceWorker.register("app/sw.js", {
       scope: "app/", updateViaCache: "none"
     });
     for (var attempt = 0; attempt < 2; attempt++) {
+      // Forcar rede e refrescar a entrada HTTP de sw.js antes do
+      // reg.update(): Safari/updateViaCache nem sempre chega.
+      var swResponse = await fetch("app/sw.js", { cache: "reload" });
+      if (!swResponse.ok) throw new Error("sw.js HTTP " + swResponse.status);
+      var swVersion = ((await swResponse.text()).match(/VERSION = "(v\d+\.\d+\.\d+)"/) || [])[1] || "";
+      if (swVersion !== marker)
+        throw new Error("sw.js publicado " + (swVersion || "ilegível") +
+          " diverge do marcador " + marker);
       await reg.update();
       if (reg.installing) await waitWorker(reg.installing, ["installed", "activated"], 120000);
       if (reg.waiting) {

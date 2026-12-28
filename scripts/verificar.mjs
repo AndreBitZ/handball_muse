@@ -796,7 +796,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   const watcher = fs.readFileSync(path.join(root, "app/js/atualizar.js"), "utf8");
   const sw = fs.readFileSync(path.join(root, "app/sw.js"), "utf8");
   const boot = fs.readFileSync(path.join(root, "app/js/10-main-boot.mjs"), "utf8");
-  for (const needle of ['fetch("versao.txt", { cache: "no-store" })',
+  for (const needle of ['fetch("versao.txt?hm=" + now, { cache: "no-store" })',
       "nextProbeAt = now + 60000", "Nova actualização", "Actualizar agora", "__hmForceUpdate", "__hmNotifyUpdate"])
     if (!watcher.includes(needle)) throw new Error("sonda versao sem " + needle);
   if (watcher.includes('fetch("index.html"'))
@@ -805,7 +805,8 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("versao.txt tem de ser so rede e fora do precache");
   for (const needle of ["waitInstalling", "window.__hmCheckSwUpdate=checkSwUpdate",
       "nextCheckAt=now+900000", "nextAutoReloadAt=now+900000",
-      'fetch("versao.txt",{cache:"no-store"})', "manualUntil=now+600000",
+      'fetch("versao.txt?hm="+Date.now(),{cache:"no-store"})', "manualUntil=now+600000",
+      'fetch("sw.js",{cache:"reload"})', "atualizar.html?hm=",
       "manualIntent()", "precache incompleto", "HM_VERSION",
       "window.__hmForceUpdate=forceUpdate", "manualTarget=published",
       "service worker activo continua antigo"])
@@ -813,7 +814,8 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   for (const needle of ["fetchPrecache", "attempt < 3"])
     if (!sw.includes(needle)) throw new Error("precache sem retry " + needle);
   const recovery = fs.readFileSync(path.join(root, "atualizar.html"), "utf8");
-  for (const needle of ['fetch("app/versao.txt", { cache: "no-store" })',
+  for (const needle of ['fetch("app/versao.txt?hm=" + Date.now(), { cache: "no-store" })',
+      "data-recovery-version", "freshRecovery", 'fetch("app/sw.js", { cache: "reload" })',,
       'register("app/sw.js"', 'scope: "app/"', "HM_SKIP_WAITING",
       "activeGame()", "manualUntil", "HM_VERSION",
       "service worker activo continua anterior"])
