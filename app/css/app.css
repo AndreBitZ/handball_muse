@@ -554,8 +554,7 @@
   .coachMeta{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-top:12px;color:var(--hm-muted);font-size:var(--hm-text-sm)}
   .formPills{display:inline-flex;gap:4px}.formPill{width:24px;height:24px;font-size:12px;display:grid;place-items:center;
     border-radius:6px;color:#fff;font-weight:700}
-  .formV{background:#15803d}.formE{background:#b45309}.formD{background:#b91c1c}
-  .syncPill{margin-left:auto;color:var(--hm-muted)}
+    .syncPill{margin-left:auto;color:var(--hm-muted)}
   .syncPending{color:var(--hm-accent);font-weight:650}.coachEmpty{position:relative;z-index:1;margin-top:16px;
     padding:16px;border-radius:var(--hm-radius-lg);background:rgba(255,255,255,.12);
     border:1px dashed rgba(255,255,255,.4);display:grid;gap:4px;color:#dbeafe}
@@ -954,9 +953,6 @@
 #panel-equipas .tableWrap{max-width:100%;overflow-x:auto}
 
 /* v8.29.0 Equipa colectiva: clique equipa != clique atleta. */
-#panel-equipas .teamNameLink{display:flex;align-items:center;gap:8px;width:100%;min-height:44px;padding:8px;border:0;background:transparent;color:inherit;text-align:left;font:inherit;cursor:pointer}
-#panel-equipas .teamNameLink>span:last-child{margin-left:auto;color:var(--hm-accent);font-size:12px;font-weight:700;white-space:nowrap}
-#panel-equipas .dashCard h3 .teamNameLink{font-size:inherit;font-weight:650}
 .teamCollective .teamCollectiveSection{margin-top:18px;padding-top:16px;border-top:1px solid var(--border)}
 .teamCollective .teamCollectiveSection h3{margin-top:0}
 .teamCollective .tableWrap{max-width:100%;overflow-x:auto}
@@ -2366,16 +2362,10 @@ text-align:left;padding:13px 12px;white-space:nowrap}
 font-variant-numeric:tabular-nums;white-space:nowrap}
 .tableWrap tbody tr:nth-child(even) td{background:var(--hm-surface-2)}
 .tableWrap tbody tr:hover td{background:var(--hm-primary-soft)}
-.tableWrap .teamNameLink{background:none;border:0;box-shadow:none;padding:0}
 header .hint,header #savedAt,header small{color:#bcd4f2}
 #panel-equipas .teamCards{gap:16px}
 #panel-equipas .dashCard{background:var(--hm-surface);border:1px solid var(--hm-border);border-radius:18px;box-shadow:var(--hm-shadow-md);padding:18px}
 .teamCards .dashCard h3{margin:0 0 8px}
-.teamNameLink{display:flex;align-items:center;gap:11px;width:100%;text-align:left;
-background:none;border:0;padding:2px;font:inherit;color:var(--hm-text);cursor:pointer}
-.teamNameLink b,.teamNameLink{font-size:18px;font-weight:850;letter-spacing:-.015em}
-.teamNameLink span{margin-left:auto;font-size:12px;font-weight:800;color:var(--hm-primary);
-background:var(--hm-primary-soft);border-radius:999px;padding:5px 10px;white-space:nowrap}
 .teamOfficialName{display:block;color:var(--hm-muted);font-size:12.5px;font-weight:650;margin:4px 0 8px}
 .teamIdentityBadges{display:flex;gap:7px;flex-wrap:wrap;margin:8px 0}
 .teamIdentityBadges span{font-size:11px;font-weight:900;letter-spacing:.06em;

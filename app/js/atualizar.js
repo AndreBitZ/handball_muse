@@ -5,7 +5,7 @@
 // SW ou caches: no maximo um reload controlado por alvo, com backoff
 // persistente entre reloads (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.127.0";
+  var TARGET = "v8.128.0";
   var STATE = "hm-update-state-v1";
   var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
   function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }
@@ -111,17 +111,49 @@
     }
   })();
   var navigating = false;
-  function deferForActiveGame(target) {
+  function notifyUpdate(target) {
+    var current = footerVersion() || TARGET;
+    if (!target || !newer(target, current)) return;
+    var active = activeGame();
+    var box = document.getElementById("hmUpdateNotice");
+    if (!box) {
+      box = document.createElement("div"); box.id = "hmUpdateNotice";
+      box.setAttribute("role", "alert"); box.setAttribute("aria-live", "polite");
+      box.style.cssText = "position:sticky;top:8px;z-index:9999;margin:10px;" +
+        "padding:14px;border:2px solid #f2b544;border-radius:16px;" +
+        "background:#263746;color:#fff8e7;font-weight:700;box-shadow:0 8px 28px rgba(0,0,0,.35)";
+      var anchor = document.getElementById("bootStatus");
+      if (anchor && anchor.parentNode) anchor.parentNode.insertBefore(box, anchor.nextSibling);
+      else if (document.body) document.body.insertBefore(box, document.body.firstChild);
+    }
+    box.hidden = false; box.textContent = "";
+    var text = document.createElement("span");
+    text.textContent = "Nova actualização " + target + " disponível. Estás em " +
+      current + (active ? ". Actualiza após o jogo; nada será recarregado agora." :
+      ". Carrega em Actualizar agora para instalar e abrir a nova versão.");
+    var action = document.createElement("button");
+    action.type = "button"; action.className = "hm-btn";
+    action.classList.add("hm-btn-primary");
+    action.style.marginLeft = "12px"; action.disabled = active;
+    action.textContent = active ? "Actualizar após o jogo" : "Actualizar agora";
+    action.onclick = function () {
+      if (activeGame()) { notifyUpdate(target); return; }
+      action.disabled = true; action.textContent = "A instalar " + target + "…";
+      if (typeof window.__hmForceUpdate === "function") window.__hmForceUpdate(target);
+      else location.assign("../atualizar.html?alvo=" + encodeURIComponent(target));
+    };
+    box.appendChild(text); box.appendChild(action);
     var btn = document.getElementById("updateBtn");
-    if (btn) btn.textContent = "Actualização " + target +
-      " disponível após o jogo (mantém os jogos)";
+    if (btn) { btn.dataset.updateTarget = target;
+      btn.textContent = active ? "Actualização " + target + " após o jogo" :
+        "Actualizar agora para " + target + " (mantém os jogos)"; }
   }
+  window.__hmNotifyUpdate = notifyUpdate;
+  function deferForActiveGame(target) { notifyUpdate(target); }
   function cleanNavigate(target) {
     if (activeGame()) { deferForActiveGame(target); return; }
     if (navigator && navigator.onLine === false) {
-      var btn0 = document.getElementById("updateBtn");
-      if (btn0) btn0.textContent = "Actualização " + target +
-        " disponível quando voltar a ligação (cópia offline mantida)";
+      notifyUpdate(target);
       return;
     }
     var now = Date.now(), st = state();
@@ -159,38 +191,33 @@
       }
       return;
     }
-    if (footerIsJs() && footerVersion() && footerVersion() !== TARGET)
-      maybeUpdate(TARGET);
+    if (footerIsJs() && footerVersion() && footerVersion() !== TARGET) {
+      var manual = false;
+      try { var sw = JSON.parse(localStorage.getItem("hm-sw-check-v1") || "{}");
+        manual = Date.now() < (sw.manualUntil || 0) && sw.manualTarget === TARGET;
+      } catch (e) {}
+      if (manual) maybeUpdate(TARGET); else notifyUpdate(TARGET);
+    }
   }
   // 2) Sondagem persistente do marcador minusculo versao.txt: no maximo
-  // uma de 15 em 15 minutos, mesmo com reload/focus/visibility/online.
+  // uma por minuto, mesmo com reload/focus/visibility/online.
   // NUNCA sondar index.html: o SW antigo serve-o cache-first e a sonda
   // lia a propria cache (defeito 25 Dez: aparelho preso em v8.119.0 com
-  // v8.127.0 publicada). versao.txt nao entra no precache e o SW novo
+  // v8.128.0 publicada). versao.txt nao entra no precache e o SW novo
   // serve-o so da rede. 429/403/503 ou falha de rede entra em cooldown
   // exponencial; nunca repetir pedidos em loop.
   var probing = false;
-  function triggerSwUpdate(target, retry) {
-    if (activeGame()) { deferForActiveGame(target); return; }
-    if (typeof window.__hmCheckSwUpdate === "function") {
-      // Forca uma verificacao SW (a sonda ja esta limitada a 15 min);
-      // activar o SW em espera e o reload controlado vivem no boot,
-      // que confirma a gravacao local e respeita jogo activo.
-      window.__hmCheckSwUpdate(false, true);
-      var btn = document.getElementById("updateBtn");
-      if (btn) btn.textContent = "Actualização " + target +
-        " detectada; a instalar (mantém os jogos)";
-      return;
-    }
-    if (!retry) { setTimeout(function () { triggerSwUpdate(target, true); }, 8000); return; }
-    maybeUpdate(target); // sem SW: reload controlado com backoff
+  function triggerSwUpdate(target) {
+    // André, 28 Dez: detectar nao instala nem recarrega sozinho.
+    // Mostra notificacao visivel; so o botao Actualizar agora forca.
+    notifyUpdate(target);
   }
   function probe() {
     var now = Date.now(), st = state();
     if (probing || !window.fetch || navigator.onLine === false ||
         now < (st.nextProbeAt || 0) || now < (st.cooldownUntil || 0)) return;
     probing = true;
-    st.lastProbeAt = now; st.nextProbeAt = now + 900000; saveState(st);
+    st.lastProbeAt = now; st.nextProbeAt = now + 60000; saveState(st);
     fetch("versao.txt", { cache: "no-store" })
       .then(function (r) {
         if (!r.ok) {
@@ -205,7 +232,7 @@
       })
       .then(function (txt) {
         var m = /(v\d+\.\d+\.\d+)/.exec(txt || "");
-        if (m && newer(m[1], TARGET)) triggerSwUpdate(m[1], false);
+        if (m && newer(m[1], TARGET)) triggerSwUpdate(m[1]);
       }).catch(function () {
         st.failures = (st.failures || 0) + 1;
         st.cooldownUntil = Date.now() +
@@ -214,7 +241,7 @@
       }).then(function () { probing = false; });
   }
   setTimeout(checkMismatch, 2500);
-  setTimeout(probe, 4000);
+  setTimeout(probe, 1200);
   document.addEventListener("visibilitychange", function () {
     if (document.visibilityState === "visible") { checkMismatch(); probe(); }
   });

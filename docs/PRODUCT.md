@@ -38,7 +38,10 @@ em separado: filtros, acumuladas, relatórios e conclusões não juntam escalõe
   por provar. Referências externas aproveitam-se só nos pontos úteis.
 - **Offline e toque primeiro.** O registo ao vivo não depende de rede,
   teclado nem rato. Dados ficam no aparelho até o André apagar com
-  confirmação; nenhuma actualização pode apagá-los.
+  confirmação; nenhuma actualização pode apagá-los. Versão nova detectada
+  pelo marcador de rede mostra notificação visível; só **Actualizar
+  agora** força instalação/activação e reload uma vez, adiando com jogo
+  activo e sem fingir sucesso se o service worker activo continuar antigo.
 - **Uma identidade, sem duplicar.** A FAP complementa equipas criadas pelo
   André, não cria equipas paralelas. Dados obtidos (app) e Dados FAP
   (oficial) ficam visivelmente separados. Informação muda de sítio, não se

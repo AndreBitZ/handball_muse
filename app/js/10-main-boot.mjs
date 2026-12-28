@@ -1,8 +1,8 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.127.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.127.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.127.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.128.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.128.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.128.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -133,25 +133,35 @@ if("serviceWorker" in navigator){
     return !swReloaded&&(manualReloadArmed||manualIntent()||
       Date.now()>=(st.nextAutoReloadAt||0));};
   const controlledReload=async()=>{
-    if(!autoReloadAllowed()||hasActiveUnfinishedGame()){
+    if(hasActiveUnfinishedGame()||(!manualReloadArmed&&!manualIntent())){
       swUpdatePending=true;swControllerChanged=true;
-      const btn=$("updateBtn");
-      if(btn)btn.textContent="Actualização disponível; carrega para actualizar uma vez";
+      const target=swState().manualTarget;
+      if(target&&window.__hmNotifyUpdate)window.__hmNotifyUpdate(target);
+      else showBootStatus("Nova actualização instalada e à espera. Carrega em Actualizar agora para abrir a nova versão.");
       return false;}
+    if(!autoReloadAllowed()){swUpdatePending=true;swControllerChanged=true;return false;}
     if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()||!autoReloadAllowed()){
       swUpdatePending=true;swControllerChanged=true;return false;}
     const st=swState(),now=Date.now();
     st.lastAutoReloadAt=now;st.nextAutoReloadAt=now+900000;st.manualUntil=0;saveSwState(st);
     swReloaded=true;location.reload();return true;};
+  const workerVersion=worker=>new Promise(resolve=>{
+    if(!worker||typeof MessageChannel==="undefined")return resolve("");
+    let done=false;const finish=v=>{if(!done){done=true;resolve(v||"");}};
+    try{const ch=new MessageChannel();ch.port1.onmessage=e=>finish(e.data&&e.data.version);
+      worker.postMessage({type:"HM_VERSION"},[ch.port2]);}catch(e){finish("");}
+    setTimeout(()=>finish(""),1500);});
   const activateWaitingSw=async(manual=false)=>{
     const waiting=swRegistration&&swRegistration.waiting;
     if(!waiting)return false;
     if(hasActiveUnfinishedGame()){swUpdatePending=true;
       const btn=$("updateBtn");
       if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";return false;}
-    if(!manual&&!autoReloadAllowed()){swUpdatePending=true;
-      const btn=$("updateBtn");
-      if(btn)btn.textContent="Actualização disponível; carrega para actualizar uma vez";return false;}
+    if(!manual&&!manualIntent()){swUpdatePending=true;
+      workerVersion(waiting).then(target=>{
+        if(target&&window.__hmNotifyUpdate)window.__hmNotifyUpdate(target);
+        else showBootStatus("Nova actualização instalada e à espera. Carrega em Actualizar agora para abrir a nova versão.");});
+      return false;}
     if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()){
       swUpdatePending=true;return false;}
     swUpdatePending=false;if(manual||manualIntent())manualReloadArmed=true;
@@ -165,33 +175,53 @@ if("serviceWorker" in navigator){
         if(installing.state==="installed"&&navigator.serviceWorker.controller)
           activateWaitingSw();});});
     return reg;};
-  // reg.update() resolve antes de o precache terminar: sem esperar pelo
-  // installing, o botao manual via "sem waiting" e recarregava a versao
-  // antiga cache-first. Esperar installed/redundant (tecto 90 s).
-  const waitInstalling=reg=>new Promise((resolve,reject)=>{
-    if(!reg||reg.waiting||!reg.installing)return resolve(!!(reg&&reg.waiting));
-    const worker=reg.installing;let settled=false;
-    const finish=()=>{if(settled)return;settled=true;
-      if(worker.state==="redundant"&&!reg.waiting)
-        reject(new Error("precache incompleto; versão anterior mantida"));
-      else resolve(!!reg.waiting);};
-    worker.addEventListener("statechange",()=>{
-      if(worker.state==="installed"||worker.state==="redundant")finish();});
-    setTimeout(finish,120000);});
+  // reg.update() pode resolver antes de installing/waiting aparecerem
+  // (corrida Safari): ouvir updatefound e esperar installed/redundant.
+  // Sem waiting e com SW activo antigo nao e sucesso: quem chama decide
+  // repetir/recuperar, nunca recarregar a versao antiga a fingir.
+  const waitInstalling=async reg=>{
+    if(!reg)return false;
+    if(reg.waiting)return true;
+    let worker=reg.installing;
+    if(!worker){
+      worker=await new Promise(resolve=>{let done=false;
+        const finish=()=>{if(!done){done=true;resolve(reg.installing||null);}};
+        reg.addEventListener("updatefound",finish,{once:true});
+        setTimeout(finish,750);});
+    }
+    if(!worker)return !!reg.waiting;
+    if(worker.state==="installed")return !!reg.waiting;
+    if(worker.state==="redundant"&&!reg.waiting)
+      throw new Error("precache incompleto; versão anterior mantida");
+    await new Promise((resolve,reject)=>{let done=false;
+      const finish=()=>{if(done)return;done=true;
+        if(worker.state==="redundant"&&!reg.waiting)
+          reject(new Error("precache incompleto; versão anterior mantida"));
+        else resolve();};
+      worker.addEventListener("statechange",()=>{
+        if(worker.state==="installed"||worker.state==="redundant"||
+           worker.state==="activated")finish();});
+      setTimeout(finish,120000);});
+    return !!reg.waiting;};
+  const ensureRegistration=async()=>{
+    if(swRegistration)return swRegistration;
+    const reg=await navigator.serviceWorker.register("sw.js",{updateViaCache:"none"});
+    return watchRegistration(reg);};
+  const installAttempt=async()=>{
+    const reg=await ensureRegistration();
+    await reg.update();
+    await waitInstalling(reg);
+    return reg;};
   const checkSwUpdate=(manual=false,force=false)=>{const now=Date.now(),st=swState();
     if(!manual&&!force&&(now<(st.nextCheckAt||0)||navigator.onLine===false))return Promise.resolve(false);
     if(navigator.onLine===false)return Promise.resolve(false);
     st.lastCheckAt=now;st.nextCheckAt=now+900000;
     if(manual)st.manualUntil=now+600000;
     saveSwState(st);
-    const done=()=>{const x=swState();x.failures=0;saveSwState(x);hideBootStatus();return true;};
-    if(!swRegistration)return navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
-      .then(watchRegistration).then(reg=>reg.update().then(()=>waitInstalling(reg)))
-      .then(()=>activateWaitingSw(manual)).then(done).catch(()=>{swError();return false;});
-    return swRegistration.update().then(()=>waitInstalling(swRegistration))
-      .then(()=>activateWaitingSw(manual))
-      .then(done).catch(()=>{swError();return false;});};
-  ctx._checkSwUpdate=checkSwUpdate;
+    return installAttempt().then(()=>activateWaitingSw(manual))
+      .then(()=>{const x=swState();x.failures=0;saveSwState(x);return true;})
+      .catch(()=>{swError();return false;});};
+  ctx._checkSwUpdate=checkSwUpdate;ctx._installAttempt=installAttempt;ctx._workerVersion=workerVersion;
   // A sonda versao.txt (atualizar.js) forca uma verificacao quando o
   // marcador publicado e mais novo; o travão de 15 min vive na sonda.
   window.__hmCheckSwUpdate=checkSwUpdate;
@@ -211,42 +241,87 @@ if("serviceWorker" in navigator){
     if(document.visibilityState==="visible")checkSwUpdate();});
   window.addEventListener("pageshow",()=>checkSwUpdate());
 }
-$("updateBtn").onclick = async () => {
+const versionParts=v=>{const m=/v?(\d+)\.(\d+)\.(\d+)/.exec(v||"");
+  return m?[+m[1],+m[2],+m[3]]:null;};
+const versionNewer=(a,b)=>{const x=versionParts(a),y=versionParts(b);
+  if(!x||!y)return false;for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false;};
+// Botao/notificacao Actualizar agora (Andre, 28 Dez): um clique forca.
+// Confirma marcador so-rede, grava intencao+alvo, forca reg.update(),
+// espera precache, activa waiting, confirma SW activo e so entao
+// recarrega uma vez. Se o SW activo continuar antigo apos duas
+// tentativas, vai uma vez a pagina de recuperacao fora do scope; se
+// ja voltou dela sem concluir, erro visivel em vez de loop/fingimento.
+const forceUpdate=async targetHint=>{
   const btn=$("updateBtn");
-  const restore=()=>{if(btn){btn.disabled=false;
-    btn.textContent="Actualizar app (mantém os jogos)";}};
+  const restore=label=>{if(btn){btn.disabled=false;
+    btn.textContent=label||"Actualizar app (mantém os jogos)";}};
   if(hasActiveUnfinishedGame()){
     if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
-    showBootStatus("⚠ Actualização adiada: há um jogo activo por terminar. Nada foi limpo nem recarregado.");return;}
-  if(btn){btn.disabled=true;btn.textContent="A confirmar gravação local…";}
-  if(!await confirmLocalSaveForUpdate()){restore();
-    showBootStatus("⚠ Actualização adiada: o IndexedDB ainda não confirmou a gravação local. Nada foi limpo nem recarregado.");return;}
-  if(hasActiveUnfinishedGame()){restore();return;}
-  if(btn)btn.textContent="A verificar uma vez…";
-  // Manual e explicito: uma verificacao (espera o precache), sem apagar
-  // SW/caches/dados nem cache-busting repetido. Se houver SW em espera,
-  // activa e o controllerchange faz o reload controlado. Sem waiting,
-  // confirmar no marcador versao.txt (so rede): recarregar a versao
-  // antiga cache-first fingindo actualizar foi o defeito de 25 Dez.
-  const ok=ctx._checkSwUpdate?await ctx._checkSwUpdate(true):false;
-  if(hasActiveUnfinishedGame()){restore();return;}
-  if(ok&&ctx._activateWaitingSw&&await ctx._activateWaitingSw(true))return;
-  if(!ok){restore();return;}
+    if(targetHint&&window.__hmNotifyUpdate)window.__hmNotifyUpdate(targetHint);
+    showBootStatus("⚠ Actualização adiada: há um jogo activo por terminar. Nada foi limpo nem recarregado.");return false;}
+  if(!("serviceWorker" in navigator)){
+    showBootStatus("⚠ Este browser não suporta service worker; actualização não forçada. Nada foi apagado.");return false;}
+  if(btn){btn.disabled=true;btn.textContent="A confirmar versão publicada…";}
   let published="";
   try{const r=await fetch("versao.txt",{cache:"no-store"});
-    if(r.ok)published=((await r.text()).match(/v\d+\.\d+\.\d+/)||[])[0]||"";}catch(e){}
-  const newerPublished=published&&published!==ASSET_VERSION&&
-    published.localeCompare(ASSET_VERSION,undefined,{numeric:true})>0;
-  if(newerPublished){
-    if(btn){btn.disabled=false;
-      btn.textContent="Actualização "+published+" detectada; carrega outra vez para instalar";}
-    showBootStatus("⚠ A versão publicada é "+published+" e este aparelho está em "+
-      ASSET_VERSION+". A instalação não concluiu nesta tentativa; nada foi apagado. Carrega outra vez em Actualizar app.");
-    return;}
-  restore();
-  showBootStatus("✓ Já estás na versão publicada "+ASSET_VERSION+
-    " (JS). Dados locais intactos; nada foi limpo.");
+    if(!r.ok)throw new Error("HTTP "+r.status);
+    published=((await r.text()).match(/v\d+\.\d+\.\d+/)||[])[0]||"";}
+  catch(e){restore(targetHint?"Actualizar agora para "+targetHint+" (mantém os jogos)":undefined);
+    showBootStatus("⚠ Sem ligação ao confirmar a versão publicada. A cópia offline e os dados locais estão intactos.");return false;}
+  if(!published){restore();showBootStatus("⚠ Marcador de versão ilegível; nada foi recarregado nem apagado.");return false;}
+  if(!versionNewer(published,ASSET_VERSION)){
+    restore();showBootStatus("✓ Já estás na versão publicada "+ASSET_VERSION+" (JS). Dados locais intactos; nada foi limpo.");return true;}
+  if(btn)btn.textContent="A confirmar gravação local…";
+  if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()){
+    restore("Actualizar agora para "+published+" (mantém os jogos)");
+    if(window.__hmNotifyUpdate)window.__hmNotifyUpdate(published);
+    showBootStatus("⚠ Actualização adiada: gravação local por confirmar ou jogo activo. Nada foi limpo nem recarregado.");return false;}
+  const st=ctx._swState?ctx._swState():null;
+  try{const x=JSON.parse(localStorage.getItem("hm-sw-check-v1")||"{}")||{};
+    x.manualUntil=Date.now()+600000;x.manualTarget=published;x.nextCheckAt=0;
+    localStorage.setItem("hm-sw-check-v1",JSON.stringify(x));}catch(e){}
+  if(btn)btn.textContent="A instalar "+published+"…";
+  showBootStatus("A instalar "+published+" sem apagar jogos nem dados do Safari…");
+  try{
+    for(let attempt=0;attempt<2;attempt++){
+      const reg=await ctx._installAttempt();
+      if(hasActiveUnfinishedGame())throw new Error("jogo activo");
+      if(reg.waiting){
+        const waiting=reg.waiting;
+        if(!await ctx._activateWaitingSw(true))throw new Error("activação adiada");
+        await new Promise(resolve=>{let done=false;const finish=()=>{if(!done){done=true;resolve();}};
+          navigator.serviceWorker.addEventListener("controllerchange",finish,{once:true});
+          waiting.addEventListener("statechange",()=>{if(waiting.state==="activated")finish();});
+          setTimeout(finish,30000);});
+        if(hasActiveUnfinishedGame())throw new Error("jogo activo");
+        location.reload();return true;
+      }
+      if(await ctx._workerVersion(reg.active)===published){
+        location.reload();return true;
+      }
+      if(attempt===0)await new Promise(r=>setTimeout(r,1500));
+    }
+  }catch(e){
+    restore("Actualizar agora para "+published+" (mantém os jogos)");
+    if(window.__hmNotifyUpdate)window.__hmNotifyUpdate(published);
+    showBootStatus("⚠ A instalação de "+published+" não concluiu ("+(e&&e.message||e)+
+      "). Continuas em "+ASSET_VERSION+"; nada foi apagado. Carrega outra vez em Actualizar agora.");
+    return false;
+  }
+  let recoveryRecent=false;
+  try{const x=JSON.parse(localStorage.getItem("hm-sw-check-v1")||"{}")||{};
+    recoveryRecent=x.recoveryTarget===published&&Date.now()-(x.recoveryAt||0)<600000;
+    if(!recoveryRecent){x.recoveryTarget=published;x.recoveryAt=Date.now();
+      localStorage.setItem("hm-sw-check-v1",JSON.stringify(x));}}catch(e){}
+  if(!recoveryRecent){location.assign("../atualizar.html?alvo="+encodeURIComponent(published));return true;}
+  restore("Actualizar agora para "+published+" (mantém os jogos)");
+  if(window.__hmNotifyUpdate)window.__hmNotifyUpdate(published);
+  showBootStatus("⚠ "+published+" está publicada, mas o service worker activo continua antigo após forçar e recuperar. Continuas em "+
+    ASSET_VERSION+"; nada foi apagado. Mantém a ligação e carrega outra vez em Actualizar agora.");
+  return false;
 };
+window.__hmForceUpdate=forceUpdate;
+$("updateBtn").onclick=()=>forceUpdate($("updateBtn").dataset.updateTarget||"");
 // Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
 // Etapa 7 + v8.33.0 performance: primeiro ecra rapido e honesto.

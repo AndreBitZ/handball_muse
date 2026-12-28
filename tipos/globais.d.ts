@@ -8,6 +8,8 @@ interface Window {
   skipWaiting?: () => Promise<void>;
   clients?: Clients;
   __hmCheckSwUpdate?: (manual?: boolean, force?: boolean) => Promise<boolean>;
+  __hmForceUpdate?: (target?: string) => Promise<boolean>;
+  __hmNotifyUpdate?: (target: string) => void;
 }
 interface Error {
   code?: string | number;

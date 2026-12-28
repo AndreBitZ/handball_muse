@@ -50,6 +50,17 @@ h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;bor
       setTimeout(function () { finish(states.indexOf(worker.state) >= 0); }, timeout);
     });
   }
+  function workerVersion(worker) {
+    return new Promise(function (resolve) {
+      if (!worker || typeof MessageChannel === "undefined") return resolve("");
+      var done = false, finish = function (v) { if (!done) { done = true; resolve(v || ""); } };
+      try { var ch = new MessageChannel();
+        ch.port1.onmessage = function (e) { finish(e.data && e.data.version); };
+        worker.postMessage({ type: "HM_VERSION" }, [ch.port2]);
+      } catch (e) { finish(""); }
+      setTimeout(function () { finish(""); }, 1500);
+    });
+  }
   async function installOnce() {
     var markerResponse = await fetch("app/versao.txt", { cache: "no-store" });
     if (!markerResponse.ok) throw new Error("marcador HTTP " + markerResponse.status);
@@ -59,16 +70,26 @@ h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;bor
     var reg = await navigator.serviceWorker.register("app/sw.js", {
       scope: "app/", updateViaCache: "none"
     });
-    await reg.update();
-    if (reg.installing) await waitWorker(reg.installing, ["installed", "activated"], 120000);
-    if (reg.waiting) {
-      var waiting = reg.waiting;
-      waiting.postMessage({ type: "HM_SKIP_WAITING" });
-      var activated = await waitWorker(waiting, ["activated"], 30000);
-      if (!activated && reg.active !== waiting)
-        throw new Error("a versão nova instalou mas ainda não activou");
+    for (var attempt = 0; attempt < 2; attempt++) {
+      await reg.update();
+      if (reg.installing) await waitWorker(reg.installing, ["installed", "activated"], 120000);
+      if (reg.waiting) {
+        var waiting = reg.waiting;
+        var waitingVersion = await workerVersion(waiting);
+        if (waitingVersion && waitingVersion !== marker && attempt === 0) continue;
+        waiting.postMessage({ type: "HM_SKIP_WAITING" });
+        var activated = await waitWorker(waiting, ["activated"], 30000);
+        if (!activated && reg.active !== waiting)
+          throw new Error("a versão nova instalou mas ainda não activou");
+      }
+      if (await workerVersion(reg.active) === marker) break;
+      if (attempt === 0) await new Promise(function (r) { setTimeout(r, 1500); });
     }
     if (!reg.active) throw new Error("service worker ainda sem versão activa");
+    // Sem waiting nao e sucesso se o activo continua antigo (defeito
+    // 28 Dez): nao abrir a app velha a dizer que actualizou.
+    if (await workerVersion(reg.active) !== marker)
+      throw new Error("service worker activo continua anterior a " + marker);
     try {
       var state = JSON.parse(localStorage.getItem("hm-sw-check-v1") || "{}") || {};
       state.manualUntil = Date.now() + 600000;

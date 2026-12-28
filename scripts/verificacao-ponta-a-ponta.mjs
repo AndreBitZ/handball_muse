@@ -148,16 +148,20 @@ ok("actualizacao segura rodapé JS precache anti-loop", () => {
   assert.match(index, new RegExp(`id="appVersion"[^>]*>[^<]*${version.replaceAll(".", "\\.")}`));
   assert.match(boot, /appVersion.*ASSET_VERSION.*\(JS\)/s);
   for (const needle of ["600000", "1800000", "7200000", "21600000",
-      "86400000", "nextProbeAt = now + 900000",
-      "versao.txt", "__hmCheckSwUpdate(false, true)"])
+      "86400000", "nextProbeAt = now + 60000",
+      "versao.txt", "Nova actualização", "Actualizar agora",
+      "__hmForceUpdate", "__hmNotifyUpdate"])
     assert.ok(watcher.includes(needle), "atualizar.js sem guarda " + needle);
   assert.ok(!watcher.includes('fetch("index.html"'),
     "sonda nao pode ler index.html da cache antiga");
   assert.ok(sw.includes("/versao.txt") && !sw.includes("./versao.txt"),
     "versao.txt so rede, fora do precache");
   assert.ok(boot.includes("waitInstalling") &&
-    boot.includes("window.__hmCheckSwUpdate=checkSwUpdate"),
-    "boot espera precache e expoe verificacao forcada");
+    boot.includes("window.__hmCheckSwUpdate=checkSwUpdate") &&
+    boot.includes("window.__hmForceUpdate=forceUpdate") &&
+    boot.includes("manualTarget=published") &&
+    boot.includes("HM_VERSION"),
+    "boot espera precache, expoe forca e confirma SW activo");
   assert.ok(!watcher.includes("caches.delete"),
     "vigilante nao pode apagar caches em loop");
   const listed = [...sw.split("];")[0].matchAll(/"(\.\/[^"]+)"/g)]
@@ -213,7 +217,8 @@ await timed("update desde v8.121.0 recuperacao raiz e precache retry", 1000, asy
   const recovery = read("atualizar.html");
   for (const needle of ['fetch("app/versao.txt", { cache: "no-store" })',
       'register("app/sw.js"', 'scope: "app/"', "HM_SKIP_WAITING",
-      "activeGame()", "manualUntil"])
+      "activeGame()", "manualUntil", "HM_VERSION",
+      "service worker activo continua anterior"])
     assert.ok(recovery.includes(needle), "recuperacao raiz sem " + needle);
   for (const forbidden of ["caches.delete", "localStorage.clear",
       "indexedDB.deleteDatabase", "serviceWorker.unregister"])
@@ -249,6 +254,79 @@ await timed("update desde v8.121.0 recuperacao raiz e precache retry", 1000, asy
   await installed;
   assert.ok(failedOnce && puts > 50,
     "precache retry tem de completar apos falha transitória: puts=" + puts);
+});
+
+await timed("update aviso visivel e botao forca sem auto-reload", 1000, async () => {
+  // Transicao tipo v8.126.0 -> publicada seguinte: sonda rede detecta,
+  // mostra notificacao com Actualizar agora e nao instala/recarrega
+  // sozinha; clique chama a forca com o alvo. Jogo activo adia.
+  const next = version.replace(/\.(\d+)$/, (_, n) => "." + (+n + 1));
+  const makeEl = id => ({ id, children: [], style: {}, dataset: {},
+    hidden: false, disabled: false, textContent: "", className: "",
+    classList: { add() {} },
+    setAttribute() {}, appendChild(c) { this.children.push(c); return c; },
+    insertBefore(c) { this.children.push(c); return c; } });
+  const runWatcher = async active => {
+    const els = { appVersion: makeEl("appVersion"),
+      updateBtn: makeEl("updateBtn"), bootStatus: makeEl("bootStatus"),
+      localLockOverlay: makeEl("localLockOverlay") };
+    els.appVersion.textContent = "muse_andebol app \u00b7 " + version + " (JS)";
+    els.bootStatus.parentNode = makeEl("main");
+    const timers = [], storage = new Map();
+    if (active) storage.set("muse_andebol_v2", JSON.stringify(
+      { activeGame: { id: "g1", finished: false, events: [{}] } }));
+    let forced = "";
+    const sandbox = { console, JSON, Date, Promise, encodeURIComponent,
+      navigator: { onLine: true },
+      location: { pathname: "/app/", hash: "", assign() {}, replace() {} },
+      localStorage: { getItem: k => storage.get(k) || null,
+        setItem: (k, v) => storage.set(k, v), removeItem: k => storage.delete(k) },
+      sessionStorage: { removeItem() {} },
+      document: { body: makeEl("body"), visibilityState: "visible",
+        getElementById: id => els[id] || null,
+        createElement: () => makeEl(""),
+        addEventListener() {} },
+      fetch: async () => new Response(next, { status: 200 }),
+      setTimeout: fn => { timers.push(fn); return timers.length; } };
+    sandbox.window = sandbox;
+    sandbox.window.addEventListener = () => {};
+    sandbox.window.__hmForceUpdate = target => { forced = target; };
+    vm.runInNewContext(read("app/js/atualizar.js"), sandbox);
+    for (const fn of timers.splice(0)) fn();
+    await new Promise(r => setTimeout(r, 20));
+    const box = els.bootStatus.parentNode.children[0];
+    assert.ok(box && box.children[0].textContent.includes("Nova actualização " + next),
+      "notificacao visivel da nova versao");
+    assert.equal(forced, "", "detectar nao forca nem recarrega sozinho");
+    const action = box.children[1];
+    if (active) {
+      assert.equal(action.disabled, true, "jogo activo adia actualizacao");
+      assert.ok(action.textContent.includes("após o jogo"));
+    } else {
+      assert.equal(action.textContent, "Actualizar agora");
+      action.onclick();
+      assert.equal(forced, next, "clique forca a versao publicada");
+      assert.ok(els.updateBtn.textContent.includes(next));
+    }
+  };
+  await runWatcher(false);
+  await runWatcher(true);
+  // SW responde a propria versao: manual/recuperacao confirmam activo.
+  const handlers = {}; let replied = "";
+  const sandbox = { console, URL, Response, Promise, Date, setTimeout,
+    location: { origin: "https://example.test" },
+    registration: { active: {} }, skipWaiting: async () => {},
+    clients: { claim: async () => {} },
+    addEventListener: (n, fn) => { handlers[n] = fn; },
+    caches: { open: async () => ({ match: async () => null, put: async () => {},
+      keys: async () => [], delete: async () => true }),
+      match: async () => null, keys: async () => [], delete: async () => true },
+    fetch: async () => new Response("ok", { status: 200 }) };
+  sandbox.self = sandbox;
+  vm.runInNewContext(read("app/sw.js"), sandbox);
+  handlers.message({ data: { type: "HM_VERSION" },
+    ports: [{ postMessage: m => { replied = m.version; } }] });
+  assert.equal(replied, version, "SW confirma a versao activa");
 });
 
 ok("video por abas e proximo passo presentes", () => {

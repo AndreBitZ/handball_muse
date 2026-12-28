@@ -797,7 +797,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   const sw = fs.readFileSync(path.join(root, "app/sw.js"), "utf8");
   const boot = fs.readFileSync(path.join(root, "app/js/10-main-boot.mjs"), "utf8");
   for (const needle of ['fetch("versao.txt", { cache: "no-store" })',
-      "nextProbeAt = now + 900000", "__hmCheckSwUpdate(false, true)"])
+      "nextProbeAt = now + 60000", "Nova actualização", "Actualizar agora", "__hmForceUpdate", "__hmNotifyUpdate"])
     if (!watcher.includes(needle)) throw new Error("sonda versao sem " + needle);
   if (watcher.includes('fetch("index.html"'))
     throw new Error("sonda voltou a ler index.html da cache antiga");
@@ -806,14 +806,17 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   for (const needle of ["waitInstalling", "window.__hmCheckSwUpdate=checkSwUpdate",
       "nextCheckAt=now+900000", "nextAutoReloadAt=now+900000",
       'fetch("versao.txt",{cache:"no-store"})', "manualUntil=now+600000",
-      "manualIntent()", "precache incompleto"])
+      "manualIntent()", "precache incompleto", "HM_VERSION",
+      "window.__hmForceUpdate=forceUpdate", "manualTarget=published",
+      "service worker activo continua antigo"])
     if (!boot.includes(needle)) throw new Error("boot actualizacao sem " + needle);
   for (const needle of ["fetchPrecache", "attempt < 3"])
     if (!sw.includes(needle)) throw new Error("precache sem retry " + needle);
   const recovery = fs.readFileSync(path.join(root, "atualizar.html"), "utf8");
   for (const needle of ['fetch("app/versao.txt", { cache: "no-store" })',
       'register("app/sw.js"', 'scope: "app/"', "HM_SKIP_WAITING",
-      "activeGame()", "manualUntil"])
+      "activeGame()", "manualUntil", "HM_VERSION",
+      "service worker activo continua anterior"])
     if (!recovery.includes(needle))
       throw new Error("pagina recuperacao actualizacao sem " + needle);
   for (const forbidden of ["caches.delete", "localStorage.clear",
