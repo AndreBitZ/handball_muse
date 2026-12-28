@@ -1,7 +1,7 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.131.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.131.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.131.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.132.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.132.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.132.0";
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
@@ -440,7 +440,7 @@ function scheduleDeferred(force){
         if(el)el.textContent="⚠ FAP/treinos não carregaram; núcleo visível, nada tratado como vazio";
         showBootStatus("⚠ FAP/treinos ainda não carregaram do IndexedDB (demorou/bloqueado). O núcleo está visível e nada foi apagado.",
           "Tentar outra vez",()=>scheduleDeferred(true));
-        if(ctx.currentTab==="inicio")setTab("inicio");
+        if(["inicio","coach","calendario"].includes(ctx.currentTab))setTab(ctx.currentTab);
         return;
       }
       hideBootStatus();
@@ -472,7 +472,7 @@ function scheduleMidnight(){
     const key=localDateKey();
     if(key!==ctx._hojeDateKey){
       ctx._hojeDateKey=key;
-      if(ctx._coreAdopted&&ctx.currentTab==="inicio")setTab("inicio");
+      if(ctx._coreAdopted&&["inicio","coach","calendario"].includes(ctx.currentTab))setTab(ctx.currentTab);
     }
     scheduleMidnight();
   },Math.max(1000,next.getTime()-now.getTime()));
@@ -481,7 +481,7 @@ function checkHojeDate(){
   const key=localDateKey();
   if(key===ctx._hojeDateKey)return;
   ctx._hojeDateKey=key;
-  if(ctx._coreAdopted&&ctx.currentTab==="inicio")setTab("inicio");
+  if(ctx._coreAdopted&&["inicio","coach","calendario"].includes(ctx.currentTab))setTab(ctx.currentTab);
 }
 scheduleMidnight();
 document.addEventListener("visibilitychange",()=>{

@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.131.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.131.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.131.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.131.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.131.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.131.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.131.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.132.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.132.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.132.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.132.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.132.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.132.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -51,7 +51,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.131.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.132.0";
 // __HM_BODY__
 
 // Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
@@ -96,7 +96,7 @@ export function buildNavigation(){
     try{localStorage.setItem("hm_sidebar_collapsed",collapsed?"1":"0");}catch(e){}};
   apply();
 }
-let calendarRows=[],calendarMonth="",calendarDay="";
+let calendarRows=[],calendarMonth="",calendarDay="",calendarReposition=false;
 const isoFixtureDate=value=>{
   const raw=String(value||"").trim();
   if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);
@@ -158,6 +158,11 @@ export function renderCalendarTab(){
     (!selectedPhase||j.phaseEntityId===selectedPhase));
   if(!calendarMonth)calendarMonth=todayIso.slice(0,7);
   if(!calendarDay)calendarDay=todayIso;
+  if(calendarReposition){calendarReposition=false;
+    if(rows.length&&!rows.some(j=>j.data.startsWith(calendarMonth))){
+      const sorted=[...rows].sort((a,b)=>a.data.localeCompare(b.data));
+      const pick=sorted.find(j=>j.data>=todayIso)||sorted[sorted.length-1];
+      calendarDay=pick.data;calendarMonth=pick.data.slice(0,7);}}
   const monthRows=rows.filter(j=>j.data.startsWith(calendarMonth));
   const dayRows=rows.filter(j=>j.data===calendarDay)
     .sort((a,b)=>String(a.hora).localeCompare(String(b.hora)));
@@ -213,7 +218,7 @@ export function renderCalendarTab(){
       calendarDay=calendarMonth+"-01";}
     renderCalendarTab();});
   ["calendarCountry","calendarTeam","calendarCompetition","calendarPhase"].forEach(id=>{
-    const filter=$(id);if(filter)filter.onchange=renderCalendarTab;});
+    const filter=$(id);if(filter)filter.onchange=()=>{calendarReposition=true;renderCalendarTab();};});
   panel.querySelectorAll("[data-calendar-prepare]").forEach(btn=>btn.onclick=()=>{
     const j=calendarRows[Number(btn.dataset.calendarPrepare)];if(!j)return;
     setTab("inicio");
@@ -262,8 +267,9 @@ export function renderVideoTab(){
 
 export function renderMaisTab(){
   $("panel-mais").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Mais</span>
-    <h2>O que queres consultar?</h2><p>Coach OS, atletas, relatórios, treino ou definições. O registo continua só em Ao vivo.</p></div>
+    <h2>O que queres consultar?</h2><p>Calendário, Coach OS, atletas, relatórios, treino ou definições. O registo continua só em Ao vivo.</p></div>
     <div class="maisGrid">
+      <button class="hm-btn maisBtn" data-mais-tab="calendario">Calendário<small>Agenda mensal, dia tocado e preparar jogo</small></button>
       <button class="hm-btn maisBtn" data-mais-tab="coach">Coach OS<small>Semana, carga, prioridades, recuperação, cobertura e entrevista</small></button>
       <button class="hm-btn maisBtn" data-mais-tab="jogadoras">Atletas<small>Jogadoras, comparação, guarda-redes e perfis</small></button>
       <button class="hm-btn maisBtn" data-mais-tab="relatorios">Relatórios<small>Ficha de jogo, adversário e scouting pré-jogo</small></button>
@@ -434,7 +440,7 @@ export function renderTabs(){
   const mainTab=ctx.currentTab;
   document.querySelectorAll(".hm-tab-nav").forEach(btn=>{
     const tab=btn.dataset.tab;
-    btn.classList.toggle("sel",tab===mainTab||(tab==="mais"&&["mais","jogadoras","treino","coach"].includes(mainTab)));
+    btn.classList.toggle("sel",tab===mainTab||(tab==="mais"&&["mais","jogadoras","treino","coach","calendario"].includes(mainTab)));
     if(tab===mainTab)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");
     btn.disabled=locked?tab!=="live":tab==="live";
     const label=(btn.querySelector(".navLabel")||{}).textContent||tab;

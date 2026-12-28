@@ -1,14 +1,14 @@
 // handball_muse dominio equipas: 08e-criar-hoje.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.131.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.131.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.131.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.131.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.131.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.131.0";
-import { coachOs, coachOsHtml } from "./35-coach-os.mjs?v=v8.131.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.131.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.131.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.131.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.132.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.132.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.132.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.132.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.132.0";
+import { coachOs, coachOsHtml } from "./35-coach-os.mjs?v=v8.132.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.132.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.132.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.132.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -49,8 +49,8 @@ const localIsoDate = (d = new Date()) => {
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.131.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.131.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.132.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.132.0";
 // __HM_BODY__
 const recoveryEditing = {};
 let recoveryForceDefaults = false;
