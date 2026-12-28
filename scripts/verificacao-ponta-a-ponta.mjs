@@ -218,7 +218,7 @@ await timed("update desde v8.121.0 recuperacao raiz e precache retry", 1000, asy
   for (const needle of ['fetch("app/versao.txt?hm=" + Date.now(), { cache: "no-store" })',
       "data-recovery-version", "freshRecovery", 'fetch("app/sw.js", { cache: "reload" })',,
       'register("app/sw.js"', 'scope: "app/"', "HM_SKIP_WAITING",
-      "activeGame()", "manualUntil", "HM_VERSION",
+      "localState()", "idbReadLocal()", "emergência antiga reparada", "manualUntil", "HM_VERSION",
       "service worker activo continua anterior"])
     assert.ok(recovery.includes(needle), "recuperacao raiz sem " + needle);
   for (const forbidden of ["caches.delete", "localStorage.clear",
@@ -368,6 +368,101 @@ await timed("update aviso visivel e botao forca sem auto-reload", 1000, async ()
   handlers.message({ data: { type: "HM_VERSION" },
     ports: [{ postMessage: m => { replied = m.version; } }] });
   assert.equal(replied, version, "SW confirma a versao activa");
+});
+
+await timed("update recuperacao confirma IndexedDB stale real falha", 1000, async () => {
+  // Rota desde v8.128.0 com botao bloqueado: recuperacao nova nao
+  // confia so na emergencia. Stale repara e instala; jogo activo real
+  // no IndexedDB, emergencia mais recente e leitura falhada adiam com
+  // causa especifica, sem limpar cache/dados.
+  const script = read("atualizar.html").match(/<script>([\s\S]*)<\/script>/)[1];
+  class Channel {
+    constructor() {
+      this.port1 = { onmessage: null };
+      this.port2 = { onmessage: null };
+      this.port1.postMessage = m => this.port2.onmessage && this.port2.onmessage({ data: m });
+      this.port2.postMessage = m => this.port1.onmessage && this.port1.onmessage({ data: m });
+    }
+  }
+  const runRecovery = async ({ emergency, meta, games, idbFails }) => {
+    const storage = new Map();
+    if (emergency) storage.set("muse_andebol_v2", JSON.stringify(emergency));
+    const status = { textContent: "" }, retry = { hidden: true, onclick: null };
+    let replaced = "";
+    const worker = { state: "activated", addEventListener() {},
+      postMessage(data, ports) { ports[0].postMessage({ version }); } };
+    const reg = { active: worker, waiting: null, installing: null,
+      update: async () => {} };
+    const indexedDB = { open() {
+      const req = {};
+      setTimeout(() => {
+        if (idbFails) { req.error = new Error("bloqueado"); req.onerror(); return; }
+        req.result = {
+          objectStoreNames: { contains: () => true }, close() {},
+          transaction() {
+            const tx = { objectStore(name) {
+              return name === "meta" ? { get: () => ({ result: meta }) }
+                : { getAll: () => ({ result: games }) };
+            } };
+            setTimeout(() => tx.oncomplete(), 0);
+            return tx;
+          } };
+        req.onsuccess();
+      }, 0);
+      return req;
+    } };
+    const sandbox = { console, JSON, Date, Promise, setTimeout, clearTimeout,
+      encodeURIComponent, MessageChannel: Channel, indexedDB,
+      document: { getElementById: id => id === "status" ? status : retry },
+      localStorage: { getItem: k => storage.get(k) || null,
+        setItem: (k, v) => storage.set(k, v) },
+      sessionStorage: { getItem: () => null, setItem() {} },
+      navigator: { serviceWorker: { register: async () => reg } },
+      location: { replace: url => { replaced = url; } },
+      fetch: async url => new Response(
+        String(url).includes("versao.txt") ? version
+        : String(url).includes("atualizar.html")
+          ? `<main data-recovery-version="${version}">`
+          : `VERSION = "${version}"`, { status: 200 }) };
+    sandbox.window = sandbox;
+    vm.runInNewContext(script, sandbox);
+    await new Promise(r => setTimeout(r, 80));
+    return { status: status.textContent, replaced,
+      emergency: JSON.parse(storage.get("muse_andebol_v2") || "null") };
+  };
+  const stale = await runRecovery({
+    emergency: { schema: "handball_muse_emergency", localRevision: 4,
+      settings: { activeGameId: "g1", localRevision: 4 },
+      activeGame: { id: "g1", finished: false } },
+    meta: { localRevision: 5, activeGameId: null, deletedGames: {} },
+    games: [{ id: "g1", finished: true }] });
+  assert.ok(stale.replaced.includes("app/?atualizar="),
+    "stale instala sem limpar cache: " + stale.status);
+  assert.equal(stale.emergency.activeGame, null, "emergencia stale reparada");
+  const real = await runRecovery({
+    emergency: null,
+    meta: { localRevision: 5, activeGameId: "g1", deletedGames: {} },
+    games: [{ id: "g1", finished: false }] });
+  assert.equal(real.replaced, "");
+  assert.ok(real.status.includes("jogo activo por terminar no IndexedDB"), real.status);
+  const newer = await runRecovery({
+    emergency: { schema: "handball_muse_emergency", localRevision: 6,
+      settings: { activeGameId: "g1" }, activeGame: { id: "g1", finished: false } },
+    meta: { localRevision: 5, activeGameId: null, deletedGames: {} },
+    games: [{ id: "g1", finished: true }] });
+  assert.equal(newer.replaced, "");
+  assert.ok(newer.status.includes("emergência mais recente"), newer.status);
+  const failed = await runRecovery({ emergency: null, meta: null, games: [],
+    idbFails: true });
+  assert.equal(failed.replaced, "");
+  assert.ok(failed.status.includes("não consegui confirmar a gravação local"), failed.status);
+  const boot = read("app/js/10-main-boot.mjs");
+  const store = read("app/js/02-store-migracao.mjs");
+  assert.ok(store.includes("sem-alteracoes-indexeddb-confirmado") &&
+    store.includes("retries++>=2"), "flush sem alteracoes/retry");
+  assert.ok(boot.includes("emergencia-stale-reparada") &&
+    !boot.includes("gravação local por confirmar ou jogo activo"),
+    "causas separadas no botao");
 });
 
 ok("video por abas e proximo passo presentes", () => {

@@ -1,16 +1,16 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.129.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.129.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.129.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.129.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.129.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.129.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.129.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.129.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.129.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.129.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.129.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.130.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.130.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.130.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.130.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.130.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.130.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.130.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.130.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.130.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.130.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.130.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
@@ -585,19 +585,36 @@ function queuePersist(full,generation,emergencyOk){
   return job.promise;
 }
 async function flushLocalSave(){
-  if(!ctx._coreAdopted)return false;
-  let guard=0;
-  while(guard++<20){
+  // 28 Dez: reabrir sem gravacao nova (0/0) nao e falha; confirmar
+  // meta IndexedDB. Com alteracoes, esperar fila e repetir escrita.
+  if(!ctx._coreAdopted){ctx._localSaveCheck="nucleo-por-adoptar";return false;}
+  let retries=0;
+  for(let guard=0;guard<30;guard++){
     const pending=ctx._persistPending;
     if(pending){await pending.promise;continue;}
     await ctx._persistQueue;
     if(ctx._persistPending)continue;
-    if(ctx._persistedGeneration>=ctx._saveGeneration)
-      return ctx._saveState==="guardado"||ctx._persistedGeneration>0;
+    if(ctx._persistedGeneration>=ctx._saveGeneration){
+      try{
+        const meta=await idbGet("meta","meta");
+        const wanted=Number(ctx.store&&ctx.store.localRevision)||0;
+        if(meta&&(Number(meta.localRevision)||0)>=wanted){
+          ctx._localSaveCheck=ctx._saveGeneration===0
+            ?"sem-alteracoes-indexeddb-confirmado":"indexeddb-confirmado";
+          if(ctx._saveState==="por verificar")
+            setSaveStatus("guardado",ctx._saveGeneration,true);
+          return true;
+        }
+        ctx._localSaveCheck=meta?"indexeddb-meta-antiga":"indexeddb-sem-meta";
+        // Meta nao prova: reescrever nucleo, diferidos intactos.
+        ctx._persistedSignatures=null;
+      }catch(e){ctx._localSaveCheck="indexeddb-leitura-falhou";}
+    }else ctx._localSaveCheck="gravacao-por-confirmar";
+    if(retries++>=2)return false;
     const ok=await queuePersist(false,ctx._saveGeneration,ctx._saveEmergencyOk);
-    if(ok)return true;
-    return false;
+    if(!ok)ctx._localSaveCheck="gravacao-indexeddb-falhou";
   }
+  ctx._localSaveCheck="gravacao-nao-concluiu";
   return false;
 }
 async function idbMirror(){return queuePersist(true);}
@@ -643,6 +660,15 @@ function adoptStore(store){
   }
   ctx._persistedSignatures=sig;
   ctx._coreAdopted=true; ctx._bootError=null;
+  // Emergencia stale nao bloqueia update se nao for mais recente.
+  try{
+    const em=JSON.parse(localStorage.getItem("muse_andebol_v2")||"null");
+    const emActive=em&&em.activeGame&&!em.activeGame.finished?em.activeGame:null;
+    const realActive=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished);
+    if(emActive&&(!realActive||realActive.id!==emActive.id)&&
+       (Number(em.localRevision)||0)<=(Number(ctx.store.localRevision)||0))
+      writeEmergency();
+  }catch(e){}
 }
 async function loadDeferredData(){
   if(ctx._deferredLoaded)return true;

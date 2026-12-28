@@ -1,8 +1,8 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
 // Dependencias explicitas: contexto importado (ctx) + imports do nucleo; sem globais partilhados.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.129.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.129.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.129.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.130.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.130.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.130.0";
 // Funcoes de outros modulos, resolvidas pelo registo explicito em ctx:
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
@@ -14,6 +14,7 @@ const render = (...args) => callModule("render", ...args);
 const renderTimers = (...args) => callModule("renderTimers", ...args);
 const save = (...args) => callModule("save", ...args);
 const flushLocalSave = (...args) => callModule("flushLocalSave", ...args);
+const writeEmergency = (...args) => callModule("writeEmergency", ...args);
 const setupTabs = (...args) => callModule("setupTabs", ...args);
 const renderTabs = (...args) => callModule("renderTabs", ...args);
 const loadDeferredData = (...args) => callModule("loadDeferredData", ...args);
@@ -104,18 +105,31 @@ try{ const u=new URL(location.href);
   if(u.searchParams.has("atualizar")){ u.searchParams.delete("atualizar");
     history.replaceState(null,"",u.pathname+(u.search||"")+u.hash); }
 }catch(e){}
-function hasActiveUnfinishedGame(){
-  try{
-    const em=JSON.parse(localStorage.getItem("muse_andebol_v2")||"null");
-    if(em&&em.activeGame&&!em.activeGame.finished)return true;
-  }catch(e){}
+function activeGameState(){
+  const games=(ctx.store&&ctx.store.games)||[];
+  const deleted=(ctx.store&&ctx.store.deletedGames)||{};
   const activeId=ctx.store&&ctx.store.activeGameId;
-  if(activeId){
-    const active=(ctx.store.games||[]).find(g=>g&&g.id===activeId);
-    if(active&&!active.finished)return true;
+  const active=activeId?games.find(g=>g&&g.id===activeId&&!g.finished&&!deleted[g.id]):null;
+  if(ctx._coreAdopted&&active)return {active:true,reason:"jogo-activo",game:active};
+  let em=null;
+  try{em=JSON.parse(localStorage.getItem("muse_andebol_v2")||"null");}catch(e){}
+  const emGame=em&&em.activeGame&&!em.activeGame.finished&&!deleted[em.activeGame.id]
+    ?em.activeGame:null;
+  if(emGame){
+    if(!ctx._coreAdopted)
+      return {active:true,reason:"jogo-activo-por-confirmar",game:emGame};
+    if((Number(em.localRevision)||0)>(Number(ctx.store.localRevision)||0))
+      return {active:true,reason:"jogo-activo-emergencia-mais-recente",game:emGame};
+    // Base adoptada manda; emergencia stale repara-se.
+    try{writeEmergency();}catch(e){}
+    return {active:false,reason:"emergencia-stale-reparada"};
   }
-  return !!(ctx.game&&!ctx.game.finished&&ctx.store&&ctx.store.current===ctx.game.id&&activeId===ctx.game.id);
+  if(ctx._coreAdopted)return {active:false,reason:"sem-jogo-activo"};
+  if(active)return {active:true,reason:"jogo-activo-por-confirmar",game:active};
+  return {active:false,reason:"sem-jogo-activo"};
 }
+function hasActiveUnfinishedGame(){return activeGameState().active;}
+ctx._activeGameState=activeGameState;
 async function confirmLocalSaveForUpdate(){
   try{return await flushLocalSave();}catch(e){return false;}
 }
@@ -256,10 +270,13 @@ const forceUpdate=async targetHint=>{
   const btn=$("updateBtn");
   const restore=label=>{if(btn){btn.disabled=false;
     btn.textContent=label||"Actualizar app (mantém os jogos)";}};
-  if(hasActiveUnfinishedGame()){
+  const activeBefore=activeGameState();
+  if(activeBefore.active){
     if(btn)btn.textContent="Actualização disponível após o jogo (mantém os jogos)";
     if(targetHint&&window.__hmNotifyUpdate)window.__hmNotifyUpdate(targetHint);
-    showBootStatus("⚠ Actualização adiada: há um jogo activo por terminar. Nada foi limpo nem recarregado.");return false;}
+    showBootStatus(activeBefore.reason==="jogo-activo"
+      ?"⚠ Actualização adiada: há um jogo activo por terminar. Nada foi limpo nem recarregado."
+      :"⚠ Actualização adiada: há um jogo activo por confirmar na gravação local. Nada foi limpo nem recarregado.");return false;}
   if(!("serviceWorker" in navigator)){
     showBootStatus("⚠ Este browser não suporta service worker; actualização não forçada. Nada foi apagado.");return false;}
   if(btn){btn.disabled=true;btn.textContent="A confirmar versão publicada…";}
@@ -273,10 +290,15 @@ const forceUpdate=async targetHint=>{
   if(!versionNewer(published,ASSET_VERSION)){
     restore();showBootStatus("✓ Já estás na versão publicada "+ASSET_VERSION+" (JS). Dados locais intactos; nada foi limpo.");return true;}
   if(btn)btn.textContent="A confirmar gravação local…";
-  if(!await confirmLocalSaveForUpdate()||hasActiveUnfinishedGame()){
+  const saved=await confirmLocalSaveForUpdate();
+  const activeAfter=activeGameState();
+  if(!saved||activeAfter.active){
     restore("Actualizar agora para "+published+" (mantém os jogos)");
     if(window.__hmNotifyUpdate)window.__hmNotifyUpdate(published);
-    showBootStatus("⚠ Actualização adiada: gravação local por confirmar ou jogo activo. Nada foi limpo nem recarregado.");return false;}
+    showBootStatus(activeAfter.active
+      ?"⚠ Actualização adiada: há um jogo activo por terminar. Nada foi limpo nem recarregado."
+      :"⚠ Actualização adiada: a gravação local falhou após repetir e confirmar o IndexedDB ("+
+        (ctx._localSaveCheck||"sem detalhe")+"). Nada foi limpo nem recarregado.");return false;}
   const st=ctx._swState?ctx._swState():null;
   try{const x=JSON.parse(localStorage.getItem("hm-sw-check-v1")||"{}")||{};
     x.manualUntil=Date.now()+600000;x.manualTarget=published;x.nextCheckAt=0;

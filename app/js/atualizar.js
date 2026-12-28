@@ -5,7 +5,7 @@
 // SW ou caches: no maximo um reload controlado por alvo, com backoff
 // persistente entre reloads (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.129.0";
+  var TARGET = "v8.130.0";
   var STATE = "hm-update-state-v1";
   var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
   function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }
@@ -56,7 +56,16 @@
       var raw = localStorage.getItem("muse_andebol_v2");
       if (!raw) return false;
       var em = JSON.parse(raw);
-      if (em && em.activeGame) return unfinishedGame(em.activeGame);
+      if (em && em.activeGame) {
+        if (!unfinishedGame(em.activeGame)) return false;
+        var settings = em.settings || {};
+        if (settings.deletedGames && settings.deletedGames[em.activeGame.id]) return false;
+        // Snapshot mais recente sem activo: stale nao bloqueia.
+        if (em.schema === "handball_muse_emergency" &&
+            Number(settings.localRevision || 0) > Number(em.localRevision || 0) &&
+            settings.activeGameId !== em.activeGame.id) return false;
+        return true;
+      }
       // Emergencia sem activeGame: no momento da gravacao nao havia jogo
       // activo por terminar; settings.activeGameId pode estar obsoleto.
       if (em && em.schema === "handball_muse_emergency") return false;
@@ -203,7 +212,7 @@
   // uma por minuto, mesmo com reload/focus/visibility/online.
   // NUNCA sondar index.html: o SW antigo serve-o cache-first e a sonda
   // lia a propria cache (defeito 25 Dez: aparelho preso em v8.119.0 com
-  // v8.129.0 publicada). versao.txt nao entra no precache e o SW novo
+  // v8.130.0 publicada). versao.txt nao entra no precache e o SW novo
   // serve-o so da rede. 429/403/503 ou falha de rede entra em cooldown
   // exponencial; nunca repetir pedidos em loop.
   var probing = false;

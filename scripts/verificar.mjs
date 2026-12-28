@@ -817,7 +817,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   for (const needle of ['fetch("app/versao.txt?hm=" + Date.now(), { cache: "no-store" })',
       "data-recovery-version", "freshRecovery", 'fetch("app/sw.js", { cache: "reload" })',,
       'register("app/sw.js"', 'scope: "app/"', "HM_SKIP_WAITING",
-      "activeGame()", "manualUntil", "HM_VERSION",
+      "localState()", "idbReadLocal()", "emergência antiga reparada", "manualUntil", "HM_VERSION",
       "service worker activo continua anterior"])
     if (!recovery.includes(needle))
       throw new Error("pagina recuperacao actualizacao sem " + needle);

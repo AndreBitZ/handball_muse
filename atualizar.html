@@ -13,7 +13,7 @@ h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;bor
 </style>
 </head>
 <body>
-<main data-recovery-version="v8.129.0">
+<main data-recovery-version="v8.130.0">
 <h1>Actualizar handball_muse</h1>
 <p id="status">A verificar a versão publicada…</p>
 <p class="hint">Esta página fica fora da app antiga para conseguir instalar a versão nova. Não apaga jogos, dados do Safari, IndexedDB nem caches de dados.</p>
@@ -22,21 +22,94 @@ h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;bor
 </main>
 <script>
 (function () {
-  var RECOVERY_VERSION = "v8.129.0";
+  var RECOVERY_VERSION = "v8.130.0";
   var status = document.getElementById("status");
   var retry = document.getElementById("retry");
   function say(text) { status.textContent = text; }
-  function activeGame() {
-    try {
-      var em = JSON.parse(localStorage.getItem("muse_andebol_v2") || "null");
-      if (!em) return false;
-      if (em.activeGame && !em.activeGame.finished) return true;
-      if (em.schema === "handball_muse_emergency") return false;
-      var id = (em.settings && em.settings.activeGameId) || em.activeGameId;
-      if (!id || !Array.isArray(em.games)) return false;
-      var game = em.games.find(function (g) { return g && g.id === id; });
-      return !!(game && !game.finished);
-    } catch (e) { return false; }
+  function emergency() {
+    try { return JSON.parse(localStorage.getItem("muse_andebol_v2") || "null"); }
+    catch (e) { return null; }
+  }
+  function idbReadLocal() {
+    return new Promise(function (resolve, reject) {
+      if (!window.indexedDB) return reject(new Error("IndexedDB indisponível"));
+      var done = false, timer = setTimeout(function () {
+        if (!done) { done = true; reject(new Error("IndexedDB demorou/bloqueado")); }
+      }, 4000);
+      var finish = function (fn, value) {
+        if (!done) { done = true; clearTimeout(timer); fn(value); }
+      };
+      var open;
+      try { open = indexedDB.open("handball_muse"); }
+      catch (e) { return finish(reject, e); }
+      open.onblocked = function () {
+        finish(reject, new Error("IndexedDB bloqueado por outra aba"));
+      };
+      open.onerror = function () {
+        finish(reject, open.error || new Error("IndexedDB indisponível"));
+      };
+      open.onsuccess = function () {
+        var db = open.result;
+        try {
+          if (!db.objectStoreNames.contains("meta") ||
+              !db.objectStoreNames.contains("games")) {
+            db.close(); return finish(resolve, { meta: null, games: [] });
+          }
+          var tx = db.transaction(["meta", "games"], "readonly");
+          var metaReq = tx.objectStore("meta").get("meta");
+          var gamesReq = tx.objectStore("games").getAll();
+          tx.oncomplete = function () {
+            var out = { meta: metaReq.result || null,
+              games: Array.isArray(gamesReq.result) ? gamesReq.result : [] };
+            db.close(); finish(resolve, out);
+          };
+          tx.onerror = tx.onabort = function () {
+            db.close(); finish(reject, tx.error || new Error("leitura IndexedDB falhou"));
+          };
+        } catch (e) { try { db.close(); } catch (_) {} finish(reject, e); }
+      };
+    });
+  }
+  async function localState() {
+    var em = emergency();
+    var emGame = em && em.activeGame && !em.activeGame.finished ? em.activeGame : null;
+    var local;
+    try { local = await idbReadLocal(); }
+    catch (e) {
+      return { ok: false, reason: "não consegui confirmar a gravação local no IndexedDB (" +
+        (e && e.message || e) + ")" };
+    }
+    var meta = local.meta, games = local.games || [];
+    var deleted = (meta && meta.deletedGames) || {};
+    var metaActive = meta && meta.activeGameId
+      ? games.find(function (g) { return g && g.id === meta.activeGameId &&
+          !g.finished && !deleted[g.id]; }) : null;
+    if (metaActive)
+      return { ok: false, reason: "há um jogo activo por terminar no IndexedDB" };
+    if (emGame && !deleted[emGame.id]) {
+      var emRev = Number(em.localRevision) || 0;
+      var metaRev = Number(meta && meta.localRevision) || 0;
+      if (!meta || emRev > metaRev)
+        return { ok: false, reason: "há um jogo activo por terminar na gravação de emergência mais recente" };
+      // IndexedDB autoritativo sem este jogo activo: emergencia stale.
+      // Reparar so o marcador de emergencia, sem apagar jogos/dados.
+      try {
+        em.activeGame = null;
+        if (em.settings && em.settings.activeGameId === emGame.id)
+          em.settings.activeGameId = null;
+        localStorage.setItem("muse_andebol_v2", JSON.stringify(em));
+      } catch (e) {}
+      return { ok: true, note: "emergência antiga reparada; IndexedDB confirmado sem jogo activo" };
+    }
+    if (!meta && em && em.schema !== "handball_muse_emergency" &&
+        em.activeGameId && Array.isArray(em.games)) {
+      var legacy = em.games.find(function (g) {
+        return g && g.id === em.activeGameId && !g.finished;
+      });
+      if (legacy) return { ok: false, reason: "há um jogo activo por terminar na base antiga" };
+    }
+    return { ok: true, note: meta ? "IndexedDB confirmado sem jogo activo" :
+      "sem base local anterior confirmada" };
   }
   function waitWorker(worker, states, timeout) {
     return new Promise(function (resolve) {
@@ -144,10 +217,13 @@ h1{font-size:28px;margin:0 0 12px}button,a.btn{display:inline-block;border:0;bor
       say("Este browser não suporta service worker. Abre a app normalmente; nada foi apagado.");
       retry.hidden = false; return;
     }
-    if (activeGame()) {
-      say("Há um jogo activo por terminar. Actualização adiada; nada foi apagado nem recarregado.");
+    var local = await localState();
+    if (!local.ok) {
+      say("Actualização adiada: " + local.reason +
+        ". Nada foi apagado nem recarregado.");
       retry.hidden = false; return;
     }
+    if (local.note) say(local.note + ". A verificar a versão publicada…");
     try { await installOnce(); }
     catch (first) {
       say("Primeira tentativa não concluiu (" + (first && first.message || first) + "). A repetir uma vez…");
