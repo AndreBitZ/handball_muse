@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07h-video-consulta.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.132.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.132.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.132.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.132.0";
-// Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.133.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.133.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.133.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.133.0";
+// Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
@@ -18,9 +18,6 @@ const HandballAutomaticClips = lazyPostgameApi("HandballAutomaticClips");
 const HandballClipReview = lazyPostgameApi("HandballClipReview");
 const HandballClipExport = lazyPostgameApi("HandballClipExport");
 const HandballClipConsultation = lazyPostgameApi("HandballClipConsultation");
-const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
-const HandballAiPoc = lazyPostgameApi("HandballAiPoc");
-const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
 const HandballVideoTabs = lazyPostgameApi("HandballVideoTabs");
 const $ = (...args) => callModule("$", ...args);
 const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
@@ -30,16 +27,15 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.132.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, hasLocalVideo, postgameMeta, seekLocalVideo } from "./07c-video-base-cortes.mjs?v=v8.132.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.132.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.132.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.132.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.133.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.133.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.133.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.133.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.133.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
-// nos metadados posjogo e sincronizam iPad <-> Mac; o MP4 nunca entra
-// nesta consulta e nao e preciso no iPad.
+// nos metadados posjogo e sincronizam iPad <-> Mac; consulta so YouTube.
 export let clipConsultFilters = { gameId:null, status:"ativos", category:"", team:"",
   athlete:"", zone:"", situation:"", system:"", play:"", seven:"", search:"",
   onlySelection:false };
@@ -104,8 +100,8 @@ export function consultationSectionHtml(g,meta,canEdit){
   return `<div class="hm-card videoCard clipConsultCard"><div class="clipConsultHead">
   <div><h4>Ver cortes — Consulta iPad, timestamps e sequências</h4>
   <p class="hint">${canEdit?
-    "A mesma consulta do iPad, para conferir listas e selecções sincronizadas. O MP4 continua só para exportação/análise neste Mac."
-    :"Abre cada corte no timestamp YouTube ou reproduz a lista filtrada em sequência, sem MP4 neste aparelho. Junta cortes à Minha selecção e guarda listas; sincronizam para o Mac como metadados."}
+    "A mesma consulta do iPad, para conferir listas e selecções sincronizadas no YouTube."
+    :"Abre cada corte no timestamp YouTube ou reproduz a lista filtrada em sequência. Junta cortes à Minha selecção e guarda listas; sincronizam para o Mac como metadados."}
   ${meta.videoId?"":"Liga primeiro o YouTube não listado no Mac e sincroniza; os filtros e selecções ficam guardados na mesma."}</p></div>
   <span class="clipConsultBadge">${canEdit?"Mac · sincronizado":"iPad · YouTube"}</span></div>
   <div class="clipConsultKpis">
@@ -159,7 +155,7 @@ export function consultationSectionHtml(g,meta,canEdit){
   <div id="clipConsultList" class="clipConsultList"></div>
   <div class="clipSelectionSave">
     <h5>Listas guardadas</h5>
-    <p class="hint">Guarda a Minha selecção ou os cortes filtrados com um nome. A lista guarda IDs, ordem e filtros nos metadados <b>posjogo</b>; aparece no outro aparelho depois de sincronizar. O vídeo continua no YouTube e o MP4 no Mac.</p>
+    <p class="hint">Guarda a Minha selecção ou os cortes filtrados com um nome. A lista guarda IDs, ordem e filtros nos metadados <b>posjogo</b>; aparece no outro aparelho depois de sincronizar. O vídeo continua no YouTube.</p>
     <div class="row"><input id="clipSelectionName" type="text" maxlength="80"
       placeholder="Nome da lista, ex.: Ataques 6-0" style="flex:2;font-size:16px;padding:12px">
     <button class="hm-btn" type="button" id="clipSelectionSaveMine" style="flex:1;padding:12px">Guardar Minha selecção</button>
@@ -601,12 +597,11 @@ export function renderClipList(g){
   const shownClips=clips.slice(0,clipReviewShared.renderState.limit);
   clipReviewShared.visibleIds=shownClips.map(c=>c.id);
   const proposedVisible=shownClips.filter(c=>c.status==="proposto").length;
-  el.innerHTML=`<p class="hint">${clips.length} corte(s) no filtro, a mostrar ${shownClips.length} (${proposedVisible} por rever nesta página; acções em lote visíveis só tocam nesta página)${(meta.videoUrl||hasLocalVideo(g))?"":" — liga o YouTube no Mac ou selecciona o MP4 local para abrir cada timestamp"}.</p>`+
+  el.innerHTML=`<p class="hint">${clips.length} corte(s) no filtro, a mostrar ${shownClips.length} (${proposedVisible} por rever nesta página; acções em lote visíveis só tocam nesta página)${meta.videoUrl?"":" — liga o YouTube no Mac para abrir cada timestamp"}.</p>`+
     automaticClipRows(g,shownClips)+
     (shownClips.length<clips.length?`<p class="row"><button class="hm-btn" type="button" id="clipReviewMore" style="flex:1;padding:12px">Mostrar mais cortes (${clips.length-shownClips.length} restante(s))</button></p>`:"");
   const moreBtn=$("clipReviewMore");
   if(moreBtn)moreBtn.onclick=()=>{clipReviewShared.renderState.limit+=60;renderClipList(g);};
-  el.querySelectorAll("[data-local-clip]").forEach(b=>b.onclick=()=>seekLocalVideo(g,Number(b.dataset.localClip)));
   el.querySelectorAll("[data-clip-select]").forEach(box=>box.onchange=updateClipSelectedCount);
   updateClipSelectedCount();
   if(deviceRole()!=="postgame")return;

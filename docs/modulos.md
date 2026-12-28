@@ -296,10 +296,10 @@ no aparelho.
 
 ## Prioridade 6 da auditoria (v8.65.0)
 
-Bundle lazy `posjogo` reúne os módulos 24–30 e só é importado ao abrir a
+Bundle lazy `posjogo` reúne os módulos 24–27 e 31 (YouTube) e só é importado ao abrir a
 aba Vídeo de um jogo terminado. O módulo 22 permanece no núcleo porque
 store, sincronização e apagamentos precisam de normalizar/limpar os
-metadados pós-jogo sem carregar cortes, exportação, análise ou POCs.
+metadados pós-jogo sem carregar cortes/timestamps; análise/POCs arquivados fora do acesso.
 
 ## v8.83.0 — onboarding único e posições manual/FAP
 

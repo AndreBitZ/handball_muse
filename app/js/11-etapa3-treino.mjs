@@ -1,7 +1,7 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.132.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.132.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.133.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.133.0";
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const ensureTrainingStore = (...args) => callModule("ensureTrainingStore", ...args);

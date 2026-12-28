@@ -1,5 +1,8 @@
 # Fase 5 — protocolo POC de tracking posicional
 
+> **Arquivado a 28 Dec 2026:** sem acesso na app activa; vídeo ficou só YouTube. Ver `arquivo/video-avancado-2026-12-28/README.md`. Documento mantido como histórico para retoma futura.
+
+
 Regra do André (17 Dez 2026): **o vídeo do jogo nunca fica na Drive.**
 Ou MP4 directo no PC/aparelho, ou online por YouTube. O anexo Drive da
 fase 5 guarda só dados leves de tracking/índices. Vídeo continua só

@@ -1,5 +1,8 @@
 # Fase 5 completa — pipeline externa de tracking pós-jogo
 
+> **Arquivado a 28 Dec 2026:** sem acesso na app activa; vídeo ficou só YouTube. Ver `arquivo/video-avancado-2026-12-28/README.md`. Documento mantido como histórico para retoma futura.
+
+
 A pipeline vive fora da web app, em `scripts/tracking/`. Entrada: MP4 local
 no PC ou ficheiro descarregado do YouTube pelo utilizador. O vídeo nunca é
 enviado para a Drive. Saída: JSON `handball_muse_tracking` v2 com `visibleArea` por frame para importar

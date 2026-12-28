@@ -1,16 +1,16 @@
 // handball_muse modulo 31-video-abas-nvidia.mjs - organizacao da aba
-// Video por abas de trabalho; a chave Nvidia vive nas Definicoes.
+// Video YouTube por abas de trabalho. Nome historico mantido; o acesso
+// avancado MP4/Nvidia/POC/tracking foi arquivado a 28 Dez 2026.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.132.0";
-import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.132.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.133.0";
+import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.133.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },
   { key: "cortes", label: "Cortes" },
   { key: "rever", label: "Rever" },
-  { key: "exportar", label: "Exportar" },
-  { key: "avancado", label: "Avançado" }
+  { key: "exportar", label: "Exportar" }
 ]);
 const TAB_KEYS = new Set(VIDEO_WORK_TABS.map(tab => tab.key));
 export const isVideoWorkTab = key => TAB_KEYS.has(String(key || ""));
@@ -109,11 +109,6 @@ export function bindVideoWorkTabs(root, gameId, deps = {}) {
   });
   root.querySelectorAll("[data-video-tab-go]").forEach(button => {
     button.onclick = () => {
-      if (button.dataset.videoTabGo === "definicoes" &&
-          typeof deps.goSettings === "function") {
-        deps.goSettings(button.dataset.videoTarget || "");
-        return;
-      }
       activateVideoWorkTab(
         root, gameId, button.dataset.videoTabGo,
         { targetId: button.dataset.videoTarget || "", scrollTop: true });
@@ -121,36 +116,16 @@ export function bindVideoWorkTabs(root, gameId, deps = {}) {
   });
 }
 
-// Avancado mostra apenas estado e atalho: o campo da chave vive nas
-// Definicoes, para nao haver duas entradas nem valores duplicados.
-export function aiKeyStatusHtml(configured, canEdit) {
-  if (!canEdit) return `<div class="hm-card videoCard nvidiaKeyCard" id="nvidiaKeyCard">
-    <h4>API Nvidia — só no Mac</h4>
-    <p class="hint">O ajudante local corre no Mac, a partir de <b>Mais → Definições → API Nvidia</b>.
-    Nunca vem para este aparelho, para a Drive ou para a sincronização.
-    O POC faz-se só no Mac e exige consentimento explícito em cada execução.</p></div>`;
-  return `<div class="hm-card videoCard nvidiaKeyCard" id="nvidiaKeyCard">
-    <h4>API Nvidia — estado</h4>
-    <p class="hint" id="nvidiaVideoKeyState"><b>${configured
-      ? "Ponte local activa ou ajudante emparelhado neste Mac."
-      : "Ajudante local por iniciar neste Mac."}</b></p>
-    <p class="hint">O campo da chave está nas <b>Definições</b>, não aqui.
-    O POC continua nesta aba Avançado e exige consentimento explícito em cada execução.</p>
-    <p class="row"><button type="button" class="hm-btn hm-btn-primary" data-nvidia-settings-go>
-      Abrir Definições — API Nvidia</button></p>
-  </div>`;
-}
-
 export function videoNextByTab(state) {
-  const { canEdit, hasFonte, hasLocalVideo, offsetsOk, videoUrl,
-    savedClips, proposed, confirmed, clipsStale, nvidiaConfigured } = state;
+  const { canEdit, hasFonte, offsetsOk, videoUrl,
+    savedClips, proposed, confirmed, clipsStale } = state;
   const savedCount = Array.isArray(savedClips) ? savedClips.length
     : Number(savedClips) || 0;
   return {
     video:!canEdit?(savedCount?
       ["Ver os cortes","No iPad, os cortes e a Minha selecção estão em Exportar.","exportar","Ir para Exportar","videoStepVer"]
       :["Esperar pelo Mac","Os cortes aparecem após gerar e sincronizar no Mac.","","",""])
-      :!hasFonte?["Ligar o vídeo","Cola o YouTube ou selecciona o MP4 nesta aba.","video","Ligar vídeo","videoUrlInput"]
+      :!hasFonte?["Ligar o vídeo","Cola o link YouTube não listado nesta aba.","video","Ligar vídeo","videoUrlInput"]
       :(videoUrl&&!offsetsOk)?["Indicar o início das partes","Escreve onde começa cada parte no vídeo e guarda.","video","Indicar tempos","videoOffset1Input"]
       :["Vídeo pronto","Agora cria os cortes dos lances registados.","cortes","Ir para Cortes","videoStepCortes"],
     cortes:!canEdit?(savedCount?
@@ -159,7 +134,7 @@ export function videoNextByTab(state) {
       :!savedCount?["Criar os cortes","Um toque cria cortes de todos os lances registados.","cortes","Criar cortes","automaticClipsGenerateBtn"]
       :clipsStale?["Regenerar os cortes","Algo mudou. Regenera os por rever; os revistos ficam intactos.","cortes","Regenerar cortes","automaticClipsGenerateBtn"]
       :proposed?["Rever "+proposed+" corte(s)","Confirma, corrige ou rejeita na aba Rever.","rever","Ir para Rever","videoStepRever"]
-      :["Cortes revistos","Exporta MP4 ou vê os confirmados.","exportar","Ir para Exportar","videoStepExportar"],
+      :["Cortes revistos","Descarrega timestamps ou vê os confirmados.","exportar","Ir para Exportar","videoStepExportar"],
     rever:!savedCount?["Criar cortes primeiro","Ainda não há cortes para rever.","cortes","Ir para Cortes","videoStepCortes"]
       :!canEdit?["Ver estados dos cortes","Estados vindos do Mac: por rever, confirmado ou rejeitado.","exportar","Ver cortes","videoStepVer"]
       :proposed?["Rever "+proposed+" corte(s)","Confirma os certos. Corrige ou rejeita os errados.","rever","Começar revisão","clipEstado"]
@@ -168,13 +143,7 @@ export function videoNextByTab(state) {
     exportar:!savedCount?["Criar cortes primeiro","Ainda não há cortes para exportar ou ver.","cortes","Ir para Cortes","videoStepCortes"]
       :proposed&&canEdit?["Rever antes de exportar","Há "+proposed+" corte(s) por rever.","rever","Ir para Rever","videoStepRever"]
       :!canEdit?["Ver os cortes","Abre um corte ou a Minha selecção.","exportar","Ver cortes","videoStepVer"]
-      :["Exportar ou ver","Exporta MP4 dos confirmados ou vê as sequências.","exportar","Exportar / ver","videoStepExportar"],
-    avancado:!canEdit?["Avançado só no Mac","Análise local, Nvidia e tracking fazem-se no Mac. A chave Nvidia nunca vem para este aparelho.","","",""]
-      :!nvidiaConfigured?["Abrir ponte local Nvidia nas Definições","Corre o ajudante, cola a chave no Terminal e abre a ponte local. No Safari o POC faz-se dentro da ponte, sem código.","definicoes","Ir para Definições","nvidiaBridgeBtn"]
-      :!hasLocalVideo?["Seleccionar o MP4","Análise local, Nvidia e tracking precisam do MP4 nesta sessão do Mac.","video","Ir para Vídeo","videoStepFonte"]
-      :!savedCount?["Criar cortes primeiro","O avançado trabalha sobre cortes já criados.","cortes","Ir para Cortes","videoStepCortes"]
-      :confirmed<5?["Confirmar cortes primeiro","Para medir Nvidia contra o local são precisos pelo menos 5 confirmados independentes.","rever","Ir para Rever","videoStepRever"]
-      :["Escolher análise opcional","Local não envia nada. Nvidia só com consentimento explícito em cada execução.","avancado","Ver POC Nvidia","nvidiaPocCard"]
+      :["Exportar ou ver","Descarrega timestamps dos confirmados ou vê as sequências.","exportar","Exportar / ver" ,"videoStepExportar"]
   };
 }
 
@@ -182,5 +151,5 @@ export const HandballVideoTabs = Object.freeze({
   VIDEO_WORK_TABS, isVideoWorkTab, rememberedVideoWorkTab,
   rememberVideoWorkTab, initialVideoWorkTab, videoWorkTabsHtml,
   videoPanelOpenHtml, videoNextBannerHtml, activateVideoWorkTab,
-  bindVideoWorkTabs, videoNextByTab, aiKeyStatusHtml
+  bindVideoWorkTabs, videoNextByTab
 });

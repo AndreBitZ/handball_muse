@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.132.0 JS", d.body.textContent.includes("v8.132.0 (JS)"));
+  check("rodapé v8.133.0 JS", d.body.textContent.includes("v8.133.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -588,7 +588,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.132.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.133.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -770,48 +770,19 @@ try {
   const fmd=d.getElementById("fastModeDefault");
   const fme=d.getElementById("focusModeEnabled");
   check("modos rapido e uma jogadora configuraveis so nas Definicoes", !!fmd && !!fme && !d.getElementById("fastModeBtn"));
-  check("etapa1 seguranca aparelho papel inspeccao confirmacao Nvidia mascarada",
+  check("etapa1 seguranca aparelho papel inspeccao confirmacao sem Nvidia",
     !!d.getElementById("deviceRoleSelect")&&!!d.getElementById("deviceNameInput")&&
     !!d.getElementById("driveInspectBtn")&&!!d.getElementById("driveConfirmBaseBtn")&&
     d.getElementById("driveConfirmBaseBtn").disabled&&
-    d.getElementById("nvidiaApiKey").type==="text"&&
+    !d.getElementById("nvidiaApiKey")&&!d.getElementById("nvidiaSettingsCard")&&
     d.getElementById("deviceSecurityStatus").textContent.includes("Papel:")&&
     d.getElementById("driveCard").textContent.includes("Ligar e sincronizar"));
-  check("api Nvidia Definicoes ajudante local iPad nao emparelha",
-    d.getElementById("panel-definicoes").contains(d.getElementById("nvidiaSettingsCard")) &&
-    d.getElementById("nvidiaSettingsCard").textContent.includes("API Nvidia — só neste Mac") &&
-    d.getElementById("nvidiaApiKey").disabled &&
-    d.getElementById("nvidiaSaveBtn").disabled &&
-    d.getElementById("nvidiaTestBtn").disabled &&
-    d.getElementById("nvidiaClearBtn").disabled);
-  w.__ctx.driveConfig.deviceRole="postgame"; w.__ctx.renderCloud();
-  check("modo Pos-jogo Mac nao cria jogo ao vivo",
-    w.__ctx.criarJogoComEquipas({home:"Equipa A",away:"Equipa B"},false)===null&&
-    d.getElementById("deviceSecurityStatus").textContent.includes("Pós-jogo (Mac)"));
-  check("api Nvidia Definicoes Mac codigo ajudante guardar testar esquecer",
-    !d.getElementById("nvidiaApiKey").disabled &&
-    d.getElementById("nvidiaApiKey").type==="text" &&
-    d.getElementById("nvidiaApiKey").value==="" &&
-    !d.getElementById("nvidiaSaveBtn").disabled &&
-    !d.getElementById("nvidiaTestBtn").disabled &&
-    d.getElementById("nvidiaTestBtn").textContent.includes("Abrir ponte e testar") &&
-    d.getElementById("nvidiaClearBtn").disabled &&
-    d.getElementById("nvidiaHelperDownload").getAttribute("download")==="handball-muse-nvidia-local.py" &&
-    d.getElementById("nvidiaHelperDownload").getAttribute("href").includes("nvidia-local.py") &&
-    !d.getElementById("nvidiaCopyCommandBtn").disabled &&
-    d.getElementById("nvidiaBridgeBtn").getAttribute("href")==="http://127.0.0.1:8765/" &&
-    d.getElementById("nvidiaHelperSteps").textContent.includes("Terminal a espera da chave") &&
-    d.getElementById("nvidiaHelperCommand").textContent.includes("python3") &&
-    d.getElementById("nvidiaHelperCommand").textContent.includes("~/Downloads/handball-muse-nvidia-local*.py"));
-  d.getElementById("nvidiaApiKey").value="a-b-2345";
-  click(d.getElementById("nvidiaSaveBtn"));
-  check("api Nvidia guarda codigo ajudante so neste Mac limpa campo",
-    w.__ctx.driveConfig.nvidiaLocalPair==="A-B-2345" && !w.__ctx.driveConfig.nvidiaApiKey &&
-    d.getElementById("nvidiaApiKey").value==="" &&
-    d.getElementById("nvidiaApiKeyState").textContent.includes("codigo guardado neste Mac") &&
-    !d.getElementById("nvidiaTestBtn").disabled &&
-    !d.getElementById("nvidiaClearBtn").disabled &&
-    !JSON.stringify(w.__ctx.store.posjogo||{}).includes("A-B-2345"));
+  check("arquivo Definicoes sem API Nvidia ajudante ponte teste",
+    !d.getElementById("nvidiaSettingsCard")&&!d.getElementById("nvidiaApiKey")&&
+    !d.getElementById("nvidiaHelperDownload")&&!d.getElementById("nvidiaBridgeBtn")&&
+    !d.getElementById("nvidiaTestBtn")&&
+    !d.getElementById("panel-definicoes").textContent.includes("Nvidia")&&
+    !d.getElementById("panel-mais").textContent.includes("Nvidia"));
   w.__ctx.driveConfig.deviceRole="live"; w.__ctx.renderCloud();
   fme.checked=true; fme.dispatchEvent(new w.Event("change",{bubbles:true}));
   check("preferencia scouting focado guardada", w.__ctx.store.focusModeEnabled===true);
@@ -911,8 +882,8 @@ try {
 
   check("video YouTube abre no segundo do evento com desfasamento",
     w.__ctx.videoUrlAt({videoUrl:"https://www.youtube.com/watch?v=abc123",videoOffsetSeconds:750},{t:60},5).includes("t=805"));
-  check("video generico usa fragmento e rejeita link invalido",
-    w.__ctx.videoUrlAt({videoUrl:"https://example.com/jogo.mp4",videoOffsetSeconds:0},{t:125},5).endsWith("#t=120") &&
+  check("video so YouTube rejeita generico MP4 e link invalido",
+    w.__ctx.videoUrlAt({videoUrl:"https://example.com/jogo.mp4",videoOffsetSeconds:0},{t:125},5)==="" &&
     w.__ctx.validVideoUrl("javascript:alert(1)")==="");
   check("clips filtram por jogadora resultado e tipo",
     w.__ctx.clipEvents({events:[
@@ -938,49 +909,35 @@ try {
   click(d.querySelector('[data-game-tab="video"]'));
   check("etapa3 jogo terminado tem aba Video premium e Eventos mantem segundo registador",
     !!d.getElementById("videoUrlInput") && !!d.getElementById("clipJogadora") &&
-    !!d.getElementById("calibrationEvent") && !!d.getElementById("videoLocalFile") &&
+    !!d.getElementById("calibrationEvent") && !d.getElementById("videoLocalFile") &&
     d.querySelector('[data-game-section="video"]').textContent.includes("Cortes automáticos") &&
     d.querySelector('[data-game-section="video"]').textContent.includes("Revisão dos cortes") &&
     d.querySelector('[data-game-section="eventos"]').textContent.includes("Sem servidor próprio não há tempo real seguro"));
-  check("video por abas facil proximo passo em cada painel avancado separado",
-    [...d.querySelectorAll("[data-video-work-tab]")].map(x=>x.textContent.trim()).join("|")===
-      "Vídeo|Cortes|Rever|Exportar|Avançado" &&
-    d.querySelectorAll("[data-video-work-panel]").length===5 &&
+  check("video por abas so YouTube sem Avancado proximo passo em cada painel",
+    [...d.querySelectorAll("[data-video-work-tab]")].map(x=>x.textContent.trim()).join("|")==="Vídeo|Cortes|Rever|Exportar" &&
+    d.querySelectorAll("[data-video-work-panel]").length===4 &&
     d.querySelectorAll("[data-video-work-panel]:not([hidden])").length===1 &&
     [...d.querySelectorAll("[data-video-work-panel]")].every(x=>
       x.querySelector(".videoNext")&&x.querySelector(".videoNext").textContent.includes("Próximo passo")) &&
-    d.getElementById("videoPanel-avancado").hidden &&
-    d.getElementById("videoPanel-avancado").textContent.includes("Análise local MP4") &&
-    d.getElementById("videoPanel-avancado").textContent.includes("API Nvidia — estado") &&
+    !d.getElementById("videoPanel-avancado") &&
+    !d.querySelector('[data-video-work-tab="avancado"]') &&
+    !d.querySelector('[data-game-section="video"]').textContent.includes("Nvidia") &&
+    !d.querySelector('[data-game-section="video"]').textContent.includes("Análise local MP4") &&
     [...d.querySelectorAll('[data-game-section="video"] details')].some(x=>x.textContent.includes("Calibração por lances conhecidos")&&!x.open) &&
     [...d.querySelectorAll('[data-game-section="video"] details')].some(x=>x.textContent.includes("Margens dos cortes")&&!x.open));
   d.getElementById("videoUrlInput").value="https://youtu.be/preservar123";
-  click(d.querySelector('[data-video-work-tab="avancado"]'));
-  check("video Avancado Nvidia so estado atalho sem campo guardar testar remover",
-    !d.getElementById("videoPanel-avancado").hidden &&
+  click(d.querySelector('[data-video-work-tab="exportar"]'));
+  check("video Exportar so timestamps listas sem MP4 Nvidia POC tracking",
+    !d.getElementById("videoPanel-exportar").hidden &&
     d.getElementById("videoPanel-video").hidden &&
-    d.getElementById("videoUrlInput").value==="https://youtu.be/preservar123" &&
-    !d.getElementById("nvidiaApiKeyVideo") &&
-    !d.getElementById("videoPanel-avancado").querySelector('input[type="password"]') &&
-    !d.getElementById("nvidiaVideoKeySaveBtn") &&
-    !d.getElementById("nvidiaVideoKeyTestBtn") &&
-    !d.getElementById("nvidiaVideoKeyRemoveBtn") &&
-    d.getElementById("nvidiaVideoKeyState").textContent.includes("emparelhado neste Mac") &&
-    !!d.querySelector("[data-nvidia-settings-go]") &&
-    !!d.getElementById("nvidiaConsent") &&
-    !JSON.stringify(w.__ctx.store.posjogo).includes("A-B-2345"));
+    !!d.getElementById("clipTimestampsJsonBtn")&&!!d.getElementById("clipTimestampsCsvBtn")&&
+    !d.getElementById("clipExportIndividualBtn")&&!d.getElementById("clipExportTrainingBtn")&&
+    !d.getElementById("videoLocalFile")&&!d.getElementById("localAnalysisRunBtn")&&
+    !d.getElementById("nvidiaRunBtn")&&!d.getElementById("trackingRunBtn"));
   click(d.querySelector('[data-video-work-tab="video"]'));
   check("video abas volta preservando valores preenchidos",
     !d.getElementById("videoPanel-video").hidden &&
     d.getElementById("videoUrlInput").value==="https://youtu.be/preservar123");
-  click(d.querySelector('[data-video-work-tab="avancado"]'));
-  click(d.querySelector("[data-nvidia-settings-go]"));
-  check("atalho Avancado abre Definicoes API Nvidia campo focado",
-    !d.getElementById("panel-definicoes").hidden &&
-    d.getElementById("panel-definicoes").contains(d.getElementById("nvidiaSettingsCard")) &&
-    d.activeElement===d.getElementById("nvidiaApiKey"));
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
   d.getElementById("videoUrlInput").value="https://youtu.be/abc123?list=PL123456789";
   d.getElementById("videoPrivacyConfirm").checked=true;
   d.getElementById("videoOffset1Input").value="12:30";
@@ -1121,8 +1078,7 @@ try {
     d.getElementById("clipList").textContent.includes("Confirmado") &&
     d.getElementById("clipList").textContent.includes("Por rever"));
   check("etapa6 iPad consulta exportacao e timestamps sem botoes MP4",
-    d.querySelector('[data-game-section="video"]').textContent.includes("Exportação dos cortes") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("recebes os timestamps sincronizados") &&
+    d.querySelector('[data-game-section="video"]').textContent.includes("Exportar timestamps e listas") &&
     !d.getElementById("clipExportIndividualBtn") &&
     !d.getElementById("clipExportTrainingBtn") &&
     !!d.getElementById("clipTimestampsJsonBtn") &&
@@ -1137,7 +1093,7 @@ try {
     !!d.getElementById("clipConsultPlayer") && d.getElementById("clipConsultPlayer").hidden &&
     !d.querySelector(".clipConsultCard [data-local-clip]") &&
     !d.querySelector(".clipConsultCard").textContent.includes("Exportar cortes MP4") &&
-    d.querySelector(".clipConsultCard").textContent.includes("sem MP4 neste aparelho"));
+    !d.querySelector(".clipConsultCard").textContent.includes("MP4"));
   check("playbook etapa3 playlists jogada tendencia na consulta video",
     d.querySelector(".clipConsultCard").textContent.includes("Playlists por jogada e tendência da adversária") &&
     !!d.querySelector("[data-tendency-play]") &&
@@ -1222,295 +1178,40 @@ try {
   const exportManifest=w.__ctx.timestampsManifestForGame(sessGame,exportPlan);
   check("etapa6 plano e manifesto timestamps nomes sem acentos YouTube",
     exportPlan.items.length>=2 &&
-    exportPlan.items.every(i=>/^[a-z0-9_.-]+\.mp4$/.test(i.fileName)) &&
-    exportPlan.trainingFileName.startsWith("lista-treino_") &&
+    exportPlan.items.every(i=>!("fileName" in i)) &&
+    !("trainingFileName" in exportPlan) &&
+    exportPlan.timestampsJsonName.endsWith(".json") &&
+    exportPlan.timestampsCsvName.endsWith(".csv") &&
     exportManifest.clips.every(c=>c.youtubeUrl.includes("t="+c.startSeconds)) &&
     !JSON.stringify(exportManifest).includes('"cipa"'));
   w.__ctx.driveConfig.deviceRole="postgame";
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa6 Mac tem exportacao individual lista treino cancelar e plano",
-    !!d.getElementById("clipExportIndividualBtn") &&
-    !!d.getElementById("clipExportTrainingBtn") &&
-    !!d.getElementById("clipExportCancelBtn") &&
-    d.getElementById("clipExportCancelBtn").disabled &&
-    d.getElementById("clipExportPlan").textContent.includes("gravação em tempo real") &&
-    d.getElementById("clipExportRoute").textContent.includes("Motor neste browser") &&
-    d.getElementById("clipExportSource").textContent.includes("Selecciona primeiro o MP4"));
-  click(d.getElementById("clipExportIndividualBtn"));
-  check("etapa6 exportar sem MP4 seleccionado erro claro sem gravar registo",
-    (w.__ctx.store.posjogo.games[sessGame.id].exports||[]).length===0);
-  check("etapa8 Mac tem analise local movimento audio marcador sem upload API",
-    d.querySelector('[data-game-section="video"]').textContent.includes("Análise local MP4") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("sem upload e sem API") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("nunca aplica sozinha") &&
-    !!d.getElementById("localAnalysisScope") &&
-    !!d.getElementById("localAnalysisMotion") &&
-    !!d.getElementById("localAnalysisAudio") &&
-    !!d.getElementById("localAnalysisScoreboard") &&
-    !!d.getElementById("localAnalysisRoiX") &&
-    !!d.getElementById("localAnalysisRunBtn") &&
-    !!d.getElementById("localAnalysisCancelBtn") &&
-    d.getElementById("localAnalysisCancelBtn").disabled &&
-    d.getElementById("localAnalysisMeasurement").textContent.includes("Medição"));
-  click(d.getElementById("localAnalysisRunBtn"));
-  check("etapa8 analisar sem MP4 seleccionado erro claro sem gravar execucao",
-    ((w.__ctx.store.posjogo.games[sessGame.id].localAnalysis||{}).runs||[]).length===0);
-  const analysisTarget=Object.values(w.__ctx.store.posjogo.games[sessGame.id].clips)
-    .find(c=>c.status==="proposto");
-  const analysisBefore={...analysisTarget};
-  w.__ctx.store.posjogo.games[sessGame.id].localAnalysis={
-    settings:{scope:"ativos",sampleIntervalSeconds:1,searchRadiusSeconds:12,
-      useMotion:true,useAudio:true,useScoreboard:true,
-      scoreboardRoi:{x:0.78,y:0.04,width:0.2,height:0.12},
-      updatedAt:"2026-12-21T17:00:00.000Z"},
-    runs:[{id:"analise-app",status:"concluido",scope:"ativos",clipsAnalyzed:3,
-      samples:100,motionSamples:80,audioSamples:80,scoreboardSamples:80,
-      stoppages:2,motionBoundaries:4,buzzerCandidates:1,scoreboardChanges:1,
-      suggestions:1,processingSeconds:2.5,
-      measurement:{confirmed:2,evaluated:2,withSuggestion:1,toleranceSeconds:1,
-        baselineWithinTolerance:0,suggestedWithinTolerance:1,
-        correctionsAvoided:1,regressions:0,improved:1,worsened:0,
-        baselineMeanAbsStart:3,baselineMeanAbsEnd:2,baselineMeanAbsTotal:5,
-        suggestedMeanAbsStart:0.5,suggestedMeanAbsEnd:0.5,
-        suggestedMeanAbsTotal:1,meanImprovementSeconds:4},
-      warnings:[],startedAt:"2026-12-21T17:00:00.000Z",
-      finishedAt:"2026-12-21T17:00:03.000Z",
-      updatedAt:"2026-12-21T17:00:03.000Z",deviceRole:"postgame"}],
-    suggestions:{[analysisTarget.id]:{clipId:analysisTarget.id,
-      runId:"analise-app",status:"proposta",
-      currentStartSeconds:analysisBefore.startSeconds,
-      currentEndSeconds:analysisBefore.endSeconds,
-      suggestedStartSeconds:Math.max(0,analysisBefore.startSeconds-2),
-      suggestedEndSeconds:analysisBefore.endSeconds+2,
-      deltaStartSeconds:-2,deltaEndSeconds:2,confidence:"alta",score:0.9,
-      evidence:[{kind:"paragem",side:"inicio",second:analysisBefore.startSeconds,
-        strength:0.9,label:"Paragem termina; jogo retoma"}],
-      reason:"Sugestão local de teste. Só aplica se confirmares.",
-      createdAt:"2026-12-21T17:00:03.000Z",
-      updatedAt:"2026-12-21T17:00:03.000Z",appliedAt:null}},
-    updatedAt:"2026-12-21T17:00:03.000Z"};
+  const archivedMeta=w.__ctx.store.posjogo.games[sessGame.id];
+  archivedMeta.localMp4={name:"historico.mp4",size:123,lastModified:456,durationSeconds:3600,updatedAt:"2026-12-21T16:00:00.000Z"};
+  archivedMeta.exports=[{id:"exportacao-historica",kind:"individual",status:"concluido",clips:1,updatedAt:"2026-12-21T16:00:00.000Z"}];
+  archivedMeta.localAnalysis={settings:{scope:"ativos"},runs:[{id:"local-historica",status:"concluido"}],suggestions:{},updatedAt:"2026-12-21T17:00:00.000Z"};
+  archivedMeta.nvidiaPoc={settings:{model:"meta/llama-3.2-11b-vision-instruct",maxClips:6},runs:[{id:"nvidia-historica",status:"concluido"}],suggestions:{},updatedAt:"2026-12-21T18:00:00.000Z"};
+  archivedMeta.trackingPoc={settings:{startSeconds:120,durationSeconds:10},runs:[{id:"tracking-historica",status:"concluido",tracks:[]}],updatedAt:"2026-12-21T19:00:00.000Z"};
+  archivedMeta.trackingRef={id:"tracking-ref-historica",updatedAt:"2026-12-21T19:00:00.000Z"};
+  const archivedBefore=JSON.parse(JSON.stringify({localMp4:archivedMeta.localMp4,exports:archivedMeta.exports,
+    localAnalysis:archivedMeta.localAnalysis,nvidiaPoc:archivedMeta.nvidiaPoc,
+    trackingPoc:archivedMeta.trackingPoc,trackingRef:archivedMeta.trackingRef}));
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa8 sugestao nao altera corte antes de aplicar e medicao visivel",
-    w.__ctx.store.posjogo.games[sessGame.id].clips[analysisTarget.id].startSeconds===analysisBefore.startSeconds &&
-    d.getElementById("localAnalysisMeasurement").textContent.includes("correcções evitadas 1") &&
-    d.getElementById("localAnalysisSuggestions").textContent.includes("Sugestão por aplicar") &&
-    !!d.querySelector('[data-analysis-apply="'+analysisTarget.id+'"]'));
-  click(d.querySelector('[data-analysis-apply="'+analysisTarget.id+'"]'));
-  check("etapa8 aplicar explicito confirma corte e marca sugestao aplicada",
-    w.__ctx.store.posjogo.games[sessGame.id].clips[analysisTarget.id].status==="confirmado" &&
-    w.__ctx.store.posjogo.games[sessGame.id].clips[analysisTarget.id].startSeconds===Math.max(0,analysisBefore.startSeconds-2) &&
-    w.__ctx.store.posjogo.games[sessGame.id].localAnalysis.suggestions[analysisTarget.id].status==="aplicada" &&
-    d.getElementById("localAnalysisSuggestions").textContent.includes("Aplicada por ti"));
-  w.__ctx.driveConfig.deviceRole="live";
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa8 iPad ve medicao sugestoes sem analisar nem aplicar MP4",
-    d.querySelector('[data-game-section="video"]').textContent.includes("Análise local MP4") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("frames, áudio e MP4 não vêm") &&
-    d.getElementById("localAnalysisMeasurement").textContent.includes("correcções evitadas 1") &&
-    !d.getElementById("localAnalysisRunBtn") &&
-    !d.querySelector("[data-analysis-apply]") &&
-    !d.querySelector("[data-analysis-ignore]"));
-  w.__ctx.driveConfig.deviceRole="postgame";
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa9 Mac tem POC Nvidia opcional consentimento sem chave nao bloqueia",
-    d.querySelector('[data-game-section="video"]').textContent.includes("POC Nvidia opcional") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("consentimento explícito") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("podem incluir menores") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("melhorar produtos/modelos") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("núcleo local") &&
-    !!d.getElementById("nvidiaModel") &&
-    !!d.getElementById("nvidiaMaxClips") &&
-    !!d.getElementById("nvidiaConsent") &&
-    !d.getElementById("nvidiaConsent").checked &&
-    !!d.getElementById("nvidiaRunBtn") &&
-    d.getElementById("nvidiaRunBtn").textContent.includes("com consentimento"));
-  click(d.getElementById("nvidiaRunBtn"));
-  check("etapa9 correr sem chave ou consentimento nao grava execucao",
-    ((w.__ctx.store.posjogo.games[sessGame.id].nvidiaPoc||{}).runs||[]).length===0);
-  const nvidiaTarget=Object.values(w.__ctx.store.posjogo.games[sessGame.id].clips)
-    .find(c=>c.status==="proposto");
-  const nvidiaBefore={...nvidiaTarget};
-  w.__ctx.store.posjogo.games[sessGame.id].nvidiaPoc={
-    settings:{model:"meta/llama-3.2-11b-vision-instruct",maxClips:6,
-      pricePerMillionTokensEur:null,updatedAt:"2026-12-21T18:00:00.000Z"},
-    runs:[{id:"nvidia-app",status:"concluido",
-      model:"meta/llama-3.2-11b-vision-instruct",clipsAnalyzed:2,
-      requests:2,framesSent:8,bytesSent:96000,totalTokens:240,
-      estimatedCostEur:null,suggestions:1,processingSeconds:4,
-      extractionSeconds:2.5,apiSeconds:1.5,totalProcessingSeconds:4,
-      localProcessingSeconds:3.2,comparableConfirmed:1,minimumConfirmed:5,
-      sampleSufficient:false,comparisonClipIds:["confirmado-app"],
-      measurement:{confirmed:1,evaluated:1,withSuggestion:1,toleranceSeconds:1,
-        baselineWithinTolerance:0,suggestedWithinTolerance:1,
-        correctionsAvoided:1,regressions:0,improved:1,worsened:0,
-        baselineMeanAbsStart:3,baselineMeanAbsEnd:2,baselineMeanAbsTotal:5,
-        suggestedMeanAbsStart:0.5,suggestedMeanAbsEnd:0.5,
-        suggestedMeanAbsTotal:1,meanImprovementSeconds:4},
-      localMeasurement:null,verdict:"POC de teste.",
-      warnings:[],startedAt:"2026-12-21T18:00:00.000Z",
-      finishedAt:"2026-12-21T18:00:02.000Z",
-      updatedAt:"2026-12-21T18:00:02.000Z",deviceRole:"postgame"}],
-    suggestions:{[nvidiaTarget.id]:{clipId:nvidiaTarget.id,
-      runId:"nvidia-app",status:"proposta",
-      currentStartSeconds:nvidiaBefore.startSeconds,
-      currentEndSeconds:nvidiaBefore.endSeconds,
-      suggestedStartSeconds:Math.max(0,nvidiaBefore.startSeconds-3),
-      suggestedEndSeconds:nvidiaBefore.endSeconds+3,
-      deltaStartSeconds:-3,deltaEndSeconds:3,confidence:"media",score:0.65,
-      evidence:[{kind:"nvidia",side:"inicio",second:nvidiaBefore.startSeconds,
-        strength:0.65,label:"Frames lidos pela Nvidia (POC)"}],
-      reason:"Sugestão Nvidia de teste. Só aplica se confirmares.",
-      createdAt:"2026-12-21T18:00:02.000Z",
-      updatedAt:"2026-12-21T18:00:02.000Z",appliedAt:null}},
-    updatedAt:"2026-12-21T18:00:02.000Z"};
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa9 sugestao Nvidia nao altera corte antes de aplicar comparacao visivel",
-    w.__ctx.store.posjogo.games[sessGame.id].clips[nvidiaTarget.id].startSeconds===nvidiaBefore.startSeconds &&
-    d.getElementById("nvidiaCompare").textContent.includes("mesmo conjunto") &&
-    d.getElementById("nvidiaCompare").textContent.includes("amostra insuficiente") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("tempo total") &&
-    d.getElementById("nvidiaSuggestions").textContent.includes("Sugestão Nvidia por aplicar") &&
-    !!d.querySelector('[data-nvidia-apply="'+nvidiaTarget.id+'"]'));
-  w.__ctx.store.posjogo.games[sessGame.id].nvidiaPoc.suggestions[nvidiaTarget.id]
-    .currentStartSeconds=nvidiaBefore.startSeconds+1;
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  check("prioridade8 sugestao Nvidia obsoleta visivel sem aplicar",
-    d.getElementById("nvidiaSuggestions").textContent.includes("Sugestão obsoleta recusada") &&
-    !d.querySelector('[data-nvidia-apply="'+nvidiaTarget.id+'"]') &&
-    w.__ctx.store.posjogo.games[sessGame.id].clips[nvidiaTarget.id].startSeconds===nvidiaBefore.startSeconds);
-  w.__ctx.store.posjogo.games[sessGame.id].nvidiaPoc.suggestions[nvidiaTarget.id]
-    .currentStartSeconds=nvidiaBefore.startSeconds;
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  click(d.querySelector('[data-nvidia-apply="'+nvidiaTarget.id+'"]'));
-  check("prioridade8 aplicar Nvidia explicito confirma proveniencia",
-    w.__ctx.store.posjogo.games[sessGame.id].clips[nvidiaTarget.id].status==="confirmado" &&
-    w.__ctx.store.posjogo.games[sessGame.id].clips[nvidiaTarget.id].correctionProvenance.inicio==="nvidia" &&
-    w.__ctx.store.posjogo.games[sessGame.id].nvidiaPoc.suggestions[nvidiaTarget.id].status==="aplicada" &&
-    d.getElementById("nvidiaSuggestions").textContent.includes("Aplicada por ti") &&
-    d.getElementById("nvidiaSuggestions").textContent.includes("não alimenta padrões de margem"));
-  w.__ctx.driveConfig.deviceRole="live";
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa9 iPad ve resumo sem correr POC nem aplicar nem chave",
-    d.querySelector('[data-game-section="video"]').textContent.includes("POC Nvidia opcional") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("chave e frames nunca vêm") &&
-    !d.getElementById("nvidiaRunBtn") &&
-    !d.getElementById("nvidiaConsent") &&
-    !d.getElementById("nvidiaApiKeyVideo") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("Mais → Definições → API Nvidia") &&
-    !d.querySelector("[data-nvidia-apply]"));
-  w.__ctx.driveConfig.deviceRole="postgame";
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa10 Mac POC tracking curto consentimento zonas sem upload",
-    d.querySelector('[data-game-section="video"]').textContent.includes("POC tracking anónimo parcial") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("Sem posições completas do campo") &&
-    !!d.getElementById("trackingStart") &&
-    !!d.getElementById("trackingDuration") &&
-    d.getElementById("trackingDuration").max==="60" &&
-    !!d.querySelector('[data-tracking-zone="Z3"]') &&
-    !!d.querySelector('[data-tracking-zone-end="Z3"]') &&
-    !!d.getElementById("trackingConsent") &&
-    !d.getElementById("trackingConsent").checked &&
-    !!d.getElementById("trackingRunBtn"));
-  click(d.getElementById("trackingRunBtn"));
-  check("etapa10 correr sem consentimento nao grava execucao",
-    ((w.__ctx.store.posjogo.games[sessGame.id].trackingPoc||{}).runs||[]).length===0);
-  const trackingGame=w.__ctx.store.games.find(g=>g.id===sessGame.id);
-  const trackingRostersBefore=JSON.parse(JSON.stringify(trackingGame.rosters||{}));
-  trackingGame.rosters={MinhaEquipa:[[11,"Jogadora Um","cipa-tracking"]],
-    "Adversário":[[7,"Jogadora Dois","cipa-tracking-2"]]};
-  w.__ctx.store.posjogo.games[sessGame.id].trackingPoc={
-    settings:{startSeconds:120,durationSeconds:10,sampleIntervalSeconds:0.5,
-      sensitivity:"media",visibleCourtZones:["Z2","Z3"],
-      updatedAt:"2026-12-21T19:00:00.000Z"},
-    runs:[{id:"tracking-app",status:"concluido",startSeconds:120,
-      durationSeconds:10,sampleIntervalSeconds:0.5,sensitivity:"media",
-      frames:20,failedFrames:0,detections:20,
-      tracks:[{id:"anon-1",label:"Anónimo 1",startSecond:120.5,
-        endSecond:130,points:[{t:120.5,x:0.3,y:0.5,sector:"B2",strength:0.8},
-          {t:130,x:0.45,y:0.5,sector:"B2",strength:0.8}],
-        pointCount:20,expectedPoints:20,continuity:1,gaps:0,
-        suspectedSwaps:1,meanStrength:0.8,sectors:["B2"],
-        estimatedPointCount:2,color:{r:220,g:30,b:30},
-        colorSuggestion:{group:1,confidence:0.8,source:"cor-camisola-sugestao"},
-        manualIdentity:null,updatedAt:null}],
-      metrics:{frames:20,framesWithDetections:20,detections:20,tracks:1,
-        detectionCoverage:1,meanDetectionsPerFrame:1,meanTrackSeconds:9.5,
-        meanContinuity:1,fragmentedTracks:0,fragmentationPerMinute:0,
-        suspectedIdentitySwaps:1,suspectedSwapsPer10Minutes:6,
-        cameraMotionMean:0.05,observedCourtZoneCoverage:0.25,
-        imageSectorMotionCoverage:0.083,manuallyIdentifiedTracks:0},
-      visibleCourtZones:["Z2","Z3"],
-      unobservedCourtZones:["Z1","Z4","Z5","Z6","Z7","Z8"],
-      imageSectorsWithMotion:["B2"],
-      imageSectorsWithoutMotion:["A1","B1","C1","D1","A2","C2","D2","A3","B3","C3","D3"],
-      algorithmVersion:"motion-blob-v2",cacheKey:"trk-0123456789abcdef",
-      sourceFingerprint:{name:"jogo.mp4",size:1000,lastModified:10,durationSeconds:3600},
-      verdict:"Promissor só como investigação anónima parcial neste troço.",
-      warnings:[],startedAt:"2026-12-21T19:00:00.000Z",
-      finishedAt:"2026-12-21T19:00:10.000Z",
-      updatedAt:"2026-12-21T19:00:10.000Z",deviceRole:"postgame"}],
-    updatedAt:"2026-12-21T19:00:10.000Z"};
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa10 trilho nasce anonimo metricas zonas nao observadas",
-    d.getElementById("trackingTracks").textContent.includes("Anónimo 1") &&
-    d.getElementById("trackingTracks").textContent.includes("por identificar manualmente") &&
-    d.getElementById("trackingMetrics").textContent.includes("cobertura de detecção 100%") &&
-    d.getElementById("trackingMetrics").textContent.includes("trocas suspeitas 1") &&
-    d.getElementById("trackingZones").textContent.includes("Não observadas: Z1, Z4, Z5, Z6, Z7, Z8") &&
-    d.getElementById("trackingVerdict").textContent.includes("Sem veredicto: amostra insuficiente") &&
-    d.getElementById("trackingMetrics").textContent.includes("sem precisão/recall") &&
-    !!d.getElementById("trackingExpected") &&
-    !!d.querySelector('[data-tracking-review="anon-1"]') &&
-    !!d.querySelector('[data-tracking-identity="anon-1"]') &&
-    d.getElementById("trackingTracks").textContent.includes("Cor: grupo 1") &&
-    d.getElementById("trackingTracks").textContent.includes("2 ponto(s) estimado(s)") &&
-    d.getElementById("trackingCache").textContent.includes("trk-0123456789abcdef") &&
-    !!d.getElementById("trackingOverlay"));
-  d.querySelector('[data-tracking-identity="anon-1"]').value="MinhaEquipa|0";
-  click(d.querySelector('[data-tracking-assign="anon-1"]'));
-  check("etapa10 identidade manual guardada depois do trilho automatico",
-    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].tracks[0].manualIdentity.nome==="Jogadora Um" &&
-    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].tracks[0].manualIdentity.source==="manual" &&
-    !JSON.stringify(w.__ctx.store.posjogo.games[sessGame.id].trackingPoc).toLowerCase().includes("cipa") &&
-    d.getElementById("trackingTracks").textContent.includes("Identidade manual: 11 Jogadora Um"));
-  d.querySelector('[data-tracking-review="anon-1"]').value="correcto";
-  click(d.querySelector('[data-tracking-review-save="anon-1"]'));
-  d.getElementById("trackingExpected").value="1";
-  click(d.getElementById("trackingTruthBtn"));
-  check("prioridade9 UI revisao verdade manual precisao recall",
-    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].tracks[0].manualReview.status==="correcto" &&
-    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].groundTruth.expectedTracks===1 &&
-    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].metrics.manualPrecision===1 &&
-    w.__ctx.store.posjogo.games[sessGame.id].trackingPoc.runs[0].metrics.manualRecall===1 &&
-    d.getElementById("trackingMetrics").textContent.includes("precisão 100%") &&
-    d.getElementById("trackingVerdict").textContent.includes("Sem veredicto"));
-  w.__ctx.driveConfig.deviceRole="live";
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
-  check("etapa10 iPad ve resumo tracking sem correr nem identificar",
-    d.querySelector('[data-game-section="video"]').textContent.includes("POC tracking anónimo parcial") &&
-    d.querySelector('[data-game-section="video"]').textContent.includes("Frames e MP4 não vêm") &&
-    d.getElementById("trackingTracks").textContent.includes("Identidade manual: 11 Jogadora Um") &&
-    d.getElementById("trackingZones").textContent.includes("Não observadas") &&
-    !d.getElementById("trackingRunBtn") &&
-    !d.getElementById("trackingConsent") &&
-    !d.querySelector("[data-tracking-assign]") &&
-    !d.querySelector("[data-tracking-review-save]") &&
-    !d.getElementById("trackingTruthBtn"));
-  trackingGame.rosters=trackingRostersBefore;
-  w.__ctx.driveConfig.deviceRole="postgame";
-  w.__ctx.abrirJogo(sessGame.id);
-  click(d.querySelector('[data-game-tab="video"]'));
+  const archivedAfter=w.__ctx.store.posjogo.games[sessGame.id];
+  check("arquivo Mac sem MP4 local exportacao analise Nvidia tracking metadados preservados",
+    !!d.getElementById("clipTimestampsJsonBtn")&&!!d.getElementById("clipTimestampsCsvBtn")&&
+    !d.getElementById("videoLocalFile")&&!d.getElementById("videoLocalPlayer")&&
+    !d.querySelector("[data-local-clip]")&&
+    !d.getElementById("clipExportIndividualBtn")&&!d.getElementById("clipExportTrainingBtn")&&
+    !d.getElementById("localAnalysisRunBtn")&&!d.getElementById("nvidiaRunBtn")&&
+    !d.getElementById("trackingRunBtn")&&!d.getElementById("trackingOverlay")&&
+    !d.querySelector('[data-game-section="video"]').textContent.includes("Nvidia")&&
+    !d.querySelector('[data-game-section="video"]').textContent.includes("POC tracking")&&
+    JSON.stringify({localMp4:archivedAfter.localMp4,exports:archivedAfter.exports,
+      localAnalysis:archivedAfter.localAnalysis,nvidiaPoc:archivedAfter.nvidiaPoc,
+      trackingPoc:archivedAfter.trackingPoc,trackingRef:archivedAfter.trackingRef})===JSON.stringify(archivedBefore));
   // Pacote: avaliacao defensiva pos-jogo ligada ao evento.
   d.getElementById("defAjuda").value="2"; d.getElementById("defRecuo").value="1";
   d.getElementById("defDuelo").value="0"; d.getElementById("defBloco").value="2";
@@ -2208,7 +1909,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.132.0")&&idx.includes("app.css?v=v8.132.0")&&
+      idx.includes("main.mjs?v=v8.133.0")&&idx.includes("app.css?v=v8.133.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2229,21 +1930,21 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.132.0')&&vig.includes('TARGET = "v8.132.0"')&&
+      idx.includes('js/atualizar.js?v=v8.133.0')&&vig.includes('TARGET = "v8.133.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.132.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.132.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.133.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.133.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.132.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.133.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
-    const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06c-live-resumo.mjs","js/06d-live-individual.mjs","js/06e-live-eventos.mjs","js/06f-live-mapas-plusminus.mjs","js/06g-live-render.mjs","js/07a-exportacao.mjs","js/07b-drive-config.mjs","js/07c-video-base-cortes.mjs","js/07d-video-exportacao.mjs","js/07e-video-analise-local.mjs","js/07f-video-nvidia.mjs","js/07g-video-tracking.mjs","js/07h-video-consulta.mjs","js/07i-video-revisao-bind.mjs","js/08a-equipas-catalogo.mjs","js/08c-definicoes.mjs","js/08e-criar-hoje.mjs","js/09j-drive-ui-restauro.mjs","js/09k-drive-ligacao-ficheiros.mjs","js/09d-drive-inspeccao.mjs","js/09e-drive-merge.mjs","js/09f-drive-derivados.mjs","js/09g-drive-fragmentos.mjs","js/09h-drive-sync.mjs","js/09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
+    const auditSrc=["js/02-store-migracao.mjs","js/03-live-core.mjs","js/06c-live-resumo.mjs","js/06d-live-individual.mjs","js/06e-live-eventos.mjs","js/06f-live-mapas-plusminus.mjs","js/06g-live-render.mjs","js/07a-exportacao.mjs","js/07b-drive-config.mjs","js/07c-video-base-cortes.mjs","js/07d-video-exportacao.mjs","js/07h-video-consulta.mjs","js/07i-video-revisao-bind.mjs","js/08a-equipas-catalogo.mjs","js/08c-definicoes.mjs","js/08e-criar-hoje.mjs","js/09j-drive-ui-restauro.mjs","js/09k-drive-ligacao-ficheiros.mjs","js/09d-drive-inspeccao.mjs","js/09e-drive-merge.mjs","js/09f-drive-derivados.mjs","js/09g-drive-fragmentos.mjs","js/09h-drive-sync.mjs","js/09i-drive-definicoes.mjs"].map(f=>fs.readFileSync(APP_DIR+f,"utf8")).join("\n");
     check("auditoria v8.27 CSP imagens so FPA e fotos cache limitada",
       idx.includes("img-src 'self' data: blob: https://*.fpa.pt")&&
       !idx.includes("img-src https:")&&sw.includes("keys.length - 320")&&
@@ -3281,60 +2982,24 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     w.__ctx.store.games=w.__ctx.store.games.filter(g=>g.id!=="p3-activo");
   }catch(e){ fail.push("excepção prioridade3: "+(e.stack||e.message)); }
 
-  // API Nvidia nas Definicoes: testar sem frames e remover com confirmacao.
+  // Arquivo: Definições/Mais sem entrada Nvidia, mesmo com papel Mac.
   try{
-    const nvidiaPrev={role:w.__ctx.driveConfig.deviceRole,
-      active:w.__ctx.store.activeGameId,fetch:w.fetch};
-    let nvidiaFetchCall=null;
+    const archivePrev={role:w.__ctx.driveConfig.deviceRole,active:w.__ctx.store.activeGameId,fetch:w.fetch};
+    let archiveFetchCalls=0;
     w.__ctx.store.activeGameId=null;
     w.__ctx.driveConfig.deviceRole="postgame";
-    w.__ctx.driveConfig.nvidiaLocalPair="A-B-2345";
+    w.fetch=async()=>{archiveFetchCalls++;throw new Error("nao devia chamar");};
     w.__ctx.setTab("definicoes");
-    w.fetch=async(url,opts={})=>{
-      nvidiaFetchCall={url,opts}; return {status:200,
-        json:async()=>({ok:true,status:200,
-          model:"nvidia/nemotron-3-nano-omni-30b-a3b-reasoning"})};
-    };
-    click(d.getElementById("nvidiaTestBtn"));
-    await waitFor(()=>d.getElementById("nvidiaApiKeyStatus")
-      .textContent.includes("aceites"));
-    check("api Nvidia Definicoes testar ajudante local sem chave frames",
-      nvidiaFetchCall && nvidiaFetchCall.url==="http://127.0.0.1:8765/test" &&
-      nvidiaFetchCall.opts.method==="POST" &&
-      nvidiaFetchCall.opts.headers["X-HM-Pair"]==="A-B-2345" &&
-      !nvidiaFetchCall.opts.headers.Authorization &&
-      !nvidiaFetchCall.opts.body.includes("image_url") &&
-      d.getElementById("nvidiaApiKeyStatus").textContent.includes("sem frames"));
-    click(d.getElementById("nvidiaClearBtn"));
-    await waitFor(()=>!!d.querySelector(".hm-dialog-overlay button.hm-btn-primary"));
-    click(d.querySelector(".hm-dialog-overlay button.hm-btn-primary"));
-    await waitFor(()=>!w.__ctx.driveConfig.nvidiaLocalPair &&
-      d.getElementById("nvidiaApiKeyStatus").textContent.includes("Codigo esquecido"));
-    check("api Nvidia Definicoes esquecer codigo desliga POC botoes estado",
-      !w.__ctx.driveConfig.nvidiaLocalPair &&
-      d.getElementById("nvidiaApiKey").value==="" &&
-      d.getElementById("nvidiaApiKeyState").textContent.includes("Fora da ponte") &&
-      !d.getElementById("nvidiaTestBtn").disabled &&
-      d.getElementById("nvidiaTestBtn").textContent.includes("Abrir ponte e testar") &&
-      d.getElementById("nvidiaClearBtn").disabled);
-    let bridgeOpenCall=null,bridgeFetchCalls=0;
-    const prevOpen=w.open;
-    w.open=(url,name)=>{bridgeOpenCall={url,name};
-      return {focus(){},opener:w};};
-    w.fetch=async()=>{bridgeFetchCalls++;throw new Error("nao devia chamar");};
-    click(d.getElementById("nvidiaTestBtn"));
-    await new Promise(r=>setTimeout(r,30));
-    check("api Nvidia fora ponte um clique abre ponte activa sem fetch mixed",
-      bridgeOpenCall && bridgeOpenCall.url==="http://127.0.0.1:8765/#test=1" &&
-      bridgeOpenCall.name==="handballMuseNvidiaBridge" &&
-      bridgeFetchCalls===0 &&
-      d.getElementById("nvidiaApiKeyStatus").textContent.includes("Ponte local Nvidia aberta") &&
-      !d.getElementById("nvidiaApiKeyStatus").textContent.includes("mixed content"));
-    w.open=prevOpen;
-    w.fetch=nvidiaPrev.fetch;
-    w.__ctx.driveConfig.deviceRole=nvidiaPrev.role;
-    w.__ctx.store.activeGameId=nvidiaPrev.active;
-  }catch(e){ fail.push("excepção api Nvidia Definicoes: "+(e.stack||e.message)); }
+    check("arquivo Definicoes Mais sem Nvidia ajudante ponte teste fetch",
+      !d.getElementById("nvidiaSettingsCard")&&!d.getElementById("nvidiaApiKey")&&
+      !d.getElementById("nvidiaHelperDownload")&&!d.getElementById("nvidiaBridgeBtn")&&
+      !d.getElementById("nvidiaTestBtn")&&!d.getElementById("nvidiaClearBtn")&&
+      !d.getElementById("panel-definicoes").textContent.includes("Nvidia")&&
+      !d.getElementById("panel-mais").textContent.includes("Nvidia")&&archiveFetchCalls===0);
+    w.fetch=archivePrev.fetch;
+    w.__ctx.driveConfig.deviceRole=archivePrev.role;
+    w.__ctx.store.activeGameId=archivePrev.active;
+  }catch(e){ fail.push("excepção arquivo Definicoes: "+(e.stack||e.message)); }
 
   // Prioridade 4: render so da vista visivel, nos/tempo sinteticos,
   // teclado no campo, foco preservado e listas longas com tecto.

@@ -1,28 +1,24 @@
 // handball_muse nucleo lazy: relatorios/leitura/treino/pos-jogo so quando
 // abertos (bloco C, extraido de contexto.mjs sem mudar comportamento).
-import { ctx, registerModule } from "./contexto.mjs?v=v8.132.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.132.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.133.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.133.0";
 
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
-  leitura: ["./14c-fase4-ui.mjs", "./15b-fase5-ui.mjs"],
+  leitura: ["./14c-fase4-ui.mjs"],
   treino: ["./11-etapa3-treino.mjs"],
   // Prioridade 6: pos-jogo (24-30) fora do arranque/Ao vivo no iPad.
   // So carrega ao abrir a aba Video de um jogo terminado; 22 fica no
   // nucleo porque store/sync/apagamentos precisam dos metadados.
   posjogo: ["./24-cortes-automaticos.mjs", "./25-revisao-cortes.mjs",
     "./26-exportacao-cortes.mjs", "./27-consulta-cortes.mjs",
-    "./28-analise-local-mp4.mjs", "./29-poc-nvidia.mjs",
-    "./30-tracking-poc.mjs", "./31-video-abas-nvidia.mjs"]
+    "./31-video-abas-nvidia.mjs"]
 };
 const POSJOGO_APIS = [
   ["24-cortes-automaticos.mjs", "HandballAutomaticClips"],
   ["25-revisao-cortes.mjs", "HandballClipReview"],
   ["26-exportacao-cortes.mjs", "HandballClipExport"],
   ["27-consulta-cortes.mjs", "HandballClipConsultation"],
-  ["28-analise-local-mp4.mjs", "HandballLocalAnalysis"],
-  ["29-poc-nvidia.mjs", "HandballAiPoc"],
-  ["30-tracking-poc.mjs", "HandballTrackingPoc"],
   ["31-video-abas-nvidia.mjs", "HandballVideoTabs"]
 ];
 // Retry automatico: 1a tentativa URL canonica versionada (cache SW exacto);

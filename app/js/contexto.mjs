@@ -4,8 +4,8 @@
 // ctx.store/game/currentTab/liveView/... sao compatibilidade para os
 // modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
 // Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.132.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.132.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.133.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.133.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -275,15 +275,13 @@ const MODULE_DOMAINS = {
   "02-store-migracao.mjs": "nucleo", "03-live-core.mjs": "ao-vivo",
   "05-relatorios-fap.mjs": "equipas", "06-live-render.mjs": "ao-vivo",
   "00e-adaptadores.mjs": "adaptadores", "09-drive.mjs": "drive",
-  "09j-drive-ui-restauro.mjs": "drive", "09k-drive-ligacao-ficheiros.mjs": "drive", "09c-nvidia-definicoes.mjs": "definicoes",
   "10-main-boot.mjs": "nucleo", "11-etapa3-treino.mjs": "equipas",
   "11b-etapa3-voz.mjs": "ao-vivo", "14c-fase4-ui.mjs": "ao-vivo",
-  "15b-fase5-ui.mjs": "ao-vivo", "17b-pacote-ui.mjs": "equipas",
+  "17b-pacote-ui.mjs": "equipas",
   "21-bloqueio-local.mjs": "definicoes", "23-onboarding-google.mjs": "definicoes",
   "24-cortes-automaticos.mjs": "video", "25-revisao-cortes.mjs": "video",
   "26-exportacao-cortes.mjs": "video", "27-consulta-cortes.mjs": "video",
-  "28-analise-local-mp4.mjs": "video", "29-poc-nvidia.mjs": "video",
-  "30-tracking-poc.mjs": "video", "31-video-abas-nvidia.mjs": "video"
+  "31-video-abas-nvidia.mjs": "video"
 };
 const apiIndex = new Map();
 export function domainOfModule(name, domain) {

@@ -1,5 +1,8 @@
 # Etapa 9 — POC Nvidia opcional (frames seleccionados)
 
+> **Arquivado a 28 Dec 2026:** sem acesso na app activa; vídeo ficou só YouTube. Ver `arquivo/video-avancado-2026-12-28/README.md`. Documento mantido como histórico para retoma futura.
+
+
 Pós-jogo no Mac M3 Pro, por cima das etapas 3–8. O núcleo continua a
 funcionar sem API: cortes por eventos, revisão, exportação, consulta
 iPad e análise local MP4 não precisam de chave nem de rede.

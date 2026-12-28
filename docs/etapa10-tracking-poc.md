@@ -1,5 +1,8 @@
 # Etapa 10 — POC de tracking anónimo parcial
 
+> **Arquivado a 28 Dec 2026:** sem acesso na app activa; vídeo ficou só YouTube. Ver `arquivo/video-avancado-2026-12-28/README.md`. Documento mantido como histórico para retoma futura.
+
+
 Prioridade 9 da auditoria aplicada em v8.67.0: mínimos de trilhos,
 verdade manual com precisão/recall, sem CIPA sincronizado, aviso de
 atleta duplicada e zonas início/fim com incerteza por pan.

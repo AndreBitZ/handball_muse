@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 07b-drive-config.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.132.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.132.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.132.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.132.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.132.0";
-// Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.133.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.133.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.133.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.133.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.133.0";
+// Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
@@ -19,9 +19,6 @@ const HandballAutomaticClips = lazyPostgameApi("HandballAutomaticClips");
 const HandballClipReview = lazyPostgameApi("HandballClipReview");
 const HandballClipExport = lazyPostgameApi("HandballClipExport");
 const HandballClipConsultation = lazyPostgameApi("HandballClipConsultation");
-const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
-const HandballAiPoc = lazyPostgameApi("HandballAiPoc");
-const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
 const HandballVideoTabs = lazyPostgameApi("HandballVideoTabs");
 const $ = (...args) => callModule("$", ...args);
 const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
@@ -56,9 +53,10 @@ if(!Array.isArray(ctx.driveConfig.pendingFragments)) ctx.driveConfig.pendingFrag
 if(!ctx.driveConfig.folderIds) ctx.driveConfig.folderIds = {};
 if(!ctx.driveConfig.fileIds) ctx.driveConfig.fileIds = {};
 if(!Array.isArray(ctx.driveConfig.pendingDerivedKeys)) ctx.driveConfig.pendingDerivedKeys = [];
-// v8.87: a chave Nvidia saiu do browser. CORS da Nvidia bloqueava o teste e
-// guardar a chave na pagina nao servia; apaga a copia antiga deste aparelho.
+// Acesso avancado arquivado a 28 Dez 2026: apagar copias locais antigas
+// de chave/codigo de emparelhamento; metadados pos-jogo ficam intactos.
 if(ctx.driveConfig.nvidiaApiKey) delete ctx.driveConfig.nvidiaApiKey;
+if(ctx.driveConfig.nvidiaLocalPair) delete ctx.driveConfig.nvidiaLocalPair;
 // Etapa 1 pos-jogo (seguranca iPad/Mac): papel, identidade e confirmacao da
 // primeira ligacao vivem SO neste aparelho (driveConfig local). Nunca entram
 // na base sincronizada, fragmentos, backups ou exports. Aparelho que ja

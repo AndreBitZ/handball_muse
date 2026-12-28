@@ -160,19 +160,19 @@ for (const name of pureFiles) {
   }
 }
 
-// Arquitectura etapa 6: adaptadores Drive/FAP/YouTube/Nvidia isolados.
+// Arquitectura etapa 6: adaptadores Drive/FAP/YouTube isolados; Nvidia arquivada fora do acesso.
 // Endpoints, hosts, scripts externos e formatos de URL de fornecedor so
 // vivem em 00e-adaptadores.mjs; o resto pede operacoes ao adaptador.
-// CSP (index.html), service worker e ajudante local sao fronteiras de
+// CSP (index.html) e service worker sao fronteiras de
 // plataforma nomeadas, nao modulos da app.
 {
   const adapter = fs.readFileSync(path.join(root, "app/js/00e-adaptadores.mjs"), "utf8");
   for (const needle of ["CloudFilesAdapter", "OfficialDataAdapter", "HostedVideoAdapter",
-      "AiHelperAdapter", "HandballAdapters"])
+      "HandballAdapters"])
     if (!adapter.includes(needle)) throw new Error(`adaptador em falta: ${needle}`);
   if (/\b(document|localStorage|sessionStorage|navigator|caches)\b|contexto\.mjs/.test(adapter))
     throw new Error("00e-adaptadores atravessou fronteira (DOM/storage/contexto)");
-  const providerLiteral = /googleapis\.com\/(drive|upload|auth)|accounts\.google\.com|apis\.google\.com|127\.0\.0\.1:8765|localhost:8765|youtube\.com\/watch|youtube-nocookie|nemotron-3|drive\.google\.com|docs\.google\.com|(^|[^a-z])fpa\.pt|application\/vnd\.google-apps|apps\.googleusercontent\.com|\bgoogle\.(accounts|picker)\b|\bgapi\b|\bnvapi|llama-3\.2-11b/;
+  const providerLiteral = /googleapis\.com\/(drive|upload|auth)|accounts\.google\.com|apis\.google\.com|127\.0\.0\.1:8765|localhost:8765|youtube\.com\/watch|youtube-nocookie|drive\.google\.com|docs\.google\.com|(^|[^a-z])fpa\.pt|application\/vnd\.google-apps|apps\.googleusercontent\.com|\bgoogle\.(accounts|picker)\b|\bgapi\b/;
   const providerFunction = /(?:export\s+)?(?:async\s+)?function\s+([A-Za-z_$][\w$]*)|export\s+const\s+([A-Za-z_$][\w$]*)\s*=\s*(?:async\s*)?(?:\([^)]*\)|[A-Za-z_$][\w$]*)\s*=>|export\s+const\s+([A-Z][A-Z0-9_]*)\b/g;
   for (const file of walk(path.join(root, "app/js"))) {
     if (path.basename(file) === "00e-adaptadores.mjs") continue;
@@ -186,7 +186,7 @@ for (const name of pureFiles) {
     }
   }
   for (const needle of ["cloud: CloudFilesAdapter", "official: OfficialDataAdapter",
-      "hostedVideo: HostedVideoAdapter", "ai: AiHelperAdapter",
+      "hostedVideo: HostedVideoAdapter",
       "validateCollection", "createTokenClient", "isPlayerOrigin"])
     if (!adapter.includes(needle)) throw new Error(`adaptador blocoE sem ${needle}`);
   for (const [file, needle] of [
@@ -194,13 +194,50 @@ for (const name of pureFiles) {
       ["app/sw.js", "00e-adaptadores.mjs"],
       ["app/js/09k-drive-ligacao-ficheiros.mjs", "CloudFilesAdapter"],
       ["app/js/01-utils-xg.mjs", "OfficialDataAdapter"],
-      ["app/js/22a-posjogo-base.mjs", "HostedVideoAdapter"],
-      ["app/js/29-poc-nvidia.mjs", "AiHelperAdapter"]]) {
+      ["app/js/22a-posjogo-base.mjs", "HostedVideoAdapter"]]) {
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem adaptador etapa6 ${needle}`);
   }
 }
 
+
+
+// Video avancado arquivado 28 Dez 2026: so YouTube no acesso activo.
+// Metadados antigos continuam normalizados/sincronizados, mas modulos,
+// precache e entradas Avancado/MP4/Nvidia/POC/tracking nao voltam.
+{
+  const archived = ["07e-video-analise-local.mjs","07f-video-nvidia.mjs",
+    "07g-video-tracking.mjs","09c-nvidia-definicoes.mjs",
+    "15-fase5-core.mjs","15b-fase5-ui.mjs","28-analise-local-mp4.mjs",
+    "29-poc-nvidia.mjs","30-tracking-poc.mjs"];
+  for (const name of archived) {
+    if (fs.existsSync(path.join(root, "app/js", name)))
+      throw new Error(name + " voltou a app activa; acesso avancado arquivado");
+    if (!fs.existsSync(path.join(root,
+      "arquivo/video-avancado-2026-12-28/app-js", name)))
+      throw new Error(name + " em falta no arquivo video avancado");
+  }
+  if (fs.existsSync(path.join(root, "app/nvidia-local.py")))
+    throw new Error("ajudante Nvidia voltou a app activa");
+  const active = [path.join(root, "app/index.html"), path.join(root, "app/sw.js"),
+    ...walk(path.join(root, "app/js"))].map(f => fs.readFileSync(f, "utf8")).join("\n");
+  for (const needle of ["nvidiaSettingsCard",'id="nvidiaApiKey"',"nvidiaBridgeBtn",
+      "videoLocalFile","localVideoPlayer","data-local-clip",
+      "clipExportIndividualBtn","clipExportTrainingBtn","fase5File",
+      'label: "Avançado"',"AiHelperAdapter","127.0.0.1:8765"])
+    if (active.includes(needle))
+      throw new Error("acesso video avancado voltou: " + needle);
+  const tabs = fs.readFileSync(path.join(root,
+    "app/js/31-video-abas-nvidia.mjs"), "utf8");
+  for (const label of ["Vídeo","Cortes","Rever","Exportar"])
+    if (!tabs.includes(`label: "${label}"`))
+      throw new Error("aba YouTube em falta: " + label);
+  const archive = fs.readFileSync(path.join(root,
+    "arquivo/video-avancado-2026-12-28/README.md"), "utf8");
+  if (!archive.includes("só com YouTube") ||
+      !archive.includes("sem apagar dados"))
+    throw new Error("arquivo video avancado sem decisao registada");
+}
 
 // Arquitectura etapa A: mutacoes internas eventos/planteis/campo/minutos
 // por accoes centrais transaccionais com contratos em tempo real.
@@ -358,7 +395,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     "scripts/verificacao-ponta-a-ponta.mjs"), "utf8");
   const qualidade = fs.readFileSync(path.join(root, "scripts/qualidade.mjs"), "utf8");
   const pkg = JSON.parse(fs.readFileSync(path.join(root, "package.json"), "utf8"));
-  for (const needle of ["Safari", "TESTE", "0 fragmentos", "Vídeo/Cortes/Rever/Exportar/Avançado",
+  for (const needle of ["Safari", "TESTE", "0 fragmentos", "Vídeo/Cortes/Rever/Exportar",
       "Metas de performance", "Nunca apagar dados do Safari"])
     if (!skill.includes(needle)) throw new Error("skill ponta-a-ponta sem " + needle);
   for (const needle of ["verificar:ponta-a-ponta", "segunda sincronização",

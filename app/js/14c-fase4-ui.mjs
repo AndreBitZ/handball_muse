@@ -2,16 +2,14 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { registerModule, callModule } from "./contexto.mjs?v=v8.132.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.132.0";
-import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.132.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.132.0";
+import { registerModule, callModule } from "./contexto.mjs?v=v8.133.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.133.0";
+import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.133.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.133.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
-const hasLocalVideo = g => { try { return callModule("hasLocalVideo", g); } catch(e) { return false; } };
-const videoSecond = (...a) => callModule("videoSecond", ...a);
 
 let worker = null, workerSeq = 0; const pending = new Map();
 function runWorker(game) {
@@ -109,15 +107,12 @@ function frameHtml(g, f, total) {
 function playlistsHtml(g, lists) {
   if (!lists.length) return "";
   return `<h3>Playlists de clips por tema</h3>
-    <p class="hint">${hasLocalVideo(g) ? "MP4 local seleccionado: cada clip salta no leitor da aba Eventos, na janela da margem do tipo de evento. O ficheiro nunca vai para a Drive."
-      : g.videoUrl ? "Cada clip abre o vídeo ligado (YouTube) na janela da margem do tipo de evento. Toca nos clips pela ordem para ver a playlist."
-      : "Guarda o link YouTube ou selecciona o MP4 local na aba Eventos para abrir os clips; as listas já estão contadas."}</p>
+    <p class="hint">${g.videoUrl ? "Cada clip abre o YouTube na janela da margem do tipo de evento. Toca nos clips pela ordem para ver a playlist."
+      : "Guarda o link YouTube na aba Vídeo para abrir os clips; as listas já estão contadas."}</p>
     ${lists.map((p,pi) => `<details style="margin:6px 0"><summary style="font-weight:800;padding:10px 0">${escHtml(p.label)} · ${p.events.length} clip(s)</summary>
-      ${hasLocalVideo(g)&&p.events.length?`<p class="row"><button class="hm-btn hm-btn-primary" data-fase4-playlist="${pi}" style="flex:1;padding:14px">▶ Ver playlist continua MP4</button></p>`:""}
       ${p.events.map(e => { const url = videoUrlAt(g, e);
         return `<div class="gameRow"><span>${e.parte}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · ${e.numero} ${escHtml(e.jogadora)} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo ? " · " + escHtml(e.tipo + (e.zona ? " " + e.zona : "")) : ""}</span>
-        <span>${hasLocalVideo(g) ? `<button class="hm-btn" data-fase4-local-clip="${videoSecond(g, e)}" style="padding:8px;font-weight:900">▶ clip MP4</button>`
-        : url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="font-weight:900">▶ clip</a>` : ""}</span></div>`; }).join("")}
+        <span>${url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer" style="font-weight:900">▶ clip YouTube</a>` : ""}</span></div>`; }).join("")}
     </details>`).join("")}`;
 }
 const TEMPORAL_DIMS = [["bloco", "Bloco 5 min"], ["parte", "Parte"], ["sistema", "Sistema defensivo"],
@@ -161,16 +156,7 @@ export async function bindFase4(g) {
     box.querySelectorAll("[data-temporal]").forEach(b => b.classList.toggle("hm-btn-primary", b === btn));
     drawTemporal(btn.dataset.temporal);
   });
-  const pl = $("fase4Playlists"); if (pl) { pl.innerHTML = playlistsHtml(g, reading.playlists);
-    pl.querySelectorAll("[data-fase4-local-clip]").forEach(b => b.onclick = () => {
-      const tab = document.querySelector('[data-game-tab="eventos"]'); if (tab) tab.click();
-      try { callModule("seekLocalVideo", g, Number(b.dataset.fase4LocalClip)); } catch(e) {}
-    });
-    pl.querySelectorAll("[data-fase4-playlist]").forEach(b => b.onclick = () => {
-      const list = reading.playlists[Number(b.dataset.fase4Playlist)]; if (!list) return;
-      const tab = document.querySelector('[data-game-tab="eventos"]'); if (tab) tab.click();
-      try { callModule("playLocalPlaylist", g, list.events, { label: list.label }); } catch(e) {}
-    }); }
+  const pl = $("fase4Playlists"); if (pl) pl.innerHTML = playlistsHtml(g, reading.playlists);
   // Replay: play/pausa, salto por slider/botoes, velocidade.
   const frames = reading.replay; if (!frames.length) return;
   let idx = 0, timer = null;

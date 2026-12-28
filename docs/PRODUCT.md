@@ -70,10 +70,10 @@ em separado: filtros, acumuladas, relatórios e conclusões não juntam escalõe
   disponibilidade e prontidão declarada, com resumo descritivo de 7 dias e
   limiares visíveis. Sincroniza na Drive em fragmento próprio. Nunca combina
   campos num score, nunca diagnostica e nunca inventa plantel.
-- **Vídeo só pós-jogo.** Sem gravação, stream ou tracking ao vivo sem nova
-  decisão do André. Cortes automáticos a partir dos eventos primeiro; ele
-  revê e identifica depois. A filmagem segue a bola em parte do campo:
-  zona não filmada é «não observada», nunca zero.
+- **Vídeo só pós-jogo e só YouTube.** Sem gravação, stream, MP4 local,
+  API Nvidia, POC ou tracking sem nova decisão do André (arquivo de
+  28 Dec 2026). Cortes automáticos a partir dos eventos primeiro; ele
+  revê e identifica depois, com timestamps/listas YouTube.
 - **Propagar ou declarar.** Métrica nova aparece em Ao vivo, jogo terminado,
   acumuladas da equipa, perfil e relatórios onde o assunto é lido, e
   recalcula jogos antigos a partir dos eventos. Onde os dados antigos não

@@ -7,7 +7,7 @@
  * @typedef {{provider:string,videoId:string,playlistId:string,url:string}} HostedVideoRef
  * @typedef {{ok:boolean,errors:string[],counts:Object<string,number>,season:string}} OfficialCollectionReport
  */
-// Drive, FAP, YouTube e Nvidia vivem atras desta fronteira: endpoints,
+// Drive, FAP e YouTube vivem atras desta fronteira: endpoints,
 // hosts, scripts externos, formatos de URL e transporte conhecem-se aqui.
 // O resto da app pede operacoes (ficheiro, video, imagem oficial, teste)
 // sem construir URLs do fornecedor nem espalhar constantes de protocolo.
@@ -223,34 +223,8 @@ export const HostedVideoAdapter = Object.freeze({
   }
 });
 
-// --- Nvidia (ajudante local Mac) -------------------------------------------
-// A chave nunca vive na app: o adaptador conhece apenas o ajudante local,
-// a ponte Safari e o modelo por defeito do POC opcional.
-const NVIDIA_HELPER_BASE = "http://127.0.0.1:8765";
-export const AiHelperAdapter = Object.freeze({
-  provider: "nvidia",
-  helperBase: NVIDIA_HELPER_BASE,
-  bridgeOrigins: Object.freeze([NVIDIA_HELPER_BASE, "http://localhost:8765"]),
-  bridgeUrl: NVIDIA_HELPER_BASE + "/",
-  bridgeTestUrl: NVIDIA_HELPER_BASE + "/#test=1",
-  healthEndpoint: NVIDIA_HELPER_BASE + "/health",
-  chatEndpoint: NVIDIA_HELPER_BASE + "/chat",
-  testEndpoint: NVIDIA_HELPER_BASE + "/test",
-  defaultModel: "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
-  isBridgeOrigin: origin => AiHelperAdapter.bridgeOrigins.includes(String(origin || "")),
-  bridgeOrigin: (env = {}) => {
-    const origin = env.origin ??
-      (typeof location !== "undefined" ? location.origin : "");
-    return AiHelperAdapter.isBridgeOrigin(origin) ? origin : "";
-  },
-  helperUrl: path => NVIDIA_HELPER_BASE + String(path || ""),
-  isDeprecatedModel: model => String(model || "").includes("llama-3.2-11b"),
-  credentialKeyPattern: /nvapi|nvidia.*key/i,
-  credentialValuePattern: /nvapi[^"\s]*/i
-});
-
 export const HandballAdapters = Object.freeze({
   cloud: CloudFilesAdapter, official: OfficialDataAdapter,
-  hostedVideo: HostedVideoAdapter, ai: AiHelperAdapter
+  hostedVideo: HostedVideoAdapter
 });
 export const api = HandballAdapters;

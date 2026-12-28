@@ -15,7 +15,7 @@
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 //   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.132.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.133.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
@@ -457,13 +457,13 @@ export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, opt
 }
 
 // Barreira de credenciais: nenhum payload para a Drive pode conter
-// credenciais Google/Nvidia (e chaves PIN legadas), nem por chave nem por valor.
+// credenciais Google e chaves legadas (e chaves PIN legadas), nem por chave nem por valor.
 // Varredura iterativa, sem limite de profundidade, segura contra ciclos;
 // se exceder o tecto de nos falha fechado em vez de deixar passar.
 const CREDENTIAL_KEY_PATTERNS = [
   /clientid/, /clientsecret/, /apikey/, /apisecret/, /accesstoken/,
   /refreshtoken/, /idtoken/, /authorization/, /bearer/, /password/,
-  /passwd/, /secret/, /credential/, /privatekey/, AiHelperAdapter.credentialKeyPattern, /google.*key/, /pinhash/, /pinsalt/, /pin/, /recoverycode/, /recoveryhash/, /recoverysalt/, /locallock/, /sessiontoken/
+  /passwd/, /secret/, /credential/, /privatekey/, /nvapi|nvidia.*key/i, /google.*key/, /pinhash/, /pinsalt/, /pin/, /recoverycode/, /recoveryhash/, /recoverysalt/, /locallock/, /sessiontoken/
 ];
 function credentialKeyHit(key) {
   const norm = String(key || "").toLowerCase().replace(/[^a-z0-9]/g, "");
@@ -518,7 +518,7 @@ export function findCredentialLeaksInText(text, secrets) {
     .filter(v => v.length >= 4).forEach(secret => {
       if (secretVariants(secret).some(v => body.includes(v))) leaks.push("texto:valor");
     });
-  if (AiHelperAdapter.credentialValuePattern.test(body) || /"(?:client[_-]?id|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|pin[_-]?hash|recovery[_-]?code)"\s*:/i.test(body))
+  if (/nvapi[^"\s]*/i.test(body) || /"(?:client[_-]?id|client[_-]?secret|api[_-]?key|access[_-]?token|refresh[_-]?token|authorization|password|pin[_-]?hash|recovery[_-]?code)"\s*:/i.test(body))
     leaks.push("texto:chave");
   return [...new Set(leaks)];
 }

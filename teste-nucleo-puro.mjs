@@ -7,12 +7,12 @@ import fs from "node:fs";
 import {
   HandballStats, XG, xgOf, ratingBreakdown, goalkeeperRatingBreakdown,
   pointsOf, pairInfo, isPaceSimpleEvent, isPaceCompleteEvent
-} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.132.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.132.0";
-import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.132.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.132.0";
-import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.132.0";
-import { HandballAdapters, CloudFilesAdapter, OfficialDataAdapter, HostedVideoAdapter, AiHelperAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.132.0";
+} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.133.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.133.0";
+import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.133.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.133.0";
+import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.133.0";
+import { HandballAdapters, CloudFilesAdapter, OfficialDataAdapter, HostedVideoAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.133.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -135,8 +135,8 @@ ok("fronteira pura: sem browser/storage/rede/interface", () => {
   }
 });
 
-ok("adaptadores etapa6: Drive/FAP/YouTube/Nvidia isolados e comportamento igual", () => {
-  assert.deepEqual(Object.keys(HandballAdapters), ["cloud", "official", "hostedVideo", "ai"]);
+ok("adaptadores etapa6: Drive/FAP/YouTube isolados, Nvidia arquivada e comportamento igual", () => {
+  assert.deepEqual(Object.keys(HandballAdapters), ["cloud", "official", "hostedVideo"]);
   assert.equal(HandballAdapters.cloud, CloudFilesAdapter);
   assert.match(CloudFilesAdapter.mediaUrl("a/b"), /files\/a%2Fb\?alt=media$/);
   assert.match(CloudFilesAdapter.uploadUrl(null, "id,name"), /uploadType=multipart&fields=id%2Cname$/);
@@ -151,9 +151,7 @@ ok("adaptadores etapa6: Drive/FAP/YouTube/Nvidia isolados e comportamento igual"
   assert.match(HostedVideoAdapter.embedUrl(parsed.videoId, 5, { autoplay: true }),
     /enablejsapi=1.*start=5.*autoplay=1/);
   assert.equal(HostedVideoAdapter.parse("https://exemplo.pt/watch?v=abcDEF123"), null);
-  assert.equal(AiHelperAdapter.isBridgeOrigin(AiHelperAdapter.helperBase), true);
-  assert.equal(AiHelperAdapter.bridgeOrigin({ origin: "https://exemplo.pt" }), "");
-  assert.ok(AiHelperAdapter.defaultModel.includes("nemotron"));
+  assert.equal("ai" in HandballAdapters, false);
   // Bloco E: globais/protocolo do fornecedor so no adaptador.
   const calls = [];
   const env = {
@@ -173,7 +171,6 @@ ok("adaptadores etapa6: Drive/FAP/YouTube/Nvidia isolados e comportamento igual"
   assert.equal(HostedVideoAdapter.isPlayerOrigin("https://exemplo.pt"), false);
   assert.deepEqual(JSON.parse(HostedVideoAdapter.playerCommand("seekTo",[5,true])),
     {event:"command",func:"seekTo",args:[5,true]});
-  assert.equal(AiHelperAdapter.isDeprecatedModel("meta/llama-3.2-11b-vision"), true);
   const collection = {actualizado:"2026-12-21", escaloes:{senior:{equipas:[{nome:"A",plantel:[{cipa:"1"}]}],
     jogos:[{data:"2026-12-20"}], calendario:[{data:"2027-01-09",golosCasa:null}], classificacao:[{}]}}};
   const report = OfficialDataAdapter.validateCollection(collection);

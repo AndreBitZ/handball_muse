@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.132.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.132.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.132.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.132.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.132.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.132.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.133.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.133.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.133.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.133.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.133.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.133.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -51,7 +51,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.132.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.133.0";
 // __HM_BODY__
 
 // Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
@@ -249,17 +249,17 @@ export function renderVideoTab(){
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const metaOf=g=>((ctx.store.posjogo&&ctx.store.posjogo.games)||{})[g.id]||{};
   const withVideo=games.filter(g=>{const m=metaOf(g);
-    return m.videoUrl||m.localMp4||Object.keys(m.clips||{}).length;});
+    return m.videoUrl||Object.keys(m.clips||{}).length;});
   panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Vídeo</span>
     <h2>Pós-jogo, cortes e revisão</h2><p>Abre directamente a aba Vídeo do jogo terminado. O vídeo continua só pós-jogo e nunca vai para a Drive.</p>
     <div class="heroStats"><div class="heroStat"><b>${games.length}</b><span>jogos terminados</span></div>
-    <div class="heroStat"><b>${withVideo.length}</b><span>com vídeo ou cortes</span></div></div></div>
+    <div class="heroStat"><b>${withVideo.length}</b><span>com YouTube ou cortes</span></div></div></div>
     ${games.length?`<div class="calendarList">${games.map(g=>{const m=metaOf(g),
       clips=Object.values(m.clips||{}),confirmed=clips.filter(c=>c.status==="confirmado").length,
       proposed=clips.filter(c=>c.status==="proposto").length;
       return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(g.date||"")}</b><span>${escHtml(normalizeEscalao(g.escalao))}</span></div>
       <div class="calendarMatch"><b>${escHtml(g.teamName)} x ${escHtml(g.oppName)}</b>
-      <small>${m.videoUrl?"YouTube ligado":m.localMp4?"MP4 local referenciado":"Sem vídeo ligado"} · ${clips.length} corte(s) · ${confirmed} confirmado(s) · ${proposed} por rever</small></div>
+      <small>${m.videoUrl?"YouTube ligado":"Sem YouTube ligado"} · ${clips.length} corte(s) · ${confirmed} confirmado(s) · ${proposed} por rever</small></div>
       <button class="hm-btn hm-btn-primary" data-action="abrir-jogo-video" data-id="${escHtml(g.id)}">Abrir vídeo</button></article>`;}).join("")}</div>`
     :'<p class="emptyState">Sem jogos terminados. O vídeo abre depois do Fim do jogo, a partir dos eventos registados.</p>'}
     </section>`;

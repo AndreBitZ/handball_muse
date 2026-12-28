@@ -4,7 +4,7 @@
 export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta", "playbook", "recuperacao", "coachos"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo: YouTube, offsets, calibração, margens, padrões de margem, referência MP4 local, timestamps, estados de revisão, registos de exportação, selecções de consulta, sugestões/medição da análise local, resumo do POC de tracking anónimo parcial, biblioteca Playbook e recuperação manual Coach OS. O ficheiro MP4 nunca vai para a Drive; jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo YouTube: link, offsets, calibração, margens, padrões de margem, timestamps, estados de revisão e selecções de consulta, além da biblioteca Playbook e recuperação manual Coach OS. Metadados antigos arquivados são preservados sem acesso; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";

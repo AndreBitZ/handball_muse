@@ -1,5 +1,8 @@
 # Etapa 8 pós-jogo — análise local do MP4 no Mac (v8.57.0)
 
+> **Arquivado a 28 Dec 2026:** sem acesso na app activa; vídeo ficou só YouTube. Ver `arquivo/video-avancado-2026-12-28/README.md`. Documento mantido como histórico para retoma futura.
+
+
 A app gera os cortes no Mac (etapa 4), o André revê (etapa 5), exporta
 (etapa 6) e consulta no iPad (etapa 7). A etapa 8 analisa o MP4 local
 no Mac M3 Pro para afinar início/fim dos cortes, sem upload e sem API.

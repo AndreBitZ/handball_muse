@@ -2,7 +2,7 @@
 // Fixture 100% sintetica, sem rede, sem Drive, sem dados reais. Prova o
 // caminho contratos -> fragmentos/sync simulada -> pos-jogo/video ->
 // estatistica -> actualizacao/precache, com metas de performance.
-// NAO prova Safari/iPad/Mac, OAuth/Picker, Drive/YouTube/MP4 reais nem
+// NAO prova Safari/iPad/Mac, OAuth/Picker, Drive/YouTube reais nem
 // fluidez no aparelho: isso e a passagem acumulada da skill
 // .claude/skills/verificacao-ponta-a-ponta/SKILL.md.
 import assert from "node:assert/strict";
@@ -33,8 +33,8 @@ export const PERFORMANCE_TARGETS = Object.freeze({
   jsdomLiveHiddenNodes: 150,
   updateProbeMinIntervalMs: 15 * 60 * 1000,
   secondSyncChangedFragments: 0,
-  appBytes: 2_430_000, jsBytes: 2_125_000, cssBytes: 226_000, // pais/clube/competicoes/fases v8.126.0
-  precacheBytes: 2_395_000, indexBytes: 32_000,
+  appBytes: 2_120_000, jsBytes: 1_860_000, cssBytes: 226_000, // arquivo video avancado v8.133.0; margem ~64 KB
+  precacheBytes: 2_110_000, indexBytes: 29_000,
   syntheticContractsMs: 1000, syntheticFragmentsMs: 2000,
   syntheticPostgameMs: 1000
 });
@@ -465,9 +465,9 @@ await timed("update recuperacao confirma IndexedDB stale real falha", 1000, asyn
     "causas separadas no botao");
 });
 
-ok("video por abas e proximo passo presentes", () => {
+ok("video YouTube por abas sem avancado e proximo passo presentes", () => {
   const tabs = read("app/js/31-video-abas-nvidia.mjs");
-  for (const label of ["Vídeo", "Cortes", "Rever", "Exportar", "Avançado"])
+  for (const label of ["Vídeo", "Cortes", "Rever", "Exportar"])
     assert.ok(tabs.includes(`label: "${label}"`), "aba video em falta: " + label);
   assert.match(tabs, /Próximo passo|videoNext|nextStep/);
 });

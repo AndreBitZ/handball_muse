@@ -12,7 +12,7 @@ Objectivo: provar o caminho que André usa, não só funções isoladas. Separar
 - Nunca apagar dados do Safari/site, nunca limpar a base para “testar”, nunca sincronizar uma base vazia/paralela sobre a real.
 - Testes automáticos usam apenas dados sintéticos genéricos (Equipa A/B, Atleta A/B), sem nomes, CIPA, fotos, credenciais, links privados ou vídeo real.
 - No aparelho, registo experimental só em jogo **TESTE**. Sync real só depois de inventário/contagens coerentes; segunda sync deve escrever **0 fragmentos**.
-- Vídeo experimental: cópia local curta ou jogo terminado já existente, sem apagar link/cortes reais; exportar um clip curto antes de uma lista completa. Nvidia só com consentimento da execução e nunca frames de menores/identificáveis sem autorização clara.
+- Vídeo YouTube: jogo terminado já existente, sem apagar link/cortes reais; gerar/rever cortes e descarregar timestamps. Avançado/MP4/Nvidia/POC/tracking arquivados não entram na prova.
 - Se houver rate limit/429, parar refrescos e sondagens; esperar e reabrir uma vez. Não transformar verificação em loop.
 
 ## 1. Automatizado, antes de publicar
@@ -28,10 +28,10 @@ A primeira rotina mede e valida, com fixture sintética:
 2. fragmentos → manifesto → reconstrução → segunda passagem com 0 alterações;
 3. pós-jogo/vídeo: janela do evento, patch e merge sem ressuscitar apagados;
 4. xG/estatística do evento sintético;
-5. rodapé JS, precache versionado, guardas anti-loop de actualização e abas Vídeo/Cortes/Rever/Exportar/Avançado;
+5. rodapé JS, precache versionado, guardas anti-loop de actualização e abas Vídeo/Cortes/Rever/Exportar;
 6. orçamentos de tamanho e tempos sintéticos abaixo.
 
-Falha em qualquer ponto bloqueia declarar a versão pronta. JSDOM/Node não prova Safari, OAuth/Picker, Drive real, MP4/MediaRecorder, YouTube nem fluidez no iPad.
+Falha em qualquer ponto bloqueia declarar a versão pronta. JSDOM/Node não prova Safari, OAuth/Picker, Drive real, YouTube nem fluidez no iPad.
 
 ## 2. Publicado
 
@@ -67,11 +67,11 @@ Não empilhar pedidos por versão. Na segunda abertura, sem apagar dados do Safa
 
 ### Mac → iPad — vídeo
 
-- [ ] Vídeo por abas Vídeo/Cortes/Rever/Exportar/Avançado, um painel de cada vez e Próximo passo coerente.
+- [ ] Vídeo por abas Vídeo/Cortes/Rever/Exportar, um painel de cada vez e Próximo passo coerente.
 - [ ] Gerar cortes automáticos de um jogo terminado; rever/confirmar um corte.
-- [ ] Exportar um MP4 curto no Safari do Mac e abrir o ficheiro.
+- [ ] Descarregar timestamps JSON/CSV e abrir corte/Minha selecção no YouTube.
 - [ ] Sincronizar só metadados; no iPad abrir Exportar/Minha selecção e o timestamp/corte.
-- [ ] Nvidia, se testada: ponte local activa, teste dentro da ponte, chave só no Terminal.
+- [ ] Sem entrada Avançado, MP4 local, API Nvidia, POC ou tracking em Vídeo, Definições ou Mais.
 
 ## Metas de performance
 

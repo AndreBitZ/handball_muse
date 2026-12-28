@@ -1,10 +1,10 @@
 // handball_muse dominio video: 07i-video-revisao-bind.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.132.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.132.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.132.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.132.0";
-// Prioridade 6: APIs pos-jogo lazy (24-30), resolvidas em ctx so depois
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.133.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.133.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.133.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.133.0";
+// Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
@@ -18,9 +18,6 @@ const HandballAutomaticClips = lazyPostgameApi("HandballAutomaticClips");
 const HandballClipReview = lazyPostgameApi("HandballClipReview");
 const HandballClipExport = lazyPostgameApi("HandballClipExport");
 const HandballClipConsultation = lazyPostgameApi("HandballClipConsultation");
-const HandballLocalAnalysis = lazyPostgameApi("HandballLocalAnalysis");
-const HandballAiPoc = lazyPostgameApi("HandballAiPoc");
-const HandballTrackingPoc = lazyPostgameApi("HandballTrackingPoc");
 const HandballVideoTabs = lazyPostgameApi("HandballVideoTabs");
 const $ = (...args) => callModule("$", ...args);
 const cloudGamePath = (...args) => callModule("cloudGamePath", ...args);
@@ -30,14 +27,11 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { download } from "./07a-exportacao.mjs?v=v8.132.0";
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.132.0";
-import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, hasLocalVideo, localVideoFiles, localVideoGenerations, parseVideoOffset, postgameMeta, postgameOperationRunning, stepLocalPlaylist, stopLocalPlaylist, updatePlaylistStatus, videoEventLabel, videoSecond } from "./07c-video-base-cortes.mjs?v=v8.132.0";
-import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.132.0";
-import { bindLocalAnalysisSection } from "./07e-video-analise-local.mjs?v=v8.132.0";
-import { bindAiSection } from "./07f-video-nvidia.mjs?v=v8.132.0";
-import { bindTrackingPocSection } from "./07g-video-tracking.mjs?v=v8.132.0";
-import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.132.0";
+import { download } from "./07a-exportacao.mjs?v=v8.133.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.133.0";
+import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, parseVideoOffset, postgameMeta, videoEventLabel } from "./07c-video-base-cortes.mjs?v=v8.133.0";
+import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.133.0";
+import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.133.0";
 // __HM_BODY__
 // Etapa 5: toda a revisao grava so no fragmento posjogo (clips + padroes
 // de margem aprendidos). Jogos/eventos nunca mudam ao rever.
@@ -192,7 +186,7 @@ export function writePostgameVideo(g,patch){
        !(store.games||[]).some(x=>x.id===g.id))return postgameMeta(g);
     const prev=postgameMeta(g);
     // Prioridade 3: carimba versoes so nos campos de configuracao que
-    // mudaram (link/offsets/margens/MP4/calibracao com tombstones), para a
+    // mudaram (link/offsets/margens/calibracao com tombstones; campos antigos preservados), para a
     // fusao por campo nao ressuscitar apagados nem pisar o outro aparelho.
     const next=HandballPostgameSync.applyPostgamePatch(prev,
       {clips:prev.clips||{},deletedClips:prev.deletedClips||{},
@@ -230,16 +224,7 @@ export function readVideoMarginsFromForm(){
 }
 export function bindVideoSection(g,rerender){
   const videoRoot=document.querySelector('[data-game-section="video"]');
-  const goAiSettings=()=>{
-    setTab("definicoes");
-    const card=$("nvidiaSettingsCard"),input=$("nvidiaApiKey");
-    if(card)card.scrollIntoView({behavior:"smooth",block:"start"});
-    if(input&&!input.disabled)input.focus({preventScroll:true});
-  };
-  HandballVideoTabs.bindVideoWorkTabs(videoRoot,g.id,
-    {goSettings:goAiSettings});
-  if(videoRoot)videoRoot.querySelectorAll("[data-nvidia-settings-go]")
-    .forEach(button=>button.onclick=goAiSettings);
+  HandballVideoTabs.bindVideoWorkTabs(videoRoot,g.id);
   const exp=$("sessionExportBtn");
   if(exp)exp.onclick=()=>download(sessionFileName(g),sessionContent(g),"application/json");
   clipReviewShared.rerender=rerender;
@@ -247,18 +232,8 @@ export function bindVideoSection(g,rerender){
     const el=$(id); if(el)el.onchange=()=>renderClipList(g);
   });
   renderClipList(g);
-  const player=$("localVideoPlayer");
-  if(player&&hasLocalVideo(g))player.src=localVideoFiles.get(g.id).url;
-  const plPrev=$("localPlaylistPrev"),plNext=$("localPlaylistNext"),plStop=$("localPlaylistStop");
-  if(plPrev)plPrev.onclick=()=>stepLocalPlaylist(g,-1);
-  if(plNext)plNext.onclick=()=>stepLocalPlaylist(g,1);
-  if(plStop)plStop.onclick=()=>stopLocalPlaylist(true);
-  updatePlaylistStatus();
   bindExportSection(g,rerender);
   bindConsultationSection(g,rerender);
-  bindLocalAnalysisSection(g,rerender);
-  bindAiSection(g,rerender);
-  bindTrackingPocSection(g,rerender);
   if(deviceRole()!=="postgame")return;
   const selectVisibleBtn=$("clipSelectVisibleBtn");
   if(selectVisibleBtn)selectVisibleBtn.onclick=()=>{
@@ -378,60 +353,6 @@ export function bindVideoSection(g,rerender){
     save({touchGame:false}); rerender();
   };
 
-  const localFile=$("videoLocalFile");
-  if(localFile)localFile.onchange=async()=>{
-    const f=localFile.files&&localFile.files[0]; if(!f)return;
-    if(postgameOperationRunning(g)){
-      mostrarMensagem("Há uma operação pós-jogo a correr com o MP4 actual. Cancela ou espera antes de trocar/remover o ficheiro.");
-      localFile.value=""; return;
-    }
-    if(!/\.mp4$/i.test(f.name)&&(f.type&&f.type!=="video/mp4")){
-      mostrarMensagem("Selecciona um ficheiro MP4."); return; }
-    const previousRef=postgameMeta(g).localMp4;
-    if(previousRef&&(previousRef.name!==f.name||
-        (previousRef.size&&Math.abs(f.size-previousRef.size)/previousRef.size>0.01))){
-      const ok=await confirmarNaApp("Este MP4 não bate com a referência guardada ("+
-        (previousRef.name||"referência")+" vs "+f.name+
-        "). Substituir a referência deste jogo? Cortes/offsets passam a apontar para este ficheiro.");
-      if(!ok){localFile.value="";return;}
-    }
-    const generation=(localVideoGenerations.get(g.id)||0)+1;
-    localVideoGenerations.set(g.id,generation);
-    const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
-    const objectUrl=URL.createObjectURL(f);
-    localVideoFiles.set(g.id,{url:objectUrl,name:f.name,file:f,generation});
-    const reference={name:f.name,size:f.size,lastModified:f.lastModified||null,
-      durationSeconds:null,selectedAt:new Date().toISOString(),deviceRole:"postgame"};
-    writePostgameVideo(g,{localMp4:reference});
-    save({touchGame:false});
-    const probe=document.createElement("video");
-    probe.preload="metadata"; probe.src=objectUrl;
-    probe.onloadedmetadata=()=>{
-      if(localVideoGenerations.get(g.id)!==generation)return;
-      const duration=Number.isFinite(probe.duration)?Math.round(probe.duration):null;
-      if(duration!=null){
-        writePostgameVideo(g,{localMp4:{...reference,durationSeconds:duration}});
-        save({touchGame:false});
-      }
-      if(document.getElementById("videoLocalStatus"))rerender();
-    };
-    probe.onerror=()=>{
-      if(localVideoGenerations.get(g.id)!==generation)return;
-      if(document.getElementById("videoLocalStatus"))rerender();
-    };
-    rerender();
-  };
-  const localRm=$("videoLocalRemoveBtn");
-  if(localRm)localRm.onclick=()=>{
-    if(postgameOperationRunning(g)){
-      mostrarMensagem("Há uma operação pós-jogo a correr com o MP4 actual. Cancela ou espera antes de remover o ficheiro.");
-      return;
-    }
-    localVideoGenerations.set(g.id,(localVideoGenerations.get(g.id)||0)+1);
-    const old=localVideoFiles.get(g.id); if(old)URL.revokeObjectURL(old.url);
-    localVideoFiles.delete(g.id);
-    writePostgameVideo(g,{localMp4:null});
-    save({touchGame:false}); rerender(); };
 }
 // Sessao do segundo registador: ficheiro com o mesmo jogo (mesmo id/codigo).
 export function sessionCode(g){

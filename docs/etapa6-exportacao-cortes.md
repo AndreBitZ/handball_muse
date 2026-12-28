@@ -1,5 +1,8 @@
 # Etapa 6 pós-jogo — exportação dos cortes no Mac (v8.54.0)
 
+> **Arquivado a 28 Dec 2026:** sem acesso na app activa; vídeo ficou só YouTube. Ver `arquivo/video-avancado-2026-12-28/README.md`. Documento mantido como histórico para retoma futura.
+
+
 A app gera os cortes automáticos (etapa 4), o André confirma/corrige
 (etapa 5) e só depois exporta. Nada disto corre ao vivo no iPad.
 

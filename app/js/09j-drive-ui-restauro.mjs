@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09j-drive-ui-restauro.mjs (bloco C, extraido de 09-drive.mjs sem mudar comportamento).
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.132.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.132.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.132.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.132.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.132.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.132.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.132.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.132.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.132.0";
-import { CloudFilesAdapter, AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.132.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.133.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.133.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.133.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.133.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.133.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.133.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.133.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.133.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.133.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.133.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_SCOPE = ctx.CLOUD_SCOPE;
@@ -85,61 +85,6 @@ export function renderDeviceSecurity(){
     confirmBtn.disabled=!(pending&&pending.fingerprint&&!confirmed);
     confirmBtn.textContent=confirmed?"Base já confirmada":"Confirmar base inspeccionada";
   }
-  const nvidiaConfigured=!!String(ctx.driveConfig.nvidiaLocalPair||"").trim();
-  const nvidiaIsMac=role==="postgame";
-  const aiBridge=(()=>{try{
-    return window.parent!==window &&
-      new URLSearchParams(location.search).get("hmNvidiaBridge")==="1" &&
-      AiHelperAdapter.bridgeOrigins
-        .includes(new URL(document.referrer||"").origin);
-  }catch(e){return false;}})();
-  ctx.nvidiaBridgeMode=aiBridge;
-  const nvidiaSafariHttps=location.protocol==="https:" &&
-    /Safari\//.test(navigator.userAgent) &&
-    !/(Chrome|Chromium|CriOS|Edg|OPR|Firefox|FxiOS)\//.test(navigator.userAgent);
-  const nvidiaOpensBridge=nvidiaIsMac&&!aiBridge&&
-    (nvidiaSafariHttps||!nvidiaConfigured);
-  ctx.nvidiaOpensBridge=nvidiaOpensBridge;
-  const nvidiaState=$("nvidiaApiKeyState");
-  if(nvidiaState)nvidiaState.textContent=aiBridge
-    ? "Ponte local Nvidia activa nesta janela. Sem codigo: carrega Testar via ajudante local. Mantem o Terminal aberto."
-    : nvidiaOpensBridge
-    ? "Fora da ponte: um clique em Abrir ponte e testar Nvidia abre a ponte ja activa e o teste comeca la dentro. Se nao abrir, corre o ajudante no Terminal e cola a chave escondida."
-    : nvidiaConfigured
-    ? "Ajudante local Nvidia: codigo guardado neste Mac. Carrega Testar via ajudante local; mantem o Terminal aberto."
-    : nvidiaIsMac
-      ? "Ajudante local Nvidia: por iniciar neste Mac. Corre o comando, cola a chave no Terminal e abre a ponte local."
-      : "API Nvidia: só no Mac em Pós-jogo, com ajudante local; neste aparelho nao ha chave nem codigo.";
-  const nvidiaInput=$("nvidiaApiKey");
-  if(nvidiaInput){
-    nvidiaInput.disabled=!nvidiaIsMac;
-    nvidiaInput.placeholder=nvidiaConfigured
-      ? "Codigo novo so para substituir" : "Codigo mostrado pelo ajudante";
-  }
-  const nvidiaCopyCommandBtn=$("nvidiaCopyCommandBtn");
-  if(nvidiaCopyCommandBtn)nvidiaCopyCommandBtn.disabled=!nvidiaIsMac;
-  const nvidiaBridgeBtn=$("nvidiaBridgeBtn");
-  if(nvidiaBridgeBtn){
-    nvidiaBridgeBtn.setAttribute("aria-disabled",String(!nvidiaIsMac||aiBridge));
-    nvidiaBridgeBtn.textContent=aiBridge
-      ? "Ponte local activa nesta janela" : "Abrir ponte local Nvidia";
-    nvidiaBridgeBtn.style.pointerEvents=(!nvidiaIsMac||aiBridge)?"none":"";
-    nvidiaBridgeBtn.style.opacity=(!nvidiaIsMac||aiBridge)?".55":"";
-  }
-  const nvidiaSaveBtn=$("nvidiaSaveBtn");
-  if(nvidiaSaveBtn)nvidiaSaveBtn.disabled=!nvidiaIsMac;
-  const nvidiaTestBtn=$("nvidiaTestBtn");
-  if(nvidiaTestBtn){
-    // Um clique sempre disponivel no Mac: dentro testa; fora abre a
-    // ponte activa e o teste arranca la dentro, sem chamada directa.
-    nvidiaTestBtn.disabled=!nvidiaIsMac||!!ctx._nvidiaTestRunning;
-    nvidiaTestBtn.textContent=ctx._nvidiaTestRunning
-      ? "A testar Nvidia…"
-      : nvidiaOpensBridge ? "Abrir ponte e testar Nvidia"
-      : "Testar via ajudante local";
-  }
-  const nvidiaClearBtn=$("nvidiaClearBtn");
-  if(nvidiaClearBtn)nvidiaClearBtn.disabled=!nvidiaConfigured;
 }
 export function renderCloud(){
   // Etapa 6: credenciais nunca repostas visiveis. Campos nascem vazios;

@@ -10,19 +10,19 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.126.0: subida consciente para Pais/Epoca/Clube/
-// Equipa/Competicoes/Fases (IDs participacao, migracao, Drive,
-// filtros Hoje/Calendario/Jogos/Equipas/Relatorios).
+// Orcamentos v8.133.0: descida consciente apos arquivar acesso
+// MP4 local/Nvidia/POC/tracking; ficam ~62-66 KB de margem, nao
+// os ~330-375 KB libertados, para a margem nao voltar a evaporar.
 // Crescimento acima disto
 // exige decisao consciente (partir modulo/remover morto), nao passa calado.
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_430_000,       // pais/clube/competicoes/fases v8.126.0
-  jsBytes: 2_125_000,        // pais/clube/competicoes/fases v8.126.0
+  appBytes: 2_120_000,       // arquivo video avancado v8.133.0; margem ~64 KB
+  jsBytes: 1_860_000,        // arquivo video avancado v8.133.0; margem ~64 KB
   cssBytes: 226_000,         // tecto glass premium (todas as superficies; blur so shell/cabecalho/KPI)
-  precacheBytes: 2_395_000,  // pais/clube/competicoes/fases v8.126.0
-  indexBytes: 32_000         // medido 29.969
+  precacheBytes: 2_110_000,  // arquivo video avancado v8.133.0; margem ~64 KB
+  indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
   e.name === "__pycache__" ? [] :

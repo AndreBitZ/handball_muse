@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.132.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.132.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.132.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.132.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.132.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.132.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.133.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.133.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.133.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.133.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.133.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.133.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -211,13 +211,11 @@ function bindPlaybook(){
 export function renderSettingsTab(){
   const preserved=captureFormState($("panel-definicoes"));
   const card=$("driveCard");
-  const nvidiaCard=$("nvidiaSettingsCard");
   $("panel-definicoes").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Definições</span>
-    <h2>Está tudo seguro e ligado?</h2><p>API Nvidia e Drive primeiro. O resto fica recolhido até precisares.</p>
+    <h2>Está tudo seguro e ligado?</h2><p>Drive primeiro. O resto fica recolhido até precisares.</p>
     <div class="heroStats"><div class="heroStat"><b>${realGames().length}</b><span>jogos reais</span></div>
     <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos guardados</span></div>
     <div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas na base</span></div></div></div>
-    <div id="settingsNvidiaSlot"></div>
     <div id="settingsDriveSlot"></div>
     <h3>Registo ao vivo</h3>
     <p class="hint"><label><input type="checkbox" id="focusModeEnabled" ${ctx.store.focusModeEnabled?"checked":""}>
@@ -240,7 +238,7 @@ export function renderSettingsTab(){
     Fotos de atletas sénior (FPA) visíveis na app</label></p>
     <p class="hint"><label><input type="checkbox" id="photosYouth" ${ctx.store.photosYouth?"checked":""}>
     Fotos de atletas jovens/Sub18 visíveis (desligado por defeito; só ligar com autorização e necessidade)</label></p>
-    <details class="detailBox"><summary>Privacidade Sub18 — detalhe</summary><p class="hint">Sub18: sem partilha nova a partir da app. Vídeo YouTube tem privacidade não verificada pela app; MP4 local não sai do aparelho. Tracking jovem só anónimo por equipa salvo prova e autorização.</p></details>
+    <details class="detailBox"><summary>Privacidade Sub18 — detalhe</summary><p class="hint">Sub18: sem partilha nova a partir da app. Vídeo YouTube tem privacidade não verificada pela app; não partilhes o link não listado sem autorização.</p></details>
     <details class="detailBox"><summary>Snapshot e diagnóstico</summary><h3>Snapshot antes de migração</h3>
     <p class="hint" id="snapshotInfo"></p>
     <p class="row"><button class="hm-btn" id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
@@ -248,7 +246,6 @@ export function renderSettingsTab(){
     <h3>Diagnóstico</h3>
     <p class="hint">Versão ${APP_VERSION} · ${realGames().length} jogo(s) real(is) · ${emptyUnfinishedGames().length} vazio(s) por terminar · ${ctx.store.games.length} no total · ${ctx.store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(ctx.store.atletas||{}).length} atletas · contratos de dados v1 (jogo/evento/atleta/treino, origem e confiança) · armazenamento: IndexedDB por entidades como fonte principal, gravação incremental, localStorage só definições/emergência do jogo activo, rollback antigo intacto e Drive como base canónica.</p></details>
     </section>`;
-  if(nvidiaCard)$("settingsNvidiaSlot").appendChild(nvidiaCard);
   if(card)$("settingsDriveSlot").appendChild(card);
   const snapRaw=localStorage.getItem("muse_andebol_snapshot_antes_migracao");
   let snap=null; try{snap=snapRaw?JSON.parse(snapRaw):null;}catch(e){}

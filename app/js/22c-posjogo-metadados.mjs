@@ -1,7 +1,7 @@
 // handball_muse dominio pos-jogo: 22c-posjogo-metadados.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Metadados por jogo, fusao por campo, tombstones, scrub e resumo.
-import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.132.0";
-import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.132.0";
+import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.133.0";
+import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.133.0";
 
 export function eventVideoWindow(metadata, event) {
   const at = eventPartAndSecond(event);
@@ -633,7 +633,7 @@ export function postgameSummaryText(metadata) {
   const s = postgameSummary(metadata);
   return s.games + " jogo(s) com metadados pós-jogo · " + s.withVideo +
     " com vídeo ligado · " + s.calibrated + " calibrado(s) · " +
-    s.withLocalMp4 + " com referência MP4 local · " + s.clips + " corte(s) registado(s)";
+    s.clips + " corte(s) registado(s)";
 }
 
 // Ambito de escrita por papel. "meta" e partilhado so para preferencias;

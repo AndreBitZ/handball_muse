@@ -1,13 +1,13 @@
 // handball_muse modulo 24-cortes-automaticos.mjs - etapas 4-5 pos-jogo.
 // Gera cortes PROPOSTOS a partir dos eventos registados e da configuracao
-// de video da etapa 3 (YouTube/MP4 local, offsets/calibracao e margens).
+// de video da etapa 3 (YouTube, offsets/calibracao e margens).
 // A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
 // nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
 // apenas metadados; o iPad consulta timestamps e estados.
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.132.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.132.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.132.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.132.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.133.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.133.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.133.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.133.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -441,8 +441,8 @@ export function generateAutomaticClips(game, metadata, options = {}) {
   const warnings = [];
   if (!game?.finished) warnings.push("Jogo ainda nao terminado: cortes gerados apenas dos eventos ja registados.");
   if (game?.teste) warnings.push("Jogo TESTE: cortes nao contam para estatisticas nem listas reais.");
-  if (!meta.videoUrl && !meta.localMp4)
-    warnings.push("Sem YouTube nem referencia MP4: timestamps ficam guardados, mas ainda nao abrem video.");
+  if (!meta.videoUrl)
+    warnings.push("Sem YouTube ligado: timestamps ficam guardados, mas ainda nao abrem video.");
   if (!meta.calibrationPoints.length)
     warnings.push("Sem calibracao por lances conhecidos: timestamps dependem apenas dos offsets manuais.");
 

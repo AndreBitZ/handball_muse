@@ -1,7 +1,6 @@
 // handball_muse dominio pos-jogo: 22b-posjogo-analise.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Analise local, POC Nvidia e tracking anonimo: normalizacao/fusao puras.
-import { AiHelperAdapter } from "./00e-adaptadores.mjs?v=v8.132.0";
-import { cleanSecond, cleanTeam, cleanText, cleanToken, isObj, iso, mergeUnknown, numOrNull, withUnknown } from "./22a-posjogo-base.mjs?v=v8.132.0";
+import { cleanSecond, cleanTeam, cleanText, cleanToken, isObj, iso, mergeUnknown, numOrNull, withUnknown } from "./22a-posjogo-base.mjs?v=v8.133.0";
 
 const cleanRatio = v => {
   const n = numOrNull(v);
@@ -214,8 +213,8 @@ export function normalizeAiPocSettings(raw) {
   const maxClips = numOrNull(src.maxClips);
   const price = numOrNull(src.pricePerMillionTokensEur);
   return withUnknown(src, {
-    model: /^[A-Za-z0-9._\/-]+$/.test(model) && !AiHelperAdapter.isDeprecatedModel(model)
-      ? model : AiHelperAdapter.defaultModel,
+    model: /^[A-Za-z0-9._\/-]+$/.test(model) && !model.includes("llama-3.2-11b")
+      ? model : "nvidia/nemotron-3-nano-omni-30b-a3b-reasoning",
     maxClips: maxClips === null ? 6
       : Math.max(1, Math.min(12, Math.round(maxClips))),
     pricePerMillionTokensEur: price === null || price <= 0 ? null

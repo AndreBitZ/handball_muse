@@ -1,12 +1,12 @@
 // handball_muse dominio equipas: 04d-jogo-terminado.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.132.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.132.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.132.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.132.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.132.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.132.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.132.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.132.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.133.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.133.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.133.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.133.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.133.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.133.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.133.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -15,8 +15,6 @@ const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const bindVideoSection = (...args) => callModule("bindVideoSection", ...args);
 const fase4MapasHtml = () => ctx.fase4MapasHtml ? ctx.fase4MapasHtml() : "";
 const bindFase4 = g => { if(ctx.bindFase4) ctx.bindFase4(g); };
-const fase5Html = g => ctx.fase5Html ? ctx.fase5Html(g) : "";
-const bindFase5 = g => { if(ctx.bindFase5) ctx.bindFase5(g); };
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const officialData = (...args) => callModule("officialData", ...args);
 const officialHistoricoHtml = (...args) => callModule("officialHistoricoHtml", ...args);
@@ -38,8 +36,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml } from "./04a-jogos.mjs?v=v8.132.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.132.0";
+import { fotoHtml } from "./04a-jogos.mjs?v=v8.133.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.133.0";
 // __HM_BODY__
 export function ratingOf(pts){return Math.max(4,Math.min(10,6.5+(pts-100)/18));} // legado: converter indice, nao e o rating ajustado
 export function ratingHtml(rating,known=true){if(known===false||rating==null)return `<span style="background:#64748b;color:#fff;font-weight:900;border-radius:8px;padding:3px 8px">— sem minutos</span>`;
@@ -276,7 +274,7 @@ export function abrirJogo(id,backCipa,initialTab){
       <p class="hint"><span style="color:var(--lus);font-weight:900">—</span> diferença de golos · <span style="color:var(--hm-violet);font-weight:900">- -</span> diferença de xG acumulado. Acima da linha, ${escHtml(g.teamName)} por cima.</p>`;})()
       +`<div class="mapsGrid">${shotMapHtml("MinhaEquipa",g.teamName)}${shotMapHtml("Adversário",g.oppName)}</div>`
       +`<div class="mapsGrid">${goalHeatHtml("MinhaEquipa",g.teamName)}${goalHeatHtml("Adversário",g.oppName)}</div>`
-      +playSummaryHtml()+fase4MapasHtml()+fase5Html(g);
+      +playSummaryHtml()+fase4MapasHtml();
     })()}</section>
     <section data-game-section="resumo"><details class="detailBox"><summary>Confronto — tabela completa</summary><div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th><th>xG total (n rem.)</th><th>Perdas</th><th>Bloco F/S</th><th>Roubo F/S</th><th>7m</th><th>Excl.</th><th>PACE s.</th><th>PACE c.</th></tr>${rows}</table></div></details>
     ${possessionHtml(g)}</section>
@@ -298,7 +296,7 @@ export function abrirJogo(id,backCipa,initialTab){
   </div>`;
   abrirOverlayPerfil();
   const grb=$("gameReportBtn"); if(grb)grb.onclick=()=>abrirRelatorios(g.id,g.oppName,g.escalao,g.season);
-  bindFase4(g); bindFase5(g);
+  bindFase4(g);
   document.querySelectorAll("[data-finished-edit]").forEach(btn=>btn.onclick=()=>{
     const sec=document.querySelector('[data-game-section="eventos"]');
     callModule("openEventEditor",+btn.dataset.finishedEdit,{game:g,container:sec,

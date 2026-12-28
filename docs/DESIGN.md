@@ -15,7 +15,7 @@ diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
   Iniciar, Pausar, Retomar, Fim da 1.ª parte, Fim do jogo; navegação Hoje,
   Calendário, Ao vivo, Jogos, Clubes, Vídeo, Relatórios e Definições, com
   Atletas e Treino / Foco como ferramentas; Vídeo por Vídeo, Cortes, Rever, Exportar,
-  Avançado, com cartão «Próximo passo» em cada painel.
+  com cartão «Próximo passo» em cada painel.
 - **Sem duplicar leitura.** Recolha só regista; leitura vive nas abas abaixo
   dos controlos (Estatística Geral, Estatística Individual, Mapas, Plus /
   Minus, Time Line, nesta ordem; Time Out abaixo da Time Line). Mover, não
@@ -109,10 +109,10 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
   vídeo abrem em hero azul-marinho; KPI em cards com fio de cor por
   métrica; secções em cards, Dados FAP em fundo laranja suave,
   «Próximo passo» em card azul suave com fio azul. Abas
-  Vídeo/Cortes/Rever/Exportar/Avançado e controlos intactos.
+  Vídeo/Cortes/Rever/Exportar e controlos YouTube intactos.
 - **Definições em cards.** Cada secção é um card elevado com título
   legível; caixas de detalhe em superfície suave, campos com borda
-  forte. Nada escondido em Avançado por estética.
+  forte. Nada escondido por estética.
 
 ## Auditoria visual (redesign etapa 5, v8.112.0)
 
@@ -157,7 +157,7 @@ André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
 - **Modos só em Definições.** Scouting focado e registo rápido ligam e
   desligam só em Definições; extras opcionais (heatmap GR, jogada nomeada,
   voz) nascem desligados. Definição que o André procura não se esconde em
-  Avançado: chave e controlos vivem em Definições.
+  controlos vivem em Definições.
 
 ## Consulta e relatórios
 

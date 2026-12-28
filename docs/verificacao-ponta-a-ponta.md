@@ -20,7 +20,7 @@ A skill reutilizável está em `.claude/skills/verificacao-ponta-a-ponta/SKILL.m
 1. iPad e Mac: rodapé exacto `vX.Y.Z (JS)`, Hoje/dados intactos, sem loop de refresh, Equipas → equipa → atleta/GR, popup opaco.
 2. iPad em TESTE: portrait/landscape, dois plantéis, substituição, GR, golo/defesa/perda/Bloco Sofrido/Roubo Sofrido, relógio com nomes exactos e retoma após reabrir.
 3. Sync: contagens/revisão coerentes, uma sincronização limpa e segunda sem alterações a escrever 0 fragmentos.
-4. Mac → iPad vídeo: abas Vídeo/Cortes/Rever/Exportar/Avançado, gerar/rever um corte, exportar um MP4 curto no Safari do Mac, sincronizar metadados e abrir corte/Minha selecção no iPad.
+4. Mac → iPad vídeo YouTube: abas Vídeo/Cortes/Rever/Exportar, sem Avançado/MP4/Nvidia/POC/tracking, gerar/rever um corte, descarregar timestamps, sincronizar metadados e abrir corte/Minha selecção no iPad.
 
 Segurança: nunca limpar dados do Safari para verificar; registo experimental só em TESTE; nunca sincronizar base vazia/paralela sobre a real; em rate limit parar refrescos, esperar e reabrir uma vez.
 
