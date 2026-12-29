@@ -1158,6 +1158,12 @@ const setFragmented = (dev, on) => {
       deviceName: role === "postgame" ? "Mac M3 Pro" : "iPad Ao vivo",
       localDeviceId: role + "-externo-" + cenario.known });
     if (cenario.staleBase) {
+      // Mac real: baseline de fragmentos da ultima sync antiga. Os jogos
+      // locais pre-migracao diferem da baseline (classificacao/normalizacao)
+      // e da Drive rev51; isso nao e edicao do Mac nem escrita proibida.
+      devX.ctx.driveConfig.knownFragmentChecksums = { revision: cenario.known,
+        checksums: { "jogo:g1": "baseline-antiga-g1", "jogo:g2": "baseline-antiga-g2",
+          atletas: "baseline-antiga-atletas", treinos: "baseline-antiga-treinos" } };
       const stale = seedStore();
       stale.games[0].oppName = "Nome antigo rev44";
       stale.games[0].events[0].resultado = "Defesa";

@@ -1,5 +1,3 @@
-// handball_muse dominio pos-jogo: 22d-posjogo-ambito.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
-// Ambito de escrita por papel e deteccao de edicoes fora do remoto.
 
 export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta", "playbook", "recuperacao", "coachos", "gestao",
   "gestao-eventos", "gestao-sessoes", "gestao-disponibilidade",
@@ -117,6 +115,16 @@ export function assessRoleWrite(input) {
   }
   if (role === "live") return { ok: true, blockers, warnings, changed: [] };
   const changed = changedFragmentKeys(o.baseline, o.localFragments);
+  if (o.payloadFragments) {
+    const remote = new Map((o.remoteFragments || []).map(f => [f.key, f.checksum]));
+    const bad = o.payloadFragments.filter(f =>
+      !POSTGAME_WRITABLE_KINDS.includes(f.kind) && remote.get(f.key) !== f.checksum);
+    if (bad.length) blockers.push("Âmbito de escrita do Mac: payload fora do âmbito (" +
+      bad.map(f => f.key).join(", ") + "). Nada foi gravado.");
+    return { ok: !blockers.length, blockers, warnings, changed: changed || [] };
+  }
+  if (o.adoptRemoteExternal)
+    return { ok: true, blockers, warnings, changed: changed || [], deferredToPayload: true };
   if (changed) {
     const forbidden = changed.filter(f =>
       !POSTGAME_WRITABLE_KINDS.includes(f.kind) &&

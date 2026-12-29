@@ -171,7 +171,7 @@ preferencias, organizacao manual) sem conflitos evento a evento; registo
 presente so num lado nunca se apaga. Conflitos reais agrupam-se por jogo/
 dominio no modal e nas mensagens, com resumo curto e uma escolha por grupo.
 
-## v8.146.0 — descendente externo sem pressupor revisao local
+## v8.147.0 — descendente externo sem pressupor revisao local
 
 A v8.145.0 ainda falhou no Mac (1.167 conflitos em 16 grupos, Garrett
 incluido): so adoptava se a revisao conhecida fosse exactamente a do pai
