@@ -3,9 +3,9 @@
 // Sono, dor, disponibilidade e prontidao sao registo do treinador/atleta,
 // nunca score calculado nem diagnostico. Senior e Sub18 sempre separados
 // pelo campo escalao; modulo puro, sem DOM/storage/rede e sem dados embutidos.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.137.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.138.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
 
 export const RECOVERY_VERSION = 1;
 export const RECOVERY_AVAILABILITY = Object.freeze([
@@ -175,11 +175,14 @@ const addDays = (dateIso, n) => {
 
 // Resumo descritivo: conta o que foi declarado e assinala limiares visiveis.
 // Nao combina campos num score e nao interpreta causa nem diagnostico.
-export function recoverySummary(recovery, escalao, today) {
+export function recoverySummary(recovery, escalao, today, opts = {}) {
   const label = normalizeEscalao(escalao, escalao);
   const since = addDays(today, -6);
   const all = normalizeRecovery(recovery).records.filter(r =>
-    normalizeEscalao(r.escalao, r.escalao) === label && r.date <= today);
+    normalizeEscalao(r.escalao, r.escalao) === label && r.date <= today &&
+    (!opts.teamEntityId || r.teamEntityId === opts.teamEntityId ||
+      (!r.teamEntityId && (opts.candidates || []).some(c =>
+        keyText(c) === keyText(r.team)))));
   const latestByAthlete = new Map();
   all.forEach(r => {
     const key = r.cipa ? "cipa:" + r.cipa : "num:" + (r.numero ?? "") + ":" + keyText(r.nome);
@@ -224,7 +227,7 @@ export function recoverySummary(recovery, escalao, today) {
 
 // Opcoes de atleta sem inventar plantel: jogos da equipa/escalao, presencas
 // de treino e inscricoes guardadas. CIPA fica interno, nunca no rotulo.
-export function recoveryAthleteOptions(store, escalao, candidates = []) {
+export function recoveryAthleteOptions(store, escalao, candidates = [], opts = {}) {
   const label = normalizeEscalao(escalao, escalao);
   const map = new Map();
   const add = (cipa, numero, nome, team) => {
@@ -238,11 +241,17 @@ export function recoveryAthleteOptions(store, escalao, candidates = []) {
         : numOrNull(numero, 0, 999, true),
       nome: cleanName, team: text(team, 80) || prev?.team || "" });
   };
-  (store?.games || []).filter(g => normalizeEscalao(g.escalao, g.escalao) === label)
+  (store?.games || []).filter(g => normalizeEscalao(g.escalao, g.escalao) === label &&
+    (!opts.season || !g.season || g.season === opts.season) &&
+    (!opts.teamEntityId || g.teamEntityId === opts.teamEntityId ||
+      (!g.teamEntityId && candidates.some(c => keyText(c) === keyText(g.teamName)))))
     .sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .forEach(g => (g.rosters?.MinhaEquipa || []).forEach(pl =>
       add(pl[2], pl[0], pl[1], g.teamName)));
-  (store?.treinos || []).filter(s => normalizeEscalao(s.escalao, s.escalao) === label)
+  (store?.treinos || []).filter(s => normalizeEscalao(s.escalao, s.escalao) === label &&
+    (!opts.season || !s.season || s.season === opts.season) &&
+    (!opts.teamEntityId || s.teamEntityId === opts.teamEntityId ||
+      (!s.teamEntityId && candidates.some(c => keyText(c) === keyText(s.teamName)))))
     .forEach(s => (s.presencas || []).forEach(p =>
       add(p.cipa, p.numero, p.nome, s.teamName)));
   Object.entries(store?.atletas || {}).forEach(([cipa, athlete]) => {

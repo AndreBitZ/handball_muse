@@ -1,27 +1,23 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.137.0";
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.137.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.138.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.138.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.138.0";
+import { normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
   "Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
 export const zoneOf = zoneOfEvent;
-// pointsOf importado do nucleo puro 01a: sem espelho local.
 export { pointsOf };
-// Hash FNV-1a dos campos que afectam agregados: muda evento, muda hash,
-// cache invalida. Nao e seguranca, e deteccao de mudanca.
 export function hashGame(g) {
   let h = 0x811c9dc5;
   const mix = s => { s = String(s ?? ""); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } h ^= 0x2f; h = Math.imul(h, 0x01000193); };
-  mix(g && g.id); mix(g && g.teamName); mix(g && g.oppName); mix(g && g.clubId); mix(g && g.teamEntityId); mix(g && g.oppClubId); mix(g && g.oppTeamEntityId); mix(g && g.season); mix(g && g.escalao);
+  mix(g && g.id); mix(g && g.teamName); mix(g && g.oppName); mix(g && g.clubId); mix(g && g.teamEntityId); mix(g && g.oppClubId); mix(g && g.oppTeamEntityId); mix(g && g.season); mix(g && g.escalao); mix(g && g.genero);
   mix(g && g.competition); mix(g && g.date); mix(g && g.jornada); mix(g && g.gr); mix(g && g.grAdv);
   mix(g && g.finished ? 1 : 0); mix(g && g.teste ? 1 : 0);
-  // Plantéis fazem parte da identidade dos agregados (número/nome/CIPA e
-  // GR por plantel): mudar plantel invalida a cache mesmo sem tocar eventos.
   for (const team of ["MinhaEquipa","Adversário"]) {
     mix("plantel:"+team);
     for (const pl of ((g && g.rosters && g.rosters[team]) || [])) {
@@ -45,12 +41,7 @@ export function hashGame(g) {
 }
 export const gamesKey = games => (games || []).map(g => g.id + ":" + hashGame(g)).join("|");
 
-// Agregado serializavel (players.games = array) para cache e worker.
-// Nucleo unico: acumulados excluem TESTE e jogos por terminar; um jogo
-// isolado pode ser lido ao vivo/terminado com os mesmos totais. A chave
 // inclui epoca+escalao+equipa, por isso a mesma CIPA global nunca funde
-// rendimento entre equipas/escaloes/epocas; carga fisica soma fora daqui. Aliases nao-enumeraveis (players[cipa],
-// teams[nome]) so existem quando sao inequivocos no recorte.
 export function aggregateGames(inputGames, options={}) {
   const opts=options||{};
   const raw=(inputGames||[]).filter(Boolean);
@@ -62,6 +53,8 @@ export function aggregateGames(inputGames, options={}) {
     if(g.teste&&!opts.allowTest){excludedTest++;return false;}
     if(finishedOnly&&!g.finished){excludedUnfinished++;return false;}
     if(opts.escalao&&norm(g.escalao)!==norm(opts.escalao)){excludedScope++;return false;}
+    if(opts.escalaoBase&&escalaoBase(g.escalao)!==opts.escalaoBase){excludedScope++;return false;}
+    if(opts.genero&&normalizeGenero(g.genero,g.escalao)!==opts.genero){excludedScope++;return false;}
     if(opts.season&&String(g.season||"")!==String(opts.season)){excludedScope++;return false;}
     if(opts.competition&&norm(g.competition)!==norm(opts.competition)){excludedScope++;return false;}
     return true;
@@ -93,8 +86,8 @@ export function aggregateGames(inputGames, options={}) {
   const blankTeam = (key,name,g) => { const ent=identityFor(g,name);
     return { key, name, clubId:ent.clubId, clubName:ent.clubName,
     teamEntityId:ent.teamEntityId, teamEntityName:ent.teamEntityName,
-    season:g.season||"", escalao:g.escalao||"",
-    scope:scopeOf(g), competitions:[], games:0, wins:0, draws:0, losses:0, goals:0, conceded:0,
+    season:g.season||"", escalao:g.escalao||"", escalaoBase:ent.escalaoBase,
+    genero:ent.genero, scope:scopeOf(g), competitions:[], games:0, wins:0, draws:0, losses:0, goals:0, conceded:0,
     events:0, shots:0, shotsAgainst:0, saves:0, xg:0, xgAgainst:0, xgShots:0, xgShotsAgainst:0,
     xgUnknown:0, xgAgainstUnknown:0,
     perdas:0, perdaBola:0, falhaTecnica:0, roubos:0, perdasSemRemate:0,
@@ -116,7 +109,8 @@ export function aggregateGames(inputGames, options={}) {
     return { key, cipa:cipa||"", name:name||"", team,
     clubId:ent.clubId, clubName:ent.clubName, teamEntityId:ent.teamEntityId,
     teamEntityName:ent.teamEntityName,
-    teams:team?[team]:[], numero:numero??null, season:g.season||"", escalao:g.escalao||"", scope:scopeOf(g),
+    teams:team?[team]:[], numero:numero??null, season:g.season||"", escalao:g.escalao||"",
+    escalaoBase:ent.escalaoBase, genero:ent.genero, scope:scopeOf(g),
     games:[], eventGames:[], minuteGames:[], events:0, goals:0, shots:0, savesAgainst:0, foraPoste:0, xg:0, xgShots:0, xgUnknown:0,
     perdas:0, perdasSemRemate:0, perdaBola:0, falhaTecnica:0, faltas:0, sete:0, seteShots:0, seteGoals:0,
     excl:0, exclusoes:0, desqualificacoes:0, blocosFeitos:0, blocosSofridos:0,
@@ -246,7 +240,8 @@ export function aggregateGames(inputGames, options={}) {
           clubId:grEnt.clubId,clubName:grEnt.clubName,teamEntityId:grEnt.teamEntityId,
           teamEntityName:grEnt.teamEntityName,
           cipa:rp&&rp[2]?String(rp[2]):"",numero:rp?rp[0]:null,identified:!!grRaw,
-          season:g.season||"",escalao:g.escalao||"",scope:scopeOf(g),
+          season:g.season||"",escalao:g.escalao||"",escalaoBase:grEnt.escalaoBase,
+          genero:grEnt.genero,scope:scopeOf(g),
           games:[],faced:0,saves:0,conceded:0,concededKnownXg:0,
           xgFaced:0,xgShots:0,xgUnknown:0,minutesSec:0,...dims()};
         if(!gr.games.includes(g.id))gr.games.push(g.id);
@@ -257,8 +252,6 @@ export function aggregateGames(inputGames, options={}) {
         addDims(gr,e,e.sistemaDefensivo,{});
       }
     }
-    // Minutos: criar tambem quem so esteve em campo (sem evento), nas
-    // duas equipas. minutesByCourt manda; legado so como fallback.
     const addMinutes=(side,teamName,key,sec)=>{
       sec=Math.max(0,Number(sec)||0); if(!sec)return;
       const roster=(g.rosters&&g.rosters[side])||[];
@@ -356,13 +349,14 @@ export function aggregateGames(inputGames, options={}) {
     finishedOnly,escaloes:[...new Set(games.map(g=>g.escalao||""))],
     seasons:[...new Set(games.map(g=>g.season||""))],
     competitions:[...new Set(games.map(g=>g.competition||""))],
-    mixedEscalao:new Set(games.map(g=>g.escalao||"")).size>1,
+    generos:[...new Set(games.map(g=>normalizeGenero(g.genero,g.escalao)))],
+    mixedEscalao:new Set(games.map(g=>escalaoBase(g.escalao))).size>1,
+    mixedGenero:new Set(games.map(g=>normalizeGenero(g.genero,g.escalao))).size>1,
     mixedSeason:new Set(games.map(g=>g.season||"")).size>1};
   return { teams, players, goalkeepers, scope };
 }
 
 // Cache derivada: memoria + storage local opcional. Nunca entra no store
-// nem sincroniza para a Drive; apagar a cache nao perde dados nenhuns.
 export function createAggregateCache(storage, maxEntries) {
   const KEY = "muse_andebol_agg_cache_v7_"+APP_VERSION; // versão na chave: fórmula nova nunca serve cache velha
   let mem = {};
@@ -386,8 +380,6 @@ export function createAggregateCache(storage, maxEntries) {
   };
 }
 
-// Mapas temporais: dimensao bloco|parte|sistema|situacao|tipo. Cada grupo
-// traz as duas equipas e o n (remates) visivel; zona sem remates = 0/0.
 const DIMENSIONS = {
   bloco: e => { if(e.t==null)return ["sem-tempo","Sem tempo registado"]; const b = Math.min(11, Math.floor((e.t || 0) / 300)); return [String(b), (b * 5) + "-" + (b * 5 + 5) + "'"]; },
   parte: e => e.parte==null?["sem-parte","Parte desconhecida"]:[String(e.parte), e.parte + ".ª parte"],
@@ -423,11 +415,6 @@ export function temporalMaps(g, dimension) {
   return [...groups.values()].sort(order);
 }
 
-// Subfiltros dos mapas temporais (v8.15.0): opcoes de valor por dimensao
-// para mostrar UMA fatia de cada vez, sem scroll por todas. Bloco traz os
-// 12 blocos 0-5..55-60 e Parte as duas partes, mesmo vazios (n=0 honesto);
-// sistema/situacao/tipo so valores presentes. "Todos" soma as fatias.
-// Calculo intacto: so organiza os grupos ja calculados por temporalMaps.
 const SITUACAO_ORDER = ["Igualdade", "Superioridade", "Inferioridade", "7x6"];
 export function temporalFilterOptions(groups, dimension) {
   groups = groups || [];
@@ -462,7 +449,6 @@ export function temporalFilterOptions(groups, dimension) {
   }
   return [todos, ...slices];
 }
-// Valor seleccionado: mantem se ainda valido, senao primeira fatia
 // (nunca "Todos" por defeito: o filtro nasce numa fatia concreta).
 export function pickTemporalOption(options, selectedKey) {
   options = options || [];
@@ -470,8 +456,6 @@ export function pickTemporalOption(options, selectedKey) {
     || options.find(o => o.key !== "__todos") || options[0] || null;
 }
 
-// Replay por eventos: um frame por evento, marcador e xG acumulado das
-// duas equipas, momentum = diferenca de golos/xG ate esse evento.
 export function replayFrames(g) {
   const evs = [...((g && g.events) || [])].filter(e=>!isAnnulledEvent(e)).sort((a, b) =>
     (Number(a.t==null)-Number(b.t==null)) || (a.parte || 1) - (b.parte || 1) || (a.t || 0) - (b.t || 0));
@@ -487,8 +471,6 @@ export function replayFrames(g) {
   });
 }
 
-// Playlists de clips pos-jogo por tema, das duas equipas. Devolve indices
-// dos eventos ordenados; o link de video constroi-se na UI com o offset.
 export function playlists(g) {
   const evs = [...((g && g.events) || [])].filter(e=>e.t!=null&&!isAnnulledEvent(e))
     .sort((x, y) => (x.parte || 1) - (y.parte || 1) || (x.t || 0) - (y.t || 0));
@@ -512,7 +494,6 @@ export function playlists(g) {
     .filter(p => p.events.length);
 }
 
-// Pacote pesado para worker/fallback: tudo o que a pagina do jogo le.
 export function computeGameReading(g) {
   return { hash: hashGame(g), aggregate: aggregateGames([g]),
     temporal: Object.fromEntries(TEMPORAL_DIMENSIONS.map(d => [d, temporalMaps(g, d)])),

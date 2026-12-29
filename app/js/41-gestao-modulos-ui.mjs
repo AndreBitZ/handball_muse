@@ -3,15 +3,15 @@
 // GESTAO_MODULE_TABS/gestaoModuleHtml/bindGestaoModules. Biblioteca/
 // quadro em 41b, operacao/comunicacao/relatorios/arquivo em 41c,
 // estado/helpers partilhados em 41a. Sem mudar comportamento/API.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, todayIso, uid, ESCALOES, CONFIG, book, persist, download, copyText, athleteKeyOf, athleteOptions, parseBlocks, serializeBlocks, sessionLoad, availabilityStatus, serializeAttempts, parseChecklist, serializeChecklist, fieldHtml, formExtrasHtml, versionOf, cipaOfAthleteKey, individualReportText, csvPreview, csvPreviewHtml, consumeOpenRecord, startEdit, syncBlocksFromDom, syncAttemptsFromDom, syncChecklistFromDom, syncSessionParticipantsFromDom, ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAddDays, gestaoWeekMonday, GESTAO_MODULE_TABS, S } from "./41a-gestao-modulos-base.mjs?v=v8.137.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, todayIso, uid, ESCALOES, CONFIG, book, persist, download, copyText, athleteKeyOf, athleteOptions, parseBlocks, serializeBlocks, sessionLoad, availabilityStatus, serializeAttempts, parseChecklist, serializeChecklist, fieldHtml, formExtrasHtml, versionOf, cipaOfAthleteKey, individualReportText, csvPreview, csvPreviewHtml, consumeOpenRecord, startEdit, syncBlocksFromDom, syncAttemptsFromDom, syncChecklistFromDom, syncSessionParticipantsFromDom, ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAddDays, gestaoWeekMonday, GESTAO_MODULE_TABS, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, inSelection, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.138.0";
 import { libraryRows, libraryPanelHtml, boardHtml, bindBiblioteca,
-bindQuadro } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.137.0";
+bindQuadro } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.138.0";
 import { communicationPanelHtml, reportsHtml, archiveHtml,
 bindOperacaoComunicacao, bindRelatoriosArquivo }
-from "./41c-gestao-operacao-relatorios.mjs?v=v8.137.0";
+from "./41c-gestao-operacao-relatorios.mjs?v=v8.138.0";
 export { GESTAO_MODULE_TABS };
-function sessionsPanelHtml(){
-const templates=book().templates.filter(r=>!r.archived);
+function sessionsPanelHtml(){S.duplicateWeekEscalao=ensureSelectedEscalao(S.duplicateWeekEscalao);
+const templates=visibleRows(book().templates).filter(r=>!r.archived);
 const byEsc=esc=>templates.filter(r=>r.escalao===esc);
 const templateRows=rows=>rows.map(r=>`
 <article class="gestaoAgendaRow"><div><b>${r.kind==="modelo-microciclo"?"Modelo microciclo":"Modelo"}</b><span>${escHtml(r.escalao)}</span></div>
@@ -21,16 +21,16 @@ const templateRows=rows=>rows.map(r=>`
 </div></article>`).join("");
 return `<p class="hint">Session Builder: blocos estruturados (arrastar ⠿), ligação a evento/treino, presenças/minutos/RPE e previsto vs realizado por bloco. Modelo/duplicar nunca copia realizado e repetir o clique não duplica.</p>
 <div class="row"><label>Escalão duplicar semana<select id="gm-dup-week-escalao">
-${ESCALOES.map(e=>`<option ${S.duplicateWeekEscalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
+${selectedEscaloes().map(e=>`<option ${S.duplicateWeekEscalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
 <button class="hm-btn" data-gm-duplicate-week>Duplicar semana +7 dias (só este escalão)</button>
 <button class="hm-btn" data-gm-microcycle-template>Guardar semana como modelo microciclo</button></div>
-${templates.length?ESCALOES.map(esc=>byEsc(esc).length?
+${templates.length?selectedEscaloes().map(esc=>byEsc(esc).length?
   `<section data-gestao-escalao-group="${escHtml(esc)}"><h4>Modelos · ${escHtml(esc)}</h4>
    <div class="gestaoList">${templateRows(byEsc(esc))}</div></section>`:"").join(""):""}`;}
 function developmentSeries(escalao,athlete,indicator){
 const cipa=cipaOfAthleteKey(athlete);
 const fromDomain=cipa||!athlete?domainFn("gestaoDevelopmentSeries",
-  book().development,cipa,indicator):undefined;
+  visibleRows(book().development),cipa,indicator):undefined;
 const rows=Array.isArray(fromDomain)?fromDomain:
   Array.isArray(fromDomain?.points)?fromDomain.points:
   Array.isArray(fromDomain?.series)?fromDomain.series:null;
@@ -67,7 +67,7 @@ return `<svg class="gestaoChart" viewBox="0 0 ${w} ${h}" role="img"
   </svg>`;}
 function comparisonHtml(escalao,indicator,athlete){
 if(!indicator)return `<p class="hint">Escolhe indicador para comparar dentro do escalão, sempre com amostra.</p>`;
-const fromDomain=domainFn("gestaoComparison",book().development,
+const fromDomain=domainFn("gestaoComparison",visibleRows(book().development),
   {escalao,title:indicator,position:S.devView.position||""});
 if(fromDomain&&typeof fromDomain==="object"&&Number.isFinite(fromDomain.n)){
   if(!fromDomain.n)return `<p class="hint">Sem valores para ${escHtml(indicator)} em ${escHtml(escalao)} (amostra 0).</p>`;
@@ -81,12 +81,12 @@ if(fromDomain&&typeof fromDomain==="object"&&Number.isFinite(fromDomain.n)){
     mine?` · atleta escolhida ${mine.value} (posição ${mine.rank}/${fromDomain.n}, percentil ${mine.percentile})`:""}.
     Só dentro do escalão${S.devView.position?" e da posição "+escHtml(S.devView.position):""}; ${fromDomain.sampleWarning?escHtml(fromDomain.sampleWarning)+"; ":""}sem amostra não há conclusão. Melhor: ${fromDomain.direction==="min"?"menor":"maior"} valor.</p>`;}
 return `<p class="hint">Sem valores para ${escHtml(indicator)} em ${escHtml(escalao)} (amostra 0).</p>`;}
-function developmentPanelHtml(){
+function developmentPanelHtml(){S.devView.escalao=ensureSelectedEscalao(S.devView.escalao);
 const athletes=athleteOptions().filter(a=>!a.escaloes?.length||
   a.escaloes.includes(S.devView.escalao));
 if(S.devView.athlete&&!athletes.some(a=>athleteKeyOf(a)===S.devView.athlete))
   S.devView.athlete="";
-const devRows=book().development.filter(r=>!r.archived&&
+const devRows=visibleRows(book().development).filter(r=>!r.archived&&
   r.escalao===S.devView.escalao);
 const indicators=[...new Set(devRows.map(r=>r.indicator||r.title)
   .filter(Boolean))].sort();
@@ -109,7 +109,7 @@ const warnings=athletes.map(a=>{const n=devRows.filter(r=>
   .filter(Boolean);
 const athleteName=athletes.find(a=>athleteKeyOf(a)===S.devView.athlete)?.nome||"";
 return `<div class="filters">
-<label>Escalão<select id="dev-escalao">${ESCALOES.map(e=>`<option ${S.devView.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
+<label>Escalão<select id="dev-escalao">${selectedEscaloes().map(e=>`<option ${S.devView.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
 <label>Atleta<select id="dev-athlete"><option value="">Escolher atleta (gráfico individual)</option>
 ${athletes.map(a=>`<option value="${escHtml(athleteKeyOf(a))}" ${S.devView.athlete===athleteKeyOf(a)?"selected":""}>${a.numero??"—"} ${escHtml(a.nome)}${a.posicao?" · "+escHtml(a.posicao):""}</option>`).join("")}</select></label>
 <label>Indicador<select id="dev-indicator"><option value="">Escolher indicador</option>
@@ -198,7 +198,7 @@ ${tab==="operacao"&&r.kind==="equipamento"?`<button class="hm-btn" data-op-equip
 </span></div></article>`;}
 function moduleHtml(tab){
 const cfg=CONFIG[tab];
-let rows=book()[cfg.collection].filter(r=>!r.archived||
+let rows=visibleRows(book()[cfg.collection]).filter(r=>!r.archived||
   S.showArchived[tab]);
 if(tab==="biblioteca")rows=libraryRows();
 const mf=S.moduleFilter;
@@ -208,7 +208,7 @@ if(mf&&(mf.escalao||mf.teamEntityId||mf.season)){
     (!mf.season||!r.season||r.season===mf.season));}
 if(tab==="disponibilidade"){
   const f=S.availabilityFilters;
-  rows=book().availability.filter(r=>f.history?!r.archived:!r.archived&&r.status!=="fechado")
+  rows=visibleRows(book().availability).filter(r=>f.history?!r.archived:!r.archived&&r.status!=="fechado")
     .filter(r=>(!f.escalao||r.escalao===f.escalao)&&
       (!f.status||r.status===f.status)&&
       (!f.q||semAcentos([r.nome,r.title,r.escalao].join(" ")).toLowerCase()
@@ -219,8 +219,8 @@ return `<section class="gestaoModule"><div class="gestaoRosterHead"><h3>${cfg.ti
 ${tab==="sessoes"?sessionsPanelHtml():""}
 ${mf&&(mf.escalao||mf.teamName)?`<p class="gestaoWarning">Filtro do atalho: ${escHtml(mf.teamName||"equipa")} · ${escHtml(mf.escalao||"")} ${escHtml(mf.season||"")} — ${rows.length} registo(s). <button type="button" class="hm-btn" data-gm-clear-filter>Limpar filtro</button></p>`:""}
 ${tab==="disponibilidade"?`<p class="hint">Sem diagnóstico, tratamento, medicação ou documentos clínicos. Episódio vale em todos os escalões; convocatória e sessão avisam, incluir continua decisão tua. Exportação omite zona/restrição/nota.</p>
-<div class="filters"><label>Escalão<select id="disp-escalao"><option value="">Sénior e Sub18 separados</option>
-${ESCALOES.map(e=>`<option ${S.availabilityFilters.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
+<div class="filters"><label>Escalão<select id="disp-escalao"><option value="">Equipas seleccionadas separadas</option>
+${selectedEscaloes().map(e=>`<option ${S.availabilityFilters.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
 <label>Estado<select id="disp-status"><option value="">Todos</option>
 ${["limitada","indisponivel","em-retorno","disponivel","fechado"].map(x=>`<option ${S.availabilityFilters.status===x?"selected":""}>${x}</option>`).join("")}</select></label>
 <label>Procurar atleta<input id="disp-q" value="${escHtml(S.availabilityFilters.q)}"></label>
@@ -232,8 +232,8 @@ ${e?`<form class="gestaoForm" data-gm-form="${tab}"><h4>${e.id?"Editar":"Novo"} 
 <div class="filters">
 <label>Tipo<select id="gm-kind">${cfg.kinds.map(k=>`<option ${e.kind===k?"selected":""}>${k}</option>`).join("")}</select></label>
 ${fieldHtml("title","Título","text",e.title)}
-<label>Escalão<select id="gm-escalao">${ESCALOES.map(x=>`<option ${e.escalao===x?"selected":""}>${x}</option>`).join("")}</select></label>
-${fieldHtml("teamName","Equipa","text",e.teamName||ctx.store.minhaEquipa||"")}
+<label>Equipa seleccionada<select id="gm-teamEntity">${selectedTeams().map(t=>
+  `<option value="${escHtml(t.teamEntityId)}" ${e.teamEntityId===t.teamEntityId?"selected":""}>${escHtml(t.teamEntityName||t.teamName)} · ${escHtml(t.escalao)} · ${escHtml(selectedSeason())}</option>`).join("")}</select></label>
 ${fieldHtml("date","Data","date",e.date||todayIso())}
 <label>Estado<select id="gm-status">${["activo","em-curso","atingido","planeado","fechado","limitada","indisponivel","em-retorno","disponivel","entregue","devolvido","arquivado"].map(x=>`<option ${e.status===x?"selected":""}>${x}</option>`).join("")}</select></label>
 ${cfg.fields.map(([n,l,t])=>fieldHtml(n,l,t,
@@ -309,9 +309,15 @@ panel.querySelectorAll("[data-gm-form]").forEach(form=>form.onsubmit=ev=>{
   ev.preventDefault();const tab=form.dataset.gmForm,cfg=CONFIG[tab],e=S.editingModule.record;
   const get=id=>panel.querySelector("#gm-"+id)?.value??e[id]??"";
   syncBlocksFromDom(panel);syncAttemptsFromDom(panel);syncChecklistFromDom(panel);syncSessionParticipantsFromDom(panel);
+  const team=selectedTeams().find(t=>
+    t.teamEntityId===panel.querySelector("#gm-teamEntity")?.value);
+  if(!team){mostrarMensagem("Escolhe primeiro uma equipa em As minhas equipas "+selectedSeason()+".");return;}
   const record={...e,id:e.id||uid(tab),kind:get("kind"),title:get("title"),
-    escalao:get("escalao"),teamName:get("teamName"),
-    season:seasonOf(get("date")||todayIso()),date:get("date"),status:get("status"),
+    escalao:team.escalao,escalaoBase:team.escalaoBase,genero:team.genero,
+    teamName:team.clubName||team.teamName,teamEntityId:team.teamEntityId,
+    teamEntityName:team.teamEntityName,clubId:team.clubId,clubName:team.clubName,
+    countryId:team.countryId,countryName:team.countryName,
+    season:selectedSeason(),date:get("date"),status:get("status"),
     favourite:panel.querySelector("#gm-favourite")?.checked,
     archived:panel.querySelector("#gm-archived")?.checked};
   cfg.fields.forEach(([name])=>record[name]=get(name));
@@ -407,7 +413,7 @@ panel.querySelectorAll("[data-gm-form]").forEach(form=>form.onsubmit=ev=>{
     record.category=panel.querySelector("#gm-category")?.value||record.category||"Outro";
     record.version=Math.max(1,Number(panel.querySelector("#gm-version")?.value)||1);
     record.versionNo=record.version;
-    record.season=panel.querySelector("#gm-season")?.value||record.season;
+    record.season=selectedSeason();
     record.imageUrl=panel.querySelector("#gm-imageUrl")?.value||"";
     record.videoUrl=panel.querySelector("#gm-videoUrl")?.value||"";
     const badUrl=[record.url,record.imageUrl,record.videoUrl]

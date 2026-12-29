@@ -3,10 +3,10 @@
 // 01a-nucleo-estatistico.mjs. Este modulo reexporta esses nomes apenas
 // por compatibilidade dos ecras existentes; codigo novo de calculo deve
 // importar directamente do nucleo puro.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.137.0";
-import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.137.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.137.0";
-export { APP_VERSION } from "./00b-versao.mjs?v=v8.137.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.138.0";
+import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.138.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.138.0";
+export { APP_VERSION } from "./00b-versao.mjs?v=v8.138.0";
 export {
   EMPTY_ROSTERS, RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS,
   pairInfo, pairPoints, pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL,
@@ -19,14 +19,16 @@ export {
   isBlockedShotForTeam, paceTeamOfEvent, isPaceSimpleEvent,
   isPaceCompleteEvent, STATISTICAL_CONVENTIONS_PT, pointsOf,
   HandballStats
-} from "./01a-nucleo-estatistico.mjs?v=v8.137.0";
+} from "./01a-nucleo-estatistico.mjs?v=v8.138.0";
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};
 // Etapa 3: escaloes sem fugas. FAP recolhido so existe para Senior/Sub18
 // Feminino; outro escalao devolve null (estado vazio honesto), nunca cai
 // para senior em silencio nem herda pelo nome da equipa.
-export const ESCALOES = ["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"];
+export const ESCALOES_BASE = ["Sénior","Sub18","Sub16","Sub14","Sub12"];
+export const ESCALOES = ESCALOES_BASE.flatMap(b =>
+  ["Feminino","Masculino","Misto"].map(g => b + " " + g));
 export const officialEscalaoKey = escalao => OfficialDataAdapter.escalaoKey(escalao);
 export const slugId = txt => semAcentos(txt||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
 // Decimal portugues unico para ecrã/texto: nunca ".replace" literal nem
@@ -54,7 +56,7 @@ export const sanitizeVideoUrl = raw => {
   const url=safeHttpUrl(raw);
   return url && !isCloudVideoUrl(url) ? url : "";
 };
-export const isYouthEscalao = escalao => /sub\s*(16|18)|juvenil|junior/i.test(String(escalao||""));
+export const isYouthEscalao = escalao => /sub\s*(12|14|16|18)|juvenil|junior/i.test(String(escalao||""));
 // Imagens (fotos/logos) so da FPA por https: um fotoUrl/logoUrl vindo de
 // backup/Drive adulterado nao pode apontar para dominio arbitrario (nem
 // servir de beacon de tracking). Espelha o img-src apertado pedido ao CSP.

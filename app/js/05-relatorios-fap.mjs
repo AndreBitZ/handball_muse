@@ -1,13 +1,15 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.137.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.137.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.137.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.138.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.138.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.138.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
+import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.138.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 const teamEnt=(name,escalao)=>HandballOrganization.teamEntityFor(name,escalao);
@@ -278,7 +280,11 @@ function renderReportsTab(){
   const seasons=[...new Set(games.map(g=>g.season).filter(Boolean))].sort();
   const curSeason=seasons[seasons.length-1]||"";
   const teamsForEsc=(esc,season)=>reportTeamLabels(esc,games,season||curSeason);
-  const teams=teamsForEsc("Sénior Feminino",curSeason);
+  const _sel=HandballGestao.myTeamsForSeason(ctx.store.gestao,
+    HandballGestao.gestaoSeasonFor(ctx.store,new Date().toISOString().slice(0,10)));
+  const _prim=_sel.find(t=>t.primary)||_sel[0]||null;
+  const defaultEsc=_prim?_prim.escalao:(games[0]?.escalao||"Sénior Feminino");
+  const teams=teamsForEsc(defaultEsc,curSeason);
   $("panel-relatorios").innerHTML=`<section class="hm-card hm-card-pad relHub"><div class="relHubHero">
     <span>Relatórios</span><h2>Que decisão queres preparar?</h2>
     <p>Jogo, adversário, semana ou treino por clube e equipa; escalão é atributo. Dados obtidos e Dados FAP separados.</p>
@@ -288,8 +294,10 @@ function renderReportsTab(){
     <div class="filters"><select id="reportGame">${games.map(g=>`<option value="${escHtml(g.id)}">${escHtml(g.date)} · escalão ${escHtml(g.escalao)} · ${escHtml(g.teamEntityName||teamLabel(g.teamName,g.escalao))} ${scoreOf(g).join("–")} ${escHtml(g.oppTeamEntityName||teamLabel(g.oppName,g.escalao))}</option>`).join("")}</select>
     <button id="reportGameBtn" class="hm-btn hm-btn-primary">Gerar ficha de jogo</button><button class="hm-btn" id="reportGameVisualBtn">Visual com fotos e logos</button></div></div>
     <div class="hm-card relHubCard"><h3>Ficha de adversário e scouting</h3><p class="hint">Ameaças com foto e posição, zonas de golo e histórico oficial separado.</p>
-    <div class="filters"><select id="reportSeason">${seasons.map(x=>`<option value="${escHtml(x)}" ${x===curSeason?"selected":""}>${escHtml(x)}</option>`).join("")}</select><select id="reportTeam">${teams.map((t,i)=>`<option value="${escHtml(t)}" ${i===Math.max(0,teams.findIndex(x=>!sameTeam(x,ctx.store.minhaEquipa||"")))?"selected":""}>${escHtml(teamLabel(t,"Sénior Feminino"))}</option>`).join("")}</select>
-    <select id="reportEscalao">${ESCALOES.map(x=>`<option value="${escHtml(x)}">${escHtml(x)}</option>`).join("")}</select>
+    <div class="filters"><select id="reportSeason">${seasons.map(x=>`<option value="${escHtml(x)}" ${x===curSeason?"selected":""}>${escHtml(x)}</option>`).join("")}</select><select id="reportTeam">${teams.map((t,i)=>`<option value="${escHtml(t)}" ${i===Math.max(0,teams.findIndex(x=>!sameTeam(x,ctx.store.minhaEquipa||"")))?"selected":""}>${escHtml(teamLabel(t,defaultEsc))}</option>`).join("")}</select>
+    <label>Escalão<select id="reportEscalaoBase">${["Sénior","Sub18","Sub16","Sub14","Sub12"].map(x=>`<option${x===escalaoBase(defaultEsc)?" selected":""}>${x}</option>`).join("")}</select></label>
+    <label>Género<select id="reportGenero">${GENEROS.map(g=>`<option value="${g.key}"${g.key===(normalizeGenero("",defaultEsc)||"feminino")?" selected":""}>${g.label}</option>`).join("")}</select></label>
+    <input id="reportEscalao" type="hidden" value="${escHtml(defaultEsc)}">
     <button id="reportTeamBtn" class="hm-btn hm-btn-primary">Gerar ficha de adversário</button><button class="hm-btn" id="reportTeamVisualBtn">Visual com fotos e logos</button><button id="reportScoutBtn" class="hm-btn hm-btn-primary">Scouting pré-jogo</button></div></div>
     <div class="relHubGrid"><div class="hm-card relHubCard"><h3>Resumo da semana</h3><p class="hint">Jogos e jogadoras em destaque por escalão.</p>
     <div class="filters"><button id="reportWeekBtn" class="hm-btn hm-btn-primary">Gerar resumo da semana</button><button class="hm-btn" id="reportWeekVisualBtn">Visual da semana</button></div></div>
@@ -299,15 +307,19 @@ function renderReportsTab(){
     <textarea id="reportOut" rows="16" readonly placeholder="O relatório aparece aqui, pronto a copiar ou descarregar."></textarea>
     <p class="row"><button class="hm-btn" id="reportCopyBtn">Copiar</button><button class="hm-btn" id="reportDownloadBtn">Descarregar .txt</button></p></details>
   </section>`;
-  const refreshTeams=()=>{const esc=$("reportEscalao").value,cur=$("reportTeam").value;
+  const refreshTeams=()=>{const esc=escalaoComGenero($("reportEscalaoBase").value,$("reportGenero").value);
+    $("reportEscalao").value=esc;const cur=$("reportTeam").value;
     const list=teamsForEsc(esc,$("reportSeason").value);
     $("reportTeam").innerHTML=list.map(t=>`<option value="${escHtml(t)}" ${sameTeam(t,cur)?"selected":""}>${escHtml(teamLabel(t,esc))}</option>`).join("")||
       '<option value="">Sem equipas neste escalão/época</option>';
     if(!$("reportTeam").value&&list.length)$("reportTeam").value=list[Math.max(0,list.findIndex(x=>!sameTeam(x,ctx.store.minhaEquipa||"")))]||list[0];};
-  $("reportEscalao").onchange=refreshTeams;
+  $("reportEscalaoBase").onchange=refreshTeams;
+  $("reportGenero").onchange=refreshTeams;
   $("reportSeason").onchange=refreshTeams;
   $("reportGame").onchange=()=>{const g=games.find(x=>x.id===$("reportGame").value);if(!g)return;
     if(g.season&&[...$("reportSeason").options].some(o=>o.value===g.season))$("reportSeason").value=g.season;
+    $("reportEscalaoBase").value=escalaoBase(g.escalao);
+    $("reportGenero").value=normalizeGenero(g.genero,g.escalao)||"feminino";
     $("reportEscalao").value=g.escalao;refreshTeams();
     const opt=[...$("reportTeam").options].find(o=>sameTeam(o.value,g.oppName));
     if(opt)$("reportTeam").value=opt.value;};

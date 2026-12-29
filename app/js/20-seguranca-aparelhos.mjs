@@ -1,21 +1,11 @@
 // handball_muse modulo 20-seguranca-aparelhos.mjs - etapa 1 pos-jogo.
 // Modulo PURO: papel do aparelho, resumo/contagens da base, avaliacao da
 // primeira ligacao/conflitos e barreira de credenciais. Sem DOM, sem rede,
-// sem dados de equipas. Quem fala com a Drive e o 09b; quem mostra e o 09.
-//
-// Regras que este modulo impõe (decisoes de 20 dez 2026):
-// - iPad = Ao vivo, Mac = Pos-jogo. O papel vive SO neste aparelho
 //   (driveConfig local), nunca sincroniza para a Drive.
-// - Primeiro aparelho novo: inspeccao so de leitura + confirmacao ligada a
-//   pasta/revisao/checksum/contagens antes de qualquer escrita.
-// - Base vazia/paralela, revisao a regredir ou base muito mais pequena que a
-//   conhecida bloqueiam; substituir maior por menor exige confirmacao forte.
-// - Outro aparelho escreveu entretanto + alteracoes locais por enviar =
 //   conflito visivel, nunca fusao silenciosa automatica.
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
-//   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.137.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.138.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
@@ -32,17 +22,10 @@ export function normalizeDeviceRole(value) {
 export function roleLabel(role) {
   return ROLE_LABELS[normalizeDeviceRole(role)] || "por escolher";
 }
-// Papel Pos-jogo nao regista ao vivo: criar/retomar jogo fica bloqueado
-// nesse aparelho (consulta, sincronizacao e pos-jogo continuam abertos).
 export function canRegisterLive(role) {
   return normalizeDeviceRole(role) === "live";
 }
 
-// Onboarding exacto pedido pelo Andre (21 dez 2026): aparelho novo pede
-// primeiro os dados Google de sincronizacao; depois abre no Hoje, sem
-// PIN/login local. Um aparelho
-// parcialmente configurado retoma no passo em falta sem repetir valores
-// ja guardados (campos mascarados nascem vazios = manter).
 export function cloudAccountOnboardingState(config) {
   const c = config || {};
   const credentials = CloudFilesAdapter.isClientId(c.clientId || "") &&
@@ -73,7 +56,6 @@ export function cloudAccountOnboardingComplete(config) {
 }
 
 const gamesOf = db => (db && Array.isArray(db.games) ? db.games : []);
-// P0 dados: TESTE tem duas grafias historicas (teste/isTest). A seguranca
 // usa as duas; base so com TESTE nunca conta como base real.
 export function isTestGame(game) { return !!(game && (game.teste || game.isTest)); }
 function countObj(v) { return v && typeof v === "object" ? Object.keys(v).length : 0; }
@@ -162,7 +144,6 @@ export function writerText(w) {
   return "último escritor: " + who + role + rev + when;
 }
 
-// Registo de escritor: so identidade do aparelho/papel/quando/revisao.
 // Nunca credenciais, nunca dados pessoais.
 export function sanitizeWriter(w) {
   if (!w || typeof w !== "object" || !w.deviceId) return null;
@@ -180,10 +161,6 @@ export function makeWriter({ deviceId, deviceName, role, revision, appVersion, a
   return sanitizeWriter({ deviceId, deviceName, role, revision, appVersion, at: at || new Date().toISOString() });
 }
 
-// Confirmacao da primeira ligacao fica ligada ao que foi inspeccionado:
-// pasta + revisao + checksums + todas as contagens + escritor + contexto
-// do aparelho (papel e impressao nao secreta das credenciais). Mudar
-// papel, aparelho ou credenciais depois de confirmar invalida-a.
 export function credentialFingerprint(values) {
   const parts = (Array.isArray(values) ? values : [values])
     .map(v => String(v || "")).filter(Boolean);
@@ -229,11 +206,6 @@ export function confirmationMatches(confirmation, folderId, summary, context) {
   return confirmation.fingerprint === inspectionFingerprint(folderId, summary, context);
 }
 
-// Avaliacao central de seguranca antes de fundir/gravar.
-// Entradas: papel, resumos local/remoto/conhecido, revisao conhecida,
-// confirmacao da primeira ligacao, alteracoes locais pendentes, manual/auto.
-// Saida: { ok, blockers[], strongConfirmations[], warnings[], conflict }
-// blockers = nao grava de todo; strongConfirmations = so grava apos
 // confirmacao forte manual (nunca em sincronizacao automatica).
 export function assessSyncSafety(input) {
   const o = input || {};
@@ -253,7 +225,6 @@ export function assessSyncSafety(input) {
     blockers.push("Primeira ligação deste aparelho ainda em só-leitura: carrega Ligar e sincronizar; a app inspecciona jogos/eventos/revisão e só confirma automaticamente sem bloqueios nem confirmações fortes. Nada foi gravado.");
 
   if (!remote) {
-    // Sem base na pasta escolhida.
     if (knownRevision > 0)
       blockers.push("A pasta escolhida não tem a base conhecida (revisão " + knownRevision + "). Isto cheira a pasta paralela ou conta errada: sincronização bloqueada, nada foi gravado. Escolhe a pasta handballmuse existente.");
     else if (role === "postgame")
@@ -289,12 +260,7 @@ export function assessSyncSafety(input) {
       knownShrink.join(", ") +
       "). Substituir maior por menor só com confirmação forte e backup antes de gravar.");
 
-  // Prioridade 3: mesma revisao nao e prova de mesmo conteudo. Dois
-  // aparelhos podem publicar a revisao N e o ultimo manifesto/central
-  // ganhar. Comparar checksums, contagens nucleares e escritor com o
   // resumo conhecido; divergencia e conflito visivel, nunca adopcao
-  // silenciosa. FAP so compara quando os dois lados o tem resolvido;
-  // equipas fica fora porque o resumo local pode nao ser o catalogo.
   if (known && knownRevision > 0 && remote.revision === knownRevision) {
     const differences = [];
     ["checksum", "manifestChecksum", "fapChecksum", "posjogoChecksum"].forEach(k => {
@@ -334,8 +300,6 @@ export function assessSyncSafety(input) {
     }
   }
 
-  // Conflito visivel: outro aparelho escreveu depois da revisao conhecida
-  // e este aparelho tambem tem alteracoes por enviar.
   const writer = remote.lastWriter;
   const otherWriter = !!(writer && o.deviceId && writer.deviceId !== o.deviceId);
   if (knownRevision > 0 && remote.revision > knownRevision && otherWriter) {
@@ -363,8 +327,6 @@ export function assessSyncSafety(input) {
   return { ok: blockers.length === 0, blockers, strongConfirmations: strong, warnings, conflict, firstConnection };
 }
 
-// Apagamentos locais que encolheriam a base remota: jogos/eventos,
-// atletas, treinos e posjogo marcados apagados aqui mas vivos na Drive.
 export function shrinkingDeletions(localStore, remote) {
   const out = { games: 0, events: 0, deletedEvents: 0, atletas: 0, treinos: 0,
     posjogoCortes: 0, posjogoSelecoes: 0, posjogoCortesJogoApagado: 0,
@@ -436,9 +398,6 @@ export function shrinkingDeletions(localStore, remote) {
   return out;
 }
 
-// Comparacao pos-fusao: o resultado final nao pode encolher face ao remoto
-// alem dos apagamentos ja confirmados antes da fusao. FAP/equipas so entram
-// quando quem chama prova que os dois lados estao resolvidos/comparaveis.
 export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, options) {
   const remote = remoteSummary || {}, final = finalSummary || {}, s = shrink || {}, o = options || {};
   const expected = {
@@ -463,10 +422,6 @@ export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, opt
   return { items, totalUnexpected: items.reduce((n, x) => n + x.unexpected, 0) };
 }
 
-// Barreira de credenciais: nenhum payload para a Drive pode conter
-// credenciais Google e chaves legadas (e chaves PIN legadas), nem por chave nem por valor.
-// Varredura iterativa, sem limite de profundidade, segura contra ciclos;
-// se exceder o tecto de nos falha fechado em vez de deixar passar.
 const CREDENTIAL_KEY_PATTERNS = [
   /clientid/, /clientsecret/, /apikey/, /apisecret/, /accesstoken/,
   /refreshtoken/, /idtoken/, /authorization/, /bearer/, /password/,

@@ -1,13 +1,13 @@
 // handball_muse gestao modulos: biblioteca e quadro tactico.
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API;
 // estado/helpers partilhados em 41a-gestao-modulos-base.mjs.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S } from "./41a-gestao-modulos-base.mjs?v=v8.137.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.138.0";
 export function libraryRows(){
 const filters={...S.libraryFilters,
   archived:S.libraryFilters.archived?undefined:false,
   includeArchived:!!S.libraryFilters.archived};
-const all=book().library.filter(r=>S.libraryFilters.archived||!r.archived);
-const fromDomain=domainFn("gestaoLibrarySearch",book().library,
+const all=visibleRows(book().library).filter(r=>S.libraryFilters.archived||!r.archived);
+const fromDomain=domainFn("gestaoLibrarySearch",visibleRows(book().library),
   S.libraryFilters.q,filters);
 if(Array.isArray(fromDomain)&&fromDomain.every(r=>r&&typeof r==="object"&&r.id))
   return fromDomain.filter(r=>S.libraryFilters.archived||!r.archived);
@@ -21,7 +21,7 @@ ${LIBRARY_CATEGORIES.map(c=>`<option ${S.libraryFilters.category===c?"selected":
 <label>Tipo<select id="lib-kind"><option value="">Todos</option>
 ${CONFIG.biblioteca.kinds.map(k=>`<option ${S.libraryFilters.kind===k?"selected":""}>${k}</option>`).join("")}</select></label>
 <label>Escalão<select id="lib-escalao"><option value="">Sénior e Sub18 separados</option>
-${ESCALOES.map(e=>`<option ${S.libraryFilters.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
+${selectedEscaloes().map(e=>`<option ${S.libraryFilters.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
 <label>Época<input id="lib-season" value="${escHtml(S.libraryFilters.season||"")}" placeholder="2026-27"></label>
 <label class="gestaoCalled"><input type="checkbox" id="lib-favourite" ${S.libraryFilters.favourite?"checked":""}> Só favoritos</label>
 <label class="gestaoCalled"><input type="checkbox" id="lib-archived" ${S.libraryFilters.archived?"checked":""}> Mostrar arquivados</label>
@@ -29,7 +29,7 @@ ${ESCALOES.map(e=>`<option ${S.libraryFilters.escalao===e?"selected":""}>${e}</o
 </div>
 <p class="hint">Metadados (título/categoria/objectivo/etiquetas/ligações) abrem offline; ficheiro Drive, imagem e YouTube só abrem online.</p>
 <p class="hint">Categorias iniciais: ${LIBRARY_CATEGORIES.map(escHtml).join(" · ")}. Toca numa categoria vazia para criar o primeiro registo nela.</p>
-<div class="row">${LIBRARY_CATEGORIES.map(c=>{const n=book().library.filter(r=>!r.archived&&r.category===c).length;
+<div class="row">${LIBRARY_CATEGORIES.map(c=>{const n=visibleRows(book().library).filter(r=>!r.archived&&r.category===c).length;
   return `<button type="button" class="hm-btn" data-lib-category-new="${escHtml(c)}">${escHtml(c)} (${n})</button>`;}).join("")}</div>
 <fieldset class="gestaoGamePackage"><legend>Pacote de jogo</legend>
 <label>Jogo<select id="lib-package-game"><option value="">Escolher jogo/evento</option>
@@ -66,7 +66,7 @@ return frames.map(items=>items.map(i=>[i.kind,Math.round(i.x*10)/10,
   .join("\n---\n");}
 function currentBoard(){
 if(S.boardId==="")return null; // "Novo diagrama" explicito
-const boards=book().boards.filter(r=>!r.archived||S.showArchived.quadro);
+const boards=visibleRows(book().boards).filter(r=>!r.archived||S.showArchived.quadro);
 return boards.find(r=>r.id===S.boardId)||boards[0]||null;}
 function boardCourtOf(board){
 const court=typeof board?.court==="string"?board.court:board?.boardData?.court;
@@ -136,7 +136,7 @@ ${court==="inteiro"?`<line x1="200" y1="6" x2="200" y2="194" stroke="#263746"/>
 ${items.map((item,i)=>boardItemSvg(item,i,court)).join("")}
 </svg>`;}
 export function boardHtml(){
-const boards=book().boards.filter(r=>!r.archived||S.showArchived.quadro);
+const boards=visibleRows(book().boards).filter(r=>!r.archived||S.showArchived.quadro);
 const current=currentBoard();
 if(current&&!S.boardId)S.boardId=current.id;
 const frames=parseFrames(current?.frames);
@@ -154,7 +154,7 @@ ${boards.map(r=>`<option value="${escHtml(r.id)}" ${current?.id===r.id?"selected
 <option value="meio" ${boardCourtOf(current)==="meio"?"selected":""}>Meio campo</option></select></label>
 </div>
 <label class="gestaoCalled"><input type="checkbox" id="board-archived" ${S.showArchived.quadro?"checked":""}> Mostrar arquivados</label>
-${ESCALOES.map(esc=>boards.some(r=>r.escalao===esc)?
+${selectedEscaloes().map(esc=>boards.some(r=>r.escalao===esc)?
 `<section data-gestao-escalao-group="${escHtml(esc)}"><h4>${escHtml(esc)}</h4>
 <div class="gestaoList">${boards.filter(r=>r.escalao===esc).map(r=>`<article class="gestaoAgendaRow">
 <div><b>${escHtml(r.escalao)}</b><span>${escHtml(boardCourtOf(r)==="meio"?"meio campo":"campo inteiro")}</span></div>
@@ -201,8 +201,8 @@ ${fieldHtml("title","Título diagrama","text",current?.title||"Jogada")}
 <option value="diagrama-exercicio" ${current?.kind==="diagrama-exercicio"?"selected":""}>Diagrama de exercício</option></select></label>
 ${fieldHtml("notes","Descrição","textarea",current?.notes||"")}
 ${fieldHtml("tags","Etiquetas","text",(current?.tags||[]).join(", "))}
-<label>Escalão<select id="gm-escalao">${ESCALOES.map(x=>`<option ${current?.escalao===x?"selected":""}>${x}</option>`).join("")}</select></label>
-${fieldHtml("teamName","Equipa","text",current?.teamName||ctx.store.minhaEquipa||"")}
+<label>Equipa seleccionada<select id="gm-teamEntity">${selectedTeams().map(t=>
+  `<option value="${escHtml(t.teamEntityId)}" ${current?.teamEntityId===t.teamEntityId?"selected":""}>${escHtml(t.teamEntityName||t.teamName)} · ${escHtml(t.escalao)}</option>`).join("")}</select></label>
 ${attachSelectHtml("gm-attachTo",current?.attachTo||"","Ligar Playbook / sessão / pacote de jogo / biblioteca")}
 ${fieldHtml("frames","Molduras (texto: tipo|x|y|etiqueta|x2|y2, separadas por ---)","textarea",
   current?.frames||"jogador|20|50|7\nbola|24|50|bola\npasse|28|50|passe|44|50\n---\njogador|45|50|7\nbola|49|50|bola")}
@@ -213,9 +213,17 @@ const current=currentBoard();
 const record={id:current?.id||uid("quadro"),
   kind:current?.kind||"diagrama-jogada",
   title:current?.title||"Jogada",notes:current?.notes||"",
-  tags:current?.tags||[],escalao:current?.escalao||"Sénior Feminino",
-  teamName:current?.teamName||ctx.store.minhaEquipa||"",date:todayIso(),
-  season:seasonOf(todayIso()),attachTo:current?.attachTo||"",
+  tags:current?.tags||[],escalao:current?.escalao||selectedTeams()[0]?.escalao||"",
+  escalaoBase:current?.escalaoBase||selectedTeams()[0]?.escalaoBase||"",
+  genero:current?.genero||selectedTeams()[0]?.genero||"",
+  teamName:current?.teamName||selectedTeams()[0]?.clubName||"",
+  teamEntityId:current?.teamEntityId||selectedTeams()[0]?.teamEntityId||"",
+  teamEntityName:current?.teamEntityName||selectedTeams()[0]?.teamEntityName||"",
+  clubId:current?.clubId||selectedTeams()[0]?.clubId||"",
+  clubName:current?.clubName||selectedTeams()[0]?.clubName||"",
+  countryId:current?.countryId||selectedTeams()[0]?.countryId||"pais:pt",
+  countryName:current?.countryName||selectedTeams()[0]?.countryName||"Portugal",
+  date:todayIso(),season:selectedSeason(),attachTo:current?.attachTo||"",
   category:boardCourtOf(current),court:boardCourtOf(current),
   boardData:{court:boardCourtOf(current),frames},
   frames:serializeFrames(frames),status:"activo",...extra};
@@ -496,12 +504,17 @@ const boardForm=panel.querySelector("[data-board-form]");
 if(boardForm)boardForm.onsubmit=ev=>{ev.preventDefault();
   const get=id=>panel.querySelector("#gm-"+id)?.value||"";
   const current=currentBoard();
+  const team=selectedTeams().find(t=>t.teamEntityId===get("teamEntity"));
+  if(!team)return mostrarMensagem("Escolhe primeiro uma equipa em As minhas equipas "+selectedSeason()+".");
   const record={id:current?.id||uid("quadro"),
     kind:panel.querySelector("#board-kind")?.value||"diagrama-jogada",
     title:get("title"),notes:get("notes"),
     tags:get("tags").split(",").map(x=>x.trim()).filter(Boolean),
-    escalao:get("escalao"),teamName:get("teamName"),date:todayIso(),
-    season:seasonOf(todayIso()),attachTo:get("attachTo"),
+    escalao:team.escalao,escalaoBase:team.escalaoBase,genero:team.genero,
+    teamName:team.clubName||team.teamName,teamEntityId:team.teamEntityId,
+    teamEntityName:team.teamEntityName,clubId:team.clubId,clubName:team.clubName,
+    countryId:team.countryId,countryName:team.countryName,
+    date:todayIso(),season:selectedSeason(),attachTo:get("attachTo"),
     category:boardCourtOf(current),court:boardCourtOf(current),
     boardData:{court:boardCourtOf(current),frames:parseFrames(get("frames"))},
     frames:get("frames"),status:"activo"};

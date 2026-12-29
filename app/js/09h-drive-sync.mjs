@@ -1,12 +1,12 @@
 // handball_muse dominio drive: 09h-drive-sync.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.137.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.137.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.137.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.138.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.138.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.138.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.138.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -57,11 +57,10 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.137.0";
-import { assertCompleteDatabase, cloudDatabasePayload, mergeCloudDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.137.0";
-import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.137.0";
-import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalOfficialComplete, officialCalendarCount, fetchDeferredOfficial, localOfficialNeedsRemote, planFragmentedCloud, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterOfficialAdoption, resolveRemoteOfficial, restrictPostgamePlan, rotateBackups, scheduleDeferredOfficial, writeFragmentedCloud } from "./09g-drive-fragmentos.mjs?v=v8.137.0";
-// __HM_BODY__
+import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.138.0";
+import { assertCompleteDatabase, cloudDatabasePayload, mergeCloudDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.138.0";
+import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.138.0";
+import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalOfficialComplete, officialCalendarCount, fetchDeferredOfficial, localOfficialNeedsRemote, planFragmentedCloud, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterOfficialAdoption, resolveRemoteOfficial, restrictPostgamePlan, rotateBackups, scheduleDeferredOfficial, writeFragmentedCloud } from "./09g-drive-fragmentos.mjs?v=v8.138.0";
 export async function syncCloudDatabase(manual,opts){
   opts=opts||{};
   const btn0=$("driveBtn"); if(btn0)btn0.textContent="Sincronizar Drive · a carregar dados do aparelho…";
@@ -89,9 +88,6 @@ export async function syncCloudDatabase(manual,opts){
     return null;
   }
   readCloudConfigFromInputs();
-  // Etapa 1: papel + primeira ligacao so-leitura antes de qualquer escrita
-  // (nem criar pastas). Aparelho ja sincronizado antes desta versao esta
-  // confirmado; aparelho novo inspecciona e confirma primeiro.
   if(!deviceRole()||!firstConnectionConfirmed()){
     const msg=!deviceRole()
       ? "Papel deste aparelho por escolher. No primeiro acesso escolhe Ao vivo (iPad) ou Pós-jogo (Mac) e carrega Ligar e sincronizar. Nada foi gravado."
@@ -122,12 +118,9 @@ export async function syncCloudDatabase(manual,opts){
     };
     const today=new Date().toISOString().slice(0,10);
     progress(5,"a preparar");
-    // Leitura primeiro, sem criar pastas: base vazia/paralela tem de ser
-    // detectada antes de qualquer escrita na Drive.
     const databaseFolderFound=await findCloudChild("00 - Base de Dados",
       ctx.driveConfig.folderId,CloudFilesAdapter.folderMimeType);
     let databaseFolderId=databaseFolderFound?databaseFolderFound.id:null;
-    // Medida 4: metadados central+manifesto+FAP num so pedido em lote.
     const prefetched=databaseFolderId?await findCloudFiles(
       [CLOUD_DATABASE_NAME,HandballFragments.MANIFEST_NAME,CLOUD_OFFICIAL_NAME],databaseFolderId):{};
     let existing=prefetched[CLOUD_DATABASE_NAME]||null;
@@ -168,11 +161,6 @@ export async function syncCloudDatabase(manual,opts){
       remote = await cloudFetch(CloudFilesAdapter.mediaUrl(existing.id));
       try{ await verifyDatabaseChecksum(remote,"base lida da Drive"); }
       catch(e){
-        // Recuperacao: manifesto valido da mesma revisao ou mais antiga +
-        // central estruturalmente valida com calendario FAP. Escritor
-        // externo que bumpou revisao sem recalcular checksum nao pode
-        // prender a sync nem esconder o fim de semana; fundir com o local
-        // (pendentes preservados) e reescrever reparado na revisao seguinte.
         const recoverable=previousManifest&&Number(remote.revision)>=Number(previousManifest.revision)&&
           Array.isArray(remote.games)&&remote.games.length>0;
         if(!recoverable)throw e;
@@ -189,9 +177,6 @@ export async function syncCloudDatabase(manual,opts){
       remote.manifestChecksum=previousManifest.checksum;
     const canonicalSeen=canonicalSnapshot(prefetched,remote,previousManifest);
     if(!manifestValid){canonicalSeen.manifestChecksum=null;canonicalSeen.manifestWriter=null;}
-    // Seguranca antes de fundir/gravar/criar pastas: papel, primeira
-    // ligacao ligada a inspeccao, base vazia/paralela, revisao a regredir,
-    // base mais pequena, apagamentos que encolhem e conflito visivel.
     const safety=assertSyncSafety(remote,manual);
     const roleAssessment=await assertRoleWriteScope(remote,previousManifest,reusedFapEntry);
     if(roleAssessment)(roleAssessment.warnings||[]).forEach(w=>{fragmentNote+=" ⚠ "+w;});
@@ -201,8 +186,6 @@ export async function syncCloudDatabase(manual,opts){
     if(safety.conflict&&!safety.conflict.localPending)
       fragmentNote+=" Conflito visível resolvido por adopção: "+HandballDeviceSafety.writerText(safety.conflict.writer)+".";
     if(!databaseFolderId){
-      // So depois da avaliacao (confirmacao forte incluida) se cria a
-      // estrutura de uma base nova legitima.
       databaseFolderId=await ensureCloudPath(["00 - Base de Dados"]);
       fragmentNote+=" Estrutura da base criada após confirmação forte.";
     }
@@ -219,22 +202,16 @@ export async function syncCloudDatabase(manual,opts){
     if(remote){
       try{ const db=await ctx.idbOpen(); if(db)db.transaction("kv","readwrite").objectStore("kv")
         .put(JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store}),"backup_local"); }catch(e){}
-      // Backup completo antes de gravar: diario/manual/recuperacao e
-      // SEMPRE forcado na primeira escrita deste aparelho, em conflito,
-      // revisao a regredir/base mais pequena ou apagamentos que encolhem.
-      // Backup forcado que falhe para a sincronizacao antes da fusao.
       const forceBackup=!!(opts.forceBackup||safety.firstConnection||safety.conflict||
         safety.strongConfirmed||(safety.shrink&&(safety.shrink.games||safety.shrink.events)));
       if(HandballFragments.backupDue(ctx.driveConfig,today,forceBackup)){
         try{
-          // Backup so completo: FAP resolvido e checksums verificados.
           const complete=await completeRemoteForBackup(remote,databaseFolderId);
           assertNoLocalCredentials(complete,"backup completo");
           const backupFolderId=await ensureCloudPath(["00 - Base de Dados","Backups"]);
           const stamp=new Date().toISOString().slice(0,16).replace("T","_").replace(":","");
           const savedBackup=await uploadCloudFile("handball_muse_base_dados_"+stamp+"_rev"+(Number(remote.revision)||0)+".json",
             JSON.stringify(complete),"application/json",null,backupFolderId);
-          // Leitura de volta do backup: revisao/checksum/contagens.
           const backupBack=await cloudFetch(CloudFilesAdapter.mediaUrl(savedBackup.id));
           await verifyDatabaseChecksum(backupBack,"backup relido da Drive");
           const bb=HandballDeviceSafety.databaseSummary(backupBack);
@@ -262,10 +239,8 @@ export async function syncCloudDatabase(manual,opts){
         fragmentNote+=" ⚠ Encolhimento pós-fusão confirmado manualmente ("+
           postMergeShrink.items.map(x=>x.key+" -"+x.unexpected).join(", ")+").";
       recordSyncDiagnostic(remote,null);
-      // Calendario adoptado fica persistido/cache Hoje mesmo se a escrita
       // seguinte falhar: nunca voltar a 0 por falha posterior a fusao.
       rerenderAfterOfficialAdoption();
-      // Manifesto pode estar a frente do espelho diario: proxima revisao
       // tem de passar os dois, nunca reutilizar numero ja usado.
       revision=Math.max(Number(remote.revision)||0,
         (previousManifest&&Number(previousManifest.revision))||0)+1;
@@ -281,15 +256,11 @@ export async function syncCloudDatabase(manual,opts){
         plan=await planFragmentedCloud(revision,previousManifest,repairKeys,
           reusedFapEntry?{fap:reusedFapEntry}:{});
       }catch(e){
-        // Sem SHA/plano, espelho central de recuperacao continua a mandar.
         fragmentNote+=" ⚠ Delta indisponível ("+(e.message||e)+"); base central gravada como recuperação.";
         ctx.driveConfig.pendingFragments=HandballFragments.pendingEntries(null,revision,e);
         saveCloudConfig();
       }
     }
-    // Etapa 2: no Mac, o plano fragmentado so escreve posjogo/meta/playbook/recuperacao/coachos/gestao em
-    // todos os casos. Sem manifesto alinhado nao ha migracao pelo Mac:
-    // plan=null e so o espelho central com ambito forcado grava pos-jogo.
     let postgameMigrationBlocked=false;
     if(plan&&deviceRole()==="postgame"){
       const restricted=await restrictPostgamePlan(plan,previousManifest,remote,repairKeys);
@@ -298,13 +269,8 @@ export async function syncCloudDatabase(manual,opts){
         fragmentNote+=" ⚠ Migração fragmentada não é feita no Mac: sem manifesto alinhado com a base lida, só o espelho central com âmbito pós-jogo é gravado; fragmentos migram/reparam no iPad (Ao vivo)."; }
     }
     const mirrorDue=HandballFragments.centralMirrorDue(ctx.driveConfig,today,opts.forceCentralMirror);
-    // Medida 1: sem delta, sem reparacao e sem espelho devido, nao reescrever
-    // manifesto nem central. Revisao fica; segunda sync e leitura+fusao so.
     const checksumRecovery=!!(remote&&remote._checksumRecovery);
     const metaRev=f=>f&&f.appProperties?Number(f.appProperties.hmRevision):NaN;
-    // Espelho central diario pode ficar atras do manifesto: isso nao e
-    // metadado stale. Stale e o manifesto com appProperties atras do
-    // conteudo lido (escritor externo sem actualizar hmRevision).
     const staleRemoteMetadata=
       previousManifest&&Number(previousManifest.revision)===expectedRevision&&
       Number.isFinite(metaRev(prefetched[HandballFragments.MANIFEST_NAME]))&&
@@ -315,9 +281,6 @@ export async function syncCloudDatabase(manual,opts){
       !repairWritableKeys.length&&
       ((fragmented&&previousManifest&&plan&&!plan.toWrite.length&&
         !plan.diff.removed.length)||
-       // Mac sem nada pos-jogo/preferencias para devolver: adoptar o
-       // remoto sem reescrever fragmentos, manifesto nem central,
-       // mesmo sem manifesto alinhado ou com fragmentada desligada.
        (deviceRole()==="postgame"&&remote&&postgameUnchanged&&
         (!plan||!plan.toWrite.length))));
     let saved=manifestFile||existing||null, publishedManifestChecksum=null;
@@ -351,7 +314,6 @@ export async function syncCloudDatabase(manual,opts){
       await assertRemoteUnchanged(databaseFolderId,expectedRevision,
         (previousManifest&&previousManifest.revision)||expectedRevision,canonicalSeen);
       mark("concorrencia");
-      // FAP separado: so se o fragmento FAP mudou e nao foi reutilizado lazy.
       ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
         store._fapSeparateSaved=!!reusedFapEntry;
         store._fapChecksum=null;
@@ -407,8 +369,6 @@ export async function syncCloudDatabase(manual,opts){
               manifestMeta.modifiedTime||canonicalSeen.manifestModified;
           }
           ctx.driveConfig.pendingFragments=[];
-          // Reparacao de fragmento proibido nao e apagada pelo Mac:
-          // fica pendente para o iPad reparar.
           ctx.driveConfig.fragmentRepairKeys=deviceRole()==="postgame"
             ? repairKeys.filter(k=>k!=="posjogo"&&k!=="meta"&&k!=="playbook"&&k!=="recuperacao"&&k!=="coachos"&&!k.startsWith("gestao")) : [];
           ctx.driveConfig.lastFragmentRevision=revision;
@@ -427,8 +387,6 @@ export async function syncCloudDatabase(manual,opts){
         }
       }
       mark("fragmentos");
-      // Medida 2: espelho central diario/manual, sem fragmentada, ou
-      // recuperacao se a fragmentada falhar. Flag reversivel nas Definicoes.
       const writeMirror=!fragmented||mirrorDue||!fragmentedOk||checksumRecovery||staleRemoteMetadata;
       if(writeMirror){
         const fapComplete=await ensureLocalOfficialComplete(reusedFapEntry,reusedFapSeparate,existingFapFile);
@@ -469,8 +427,6 @@ export async function syncCloudDatabase(manual,opts){
           fragmentVersion:HandballFragments.FRAGMENT_VERSION,
           checksums:Object.fromEntries(plan.built.fragments.map(f=>[f.key,f.checksum]))};
       }else{
-        // Sem plano fragmentado valido (desligada, migracao bloqueada no
-        // Mac ou delta indisponivel) nao fica baseline velha a fingir.
         ctx.driveConfig.knownFragmentChecksums=null;
       }
       ctx.driveConfig.lastConflict=null;
@@ -478,7 +434,6 @@ export async function syncCloudDatabase(manual,opts){
         ctx.driveConfig.firstConnection.syncedRevision=revision;
       fragmentNote+=" "+HandballDeviceSafety.writerText(finalWriter)+".";
     }
-    // Medida 5: derivados em segundo plano, fora do tempo critico.
     const derivedQueued=deviceRole()==="postgame"?0:queueDerivedGames(revision);
     if(derivedQueued)fragmentNote+=" "+derivedQueued+" derivado(s) em segundo plano.";
     progress(100,"concluído");
@@ -534,8 +489,6 @@ document.addEventListener("visibilitychange", () => {
   if(document.visibilityState === "hidden" && ctx.store.pendingDriveSync) scheduleCloudSync();
   if(document.visibilityState === "visible") resumeDerivedGames();
 });
-// Derivados pendentes de sessao anterior: retomar ao reabrir se ja houver
-// token valido; sem token ficam na fila ate ligar/sincronizar.
 resumeDerivedGames();
 export async function uploadGameToCloud(){
   readCloudConfigFromInputs();
@@ -547,8 +500,6 @@ export async function uploadGameToCloud(){
   }
   const synced=await syncCloudDatabase(false);
   if(deviceRole()==="postgame"){
-    // Botao manual nao contorna o ambito: no Mac sincroniza metadados
-    // pos-jogo e nao grava jogo.json/eventos.csv/indice.
     mostrarMensagem("Base sincronizada. No Mac (Pós-jogo) só se devolvem metadados de vídeo/cortes; jogo.json, eventos.csv e índice gravam-se no iPad (Ao vivo).");
     return;
   }

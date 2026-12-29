@@ -1,7 +1,7 @@
 // handball_muse dominio pos-jogo: 22c-posjogo-metadados.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Metadados por jogo, fusao por campo, tombstones, scrub e resumo.
-import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.137.0";
-import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.137.0";
+import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.138.0";
+import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.138.0";
 
 export function eventVideoWindow(metadata, event) {
   const at = eventPartAndSecond(event);
@@ -33,9 +33,6 @@ function normalizeGameMeta(raw) {
   Object.entries(deletedClips).forEach(([id, when]) => {
     if (clips[id] && String(clips[id].updatedAt || "") <= when) delete clips[id];
   });
-  // Legado prioridade 7: cortes confirmados aplicando sugestao antes de
-  // existir proveniencia ganham-na a partir da sugestao aplicada cuja
-  // janela coincide, lado a lado (so o lado que a sugestao mudou).
   [["analise-local", normalizeLocalAnalysis(g.localAnalysis).suggestions],
    ["nvidia", normalizeAiPoc(g.nvidiaPoc).suggestions]].forEach(([source, suggestions]) => {
     Object.values(suggestions || {}).forEach(suggestion => {
@@ -56,7 +53,6 @@ function normalizeGameMeta(raw) {
   const privacyKey = parsedVideo
     ? privacyConfirmationKey(parsedVideo.videoId, parsedVideo.playlistId) : "";
   const privacyFor = cleanText(g.privacyConfirmedFor, 120);
-  // Confirmacao feita para outro video/playlist nao sobrevive a troca.
   const privacyOk = !!parsedVideo && (!privacyFor || privacyFor === privacyKey);
   const deletedCalibrationPoints = normalizeDeletedCalibrationPoints(
     g.deletedCalibrationPoints);
@@ -115,9 +111,6 @@ function normalizeGameMeta(raw) {
   });
 }
 
-// Etapa 5: padroes de margem aprendidos das correccoes manuais confirmadas.
-// Guardam a mediana absoluta sugerida por categoria de margem; aplicar e
-// explicito no Mac e idempotente (nao soma outra vez a cada aplicacao).
 export function normalizeMarginPatterns(raw) {
   const src = isObj(raw) ? raw : {};
   const byCategory = {};
@@ -131,7 +124,6 @@ export function normalizeMarginPatterns(raw) {
     const item = isObj(src.byCategory && src.byCategory[key]) ? src.byCategory[key] : null;
     if (!item) return;
     const samples = cleanSecond(item.samples);
-    // Prioridade 5: amostras por lado. Legado sem lados conta para os dois;
     // lado sem amostras fica null e nunca sobrescreve a margem do jogo.
     const beforeSamples = item.beforeSamples == null ? (samples || 0)
       : (cleanSecond(item.beforeSamples) || 0);
@@ -194,9 +186,6 @@ export function emptyPostgameMetadata() {
     marginPatterns: normalizeMarginPatterns(null) };
 }
 
-// Semeia metadados a partir do legado dentro do jogo (videoUrl/offsets),
-// sem inventar cortes. updatedAt = o do jogo, deterministico: semear duas
-// vezes da o mesmo fragmento (segunda sync continua 0 fragmentos).
 export function seedPostgameFromGames(metadata, games) {
   const out = normalizePostgameMetadata(metadata);
   (games || []).forEach(g => {
@@ -217,11 +206,6 @@ export function seedPostgameFromGames(metadata, games) {
   return out;
 }
 
-// Aplica um patch de configuracao carimbando SO os campos que mudaram.
-// E o ponto unico de escrita da UI (writePostgameVideo): apagar link ou
-// MP4 grava tombstone versionado; remover ponto de calibracao grava
-// tombstone por ID; guardar seleccoes/cortes nao carimba margens nem
-// offsets, por isso nao pisa a configuracao do outro aparelho.
 export function applyPostgamePatch(prevRaw, patch, now) {
   const prev = normalizeGameMeta(prevRaw);
   const p = isObj(patch) ? patch : {};
@@ -263,16 +247,12 @@ export function applyPostgamePatch(prevRaw, patch, now) {
     prev.calibrationPoints.forEach(point => {
       if (!nextIds.has(point.id)) tombstones[point.id] = stamp;
     });
-    // Re-adicionar explicitamente um ponto limpa o tombstone dele.
     nextIds.forEach(id => { delete tombstones[id]; });
   }
   return normalizeGameMeta({ ...nextRaw, fieldVersions: versions,
     deletedCalibrationPoints: tombstones, updatedAt: stamp });
 }
 
-// Escolhe o lado vencedor de um campo: versao do campo manda; sem versao
-// (legado) usa o updatedAt do jogo. Empate: tombstone vence, depois o
-// lado com conteudo.
 function fieldWinner(a, b, key, hasContent) {
   const va = a.fieldVersions[key], vb = b.fieldVersions[key];
   const ta = (va && va.updatedAt) || a.updatedAt || "";
@@ -315,9 +295,6 @@ function mergeGameMeta(local, remote) {
   Object.entries(deletedClips).forEach(([id, when]) => {
     if (clips[id] && String(clips[id].updatedAt || "") <= when) delete clips[id];
   });
-  // Prioridade 3: configuracao funde POR CAMPO com versoes/tombstones.
-  // Apagar link/MP4 propaga; offset zero versionado vence o antigo;
-  // margens do Mac sobrevivem a seleccao nova do iPad e vice-versa.
   const videoWinner = fieldWinner(a, b, "video", m => !!m.videoUrl);
   const videoDeleted = !!(videoWinner.fieldVersions.video &&
     videoWinner.fieldVersions.video.deleted);
@@ -357,20 +334,13 @@ function mergeGameMeta(local, remote) {
     fieldVersions: mergedFieldVersions(a, b),
     localMp4: mp4Deleted ? null : (mp4Winner.localMp4 || null),
     clips, deletedClips,
-    // Registos de exportacao fundem por ID: o iPad recebe o historico do
-    // Mac sem duplicar e sem o video sair do Mac.
     exports: normalizeExportRecords([...a.exports, ...b.exports]),
-    // Analise local: definicoes/execucoes/sugestoes fundem por ID; o MP4,
     // frames e audio ficam no Mac e nunca entram no fragmento.
     localAnalysis: mergeLocalAnalysis(a.localAnalysis, b.localAnalysis),
-    // POC Nvidia: definicoes/execucoes/sugestoes fundem por ID; chave e
     // frames nunca entram no fragmento.
     nvidiaPoc: mergeAiPoc(a.nvidiaPoc, b.nvidiaPoc),
-    // Tracking POC: execucoes/trilhos anonimos e identidade manual fundem
     // por ID; frames e MP4 nunca entram no fragmento.
     trackingPoc: mergeTrackingPoc(a.trackingPoc, b.trackingPoc),
-    // Seleccoes fundem por ID: a mais recente vence uma vez; tombstone
-    // apaga e nao ressuscita a partir de copia antiga do outro aparelho.
     selections: (() => {
       const deletedSelections = { ...a.deletedSelections };
       Object.entries(b.deletedSelections).forEach(([id, when]) => {
@@ -416,10 +386,6 @@ export function mergePostgameMetadata(local, remote) {
     String(b.updatedAt || "") > String(a.updatedAt || "") ? b : a, merged);
 }
 
-// Prioridade 6: apagar atleta/jogo limpa tambem o pos-jogo. Cortes ficam
-// como registo de equipa/lance, mas sem nome, numero, CIPA, identidade
-// manual, filtro de atleta ou nome em ficheiro/exportacao. Jogo apagado
-// perde link, MP4, calibracao, cortes, seleccoes e POCs; fica tombstone.
 const foldIdentity = v => String(v || "").normalize("NFD")
   .replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const escapeRegExp = v => String(v).replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -636,6 +602,3 @@ export function postgameSummaryText(metadata) {
     s.clips + " corte(s) registado(s)";
 }
 
-// Ambito de escrita por papel. "meta" e partilhado so para preferencias;
-// tombstones/equipas dentro do meta continuam proibidos no Mac (ver
-// assessRoleWrite). Tudo o resto e do iPad.

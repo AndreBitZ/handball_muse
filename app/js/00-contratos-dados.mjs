@@ -6,7 +6,7 @@
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
 //
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.137.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.138.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -566,7 +566,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.137.0";
     if(!isObj(input)){r.errors.push("organizacao: nao e objecto");return finish(r);}
     if(input.version!==undefined&&(!isNum(input.version)||input.version<0))
       r.errors.push("organizacao: versao invalida");
-    if(isNum(input.version)&&input.version>2)
+    if(isNum(input.version)&&input.version>3)
       r.warnings.push("organizacao: schema futuro v"+input.version+" preservado sem truncar");
     ["countries","seasons","clubs","teams","memberships","competitions","phases","participations","fapTeams"].forEach(function(k){
       if(input[k]!==undefined&&!Array.isArray(input[k]))r.errors.push("organizacao: "+k+" nao e lista");});
@@ -582,6 +582,8 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.137.0";
     (Array.isArray(input.teams)?input.teams:[]).forEach(function(t){
       if(!isObj(t)||!t.id||!t.clubId||!t.escalao)r.errors.push("organizacao: equipa invalida");
       if(t&&teamIds[t.id])r.errors.push("organizacao: equipa duplicada "+t.id);
+      if(t&&t.genero&&["feminino","masculino","misto"].indexOf(t.genero)<0)
+        r.errors.push("organizacao: genero invalido "+t.id);
       if(t&&t.clubId&&Object.keys(clubIds).length&&!clubIds[t.clubId])
         r.errors.push("organizacao: equipa sem clube "+t.id);
       if(t)teamIds[t.id]=1;});

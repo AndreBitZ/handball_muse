@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.137.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.137.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.137.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.138.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.138.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.138.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -68,11 +68,6 @@ function playbookSeasons(){
   playbookBook().plays.forEach(play=>seasons.add(play.season));
   return [...seasons].sort().reverse();
 }
-function playbookEscaloes(){
-  const values=new Set(ESCALOES);
-  playbookBook().plays.forEach(play=>{if(play.escalao)values.add(play.escalao);});
-  return [...values];
-}
 function playbookListHtml(){
   const q=semAcentos(playbookFilter.q||"").toLowerCase();
   const plays=playbookBook().plays.filter(play=>{
@@ -109,7 +104,8 @@ function playbookHtml(){
     <div class="row">
       <label style="flex:2;min-width:180px">Equipa<input id="playbookTeam" list="playbookTeams" value="${escHtml(team)}" placeholder="Equipa"></label>
       <label style="flex:1;min-width:120px">Época<input id="playbookSeason" list="playbookSeasons" value="${escHtml(season)}" placeholder="2026-27"></label>
-      <label style="flex:1;min-width:160px">Escalão<select id="playbookEscalao">${playbookEscaloes().map(v=>`<option ${v===escalao?"selected":""}>${escHtml(v)}</option>`).join("")}</select></label>
+      <label style="flex:1;min-width:120px">Escalão<select id="playbookEscalaoBase">${["Sénior","Sub18","Sub16","Sub14","Sub12"].map(v=>`<option ${v===escalaoBase(escalao)?"selected":""}>${v}</option>`).join("")}</select></label>
+      <label style="flex:1;min-width:120px">Género<select id="playbookGenero">${GENEROS.map(g=>`<option value="${g.key}"${g.key===(normalizeGenero("",escalao)||"feminino")?" selected":""}>${g.label}</option>`).join("")}</select></label>
     </div>
     <datalist id="playbookTeams">${playbookTeams().map(v=>`<option value="${escHtml(v)}"></option>`).join("")}</datalist>
     <datalist id="playbookSeasons">${playbookSeasons().map(v=>`<option value="${escHtml(v)}"></option>`).join("")}</datalist>
@@ -183,7 +179,9 @@ function bindPlaybook(){
         return {id:prev?prev.id:"v"+(i+1)+"-"+Math.random().toString(36).slice(2,6),name};
       });
     const play={id,name:$("playbookName").value,team:$("playbookTeam").value,
-      season:$("playbookSeason").value,escalao:$("playbookEscalao").value,
+      season:$("playbookSeason").value,
+      escalao:escalaoComGenero($("playbookEscalaoBase").value,$("playbookGenero").value),
+      escalaoBase:$("playbookEscalaoBase").value,genero:$("playbookGenero").value,
       phase:$("playbookPhase").value,system:$("playbookSystem").value,
       variants,notes:$("playbookNotes").value,active:$("playbookActive").checked,
       createdAt:existing?existing.createdAt:""};

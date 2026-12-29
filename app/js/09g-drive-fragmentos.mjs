@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09g-drive-fragmentos.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.137.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.137.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.137.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.137.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.137.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.137.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.137.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.138.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.138.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.138.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.138.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.138.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.138.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.138.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.138.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -61,15 +61,10 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.137.0";
-import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.137.0";
-// __HM_BODY__
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.138.0";
+import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.138.0";
 // Leitura por caminho sem criar pastas: ler nunca escreve na Drive.
 export async function findCloudPathFile(parts,opts){
-  // Medida 4: IDs reutilizados; fragmento imutavel por checksum nao precisa
-  // de nova pesquisa de pastas em cada sincronizacao. Na escrita
-  // (opts.validate) o ID em cache e revalidado: ficheiro apagado nao pode
-  // fazer o manifesto apontar para o vazio.
   const cacheKey="path/"+parts.join("/");
   ctx.driveConfig.fileIds=ctx.driveConfig.fileIds||{};
   if(ctx.driveConfig.fileIds[cacheKey]){
@@ -143,8 +138,6 @@ export async function resolveRemoteOfficial(remote,databaseFolderId,opts){
       if(!(ctx.store.fap && ctx.store.fap.escaloes))
         throw new Error("Integridade: base referencia FAP separado mas o ficheiro falta na Drive. Nada foi sobrescrito.");
     }else if(opts&&opts.lazy&&!localOfficialNeedsRemote(remote.revision)){
-      // Medida 3: calendario/plantel local compacto primeiro; bloco FAP
-      // completo entra em segundo plano depois da sincronizacao.
       remote._fapSeparateFile=fapFile; remote.fap=ctx.store.fap||remote.fap;
     }else{
       const fapDoc=await cloudFetch(CloudFilesAdapter.mediaUrl(fapFile.id));
@@ -153,10 +146,6 @@ export async function resolveRemoteOfficial(remote,databaseFolderId,opts){
       const calc=await HandballFragments.contentChecksum(fapDoc.fap).catch(()=>null);
       const declared=fapDoc.checksum||remote.fap.checksum||(fapFile.appProperties||{}).hmFapChecksum;
       if(declared && calc && declared!==calc){
-        // Escritor externo pode deixar wrapper/metadados da revisao anterior
-        // com conteudo novo valido. Calendario presente + revisao do doc
-        // nao inferior a base: adoptar e reparar checksum na proxima escrita,
-        // em vez de prender o aparelho sem calendario.
         if(officialCalendarCount(fapDoc.fap)>0&&(Number(fapDoc.revision)||0)>=(Number(remote.revision)||0)){
           remote._fapChecksumRepaired=true;
         }else throw new Error("Integridade: checksum FAP não bate. Sincronização parada, nada foi sobrescrito.");
@@ -168,9 +157,6 @@ export async function resolveRemoteOfficial(remote,databaseFolderId,opts){
   }
   return remote;
 }
-// Cache local de fragmentos por checksum (conteudo imutavel): segunda
-// leitura nao volta a descarregar o que nao mudou. Limite ~1,5 MB,
-// despejo dos mais antigos; checksum continua verificado na montagem.
 export const FRAG_CACHE_KEY="muse_andebol_fragment_cache_v1";
 export const FRAG_CACHE_MAX_CHARS=1500000;
 export const FRAG_CACHE_MAX_ENTRIES=60;
@@ -194,8 +180,6 @@ export function fragCachePut(checksum,frag){
     delete c[checksum]; // refrescar posicao (eviccao dos mais antigos)
     c[checksum]=frag;
     let txt=JSON.stringify(c);
-    // Fragmento unico maior que o limite nao entra: enchia a quota e
-    // expulsava tudo o resto (incl. copias de emergencia do browser).
     if(txt.length>FRAG_CACHE_MAX_CHARS&&Object.keys(c).length===1){
       fragCacheWarn(); return;
     }
@@ -205,7 +189,6 @@ export function fragCachePut(checksum,frag){
     }
     try{ localStorage.setItem(FRAG_CACHE_KEY,txt); }
     catch(e){
-      // Quota: despejar metade e tentar uma vez; depois desistir da
       // cache com aviso, nunca falhar a sincronizacao por causa dela.
       const keys=Object.keys(c);
       keys.slice(0,Math.ceil(keys.length/2)).forEach(k=>delete c[k]);
@@ -216,10 +199,6 @@ export function fragCachePut(checksum,frag){
   }catch(e){ fragCacheWarn(); }
 }
 export function fragCacheEvict(checksum){ try{const c=fragCacheRead();delete c[checksum];localStorage.setItem(FRAG_CACHE_KEY,JSON.stringify(c));}catch(e){} }
-// Le manifesto+fragmentos se existirem e forem validos. Devolve remote null
-// (com manifesto, para diff) se a central for mais nova. Lanca erro com
-// .manifestFile/.manifest se o manifesto existir mas nao validar: quem
-// chama cai para a central antiga, ou recusa se nao houver central.
 export async function readFragmentedRemote(databaseFolderId,existingCentral,prefetched){
   const manifestFile=(prefetched&&prefetched[HandballFragments.MANIFEST_NAME]) ||
     await findCloudFile(HandballFragments.MANIFEST_NAME,databaseFolderId);
@@ -258,9 +237,6 @@ export async function readFragmentedRemote(databaseFolderId,existingCentral,pref
     }
     await verifyDatabaseChecksum(assembled,"base montada dos fragmentos");
     if(existingCentral && !Number.isFinite(hint)){
-      // Central antiga sem appProperties: comparar revisoes descarregando-a
-      // uma vez. Depois desta sincronizacao a central passa a trazer a
-      // revisao nos metadados e deixa de ser descarregada neste caminho.
       const central=await cloudFetch(CloudFilesAdapter.mediaUrl(existingCentral.id));
       await verifyDatabaseChecksum(central,"base lida da Drive");
       if((Number(central.revision)||0) > manifest.revision){
@@ -272,10 +248,7 @@ export async function readFragmentedRemote(databaseFolderId,existingCentral,pref
     return {remote:assembled,manifest,manifestFile,source:"fragmentos",cacheHits};
   }catch(e){ e.manifestFile=manifestFile; e.manifest=manifest; throw e; }
 }
-// Escreve so fragmentos alterados (ficheiros imutaveis por checksum; um ja
-// presente de tentativa interrompida e reutilizado), manifesto por ultimo.
 // Nunca apaga nem sobrescreve fragmento antigo. Em falha, o erro leva
-// .pendingFragments para a fila persistida; o manifesto antigo fica valido.
 export async function planFragmentedCloud(revision,previousManifest,repairKeys,reuseEntries){
   ctx.store.games.forEach(classifyGame);
   const built=await HandballFragments.buildFragments(syncStoreView(),revision,
@@ -283,15 +256,12 @@ export async function planFragmentedCloud(revision,previousManifest,repairKeys,r
   const diff=HandballFragments.diffFragments(built.fragments,previousManifest);
   const repair=new Set(repairKeys||[]);
   const toWrite=[...diff.changed];
-  // Inalterados: manifesto imutavel manda, sem pesquisar existencia um a um.
-  // So reparacao explicita volta a entrar na escrita.
   diff.unchanged.forEach(f=>{ if(repair.has(f.key)&&!f.reused) toWrite.push(f); });
   return {built,diff,toWrite,repair};
 }
 export async function writeFragmentedCloud(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan,assertBeforeManifest){
   let built,diff,toWrite,repair;
   // Defesa em profundidade: mesmo com plano errado, o Mac nunca grava
-  // fragmento fora de posjogo/meta/playbook/recuperacao/coachos/gestao.
   if(deviceRole()==="postgame"&&plan&&plan.toWrite&&
      plan.toWrite.some(f=>!HandballPostgameSync.POSTGAME_WRITABLE_KINDS.includes(f.kind)))
     throw new Error("Âmbito de escrita do Mac: plano fragmentado com fragmentos proibidos ("+
@@ -320,7 +290,6 @@ export async function writeFragmentedCloud(revision,previousManifest,manifestFil
       remaining.delete(f);
     });
     saveCloudConfig();
-    // Relê fragmentos alterados ANTES de publicar manifesto novo.
     await HandballFragments.mapLimit(toWrite,3,async f=>{
       const file=await findCloudPathFile(f.path,{validate:true});
       if(!file)throw new Error("Leitura de volta: fragmento "+f.key+" não encontrado na Drive.");
@@ -338,15 +307,10 @@ export async function writeFragmentedCloud(revision,previousManifest,manifestFil
     const manifest=await HandballFragments.buildManifest(built.fragments,revision,previousManifest,
       new Date().toISOString(),currentWriter(revision));
     assertNoLocalCredentials(manifest,"manifesto");
-    // Prioridade 3: reler identidade canonica imediatamente antes de
-    // publicar o manifesto. Fragmentos imutaveis ja gravados nao sao
-    // referenciados se outro aparelho ganhou a corrida entretanto.
     if(typeof assertBeforeManifest==="function")await assertBeforeManifest();
     const savedManifest=await uploadCloudFile(HandballFragments.MANIFEST_NAME,JSON.stringify(manifest),
       "application/json",manifestFile||null,databaseFolderId,
       {appProperties:{hmRevision:String(revision)}});
-    // Leitura de volta: manifesto relido e validado (checksum inclui
-    // escritor), fragmentos alterados relidos e checksum conferido.
     const manifestBack=await cloudFetch(CloudFilesAdapter.mediaUrl(savedManifest.id));
     await HandballFragments.validateManifest(manifestBack);
     if(Number(manifestBack.revision)!==Number(revision)||
@@ -363,12 +327,6 @@ export async function writeFragmentedCloud(revision,previousManifest,manifestFil
   }
 }
 // Etapa 2 (correccao prioridade 1): restringir o plano do Mac em TODOS
-// os casos. So escreve posjogo/meta/playbook/recuperacao/coachos/gestao; os outros fragmentos reutilizam as
-// entradas do manifesto. Sem manifesto alinhado com a base lida (sem
-// manifesto, central mais nova ou fragmento proibido sem entrada
-// anterior) nao ha migracao fragmentada pelo Mac: devolve null e a
-// sincronizacao grava so o espelho central com ambito forcado, ate o
-// iPad migrar/reparar os fragmentos.
 export async function restrictPostgamePlan(plan,previousManifest,remote,repairKeys){
   if(!plan||!previousManifest||!remote||
      Number(previousManifest.revision)!==Number(remote.revision))return null;
@@ -390,7 +348,6 @@ export async function restrictPostgamePlan(plan,previousManifest,remote,repairKe
         fileName:prev.path[prev.path.length-1],revision:prev.revision,
         checksum:prev.checksum,bytes:prev.bytes||0,data:{},content:null,reused:true});
   });
-  // Meta reconstruido: campos proibidos da Drive + preferencias locais.
   // Editar equipas/tombstones/minhaEquipa no Mac nunca entra no fragmento.
   const metaIndex=fragments.findIndex(f=>f.kind==="meta");
   if(metaIndex>=0){
@@ -428,9 +385,6 @@ export async function restrictPostgamePlan(plan,previousManifest,remote,repairKe
   });
   return plan;
 }
-// Pos-jogo/preferencias locais iguais aos da Drive? Entao sincronizar no
-// Mac e so adoptar o remoto: zero fragmentos, zero manifesto, zero
-// central, revisao fica. Comparado ANTES da fusao.
 export function postgameUnchangedVsRemote(remote){
   if(!remote)return false;
   const canon=v=>HandballFragments.canonicalJson(v??null);
@@ -459,11 +413,6 @@ export function postgameUnchangedVsRemote(remote){
      canon(HandballGestao.normalizeGestao(remote.gestao)))return false;
   return canon(prefsOf(ctx.store))===canon(prefsOf(remote));
 }
-// Guarda de concorrencia: reler identidade canonica antes de gravar e
-// imediatamente antes de publicar manifesto/central. Drive nao tem
-// compare-and-swap, por isso a janela final e pequena mas nao zero; o
-// que ela impede e o ultimo-ganha silencioso detectavel, incluindo
-// mesma revisao com ficheiro/conteudo/escritor diferente.
 export function canonicalSnapshot(prefetched,remote,previousManifest){
   const central=prefetched&&prefetched[CLOUD_DATABASE_NAME]||null;
   const manifest=prefetched&&prefetched[HandballFragments.MANIFEST_NAME]||null;
@@ -549,8 +498,6 @@ export async function rotateBackups(backupFolderId){
   return plan;
 }
 export async function fetchDeferredOfficial(reusedEntry,separateFile){
-  // Medida 3: bloco FAP completo depois da sincronizacao, sem bloquear.
-  // Adota o remoto localmente; nao marca pendente nem reescreve a Drive.
   try{
     let fap=null;
     if(reusedEntry){
@@ -588,8 +535,6 @@ export function scheduleDeferredOfficial(reusedEntry,separateFile){
   if(typeof requestIdleCallback==="function")requestIdleCallback(run,{timeout:5000});
   else setTimeout(run,0);
 }
-// Resolver o FAP completo local antes de gravar espelho/backup: lazy
-// (fragmento reutilizado ou ficheiro separado) e descarregado e
 // verificado agora; sem resolucao, o espelho e adiado, nunca incompleto.
 export async function ensureLocalOfficialComplete(reusedFapEntry,reusedFapSeparate,existingFapFile){
   if(ctx.store.fap&&ctx.store.fap.escaloes) return true;
@@ -613,7 +558,6 @@ export async function ensureLocalOfficialComplete(reusedFapEntry,reusedFapSepara
       }
     }catch(e){/* sem resolucao: espelho adiado, nao incompleto */}
   }
-  // Ausente/legacy embute como esta; so referencia lazy bloqueia.
   return !HandballFragments.officialIsRefPlaceholder(ctx.store.fap);
 }
 export async function completeRemoteForBackup(remote,databaseFolderId){

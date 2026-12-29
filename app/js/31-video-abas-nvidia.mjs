@@ -3,8 +3,8 @@
 // avancado MP4/Nvidia/POC/tracking foi arquivado a 28 Dez 2026.
 // Trocar de aba apenas mostra/esconde paineis ja construidos: nao
 // redesenha nem perde valores, filtros, consentimentos ou progresso.
-import { escHtml } from "./01-utils-xg.mjs?v=v8.137.0";
-import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.137.0";
+import { escHtml } from "./01-utils-xg.mjs?v=v8.138.0";
+import { uiButton, uiCard, uiTabs, uiTabPanelOpen } from "./00d-componentes-ui.mjs?v=v8.138.0";
 
 export const VIDEO_WORK_TABS = Object.freeze([
   { key: "video", label: "Vídeo" },

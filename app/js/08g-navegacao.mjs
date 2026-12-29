@@ -1,12 +1,12 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.137.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.137.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.137.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.138.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.138.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.138.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -52,7 +52,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.137.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.138.0";
 // __HM_BODY__
 
 // Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
@@ -98,7 +98,7 @@ export function buildNavigation(){
     try{localStorage.setItem("hm_sidebar_collapsed",collapsed?"1":"0");}catch(e){}};
   apply();
 }
-let calendarRows=[],calendarMonth="",calendarDay="",calendarReposition=false;
+let calendarRows=[],calendarMonth="",calendarDay="",calendarReposition=false,calendarScope="minhas";
 const isoFixtureDate=value=>{
   const raw=String(value||"").trim();
   if(/^\d{4}-\d{2}-\d{2}/.test(raw))return raw.slice(0,10);
@@ -112,6 +112,13 @@ export function renderCalendarTab(){
   const selectedCompetition=($("calendarCompetition")&&$("calendarCompetition").value)||"";
   const selectedPhase=($("calendarPhase")&&$("calendarPhase").value)||"";
   const selectedType=($("calendarType")&&$("calendarType").value)||"";
+  const selectedGenero=($("calendarGenero")&&$("calendarGenero").value)||"";
+  const selectedBase=($("calendarEscalaoBase")&&$("calendarEscalaoBase").value)||"";
+  const scopeEl=$("calendarScope"); if(scopeEl)calendarScope=scopeEl.value||calendarScope;
+  const today0=new Date();today0.setMinutes(today0.getMinutes()-today0.getTimezoneOffset());
+  const selectedSeason=HandballGestao.gestaoSeasonFor(ctx.store,today0.toISOString().slice(0,10));
+  const selectedTeams=HandballGestao.myTeamsForSeason(ctx.store.gestao,selectedSeason);
+  const selectedIds=new Set(selectedTeams.map(t=>t.teamEntityId));
   const seen=new Set();calendarRows=[];
   Object.entries((ctx.store.fap&&ctx.store.fap.escaloes)||{}).forEach(([key,esc])=>{
     const escalao=normalizeEscalao(esc&&esc.label||esc&&esc.escalao,key);
@@ -127,7 +134,8 @@ export function renderCalendarTab(){
           countryId:j.countryId||esc.countryId,countryName:j.countryName||j.pais||esc.countryName||esc.pais,
           phaseName:j.faseNome||esc.faseNome,zone:j.zona||esc.zona,
           officialCompetitionId:esc.prova});
-      const row={...j,data,escalao,season,countryId:parsed.country.id,
+      const row={...j,data,escalao,escalaoBase:escalaoBase(escalao),
+        genero:normalizeGenero(j.genero||esc.genero,escalao),season,countryId:parsed.country.id,
         countryName:parsed.country.name,competicao:j.competicao||esc.competicao||"",
         competitionEntityId:parsed.competitionId,competitionName:parsed.name,
         phaseEntityId:parsed.phaseId,phaseName:parsed.phaseName,zone:parsed.zone,
@@ -149,6 +157,8 @@ export function renderCalendarTab(){
   const gestaoTo=gestaoAddDays(gestaoFrom,41);
   const gestaoRows=gestaoOccurrences(ctx.store,gestaoFrom,gestaoTo,{includeFap:false})
     .map(o=>({gestao:o,data:o.date,hora:o.startTime,escalao:o.escalao,
+      escalaoBase:o.escalaoBase||escalaoBase(o.escalao),genero:o.genero||normalizeGenero("",o.escalao),
+      season:o.season,
       casa:o.title,fora:"",casaTeamEntityId:o.teamEntityId,
       casaTeamEntityName:o.teamEntityName,foraTeamEntityId:"",
       foraTeamEntityName:"",casaClubName:o.clubName,foraClubName:"",
@@ -174,8 +184,13 @@ export function renderCalendarTab(){
   const phaseOptions=[...new Map(calendarRows.filter(j=>j.phaseLabel)
     .map(j=>[j.phaseEntityId,{id:j.phaseEntityId,label:j.phaseLabel}])).values()]
     .sort((a,b)=>a.label.localeCompare(b.label,"pt"));
-  const rows=calendarRows.filter(j=>(!selected||j.casaTeamEntityId===selected||
+  const rows=calendarRows.filter(j=>(calendarScope!=="minhas"||
+      (j.season===selectedSeason&&(selectedIds.has(j.casaTeamEntityId)||
+        selectedIds.has(j.foraTeamEntityId))))&&
+    (!selected||j.casaTeamEntityId===selected||
     j.foraTeamEntityId===selected||j.escalao===selected)&&
+    (!selectedGenero||j.genero===selectedGenero)&&
+    (!selectedBase||j.escalaoBase===selectedBase)&&
     (!selectedCountry||j.countryId===selectedCountry)&&
     (!selectedType||j.type===selectedType)&&
     (!selectedCompetition||j.competitionEntityId===selectedCompetition)&&
@@ -218,11 +233,19 @@ export function renderCalendarTab(){
     return `<button type="button" class="hm-btn ${cls}" data-calendar-day="${iso}" aria-pressed="${iso===calendarDay}" aria-label="${escHtml(fmt(iso))}, ${evs.length} evento(s)"><b>${d.getDate()}</b>${chips}${evs.length>3?`<small>+${evs.length-3}</small>`:""}</button>`;
   }).join("");
   panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Calendário · Agenda</span>
-    <h2>Agenda mensal</h2><p>Toca num dia para ver jogos e eventos de gestão e preparar. <span class="agendaLegend agendaSenior">Sénior</span> <span class="agendaLegend agendaSub18">Sub18</span> separados por cor.</p>
-    <div class="heroStats"><div class="heroStat"><b>${monthRows.filter(j=>j.escalao.includes("Sénior")).length}</b><span>eventos sénior neste mês</span></div>
-    <div class="heroStat"><b>${monthRows.filter(j=>j.escalao.includes("Sub18")).length}</b><span>eventos Sub18 neste mês</span></div>
-    <div class="heroStat"><b>${monthRows.length}</b><span>eventos neste mês no filtro</span></div></div></div>
+    <h2>Agenda mensal</h2><p>Toca num dia para ver jogos e eventos de gestão e preparar. <b>As minhas equipas</b> mostra só equipas treinadas de ${escHtml(selectedSeason)}; <b>Todas</b> é contexto de análise (países, épocas, clubes, géneros, escalões e campeonatos).</p>
+    <div class="heroStats"><div class="heroStat"><b>${selectedTeams.length}</b><span>equipas treinadas em ${escHtml(selectedSeason)}</span></div>
+    <div class="heroStat"><b>${monthRows.length}</b><span>eventos neste mês no filtro</span></div>
+    <div class="heroStat"><b>${calendarScope==="minhas"?"As minhas":"Todas"}</b><span>contexto do calendário</span></div></div></div>
+    ${calendarScope==="minhas"&&!selectedTeams.length?`<p class="hint">Sem equipas treinadas seleccionadas para ${escHtml(selectedSeason)}; nada foi assumido. Escolhe em Gestão · As minhas equipas ou muda para Todas para análise.</p>`:""}
     <div class="filters">
+    <label>Contexto <select id="calendarScope">
+      <option value="minhas"${calendarScope==="minhas"?" selected":""}>As minhas equipas</option>
+      <option value="todas"${calendarScope==="todas"?" selected":""}>Todas</option></select></label>
+    <label>Género <select id="calendarGenero"><option value="">Todos os géneros</option>
+    ${GENEROS.map(g=>`<option value="${g.key}"${g.key===selectedGenero?" selected":""}>${g.label}</option>`).join("")}</select></label>
+    <label>Escalão <select id="calendarEscalaoBase"><option value="">Todos os escalões</option>
+    ${["Sénior","Sub18","Sub16","Sub14","Sub12"].map(x=>`<option${x===selectedBase?" selected":""}>${x}</option>`).join("")}</select></label>
     <label>País <select id="calendarCountry"><option value="">Todos os países</option>
     ${countryOptions.map(t=>`<option value="${escHtml(t.id)}" ${t.id===selectedCountry?"selected":""}>${escHtml(t.name)}</option>`).join("")}</select></label>
     <label>Equipa <select id="calendarTeam"><option value="">Todas as equipas</option>
@@ -253,7 +276,7 @@ export function renderCalendarTab(){
       calendarMonth=`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,"0")}`;
       calendarDay=calendarMonth+"-01";}
     renderCalendarTab();});
-  ["calendarCountry","calendarTeam","calendarCompetition","calendarPhase","calendarType"].forEach(id=>{
+  ["calendarScope","calendarGenero","calendarEscalaoBase","calendarCountry","calendarTeam","calendarCompetition","calendarPhase","calendarType"].forEach(id=>{
     const filter=$(id);if(filter)filter.onchange=()=>{calendarReposition=true;renderCalendarTab();};});
   panel.querySelectorAll("[data-calendar-gestao]").forEach(btn=>btn.onclick=async()=>{
     const pending=ensureLazy(["gestao"]);
@@ -262,10 +285,12 @@ export function renderCalendarTab(){
   panel.querySelectorAll("[data-calendar-prepare]").forEach(btn=>btn.onclick=()=>{
     const j=calendarRows[Number(btn.dataset.calendarPrepare)];if(!j)return;
     setTab("inicio");
-    const mineHome=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa);
+    const mineHome=selectedIds.has(j.casaTeamEntityId)||(!selectedIds.has(j.foraTeamEntityId)&&HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,j.casa));
     const y=+j.data.slice(0,4),m=+j.data.slice(5,7),start=m>=7?y:y-1;
     if($("createSeason"))$("createSeason").value=`${start}-${String(start+1).slice(2)}`;
     if($("createEscalao"))$("createEscalao").value=j.escalao;
+    if($("createEscalaoBase"))$("createEscalaoBase").value=j.escalaoBase||escalaoBase(j.escalao);
+    if($("createGenero"))$("createGenero").value=j.genero||normalizeGenero("",j.escalao)||"feminino";
     if($("createCountry"))$("createCountry").value=j.countryName||"Portugal";
     if($("createCompetition"))$("createCompetition").value=j.competitionName||j.competicao||"Campeonato";
     if($("createPhase"))$("createPhase").value=j.phaseLabel||"";

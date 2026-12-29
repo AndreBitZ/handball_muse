@@ -1,13 +1,13 @@
 // handball_muse dominio drive: 09k-drive-ligacao-ficheiros.mjs (bloco C, extraido de 09-drive.mjs sem mudar comportamento).
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.137.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.137.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.137.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.137.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.138.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.138.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.138.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.138.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_SCOPE = ctx.CLOUD_SCOPE;
@@ -22,7 +22,7 @@ const validateGame = (...args) => callModule("validateGame", ...args);
 const idbOpen = (...args) => callModule("idbOpen", ...args);
 const idbTxDone = (...args) => callModule("idbTxDone", ...args);
 const flushLocalSave = (...args) => callModule("flushLocalSave", ...args);
-import { assertCloudWriteNoCredentials, renderCloud, renderPreflight } from "./09j-drive-ui-restauro.mjs?v=v8.137.0";
+import { assertCloudWriteNoCredentials, renderCloud, renderPreflight } from "./09j-drive-ui-restauro.mjs?v=v8.138.0";
 // __HM_BODY__
 export async function testCloudConnection(){
   readCloudConfigFromInputs();
@@ -105,8 +105,6 @@ export const loadScriptOnce = (src,timeoutMs=20000) => new Promise((resolve,reje
     reject(new Error("Sem rede para carregar o Google.")); };
   document.head.appendChild(sc);
 });
-// Token: pedido unico partilhado (single-flight). Pedidos paralelos e
-// refresh apos 401 nao abrem varias janelas GIS nem correm em corrida.
 export async function cloudAccessToken(forceConsent,opts){
   readCloudConfigFromInputs();
   const refresh=!!(opts&&opts.refresh);
@@ -135,8 +133,6 @@ export async function cloudAccessToken(forceConsent,opts){
       });
       client.requestAccessToken({prompt: forceConsent ? "consent" : ""});
     });
-    // Token novo disponivel: derivados pendentes de uma sessao anterior
-    // retomam sem esperar pela proxima sincronizacao manual.
     if(typeof ctx.resumeDerivedGames==="function")
       Promise.resolve().then(()=>ctx.resumeDerivedGames()).catch(()=>{});
     return token;
@@ -152,9 +148,6 @@ function adoptCloudFolder(doc,sourceLabel){
   if(doc.mimeType&&doc.mimeType!==CloudFilesAdapter.folderMimeType)
     throw new Error("O item escolhido não é uma pasta. Nada foi adoptado nem gravado.");
   if(ctx.driveConfig.folderId!==doc.id){
-    // IDs em cache pertencem a raiz antiga: revalidar do zero. Pasta
-    // nova = base nova por provar: volta a so-leitura ate inspeccionar
-    // e confirmar, mesmo num aparelho ja sincronizado.
     ctx.driveConfig.folderIds={}; ctx.driveConfig.fileIds={};
     ctx.driveConfig.databaseFileId=null;
     ctx.driveConfig.pendingInspection=null;
@@ -249,7 +242,6 @@ export async function chooseCloudFolder(onStatus,opts){
       signal.addEventListener("abort",onAbort);
     if(signal&&signal.aborted){onAbort();return;}
     // Watchdog curto nas duas fases: Safari pode nunca chamar o callback,
-    // mesmo depois de LOADED (fechar o selector sem CANCEL/PICKED).
     armWatchdog(watchdogMs,
       "O selector Google não apareceu em "+Math.round(watchdogMs/1000)+" segundos e foi desbloqueado. Volta a Ligar e sincronizar para procurar a pasta autorizada, ou carrega Escolher pasta manualmente; nada foi gravado.",
       "picker-nao-apareceu");
@@ -285,8 +277,6 @@ export async function chooseCloudFolder(onStatus,opts){
           try{done(resolve,adoptCloudFolder(doc,"escolhida no selector Google"));}
           catch(e){done(reject,e);}
         });
-      // Origem explicita: sem ela o Picker pode abrir vazio/recusar em
-      // Safari quando a pagina nao e a origem que o Google espera.
       if(typeof builder.setOrigin==="function"&&window.location&&location.origin)
         builder.setOrigin(location.origin);
       picker=builder.build();
@@ -302,10 +292,7 @@ async function cloudListFilesReadOnly(q,pageSize){
   const found=await cloudFetch(CloudFilesAdapter.spacesListUrl(q,"files(id,name,mimeType,modifiedTime,parents)",pageSize||20));
   return found.files||[];
 }
-// Fallback seguro ao Picker: procura, SO LEITURA, pastas handballmuse ja
 // autorizadas para esta app/conta (scope drive.file). Nunca cria pasta.
-// So adopta se houver exactamente uma com base valida dentro; ambiguidade
-// ou ausencia param com instrucao visivel.
 export async function findAuthorizedCloudFolder(onStatus){
   const status=typeof onStatus==="function"?onStatus:(msg=>cloudStatus(msg));
   status("A procurar pasta handballmuse já autorizada, só leitura…");
@@ -360,14 +347,9 @@ export function purgeCachedCloudId(id){
   return changed;
 }
 const cloudSleep = ms => new Promise(r=>setTimeout(r,ms));
-// Drive: timeout por pedido, retry com backoff+jitter em 429/5xx/rede
-// (escritas POST nao idempotentes so repetem em 429/401, antes de a Drive
-// processar, para nao duplicar ficheiros/pastas), e 401 com refresh de
-// token unico partilhado + uma repeticao.
 export async function cloudFetch(url, options){
   options=options||{};
   const method=String(options.method||"GET").toUpperCase();
-  // Choke point: nenhuma escrita Drive sai com credencial no URL/corpo.
   // O header Authorization e acrescentado depois e nunca entra nesta prova.
   if(method!=="GET"){
     assertCloudWriteNoCredentials(String(url),"URL de escrita Drive");
@@ -412,8 +394,6 @@ export async function cloudFetch(url, options){
     let data={};
     try{ data=text?JSON.parse(text):{}; }catch(e){}
     if(res.ok){
-      // Choke point de leitura de conteudo: base/fragmento/derivado
-      // envenenado com credencial local nao entra na app.
       if(String(url).includes("alt=media"))
         assertCloudWriteNoCredentials(text,"conteudo lido da Drive");
       return options.rawText?text:data;
@@ -423,15 +403,11 @@ export async function cloudFetch(url, options){
     err.status=res.status;
     if(res.status===401&&!refreshed){
       refreshed=true;
-      // So o primeiro 401 limpa/renova; os outros esperam pelo mesmo
-      // pedido unico em cloudAccessToken.
       if(ctx.driveToken===token){ ctx.driveToken=null; ctx.driveTokenExpiry=0; }
       await cloudAccessToken(false,{refresh:true});
       continue;
     }
     if(res.status===404){
-      // ID em cache stale: purgar qualquer cache que aponte para IDs
-      // presentes no URL para a proxima resolucao pesquisar de novo.
       let decoded=url; try{ decoded=decodeURIComponent(url); }catch(e){}
       const ids=new Set([...Object.values(ctx.driveConfig.folderIds||{}),
         ...Object.values(ctx.driveConfig.fileIds||{}),ctx.driveConfig.databaseFileId]);
@@ -471,8 +447,6 @@ export async function findCloudChild(name,parentId,mimeType){
   return files[0];
 }
 export async function ensureCloudPath(parts,retried){
-  // Dedupe por prefixo: caminhos paralelos que partilham pastas nao criam
-  // pastas duplicadas (fragmento gravado numa copia e manifesto noutra).
   ctx._ensureFolderPromises=ctx._ensureFolderPromises||{};
   ctx.driveConfig.folderIds=ctx.driveConfig.folderIds||{};
   let parentId=ctx.driveConfig.folderId;
@@ -485,8 +459,6 @@ export async function ensureCloudPath(parts,retried){
       if(!ctx._ensureFolderPromises[key]){
         const parentAtStart=parentId;
         ctx._ensureFolderPromises[key]=(async()=>{
-          // Cache de pasta nao pode esconder duplicado criado por outro
-          // aparelho: validar unicidade no pai antes de escrever nela.
           let folder=await findCloudChild(name,parentAtStart,CloudFilesAdapter.folderMimeType);
           if(!folder){
             folder=await cloudFetch(CloudFilesAdapter.createUrl("id,name,mimeType,webViewLink"),{
@@ -504,8 +476,6 @@ export async function ensureCloudPath(parts,retried){
     }
     return parentId;
   }catch(e){
-    // Pasta em cache apagada/movida: purgar prefixos deste caminho e
-    // revalidar uma vez desde a raiz em vez de falhar para sempre.
     if(!retried&&(e.status===404||e.status===403)){
       Object.keys(ctx.driveConfig.folderIds).forEach(k=>{
         if(parts.join("/").startsWith(k)) delete ctx.driveConfig.folderIds[k]; });
@@ -515,18 +485,13 @@ export async function ensureCloudPath(parts,retried){
     throw e;
   }
 }
-// Organizacao por equipas: pais/epoca/clube/equipa/competicao/fase-zona/Jogos/jogo.
-// Escalao e atributo da equipa, nao pasta.
 export const cloudGamePath = g => { classifyGame(g);
   return HandballOrganization.cloudGamePathParts(g,ctx.store&&ctx.store.organizacao); };
 export async function findCloudFiles(names,folderId){
-  // Medida 4: metadados em lote, um pedido para central+manifesto+FAP.
   folderId = folderId || ctx.driveConfig.folderId; if(!folderId) throw new Error("Escolhe primeiro a pasta raiz na Drive.");
   const q = "("+names.map(n=>"name = '"+cloudQueryEscape(n)+"'").join(" or ")+") and '"+cloudQueryEscape(folderId)+"' in parents and trashed = false";
   const found = await cloudFetch(CloudFilesAdapter.listFieldsUrl(q,"files(id,name,webViewLink,modifiedTime,appProperties)",50));
   const byName={};
-  // Prioridade 3: duplicado com o mesmo nome e alarme/bloqueio. Escolher
-  // o mais recente podia trocar a base canonica sem ninguem ver.
   const grouped={};
   (found.files||[]).forEach(f=>{(grouped[f.name]=grouped[f.name]||[]).push(f);});
   const duplicate=Object.entries(grouped).find(([,files])=>files.length>1);
@@ -573,8 +538,6 @@ export async function uploadCloudFile(name, content, mimeType, existingFile, fol
     if(saved&&saved.id) ctx.driveConfig.fileIds[folderId+"/"+name]=saved.id;
     return saved;
   }catch(e){
-    // ID existente stale (apagado/movido) ou pasta stale: purgar caches,
-    // pesquisar de novo pelo nome e repetir uma vez.
     if(!retried&&(e.status===404||e.status===403)){
       if(existing) purgeCachedCloudId(existing.id);
       purgeCachedCloudId(folderId);

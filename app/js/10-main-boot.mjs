@@ -1,7 +1,7 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.137.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.138.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.138.0";
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
@@ -21,7 +21,6 @@ const renderGames = (...args) => callModule("renderGames", ...args);
 const mostrarMensagem = (...args) => callModule("mostrarMensagem", ...args);
 // Registo de modulos: ctx.modules (contexto.mjs), exposto como HandballModules na ponte de main.mjs.
 // handball_muse modulo 10-main-boot.js - Arranque: relogio visual, service worker e armazenamento persistente.
-// Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 ctx.lastMinuteTick=Date.now(); ctx.lastClockSave=0;
 function showBootStatus(message, retryLabel, retryFn){
   const status=document.getElementById("bootStatus");
@@ -40,8 +39,6 @@ function hideBootStatus(){
   const status=document.getElementById("bootStatus");
   if(status)status.hidden=true;
 }
-// Batimento do relogio: gravado de 5 em 5 s e ao esconder/fechar, para
-// reabrir congelar aqui e nao somar tempo com a app fechada.
 const clockHeartbeat=()=>{ if(ctx.game&&ctx.game.clockStart){
   const heartbeatAt=Date.now();
   ctx.mutateGame(ctx.domainActions.CLOCK_CHANGED,g=>{g.clockHeartbeatAt=heartbeatAt;},
@@ -50,7 +47,8 @@ const clockHeartbeat=()=>{ if(ctx.game&&ctx.game.clockStart){
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")clockHeartbeat();});
 window.addEventListener("pagehide",clockHeartbeat);
 setInterval(() => {
-  if(!ctx._coreAdopted)return; // nao mexer/gravar sobre store preliminar
+  // So agora, depois de ler e fundir na store adoptada; base parcial nao adoptada.
+if(!ctx._coreAdopted)return; // nao mexer/gravar sobre store preliminar
   $("clock").textContent = fmtClock(partSec()); renderTimers();
   const now=Date.now(),delta=(now-ctx.lastMinuteTick)/1000;ctx.lastMinuteTick=now;
   if(ctx.game&&ctx.game.clockStart&&!ctx.game.finished){
@@ -85,7 +83,6 @@ setInterval(() => {
           const next=Math.min(3600,(Number(g.minutesByCourt[team][k])||0)+cappedDelta);
           g.minutesByCourt[team][k]=next;
           const pl=(g.rosters&&g.rosters[team]||[]).find(x=>String(x[2]||x[1])===k);
-          // Espelho legado por CIPA (identidade unica) e equipa da casa.
           if(team==="MinhaEquipa"||(pl&&pl[2]&&String(pl[2])===k))
             g.minutesByCipa[k]=Math.max(Number(g.minutesByCipa[k])||0,next);
         });
@@ -118,7 +115,6 @@ function activeGameState(){
       return {active:true,reason:"jogo-activo-por-confirmar",game:emGame};
     if((Number(em.localRevision)||0)>(Number(ctx.store.localRevision)||0))
       return {active:true,reason:"jogo-activo-emergencia-mais-recente",game:emGame};
-    // Base adoptada manda; emergencia stale repara-se.
     try{writeEmergency();}catch(e){}
     return {active:false,reason:"emergencia-stale-reparada"};
   }
@@ -187,9 +183,6 @@ if("serviceWorker" in navigator){
         if(installing.state==="installed"&&navigator.serviceWorker.controller)
           activateWaitingSw();});});
     return reg;};
-  // reg.update() pode resolver antes de installing/waiting aparecerem
-  // (corrida Safari): ouvir updatefound e esperar installed/redundant.
-  // Sem waiting e com SW activo antigo nao e sucesso: quem chama decide
   // repetir/recuperar, nunca recarregar a versao antiga a fingir.
   const waitInstalling=async reg=>{
     if(!reg)return false;
@@ -235,17 +228,11 @@ if("serviceWorker" in navigator){
       .then(()=>{const x=swState();x.failures=0;saveSwState(x);return true;})
       .catch(()=>{swError();return false;});};
   ctx._checkSwUpdate=checkSwUpdate;ctx._installAttempt=()=>installAttempt(true);ctx._workerVersion=workerVersion;
-  // A sonda versao.txt (atualizar.js) forca uma verificacao quando o
-  // marcador publicado e mais novo; o travão de 15 min vive na sonda.
   window.__hmCheckSwUpdate=checkSwUpdate;
   navigator.serviceWorker.addEventListener("controllerchange",()=>{controlledReload();});
   setInterval(()=>{if(swUpdatePending&&!hasActiveUnfinishedGame()){
     if(swRegistration&&swRegistration.waiting)activateWaitingSw();
     else if(swControllerChanged&&navigator.serviceWorker.controller)controlledReload();}},30000);
-  // Registo uma vez; update() automatico no maximo de 15 em 15 minutos
-  // entre reloads (um pedido sw.js; o precache so corre com versao nova
-  // e uma vez por alvo). Focus/visibility/pageshow nao furam o travão;
-  // a sonda versao.txt e o botao manual forcam uma verificacao.
   navigator.serviceWorker.register("sw.js",{updateViaCache:"none"})
     .then(reg=>{watchRegistration(reg);
       if(Date.now()>=(swState().nextCheckAt||0))return checkSwUpdate();})
@@ -258,12 +245,6 @@ const versionParts=v=>{const m=/v?(\d+)\.(\d+)\.(\d+)/.exec(v||"");
   return m?[+m[1],+m[2],+m[3]]:null;};
 const versionNewer=(a,b)=>{const x=versionParts(a),y=versionParts(b);
   if(!x||!y)return false;for(let i=0;i<3;i++)if(x[i]!==y[i])return x[i]>y[i];return false;};
-// Botao/notificacao Actualizar agora (Andre, 28 Dez): um clique forca.
-// Confirma marcador so-rede, grava intencao+alvo, forca reg.update(),
-// espera precache, activa waiting, confirma SW activo e so entao
-// recarrega uma vez. Se o SW activo continuar antigo apos duas
-// tentativas, vai uma vez a pagina de recuperacao fora do scope; se
-// ja voltou dela sem concluir, erro visivel em vez de loop/fingimento.
 const forceUpdate=async targetHint=>{
   const btn=$("updateBtn");
   const restore=label=>{if(btn){btn.disabled=false;
@@ -343,13 +324,7 @@ const forceUpdate=async targetHint=>{
 };
 window.__hmForceUpdate=forceUpdate;
 $("updateBtn").onclick=()=>forceUpdate($("updateBtn").dataset.updateTarget||"");
-// Pedir armazenamento persistente: os dados ficam até o André carregar em apagar.
 if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
-// Etapa 7 + v8.33.0 performance: primeiro ecra rapido e honesto.
-// Skeleton imediato (sem dados inventados), nucleo IndexedDB a seguir,
-// FAP/treinos pesados em idle depois da primeira pintura. Render inicial
-// so do separador visivel; render() completo do Ao vivo apenas com jogo
-// activo, nao escondido atras do Hoje.
 const _bootT0=(typeof performance!=="undefined"?performance.now():Date.now());
 ctx.bootTimings={};
 const localDateKey=(d=new Date())=>{
@@ -414,7 +389,6 @@ function bootErrorPanel(){
     "Tentar outra vez",()=>startBoot());
 }
 function bootFirstPaint(){
-  // Repintar o nucleo adoptado (Hoje/Jogos/Ao vivo conforme estado real).
   bootLockUi(false);
   setupTabs();
   if(ctx.currentTab==="live")render();
@@ -447,8 +421,6 @@ function scheduleDeferred(force){
       if(el&&ctx.bootTimings)el.textContent="✓ dados carregados · primeiro ecrã "
         +(ctx.bootTimings.firstPaintMs??"?")+" ms · FAP "
         +(ctx.bootTimings.deferredMs??"?")+" ms";
-      // Redesenho da aba visivel preservando formulario/pesquisa/filtros
-      // (setTab mesma aba captura e repoe o estado do ecra).
       if(ctx.currentTab&&ctx.currentTab!=="live")setTab(ctx.currentTab);
     }).catch(()=>{
       deferredScheduled=false;
@@ -460,8 +432,6 @@ function scheduleDeferred(force){
   else if(typeof requestIdleCallback==="function")requestIdleCallback(run,{timeout:2500});
   else setTimeout(run,350);
 }
-// Hoje vira com o calendario: meia-noite local (segunda incluida) e ao
-// retomar uma pagina suspensa depois da meia-noite. Redesenho preserva
 // formulario; jogo activo nunca e interrompido.
 let midnightTimer=null;
 function scheduleMidnight(){
@@ -500,8 +470,6 @@ function startBoot(){
     if(!ctx._coreAdopted)
       bootSkeleton("Dados locais estão a demorar — a continuar a tentar sem apagar nem substituir nada…");
   },8000);
-  // Sem timeout que pinte base parcial: so o nucleo adoptado pinta e so
-  // depois se agendam FAP/treinos diferidos.
   idbBoot().then(ok=>{
     clearTimeout(slowTimer);
     if(!ok||!ctx._coreAdopted){bootStarted=false;bootErrorPanel();return;}

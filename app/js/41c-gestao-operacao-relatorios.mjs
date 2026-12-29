@@ -1,23 +1,23 @@
 // handball_muse gestao modulos: operacao, comunicacao, relatorios
 // e arquivo. Extraido de 41-gestao-modulos-ui.mjs sem mudar
 // comportamento/API; estado/helpers em 41a, pacote de jogo em 41b.
-import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S } from "./41a-gestao-modulos-base.mjs?v=v8.137.0";
-import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.137.0";
+import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.138.0";
+import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.138.0";
 function communicationText(kind,escalao){
 const domainKind=kind==="alteracao"?"alteracao-horario":kind;
-const template=book().communications.find(r=>r.id===S.commView.templateId);
+const template=visibleRows(book().communications).find(r=>r.id===S.commView.templateId);
 return domainFn("gestaoCommunicationText",ctx.store,domainKind,
   {escalao,today:todayIso(),occurrenceId:S.commView.occurrenceId||"",
    recordId:S.commView.recordId||"",
    template:template?.message||""})||"";}
-export function communicationPanelHtml(){
+export function communicationPanelHtml(){S.commView.escalao=ensureSelectedEscalao(S.commView.escalao);
 const textValue=S.commView.text||communicationText(S.commView.kind,S.commView.escalao);
 const encoded=encodeURIComponent(textValue);
 const subject=encodeURIComponent("Gestão "+S.commView.escalao+" — "+S.commView.kind);
 const events=eventOptions().filter(o=>o.escalao===S.commView.escalao);
-const templates=book().communications.filter(r=>!r.archived&&r.kind==="modelo"&&
+const templates=visibleRows(book().communications).filter(r=>!r.archived&&r.kind==="modelo"&&
   (!r.escalao||r.escalao===S.commView.escalao));
-const drafts=book().communications.filter(r=>!r.archived&&r.kind==="anuncio"&&
+const drafts=visibleRows(book().communications).filter(r=>!r.archived&&r.kind==="anuncio"&&
   r.escalao===S.commView.escalao);
 return `<fieldset class="gestaoCommunication"><legend>Gerar comunicação</legend>
 <div class="filters">
@@ -27,7 +27,7 @@ ${[["convocatoria","Convocatória"],["plano-semanal","Plano semanal"],
 ["resumo-pos-jogo","Resumo pós-jogo"],["resumo","Resumo semanal"],
 ["anuncio","Anúncio (rascunho da equipa)"]]
 .map(([k,l])=>`<option value="${k}" ${S.commView.kind===k?"selected":""}>${l}</option>`).join("")}</select></label>
-<label>Escalão<select id="comm-escalao">${ESCALOES.map(e=>`<option ${S.commView.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
+<label>Escalão<select id="comm-escalao">${selectedEscaloes().map(e=>`<option ${S.commView.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
 <label>Evento<select id="comm-event"><option value="">Automático (próximo/último)</option>
 ${events.slice(-40).map(o=>`<option value="${escHtml(o.occurrenceId)}" ${S.commView.occurrenceId===o.occurrenceId?"selected":""}>${escHtml(o.date)} · ${escHtml(o.title)}</option>`).join("")}</select></label>
 <label>Modelo editável<select id="comm-template"><option value="">Sem modelo</option>
@@ -99,9 +99,9 @@ return `<section class="gestaoModule"><h3>Coach OS de gestão e relatórios</h3>
  value="${escHtml(readSettings().documentoAlertaDias??30)}"></label>
 </div><button class="hm-btn" data-report-thresholds>Guardar limiares</button>
 </fieldset>
-${ESCALOES.map(escalao=>{const cov=gestaoCoverage(ctx.store,escalao,today);
+${selectedTeams().map(team=>{const escalao=team.escalao;const cov=gestaoCoverage(ctx.store,escalao,today);
 const planned=plannedLoad(escalao),absences=repeatedAbsences(escalao);
-return `<article class="hm-card hm-card-pad"><h4>${escalao}</h4>
+return `<article class="hm-card hm-card-pad"><h4>${escHtml(team.teamEntityName||team.teamName)} · ${escalao}</h4>
 ${show("cobertura")?`<p>Cobertura: eventos ${cov.eventos} · sessões fechadas ${cov.sessoesFechadas}/${cov.sessoesPlaneadas}${cov.sessoesFechadasPct==null?"":" ("+cov.sessoesFechadasPct+"%)"} · presenças ${cov.presencasRegistadas}/${cov.convocadas} · RPE ${cov.rpeRegistados}/${cov.rpeDenominador} (em falta ${cov.rpeEmFalta}) · testes antigos ${cov.testesAntigos}/${cov.testesActuais}</p>`:""}
 ${show("disponibilidade")?`<p>Disponibilidade registada: limitada ${cov.disponibilidade.limitada} · indisponível ${cov.disponibilidade.indisponivel} · em retorno ${cov.disponibilidade["em-retorno"]} (sem detalhe de saúde)</p>`:""}
 ${show("proximo-jogo")?`<p>Próximo jogo: ${cov.proximoJogo?escHtml(cov.proximoJogo.date+" "+(cov.proximoJogo.startTime||"")+" · "+cov.proximoJogo.title):"sem jogo registado nos próximos 90 dias"}</p>`:""}
@@ -119,7 +119,7 @@ ${show("individual")?`<fieldset class="gestaoIndividualReport"><legend>Relatóri
 <div class="filters"><label>Atleta<select id="report-athlete"><option value="">Escolher atleta</option>
 ${athletes.map(a=>`<option value="${escHtml(athleteKeyOf(a))}" ${S.reportAthlete===athleteKeyOf(a)?"selected":""}>${a.numero??"—"} ${escHtml(a.nome)}${a.escalao?" · "+escHtml(a.escalao):""}</option>`).join("")}
 </select></label></div>
-${S.reportAthlete?ESCALOES.map(escalao=>`<pre class="gestaoReport">${escHtml(individualReportText(S.reportAthlete,escalao))}</pre>`).join(""):""}
+${S.reportAthlete?selectedEscaloes().map(escalao=>`<pre class="gestaoReport">${escHtml(individualReportText(S.reportAthlete,escalao))}</pre>`).join(""):""}
 <div class="row"><button class="hm-btn" data-report-individual="copy" ${S.reportAthlete?"":"disabled"}>Copiar individual</button>
 <button class="hm-btn" data-report-individual="pdf" ${S.reportAthlete?"":"disabled"}>PDF individual</button></div>
 </fieldset>`:""}
@@ -140,7 +140,7 @@ return `<article class="gestaoAgendaRow"><div><b>${escHtml(a.escalao)}</b><span>
 :'<p class="emptyState">Sem alertas de gestão.</p>'}</div>`:""}
 ${show("revisao")?`<form class="gestaoForm" data-review-form><h4>Revisão de microciclo</h4>
 <div class="filters">${fieldHtml("title","Título revisão","text","Revisão "+today)}
-<label>Escalão<select id="gm-escalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option></select></label>
+<label>Equipa seleccionada<select id="gm-teamEntity">${selectedTeams().map(t=>`<option value="${escHtml(t.teamEntityId)}">${escHtml(t.teamEntityName||t.teamName)} · ${escHtml(t.escalao)}</option>`).join("")}</select></label>
 ${fieldHtml("reviewObjective","Objectivo do microciclo","text","")}
 ${fieldHtml("phase","Fase (MD-4…MD+2)","text","")}
 ${fieldHtml("reviewFocus","Foco do jogo","text","")}
@@ -148,7 +148,7 @@ ${fieldHtml("reviewDecision","Decisão seguinte","text","")}
 ${fieldHtml("review","Sessões feitas, presenças, carga, disponibilidade e notas (denominadores)","textarea","")}
 </div><p class="hint">Resumo automático da semana entra no relatório semanal; aqui fica a decisão. Widgets fixos escolhíveis, sem AI.</p>
 <button class="hm-btn hm-btn-primary" type="submit">Guardar revisão</button></form>
-<div class="gestaoList">${book().communications.filter(r=>!r.archived&&r.kind==="revisao-microciclo")
+<div class="gestaoList">${visibleRows(book().communications).filter(r=>!r.archived&&r.kind==="revisao-microciclo")
   .sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6)
   .map(r=>`<p><b>${escHtml(r.date)} · ${escHtml(r.escalao)}</b> ${escHtml(r.title)}${r.reviewObjective?" · objectivo "+escHtml(r.reviewObjective):""}${r.reviewFocus?" · foco "+escHtml(r.reviewFocus):""}${r.reviewDecision?" · decisão "+escHtml(r.reviewDecision):""}</p>`).join("")||'<p class="emptyState">Sem revisões de microciclo.</p>'}</div>`:""}
 </section>`;}
@@ -311,10 +311,16 @@ panel.querySelectorAll("[data-comm-register]").forEach(b=>b.onclick=()=>{
   const sentDate=panel.querySelector("#comm-sent-date")?.value||todayIso();
   const group=panel.querySelector("#comm-group")?.value||S.commView.group;
   S.commView.group=group;S.commView.text=commTextValue();
+  const team=selectedTeams().find(t=>t.escalao===S.commView.escalao)||selectedTeams()[0];
+  if(!team)return mostrarMensagem("Escolhe primeiro uma equipa em As minhas equipas "+selectedSeason()+".");
   persist(HandballGestao.upsertGestaoRecord(book(),"communications",
     {id:uid("comunicacao"),kind:"registo-envio",
-     title:"Envio "+S.commView.kind+" · "+S.commView.escalao,escalao:S.commView.escalao,
-     teamName:ctx.store.minhaEquipa||"",date:sentDate,season:seasonOf(sentDate),
+     title:"Envio "+S.commView.kind+" · "+team.escalao,escalao:team.escalao,
+     escalaoBase:team.escalaoBase,genero:team.genero,
+     teamName:team.clubName||team.teamName,teamEntityId:team.teamEntityId,
+     teamEntityName:team.teamEntityName,clubId:team.clubId,clubName:team.clubName,
+     countryId:team.countryId,countryName:team.countryName,
+     date:sentDate,season:selectedSeason(),
      status:"fechado",channel:panel.querySelector("#comm-channel")?.value||S.commView.channel,group,
      sentAt:sentDate+"T12:00:00.000Z",message:S.commView.text,
      generatedKind:S.commView.kind,shareStatus:"registado",
@@ -336,7 +342,7 @@ const reportAthleteSelect=panel.querySelector("#report-athlete");
 if(reportAthleteSelect)reportAthleteSelect.onchange=()=>{
   S.reportAthlete=reportAthleteSelect.value;renderGestaoTab();};
 panel.querySelectorAll("[data-report-individual]").forEach(b=>b.onclick=()=>{
-  const textValue=ESCALOES.map(escalao=>individualReportText(S.reportAthlete,escalao)).join("\n\n");
+  const textValue=selectedEscaloes().map(escalao=>individualReportText(S.reportAthlete,escalao)).join("\n\n");
   if(b.dataset.reportIndividual==="pdf")
     download("relatorio-individual.pdf",gestaoPdfBlob(textValue),"application/pdf");
   else copyText(textValue);});
@@ -372,9 +378,15 @@ panel.querySelectorAll("[data-alert-resolve]").forEach(b=>b.onclick=async()=>{
 const review=panel.querySelector("[data-review-form]");
 if(review)review.onsubmit=ev=>{ev.preventDefault();
   const get=id=>panel.querySelector("#gm-"+id)?.value||"";
+  const team=selectedTeams().find(t=>t.teamEntityId===get("teamEntity"));
+  if(!team)return mostrarMensagem("Escolhe primeiro uma equipa em As minhas equipas "+selectedSeason()+".");
   persist(HandballGestao.upsertGestaoRecord(book(),"communications",
     {id:uid("revisao"),kind:"revisao-microciclo",title:get("title"),
-     escalao:get("escalao"),date:todayIso(),review:get("review"),
+     escalao:team.escalao,escalaoBase:team.escalaoBase,genero:team.genero,
+     teamName:team.clubName||team.teamName,teamEntityId:team.teamEntityId,
+     teamEntityName:team.teamEntityName,clubId:team.clubId,clubName:team.clubName,
+     countryId:team.countryId,countryName:team.countryName,
+     season:selectedSeason(),date:todayIso(),review:get("review"),
      reviewObjective:get("reviewObjective"),phase:get("phase"),
      reviewFocus:get("reviewFocus"),reviewDecision:get("reviewDecision"),
      objective:get("reviewObjective"),status:"fechado"},

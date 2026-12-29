@@ -1,11 +1,20 @@
-import{normalizeEscalao}from"./00f-ecra-escalao.mjs?v=v8.137.0";
-import { createGestaoCsv, createGestaoCobertura } from "./39c-gestao-csv.mjs?v=v8.137.0";
+import{normalizeEscalao}from"./00f-ecra-escalao.mjs?v=v8.138.0";
+import { createGestaoCsv, createGestaoCobertura } from "./39c-gestao-csv.mjs?v=v8.138.0";
 export function createGestaoRelatorios(deps){
 const {isObj, clone, text, stamp, dateOnly, keyText, stampOrDate, numOrNull, pctOf, seasonOfDate, gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey,
-normalizeGestao, normalizeGestaoEvent, normalizeGestaoRecord, gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit}=deps;
+normalizeGestao, normalizeGestaoEvent, normalizeGestaoRecord, gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, myTeamsForSeason, gestaoRecordInSelection, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit}=deps;
 const gestaoOf=x=>normalizeGestao(x?.gestao||x);
+const selectedSeasonOf=store=>{const saved=String(
+gestaoOf(store)?.settings?.myTeamsSeason||"");
+return /^\d{4}-\d{2}$/.test(saved)?saved:
+seasonOfDate(new Date().toISOString().slice(0,10));};
+const selectedTeamsOf=store=>myTeamsForSeason(gestaoOf(store),
+selectedSeasonOf(store));
+const selectedEscaloesOf=store=>[...new Set(
+selectedTeamsOf(store).map(t=>t.escalao).filter(Boolean))];
+const inSel=(store,row)=>gestaoRecordInSelection(row,selectedTeamsOf(store));
 const escalaoEq=(a,b)=>!b||normalizeEscalao(a,a)===normalizeEscalao(b,b)||
-  keyText(a)===keyText(b);
+keyText(a)===keyText(b);
 const recordDate=r=>dateOnly(r?.date)||dateOnly(r?.start)||dateOnly(r?.dueDate)||"";
 const AVAILABILITY_LABELS={disponivel:"Disponível",limitada:"Limitada",
 indisponivel:"Indisponível","em-retorno":"Em retorno",fechado:"Fechado"};
@@ -25,328 +34,328 @@ return r.numero==null||p.numero==null||Number(r.numero)===Number(p.numero);};
 function recoverySignal(store,athlete,when){
 const records=store?.recuperacao?.records||store?.gestao?.recuperacao?.records||[];
 const mine=records.filter(r=>sameAthlete(r,athlete)&&dateOnly(r.date)&&
-  r.date<=when&&r.date>=gestaoAddDays(when,-3))
-  .sort((a,b)=>String(b.date).localeCompare(String(a.date))||
-    String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
+r.date<=when&&r.date>=gestaoAddDays(when,-3))
+.sort((a,b)=>String(b.date).localeCompare(String(a.date))||
+String(b.updatedAt||"").localeCompare(String(a.updatedAt||"")));
 const r=mine[0];if(!r)return null;
 const status=r.availability==="indisponivel"?"indisponivel":
-  r.availability==="limitada"||r.readiness==="nao-pronta"?"limitada":
-  r.readiness==="cautela"?"em-retorno":"disponivel";
+r.availability==="limitada"||r.readiness==="nao-pronta"?"limitada":
+r.readiness==="cautela"?"em-retorno":"disponivel";
 return {record:r,status,date:r.date,
-  detail:"recuperação "+r.date+(r.pain!=null?" · dor "+r.pain+"/10":"")+
-    (r.sleepHours!=null?" · sono "+r.sleepHours+"h":"")};}
+detail:"recuperação "+r.date+(r.pain!=null?" · dor "+r.pain+"/10":"")+
+(r.sleepHours!=null?" · sono "+r.sleepHours+"h":"")};}
 function gestaoAvailabilityStatus(gestao,cipa,escalao,teamEntityId,date,athleteHint){
 if(isObj(gestao)&&gestao.cipa&&!gestao.availability&&!gestao.gestao&&
-   typeof cipa==="string"&&dateOnly(cipa)){
-  const rec=normalizeGestaoRecord(gestao);
-  return gestaoAvailabilityStatus({availability:[rec]},rec.cipa,rec.escalao,
-    rec.teamEntityId||"",cipa,rec);}
+typeof cipa==="string"&&dateOnly(cipa)){
+const rec=normalizeGestaoRecord(gestao);
+return gestaoAvailabilityStatus({availability:[rec]},rec.cipa,rec.escalao,
+rec.teamEntityId||"",cipa,rec);}
 const store=isObj(gestao)&&gestao.gestao?gestao:null;
 const g=gestaoOf(gestao),when=dateOnly(date)||new Date().toISOString().slice(0,10),
-  key=text(cipa,40);
+key=text(cipa,40);
 const athlete=isObj(athleteHint)?athleteHint:{cipa:key,nome:"",numero:null};
 if(key&&!athlete.cipa)athlete.cipa=key;
 const rows=g.availability.filter(r=>!r.archived&&sameAthlete(r,athlete))
-  .map(r=>({record:r,start:dateOnly(r.start)||r.date||"",
-    end:dateOnly(r.end)||"",status:availabilityStatusOf(r),
-    exactTeam:!!teamEntityId&&r.teamEntityId===teamEntityId,
-    sameEscalao:escalaoEq(r.escalao,escalao)}))
-  .sort((a,b)=>String(a.start).localeCompare(String(b.start))||
-    String(a.record.updatedAt).localeCompare(String(b.record.updatedAt)));
+.map(r=>({record:r,start:dateOnly(r.start)||r.date||"",
+end:dateOnly(r.end)||"",status:availabilityStatusOf(r),
+exactTeam:!!teamEntityId&&r.teamEntityId===teamEntityId,
+sameEscalao:escalaoEq(r.escalao,escalao)}))
+.sort((a,b)=>String(a.start).localeCompare(String(b.start))||
+String(a.record.updatedAt).localeCompare(String(b.record.updatedAt)));
 const activeRows=rows.filter(x=>x.status!=="fechado"&&
-  (!x.start||x.start<=when)&&(!x.end||when<=x.end));
+(!x.start||x.start<=when)&&(!x.end||when<=x.end));
 const priority={indisponivel:4,limitada:3,"em-retorno":2,disponivel:1,fechado:0};
 const chosen=[...activeRows].sort((a,b)=>
-  priority[b.status]-priority[a.status]||
-  Number(b.exactTeam)-Number(a.exactTeam)||
-  Number(b.sameEscalao)-Number(a.sameEscalao)||
-  String(b.start).localeCompare(String(a.start))||
-  String(b.record.updatedAt).localeCompare(String(a.record.updatedAt)))[0]||null;
+priority[b.status]-priority[a.status]||
+Number(b.exactTeam)-Number(a.exactTeam)||
+Number(b.sameEscalao)-Number(a.sameEscalao)||
+String(b.start).localeCompare(String(a.start))||
+String(b.record.updatedAt).localeCompare(String(a.record.updatedAt)))[0]||null;
 const recovery=store?recoverySignal(store,athlete,when):null;
 let status=chosen?chosen.status:"disponivel";
 if(recovery&&priority[recovery.status]>priority[status])status=recovery.status;
 const r=chosen?.record||null;
 const byEscalao={};
 rows.forEach(x=>{const esc=x.record.escalao||"sem escalão";
-  if(!byEscalao[esc])byEscalao[esc]={escalao:esc,records:0,active:0,status:"disponivel"};
-  byEscalao[esc].records++;
-  if(activeRows.includes(x)){byEscalao[esc].active++;
-    if(priority[x.status]>priority[byEscalao[esc].status])
-      byEscalao[esc].status=x.status;}});
+if(!byEscalao[esc])byEscalao[esc]={escalao:esc,records:0,active:0,status:"disponivel"};
+byEscalao[esc].records++;
+if(activeRows.includes(x)){byEscalao[esc].active++;
+if(priority[x.status]>priority[byEscalao[esc].status])
+byEscalao[esc].status=x.status;}});
 return {cipa:key,escalao:normalizeEscalao(escalao,escalao)||text(escalao,60),
-  teamEntityId:text(teamEntityId,200),date:when,status,
-  label:AVAILABILITY_LABELS[status],active:status!=="disponivel",
-  record:r,recordId:r?.id||"",restriction:r?.restriction||"",
-  zone:r?.zone||"",episodeType:r?.episodeType||r?.kind||"",
-  start:chosen?.start||"",end:chosen?.end||"",
-  returnDate:r?.returnDate||"",
-  overdue:!!r?.returnDate&&r.returnDate<when&&status!=="disponivel",
-  noReturnDate:!!chosen&&status!=="disponivel"&&!r?.returnDate&&!chosen.end,
-  recovery,recoveryDetail:recovery?.detail||"",
-  byEscalao:Object.values(byEscalao),
-  history:rows.map(x=>x.record),records:rows.map(x=>x.record)};}
+teamEntityId:text(teamEntityId,200),date:when,status,
+label:AVAILABILITY_LABELS[status],active:status!=="disponivel",
+record:r,recordId:r?.id||"",restriction:r?.restriction||"",
+zone:r?.zone||"",episodeType:r?.episodeType||r?.kind||"",
+start:chosen?.start||"",end:chosen?.end||"",
+returnDate:r?.returnDate||"",
+overdue:!!r?.returnDate&&r.returnDate<when&&status!=="disponivel",
+noReturnDate:!!chosen&&status!=="disponivel"&&!r?.returnDate&&!chosen.end,
+recovery,recoveryDetail:recovery?.detail||"",
+byEscalao:Object.values(byEscalao),
+history:rows.map(x=>x.record),records:rows.map(x=>x.record)};}
 function gestaoAvailabilityForOccurrence(store,occ){
 const participants=occ?.participants||[];
 const rows=participants.map(p=>{
-  const st=gestaoAvailabilityStatus(store,p.cipa||"",occ.escalao,
-    occ.teamEntityId,occ.date,p);
-  return {cipa:p.cipa||"",numero:p.numero??null,nome:p.nome||"",
-    convocada:p.convocada!==false,intencao:p.intencao,presenca:p.presenca,
-    status:st.status,label:st.label,active:st.active,recordId:st.recordId,
-    restriction:st.restriction,zone:st.zone||"",returnDate:st.returnDate,
-    overdue:st.overdue,recoveryDetail:st.recoveryDetail,
-    byEscalao:st.byEscalao};});
+const st=gestaoAvailabilityStatus(store,p.cipa||"",occ.escalao,
+occ.teamEntityId,occ.date,p);
+return {cipa:p.cipa||"",numero:p.numero??null,nome:p.nome||"",
+convocada:p.convocada!==false,intencao:p.intencao,presenca:p.presenca,
+status:st.status,label:st.label,active:st.active,recordId:st.recordId,
+restriction:st.restriction,zone:st.zone||"",returnDate:st.returnDate,
+overdue:st.overdue,recoveryDetail:st.recoveryDetail,
+byEscalao:st.byEscalao};});
 const counted=rows.filter(r=>r.convocada);
 const counts={total:counted.length,disponivel:0,limitada:0,indisponivel:0,
-  "em-retorno":0,alertas:0};
+"em-retorno":0,alertas:0};
 counted.forEach(r=>{counts[r.status]=(counts[r.status]||0)+1;
-  if(r.active)counts.alertas++;});
+if(r.active)counts.alertas++;});
 const warnings=counted.filter(r=>r.active).map(r=>({
-  cipa:r.cipa,nome:r.nome,status:r.status,restriction:r.restriction,
-  returnDate:r.returnDate,recordId:r.recordId,
-  occurrenceId:occ?.occurrenceId||"",refTab:"disponibilidade",refId:r.recordId,
-  detail:r.nome+" · "+r.label+(r.restriction?" · "+r.restriction:"")+
-    (r.returnDate?" · retorno "+r.returnDate:" · sem data de retorno")+
-    (r.recoveryDetail?" · "+r.recoveryDetail:"")}));
+cipa:r.cipa,nome:r.nome,status:r.status,restriction:r.restriction,
+returnDate:r.returnDate,recordId:r.recordId,
+occurrenceId:occ?.occurrenceId||"",refTab:"disponibilidade",refId:r.recordId,
+detail:r.nome+" · "+r.label+(r.restriction?" · "+r.restriction:"")+
+(r.returnDate?" · retorno "+r.returnDate:" · sem data de retorno")+
+(r.recoveryDetail?" · "+r.recoveryDetail:"")}));
 return {occurrenceId:occ?.occurrenceId||"",eventId:occ?.eventId||"",
-  date:occ?.date||"",escalao:occ?.escalao||"",
-  teamEntityId:occ?.teamEntityId||"",rows,counts,warnings,alerts:warnings};}
+date:occ?.date||"",escalao:occ?.escalao||"",
+teamEntityId:occ?.teamEntityId||"",rows,counts,warnings,alerts:warnings};}
 function loadPart(part,fallbackDuration,fallbackIntensity){
 if(part==null)return null;
 if(typeof part==="number")return {durationMin:fallbackDuration||0,
-  intensity:fallbackIntensity||0,load:part};
+intensity:fallbackIntensity||0,load:part};
 if(!isObj(part))return null;
 const durationMin=Math.max(0,Number(part.durationMin??part.duration??
-  part.minutes??part.min??part.tempoMin??fallbackDuration)||0);
+part.minutes??part.min??part.tempoMin??fallbackDuration)||0);
 const intensity=Math.max(0,Math.min(10,Number(part.intensity??
-  part.intensidade??part.rpe??part.srpe??fallbackIntensity)||0));
+part.intensidade??part.rpe??part.srpe??fallbackIntensity)||0));
 const declared=numOrNull(part.load??part.carga??part.au);
 return {durationMin,intensity,
-  load:declared!=null?declared:(durationMin&&intensity?durationMin*intensity:null)};}
+load:declared!=null?declared:(durationMin&&intensity?durationMin*intensity:null)};}
 function blocksOf(session){
 const raw=Array.isArray(session?.blocksData)?session.blocksData:
-  Array.isArray(session?.blocks)?session.blocks:[];
+Array.isArray(session?.blocks)?session.blocks:[];
 if(raw.length)return raw;
 return String(session?.blocks||"").split("\n").filter(Boolean).map(line=>{
-  const p=line.split("|").map(x=>x.trim());
-  return {kind:p[0]||"",title:p[1]||"",durationMin:Number(p[2])||0,
-    sets:Number(p[3])||0,groups:p[4]||"",material:p[5]||"",
-    intensity:p[6]===""||p[6]==null?null:Number(p[6])||0,
-    criteria:p[7]||"",playbook:p[8]||"",status:p[9]||"planeado",
-    actualMinutes:p[10]===""||p[10]==null?null:Number(p[10])||0,
-    actualIntensity:p[11]===""||p[11]==null?null:Number(p[11])||0,
-    ref:p[12]||""};});}
+const p=line.split("|").map(x=>x.trim());
+return {kind:p[0]||"",title:p[1]||"",durationMin:Number(p[2])||0,
+sets:Number(p[3])||0,groups:p[4]||"",material:p[5]||"",
+intensity:p[6]===""||p[6]==null?null:Number(p[6])||0,
+criteria:p[7]||"",playbook:p[8]||"",status:p[9]||"planeado",
+actualMinutes:p[10]===""||p[10]==null?null:Number(p[10])||0,
+actualIntensity:p[11]===""||p[11]==null?null:Number(p[11])||0,
+ref:p[12]||""};});}
 function gestaoSessionLoad(session){
 const s=isObj(session)?session:{};
 const blocks=blocksOf(s).map(b=>{
-  const durationMin=Math.max(0,Number(b?.durationMin??b?.duration??
-    b?.minutes??b?.min)||0);
-  const rawIntensity=b?.intensity??b?.intensidade??b?.rpe;
-  const intensity=rawIntensity==null||rawIntensity===""?null:
-    Math.max(0,Math.min(10,Number(rawIntensity)||0));
-  const sets=Math.max(0,Number(b?.sets??b?.series??b?.séries)||0);
-  const state=b?.status||b?.state||"planeado";
-  const actualMinutes=b?.actualMinutes==null||b?.actualMinutes===""?null:
-    Math.max(0,Number(b.actualMinutes)||0);
-  const actualIntensity=b?.actualIntensity==null||b?.actualIntensity===""?null:
-    Math.max(0,Math.min(10,Number(b.actualIntensity)||0));
-  const done=["feito","alterado"].includes(state);
-  return {...(isObj(b)?clone(b):{title:text(b,120)}),durationMin,intensity,sets,
-    status:state,state,actualMinutes,actualIntensity,
-    load:durationMin&&intensity?durationMin*intensity:null,
-    actualLoad:done&&actualMinutes!=null&&actualIntensity?
-      actualMinutes*actualIntensity:null};});
+const durationMin=Math.max(0,Number(b?.durationMin??b?.duration??
+b?.minutes??b?.min)||0);
+const rawIntensity=b?.intensity??b?.intensidade??b?.rpe;
+const intensity=rawIntensity==null||rawIntensity===""?null:
+Math.max(0,Math.min(10,Number(rawIntensity)||0));
+const sets=Math.max(0,Number(b?.sets??b?.series??b?.séries)||0);
+const state=b?.status||b?.state||"planeado";
+const actualMinutes=b?.actualMinutes==null||b?.actualMinutes===""?null:
+Math.max(0,Number(b.actualMinutes)||0);
+const actualIntensity=b?.actualIntensity==null||b?.actualIntensity===""?null:
+Math.max(0,Math.min(10,Number(b.actualIntensity)||0));
+const done=["feito","alterado"].includes(state);
+return {...(isObj(b)?clone(b):{title:text(b,120)}),durationMin,intensity,sets,
+status:state,state,actualMinutes,actualIntensity,
+load:durationMin&&intensity?durationMin*intensity:null,
+actualLoad:done&&actualMinutes!=null&&actualIntensity?
+actualMinutes*actualIntensity:null};});
 const blockDuration=blocks.reduce((n,b)=>n+b.durationMin,0);
 const blockLoads=blocks.map(b=>b.load).filter(v=>v!=null);
 const blockLoad=blockLoads.length?blockLoads.reduce((n,v)=>n+v,0):null;
 const doneBlocks=blocks.filter(b=>["feito","alterado"].includes(b.state));
 const blockActualLoads=doneBlocks.map(b=>b.actualLoad).filter(v=>v!=null);
 const blockActualLoad=blockActualLoads.length?
-  blockActualLoads.reduce((n,v)=>n+v,0):null;
+blockActualLoads.reduce((n,v)=>n+v,0):null;
 const blockActualMin=doneBlocks.reduce((n,b)=>n+(b.actualMinutes||0),0);
 const baseDuration=Math.max(0,Number(s.durationMin)||0)||blockDuration;
 const baseIntensity=Math.max(0,Math.min(10,Number(s.intensity)||0));
 const planned=loadPart(s.planned,baseDuration,baseIntensity)||
-  {durationMin:baseDuration,intensity:baseIntensity,
-   load:blocks.length?blockLoad:
-     (baseDuration&&baseIntensity?baseDuration*baseIntensity:null)};
+{durationMin:baseDuration,intensity:baseIntensity,
+load:blocks.length?blockLoad:
+(baseDuration&&baseIntensity?baseDuration*baseIntensity:null)};
 const actualDeclared=loadPart(s.actual,0,0);
 const actual=actualDeclared&&actualDeclared.load!=null?actualDeclared:
-  blockActualLoad!=null?{durationMin:blockActualMin,intensity:0,
-    load:blockActualLoad}:actualDeclared;
+blockActualLoad!=null?{durationMin:blockActualMin,intensity:0,
+load:blockActualLoad}:actualDeclared;
 const actualLoad=actual?.load??null,plannedLoad=planned.load??null;
 return {id:s.id||"",date:recordDate(s),escalao:s.escalao||"",
-  durationMin:actual?.durationMin||planned.durationMin||baseDuration,
-  plannedDurationMin:planned.durationMin||0,
-  actualDurationMin:actual?.durationMin||0,
-  intensity:actual?.intensity||planned.intensity||baseIntensity,
-  plannedIntensity:planned.intensity||0,actualIntensity:actual?.intensity||0,
-  plannedLoad,actualLoad,load:actualLoad??plannedLoad,
-  planned:plannedLoad,actual:actualLoad,
-  plannedMin:planned.durationMin||0,actualMin:actual?.durationMin||0,
-  blockLoad,blocks,blockCount:blocks.length,
-  knownBlockLoads:blockLoads.length,
-  doneBlocks:doneBlocks.length,
-  omittedBlocks:blocks.filter(b=>b.state==="omitido").length,
-  knownActualBlocks:blockActualLoads.length,
-  completionPct:plannedLoad&&actualLoad!=null?pctOf(actualLoad,plannedLoad):null,
-  deviation:plannedLoad!=null&&actualLoad!=null?actualLoad-plannedLoad:null,
-  deviationPct:plannedLoad&&actualLoad!=null?
-    Math.round(1000*(actualLoad-plannedLoad)/plannedLoad)/10:null};}
+durationMin:actual?.durationMin||planned.durationMin||baseDuration,
+plannedDurationMin:planned.durationMin||0,
+actualDurationMin:actual?.durationMin||0,
+intensity:actual?.intensity||planned.intensity||baseIntensity,
+plannedIntensity:planned.intensity||0,actualIntensity:actual?.intensity||0,
+plannedLoad,actualLoad,load:actualLoad??plannedLoad,
+planned:plannedLoad,actual:actualLoad,
+plannedMin:planned.durationMin||0,actualMin:actual?.durationMin||0,
+blockLoad,blocks,blockCount:blocks.length,
+knownBlockLoads:blockLoads.length,
+doneBlocks:doneBlocks.length,
+omittedBlocks:blocks.filter(b=>b.state==="omitido").length,
+knownActualBlocks:blockActualLoads.length,
+completionPct:plannedLoad&&actualLoad!=null?pctOf(actualLoad,plannedLoad):null,
+deviation:plannedLoad!=null&&actualLoad!=null?actualLoad-plannedLoad:null,
+deviationPct:plannedLoad&&actualLoad!=null?
+Math.round(1000*(actualLoad-plannedLoad)/plannedLoad)/10:null};}
 function gestaoDirection(r){
 const d=keyText(r?.direction);
 if(["min","menor","tempo"].includes(d))return "min";
 if(["max","maior"].includes(d))return "max";
 const t=keyText(r?.testType),u=keyText(r?.unit),
-  what=keyText([r?.title,r?.indicator].join(" "));
+what=keyText([r?.title,r?.indicator].join(" "));
 if(["sprint","direccao","resistencia"].includes(t))return "min";
 if(["salto","forca","remate"].includes(t))return "max";
 if(["s","seg","segundos"].includes(u)&&
-  /sprint|tempo|direccao|agilidade|resistencia/.test(what))return "min";
+/sprint|tempo|direccao|agilidade|resistencia/.test(what))return "min";
 return "max";}
 function attemptRows(r){
 if(Array.isArray(r?.attemptsData)&&r.attemptsData.length)
-  return r.attemptsData.map(a=>isObj(a)?
-    {value:numOrNull(a.value??a.valor??a.result),
-     valid:a.valid!==false&&a.valida!==false,unit:a.unit||"",note:a.note||""}:
-    {value:numOrNull(a),valid:true,unit:"",note:""});
+return r.attemptsData.map(a=>isObj(a)?
+{value:numOrNull(a.value??a.valor??a.result),
+valid:a.valid!==false&&a.valida!==false,unit:a.unit||"",note:a.note||""}:
+{value:numOrNull(a),valid:true,unit:"",note:""});
 return String(r?.attempts||"").split("\n").map(l=>l.trim()).filter(Boolean)
-  .map(line=>{const q=line.split("|").map(x=>x.trim());
-    return {value:numOrNull(q[0]),unit:q[1]||"",
-      valid:!["invalida","inválida"].includes(keyText(q[2])),
-      note:q.slice(3).join(" | ")};});}
+.map(line=>{const q=line.split("|").map(x=>x.trim());
+return {value:numOrNull(q[0]),unit:q[1]||"",
+valid:!["invalida","inválida"].includes(keyText(q[2])),
+note:q.slice(3).join(" | ")};});}
 function attemptValue(r){
 const rows=attemptRows(r);
 if(rows.length){const values=rows.filter(a=>a.valid&&a.value!=null)
-    .map(a=>a.value);
-  return values.length?(gestaoDirection(r)==="min"?
-    Math.min(...values):Math.max(...values)):null;}
+.map(a=>a.value);
+return values.length?(gestaoDirection(r)==="min"?
+Math.min(...values):Math.max(...values)):null;}
 return numOrNull(r?.value);}
 const gestaoBestAttempt=r=>({value:attemptValue(r),
-  direction:gestaoDirection(r),
-  attempts:attemptRows(r).length,
-  validAttempts:attemptRows(r).filter(a=>a.valid&&a.value!=null).length});
+direction:gestaoDirection(r),
+attempts:attemptRows(r).length,
+validAttempts:attemptRows(r).filter(a=>a.valid&&a.value!=null).length});
 const titleMatch=(r,title)=>!title||keyText(r.title)===keyText(title)||
-  keyText(r.indicator)===keyText(title);
+keyText(r.indicator)===keyText(title);
 function gestaoDevelopmentSeries(records,cipa,title,indicator){
 let escalaoFilter="";
 if(records&&!Array.isArray(records)&&(records.gestao||records.development)&&
-   indicator!==undefined){
-  escalaoFilter=cipa;const athlete=title;
-  records=records.gestao?.development||records.development||[];
-  title=indicator;cipa=athlete;}
+indicator!==undefined){
+escalaoFilter=cipa;const athlete=title;
+records=records.gestao?.development||records.development||[];
+title=indicator;cipa=athlete;}
 const rows=(Array.isArray(records)?records:records?.development||[])
-  .map(r=>normalizeGestaoRecord(r)).filter(Boolean)
-  .filter(r=>!r.archived&&r.status!=="arquivado"&&
-    ["teste","avaliacao"].includes(r.kind)&&
-    (!escalaoFilter||escalaoEq(r.escalao,escalaoFilter))&&
-    (!cipa||String(r.cipa||"")===String(cipa)||
-     keyText(r.nome)===keyText(cipa))&&titleMatch(r,title))
-  .map(r=>({id:r.id,date:recordDate(r),value:attemptValue(r),unit:r.unit||"",
-    title:r.title,indicator:r.indicator||"",kind:r.kind,escalao:r.escalao,
-    nome:r.nome||"",numero:r.numero??null,area:r.area||"",
-    testType:r.testType||"",direction:gestaoDirection(r),
-    conditions:r.conditions||"",attempts:attemptRows(r).length,
-    validAttempts:attemptRows(r).filter(a=>a.valid&&a.value!=null).length,
-    teamEntityId:r.teamEntityId||"",position:r.position||"",
-    scaleMin:r.scaleMin??null,scaleMax:r.scaleMax??null,
-    attemptsData:r.attemptsData??null,protocol:r.protocol||"",
-    record:r}))
-  .filter(r=>r.value!=null)
-  .sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
+.map(r=>normalizeGestaoRecord(r)).filter(Boolean)
+.filter(r=>!r.archived&&r.status!=="arquivado"&&
+["teste","avaliacao"].includes(r.kind)&&
+(!escalaoFilter||escalaoEq(r.escalao,escalaoFilter))&&
+(!cipa||String(r.cipa||"")===String(cipa)||
+keyText(r.nome)===keyText(cipa))&&titleMatch(r,title))
+.map(r=>({id:r.id,date:recordDate(r),value:attemptValue(r),unit:r.unit||"",
+title:r.title,indicator:r.indicator||"",kind:r.kind,escalao:r.escalao,
+nome:r.nome||"",numero:r.numero??null,area:r.area||"",
+testType:r.testType||"",direction:gestaoDirection(r),
+conditions:r.conditions||"",attempts:attemptRows(r).length,
+validAttempts:attemptRows(r).filter(a=>a.valid&&a.value!=null).length,
+teamEntityId:r.teamEntityId||"",position:r.position||"",
+scaleMin:r.scaleMin??null,scaleMax:r.scaleMax??null,
+attemptsData:r.attemptsData??null,protocol:r.protocol||"",
+record:r}))
+.filter(r=>r.value!=null)
+.sort((a,b)=>a.date.localeCompare(b.date)||a.id.localeCompare(b.id));
 const values=rows.map(r=>r.value),first=rows[0]||null,last=rows.at(-1)||null;
 const delta=first&&last&&rows.length>1?last.value-first.value:null;
 return {cipa:text(cipa,40),title:text(title,160)||last?.title||"",
-  unit:last?.unit||"",rows,points:rows,series:rows,n:rows.length,first,last,
-  min:values.length?Math.min(...values):null,
-  max:values.length?Math.max(...values):null,
-  mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,
-  delta,deltaPct:delta!=null&&first.value?
-    Math.round(1000*delta/Math.abs(first.value))/10:null,
-  direction:rows[0]?.direction||"max",
-  improved:delta==null||delta===0?null:
-    (rows[0]?.direction==="min"?delta<0:delta>0),
-  trend:delta==null||delta===0?"estável":delta>0?"subida":"descida"};}
+unit:last?.unit||"",rows,points:rows,series:rows,n:rows.length,first,last,
+min:values.length?Math.min(...values):null,
+max:values.length?Math.max(...values):null,
+mean:values.length?values.reduce((a,b)=>a+b,0)/values.length:null,
+delta,deltaPct:delta!=null&&first.value?
+Math.round(1000*delta/Math.abs(first.value))/10:null,
+direction:rows[0]?.direction||"max",
+improved:delta==null||delta===0?null:
+(rows[0]?.direction==="min"?delta<0:delta>0),
+trend:delta==null||delta===0?"estável":delta>0?"subida":"descida"};}
 function positionMatch(r,position){
 if(!position)return true;
 const wanted=keyText(position);
 const values=[r.position,r.positions].flatMap(v=>
-  Array.isArray(v)?v:String(v||"").split(/[,/;|]/)).map(keyText).filter(Boolean);
+Array.isArray(v)?v:String(v||"").split(/[,/;|]/)).map(keyText).filter(Boolean);
 return values.some(v=>v===wanted||v.includes(wanted)||wanted.includes(v));}
 function gestaoComparison(records,options={},indicator,athlete){
 if(typeof options==="string"){
-  const escalaoArg=options;
-  records=records?.gestao?.development||records?.development||records;
-  options={escalao:escalaoArg,title:indicator||"",athlete:athlete||""};}
+const escalaoArg=options;
+records=records?.gestao?.development||records?.development||records;
+options={escalao:escalaoArg,title:indicator||"",athlete:athlete||""};}
 const {escalao="",position="",title=""}=options||{};
 const source=Array.isArray(records)?records:
-  records?.gestao?.development||records?.development||[];
+records?.gestao?.development||records?.development||[];
 const latest=new Map();
 source.map(r=>normalizeGestaoRecord(r)).filter(Boolean)
-  .filter(r=>!r.archived&&r.status!=="arquivado"&&
-    ["teste","avaliacao"].includes(r.kind)&&
-    escalaoEq(r.escalao,escalao)&&positionMatch(r,position)&&
-    titleMatch(r,title)&&attemptValue(r)!=null)
-  .forEach(r=>{const k=r.cipa||keyText(r.nome)||r.id,prev=latest.get(k);
-    if(!prev||recordDate(r)>=recordDate(prev))latest.set(k,r);});
+.filter(r=>!r.archived&&r.status!=="arquivado"&&
+["teste","avaliacao"].includes(r.kind)&&
+escalaoEq(r.escalao,escalao)&&positionMatch(r,position)&&
+titleMatch(r,title)&&attemptValue(r)!=null)
+.forEach(r=>{const k=r.cipa||keyText(r.nome)||r.id,prev=latest.get(k);
+if(!prev||recordDate(r)>=recordDate(prev))latest.set(k,r);});
 const direction=gestaoDirection([...latest.values()][0]||{});
 const base=[...latest.values()].map(r=>({id:r.id,cipa:r.cipa||"",
-  numero:r.numero,nome:r.nome||"",escalao:r.escalao,
-  position:Array.isArray(r.position)?r.position.join(", "):(r.position||r.positions||""),
-  title:r.title,date:recordDate(r),value:attemptValue(r),unit:r.unit||"",
-  direction:gestaoDirection(r),record:r}))
-  .sort((a,b)=>(direction==="min"?a.value-b.value:b.value-a.value)||
-    a.nome.localeCompare(b.nome,"pt"));
+numero:r.numero,nome:r.nome||"",escalao:r.escalao,
+position:Array.isArray(r.position)?r.position.join(", "):(r.position||r.positions||""),
+title:r.title,date:recordDate(r),value:attemptValue(r),unit:r.unit||"",
+direction:gestaoDirection(r),record:r}))
+.sort((a,b)=>(direction==="min"?a.value-b.value:b.value-a.value)||
+a.nome.localeCompare(b.nome,"pt"));
 const values=base.map(r=>r.value),n=values.length;
 const mean=n?values.reduce((a,b)=>a+b,0)/n:null;
 const sorted=[...values].sort((a,b)=>a-b);
 const median=n?(n%2?sorted[(n-1)/2]:(sorted[n/2-1]+sorted[n/2])/2):null;
 const sd=n&&mean!=null?Math.sqrt(values.reduce((s,v)=>s+(v-mean)**2,0)/n):null;
 const rows=base.map((r,i)=>({...r,rank:i+1,
-  percentile:n>1?Math.round(1000*(n-1-i)/(n-1))/10:100,
-  deltaMean:mean==null?null:r.value-mean,
-  zScore:sd?Math.round(100*(r.value-mean)/sd)/100:null}));
+percentile:n>1?Math.round(1000*(n-1-i)/(n-1))/10:100,
+deltaMean:mean==null?null:r.value-mean,
+zScore:sd?Math.round(100*(r.value-mean)/sd)/100:null}));
 return {escalao:normalizeEscalao(escalao,escalao)||text(escalao,60),
-  position:text(position,120),title:text(title,160),direction,
-  sampleWarning:n<3?"amostra pequena (n="+n+"): sem conclusao":null,
-  unit:rows[0]?.unit||"",n,mean,median,sd,
-  min:n?Math.min(...values):null,max:n?Math.max(...values):null,rows};}
+position:text(position,120),title:text(title,160),direction,
+sampleWarning:n<3?"amostra pequena (n="+n+"): sem conclusao":null,
+unit:rows[0]?.unit||"",n,mean,median,sd,
+min:n?Math.min(...values):null,max:n?Math.max(...values):null,rows};}
 function gestaoLibrarySearch(records,query,filters={}){
 const source=Array.isArray(records)?records:
-  records?.gestao?.library||records?.library||[];
+records?.gestao?.library||records?.library||[];
 const tokens=keyText(query||filters.q||"").split(/\s+/).filter(Boolean);
 return source.map(r=>normalizeGestaoRecord(r)).filter(Boolean)
-  .filter(r=>{
-    if(filters.archived===true&&!r.archived)return false;
-    if(filters.archived!==true&&!filters.includeArchived&&r.archived)return false;
-    if(filters.escalao&&!escalaoEq(r.escalao,filters.escalao))return false;
-    if(filters.category&&keyText(r.category)!==keyText(filters.category))return false;
-    if(filters.kind&&keyText(r.kind)!==keyText(filters.kind))return false;
-    if(filters.teamEntityId&&r.teamEntityId!==filters.teamEntityId)return false;
-    if(filters.season&&r.season!==String(filters.season).replace("/","-"))return false;
-    if(filters.teamName&&keyText(r.teamName)!==keyText(filters.teamName))return false;
-    if(filters.favourite&&!r.favourite)return false;
-    if(filters.position&&!positionMatch(r,filters.position))return false;
-    if(filters.tag&&!(r.tags||[]).some(t=>keyText(t)===keyText(filters.tag)))return false;
-    return true;})
-  .map(r=>{
-    const fields={title:keyText(r.title),category:keyText(r.category),
-      objective:keyText(r.objective),tags:keyText((r.tags||[]).join(" ")),
-      positions:keyText([r.position,r.positions].flat().join(" ")),
-      description:keyText(r.description),notes:keyText(r.notes),
-      material:keyText(r.material),space:keyText(r.space),
-      team:keyText([r.teamName,r.season,r.escalao].join(" ")),
-      attachTo:keyText(r.attachTo),kind:keyText(r.kind)};
-    const haystack=Object.values(fields).join(" ");
-    if(tokens.some(t=>!haystack.includes(t)))return null;
-    let score=r.favourite?5:0;
-    tokens.forEach(t=>{if(fields.title.includes(t))score+=10;
-      if(fields.tags.includes(t)||fields.category.includes(t))score+=6;
-      if(fields.objective.includes(t)||fields.positions.includes(t))score+=4;
-      if(fields.description.includes(t)||fields.notes.includes(t))score+=2;});
-    return {...r,score,searchScore:score};})
-  .filter(Boolean)
-  .sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,"pt"));}
+.filter(r=>{
+if(filters.archived===true&&!r.archived)return false;
+if(filters.archived!==true&&!filters.includeArchived&&r.archived)return false;
+if(filters.escalao&&!escalaoEq(r.escalao,filters.escalao))return false;
+if(filters.category&&keyText(r.category)!==keyText(filters.category))return false;
+if(filters.kind&&keyText(r.kind)!==keyText(filters.kind))return false;
+if(filters.teamEntityId&&r.teamEntityId!==filters.teamEntityId)return false;
+if(filters.season&&r.season!==String(filters.season).replace("/","-"))return false;
+if(filters.teamName&&keyText(r.teamName)!==keyText(filters.teamName))return false;
+if(filters.favourite&&!r.favourite)return false;
+if(filters.position&&!positionMatch(r,filters.position))return false;
+if(filters.tag&&!(r.tags||[]).some(t=>keyText(t)===keyText(filters.tag)))return false;
+return true;})
+.map(r=>{
+const fields={title:keyText(r.title),category:keyText(r.category),
+objective:keyText(r.objective),tags:keyText((r.tags||[]).join(" ")),
+positions:keyText([r.position,r.positions].flat().join(" ")),
+description:keyText(r.description),notes:keyText(r.notes),
+material:keyText(r.material),space:keyText(r.space),
+team:keyText([r.teamName,r.season,r.escalao].join(" ")),
+attachTo:keyText(r.attachTo),kind:keyText(r.kind)};
+const haystack=Object.values(fields).join(" ");
+if(tokens.some(t=>!haystack.includes(t)))return null;
+let score=r.favourite?5:0;
+tokens.forEach(t=>{if(fields.title.includes(t))score+=10;
+if(fields.tags.includes(t)||fields.category.includes(t))score+=6;
+if(fields.objective.includes(t)||fields.positions.includes(t))score+=4;
+if(fields.description.includes(t)||fields.notes.includes(t))score+=2;});
+return {...r,score,searchScore:score};})
+.filter(Boolean)
+.sort((a,b)=>b.score-a.score||a.title.localeCompare(b.title,"pt"));}
 function gestaoAthleteLoad(store,athlete,options={}){
 const who=isObj(athlete)?athlete:{cipa:text(athlete,40),nome:"",numero:null};
 const today=dateOnly(options.today)||new Date().toISOString().slice(0,10);
@@ -356,22 +365,22 @@ const to=dateOnly(options.to)||today;
 const g=gestaoOf(store);
 const buckets=new Map();
 const bucket=(escalao,teamEntityId,teamName)=>{
-  const esc=normalizeEscalao(escalao,escalao)||text(escalao,60)||"sem escalão";
-  const derived=teamName?"equipa:"+keyText(teamName).replace(/[^a-z0-9]+/g,"-")+
-    ":"+keyText(esc).replace(/[^a-z0-9]+/g,"-"):"";
-  const key=esc+"|"+(teamEntityId||derived||keyText(teamName));
-  if(!buckets.has(key))buckets.set(key,{escalao:esc,
-    teamEntityId:teamEntityId||"",teamName:teamName||"",
-    trainMinutes:0,gameMinutes:0,sessionMinutes:0,totalMinutes:0,
-    rpeLoad:0,rpeKnown:0,rpeDenominator:0,trainings:0,present:0,
-    absent:0,convocadas:0,games:0,sessions:0});
-  return buckets.get(key);};
+const esc=normalizeEscalao(escalao,escalao)||text(escalao,60)||"sem escalão";
+const derived=teamName?"equipa:"+keyText(teamName).replace(/[^a-z0-9]+/g,"-")+
+":"+keyText(esc).replace(/[^a-z0-9]+/g,"-"):"";
+const key=esc+"|"+(teamEntityId||derived||keyText(teamName));
+if(!buckets.has(key))buckets.set(key,{escalao:esc,
+teamEntityId:teamEntityId||"",teamName:teamName||"",
+trainMinutes:0,gameMinutes:0,sessionMinutes:0,totalMinutes:0,
+rpeLoad:0,rpeKnown:0,rpeDenominator:0,trainings:0,present:0,
+absent:0,convocadas:0,games:0,sessions:0});
+return buckets.get(key);};
 const countedTrainings=new Set();
 (store?.treinos||[]).filter(t=>!(store.deletedTreinos||{})[t.id])
-  .forEach(t=>{const date=recordDate(t)||dateOnly(t.date);
-    if(!date||date<from||date>to)return;
-    const p=(t.presencas||[]).find(x=>sameAthlete(x,who));
-    if(!p)return;countedTrainings.add(t.id);
+.forEach(t=>{const date=recordDate(t)||dateOnly(t.date);
+if(!date||date<from||date>to)return;
+const p=(t.presencas||[]).find(x=>sameAthlete(x,who));
+if(!p)return;countedTrainings.add(t.id);
     const b=bucket(t.escalao,t.teamEntityId,t.teamEntityName||t.teamName);
     b.trainings++;b.convocadas++;
     if(p.presente){b.present++;const min=Number(p.duracaoMin)||0;
@@ -487,7 +496,7 @@ const days=Math.max(7,Math.min(90,Number(options.days)||28));
 const from=gestaoAddDays(end,-(days-1));
 const threshold=Math.max(2,Number(options.threshold)||2);
 const occ=gestaoOccurrences(store,from,end,{includeFap:true})
-  .filter(o=>escalaoEq(o.escalao,escalao)&&o.status!=="cancelado");
+  .filter(o=>escalaoEq(o.escalao,escalao)&&inSel(store,o)&&o.status!=="cancelado");
 const byAthlete=new Map();
 occ.forEach(o=>(o.participants||[]).filter(p=>p.convocada!==false).forEach(p=>{
   const k=p.cipa||gestaoAthleteKey(p);
@@ -843,28 +852,13 @@ if(type==="resumo-pos-jogo"){
 if(type==="resumo"&&occ&&opts.occurrenceId)
   return [`RESUMO — ${occ.teamEntityName||occ.teamName} · ${occ.escalao}`,
     occLine(occ),gestaoConvocatoriaText(occ)].join("\n");
-const target=escalao||occ?.escalao||"Sénior Feminino";
+const target=escalao||occ?.escalao||selectedEscaloesOf(store)[0]||"";
 return gestaoWeeklyReport(store,target,today);}
 function gestaoArchiveSeason(gestao,season,now,deviceId){
-const book=gestaoOf(gestao);
-const target=text(season,20).replace("/","-")||
-  seasonOfDate(new Date().toISOString().slice(0,10));
-const at=stamp(now)||new Date().toISOString();
-let events=0,records=0;
-book.events=book.events.map(e=>{
-  if(e.archived||(e.season||seasonOfDate(e.date))!==target)return e;
-  events++;const next={...clone(e),archived:true,updatedAt:at};
-  stampLocalEdit(e,next,at);return normalizeGestaoEvent(next);});
-GESTAO_COLLECTIONS.forEach(name=>{
-  if(name==="audit")return;
-  book[name]=book[name].map(r=>{
-    const rSeason=r.season||seasonOfDate(recordDate(r));
-    if(r.archived||rSeason!==target)return r;
-    records++;const next={...clone(r),archived:true,updatedAt:at};
-    stampLocalEdit(r,next,at);return normalizeGestaoRecord(next);});});
-appendGestaoAudit(book,gestaoAuditEntry("arquivar","gestao",
-  {id:"epoca-"+target,title:"Arquivar época "+target,season:target},at,deviceId,
-  `eventos ${events} · registos ${records}`));
+const book=gestaoOf(gestao),target=text(season,20).replace("/","-")||seasonOfDate(new Date().toISOString().slice(0,10)),at=stamp(now)||new Date().toISOString();let events=0,records=0;
+book.events=book.events.map(e=>{if(e.archived||(e.season||seasonOfDate(e.date))!==target)return e;events++;const next={...clone(e),archived:true,updatedAt:at};stampLocalEdit(e,next,at);return normalizeGestaoEvent(next);});
+GESTAO_COLLECTIONS.forEach(name=>{if(name==="audit"||name==="myTeams")return;book[name]=book[name].map(r=>{if(r.archived||(r.season||seasonOfDate(recordDate(r)))!==target)return r;records++;const next={...clone(r),archived:true,updatedAt:at};stampLocalEdit(r,next,at);return normalizeGestaoRecord(next);});});
+appendGestaoAudit(book,gestaoAuditEntry("arquivar","gestao",{id:"epoca-"+target,title:"Arquivar época "+target,season:target},at,deviceId,`eventos ${events} · registos ${records}`));
 return normalizeGestao(book);}
 function gestaoAlerts(store,today){
 const when=dateOnly(today)||new Date().toISOString().slice(0,10);
@@ -877,7 +871,7 @@ const add=(alert)=>alerts.push({ref:alert.refTab,
   date:"",cipa:"",nome:"",occurrenceId:"",refId:"",...alert,
   tab:alert.refTab,recordId:alert.refId||"",record:alert.refId||"",
   occurrence:alert.occurrenceId||""});
-["Sénior Feminino","Sub18 Feminino"].forEach(escalao=>{
+selectedEscaloesOf(store).forEach(escalao=>{
   const monday=gestaoWeekMonday(when),sunday=gestaoAddDays(monday,6);
   gestaoOccurrences(store,monday,sunday,{includeFap:true})
     .filter(o=>escalaoEq(o.escalao,escalao)&&o.status!=="cancelado")
@@ -895,7 +889,7 @@ const add=(alert)=>alerts.push({ref:alert.refTab,
       refTab:"agenda",refId:r.cipa||r.lastOccurrenceId,
       occurrenceId:r.lastOccurrenceId,date:r.lastDate,cipa:r.cipa,nome:r.nome,
       numerator:r.faltas,denominator:r.presencaDenominador||r.convocadas,pct:r.pct});});});
-g.availability.filter(r=>!r.archived).forEach(r=>{
+g.availability.filter(r=>!r.archived&&inSel(store,r)).forEach(r=>{
   const st=availabilityStatusOf(r),start=dateOnly(r.start)||r.date||"",
     end=dateOnly(r.end)||"";
   if(st==="fechado"){
@@ -927,13 +921,13 @@ g.availability.filter(r=>!r.archived).forEach(r=>{
       cipa:r.cipa,nome:r.nome});});
 (store?.recuperacao?.records||[]).filter(r=>dateOnly(r.date)&&
   r.date<=when&&r.date>=gestaoAddDays(when,-3)&&
-  (r.availability==="indisponivel"||r.availability==="limitada"||
+  inSel(store,r)&&(r.availability==="indisponivel"||r.availability==="limitada"||
    r.readiness==="nao-pronta"))
   .forEach(r=>add({escalao:r.escalao,kind:"recuperacao",
     title:"Recuperação sinaliza limitação",
     detail:r.nome+" · "+r.date+" · confirmar disponibilidade",
     refTab:"disponibilidade",refId:"",date:r.date,cipa:r.cipa,nome:r.nome}));
-g.operation.filter(r=>!r.archived&&r.status!=="fechado"&&r.status!=="devolvido")
+g.operation.filter(r=>!r.archived&&inSel(store,r)&&r.status!=="fechado"&&r.status!=="devolvido")
   .forEach(r=>{const due=r.dueDate||r.date;
   const who=r.nome?r.nome+" · ":"";
   if(r.kind==="documento-admin"){
@@ -973,7 +967,7 @@ g.operation.filter(r=>!r.archived&&r.status!=="fechado"&&r.status!=="devolvido")
     add({escalao:r.escalao,kind:"tarefa",title:"Tarefa com prazo próximo",
       detail:r.title+" · prazo "+due+(r.responsible?" · "+r.responsible:""),
       refTab:"operacao",refId:r.id,date:due,cipa:r.cipa,nome:r.nome});});
-["Sénior Feminino","Sub18 Feminino"].forEach(escalao=>{
+selectedEscaloesOf(store).forEach(escalao=>{
   const monday=gestaoWeekMonday(when);
   const planned=gestaoPlannedLoad(store,escalao,monday,gestaoAddDays(monday,6));
   const threshold=Number(g.settings?.cargaLimiarSemanal??
@@ -985,9 +979,9 @@ g.operation.filter(r=>!r.archived&&r.status!=="fechado"&&r.status!=="devolvido")
         " sessão(ões), "+planned.knownLoadSessions+" com carga conhecida)",
       refTab:"sessoes",refId:"",date:monday,
       numerator:planned.plannedLoad,denominator:threshold});});
-["Sénior Feminino","Sub18 Feminino"].forEach(escalao=>{
+selectedEscaloesOf(store).forEach(escalao=>{
   const latest=new Map();
-  g.development.filter(r=>!r.archived&&r.kind==="teste"&&
+  g.development.filter(r=>!r.archived&&r.kind==="teste"&&inSel(store,r)&&
     escalaoEq(r.escalao,escalao)&&recordDate(r)).forEach(r=>{
     const k=(r.cipa||keyText(r.nome))+"|"+keyText(r.indicator||r.title);
     const prev=latest.get(k);
@@ -1015,7 +1009,7 @@ return alerts.filter(a=>!resolved[keyOf(a)])
 const {gestaoCoverage,gestaoWeeklyReport}=createGestaoCobertura({
 normalizeGestao,normalizeEscalao,escalaoEq,recordDate,keyText,pctOf,
 gestaoAddDays,gestaoWeekMonday,gestaoOccurrences,gestaoWeekSummary,
-gestaoPlannedLoad,gestaoAlerts,availabilityStatusOf});
+gestaoPlannedLoad,gestaoAlerts,availabilityStatusOf,inSel});
 const {gestaoCsv,gestaoCsvAll,parseGestaoCsvPreview,parseGestaoCsv}=
   createGestaoCsv({text,keyText,dateOnly,stampOrDate,numOrNull,
     normalizeGestaoRecord,normalizeGestaoEvent,gestaoOf,GESTAO_COLLECTIONS,

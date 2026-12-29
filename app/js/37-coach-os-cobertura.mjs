@@ -4,9 +4,10 @@
 // nao sabem (objectivo, habitos, destaque, cor, seccoes). Nada inventado:
 // falta fica visivel, totais sao conferidos por somas independentes.
 // Modulo puro, sem DOM/storage/rede e sem dados de equipas embutidos.
-import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.137.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.138.0";
+import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
 
 export const COACH_OS_PREFS_VERSION = 1;
 export const COACH_OS_ACCENTS = Object.freeze([
@@ -49,6 +50,34 @@ const addDays = (dateIso, n) => { const d = new Date(dateIso + "T12:00:00");
   d.setDate(d.getDate() + n); return iso(d); };
 const keyText = v => semAcentos(text(v)).toLowerCase();
 const isTest = g => !!(g && (g.teste || g.isTest));
+export function selectedCoachTeams(store, today) {
+  const season = HandballGestao.gestaoSeasonFor(store || {}, today);
+  const teams = HandballGestao.myTeamsForSeason(store?.gestao, season).map(r => ({
+    key: r.teamEntityId, label: normalizeEscalao(r.escalao),
+    short: r.escalaoBase || escalaoBase(r.escalao), season,
+    officialKey: officialKeyForEscalao(r.escalao),
+    escalaoBase: r.escalaoBase || escalaoBase(r.escalao),
+    genero: r.genero || "", generoLabel: generoLabel(r.genero, r.escalao),
+    clubId: r.clubId || "", clubName: r.clubName || "",
+    teamEntityId: r.teamEntityId, teamEntityName: r.teamEntityName || r.teamName,
+    teamName: r.teamName || r.clubName || "", countryId: r.countryId || "",
+    countryName: r.countryName || "", role: r.role || "", primary: !!r.primary,
+    startDate: r.startDate || "", endDate: r.endDate || "" }));
+  return { season, teams };
+}
+const prefsHasContent = e => !!(e && (e.objetivo || e.meta || e.referencia ||
+  e.habitos?.length || e.jogoDestaqueId || e.updatedAt));
+export function coachPrefsForTeam(prefs, esc) {
+  const p = normalizeCoachOsPrefs(prefs);
+  const direct = p.escaloes[esc?.key];
+  if (prefsHasContent(direct)) return direct;
+  const legacyKey = esc?.officialKey || (esc?.label === "Sénior Feminino" ? "senior" :
+    esc?.label === "Sub18 Feminino" ? "sub18" : "");
+  const legacy = legacyKey ? p.escaloes[legacyKey] : null;
+  if (legacy && prefsHasContent(legacy) &&
+      (!legacy.teamEntityId || legacy.teamEntityId === esc.teamEntityId)) return legacy;
+  return direct || normalizeEscalaoPrefs(null);
+}
 
 function emptyEscalaoPrefs() {
   return { objetivo: "", objetivoData: "", meta: "", referencia: "",
@@ -101,12 +130,15 @@ export function normalizeCoachOsPrefs(input) {
   const sections = wanted
     ? COACH_OS_SECTIONS.map(s => s.key).filter(k => wanted.includes(k))
     : COACH_OS_SECTIONS.map(s => s.key);
-  const escaloes = isObj(src.escaloes) ? src.escaloes : {};
+  const raw = isObj(src.escaloes) ? src.escaloes : {};
+  const escaloes = { senior: normalizeEscalaoPrefs(raw.senior),
+    sub18: normalizeEscalaoPrefs(raw.sub18) };
+  Object.entries(raw).forEach(([k, v]) => {
+    const key = text(k, 200);
+    if (key && !(key in escaloes)) escaloes[key] = normalizeEscalaoPrefs(v); });
   return { version: COACH_OS_PREFS_VERSION, accent, sections,
     organizacao: isObj(src.organizacao) ? clone(src.organizacao) : null,
-    updatedAt: stamp(src.updatedAt),
-    escaloes: { senior: normalizeEscalaoPrefs(escaloes.senior),
-      sub18: normalizeEscalaoPrefs(escaloes.sub18) } };
+    updatedAt: stamp(src.updatedAt), escaloes };
 }
 function mergeHabitChecks(a, b) {
   const out = clone(normalizeHabitChecks(a));
@@ -125,12 +157,13 @@ export function mergeCoachOsPrefs(local, remote) {
   const a = normalizeCoachOsPrefs(local), b = normalizeCoachOsPrefs(remote);
   const globalWinner = b.updatedAt > a.updatedAt ? b : a;
   const escaloes = {};
-  ESCALOES.forEach(esc => {
-    const winner = b.escaloes[esc.key].updatedAt > a.escaloes[esc.key].updatedAt
-      ? b.escaloes[esc.key] : a.escaloes[esc.key];
-    escaloes[esc.key] = { ...clone(winner),
-      habitChecks: mergeHabitChecks(a.escaloes[esc.key].habitChecks,
-        b.escaloes[esc.key].habitChecks) };
+  [...new Set([...Object.keys(a.escaloes), ...Object.keys(b.escaloes)])]
+  .forEach(key => {
+    const av = a.escaloes[key] || normalizeEscalaoPrefs(null);
+    const bv = b.escaloes[key] || normalizeEscalaoPrefs(null);
+    const winner = bv.updatedAt > av.updatedAt ? bv : av;
+    escaloes[key] = { ...clone(winner),
+      habitChecks: mergeHabitChecks(av.habitChecks, bv.habitChecks) };
   });
   return normalizeCoachOsPrefs({ version: COACH_OS_PREFS_VERSION,
     accent: globalWinner.accent, sections: globalWinner.sections,
@@ -144,19 +177,21 @@ export function updateCoachOsPrefs(current, patch, now) {
     escaloes: { ...base.escaloes,
       ...(isObj(patch?.escaloes) ? patch.escaloes : {}) } });
   next.updatedAt = at;
-  ESCALOES.forEach(esc => {
+  Object.keys(next.escaloes).forEach(key => {
     const stripIdentity = row => ({ ...row, updatedAt: "", clubId: "",
       clubName: "", teamEntityId: "", teamEntityName: "" });
-    const before = JSON.stringify(stripIdentity(base.escaloes[esc.key]));
-    const after = JSON.stringify(stripIdentity(next.escaloes[esc.key]));
-    next.escaloes[esc.key].updatedAt = before === after
-      ? base.escaloes[esc.key].updatedAt : at;
+    const beforeRow = base.escaloes[key] || normalizeEscalaoPrefs(null);
+    const before = JSON.stringify(stripIdentity(beforeRow));
+    const after = JSON.stringify(stripIdentity(next.escaloes[key]));
+    next.escaloes[key].updatedAt = before === after ? beforeRow.updatedAt : at;
   });
   return next;
 }
 export function toggleCoachHabit(current, escalaoKey, habit, date, done, now) {
   const at = stamp(now) || new Date().toISOString();
   const prefs = normalizeCoachOsPrefs(current);
+  if (!prefs.escaloes[escalaoKey] && text(escalaoKey, 200))
+    prefs.escaloes[escalaoKey] = normalizeEscalaoPrefs(null);
   const esc = prefs.escaloes[escalaoKey];
   const name = text(habit, 80), day = dateOnly(date);
   if (!esc || !name || !day) throw new Error("Hábito Coach OS inválido.");
@@ -165,11 +200,13 @@ export function toggleCoachHabit(current, escalaoKey, habit, date, done, now) {
   esc.updatedAt = at; prefs.updatedAt = at;
   return normalizeCoachOsPrefs(prefs);
 }
-export function coachOsInterviewState(prefs) {
+export function coachOsInterviewState(prefs, teams) {
   const p = normalizeCoachOsPrefs(prefs);
   const per = {};
-  ESCALOES.forEach(esc => {
-    const e = p.escaloes[esc.key];
+  const list = Array.isArray(teams) ? teams : ESCALOES;
+  list.forEach(esc => {
+    const e = Array.isArray(teams) ? coachPrefsForTeam(p, esc) :
+      p.escaloes[esc.key] || normalizeEscalaoPrefs(null);
     const fields = { objetivo: !!e.objetivo, objetivoData: !!e.objetivoData,
       meta: !!e.meta, referencia: !!e.referencia, habitos: e.habitos.length > 0,
       jogoDestaque: !!e.jogoDestaqueId };
@@ -177,8 +214,9 @@ export function coachOsInterviewState(prefs) {
       filled: Object.values(fields).filter(Boolean).length,
       total: Object.keys(fields).length };
   });
-  return { per, filled: per.senior.filled + per.sub18.filled,
-    total: per.senior.total + per.sub18.total };
+  return { per,
+    filled: Object.values(per).reduce((n, x) => n + x.filled, 0),
+    total: Object.values(per).reduce((n, x) => n + x.total, 0) };
 }
 
 function clipRows(store) {
@@ -192,6 +230,9 @@ function clipRows(store) {
   return rows;
 }
 function teamIdentityFor(store, esc) {
+  if (esc.teamEntityId) return { clubId: esc.clubId || "",
+    clubName: esc.clubName || "", teamEntityId: esc.teamEntityId,
+    teamEntityName: esc.teamEntityName || esc.teamName || "" };
   const prefs = normalizeCoachOsPrefs(store?.coachOs).escaloes[esc.key] || {};
   const orgTeam = (store?.organizacao?.teams || []).find(t =>
     t.id === prefs.teamEntityId) || (store?.organizacao?.teams || []).find(t =>
@@ -206,9 +247,17 @@ function teamIdentityFor(store, esc) {
   return { clubId: ent.clubId, clubName: ent.clubName,
     teamEntityId: ent.teamEntityId, teamEntityName: ent.teamEntityName };
 }
+const rowForTeam = (esc, row, nameField = "teamName") => {
+  if (!esc.teamEntityId) return normalizeEscalao(row?.escalao, row?.escalao) === esc.label;
+  if (normalizeEscalao(row?.escalao, row?.escalao) !== esc.label) return false;
+  if (esc.season && row?.season && row.season !== esc.season) return false;
+  if (row?.teamEntityId) return row.teamEntityId === esc.teamEntityId;
+  const names = [esc.teamName, esc.clubName, esc.teamEntityName].filter(Boolean)
+    .map(keyText);
+  return names.includes(keyText(row?.[nameField] || row?.team || ""));
+};
 function escalaoCoverage(store, esc, today) {
-  const games = (store?.games || []).filter(g =>
-    normalizeEscalao(g.escalao, g.escalao) === esc.label);
+  const games = (store?.games || []).filter(g => rowForTeam(esc, g));
   const real = games.filter(g => !isTest(g));
   const finished = real.filter(g => g.finished);
   const events = games.reduce((n, g) => n + (g.events || []).length, 0);
@@ -219,14 +268,17 @@ function escalaoCoverage(store, esc, today) {
   const athleteKeys = new Set();
   Object.entries(store?.atletas || {}).forEach(([cipa, athlete]) => {
     if ((athlete?.inscricoes || []).some(i =>
-      normalizeEscalao(i.escalao, i.escalao) === esc.label)) athleteKeys.add(cipa);
+      normalizeEscalao(i.escalao, i.escalao) === esc.label &&
+      (!esc.season || !i.season && !i.epoca || (i.season || i.epoca) === esc.season) &&
+      (!esc.teamEntityId || i.teamEntityId === esc.teamEntityId ||
+        (!i.teamEntityId && [esc.teamName, esc.clubName].filter(Boolean)
+          .map(keyText).includes(keyText(i.equipa)))))) athleteKeys.add(cipa);
   });
   games.forEach(g => Object.values(g.rosters || {}).forEach(roster =>
     (roster || []).forEach(pl => { if (pl[2]) athleteKeys.add(String(pl[2])); })));
-  const trainings = (store?.treinos || []).filter(s =>
-    normalizeEscalao(s.escalao, s.escalao) === esc.label);
+  const trainings = (store?.treinos || []).filter(s => rowForTeam(esc, s));
   const recovery = (store?.recuperacao?.records || []).filter(r =>
-    normalizeEscalao(r.escalao, r.escalao) === esc.label);
+    rowForTeam(esc, r, "team"));
   const recoveryRecent = recovery.filter(r =>
     fixtureDate(r.date) >= addDays(today, -6) && fixtureDate(r.date) <= today);
   const gameIds = new Set(games.map(g => String(g.id)));
@@ -237,9 +289,16 @@ function escalaoCoverage(store, esc, today) {
     ? store.posjogo.games : {}).filter(([gameId, meta]) =>
       gameIds.has(String(gameId)) && (meta?.videoUrl || meta?.youtubeUrl)).length;
   const playbook = (store?.playbook?.plays || []).filter(play =>
-    normalizeEscalao(play.escalao, play.escalao) === esc.label);
-  const block = store?.fap?.escaloes?.[esc.key] || {};
-  const calendar = Array.isArray(block.calendario) ? block.calendario : [];
+    rowForTeam(esc, play));
+  const block = store?.fap?.escaloes?.[esc.officialKey || esc.key] || {};
+  const allCalendar = Array.isArray(block.calendario) ? block.calendario : [];
+  const names = [esc.teamName, esc.clubName, esc.teamEntityName].filter(Boolean).map(keyText);
+  const calendar = esc.teamEntityId ? allCalendar.filter(row =>
+    (!esc.season || !(row.epoca || row.season || block.epoca || block.season) ||
+      (row.epoca || row.season || block.epoca || block.season) === esc.season) &&
+    (names.includes(keyText(row.casa)) || names.includes(keyText(row.fora)) ||
+      [row.casa, row.fora].some(n => names.some(x =>
+        keyText(n).includes(x) || x.includes(keyText(n)))))) : allCalendar;
   const future = calendar.filter(row => fixtureDate(row.data || row.date) >= today &&
     !(row.golosCasa != null && row.golosFora != null));
   return { ...esc, ...teamIdentityFor(store, esc), seasons, teams, games: games.length, realGames: real.length,
@@ -253,7 +312,9 @@ function escalaoCoverage(store, esc, today) {
     fapTeams: (block.equipas || []).length,
     fapAthletes: (block.equipas || []).reduce((n, t) => n + (t.plantel || []).length, 0),
     fapCalendar: calendar.length, fapFuture: future.length,
-    fapBulletins: (block.jogos || []).length,
+    fapBulletins: esc.teamEntityId ? (block.jogos || []).filter(row =>
+      names.includes(keyText(row.casa)) || names.includes(keyText(row.fora))).length
+      : (block.jogos || []).length,
     nextCalendarDate: future.map(r => fixtureDate(r.data || r.date))
       .filter(Boolean).sort()[0] || "" };
 }
@@ -261,7 +322,8 @@ function escalaoCoverage(store, esc, today) {
 // calculado directamente; divergencia aparece, nunca e escondida.
 export function coachCoverage(store, connections = {}, now = new Date()) {
   const today = iso(now);
-  const escaloes = ESCALOES.map(esc => escalaoCoverage(store, esc, today));
+  const selected = selectedCoachTeams(store || {}, today);
+  const escaloes = selected.teams.map(esc => escalaoCoverage(store, esc, today));
   const games = store?.games || [];
   const clips = clipRows(store);
   const clipState = state => clips.filter(r =>
@@ -282,19 +344,19 @@ export function coachCoverage(store, connections = {}, now = new Date()) {
     fapFuture: escaloes.reduce((n, e) => n + e.fapFuture, 0)
   };
   totals.clipsReview = totals.clips - totals.clipsConfirmed - totals.clipsRejected;
-  const otherGames = games.filter(g => !ESCALOES.some(esc =>
-    normalizeEscalao(g.escalao, g.escalao) === esc.label)).length;
-  const otherEvents = games.filter(g => !ESCALOES.some(esc =>
-    normalizeEscalao(g.escalao, g.escalao) === esc.label))
+  const otherGames = games.filter(g => !selected.teams.some(esc =>
+    rowForTeam(esc, g))).length;
+  const otherEvents = games.filter(g => !selected.teams.some(esc =>
+    rowForTeam(esc, g)))
     .reduce((n, g) => n + (g.events || []).length, 0);
   const otherRecovery = (store?.recuperacao?.records || []).filter(r =>
-    !ESCALOES.some(esc => normalizeEscalao(r.escalao, r.escalao) === esc.label)).length;
+    !selected.teams.some(esc => rowForTeam(esc, r, "team"))).length;
   const sum = key => escaloes.reduce((n, e) => n + e[key], 0);
   const checks = [
-    { label: "jogos sénior+Sub18+outros = total",
+    { label: "jogos equipas seleccionadas+outros = total",
       ok: sum("games") + otherGames === totals.games,
       detail: `${sum("games")}+${otherGames} = ${totals.games}` },
-    { label: "eventos sénior+Sub18+outros = total",
+    { label: "eventos equipas seleccionadas+outros = total",
       ok: sum("events") + otherEvents === totals.events,
       detail: `${sum("events")}+${otherEvents} = ${totals.events}` },
     { label: "reais+TESTE = jogos",
@@ -303,15 +365,17 @@ export function coachCoverage(store, connections = {}, now = new Date()) {
     { label: "cortes confirmados+por rever+rejeitados = cortes",
       ok: totals.clipsConfirmed + totals.clipsReview + totals.clipsRejected === totals.clips,
       detail: `${totals.clipsConfirmed}+${totals.clipsReview}+${totals.clipsRejected} = ${totals.clips}` },
-    { label: "recuperação sénior+Sub18+outros = registos",
+    { label: "recuperação equipas seleccionadas+outros = registos",
       ok: sum("recovery") + otherRecovery === totals.recovery,
       detail: `${sum("recovery")}+${otherRecovery} = ${totals.recovery}` },
-    { label: "calendário FAP sénior+Sub18 = total guardado",
+    { label: "calendário FAP equipas seleccionadas = total Coach OS",
       ok: sum("fapCalendar") === totals.fapCalendar,
-      detail: `${escaloes[0].fapCalendar}+${escaloes[1].fapCalendar} = ${totals.fapCalendar}` }
+      detail: `${escaloes.map(e => e.fapCalendar).join("+") || "0"} = ${totals.fapCalendar}` }
   ];
-  const interview = coachOsInterviewState(store?.coachOs);
+  const interview = coachOsInterviewState(store?.coachOs, selected.teams);
   const missing = [];
+  if (!selected.teams.length) missing.push(
+    `Sem equipas treinadas seleccionadas para ${selected.season}: escolhe em Gestão · As minhas equipas. Sugestões não são assumidas.`);
   if (!connections.driveConfigured) missing.push("Drive por configurar neste aparelho.");
   if (connections.driveConfigured && !connections.folderChosen)
     missing.push("Pasta Drive por escolher/confirmar.");
@@ -319,20 +383,20 @@ export function coachCoverage(store, connections = {}, now = new Date()) {
   if (connections.pending) missing.push("Alterações locais por enviar para a Drive.");
   if (connections.lastSyncError) missing.push("Última sincronização parou: " + connections.lastSyncError);
   escaloes.forEach(e => {
-    if (!e.fapCalendar) missing.push(`${e.short}: calendário FAP em falta na base.`);
-    else if (!e.fapFuture) missing.push(`${e.short}: sem jogos futuros no calendário FAP guardado.`);
-    if (!e.finished) missing.push(`${e.short}: sem jogo terminado registado.`);
-    if (!e.trainings) missing.push(`${e.short}: sem treinos registados.`);
-    if (!e.recoveryRecent) missing.push(`${e.short}: sem recuperação registada nos últimos 7 dias.`);
-    if (!e.videoGames) missing.push(`${e.short}: sem vídeo ligado a jogo.`);
-    if (e.clipsReview > 0) missing.push(`${e.short}: ${e.clipsReview} corte(s) por rever.`);
-    if (!e.playbook) missing.push(`${e.short}: Playbook vazio.`);
+    if (!e.fapCalendar) missing.push(`${e.teamEntityName || e.short}: calendário FAP em falta na base.`);
+    else if (!e.fapFuture) missing.push(`${e.teamEntityName || e.short}: sem jogos futuros no calendário FAP guardado.`);
+    if (!e.finished) missing.push(`${e.teamEntityName || e.short}: sem jogo terminado registado.`);
+    if (!e.trainings) missing.push(`${e.teamEntityName || e.short}: sem treinos registados.`);
+    if (!e.recoveryRecent) missing.push(`${e.teamEntityName || e.short}: sem recuperação registada nos últimos 7 dias.`);
+    if (!e.videoGames) missing.push(`${e.teamEntityName || e.short}: sem vídeo ligado a jogo.`);
+    if (e.clipsReview > 0) missing.push(`${e.teamEntityName || e.short}: ${e.clipsReview} corte(s) por rever.`);
+    if (!e.playbook) missing.push(`${e.teamEntityName || e.short}: Playbook vazio.`);
   });
   if (interview.filled < interview.total)
     missing.push(`Entrevista Coach OS incompleta: ${interview.filled}/${interview.total} campos.`);
   checks.filter(c => !c.ok).forEach(c =>
     missing.push("Total não confere: " + c.label + " (" + c.detail + ")."));
-  return { today, escaloes, totals, checks, missing, interview,
+  return { today, season: selected.season, selectedTeams: selected.teams, escaloes, totals, checks, missing, interview,
     connections: { ...connections } };
 }
 const fmtDay = d => d ? new Date(d + "T12:00:00")
@@ -348,9 +412,9 @@ function connectionRows(report) {
         ? `${c.folderChosen ? "pasta escolhida" : "pasta por escolher"} · última sincronização ${c.lastSync || "não confirmada"}${c.pending ? " · alterações por enviar" : ""}${c.revision ? " · revisão vista " + c.revision : ""}`
         : "por configurar neste aparelho; dados locais continuam visíveis"),
     row("FAP", t.fapCalendar ? "ok" : "missing",
-      `${t.fapCalendar} jogo(s) de calendário guardado · ${t.fapFuture} futuro(s) · sénior e Sub18 separados`),
+      `${t.fapCalendar} jogo(s) das equipas seleccionadas · ${t.fapFuture} futuro(s) · equipas separadas`),
     row("Calendário", t.fapFuture ? "ok" : "warn",
-      report.escaloes.map(e => `${e.short}: ${e.fapFuture} futuro(s)` +
+      report.escaloes.map(e => `${e.teamEntityName || e.short}: ${e.fapFuture} futuro(s)` +
         (e.nextCalendarDate ? ", próximo " + fmtDay(e.nextCalendarDate) : "")).join(" · ")),
     row("Vídeo", t.clips ? "ok" : "warn",
       `${report.escaloes.reduce((n, e) => n + e.videoGames, 0)} jogo(s) com vídeo ligado · ${t.clips} corte(s), ${t.clipsConfirmed} confirmado(s), ${t.clipsReview} por rever`)
@@ -358,7 +422,7 @@ function connectionRows(report) {
 }
 function coverageEscalaoHtml(e) {
   return `<article class="hm-card coverageCard coverage-${e.key}">
-    <header><b>${escHtml(e.teamEntityName || e.label)}</b><span>${escHtml(e.clubName || "")} · escalão ${escHtml(e.label)} · ${e.seasons.length ? escHtml(e.seasons.join(" · ")) : "sem época registada"}</span></header>
+    <header><b>${escHtml(e.teamEntityName || e.label)}</b><span>${escHtml(e.countryName || "")} · ${escHtml(e.clubName || "")} · ${escHtml(e.escalaoBase || e.short)} · ${escHtml(e.generoLabel || "")} · ${escHtml(e.season || "")}</span></header>
     <div class="coverageNums">
       <span><b>${e.finished}</b> terminados</span><span><b>${e.unfinished}</b> por terminar</span>
       <span><b>${e.realEvents}</b> eventos reais</span><span><b>${e.athletes}</b> atletas</span>
@@ -370,13 +434,13 @@ function coverageEscalaoHtml(e) {
   </article>`;
 }
 function interviewEscalaoHtml(store, esc, prefs, today) {
-  const e = prefs.escaloes[esc.key];
+  const e = coachPrefsForTeam(prefs, esc);
   const games = (store?.games || []).filter(g => g.finished && !isTest(g) &&
-    normalizeEscalao(g.escalao, g.escalao) === esc.label)
+    rowForTeam(esc, g))
     .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 30);
-  const id = "coach-interview-" + esc.key;
-  return `<fieldset class="hm-card interviewCard interview-${esc.key}">
-    <legend>${escHtml(teamIdentityFor(store, esc).teamEntityName || esc.label)} · ${escHtml(esc.label)}</legend>
+  const id = "coach-interview-" + String(esc.key).replace(/[^a-zA-Z0-9_-]/g, "-");
+  return `<fieldset class="hm-card interviewCard" data-coach-interview-team="${escHtml(esc.key)}">
+    <legend>${escHtml(teamIdentityFor(store, esc).teamEntityName || esc.label)} · ${escHtml(esc.escalaoBase || esc.short)} · ${escHtml(esc.generoLabel || "")} · ${escHtml(esc.season || "")}</legend>
     <label>Objectivo da época<input id="${id}-objetivo" maxlength="160"
       placeholder="Ex.: subir de divisão / formar base" value="${escHtml(e.objetivo)}"></label>
     <label>Data do objectivo<input id="${id}-data" type="date" value="${escHtml(e.objetivoData)}"></label>
@@ -391,10 +455,10 @@ function interviewEscalaoHtml(store, esc, prefs, today) {
       ${games.map(g => `<option value="${escHtml(g.id)}"${e.jogoDestaqueId === String(g.id) ? " selected" : ""}>${escHtml(g.date || "")} · ${escHtml(g.teamName || "")} x ${escHtml(g.oppName || "")}</option>`).join("")}
     </select></label>
     ${e.habitos.length ? `<div class="habitToday"><b>Hábitos de hoje · ${escHtml(fmtDay(today))}</b>
-      ${e.habitos.map(habit => `<label><input type="checkbox" data-coach-habit="${esc.key}"
+      ${e.habitos.map(habit => `<label><input type="checkbox" data-coach-habit="${escHtml(esc.key)}"
         data-coach-habit-name="${escHtml(habit)}"
         ${e.habitChecks[today]?.[habit]?.done ? "checked" : ""}> ${escHtml(habit)}</label>`).join("")}</div>`
-      : `<small>Sem hábitos definidos neste escalão.</small>`}
+      : `<small>Sem hábitos definidos nesta equipa.</small>`}
   </fieldset>`;
 }
 export function coachCoverageHtml(store, connections = {}, now = new Date()) {
@@ -427,8 +491,10 @@ export function coachCoverageHtml(store, connections = {}, now = new Date()) {
             ${escHtml(s.label)}</label>`).join("")}
         </fieldset>
       </div>
-      <div class="interviewCols">${ESCALOES.map(esc =>
-        interviewEscalaoHtml(store, esc, prefs, report.today)).join("")}</div>
+      <div class="interviewCols">${report.selectedTeams.length ?
+        report.selectedTeams.map(esc =>
+        interviewEscalaoHtml(store, esc, prefs, report.today)).join("") :
+        `<p class="emptyState">Sem equipas seleccionadas para ${escHtml(report.season)}. Escolhe em Gestão · As minhas equipas; nada é assumido.</p>`}</div>
       <button type="button" class="hm-btn hm-btn-primary" data-coach-interview-save>
         Guardar entrevista Coach OS</button>
       <small>Guardado na base e sincronizado em fragmento próprio. Sem fonte de saúde externa; recuperação continua manual.</small>
@@ -439,5 +505,5 @@ export const HandballCoachCoverage = Object.freeze({
   COACH_OS_PREFS_VERSION, COACH_OS_ACCENTS, COACH_OS_SECTIONS,
   emptyCoachOsPrefs, normalizeCoachOsPrefs, mergeCoachOsPrefs,
   updateCoachOsPrefs, toggleCoachHabit, coachOsInterviewState,
-  coachCoverage, coachCoverageHtml
+  selectedCoachTeams, coachPrefsForTeam, coachCoverage, coachCoverageHtml
 });

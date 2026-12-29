@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.137.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.137.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.138.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.138.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.138.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);
@@ -19,11 +19,6 @@ const clockSec = (...args) => callModule("clockSec", ...args);
 // handball_muse modulo 06-live-render.js - Jogadoras, resultados, mapa e sistemas do Ao vivo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 
-// Auto-scroll guiado da recolha: leva ao passo seguinte sem saltos e sem
-// mexer se esse passo ja estiver visivel entre o cabecalho fixo (marcador/
-// relogio sempre visiveis) e a navegacao inferior. Reduced-motion usa
-// deslocacao imediata. So o ultimo pedido pendente corre, para toques
-// rapidos nao criarem scrolls concorrentes.
 let guidedScrollToken=0;
 function guidedLiveScroll(target,options){
   if(typeof document==="undefined"||typeof window==="undefined")return false;
@@ -88,8 +83,6 @@ function normalizeCourtStateRaw(g){
       g.onCourtByTeam[team].push(courtKey(pl));
   });
   g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
-  // Historico Plus/Minus: qualquer mudanca Entrar/Sair/GR fecha o sete
-  // anterior e abre o novo no tempo actual do relogio do jogo.
   if(g===ctx.game){try{HandballPlusMinus.syncLineupStints(g,clockSec());}catch(e){}}
   return g;
 }
@@ -142,8 +135,6 @@ function renderPlayers(){
       .filter(a=>_focusEl.getAttribute(a)!=null)
       .map(a=>`[${a}="${String(_focusEl.getAttribute(a)).replace(/"/g,'\\"')}"]`).join("")
     : "";
-  // Scouting focado e registo rapido so se activam/desactivam nas
-  // Definicoes. O Ao vivo apenas respeita a preferencia guardada.
   if((!ctx.game.finished&&ctx.game.fastMode!==!!ctx.store.fastModeDefault)||
      (!ctx.store.focusModeEnabled&&ctx.game.focusPlayer!==null))
     ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
@@ -161,17 +152,13 @@ function renderPlayers(){
     return athlete&&athlete.posicao?athlete.posicao:"posição por definir";
   };
 
-  // Foto ao vivo para identificar depressa: atleta conhecida primeiro,
-  // depois plantel FAP do escalao do jogo (CIPA; sem CIPA, equipa+numero+
   // nome normalizados). Indice construido uma vez por render, nunca por
-  // cartao. fotoHtml aplica dominio FPA e a preferencia senior/Sub18;
-  // sem foto (ou erro de rede) ficam as iniciais no mesmo tamanho fixo.
   const normFotoKey=v=>semAcentos(String(v||"")).toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
   const fapFotoPorCipa=new Map(),fapFotoPorEquipaNumeroNome=new Map();
-  const youthGame=/sub\s*(16|18)|juvenil|junior/i.test(String(ctx.game.escalao||""));
+  const youthGame=/sub\s*(12|14|16|18)|juvenil|junior/i.test(String(ctx.game.escalao||""));
   Object.entries((ctx.store.fap&&ctx.store.fap.escaloes)||{}).forEach(([key,esc])=>{
     const label=String((esc&&esc.label)||key||"");
-    const youthEsc=/sub\s*(16|18)|juvenil|junior/i.test(label+" "+key);
+    const youthEsc=/sub\s*(12|14|16|18)|juvenil|junior/i.test(label+" "+key);
     if(ctx.game.escalao&&youthEsc!==youthGame)return;
     ((esc&&esc.equipas)||[]).forEach(team=>{
       ((team&&team.plantel)||[]).forEach(pl=>{
@@ -191,13 +178,6 @@ function renderPlayers(){
     const initials=((words[0]||"?")[0]+(words.length>1?words[words.length-1][0]:"")).toUpperCase();
     return `<span class="livePlayerPhoto" aria-hidden="true"><span class="livePlayerInitials">${escHtml(initials)}</span>${fotoHtml(pl[2]||"",pl[1],false,ctx.game.escalao,fallback)}</span>`;
   };
-  // Uma so dashboard: adversario a esquerda, a minha equipa a direita.
-  // Em campo sempre no topo de cada plantel (zona das sete), banco abaixo:
-  // localizar para registar nao obriga a varrer o plantel inteiro. O cartao
-  // selecciona para o evento; Entrar/Sair e GR sao botoes proprios.
-  // Substituicao guiada: banco + Entrar com sete cheias arma a troca e sobe
-  // para a zona das sete; tocar em quem sai (cartao ou Substituir) completa
-  // atomicamente. Cancelar nao mexe em campo, minutos nem Plus/Minus.
   const pendingSub=()=>{
     const pend=ctx.pendingSubstitution;
     if(!pend||pend.gameId!==ctx.game.id||ctx.game.fastMode){ctx.pendingSubstitution=null;return null;}
@@ -215,16 +195,12 @@ function renderPlayers(){
     if(!selected.includes(outKey)||selected.includes(pend.key))return false;
     const grBefore=grPlayerOf(team,ctx.game);
     const outgoingWasGr=!!grBefore&&courtKey(grBefore)===outKey;
-    // Troca atomica na mesma posicao: um so fecho/abertura de periodo
-    // Plus/Minus na sincronizacao seguinte, minutos sem dupla contagem.
     ctx.mutateGame(ctx.domainActions.COURT_CHANGED,g=>{
       g.onCourtByTeam[team]=selected.map(k=>k===outKey?pend.key:k);
       if(pend.asGr){
         if(team==="MinhaEquipa")g.gr=pend.player[0]+" "+pend.player[1];
         else g.grAdv=pend.player[0]+" "+pend.player[1];
       }else if(outgoingWasGr){
-        // Regra GR clara: quem entra sem marca GR nao herda a baliza em
-        // silencio; a GR fica por escolher ate tocar GR numa das sete.
         if(team==="MinhaEquipa")g.gr=null; else g.grAdv=null;
       }
       g.onCourt=[...g.onCourtByTeam.MinhaEquipa];
@@ -304,9 +280,6 @@ function renderPlayers(){
     const team=b.dataset.selectTeam;
     const pl=(ctx.game.rosters[team]||[]).find(p=>String(p[0])===String(b.dataset.selectPlayer))||null;
     const pend=pendingSub();
-    // Com substituicao armada, tocar numa das sete dessa equipa completa a
-    // troca em vez de seleccionar para evento. Tocar noutra equipa/banco
-    // mantem a substituicao armada e segue o registo normal.
     if(pend&&pend.team===team&&pl&&ctx.game.onCourtByTeam[team].includes(courtKey(pl))){
       completeSubstitution(team,pl);return;
     }
@@ -344,8 +317,6 @@ function renderPlayers(){
       save();renderPlayers();return;
     }else{
       if(selected.length>=7){
-        // Sete cheias: Entrar no banco arma a substituicao e sobe para a
-        // zona das sete, em vez de recusar e obrigar a tirar primeiro.
         ctx.pendingSubstitution={gameId:ctx.game.id,team,key,asGr:false};
         renderPlayers();
         mostrarMensagem("Entra nº"+(pl?pl[0]:"")+" "+(pl?nomeCurto(pl[1]):"")+
@@ -406,8 +377,6 @@ function renderPlayers(){
       ". Minutos por atleta no perfil e no jogo.";
   renderPlayPicker();
   renderFocusPanel();
-  // Contraparte bloco/roubo: passo rapido opcional depois de gravar.
-  // Cancelar/sem identificar mantem o evento e as estatisticas de equipa.
   const pairEl=$("pairPicker");
   if(pairEl){
     const prompt=ctx.pairPrompt;
@@ -482,9 +451,6 @@ function renderSystems(){
 function renderPlayPicker(){
   const el=$("playPicker"); if(!el)return;
   if(!ctx.store.playEnabled){el.innerHTML="";return;}
-  // Playbook etapa 1: so jogadas activas do ambito deste jogo
-  // (equipa casa/fora + epoca + escalao), base e variantes. Lista
-  // simples antiga continua como compatibilidade sem ambito.
   const options=HandballPlaybook.playOptionsForGame(ctx.store.playbook,ctx.game);
   const labels=new Set(options.map(o=>o.label));
   const legacy=(ctx.store.plays||[]).filter(Boolean).filter(pl=>!labels.has(pl))
@@ -511,8 +477,6 @@ function renderPlayPicker(){
 }
 const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
 function finishShot(tipo,zona){
-  // Superioridade so no remate final de um wizard valido, da mesma equipa.
-  // Wizard expirado/de outra equipa: remate directo, situacao corrente.
   const wiz=wizardValido();
   const wizardShot = !!(wiz&&wiz.step===3&&tipo==="7m"&&ctx.game.team===wiz.team);
   const shotExtra = wizardShot?{situacao:"Superioridade",wizardToken:wiz.id}:null;
@@ -525,8 +489,6 @@ function finishShot(tipo,zona){
     guidedLiveScroll("#goalZonePicker");
     $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>{
       const pick=()=>{const ps=ctx.pendingShot;if(!ps)return;
-        // So fecha o selector se gravou: cancelar a confirmacao do relogio
-        // parado mantem zona/resultado para repetir sem refazer o fluxo.
         if(addEvent(ps.tipo,ps.zona,Object.assign({},ps.extra||{},{zonaBaliza:b.dataset.goalZone}))){
           ctx.pendingShot=null;$("goalZonePicker").innerHTML="";}};
       b.onclick=pick; b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};});
@@ -540,9 +502,6 @@ function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
     ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" :
     ["Exclusão 2'","Desqualificação"].includes(r) ? "raro" : "";
-  // Recolha: so Bloco Sofrido/Roubo Sofrido e sem Time-out no Resultado
-  // (botao Time Out proprio abaixo da Time Line). Bloco/Roubo Feito e
-  // Time-out continuam em RESULTS para editor, eventos antigos e stats.
   $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito"&&r!=="Time-out").map(r =>
     `<button class="hm-btn res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" title="${r==="Bloco Sofrido"||r==="Roubo Sofrido"?"A jogadora seleccionada sofreu; a adversária seguinte fez":""}">${resultLabel(r)}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
@@ -554,11 +513,6 @@ function renderResults(){
   });
 }
 function renderCourt(){
-  // Campo NUNCA espelhado (Andre, 19 dez 2026): Esq sempre a esquerda e
-  // Dir sempre a direita, na 1a e na 2a parte. Sem inversao automatica
-  // visual ao intervalo; o rotulo tocado e a zona guardada sao os mesmos.
-  // Fundo: meio campo oficial proporcional (20x20m a 30px/m), baliza em
-  // cima; as 4 linhas exactas do Andre ficam por cima.
   $("court").innerHTML = `<rect class="courtSurface" x="0" y="0" width="600" height="600"></rect>` + ZONES.map(z => {
     const zona = z[2];
     const label = z[0];

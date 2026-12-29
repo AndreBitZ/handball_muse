@@ -23,9 +23,6 @@ const KIND_LABELS = {
 };
 
 // baseline: {key: checksum} da ultima sincronizacao deste aparelho, ou
-// null. localFragments: [{key,kind,checksum}] do estado local actual.
-// Sem baseline (primeira sync/upgrade) nao se bloqueia por diff: quem
-// chama usa a heuristica de edicoes locais mais recentes que o remoto.
 export function changedFragmentKeys(baseline, localFragments) {
   if (!baseline || typeof baseline !== "object") return null;
   const now = new Map((localFragments || []).map(f => [f.key, f]));
@@ -45,9 +42,6 @@ function newTombstones(local, remote) {
       if (!r || String(when) > String(r)) out.push(field + ":" + id);
     });
   });
-  // Apagar um JOGO tambem nao e metadado pos-jogo: tombstone novo em
-  // posjogo.deletedGames bloqueia igual. Apagar cortes/seleccoes e
-  // pos-jogo legitimo e nao entra aqui.
   const localDeleted = (local && local.posjogo && local.posjogo.deletedGames) || {};
   const remoteDeleted = (remote && remote.posjogo && remote.posjogo.deletedGames) || {};
   Object.entries(localDeleted).forEach(([id, when]) => {
@@ -57,8 +51,6 @@ function newTombstones(local, remote) {
   return out;
 }
 
-// Igualdade canonica para comparar fragmento local com a copia da Drive
-// sem depender da ordem das chaves.
 function stableText(value) {
   if (value === null || typeof value !== "object")
     return JSON.stringify(value) ?? "null";
@@ -68,9 +60,6 @@ function stableText(value) {
 }
 const sameContent = (a, b) => stableText(a ?? null) === stableText(b ?? null);
 
-// Jogo local igual ao da Drive excepto carimbo/espelho de video/derivados:
-// nao e edicao do Mac. E o caso envenenado por versoes antigas, em que
-// guardar video/cortes chamava save e mexia so no updatedAt do jogo.
 function gameEquivalent(localGame, remoteGame) {
   if (!localGame || !remoteGame) return false;
   const strip = g => {
@@ -83,10 +72,6 @@ function gameEquivalent(localGame, remoteGame) {
   return sameContent(strip(localGame), strip(remoteGame));
 }
 
-// Um fragmento proibido alterado desde a baseline so bloqueia se o
-// conteudo local tambem difere da Drive. Se ja e igual ao remoto (ex.:
-// so updatedAt mexido por guardar pos-jogo numa versao antiga, ou o
-// iPad ja gravou o mesmo), nao ha nada proibido para devolver.
 function fragmentEquivalentToRemote(fragment, remoteStore) {
   if (!fragment || !remoteStore) return false;
   const data = fragment.data || {};
@@ -99,9 +84,6 @@ function fragmentEquivalentToRemote(fragment, remoteStore) {
     return sameContent(data.atletas || {}, remoteStore.atletas || {});
   if (fragment.kind === "treinos")
     return sameContent(data.treinos || [], remoteStore.treinos || []);
-  // Organizacao e derivada de jogos/atletas/FAP: sozinha nao e edicao
-  // do Mac. Se a fonte proibida mudou, esse fragmento bloqueia na mesma;
-  // o plano reutiliza a organizacao da Drive ate o iPad a migrar.
   if (fragment.kind === "organizacao") return true;
   if (fragment.kind === "fap")
     return sameContent(data.fap || null, remoteStore.fap || null);
@@ -109,9 +91,6 @@ function fragmentEquivalentToRemote(fragment, remoteStore) {
 }
 
 // Campos do fragmento meta que NAO sao preferencias: o Mac nunca os
-// devolve. O plano de escrita reconstroi o meta com estes campos da
-// Drive + preferencias locais; aqui detecta-se a tentativa para avisar
-// em vez de descartar em silencio.
 export const META_FORBIDDEN_FIELDS = Object.freeze([
   "minhaEquipa", "equipas", "deletedGames", "deletedTreinos",
   "deletedAtletas"]);
@@ -128,9 +107,6 @@ export function metaForbiddenDiffs(localStore, remoteStore) {
   return diffs;
 }
 
-// Avalia se este aparelho pode gravar o que mudou localmente.
-// Entradas: role, baseline, localFragments, localStore, remoteStore,
-// pendingLocal (ha alteracoes locais por enviar neste aparelho).
 export function assessRoleWrite(input) {
   const o = input || {};
   const role = o.role === "postgame" ? "postgame" : o.role === "live" ? "live" : null;
@@ -152,9 +128,6 @@ export function assessRoleWrite(input) {
         "). No Pós-jogo só se devolvem metadados de vídeo/cortes; jogos, eventos, atletas e treinos escrevem-se no iPad (Ao vivo). Nada foi gravado. Sincroniza no iPad ou desfaz a alteração aqui.");
     }
   } else if (o.pendingLocal) {
-    // Sem baseline valida (primeira sync, upgrade ou migracao por fazer)
-    // e com alteracoes locais pendentes: heuristica completa. Copia
-    // local antiga nao conta; edicao nova/mais recente que a Drive conta.
     const edits = localEditsBeyondRemote(o.localStore, o.remoteStore);
     if (edits.length)
       blockers.push("Âmbito de escrita do Mac: edições de jogos/atletas/treinos/FAP neste aparelho que a Drive não tem (" +
@@ -172,9 +145,6 @@ export function assessRoleWrite(input) {
   return { ok: blockers.length === 0, blockers, warnings, changed: changed || [] };
 }
 
-// Heuristica sem baseline: edicoes locais que o remoto nao tem (entidade
-// nova ou mais recente que a copia da Drive). Copia local antiga (Drive
-// mais nova) nao conta: e adopcao, nao edicao do Mac.
 export function localEditsBeyondRemote(localStore, remoteStore) {
   const edits = [];
   const remoteGames = new Map(((remoteStore && remoteStore.games) || []).map(g => [g && g.id, g]));

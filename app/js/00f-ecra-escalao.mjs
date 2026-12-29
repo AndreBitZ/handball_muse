@@ -11,11 +11,45 @@ export function normalizeEscalao(value, keyHint) {
   if (!raw && key === "sub18") return "Sub18 Feminino";
   const flat = raw.normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
-  const masc = /\bmasc/.test(flat);
-  if (/\bsub\s*18\b/.test(flat) || flat === "sub18") return masc ? "Sub18 Masculino" : "Sub18 Feminino";
-  if (/\bsub\s*16\b/.test(flat) || flat === "sub16") return masc ? "Sub16 Masculino" : "Sub16 Feminino";
-  if (/\b(senior|seniores)\b/.test(flat)) return masc ? "Sénior Masculino" : "Sénior Feminino";
+  const masc = /\bmasc/.test(flat), misto = /\bmist/.test(flat);
+  const suffix = misto ? " Misto" : masc ? " Masculino" : " Feminino";
+  if (/\bsub\s*18\b/.test(flat) || flat === "sub18") return "Sub18" + suffix;
+  if (/\bsub\s*16\b/.test(flat) || flat === "sub16") return "Sub16" + suffix;
+  if (/\bsub\s*14\b/.test(flat) || flat === "sub14") return "Sub14" + suffix;
+  if (/\bsub\s*12\b/.test(flat) || flat === "sub12") return "Sub12" + suffix;
+  if (/\b(senior|seniores)\b/.test(flat)) return "Sénior" + suffix;
   return raw;
+}
+// Genero e atributo proprio da equipa, separado do escalao. O label
+// legado ("Senior Feminino") continua a ser a chave de compatibilidade
+// FAP/identidade; escalaoBase+genero sao a leitura explicita nova.
+export const GENEROS = Object.freeze([
+  { key: "feminino", label: "Feminino" },
+  { key: "masculino", label: "Masculino" },
+  { key: "misto", label: "Misto" }]);
+export function normalizeGenero(value, escalaoHint) {
+  const flat = String(value || "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase().trim();
+  if (/^masc/.test(flat)) return "masculino";
+  if (/^mist/.test(flat)) return "misto";
+  if (/^fem/.test(flat)) return "feminino";
+  const esc = String(escalaoHint || "").normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "").toLowerCase();
+  if (/\bmasc/.test(esc)) return "masculino";
+  if (/\bmist/.test(esc)) return "misto";
+  if (/\bfem/.test(esc)) return "feminino";
+  return "";
+}
+export function generoLabel(value, escalaoHint) {
+  return GENEROS.find(g => g.key === normalizeGenero(value, escalaoHint))?.label || "";
+}
+export function escalaoBase(value) {
+  const esc = normalizeEscalao(value);
+  return esc.replace(/\s+(Feminino|Masculino|Misto)$/i, "").trim() || esc;
+}
+export function escalaoComGenero(base, genero) {
+  const b = escalaoBase(base), label = generoLabel(genero, base);
+  return label ? b + " " + label : normalizeEscalao(base);
 }
 export function officialKeyForEscalao(value, keyHint) {
   const esc = normalizeEscalao(value, keyHint);

@@ -1,7 +1,9 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
+import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.138.0";
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const ensureTrainingStore = (...args) => callModule("ensureTrainingStore", ...args);
@@ -12,7 +14,7 @@ const teamCatalog = (...args) => callModule("teamCatalog", ...args);
 // Script classico: partilha globais, ordem deterministica em index.html.
 
 // ---------- Treino / carga ----------
-ctx.trainingDraft={season:"",escalao:"Sénior Feminino",teamName:"",date:"",focus:"",durationMin:75,rows:{}};
+ctx.trainingDraft={season:"",escalao:"",escalaoBase:"Sénior",genero:"feminino",teamName:"",date:"",focus:"",durationMin:75,rows:{}};
 function trainingSessions(season,escalao,teamName){
   return ensureTrainingStore().filter(s=>s&&s.id&&!ctx.store.deletedTreinos[s.id]&&
     (!season||s.season===season)&&(!escalao||s.escalao===escalao)&&
@@ -79,6 +81,8 @@ function saveTrainingSession(session){
   const clean={
     id:session.id||("treino-"+Date.now().toString(36)+Math.random().toString(36).slice(2,7)),
     date:session.date,season:session.season||seasonOf(session.date),escalao:session.escalao,
+    escalaoBase:session.escalaoBase||ent.escalaoBase,genero:session.genero||ent.genero,
+    countryId:ent.countryId,countryName:ent.countryName,
     teamName:String(session.teamName||"").trim(),clubId:ent.clubId,clubName:ent.clubName,
     teamEntityId:ent.teamEntityId,teamEntityName:ent.teamEntityName,
     focus:semAcentos(session.focus||""),
@@ -115,9 +119,19 @@ function renderTrainingSessions(){
   const today=new Date().toISOString().slice(0,10);
   if(!ctx.trainingDraft.season)ctx.trainingDraft.season=seasonOf(today);
   if(!ctx.trainingDraft.date)ctx.trainingDraft.date=today;
-  if(!ctx.trainingDraft.teamName)ctx.trainingDraft.teamName=ctx.store.minhaEquipa||"";
+  if(!ctx.trainingDraft.escalao){
+    const sel=HandballGestao.myTeamsForSeason(ctx.store.gestao,
+      HandballGestao.gestaoSeasonFor(ctx.store,today));
+    const prim=sel.find(t=>t.primary)||sel[0];
+    if(prim){ctx.trainingDraft.escalao=prim.escalao;
+      ctx.trainingDraft.escalaoBase=prim.escalaoBase||escalaoBase(prim.escalao);
+      ctx.trainingDraft.genero=prim.genero||normalizeGenero("",prim.escalao);
+      ctx.trainingDraft.season=prim.season||ctx.trainingDraft.season;
+      if(!ctx.trainingDraft.teamName)ctx.trainingDraft.teamName=prim.teamName||prim.clubName||"";}
+    else ctx.trainingDraft.escalao=escalaoComGenero(ctx.trainingDraft.escalaoBase,ctx.trainingDraft.genero);
+  }
   const teams=[...new Set(teamCatalog().map(t=>t.name).concat(ctx.store.minhaEquipa||"").filter(Boolean))].sort();
-  const escaloes=["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"];
+  const escaloes=["Sénior","Sub18","Sub16","Sub14","Sub12"];
   const roster=trainingRoster(ctx.trainingDraft.teamName,ctx.trainingDraft.season,ctx.trainingDraft.escalao);
   const history=trainingSessions(ctx.trainingDraft.season,ctx.trainingDraft.escalao,ctx.trainingDraft.teamName);
   const presentTotal=history.reduce((n,s)=>n+(s.presencas||[]).filter(p=>p.presente).length,0);
@@ -127,7 +141,8 @@ function renderTrainingSessions(){
     <p class="hint">Sessão por clube e equipa; escalão é atributo e rendimento continua separado. Presença, duração e carga percebida (RPE 1–10) por atleta global; carga física total soma entre equipas. Sincroniza na Drive com a base.</p>
     <div class="filters">
       <input id="trainingSeason" value="${escHtml(ctx.trainingDraft.season)}" placeholder="Época" aria-label="Época do treino">
-      <select id="trainingEscalao" aria-label="Escalão do treino">${escaloes.map(x=>`<option ${x===ctx.trainingDraft.escalao?"selected":""}>${x}</option>`).join("")}</select>
+      <label>Escalão<select id="trainingEscalaoBase">${escaloes.map(x=>`<option ${x===(ctx.trainingDraft.escalaoBase||escalaoBase(ctx.trainingDraft.escalao))?"selected":""}>${x}</option>`).join("")}</select></label>
+      <label>Género<select id="trainingGenero">${GENEROS.map(g=>`<option value="${g.key}"${g.key===(ctx.trainingDraft.genero||normalizeGenero("",ctx.trainingDraft.escalao))?" selected":""}>${g.label}</option>`).join("")}</select></label>
       <input id="trainingTeam" list="trainingTeams" value="${escHtml(ctx.trainingDraft.teamName)}" placeholder="Equipa" aria-label="Equipa do treino">
       <datalist id="trainingTeams">${teams.map(t=>`<option value="${escHtml(t)}">`).join("")}</datalist>
       <input id="trainingDate" type="date" value="${escHtml(ctx.trainingDraft.date)}" aria-label="Data do treino">
@@ -163,7 +178,9 @@ function renderTrainingSessions(){
   </section>`;
   const syncDraft=()=>{
     ctx.trainingDraft.season=$("trainingSeason").value.trim();
-    ctx.trainingDraft.escalao=$("trainingEscalao").value;
+    ctx.trainingDraft.escalaoBase=$("trainingEscalaoBase").value;
+    ctx.trainingDraft.genero=$("trainingGenero").value;
+    ctx.trainingDraft.escalao=escalaoComGenero(ctx.trainingDraft.escalaoBase,ctx.trainingDraft.genero);
     ctx.trainingDraft.teamName=$("trainingTeam").value.trim();
     ctx.trainingDraft.date=$("trainingDate").value;
     ctx.trainingDraft.durationMin=Math.max(1,Number($("trainingDuration").value)||75);
@@ -178,7 +195,7 @@ function renderTrainingSessions(){
         duracaoMin:Math.max(0,Number(mins&&mins.value)||0)};
     });
   };
-  ["trainingSeason","trainingEscalao","trainingTeam"].forEach(id=>{
+  ["trainingSeason","trainingEscalaoBase","trainingGenero","trainingTeam"].forEach(id=>{
     $(id).onchange=()=>{syncDraft();ctx.trainingDraft.rows={};renderTrainingSessions();};
   });
   ["trainingDate","trainingDuration","trainingFocus"].forEach(id=>{$(id).onchange=syncDraft;});
@@ -202,6 +219,7 @@ function renderTrainingSessions(){
     if(!ctx.trainingDraft.date){mostrarMensagem("Escolhe a data da sessão.");return;}
     const session=saveTrainingSession({
       date:ctx.trainingDraft.date,season:ctx.trainingDraft.season,escalao:ctx.trainingDraft.escalao,
+      escalaoBase:ctx.trainingDraft.escalaoBase,genero:ctx.trainingDraft.genero,
       teamName:ctx.trainingDraft.teamName,focus:ctx.trainingDraft.focus,durationMin:ctx.trainingDraft.durationMin,
       presencas:roster.map(p=>{
         const key=String(p[2]||p[1]),row=ctx.trainingDraft.rows[key]||{presente:true,carga:null,duracaoMin:ctx.trainingDraft.durationMin};

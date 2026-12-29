@@ -108,8 +108,8 @@ parsed.rows.slice(1).forEach(({line,cells})=>{
     rowErrors.push(csvError(line,"collection","Colecção inválida: "+rowCollection+"."));
   if(!text(raw.title,200)&&!text(raw.nome,100))
     rowErrors.push(csvError(line,"title","Título em falta."));
-  if(raw.escalao&&!["senior feminino","sub18 feminino","senior","sub18"]
-      .includes(keyText(raw.escalao)))
+  if(raw.escalao&&!["senior","sub18","sub16","sub14","sub12"].some(b=>
+      [b,b+" feminino",b+" masculino",b+" misto"].includes(keyText(raw.escalao))))
     rowErrors.push(csvError(line,"escalao","Escalão inválido: "+raw.escalao));
   const KINDS={development:["objectivo","avaliacao","teste","formulario"],
     library:["exercicio","documento","modelo-jogo","plano-adversario",
@@ -184,14 +184,14 @@ return {gestaoCsv,gestaoCsvAll,parseGestaoCsvPreview,parseGestaoCsv};}
 export function createGestaoCobertura(deps){
 const {normalizeGestao,normalizeEscalao,escalaoEq,recordDate,keyText,pctOf,
 gestaoAddDays,gestaoWeekMonday,gestaoOccurrences,gestaoWeekSummary,
-gestaoPlannedLoad,gestaoAlerts,availabilityStatusOf}=deps;
+gestaoPlannedLoad,gestaoAlerts,availabilityStatusOf,inSel}=deps;
 function gestaoCoverage(store,escalao,today){
 const monday=gestaoWeekMonday(today),sunday=gestaoAddDays(monday,6);
 const occ=gestaoOccurrences(store,monday,sunday)
-  .filter(o=>escalaoEq(o.escalao,escalao)&&o.status!=="cancelado");
+  .filter(o=>escalaoEq(o.escalao,escalao)&&(!inSel||inSel(store,o))&&o.status!=="cancelado");
 const g=normalizeGestao(store?.gestao);
-const sessions=g.sessions.filter(r=>!r.archived&&escalaoEq(r.escalao,escalao)&&r.date>=monday&&r.date<=sunday&&r.kind!=="microciclo");
-const trainings=(store?.treinos||[]).filter(t=>normalizeEscalao(t.escalao,t.escalao)===escalao&&t.date>=monday&&t.date<=sunday);
+const sessions=g.sessions.filter(r=>!r.archived&&(!inSel||inSel(store,r))&&escalaoEq(r.escalao,escalao)&&r.date>=monday&&r.date<=sunday&&r.kind!=="microciclo");
+const trainings=(store?.treinos||[]).filter(t=>(!inSel||inSel(store,t))&&normalizeEscalao(t.escalao,t.escalao)===escalao&&t.date>=monday&&t.date<=sunday);
 const presences=occ.reduce((n,o)=>n+o.counts.presenca.presente+o.counts.presenca.atrasada+o.counts.presenca.ausente+o.counts.presenca.dispensada,0);
 const convocadas=occ.reduce((n,o)=>n+o.counts.convocadas,0);
 const rpeRows=[...trainings.flatMap(t=>(t.presencas||[]).filter(p=>p.presente)
@@ -200,7 +200,7 @@ const rpeRows=[...trainings.flatMap(t=>(t.presencas||[]).filter(p=>p.presente)
     .filter(p=>["presente","atrasada"].includes(p.presenca))
     .map(p=>({known:Number(p.rpe)>0})))];
 const latestTest=new Map();
-g.development.filter(r=>!r.archived&&r.kind==="teste"&&
+g.development.filter(r=>!r.archived&&r.kind==="teste"&&(!inSel||inSel(store,r))&&
   escalaoEq(r.escalao,escalao)&&recordDate(r)).forEach(r=>{
   const k=(r.cipa||keyText(r.nome))+"|"+keyText(r.indicator||r.title);
   if(!latestTest.has(k)||recordDate(r)>=recordDate(latestTest.get(k)))
@@ -211,13 +211,13 @@ const closed=sessions.filter(r=>r.status==="fechado").length;
 const planned=gestaoPlannedLoad(store,escalao,monday,sunday);
 const avail={disponivel:0,limitada:0,indisponivel:0,"em-retorno":0};
 const seenAvail=new Set();
-g.availability.filter(r=>!r.archived&&escalaoEq(r.escalao,escalao))
+g.availability.filter(r=>!r.archived&&(!inSel||inSel(store,r))&&escalaoEq(r.escalao,escalao))
   .sort((a,b)=>String(b.updatedAt).localeCompare(String(a.updatedAt)))
   .forEach(r=>{const k=r.cipa||keyText(r.nome);if(seenAvail.has(k))return;
     seenAvail.add(k);const st=availabilityStatusOf(r);
     if(st in avail)avail[st]++;});
 const nextGame=gestaoOccurrences(store,today,gestaoAddDays(today,90),
-  {includeFap:true}).find(o=>escalaoEq(o.escalao,escalao)&&
+  {includeFap:true}).find(o=>escalaoEq(o.escalao,escalao)&&(!inSel||inSel(store,o))&&
   o.type==="jogo"&&o.status!=="cancelado")||null;
 return {eventos:occ.length,sessoesPlaneadas:sessions.length,
   sessoesFechadas:closed,sessoesFechadasPct:pctOf(closed,sessions.length),
@@ -242,7 +242,7 @@ const g=normalizeGestao(store?.gestao);
 const threshold=Number(g.settings?.cargaLimiarSemanal??
   g.settings?.loadThresholdWeekly??2500);
 const review=g.communications.filter(r=>!r.archived&&
-  r.kind==="revisao-microciclo"&&escalaoEq(r.escalao,escalao))
+  r.kind==="revisao-microciclo"&&(!inSel||inSel(store,r))&&escalaoEq(r.escalao,escalao))
   .sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
 return ["RELATÓRIO SEMANAL — "+escalao,"Semana "+week.monday+" a "+week.sunday,
 "Eventos: "+week.events.length+" · convocadas "+week.convocadas,

@@ -1,12 +1,13 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.137.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.137.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.137.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.137.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.138.0";
+import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.138.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.138.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.138.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.138.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -44,10 +45,10 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.137.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.137.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.137.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.137.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.138.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.138.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.138.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.138.0";
 // __HM_BODY__
 // Prioridade 4: cada vista Ao vivo constroi-se so quando esta visivel.
 // Contentores dinamicos das vistas escondidas sao limpos para nao manter
@@ -195,17 +196,23 @@ export function testePrecisaReparacao(g){
 export function proximoJogoFimSemana(){
   const priority=ctx.HandballPriority;
   if(!priority||!ctx.store.fap)return null;
-  const candidates=[ctx.store.minhaEquipa,...ctx.store.games.filter(g=>g.finished&&!g.teste).map(g=>g.teamName)].filter(Boolean);
-  let jogos=priority.weekendFixtures(ctx.store.fap,candidates,new Date()).jogos.filter(j=>!j.realizado);
-  if(!jogos.length)jogos=priority.weekendFixtures(ctx.store.fap,null,new Date()).jogos.filter(j=>!j.realizado);
-  return jogos.find(j=>normalizeEscalao(j.escalao,j.escalaoKey)==="Sénior Feminino")||jogos[0]||null;
+  const season=HandballGestao.gestaoSeasonFor(ctx.store,new Date().toISOString().slice(0,10));
+  const selected=HandballGestao.myTeamsForSeason(ctx.store.gestao,season);
+  if(!selected.length)return null;
+  const candidates=selected.flatMap(t=>[t.teamName,t.clubName,t.teamEntityName]).filter(Boolean);
+  const jogos=priority.weekendFixtures(ctx.store.fap,candidates,new Date()).jogos
+    .filter(j=>!j.realizado);
+  const primary=selected.find(t=>t.primary)||selected[0];
+  return jogos.find(j=>normalizeEscalao(j.escalao,j.escalaoKey)===
+    normalizeEscalao(primary.escalao))||jogos[0]||null;
 }
 export function renderTestRepair(){
   const el=$("testRepair");if(!el)return;
   const g=ctx.game;
   if(!testePrecisaReparacao(g)){el.innerHTML="";return;}
   const old={
-    season:$("repairSeason")?.value,escalao:$("repairEscalao")?.value,
+    season:$("repairSeason")?.value,
+    escalao:$("repairEscalaoBase")?escalaoComGenero($("repairEscalaoBase").value,$("repairGenero").value):$("repairEscalao")?.value,
     home:$("repairHome")?.value,away:$("repairAway")?.value
   };
   const fixture=proximoJogoFimSemana();
@@ -214,7 +221,8 @@ export function renderTestRepair(){
   const escalao=normalizeEscalao(old.escalao||fixtureEsc||g.escalao);
   let defHome=g.teamName,defAway=g.oppName;
   if(fixture&&escalao===fixtureEsc){
-    const mineAway=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,fixture.fora);
+    const _sel=HandballGestao.myTeamsForSeason(ctx.store.gestao,HandballGestao.gestaoSeasonFor(ctx.store,new Date().toISOString().slice(0,10)));
+    const mineAway=_sel.some(t=>[t.teamName,t.clubName].some(n=>HandballIdentity.sameTeamIdentity(n,fixture.fora)));
     defHome=mineAway?fixture.fora:fixture.casa;
     defAway=mineAway?fixture.casa:fixture.fora;
   }
@@ -225,14 +233,15 @@ export function renderTestRepair(){
   const rh=tryCallModule("rosterForTeam",[],home,season,escalao)||[];
   const ra=tryCallModule("rosterForTeam",[],away,season,escalao)||[];
   const opts=sel=>names.map(n=>`<option value="${escHtml(n)}" ${n===sel?"selected":""}>${escHtml(n)}</option>`).join("");
-  const escOpts=["Sénior Feminino","Sub18 Feminino","Sub16 Feminino","Sénior Masculino","Sub18 Masculino","Sub16 Masculino"]
-    .map(x=>`<option ${x===escalao?"selected":""}>${x}</option>`).join("");
+  const escOpts=["Sénior","Sub18","Sub16","Sub14","Sub12"]
+    .map(x=>`<option ${x===escalaoBase(escalao)?"selected":""}>${x}</option>`).join("");
+  const genOpts=GENEROS.map(g=>`<option value="${g.key}"${g.key===(normalizeGenero("",escalao)||"feminino")?" selected":""}>${g.label}</option>`).join("");
   el.innerHTML=`<section style="border:2px solid #b45309;border-radius:14px;padding:14px;margin:12px 0">
     <h3 style="margin:0 0 6px">TESTE sem plantéis — carregar equipas reais</h3>
     <p class="hint">Este TESTE nasceu genérico. Escolhe as equipas reais e carrega os plantéis únicos app + FAP neste mesmo jogo. <b>Os ${g.events.length} evento(s), relógio e marcador não são apagados.</b></p>
     <div class="filters">
       <input id="repairSeason" value="${escHtml(season)}" aria-label="Época">
-      <select id="repairEscalao" aria-label="Escalão">${escOpts}</select>
+      <label>Escalão<select id="repairEscalaoBase">${escOpts}</select></label><label>Género<select id="repairGenero">${genOpts}</select></label>
     </div>
     <div class="filters" style="margin-top:8px">
       <select id="repairHome" aria-label="A minha equipa">${opts(home)}</select>
@@ -241,20 +250,21 @@ export function renderTestRepair(){
     <p class="hint"><b>${escHtml(home)}:</b> ${rh.length} jogadora(s) na base · <b>${escHtml(away)}:</b> ${ra.length} jogadora(s) na base.</p>
     <button id="repairTestBtn" class="hm-btn hm-btn-primary" style="width:100%;padding:16px;font-weight:900">Carregar equipas e plantéis reais neste TESTE</button>
   </section>`;
-  ["repairSeason","repairEscalao","repairHome","repairAway"].forEach(id=>{
+  ["repairSeason","repairEscalaoBase","repairGenero","repairHome","repairAway"].forEach(id=>{
     const input=$(id);if(input)input.onchange=()=>renderTestRepair();
   });
   $("repairTestBtn").onclick=async()=>{
     const btn=$("repairTestBtn");btn.disabled=true;btn.textContent="A carregar plantéis…";
     const selSeason=$("repairSeason").value.trim()||season;
-    const selEsc=normalizeEscalao($("repairEscalao").value);
+    const selEsc=escalaoComGenero($("repairEscalaoBase").value,$("repairGenero").value);
     const selHome=$("repairHome").value,selAway=$("repairAway").value;
     if(!officialCompletoDisponivel()&&(!rosterForTeam(selHome,selSeason,selEsc).length||
       !rosterForTeam(selAway,selSeason,selEsc).length))await garantirOfficialCompleto();
     const useFixture=fixture&&selEsc===fixtureEsc&&
       ((HandballIdentity.sameTeamIdentity(selHome,fixture.casa)&&HandballIdentity.sameTeamIdentity(selAway,fixture.fora))||
        (HandballIdentity.sameTeamIdentity(selHome,fixture.fora)&&HandballIdentity.sameTeamIdentity(selAway,fixture.casa)));
-    const applied=aplicarEquipasAoJogo(g,{season:selSeason,escalao:selEsc,home:selHome,away:selAway,
+    const applied=aplicarEquipasAoJogo(g,{season:selSeason,escalao:selEsc,
+      escalaoBase:$("repairEscalaoBase").value,genero:$("repairGenero").value,home:selHome,away:selAway,
       competition:useFixture?fixture.competicao:g.competition,
       jornada:useFixture?fixture.jornada:g.jornada,
       date:useFixture?fixture.data:g.date,
@@ -540,7 +550,8 @@ $("testGameBtn").onclick=async()=>{
     return mostrarMensagem("Este aparelho está em modo Pós-jogo (Mac): não cria jogos ao vivo nem TESTE. Testa o registo no iPad (Ao vivo).");
   const fixture=proximoJogoFimSemana();
   if(fixture){
-    const mineAway=HandballIdentity.sameTeamIdentity(ctx.store.minhaEquipa,fixture.fora);
+    const _sel=HandballGestao.myTeamsForSeason(ctx.store.gestao,HandballGestao.gestaoSeasonFor(ctx.store,new Date().toISOString().slice(0,10)));
+    const mineAway=_sel.some(t=>[t.teamName,t.clubName].some(n=>HandballIdentity.sameTeamIdentity(n,fixture.fora)));
     const home=mineAway?fixture.fora:fixture.casa,away=mineAway?fixture.casa:fixture.fora;
     if(!officialCompletoDisponivel()&&(!rosterForTeam(home,seasonOf(fixture.data),normalizeEscalao(fixture.escalao,fixture.escalaoKey)).length||
       !rosterForTeam(away,seasonOf(fixture.data),normalizeEscalao(fixture.escalao,fixture.escalaoKey)).length))
@@ -557,7 +568,9 @@ $("testGameBtn").onclick=async()=>{
   const formHome=$("createHome")?.value.trim(),formAway=$("createAway")?.value.trim();
   if(formHome&&formAway&&!HandballIdentity.sameTeamIdentity(formHome,formAway)){
     const created=criarJogoComEquipas({season:$("createSeason")?.value||seasonOf(new Date().toISOString().slice(0,10)),
-      escalao:normalizeEscalao($("createEscalao")?.value||"Sénior Feminino"),home:formHome,away:formAway,
+      escalao:$("createEscalaoBase")?escalaoComGenero($("createEscalaoBase").value,$("createGenero").value)
+        :normalizeEscalao($("createEscalao")?.value||"Escalão desconhecido"),
+      escalaoBase:$("createEscalaoBase")?.value,genero:$("createGenero")?.value,home:formHome,away:formAway,
       competition:$("createCompetition")?.value||"Campeonato",jornada:$("createJornada")?.value||"",
       date:$("createDate")?.value||new Date().toISOString().slice(0,10),fpaGame:$("createFpa")?.value||""},true);
     if(created)return mostrarMensagem("TESTE criado com as equipas do formulário e plantéis da base. Não conta para estatísticas.");

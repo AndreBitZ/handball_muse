@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.137.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.137.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.137.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.137.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.137.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.138.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.138.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.138.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.138.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.138.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.138.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -61,8 +61,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.137.0";
-// __HM_BODY__
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.138.0";
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
   if(!atletas.length) return;
@@ -110,8 +109,6 @@ export function mergeCloudDatabase(remote){
   const eventKey = e => e.id || [e.t,e.parte,e.equipa,e.numero,e.resultado,e.tipo,e.zona,e.situacao].join("|");
   const byId = new Map();
   versionsById.forEach((rawVersions,id)=>{
-    // P0 dados: copia antiga invertida vira antes da fusao se outra
-    // versao ja migrou; eventos/setes nao ressuscitam lados trocados.
     const versions=HandballPriority.normalizeInvertedVersions(rawVersions);
     const latest=[...versions].sort((a,b)=>String(a.updatedAt||"").localeCompare(String(b.updatedAt||""))).pop();
     const deletedIds=new Set(versions.flatMap(g=>g.deletedEventIds||[]));
@@ -125,7 +122,6 @@ export function mergeCloudDatabase(remote){
         counts.get(k)[e.cipa?"cipa":"semCipa"]++;
         if(!groups.has(k))groups.set(k,{max:0,items:[]});
         const grp=groups.get(k);
-        // Edicao geral: mesmo id, copia editada mais recente vence a antiga.
         const sameIdx=e.id?grp.items.findIndex(x=>x.id===e.id):-1;
         if(sameIdx>=0){
           const cur=grp.items[sameIdx];
@@ -135,7 +131,6 @@ export function mergeCloudDatabase(remote){
             grp.items[sameIdx]=e;
           return;
         }
-        // Cópia com CIPA e cópia antiga sem CIPA do mesmo evento contam uma vez.
         if(e.cipa&&!grp.items.some(x=>x.cipa))grp.items.unshift(e);
         else if(!e.cipa&&grp.items.some(x=>x.cipa))return;
         else if(grp.items.length<Math.max(counts.get(k).cipa,counts.get(k).semCipa))grp.items.push(e);
@@ -159,8 +154,6 @@ export function mergeCloudDatabase(remote){
       deletedEventIds:[...deletedIds],
       lineupStints:[...stintByKey.values()].sort((a,b)=>a.inicio-b.inicio||String(a.equipa).localeCompare(String(b.equipa)))
     });
-    // Etapa 7: versao recente sem classificacao nao apaga epoca/escalao/
-    // jornada/competicao conhecidos noutra versao do mesmo jogo.
     for(const field of ["season","escalao","jornada","competition","teamName","oppName","fpaGameId","fpaProvaId"]){
       const known=[...versions].sort((a,b)=>String(a.updatedAt||"").localeCompare(String(b.updatedAt||"")))
         .filter(g=>g[field]&&g[field]!=="Escalão desconhecido").pop();
@@ -196,7 +189,6 @@ export function mergeCloudDatabase(remote){
     if(deletedAtletas[cipa])return;
     atletas[cipa]=HandballFragments.mergeAthlete(atletas[cipa],a);
   });
-  // Atleta apagada (tombstone local ou remoto): foto sai da cache local.
   const fotosApagadas=Object.keys(deletedAtletas)
     .map(k=>(store.atletas||{})[k]&&(store.atletas||{})[k].fotoUrl).filter(Boolean);
   if(fotosApagadas.length)clearPhotoCacheUrls(fotosApagadas).catch(()=>{});
@@ -219,7 +211,6 @@ export function mergeCloudDatabase(remote){
   store.atletas = atletas;
   store.fap = HandballFragments.chooseOfficial(store.fap,remote.fap);
   delete store.posicoesZerozero;
-  // Preferencias com carimbo: vence o mais recente; sem carimbo remoto,
   // nunca regredir a escolha local (desligar explicito fica desligado).
   const localPrefsAt=String(store.prefsUpdatedAt||""), remotePrefsAt=String(remote.prefsUpdatedAt||"");
   if(remotePrefsAt && remotePrefsAt>localPrefsAt){
@@ -253,31 +244,19 @@ export function mergeCloudDatabase(remote){
     });
     deletedAthleteNames[cipa]=[...names];
   });
-  // Tombstone limpa identidade tambem em jogos/treinos vindos de outro aparelho.
   Object.keys(deletedAtletas).forEach(k=>{try{ctx.scrubAthleteIdentity&&ctx.scrubAthleteIdentity(store,k);}catch(e){}});
   games.forEach(g=>Object.keys(deletedAtletas).forEach(k=>{
     (g.events||[]).forEach(e=>{if(String(e.cipa||"")===k){delete e.cipa;e.jogadora="";}});
     Object.values(g.rosters||{}).forEach(r=>(r||[]).forEach(pl=>{if(String(pl[2]||"")===k){pl[1]="";pl[2]="";}}));
   }));
-  // Etapa 2: metadados pos-jogo fundem por ID de corte com tombstones,
-  // separados dos eventos. Legado videoUrl/offsets dentro do jogo semeia
-  // os metadados uma vez; depois os metadados mandam na leitura do video.
-  // Prioridade 6: limpeza DEPOIS da fusao; copia remota antiga nao
-  // ressuscita nome/CIPA/link/cortes de atleta ou jogo apagado.
   store.posjogo=HandballPostgameSync.applyPostgameDeletions(
     HandballPostgameSync.seedPostgameFromGames(
       HandballPostgameSync.mergePostgameMetadata(store.posjogo,remote.posjogo),games),
     {deletedGames:deleted,deletedAtletas,athleteNames:deletedAthleteNames});
-  // Playbook funde por ID/tombstone: editar no Mac nao apaga jogada
-  // criada no iPad e vice-versa.
   store.playbook=HandballPlaybook.mergePlaybook(store.playbook,remote.playbook);
-  // Coach OS: recuperacao manual funde por ID/tombstone, escaloes separados.
   store.recuperacao=HandballRecovery.mergeRecovery(store.recuperacao,remote.recuperacao);
-  // Coach OS entrevista funde por escalao mais recente; checks por dia/habito.
   store.coachOs=HandballCoachCoverage.mergeCoachOsPrefs(store.coachOs,remote.coachOs);
   store.gestao=HandballGestao.mergeGestao(store.gestao,remote.gestao);
-  // Organizacao funde clubes/equipas/memberships e depois re-deriva das
-  // fontes fundidas: membership antiga nao ressuscita atleta apagada.
   store.organizacao=HandballOrganization.mergeOrganization(store.organizacao,remote.organizacao);
   Object.keys(deletedAtletas).forEach(k=>{try{ctx.scrubAthleteIdentity&&ctx.scrubAthleteIdentity(store,k);}catch(e){}});
   games.forEach(g=>{
@@ -288,16 +267,12 @@ export function mergeCloudDatabase(remote){
     else { g.videoUrl=""; g.videoOffsets={1:0,2:0}; g.videoOffsetSeconds=0; delete g.videoLocal; }
   });
   store.games = games;
-  // P0 dados: FAP ja escolhido; migrar identidade invertida provada
-  // antes de gravar, para a Drive receber o jogo corrigido uma vez.
   HandballPriority.migrateInvertedGames(store);
   store.deletedGames = deleted;
   store.current = currentId;
   linkAthletesToRosters();
   HandballOrganization.applyOrganization(store);
   ctx.game = games.find(g => g.id === currentId) || games[0] || newGame("Sem jogo");
-  // Modos so mudam nas Definicoes: preferencia guardada manda no jogo
-  // activo apos fusao, sem controlo escondido no Ao vivo.
   games.forEach(g=>{ if(!g.finished){
     g.fastMode=!!store.fastModeDefault;
     if(!store.focusModeEnabled)g.focusPlayer=null;
@@ -359,8 +334,6 @@ export async function verifyDatabaseChecksum(db,label){
     core.treinos=db.treinos||[];core.deletedTreinos=db.deletedTreinos||{};
   }
   if(db.deletedAtletas!==undefined)core.deletedAtletas=db.deletedAtletas||{};
-  // checksumVersion 2 cobre tambem FAP completo + equipas: espelho/backup
-  // novos sao verificaveis por inteiro, nao so jogos/atletas.
   if(Number(db.checksumVersion)>=2){
     core.fap=db.fap||null; core.fapChecksum=db.fapChecksum||null;
     core.equipas=db.equipas||[];
@@ -410,8 +383,6 @@ export async function verifyDatabaseChecksum(db,label){
   }
   return true;
 }
-// Espelho/backup so completos: FAP resolvido (escaloes presentes ou FAP
-// legitimamente ausente) e checksum FAP verificavel quando ha bloco.
 export async function assertCompleteDatabase(db,label){
   validateDatabaseObject(db,label);
   if(HandballFragments.officialIsRefPlaceholder(db.fap)||db._fapIncomplete)
@@ -432,9 +403,6 @@ export async function sha256Hex(text){
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
 export function isShellGame(g){ return !!g&&!g.teste&&!g.finished&&(!Array.isArray(g.events)||g.events.length===0); }
-// Vista de sincronizacao: cascas vazias nao activas ficam so no aparelho,
-// fora de central/fragmentos/derivados. Jogo activo vazio (preparado/ao
-// vivo) sincroniza; jogo terminado vazio tambem (resultado pode ser 0-0).
 export function syncGames(){ return ctx.store.games.filter(g=>!isShellGame(g)||g.id===ctx.store.activeGameId); }
 export function syncStoreView(){
   const games=syncGames();
@@ -454,7 +422,6 @@ export async function cloudDatabasePayload(revision){
     atletas[cipa]=copy;
   });
   // Espelho central completo: FAP resolvido e embutido (nunca so
-  // referencia), com checksum proprio coberto pelo checksum da base.
   if(HandballFragments.officialIsRefPlaceholder(ctx.store.fap))
     throw new Error("Integridade: FAP por resolver (so referencia/lazy); espelho central nao gravado incompleto.");
   const fapCompleto=ctx.store.fap&&ctx.store.fap.escaloes?ctx.store.fap:(ctx.store.fap||null);
@@ -480,9 +447,6 @@ export async function cloudDatabasePayload(revision){
   const organizacao=HandballOrganization.canonicalOrganization(organizacaoRaw);
   const organizacaoChecksum=await HandballFragments.contentChecksum(organizacao).catch(()=>null);
   const payloadGames=view.games.map(g=>{const c=Object.assign({},g);delete c.videoLocal;delete c.videoUrl;delete c.videoOffsets;delete c.videoOffsetSeconds;return c;});
-  // Checksum da base no formato legacy (aparelhos com versao anterior
-  // continuam a ler o espelho); o FAP completo e verificado pelo
-  // fapChecksum proprio em verifyDatabaseChecksum/assertCompleteDatabase.
   const core={revision,current:view.current,atletas,games:payloadGames,deletedGames:ctx.store.deletedGames||{},
     treinos:ctx.store.treinos||[],deletedTreinos:ctx.store.deletedTreinos||{},
     deletedAtletas:ctx.store.deletedAtletas||{}};

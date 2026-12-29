@@ -1,23 +1,22 @@
+// So agora, depois de ler e fundir na store adoptada; base parcial nao adoptada.
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.137.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.137.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.137.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.137.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.137.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.137.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.137.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.137.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.138.0";
+import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.138.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.138.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.138.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.138.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.138.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.138.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.138.0";
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
 const setupTabs = (...args) => callModule("setupTabs", ...args);
 // handball_muse modulo 02-store-migracao.js - Store local, migracao de formato, snapshot, IndexedDB e save.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
-// Chave interna antiga dos dados guardados (nome de equipa) -> chave neutra.
-// Migra em memória ao ler aparelho/Drive/import; não apaga nem altera resultados.
 const LEGACY_HOME_KEY = "Lusi"+"tano";
 function normalizeGameKeys(g){
   if(!g) return g;
@@ -35,7 +34,6 @@ function normalizeGameKeys(g){
 }
 function classifyGame(g){
   normalizeGameKeys(g);
-  // P0 dados: grafia unica de TESTE em toda a app (legado isTest incluido).
   g.teste=!!(g.teste||g.isTest); delete g.isTest;
   const nameHint=(g.homeName||"")+" "+(g.oppName||"")+" "+(g.name||"")+" "+(g.competition||"");
   const sub18 = /sub[\s-]*18/i.test(nameHint);
@@ -43,12 +41,16 @@ function classifyGame(g){
   const sm = seasonRaw.match(/(20\d{2})\s*-\s*(\d{2}|20\d{2})/);
   g.season = sm ? sm[1]+"-"+String(sm[2]).slice(-2) : seasonOf(g.date);
   // Escalão em falta/desconhecido nunca cai para sénior: só o nome
-  // explícito Sub18 infere; o resto fica visível como desconhecido e
-  // fora dos universos sénior/Sub18 até ser corrigido.
   let escInput = String(g.escalao || "").trim();
   if(escInput==="Escalão desconhecido")escInput="";
   if(!escInput&&sub18)escInput=/masc/i.test(nameHint)?"Sub18 Masculino":"Sub18 Feminino";
+  if(escInput && g.genero && !/(Feminino|Masculino|Misto)$/i.test(normalizeEscalao(escInput)))
+    escInput=escalaoComGenero(escInput,g.genero);
   g.escalao = normalizeEscalao(escInput) || "Escalão desconhecido";
+  g.escalaoBase = g.escalao==="Escalão desconhecido" ? (g.escalaoBase||"") : escalaoBase(g.escalao);
+  g.genero = normalizeGenero(g.genero,g.escalao);
+  g.oppEscalaoBase = g.oppEscalaoBase || g.escalaoBase;
+  g.oppGenero = normalizeGenero(g.oppGenero,g.escalao);
   g.teamName = (g.teamName || ctx.store?.minhaEquipa || "A minha equipa").trim();
   g.oppName = (g.oppName||"Adversário").trim();
   g.competition = (g.competition || "Campeonato").trim();
@@ -70,8 +72,6 @@ function classifyGame(g){
       fim:s.fim==null?null:Math.max(0,Math.min(3600,Number(s.fim)||0))}))
     .filter(s=>s.jogadoras.length);
   if(!g.minutesByCipa||typeof g.minutesByCipa!=="object"||Array.isArray(g.minutesByCipa)) g.minutesByCipa={};
-  // Em campo/minutos separados por equipa. onCourt/minutesByCipa ficam
-  // como espelho legado da equipa da casa (e CIPA), sem perder jogos antigos.
   const courtKey=pl=>String(pl&&pl[2]||pl&&pl[1]||"");
   const rosterKeys={MinhaEquipa:new Set((g.rosters.MinhaEquipa||[]).map(courtKey)),
     "Adversário":new Set((g.rosters["Adversário"]||[]).map(courtKey))};
@@ -86,8 +86,6 @@ function classifyGame(g){
     ["MinhaEquipa","Adversário"].forEach(team=>{
       (g.rosters[team]||[]).forEach(pl=>{
         const k=courtKey(pl);
-        // Legado so contava a equipa da casa: nao atribuir o mesmo nome
-        // a adversaria quando a chave tambem existe na casa.
         if(k&&g.minutesByCipa[k]!==undefined&&
           (team==="MinhaEquipa"||!rosterKeys.MinhaEquipa.has(k)))
           g.minutesByCourt[team][k]=Number(g.minutesByCipa[k])||0;
@@ -102,8 +100,6 @@ function classifyGame(g){
       else g.minutesByCourt[team][k]=Math.max(0,Math.min(3600,Number(g.minutesByCourt[team][k])||0));
     });
   });
-  // GR escolhida conta nas sete: entra se houver lugar, sem tirar ninguem
-  // por adivinha quando ja estao sete jogadoras de campo escolhidas.
   if(!g.finished){
     [["MinhaEquipa",g.gr],["Adversário",g.grAdv]].forEach(([team,value])=>{
       const pl=(g.rosters[team]||[]).find(x=>value===x[1]||value===x[0]+" "+x[1]);
@@ -132,7 +128,6 @@ function classifyGame(g){
   if(!g.reconciliacao||typeof g.reconciliacao!=="object"||Array.isArray(g.reconciliacao))
     g.reconciliacao={decisoes:[],original:null};
   if(!Array.isArray(g.reconciliacao.decisoes))g.reconciliacao.decisoes=[];
-  // Fronteira de importação: campos numéricos vindos de Drive/backup são
   // coagidos uma vez aqui, para nunca entrarem crus em innerHTML.
   const numOrNull=v=>typeof v==="number"?(Number.isFinite(v)?v:null):v==null||v===""||!Number.isFinite(Number(v))?null:Number(v);
   ["MinhaEquipa","Adversário"].forEach(team=>{
@@ -164,14 +159,11 @@ function validateGame(g){
   });
   return [...new Set(issues)];
 }
-// Etapa 1: relogio nao conta tempo com app fechada/crash. Ao reabrir,
 // congela no ultimo batimento gravado e fica em pausa (Retomar), nunca
-// soma o tempo entre fechar e reabrir. Sem batimento antigo, nao inventa.
 function freezeRecoveredClocks(store){
   let changed=false;
   (store&&store.games||[]).forEach(g=>{
     if(!g)return;
-    // Dado legado fora do contrato (ex.: elapsed total 3600 na 2a parte)
     // normaliza-se para o tecto da parte; nunca mata o arranque em branco.
     if(g.part!==undefined&&[1,2].indexOf(Number(g.part))<0)g.part=Number(g.part)>1?2:1;
     if(g.clockElapsed!==undefined&&g.clockElapsed!==null)
@@ -193,8 +185,6 @@ function sanitizeDeletedGames(store){
   if(!store)return store;
   if(!store.deletedGames||typeof store.deletedGames!=="object")store.deletedGames={};
   if(!store.deletedAtletas||typeof store.deletedAtletas!=="object")store.deletedAtletas={};
-  // Prioridade 6: tombstones antigos tambem limpam pos-jogo ao arrancar/
-  // restaurar; nomes inferem-se dos cortes antes de os remover.
   store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
     deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
   if(Array.isArray(store.games))store.games=store.games.filter(g=>{
@@ -207,10 +197,20 @@ function sanitizeDeletedGames(store){
 }
 function newGame(name){
   const now = new Date().toISOString();
-  const mine=(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.minhaEquipa)||"";
+  const seasonNow=seasonOf(now.slice(0,10));
+  const selected=ctx.store?HandballGestao.myTeamsForSeason(ctx.store.gestao,
+    HandballGestao.gestaoSeasonFor(ctx.store,now.slice(0,10))):[];
+  const primary=selected.find(t=>t.primary)||selected[0]||null;
+  const mine=primary?.teamName||primary?.clubName||"";
   return {id:Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:name||"Jogo sem nome", date:now.slice(0,10), createdAt:now, updatedAt:now,
-    homeName:mine, oppName:"Adversário", season:seasonOf(now.slice(0,10)),
-    escalao:"Sénior Feminino", teamName:mine||"A minha equipa", competition:"Campeonato",
+    homeName:mine, oppName:"Adversário", season:primary?.season||seasonNow,
+    escalao:primary?normalizeEscalao(primary.escalao):"Escalão desconhecido",
+    escalaoBase:primary?.escalaoBase||"", genero:primary?.genero||"",
+    oppEscalaoBase:primary?.escalaoBase||"", oppGenero:primary?.genero||"",
+    countryName:primary?.countryName||"", clubId:primary?.clubId||"",
+    clubName:primary?.clubName||"", teamEntityId:primary?.teamEntityId||"",
+    teamEntityName:primary?.teamEntityName||"",
+    teamName:mine||"A minha equipa", competition:"Campeonato",
     jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, onCourt:[], onCourtByTeam:{MinhaEquipa:[],"Adversário":[]}, lineupStints:[], minutesByCipa:{}, minutesByCourt:{MinhaEquipa:{},"Adversário":{}}, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
     schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
@@ -222,7 +222,6 @@ ctx.store=_emergencyLocal?HandballLocalStorage.storeFromEmergency(_emergencyLoca
 ctx._legacyLocalStore=(!_emergencyLocal&&ctx.store&&Array.isArray(ctx.store.games))?ctx.store:null;
 ctx._emergencyLocal=_emergencyLocal;
 if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
-  // Snapshot datado ANTES de qualquer migração de formato/versão.
   // Nunca apaga snapshots anteriores: guarda também em lista (máx. 3).
   try{
     const snap={savedAt:new Date().toISOString(),fromVersion:ctx.store.appVersion||"versão anterior",
@@ -244,12 +243,10 @@ if(!Number.isFinite(Number(store.localRevision)))store.localRevision=0;
 if(!Number.isFinite(Number(store.storageVersion)))store.storageVersion=0;
 if(!store.deletedGames) store.deletedGames = {};
 if(!store.deletedAtletas||typeof store.deletedAtletas!=="object")store.deletedAtletas={};
-// Etapa 6 privacidade: fotos jovens desligadas por defeito, ligaveis em Definicoes.
 if(store.photosSenior===undefined)store.photosSenior=true;
 if(store.photosYouth===undefined)store.photosYouth=false;
 if(!Array.isArray(store.dashboardTiles))store.dashboardTiles=["base","atletas","ultimo-jogo","sincronizacao"];
 delete store.posicoesZerozero;
-// Etapa 2: metadados pos-jogo separados dos jogos/eventos.
 store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
   deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
 if(store.pendingDriveSync===undefined) store.pendingDriveSync = true;
@@ -269,44 +266,25 @@ if(!store.deletedTreinos||typeof store.deletedTreinos!=="object") store.deletedT
 if(store.voiceEnabled===undefined) store.voiceEnabled=false;
 freezeRecoveredClocks(store);
 store.games.forEach(g => { if(!g.updatedAt) g.updatedAt = g.createdAt || "1970-01-01T00:00:00.000Z"; classifyGame(g); });
-// Fase 1 camadas: contratos versionados, migracao aditiva nao destrutiva.
-// Erros de contrato nao bloqueiam registo; ficam em contractReport p/ diagnostico.
 ctx.contractReport= (typeof HandballContracts!=="undefined") ? HandballContracts.migrateStore(store) : null;
 sanitizeDeletedGames(store);
-// Organizacao por equipas: migracao aditiva clube->equipas, atleta global
-// por CIPA. Snapshot de versao ja foi guardado acima; contagens conferidas
-// dentro de applyOrganization e campos legados preservados.
 HandballOrganization.applyOrganization(store);
 });
 ctx.game= ctx.store.games.find(g => g.id===ctx.store.current) || ctx.store.games[0] || newGame("Sem jogo");
 ctx.applyingRemote= false; ctx.localChangeCounter= 0;
 ctx.pendingResult= null; ctx.wakeLock= null; ctx.wizard= null; ctx.pendingShot= null;
-// Migração de jogos guardados por versões anteriores
 ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
   if(g.defLus===undefined) g.defLus = "6-0";
   if(g.defAdv===undefined) g.defAdv = "6-0";
   g.courtFlip=false; // campo nunca espelhado, tambem em jogos antigos por terminar
 },{validate:"lifecycle",snapshot:false});
 /** @type {(id: string) => any} */ const $ = id => document.getElementById(id);
-// Etapa 7: IndexedDB por entidades e a fonte principal de arranque.
-// localStorage guarda apenas definicoes/emergencia do jogo activo; a copia
-// integral antiga em kv fica intocada como rollback de migracao, nao e
-// reescrita por toque. Gravar e incremental: jogo/eventos afectados, meta
-// pequena e atletas/treinos/FAP apenas quando a assinatura muda.
 ctx.idbPromise=null; ctx.idbEntityStatus="por verificar";
 ctx.storageStatus="IndexedDB por verificar"; ctx.quotaStatus=null;
 ctx._persistedSignatures=null; ctx._persistQueue=Promise.resolve();
 ctx._persistPending=null; ctx._deferredDataPromise=null; ctx._deferredLoaded=false;
-// Prioridade 3 auditoria: "guardado" so depois da transaccao IndexedDB
-// confirmar. Geracoes impedem uma escrita antiga de marcar alteracoes
-// mais novas como guardadas; emergencia local e estado distinto.
 ctx._saveGeneration=0; ctx._persistedGeneration=0; ctx._saveState="por verificar";
 ctx._saveEmergencyOk=false;
-// Maquina de estados do arranque: a store preliminar (emergencia/legado/
-// vazia) NUNCA e autoritativa nem persistivel como integral. So depois de
-// adoptStore() do nucleo IndexedDB (ou migracao legada completa/vazio
-// provado) e que save/persist/sync podem tocar na base. FAP/treinos so
-// contam carregados depois de lidos E adoptados em loadDeferredData().
 ctx._coreAdopted=false; ctx._bootPromise=null; ctx._bootError=null;
 ctx._deferredError=null; ctx._deferredScheduled=false;
 function idbOpen(){
@@ -338,8 +316,6 @@ function idbOpen(){
       finish(reject,req.error||new Error("IndexedDB indisponivel"));};
     req.onblocked=()=>{ctx.idbEntityStatus="IndexedDB bloqueado por outra aba/versao antiga";};
   });
-  // Evita unhandled rejection se um chamador abandonar a promessa; quem
-  // fizer await continua a receber o erro.
   ctx.idbPromise.catch(()=>{});
   return ctx.idbPromise;
 }
@@ -385,9 +361,6 @@ function evictOptionalCaches(){
   if(window.caches)caches.delete("fotos-fpa").catch(()=>{});
 }
 function writeEmergency(){
-  // Antes da adopcao do nucleo, a store em memoria pode ser parcial
-  // (so emergencia) ou legada integral: sobrescrever a chave local
-  // destruiria a fonte de recuperacao. Nao tocar.
   if(!ctx._coreAdopted){
     ctx.storageStatus="a carregar dados do aparelho; nada gravado sobre a base";
     return false;
@@ -464,9 +437,7 @@ function buildPersistPlan(full){
     },{snapshotKeys:["storageVersion"]});
   const sig=HandballLocalStorage.signatures(ctx.store);
   if(!ctx._deferredLoaded){
-    // FAP/treinos ainda nao adoptados: as assinaturas em memoria sao de
     // uma base parcial. Nunca as reclamar como persistidas nem as usar
-    // para apagar/substituir o que esta em IndexedDB.
     const prev=ctx._persistedSignatures||{};
     sig.treinos=prev.treinos||"diferido-por-adoptar";
     sig.fap=prev.fap||"diferido-por-adoptar";
@@ -474,7 +445,6 @@ function buildPersistPlan(full){
   if(full&&ctx._deferredLoaded){
     return {full:true,entities:HandballContracts.projectEntities(ctx.store),signatures:sig};
   }
-  // full pedido antes dos diferidos degrada para incremental do nucleo:
   // jogos/atletas/meta sim, trainings/kv(fap) nunca sao limpos.
   if(!ctx._persistedSignatures){
     const plan={full:false,deletedGames:[],signatures:sig,
@@ -526,10 +496,7 @@ function queuePersist(full,generation,emergencyOk){
     setSaveStatus(emergencyOk?"emergencia":"falhou",gen,emergencyOk);
     return Promise.resolve(false);
   }
-  // Coalesce toques rapidos: se ainda nao comecou, o plano pendente e
   // substituido pelo estado mais recente; nunca perde o ultimo evento.
-  // Todos os chamadores da mesma janela recebem o resultado da geracao
-  // mais recente incluida nesse plano.
   if(ctx._persistPending){
     ctx._persistPending.full=ctx._persistPending.full||!!full;
     ctx._persistPending.generation=Math.max(ctx._persistPending.generation,gen);
@@ -542,7 +509,6 @@ function queuePersist(full,generation,emergencyOk){
   ctx._persistQueue=ctx._persistQueue.then(async()=>{
     let ok=false;
     try{
-      // Cede um tick para juntar toques seguidos sem bloquear o registo.
       await new Promise(r=>setTimeout(r,0));
       const useFull=job.full, useGeneration=job.generation;
       if(ctx._persistPending===job)ctx._persistPending=null;
@@ -585,8 +551,6 @@ function queuePersist(full,generation,emergencyOk){
   return job.promise;
 }
 async function flushLocalSave(){
-  // 28 Dez: reabrir sem gravacao nova (0/0) nao e falha; confirmar
-  // meta IndexedDB. Com alteracoes, esperar fila e repetir escrita.
   if(!ctx._coreAdopted){ctx._localSaveCheck="nucleo-por-adoptar";return false;}
   let retries=0;
   for(let guard=0;guard<30;guard++){
@@ -606,7 +570,6 @@ async function flushLocalSave(){
           return true;
         }
         ctx._localSaveCheck=meta?"indexeddb-meta-antiga":"indexeddb-sem-meta";
-        // Meta nao prova: reescrever nucleo, diferidos intactos.
         ctx._persistedSignatures=null;
       }catch(e){ctx._localSaveCheck="indexeddb-leitura-falhou";}
     }else ctx._localSaveCheck="gravacao-por-confirmar";
@@ -640,8 +603,6 @@ function adoptStore(store){
     next.appVersion=APP_VERSION;
     freezeRecoveredClocks(next);
     next.games.forEach(g=>{if(!g.updatedAt)g.updatedAt=g.createdAt||"1970-01-01T00:00:00.000Z";classifyGame(g);});
-    // P0 dados: identidade invertida so migra com FAP presente e prova
-    // completa; sem FAP (diferido) espera por loadDeferredData/sync.
     if(next.fap&&next.fap.escaloes)
       HandballPriority.migrateInvertedGames(next);
     ctx.contractReport=HandballContracts.migrateStore(next);
@@ -654,13 +615,10 @@ function adoptStore(store){
   ctx.game=active||ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");
   const sig=HandballLocalStorage.signatures(ctx.store);
   if(!ctx._deferredLoaded){
-    // Nucleo adoptado, FAP/treinos ainda nao: nao reclamar assinaturas
-    // parciais como se fossem o conteudo persistido dos diferidos.
     sig.treinos="diferido-por-adoptar"; sig.fap="diferido-por-adoptar";
   }
   ctx._persistedSignatures=sig;
   ctx._coreAdopted=true; ctx._bootError=null;
-  // Emergencia stale nao bloqueia update se nao for mais recente.
   try{
     const em=JSON.parse(localStorage.getItem("muse_andebol_v2")||"null");
     const emActive=em&&em.activeGame&&!em.activeGame.finished?em.activeGame:null;
@@ -676,8 +634,6 @@ async function loadDeferredData(){
   const _t0=(typeof performance!=="undefined"?performance.now():Date.now());
   ctx._deferredDataPromise=(async()=>{
     // Nunca adoptar diferidos sobre a store preliminar: primeiro o
-    // nucleo tem de estar adoptado, senao a adopcao do nucleo apagaria
-    // FAP/treinos ja marcados como carregados.
     if(!ctx._coreAdopted){
       const booted=await idbBoot();
       if(!booted||!ctx._coreAdopted)
@@ -687,8 +643,6 @@ async function loadDeferredData(){
     await idbOpen();
     const [trainings,fap]=await Promise.all([idbGetAll("trainings"),idbGet("kv","fap")]);
     if(!Array.isArray(trainings))throw new Error("Treinos IndexedDB invalidos; nao adoptados");
-    // Assinaturas do que esta realmente persistido, antes da fusao com
-    // alteracoes feitas enquanto os diferidos nao tinham chegado.
     const rawSig=HandballLocalStorage.signatures({games:[],atletas:{},
       treinos:trainings,fap:fap||null});
     const deletedTreinos=ctx.store.deletedTreinos||{};
@@ -700,8 +654,6 @@ async function loadDeferredData(){
       treinoById.set(t.id,t);
     });
     const score=f=>{if(!f||!f.escaloes)return -1;let n=0;Object.values(f.escaloes).forEach(e=>{if(e)n+=(e.equipas||[]).length*10+(e.jogos||[]).length*3+(e.calendario||[]).length*4+(e.calendario||[]).filter(j=>j&&j.golosCasa==null).length*2+(e.classificacao||[]).length*5;});return n;};
-    // P0 dados: com FAP adoptado, migrar identidade invertida provada
-    // antes de qualquer leitura agregada; persistencia abaixo grava-a.
     const identityMigrations=ctx.mutateStore(
       ctx.domainActions.STORE_MIGRATED,store=>{
         store.treinos=[...treinoById.values()];
@@ -710,20 +662,16 @@ async function loadDeferredData(){
         return store.fap&&store.fap.escaloes
           ? HandballPriority.migrateInvertedGames(store) : [];
       });
-    // So agora, depois de ler e fundir na store adoptada, esta carregado.
     ctx._deferredLoaded=true; ctx._deferredError=null;
     ctx.bootTimings=Object.assign({},ctx.bootTimings,{deferredMs:Math.round((typeof performance!=="undefined"?performance.now():Date.now())-_t0)});
     if(!ctx._persistedSignatures)ctx._persistedSignatures=HandballLocalStorage.signatures(ctx.store);
     ctx._persistedSignatures.treinos=rawSig.treinos;
     ctx._persistedSignatures.fap=rawSig.fap;
-    // Alteracoes pre-diferidos (ex.: sync/remoto) nao ficam mascaradas
-    // pelas assinaturas: persistir a fusao se difere do que estava gravado.
     const mergedSig=HandballLocalStorage.signatures(ctx.store);
     if(identityMigrations.length||mergedSig.treinos!==rawSig.treinos||mergedSig.fap!==rawSig.fap)queuePersist(false);
     return true;
   })().catch(e=>{
     // Erro explicito e retry possivel: nunca marcar carregado, nunca
-    // tratar timeout como FAP/treinos vazios.
     ctx._deferredLoaded=false; ctx._deferredError=e;
     ctx.storageStatus="IndexedDB demorou/bloqueado a carregar FAP/treinos; base parcial nao adoptada nem gravada como integral";
     if(!/bloqueado|demorou|indisponivel/i.test(ctx.idbEntityStatus||""))
@@ -764,22 +712,16 @@ async function idbBootOnce(){
     ctx._deferredLoaded=false;
     adoptStore(store);
     ctx.storageStatus="IndexedDB entidades (fonte principal); FAP/treinos a carregar";
-    // FAP/treinos NAO bloqueiam o primeiro ecra depois do nucleo. O Hoje
-    // usa cache compacta do fim de semana; o bloco completo entra em idle
-    // e redesenha preservando formulario/pesquisa/filtros.
     ctx._deferredScheduled=true;
     if(source==="entidades+emergencia")queuePersist(false);
     return true;
   }
-  // Migracao segura: fonte legada completa -> entidades -> verificar
-  // contagens -> so depois localStorage passa a emergencia pequena.
   let legacy=ctx._legacyLocalStore;
   if(!legacy&&legacyKvRaw){
     try{legacy=typeof legacyKvRaw==="string"?JSON.parse(legacyKvRaw):legacyKvRaw;}
     catch(e){throw new Error("Base legada IndexedDB ilegivel; nada foi substituido nem apagado");}
   }
   if(legacy&&Array.isArray(legacy.games)){
-    // A fonte legada e integral: FAP/treinos ja estao nesta store.
     ctx._deferredLoaded=true; ctx._deferredError=null;
     adoptStore(legacy);
     ctx._persistedSignatures=null;
@@ -797,12 +739,8 @@ async function idbBootOnce(){
   }
   if(legacy)throw new Error("Base legada sem jogos validos; nada foi substituido nem apagado");
   if(source==="emergencia"&&emergency){
-    // So emergencia e sem entidades/legado: nao inventar uma base vazia
-    // integral por cima. Erro explicito; a emergencia fica intacta para
-    // recuperacao/sync decidido pelo utilizador.
     throw new Error("So existe copia de emergencia neste aparelho; base integral nao encontrada no IndexedDB. Nada foi apagado nem substituido");
   }
-  // Vazio so depois de provar que nao ha entidades orfas sem meta: um
   // timeout ja rejeita acima, nunca chega aqui como "vazio".
   const [games,events,athletes,trainings,fap]=await Promise.all([
     idbGetAll("games"),idbGetAll("events"),idbGetAll("athletes"),
@@ -823,7 +761,6 @@ function idbBoot(){
   ctx._bootPromise=idbBootOnce().then(ok=>{
     ctx._bootError=null; return ok;
   }).catch(e=>{
-    // Falha explicita, sem adopcao parcial e sem marcar diferidos.
     ctx._coreAdopted=false; ctx._deferredLoaded=false; ctx._bootError=e;
     ctx.storageStatus="erro IndexedDB demorou/bloqueado/indisponivel; dados locais preservados, base parcial nao adoptada";
     if(!/bloqueado|demorou|indisponivel/i.test(ctx.idbEntityStatus||""))
@@ -835,8 +772,6 @@ function idbBoot(){
 async function idbRestoreIfNeeded(){return idbBoot();}
 const save = (opts) => {
   if(!ctx._coreAdopted){
-    // Arranque lento/falhado: nao gravar emergencia, entidades nem sync
-    // a partir da store preliminar parcial.
     ctx.storageStatus="a carregar dados do aparelho; gravacao adiada sem tocar na base";
     const el0=document.getElementById("savedAt");
     if(el0)el0.textContent="⚠ a carregar dados do aparelho — nada gravado sobre a base";
@@ -844,9 +779,6 @@ const save = (opts) => {
   }
   const full=!!(opts&&opts.full)||ctx.applyingRemote;
   if(!ctx.applyingRemote){
-    // Pos-jogo/preferencias gravam metadados sem tocar no jogo: updatedAt
-    // so muda quando o registo do jogo muda (senao o Mac bloqueava a
-    // propria sincronizacao de posjogo pelo ambito de escrita).
     if(ctx.game&&!(opts&&opts.touchGame===false))
       ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
         g.updatedAt=new Date().toISOString();
@@ -866,7 +798,6 @@ const save = (opts) => {
   return true;
 };
 
-// Cascas vazias: jogos guardados sem nenhum evento (preparações antigas).
 // Só estes podem ser apagados na lista Jogos; jogo com eventos nunca entra aqui.
 function isEmptyGame(g){ return !!g && (!Array.isArray(g.events) || g.events.length===0); }
 function emptyUnfinishedGames(){
@@ -878,8 +809,6 @@ function deleteGameWithTombstone(id){
   ctx.mutateStore(ctx.domainActions.GAME_REMOVED,store=>{
     if(!store.deletedGames) store.deletedGames={};
     store.deletedGames[id]=deletedAt; // tombstone: não volta no sync
-    // O mesmo tombstone nos metadados pos-jogo: cortes/video do jogo apagado
-    // nao ressuscitam de uma copia antiga do outro aparelho.
     store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
       deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
     store.posjogo.deletedGames[id]=deletedAt;
@@ -902,13 +831,8 @@ async function deleteEmptyGame(id){
   deleteGameWithTombstone(id);
   return true;
 }
-// Etapa 6: apagamento de atleta com tombstone. Remove identidade/foto/
-// objectivos e limpa nome/CIPA de eventos, planteis e treinos, mas mantem
-// resultados e totais de equipa (historico agregado nao e apagado).
 function scrubAthleteIdentity(store,cipa,knownNames,deletedAt){
   const key=String(cipa||""); if(!key)return 0; let touched=0;
-  // Capturar nomes ANTES de apagar: referencias so com nome no pos-jogo
-  // (label, filtro, ficheiro) tambem têm de sair.
   const names=new Set(Array.isArray(knownNames)?knownNames:knownNames?[knownNames]:[]);
   const atleta=store.atletas&&store.atletas[key];
   if(atleta){if(atleta.nome)names.add(atleta.nome);if(atleta.nomeCompleto)names.add(atleta.nomeCompleto);
@@ -944,8 +868,6 @@ function scrubAthleteIdentity(store,cipa,knownNames,deletedAt){
   });
   (store.treinos||[]).forEach(t=>(t.presencas||[]).forEach(pr=>{
     if(String(pr.cipa||"")===key){delete pr.cipa;pr.nome="";touched++;}}));
-  // Coach OS: sono/dor sao dados pessoais da atleta; apagar a atleta
-  // apaga os registos e deixa tombstone para nao voltarem por sync.
   if(store.recuperacao&&Array.isArray(store.recuperacao.records)){
     const before=store.recuperacao.records.length;
     const when=deletedAt||(store.deletedAtletas||{})[key]||new Date().toISOString();

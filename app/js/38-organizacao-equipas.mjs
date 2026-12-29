@@ -4,10 +4,11 @@
 // equipa: a mesma equipa entra PO10 Fase 1 Zona 2, Taca e Fase 2 sem duplicar
 // plantel/atleta. Atleta global por CIPA com memberships multiplas. Modulo
 // puro: deriva dos dados existentes sem apagar campos legados.
-import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
 
-export const ORGANIZATION_VERSION = 2;
+export const ORGANIZATION_VERSION = 3;
 export const DEFAULT_COUNTRY = Object.freeze({ id: "pais:pt", code: "PT", name: "Portugal" });
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const clean = v => String(v || "").replace(/\s+/g, " ").trim();
@@ -42,7 +43,7 @@ function splitTeamName(rawName, rawEscalao) {
   let name = clean(rawName) || "Equipa por definir";
   const escalao = normalizeEscalao(rawEscalao) || "Escalão desconhecido";
   // O nome guardado pode ja trazer o escalao; o clube nao o repete.
-  name = name.replace(/\b(s[ée]nior(?:es)?|sub\s*-?\s*(?:18|16|14|12))\s*(feminino|masculino)?\b/gi, " ")
+  name = name.replace(/\b(s[ée]nior(?:es)?|sub\s*-?\s*(?:18|16|14|12))\s*(feminino|masculino|misto)?\b/gi, " ")
     .replace(/\s+/g, " ").trim();
   let variant = "";
   const vm = name.match(/^(.*?)(?:\s+[-–]\s*|\s+)([AB])$/i);
@@ -52,21 +53,31 @@ function splitTeamName(rawName, rawEscalao) {
 }
 
 export function teamEntityFor(rawName, rawEscalao, opts = {}) {
-  const rawParts = splitTeamName(rawName, rawEscalao);
-  const parts = splitTeamName(opts.clubName || rawName, rawEscalao);
+  // Genero explicito manda na leitura nova; escalao legado fica composto
+  // para nao quebrar IDs/FAP/historico ja guardados.
+  const genero = normalizeGenero(opts.genero || opts.gender || opts.sexo, rawEscalao);
+  const escalao = escalaoComGenero(rawEscalao, genero);
+  const rawParts = splitTeamName(rawName, escalao);
+  const parts = splitTeamName(opts.clubName || rawName, escalao);
   if (!parts.variant && rawParts.variant) parts.variant = rawParts.variant;
   const clubKey = HandballIdentity.teamIdentityKey(parts.clubName) || slug(parts.clubName);
   const clubId = clean(opts.clubId) || "clube:" + slug(clubKey);
   const variant = clean(opts.variant || parts.variant).toUpperCase();
-  const teamId = clean(opts.teamEntityId || opts.teamId) ||
-    "equipa:" + slug(clubKey) + ":" + slug(parts.escalao) + (variant ? ":" + variant.toLowerCase() : "");
+  const derivedId = "equipa:" + slug(clubKey) + ":" + slug(parts.escalao) +
+    (variant ? ":" + variant.toLowerCase() : "");
+  const storedId = clean(opts.teamEntityId || opts.teamId);
+  const teamId = storedId && (storedId === derivedId ||
+    storedId.includes(":" + slug(parts.escalao) + ":") ||
+    storedId.endsWith(":" + slug(parts.escalao))) ? storedId : derivedId;
   const derivedName = (parts.clubName + " " + parts.escalao +
     (variant ? " " + variant : "")).trim();
   const storedName = clean(opts.teamEntityName || opts.displayName);
-  const displayName = storedName && (!variant || storedName.endsWith(" " + variant))
-    ? storedName : derivedName;
+  const displayName = storedName && storedName.includes(parts.escalao) &&
+    (!variant || storedName.endsWith(" " + variant)) ? storedName : derivedName;
   return { clubId, clubKey, clubName: parts.clubName, teamEntityId: teamId,
-    teamEntityName: displayName, escalao: parts.escalao, variant };
+    teamEntityName: displayName, escalao: parts.escalao,
+    escalaoBase: escalaoBase(parts.escalao), genero, gender: genero,
+    generoLabel: generoLabel(genero), variant };
 }
 
 function seasonFromDate(date) {
@@ -198,7 +209,9 @@ export function deriveOrganization(store, previous) {
       team = { id: teamEntityId, clubId, clubKey: base.clubKey, clubName: club.name,
         countryId: context.country.id, countryCode: context.country.code,
         countryName: context.country.name,
-        name: "", escalao: base.escalao, variant: base.variant,
+        name: "", escalao: base.escalao, escalaoBase: base.escalaoBase,
+        genero: base.genero, gender: base.genero,
+        generoLabel: base.generoLabel, variant: base.variant,
         aliases: [...new Set([...(prevTeam?.aliases || []),
           ...(meta.source === "anterior" ? [] : [clean(rawName)])].filter(Boolean))],
         seasons: [...new Set(prevTeam?.seasons || [])],
@@ -214,8 +227,12 @@ export function deriveOrganization(store, previous) {
     if (season && !team.seasons.includes(season)) team.seasons.push(season);
     if (meta.source && !team.sources.includes(meta.source)) team.sources.push(meta.source);
     if (!club.teamIds.includes(teamEntityId)) club.teamIds.push(teamEntityId);
+    if (!team.genero && base.genero) { team.genero = base.genero;
+      team.gender = base.genero; team.generoLabel = base.generoLabel; }
     return { club, team, clubId, clubName: club.name, teamEntityId,
-      teamEntityName: team.name, escalao: team.escalao, variant: team.variant,
+      teamEntityName: team.name, escalao: team.escalao,
+      escalaoBase: team.escalaoBase, genero: team.genero, gender: team.genero,
+      generoLabel: team.generoLabel, variant: team.variant,
       countryId: context.country.id, countryCode: context.country.code,
       countryName: context.country.name, season: context.season,
       seasonId: context.seasonRow?.id || "" };
@@ -231,7 +248,9 @@ export function deriveOrganization(store, previous) {
         countryCode: parsed.country.code, countryName: parsed.country.name,
         season: parsed.season, seasonId: parsed.season ?
           "epoca:" + slug(parsed.country.code || parsed.country.name) + ":" + parsed.season : "",
-        escalao: parsed.escalao, code: parsed.code, name: parsed.name,
+        escalao: parsed.escalao, escalaoBase: escalaoBase(parsed.escalao),
+        genero: normalizeGenero(meta.genero || meta.gender, parsed.escalao),
+        code: parsed.code, name: parsed.name,
         aliases: [], officialId: meta.officialCompetitionId || meta.prova || meta.fpaProvaId || null,
         phaseIds: [], sources: [] };
       competitions.set(competition.id, competition);
@@ -247,6 +266,8 @@ export function deriveOrganization(store, previous) {
       phase = { id: parsed.phaseId, competitionId: competition.id,
         countryId: parsed.country.id, countryName: parsed.country.name,
         season: parsed.season, escalao: parsed.escalao,
+        escalaoBase: escalaoBase(parsed.escalao),
+        genero: normalizeGenero(meta.genero || meta.gender, parsed.escalao),
         name: parsed.phaseName, zone: parsed.zone, label: parsed.phaseLabel,
         officialId: meta.officialPhaseId || (typeof meta.fase === "number" ? meta.fase : null),
         sources: [] };
@@ -270,7 +291,9 @@ export function deriveOrganization(store, previous) {
         countryName: found.competition.countryName, season: found.competition.season,
         seasonId: found.competition.seasonId, clubId: ent.clubId, clubName: ent.clubName,
         teamEntityId: ent.teamEntityId, teamEntityName: ent.teamEntityName,
-        escalao: ent.escalao, competitionId: found.competition.id,
+        escalao: ent.escalao, escalaoBase: ent.escalaoBase,
+        genero: ent.genero, gender: ent.genero,
+        competitionId: found.competition.id,
         competitionCode: found.competition.code, competitionName: found.competition.name,
         phaseId: found.phase.id, phaseName: found.phase.name, zone: found.phase.zone,
         phaseLabel: found.phase.label, sources: [] };
@@ -298,7 +321,9 @@ export function deriveOrganization(store, previous) {
       row = { id: "membership:" + slug(id) + ":" + slug(ent.teamEntityId) + (season ? ":" + season : ""),
         cipa: id, clubId: ent.clubId, clubName: ent.clubName,
         teamEntityId: ent.teamEntityId, teamEntityName: ent.teamEntityName,
-        escalao: ent.escalao, season, numero: meta.numero ?? null,
+        escalao: ent.escalao, escalaoBase: ent.escalaoBase,
+        genero: ent.genero, gender: ent.genero, season,
+        numero: meta.numero ?? null,
         nome: clean(meta.nome), sources: [] };
       memberships.set(key, row);
     }
@@ -314,7 +339,7 @@ export function deriveOrganization(store, previous) {
       { season: t?.season, competition: t?.competition, source: "catalogo",
         countryId: t?.countryId, countryCode: t?.countryCode, countryName: t?.countryName,
         clubId: t?.clubId, clubName: t?.clubName, teamEntityId: t?.teamEntityId,
-        variant: t?.variant });
+        variant: t?.variant, genero: t?.genero || t?.gender });
     ensureParticipation(ent, t?.competition, { season: t?.season, escalao: t?.escalao,
       countryId: t?.countryId, countryCode: t?.countryCode, countryName: t?.countryName,
       phaseName: t?.phaseName, zone: t?.zone, phaseLabel: t?.phaseLabel,
@@ -326,9 +351,9 @@ export function deriveOrganization(store, previous) {
       phaseName: g?.phaseName, zone: g?.zone, phaseLabel: g?.phaseLabel,
       officialCompetitionId: g?.fpaProvaId };
     const homeEnt = ensureTeam(g?.teamName, g?.escalao, { ...meta, clubId: g?.clubId,
-      clubName: g?.clubName, teamEntityId: g?.teamEntityId });
+      clubName: g?.clubName, teamEntityId: g?.teamEntityId, genero: g?.genero || g?.gender });
     const oppEnt = ensureTeam(g?.oppName, g?.escalao, { ...meta, clubId: g?.oppClubId,
-      clubName: g?.oppClubName, teamEntityId: g?.oppTeamEntityId });
+      clubName: g?.oppClubName, teamEntityId: g?.oppTeamEntityId, genero: g?.oppGenero || g?.genero || g?.gender });
     ensureParticipation(homeEnt, g?.competition, meta);
     ensureParticipation(oppEnt, g?.competition, meta);
     [["MinhaEquipa", g?.teamName], ["Adversário", g?.oppName]].forEach(([side, name]) =>
@@ -366,7 +391,7 @@ export function deriveOrganization(store, previous) {
   (store?.gestao?.events || []).forEach(e => ensureTeam(e?.teamName, e?.escalao,
     { season: e?.season, source: "gestao", clubId: e?.clubId,
       clubName: e?.clubName, teamEntityId: e?.teamEntityId,
-      countryId: e?.countryId, countryName: e?.countryName }));
+      countryId: e?.countryId, countryName: e?.countryName, genero: e?.genero || e?.gender }));
   (store?.playbook?.plays || []).forEach(p => ensureTeam(p?.team, p?.escalao,
     { season: p?.season, source: "playbook", clubId: p?.clubId,
       clubName: p?.clubName, teamEntityId: p?.teamEntityId }));
@@ -386,6 +411,7 @@ export function deriveOrganization(store, previous) {
       const fkey = [key, ent.teamEntityId, season].join("|");
       fapTeams.set(fkey, { id: "fap-equipa:" + slug(key) + ":" + slug(ent.teamEntityId) +
         (season ? ":" + season : ""), escalaoKey: key, escalao,
+        escalaoBase: ent.escalaoBase, genero: ent.genero, gender: ent.genero,
         officialName: clean(ft?.nome || ft?.name), clubId: ent.clubId,
         clubName: ent.clubName, teamEntityId: ent.teamEntityId,
         teamEntityName: ent.teamEntityName, season, competition,
@@ -544,6 +570,9 @@ export function applyOrganization(store) {
     row[prefix + "clubName"] = team.clubName;
     row[prefix + "teamEntityId"] = team.id;
     row[prefix + "teamEntityName"] = team.name;
+    row[prefix + "escalaoBase"] = team.escalaoBase;
+    row[prefix + "genero"] = team.genero;
+    row[prefix + "gender"] = team.genero;
     return team;
   };
   (store.games || []).forEach(g => {
@@ -551,7 +580,8 @@ export function applyOrganization(store) {
     const opp = byNameEscalao(g.oppName, g.escalao, g.oppTeamEntityId);
     if (opp) { g.oppCountryId = opp.countryId; g.oppCountryName = opp.countryName;
       g.oppClubId = opp.clubId; g.oppClubName = opp.clubName;
-      g.oppTeamEntityId = opp.id; g.oppTeamEntityName = opp.name; }
+      g.oppTeamEntityId = opp.id; g.oppTeamEntityName = opp.name;
+      g.oppEscalaoBase = opp.escalaoBase; g.oppGenero = opp.genero; }
     const parsed = parseCompetition(g.competition, { season: g.season,
       escalao: g.escalao, countryId: g.countryId, countryCode: g.countryCode,
       countryName: g.countryName, phaseName: g.phaseName, zone: g.zone,
@@ -665,6 +695,9 @@ export function physicalLoad(store, opts = {}) {
   const days = Math.max(1, Number(opts.days) || 14);
   const since = addDays(today, -(days - 1));
   const org = store?.organizacao?.teams ? store.organizacao : deriveOrganization(store || {});
+  const onlyTeams = Array.isArray(opts.teamEntityIds) && opts.teamEntityIds.length
+    ? new Set(opts.teamEntityIds) : null;
+  const teamAllowed = id => !onlyTeams || onlyTeams.has(id);
   const rows = new Map();
   const rowFor = (cipa, numero, nome) => {
     const key = cipa ? "cipa:" + cipa : "nome:" + slug(nome || numero || "atleta");
@@ -688,6 +721,7 @@ export function physicalLoad(store, opts = {}) {
     [["MinhaEquipa", g.teamEntityId, g.teamEntityName || g.teamName],
      ["Adversário", g.oppTeamEntityId, g.oppTeamEntityName || g.oppName]]
       .forEach(([side, teamId, teamName]) => {
+        if (!teamAllowed(teamId)) return;
         const roster = g.rosters?.[side] || [];
         Object.entries(g.minutesByCourt?.[side] || {}).forEach(([key, sec]) => {
           const pl = roster.find(p => String(p[2] || p[1]) === String(key) ||
@@ -701,7 +735,8 @@ export function physicalLoad(store, opts = {}) {
       });
   });
   (store?.treinos || []).filter(s => dateOnly(s?.date) >= since &&
-    dateOnly(s?.date) <= today).forEach(s => (s.presencas || []).forEach(p => {
+    dateOnly(s?.date) <= today && teamAllowed(s?.teamEntityId))
+    .forEach(s => (s.presencas || []).forEach(p => {
     if (!p?.presente) return;
     const minutes = Number(p.duracaoMin) || 0;
     const rpe = Math.round((Number(p.carga) || 0) * minutes);

@@ -13,7 +13,7 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
   // (warning quando o schema e futuro), nunca apagados nem rejeitados
   // so por existirem. Formas antigas (blocks/frames/attempts em texto)
   // e estruturadas (listas de objectos) sao ambas aceites.
-  var GESTAO_COLLECTIONS=["sessions","templates","availability","development",
+  var GESTAO_COLLECTIONS=["myTeams","sessions","templates","availability","development",
     "library","boards","operation","communications","audit"];
   var GESTAO_DATE=/^\d{4}-\d{2}-\d{2}$/;
   var GESTAO_STAMP=/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}/;
@@ -60,7 +60,7 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
        "reviewDecision","reviewFocus","fapRef","trainingId","eventId","templateId",
        "focusSource","focusGameId","copyKey","sourceId","episodeType",
        "libraryId","playbookId","statRef","teamEntityName","clubName",
-       "countryId","countryName",
+       "countryId","countryName","genero","escalaoBase","role",
        "parentId","generatedKind","shareStatus","position","area","testType","direction","conditions"].forEach(function(k){
         if(row[k]!==undefined&&row[k]!==null&&typeof row[k]!=="string")
           r.errors.push(where+"."+k+": nao e texto");});
@@ -76,10 +76,10 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
         r.errors.push(where+".intensity: fora de 0-10");
       if(row.value!==undefined&&row.value!==null&&!isNum(row.value))
         r.errors.push(where+".value: nao e numero");
-      ["favourite","archived","cancelled"].forEach(function(k){
+      ["favourite","archived","cancelled","primary"].forEach(function(k){
         if(row[k]!==undefined&&typeof row[k]!=="boolean")
           r.errors.push(where+"."+k+": nao e booleano");});
-      ["date","dueDate","returnDate","reviewDate","deliveredAt","returnedAt","start","end"].forEach(function(k){
+      ["date","dueDate","returnDate","reviewDate","deliveredAt","returnedAt","start","end","startDate","endDate"].forEach(function(k){
         if(row[k]!==undefined&&row[k]!==""&&row[k]!==null&&!gestaoIsDate(row[k]))
           r.errors.push(where+"."+k+": data invalida");});
       ["createdAt","updatedAt","parentUpdatedAt"].forEach(function(k){
@@ -140,6 +140,10 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
         r.errors.push(where+".videoUrl: nao e URL HTTPS");
       if(row.imageUrl&&!/^https:\/\//i.test(String(row.imageUrl)))
         r.errors.push(where+".imageUrl: nao e URL HTTPS");
+      if(row.genero&&["feminino","masculino","misto"].indexOf(row.genero)<0)
+        r.errors.push(where+".genero: invalido");
+      if(row.role&&["principal","adjunto","preparador","analista","outra"].indexOf(row.role)<0)
+        r.errors.push(where+".role: funcao invalida");
       if(row.direction&&["min","max"].indexOf(row.direction)<0)
         r.errors.push(where+".direction: nao e min/max");
       if(row.attachments!==undefined&&row.attachments!==null){
@@ -181,7 +185,7 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
           else if(isObj(ex.overrides)){
             var ov=ex.overrides;
             ["title","type","teamName","escalao","season","clubId","clubName",
-             "teamEntityId","teamEntityName","countryId","countryName",
+             "teamEntityId","teamEntityName","countryId","countryName","genero","escalaoBase","role",
              "fapRef","trainingId","location","transport","meal","lodging","material","notes","status"]
              .forEach(function(k){if(ov[k]!==undefined&&ov[k]!==null&&typeof ov[k]!=="string")
                r.errors.push(where+".exceptions["+day+"].overrides."+k+": nao e texto");});

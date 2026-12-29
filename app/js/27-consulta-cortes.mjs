@@ -1,8 +1,7 @@
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.137.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.138.0";
 // handball_muse modulo 27-consulta-cortes.mjs - etapa 7 pos-jogo.
 // Modulo PURO: consulta de cortes no iPad por timestamps YouTube,
 // filtros premium, Minha seleccao/listas guardadas e sequencia.
-// Sem DOM, sem rede, sem MP4 e sem dados de equipas embutidos.
 // O CIPA nunca entra nas chaves de filtro mostradas no ecra.
 
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -11,8 +10,6 @@ export function consultationFold(value) {
   return text(value).normalize("NFD").replace(/[\u0300-\u036f]/g, "")
     .toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
 }
-// A GR antiga vinha como texto "12 Nome" sem numero separado. Canonizar
-// aqui evita duas opcoes para a mesma atleta (com e sem numero no nome).
 export function consultationPerson(person) {
   if (!person) return null;
   let numero = person.numero == null || person.numero === "" ||
@@ -30,7 +27,6 @@ const personLabel = person => {
   const p = consultationPerson(person);
   return p ? ((p.numero ?? "") + " " + p.nome).trim() : "";
 };
-// Chave visivel estavel sem CIPA: equipa + numero + nome normalizado.
 export function consultationPersonKey(team, person) {
   const p = consultationPerson(person);
   if (!p) return "";
@@ -46,9 +42,6 @@ function teamDisplayName(clip, team) {
     return clip.defendingTeamName || team;
   return team || "";
 }
-// Identidade com equipa explicita. Em cortes antigos de roubo/bloco o
-// atleta e quem FEZ (equipa defensora) e a contraparte e quem sofreu
-// (equipa atacante); assumir atleta=equipa atacante trocava as duas.
 export function consultationClipPeople(clip) {
   if (!clip) return [];
   const pairEvent = isPairEventClip(clip);
@@ -113,14 +106,10 @@ function countOptions(items) {
     b.count - a.count || String(a.label).localeCompare(String(b.label)));
 }
 
-// Opcoes reais dos cortes guardados, com contagens. Nada e inventado:
-// zona/situacao/sistema/sete sem registo simplesmente nao aparecem.
 export function consultationFilterOptions(clipsInput, categories) {
   const clips = sortedClips(clipsInput);
   const athletes = [], zones = [], situations = [], systems = [], sevens = [], plays = [];
   const categoryCounts = {};
-  // Contagens por lance unico: posse+evento do mesmo lance nao inflam
-  // atleta/zona/categoria; valores de qualquer representacao contam 1x.
   const groups = uniqueConsultationClips(clips);
   const byId = new Map(clips.map(c => [String(c.id), c]));
   groups.forEach(group => {
@@ -239,10 +228,6 @@ const clipEventIds = clip => [...new Set([
 ].map(v => text(v)).filter(Boolean))];
 const isSubset = (small, big) => small.length > 0 &&
   small.every(id => big.includes(id));
-// Posse, sequencia 7m e evento terminal podem descrever o MESMO lance.
-// Sao duplicados quando um conjunto de eventos contem o outro (ou o
-// evento principal e o mesmo); eventos distintos da mesma posse, por
-// exemplo remate defendido e recarga, continuam lances separados.
 export function consultationClipsSamePlay(a, b) {
   if (!a || !b) return false;
   if (a.id && a.id === b.id) return true;
@@ -268,8 +253,6 @@ const betterRepresentative = (a, b) => {
     if (ar[i] !== br[i]) return ar[i] > br[i];
   return String(a.id).localeCompare(String(b.id)) < 0;
 };
-// Um representante por lance, na posicao da primeira ocorrencia. A ordem
-// de entrada manda (lista filtrada ordenada ou ordem guardada da lista).
 export function uniqueConsultationClips(clipsInput) {
   const input = Array.isArray(clipsInput) ? clipsInput : sortedClips(clipsInput);
   const groups = [];
@@ -311,8 +294,6 @@ export function consultationSummary(clipsInput) {
   const clips = Array.isArray(clipsInput) ? clipsInput : sortedClips(clipsInput);
   const unique = uniqueConsultationClips(clips);
   const reps = unique.map(g => g.clip);
-  // Duracao da sequencia = uniao das janelas dos representantes; janelas
-  // distintas sobrepostas nao contam duas vezes.
   const windows = reps.map(c => [Number(c.startSeconds) || 0,
       Math.max(Number(c.startSeconds) || 0, Number(c.endSeconds) || 0)])
     .sort((a, b) => a[0] - b[0] || a[1] - b[1]);
@@ -348,9 +329,7 @@ export function toggleConsultationSelection(selectionIds, clipId) {
   return ids.includes(id) ? ids.filter(v => v !== id) : [...ids, id];
 }
 
-// Ordem guardada da seleccao manda. Corte apagado/rejeitado nao entra na
 // sequencia e e contado, nunca substituido por outro inventado. Posse +
-// evento do mesmo lance entram uma so vez.
 export function selectionConsultationClips(clipsInput, selection) {
   const byId = new Map(sortedClips(clipsInput).map(c => [String(c.id), c]));
   const ids = [...new Set(((selection && selection.clipIds) || []).map(String))];
@@ -366,9 +345,7 @@ export function selectionConsultationClips(clipsInput, selection) {
     duplicateIds: unique.flatMap(g => g.duplicateIds), totalIds: ids.length };
 }
 
-// Fila de reproducao: rejeitados fora, lance unico e indice resolvido
 // pelo ID pedido (nunca pela posicao na lista visivel, que pode incluir
-// rejeitados/duplicados antes do corte tocado).
 export function consultationPlaybackQueue(clipsInput, startClipId) {
   const active = (Array.isArray(clipsInput) ? clipsInput : sortedClips(clipsInput))
     .filter(c => isSupportedConsultationClip(c) && c.status !== "rejeitado");
@@ -390,8 +367,6 @@ export function hostedVideoEmbedUrl(videoId, startSeconds, options) {
     isObj(options) ? options : {});
 }
 
-// Decide a sequencia a partir do tempo reportado pelo player YouTube.
-// Sem tempo reportado nao avanca sozinho: o utilizador usa Seguinte.
 export function consultationSequenceAdvance(queue, index, currentTime) {
   const clips = Array.isArray(queue) ? queue : [];
   const i = Math.max(0, Math.min(clips.length - 1, Number(index) || 0));
@@ -406,11 +381,6 @@ export function consultationSequenceAdvance(queue, index, currentTime) {
   return { action: "next", index: i + 1, clip: clips[i + 1] };
 }
 
-// Mensagens do player nao trazem epoch: uma mensagem atrasada do corte
-// anterior pode chegar depois de Anterior/seek e parecer o fim do corte
-// novo. So arma o avanco automatico depois de ver o relogio do player
-// dentro da janela nova a uma velocidade compativel com o tempo real
-// desde o seek; mensagens futuras/atrasadas sao ignoradas.
 export function consultationSequenceMessageDecision(state, currentTime, receivedAt) {
   const queue = Array.isArray(state?.queue) ? state.queue : [];
   const index = Math.max(0, Math.min(queue.length - 1, Number(state?.index) || 0));
@@ -430,8 +400,6 @@ export function consultationSequenceMessageDecision(state, currentTime, received
     const received = Number(receivedAt);
     const elapsed = Number.isFinite(issuedAt) && Number.isFinite(received)
       ? Math.max(0, (received - issuedAt) / 1000) : 0;
-    // 900 ms de graca para a mensagem antiga escoar e tecto de velocidade:
-    // a 1x o player nao pode estar alem de inicio+decorrido+folga.
     if (elapsed < 0.9 || now < start - 1.5 ||
         now > start + elapsed + 2.5)
       return { action: "wait", index, clip, seekArmed: false };

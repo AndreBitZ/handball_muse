@@ -1,39 +1,16 @@
-import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.137.0";
+import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.138.0";
 // handball_muse dominio pos-jogo: 22a-posjogo-base.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Base pura: URL/margens/calibracao/MP4/cortes/exportacao/seleccoes.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
-// offsets/calibracao/margens, referencia MP4 local, cortes automaticos,
-// revisao manual, padroes de margem, registos de exportacao, seleccoes de consulta
-// e sugestoes/medicao da analise local MP4), fusao por
-// ID com tombstones e
-// ambito de escrita por papel.
-// Sem DOM, sem rede e sem dados de equipas embutidos.
-//
-// Regras (decisoes 20-21 dez 2026):
-// - iPad Ao vivo escreve jogos/eventos/atletas/treinos/meta/FAP.
-// - Mac Pos-jogo devolve SO metadados pos-jogo (fragmento "posjogo"):
-//   link YouTube nao listado, offsets por parte e, no futuro, timestamps
 //   de cortes por ID. O video nunca vai para a Drive; MP4 local fica no
 //   aparelho (referencia local nunca sincroniza).
-// - Fusão por ID de corte: o mesmo corte editado nos dois aparelhos fica
-//   uma vez (vence o updatedAt mais recente); tombstone apaga e nao
-//   ressuscita a partir de copia antiga.
-// - Prioridade 3 da auditoria: configuracao de video funde POR CAMPO com
-//   versoes (fieldVersions) e tombstones. Apagar link/MP4/ponto de
-//   calibracao propaga e nao ressuscita de copia antiga; offset zero
-//   versionado vence offset antigo; seleccao criada no iPad nao pisa
-//   margens/offsets configurados no Mac (campos diferentes, versoes
-//   diferentes). Sem versao (legado) usa-se o updatedAt do jogo.
 
 export const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 export const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 export const iso = v => (typeof v === "string" && v ? v : null);
 export const numOrNull = v => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
-// Prioridade 6: schema futuro nao e truncado por um aparelho antigo.
-// Campos desconhecidos sobrevivem a normalizacao/fusao como dados opacos,
 // mas nunca servem de contrabando para credenciais, frames/audio, blob,
-// caminho local ou objectos enormes. A versao declarada tambem nao regride.
 export const POSTGAME_SCHEMA_VERSION = 1;
 const UNKNOWN_DROP_KEY = /^(?:__proto__|constructor|prototype)$|api[-_]?key|client[-_]?secret|access[-_]?token|refresh[-_]?token|token$|password|passwd|secret|credential|authorization|cookie|session[-_]?token|blob|object[-_]?url|local[-_]?path|file[-_]?path|path$|local[-_]?file|frame(?:s|data)?$|audio(?:data|samples?)?$|base64|data[-_]?url/i;
 const UNKNOWN_DROP_VALUE = /(?:^|[\s"'(])(?:blob:|file:|data:(?:image|audio|video|application)\/[^\s]*;base64,|\/(?:Users|home|private|var|tmp|Volumes)\/|[A-Za-z]:\\Users\\)/i;
@@ -105,9 +82,6 @@ export function sanitizePostgameVideoUrl(value) {
   } catch (e) { return ""; }
 }
 
-// Etapa 3: YouTube e a entrega; a app nao consegue verificar a privacidade
-// do video, por isso guarda apenas a confirmacao explicita do utilizador.
-// MP4 local e fonte futura de analise/exportacao no Mac: sincroniza-se so a
 // referencia (nome/tamanho/duracao), nunca o ficheiro nem um URL local.
 export function parseHostedVideoUrl(value) { return HostedVideoAdapter.parse(value); }
 export function hostedVideoTimestampUrl(value, seconds) {
@@ -239,7 +213,6 @@ export function normalizeLocalMp4Reference(raw) {
   });
 }
 
-// --- Prioridade 3: versoes por campo da configuracao de video ---
 export const VIDEO_FIELD_KEYS = Object.freeze([
   "video", "offset1", "offset2", "localMp4",
   ...VIDEO_MARGIN_CATEGORIES.map(c => "margin:" + c.key)
@@ -262,13 +235,9 @@ export function normalizeDeletedCalibrationPoints(raw) {
   });
   return out;
 }
-// Confirmacao de privacidade ligada a video+playlist exactos: trocar de
-// playlist (ou de video) invalida a confirmacao anterior.
 export function privacyConfirmationKey(videoId, playlistId) {
   return videoId ? String(videoId) + "|" + String(playlistId || "") : "";
 }
-// Offsets: segundos >= 0; se algum esta definido, a 2.a parte comeca
-// depois da 1.a. Ambos a zero = ainda por definir (explicito na UI).
 export function validateVideoOffsets(offset1, offset2) {
   const o1 = numOrNull(offset1), o2 = numOrNull(offset2);
   if (o1 === null || o2 === null || o1 < 0 || o2 < 0)
@@ -413,8 +382,6 @@ export function normalizeClip(raw, gameId) {
     eventId: raw.eventId ? cleanText(raw.eventId, 80) : (eventIds[0] || null),
     eventIds,
     possessionId: raw.possessionId ? cleanText(raw.possessionId, 100) : null,
-    // Prioridade 5: identidade estavel do lance (independente do indice do
-    // evento) e snapshot automatico para detectar revisto obsoleto/orfao.
     sourceKey: cleanText(raw.sourceKey, 140),
     sourceEventKeys: [...new Set((Array.isArray(raw.sourceEventKeys)
       ? raw.sourceEventKeys : []).map(id => cleanText(id, 140)).filter(Boolean))].slice(0, 40),
@@ -477,12 +444,7 @@ export function normalizeClip(raw, gameId) {
     marginAfterCategory: cleanToken(raw.marginAfterCategory),
     source: raw.source === "automatico-eventos" ? raw.source : cleanText(raw.source, 60),
     status: cleanToken(raw.status, "proposto"),
-    // Etapa 5: revisao manual depois do automatico. O snapshot automatico
-    // fica guardado para aprender padroes e para regenerar nao pisar.
     manualCorrection: raw.manualCorrection === true,
-    // Proveniencia por lado da janela: correccao manual do Andre vs
-    // sugestao automatica aplicada (analise local/Nvidia). Sugestao
-    // aplicada NUNCA alimenta padroes de margem nem medicao (prioridade 7).
     correctionProvenance: (() => {
       const src = isObj(raw.correctionProvenance) ? raw.correctionProvenance : {};
       const clean = v => ["manual", "analise-local", "nvidia"].includes(v) ? v : null;
@@ -521,9 +483,7 @@ export function normalizeAutomaticClip(raw, gameId) {
   return normalizeClip(raw, gameId);
 }
 
-// Etapa 6: registo de exportacao de cortes feita no Mac. So nomes de
 // ficheiro e metadados; blob, caminho local e video nunca sincronizam.
-// O iPad recebe o registo com os timestamps dos cortes.
 const cleanFileName = v => {
   const name = cleanText(v, 180);
   // Nome de ficheiro, nunca caminho nem URL local.
@@ -572,16 +532,12 @@ export function normalizeExportRecords(raw) {
     if (!prev || String(record.updatedAt || "") >= String(prev.updatedAt || ""))
       byId[record.id] = record;
   });
-  // Historico curto: ultimas 20 exportacoes por jogo.
   return Object.values(byId)
     .sort((a, b) => String(a.exportedAt || "").localeCompare(String(b.exportedAt || "")) ||
       a.id.localeCompare(b.id))
     .slice(-100);
 }
 
-// Etapa 7: seleccoes de consulta ("Minha seleccao" e listas guardadas).
-// Vivem nos metadados posjogo para o iPad criar/consultar e o Mac receber
-// por sincronizacao, sem MP4 no iPad e sem tocar jogos/eventos. Guardam
 // IDs e ordem dos cortes + filtros usados; nunca video, caminho ou blob.
 export const MY_CLIP_SELECTION_ID = "minha-seleccao";
 const SELECTION_FILTER_KEYS = ["category", "athlete", "zone", "situation",
@@ -682,6 +638,4 @@ export function normalizeClipSelections(raw) {
 }
 
 
-// Etapa 8: analise local do MP4 no Mac. Sincronizam-se apenas definicoes,
-// registos de execucao, sugestoes de janela e medicao contra confirmados.
 // Frames, amostras de audio, caminho local, blob e video nunca entram aqui.

@@ -3,15 +3,15 @@
 // rendimento senior/Sub18 nunca se mistura. Carga fisica total e da pessoa.
 // Le apenas dados registados e recuperacao manual declarada. Sem score,
 // sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.137.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.137.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.137.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.137.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.137.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.138.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.138.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.138.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.138.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.138.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
 import { gestaoWeekSummary, gestaoAlerts, gestaoCoverage, GESTAO_TYPES,
-  HandballGestao } from "./39-gestao.mjs?v=v8.137.0";
+  HandballGestao } from "./39-gestao.mjs?v=v8.138.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -31,6 +31,12 @@ const fixtureDate = v => { const t = String(v || "").trim();
 const same = (a, b) => !!(a && b && HandballIdentity.sameTeamIdentity(a, b));
 const f2 = v => v == null || !Number.isFinite(v) ? "—" : v.toFixed(2).replace(".", ",");
 const pct = (n, d) => d ? Math.round(100 * n / d) + "%" : "—";
+const rowForTeam = (esc, row, nameField = "teamName") => {
+  if (normalizeEscalao(row?.escalao) !== esc.label) return false;
+  if (esc.season && row?.season && row.season !== esc.season) return false;
+  if (row?.teamEntityId) return row.teamEntityId === esc.teamEntityId;
+  return (esc.candidates || []).some(c => same(c, row?.[nameField] || row?.team));
+};
 
 // --- Gestão: registo exacto, carga prevista e faltas repetidas ---
 // Helpers do domínio (39) são usados quando existirem; sem eles, o
@@ -70,6 +76,9 @@ function coachRepeatedAbsences(store, label, today) {
       occurrence: r.lastOccurrenceId || "" }));
 }
 function teamIdentityFor(store, esc) {
+  if (esc.teamEntityId) return { clubId: esc.clubId || "",
+    clubName: esc.clubName || "", teamEntityId: esc.teamEntityId,
+    teamEntityName: esc.teamEntityName || esc.teamName || "" };
   const prefs = HandballCoachCoverage.normalizeCoachOsPrefs(store?.coachOs)
     .escaloes[esc.key] || {};
   const mineKey = HandballOrganization.teamEntityFor(store?.minhaEquipa, esc.label).clubKey;
@@ -84,18 +93,24 @@ function teamIdentityFor(store, esc) {
     teamEntityId: prefs.teamEntityId || ent.teamEntityId,
     teamEntityName: prefs.teamEntityName || ent.teamEntityName };
 }
-function candidatesOf(store, label) {
-  const out = [store?.minhaEquipa];
+function candidatesOf(store, esc) {
+  const out = [esc.teamName];
   (store?.games || []).forEach(g => {
-    if (normalizeEscalao(g.escalao) === label && g.teamName) out.push(g.teamName); });
+    if (g.teamEntityId === esc.teamEntityId && g.teamName) out.push(g.teamName); });
   (store?.treinos || []).forEach(s => {
-    if (normalizeEscalao(s.escalao) === label && s.teamName) out.push(s.teamName); });
+    if (s.teamEntityId === esc.teamEntityId && s.teamName) out.push(s.teamName); });
   return [...new Set(out.filter(Boolean))];
 }
 function nextFixture(store, esc, candidates, today, now) {
-  const block = store?.fap?.escaloes?.[esc.key] || {};
+  const blocks = Object.entries(store?.fap?.escaloes || {})
+    .filter(([key, b]) => key === esc.officialKey ||
+      normalizeEscalao(b?.label || b?.escalao, key) === esc.label)
+    .map(([, b]) => b);
   const seen = new Set(), rows = [];
+  blocks.forEach(block => {
   [...(block.calendario || []), ...(block.jogos || [])].forEach(raw => {
+    const rawSeason = raw?.epoca || raw?.season || block.epoca || block.season;
+    if (esc.season && rawSeason && rawSeason !== esc.season) return;
     const data = fixtureDate(raw?.data || raw?.date || raw?.dataJogo);
     if (!data || data < today || (raw.golosCasa != null && raw.golosFora != null)) return;
     const id = String(raw.id || raw.jogoNum || `${data}|${raw.casa}|${raw.fora}`);
@@ -115,7 +130,7 @@ function nextFixture(store, esc, candidates, today, now) {
         raw.competicao || block.competicao || "", { escalao: esc.label,
           season: block.epoca || block.season, zone: raw.zona || block.zona,
           phaseName: raw.faseNome || block.faseNome }).phaseLabel });
-  });
+  }); });
   rows.sort((a, b) => String(a.data + (a.hora || "99")).localeCompare(String(b.data + (b.hora || "99"))));
   const next = rows[0] || null;
   if (!next) return null;
@@ -129,12 +144,12 @@ function nextFixture(store, esc, candidates, today, now) {
     countdown: days === 0 ? (hours != null && hours >= 0 ? "hoje · faltam " + hours + " h" : "hoje")
       : days === 1 ? "amanhã" : "faltam " + days + " dias" };
 }
-function weekTrainings(store, label, today) {
+function weekTrainings(store, esc, today) {
   const d = new Date(today + "T12:00:00");
   const monday = addDays(today, -((d.getDay() + 6) % 7));
   const sunday = addDays(monday, 6);
   const sessions = (store?.treinos || [])
-    .filter(s => normalizeEscalao(s.escalao) === label &&
+    .filter(s => rowForTeam(esc, s) &&
       fixtureDate(s.date) >= monday && fixtureDate(s.date) <= sunday)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)));
   const done = sessions.filter(s => fixtureDate(s.date) <= today);
@@ -147,7 +162,7 @@ function weekTrainings(store, label, today) {
     present, roster, load, minutes,
     focus: [...new Set(sessions.map(s => s.focus).filter(Boolean))] };
 }
-function athleteLoad(store, label, today) {
+function athleteLoad(store, esc, today) {
   const since = addDays(today, -13), map = new Map();
   const row = (cipa, numero, nome) => {
     const key = cipa ? "cipa:" + cipa : "num:" + (numero ?? "") + ":" +
@@ -161,7 +176,7 @@ function athleteLoad(store, label, today) {
     return r;
   };
   (store?.games || []).filter(g => g.finished && !g.teste && !g.isTest &&
-    normalizeEscalao(g.escalao) === label && fixtureDate(g.date) >= since &&
+    rowForTeam(esc, g) && fixtureDate(g.date) >= since &&
     fixtureDate(g.date) <= today).forEach(g => {
     const roster = g.rosters?.MinhaEquipa || [];
     const byCourt = g.minutesByCourt?.MinhaEquipa || {};
@@ -176,7 +191,7 @@ function athleteLoad(store, label, today) {
         pl?.[1] || key).gameMinutes += (Number(sec) || 0) / 60;
     });
   });
-  (store?.treinos || []).filter(s => normalizeEscalao(s.escalao) === label &&
+  (store?.treinos || []).filter(s => rowForTeam(esc, s) &&
     fixtureDate(s.date) >= since && fixtureDate(s.date) <= today)
     .sort((a, b) => String(a.date).localeCompare(String(b.date)))
     .forEach(s => (s.presencas || []).forEach(p => {
@@ -198,10 +213,9 @@ function athleteLoad(store, label, today) {
     .sort((a, b) => b.totalMinutes - a.totalMinutes || b.rpeLoad - a.rpeLoad);
   return { since, rows, flagged: rows.filter(r => r.reasons.length) };
 }
-function teamState(store, label, candidates) {
+function teamState(store, esc, candidates) {
   const games = (store?.games || []).filter(g => g.finished && !g.teste && !g.isTest &&
-    normalizeEscalao(g.escalao) === label &&
-    candidates.some(c => same(c, g.teamName)))
+    rowForTeam({ ...esc, candidates }, g))
     .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
   const st = { games: games.length, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0,
     xg: 0, xgShots: 0, xgAgainst: 0, xgAgainstShots: 0, perdas: 0, form: [] };
@@ -224,26 +238,35 @@ function teamState(store, label, candidates) {
 }
 export function coachOs(store, now = new Date()) {
   const today = iso(now);
-  return { today,
-    physicalLoad: HandballOrganization.physicalLoad(store || {}, { today, days: 14 }),
-    escaloes: COACH_OS_ESCALOES.map(esc => {
-    const candidates = candidatesOf(store, esc.label);
+  const selected = HandballCoachCoverage.selectedCoachTeams(store || {}, today);
+  const teamIds = selected.teams.map(t => t.teamEntityId);
+  return { today, season: selected.season, selectedTeams: selected.teams,
+    suggestions: selected.teams.length ? [] :
+      HandballGestao.suggestedMyTeams(store || {}, selected.season),
+    physicalLoad: HandballOrganization.physicalLoad(store || {},
+      { today, days: 14, teamEntityIds: teamIds }),
+    escaloes: selected.teams.map(esc0 => {
+    const candidates = candidatesOf(store, esc0);
+    const esc = { ...esc0, candidates };
     const next = nextFixture(store, esc, candidates, today, now);
-    const games = (store?.games || []).filter(g =>
-      normalizeEscalao(g.escalao) === esc.label);
+    const games = (store?.games || []).filter(g => rowForTeam(esc, g));
     const tendencies = next ? opponentTendencies(games, next.opponentRaw || next.opponent) : null;
     return { ...esc, ...teamIdentityFor(store, esc), candidates, next,
-      week: weekTrainings(store, esc.label, today),
+      week: weekTrainings(store, esc, today),
       gestao: gestaoWeekSummary(store, esc.label, today),
       gestaoPlannedLoad: coachPlannedLoad(store, esc.label, today),
       gestaoRepeatedAbsences: coachRepeatedAbsences(store, esc.label, today),
       gestaoCoverage: gestaoCoverage(store, esc.label, today),
-      gestaoAlerts: gestaoAlerts(store, today).filter(a=>a.escalao===esc.label)
+      gestaoAlerts: gestaoAlerts(store, today).filter(a =>
+        a.teamEntityId ? a.teamEntityId === esc.teamEntityId :
+          a.escalao === esc.label && (!a.season || a.season === esc.season))
         .map(a => ({ ...a, ...coachAlertExactTarget(store, a, today) })),
-      load: athleteLoad(store, esc.label, today),
-      state: teamState(store, esc.label, candidates),
-      recovery: HandballRecovery.recoverySummary(store?.recuperacao, esc.label, today),
-      recoveryAthletes: HandballRecovery.recoveryAthleteOptions(store, esc.label, candidates),
+      load: athleteLoad(store, esc, today),
+      state: teamState(store, esc, candidates),
+      recovery: HandballRecovery.recoverySummary(store?.recuperacao, esc.label, today,
+        { teamEntityId: esc.teamEntityId, candidates }),
+      recoveryAthletes: HandballRecovery.recoveryAthleteOptions(store, esc.label,
+        candidates, { teamEntityId: esc.teamEntityId, season: esc.season }),
       priorities: tendencies ? tendencies.highlights.slice(0, 3) : [],
       tendencySample: tendencies ? { jogos: tendencies.totals.jogos,
         remates: tendencies.totals.remates, amostra: tendencies.amostra } : null };
@@ -271,9 +294,9 @@ function recoveryHtml(e, today, editingId) {
       <em>${escHtml(fmtDay(x.date))} · ${escHtml(recoveryLabel(HandballRecovery.RECOVERY_AVAILABILITY, x.availability))} · prontidão ${escHtml(recoveryLabel(HandballRecovery.RECOVERY_READINESS, x.readiness).toLowerCase())}</em>
       ${x.flags.length ? `<em class="recoveryAlert">${escHtml(x.flags.join(" · "))}</em>` : ""}
       ${x.notes ? `<em>${escHtml(x.notes)}</em>` : ""}</span>
-      <span class="recoveryActions"><button type="button" class="hm-btn" data-recovery-edit="${e.key}" data-recovery-id="${escHtml(x.id)}">Editar</button>
-      <button type="button" class="hm-btn" data-recovery-delete="${e.key}" data-recovery-id="${escHtml(x.id)}">Apagar</button></span></div>`).join("");
-  const id = "recovery-" + e.key;
+      <span class="recoveryActions"><button type="button" class="hm-btn" data-recovery-edit="${escHtml(e.key)}" data-recovery-id="${escHtml(x.id)}">Editar</button>
+      <button type="button" class="hm-btn" data-recovery-delete="${escHtml(e.key)}" data-recovery-id="${escHtml(x.id)}">Apagar</button></span></div>`).join("");
+  const id = "recovery-" + String(e.key).replace(/[^a-zA-Z0-9_-]/g, "-");
   return `<section class="coachOsRecovery" aria-label="Recuperação manual ${escHtml(e.short)}">
     <div class="recoveryHead"><div><h4>Recuperação manual · ${escHtml(e.short)}</h4>
       <span>Sono, dor, disponibilidade e prontidão declarados. Sem score mágico nem diagnóstico.</span></div>
@@ -287,8 +310,8 @@ function recoveryHtml(e, today, editingId) {
       <span><b>${r.readiness["nao-pronta"]}</b> não prontas</span>
       <span><b>${r.sleepAverage == null ? "—" : String(r.sleepAverage).replace(".", ",") + " h"}</b> sono médio (n=${r.sleepN})</span>
       <span><b>${r.flagged.length}</b> com sinal visível</span></div>
-    ${rows || `<p class="recoveryEmpty">Sem registos nos últimos 7 dias neste escalão. Regista abaixo; sénior e Sub18 nunca se misturam.</p>`}
-    <div class="recoveryForm" data-recovery-form="${e.key}">
+    ${rows || `<p class="recoveryEmpty">Sem registos nos últimos 7 dias nesta equipa. Regista abaixo; equipas nunca se misturam no rendimento.</p>`}
+    <div class="recoveryForm" data-recovery-form="${escHtml(e.key)}">
       <input type="hidden" id="${id}-id" value="${escHtml(editing?.id || "")}">
       <label>Atleta<select id="${id}-athlete"><option value="">Escolher atleta</option>
         ${athletes.map((a, i) => `<option value="${i}"${i === athleteIndex ? " selected" : ""}>${a.numero != null ? escHtml(a.numero) + " · " : ""}${escHtml(a.nome)}</option>`).join("")}</select></label>
@@ -300,10 +323,10 @@ function recoveryHtml(e, today, editingId) {
       <label>Disponibilidade<select id="${id}-availability">${opts(HandballRecovery.RECOVERY_AVAILABILITY, editing?.availability)}</select></label>
       <label>Prontidão declarada<select id="${id}-readiness">${opts(HandballRecovery.RECOVERY_READINESS, editing?.readiness)}</select></label>
       <label class="recoveryNotes">Nota<input id="${id}-notes" maxlength="500" placeholder="Nota curta, sem diagnóstico" value="${escHtml(editing?.notes || "")}"></label>
-      <div class="recoverySave"><button type="button" class="hm-btn hm-btn-primary" data-recovery-save="${e.key}">${editing ? "Guardar alterações" : "Registar recuperação"}</button>
-      ${editing ? `<button type="button" class="hm-btn" data-recovery-cancel="${e.key}">Cancelar edição</button>` : ""}</div>
+      <div class="recoverySave"><button type="button" class="hm-btn hm-btn-primary" data-recovery-save="${escHtml(e.key)}">${editing ? "Guardar alterações" : "Registar recuperação"}</button>
+      ${editing ? `<button type="button" class="hm-btn" data-recovery-cancel="${escHtml(e.key)}">Cancelar edição</button>` : ""}</div>
     </div>
-    ${athletes.length ? "" : `<p class="recoveryEmpty">Sem atletas conhecidas neste escalão na base. Sincroniza plantéis/jogos ou regista treino; a app não inventa plantel.</p>`}
+    ${athletes.length ? "" : `<p class="recoveryEmpty">Sem atletas conhecidas nesta equipa na base. Sincroniza plantéis/jogos ou regista treino; a app não inventa plantel.</p>`}
     <small>Sinais descritivos: sono &lt;${HandballRecovery.RECOVERY_LIMITS.sleepHours} h, qualidade ≤${HandballRecovery.RECOVERY_LIMITS.sleepQuality}/5, dor ≥${HandballRecovery.RECOVERY_LIMITS.pain}/10, disponibilidade limitada/indisponível ou prontidão cautela/não pronta. Não combinam num score.</small>
   </section>`;
 }
@@ -330,7 +353,7 @@ export function coachOsExportText(store, key, today) {
     " · " + r.totalMinutes + "' (jogo " + r.gameMinutes + "' + treino " +
     r.trainMinutes + "')"));
   (e.priorities || []).forEach(p => lines.push("Prioridade: " + p.title + " — " + p.text));
-  lines.push("Sem detalhe de saúde; sénior e Sub18 separados.");
+  lines.push("Sem detalhe de saúde; equipas separadas por rendimento.");
   return lines.join("\n");
 }
 function escalaoHtml(e, crest, today, editingId, prefs, store) {
@@ -343,7 +366,7 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
         <span>${escHtml(n.countryName || "Portugal")} · ${escHtml(n.competicao || "")}${n.phaseLabel ? " · " + escHtml(n.phaseLabel) : ""}${n.recinto ? " · " + escHtml(n.recinto) : ""} · ${n.mineHome ? "casa" : "fora"}</span></div>
         ${crest ? crest(n.opponent, e.label) : ""}</div></div>`
     : `<div class="coachEmpty"><b>Sem próximo jogo no calendário guardado.</b>
-       <span>Sincroniza a Drive para receber o calendário FAP deste escalão.</span></div>`;
+       <span>Sincroniza a Drive para receber o calendário desta equipa.</span></div>`;
   const loadRows = e.load.rows.slice(0, 5).map(r => `<div class="coachOsRow ${r.reasons.length ? "coachOsRisk" : ""}">
       <span><b>${r.numero != null ? escHtml(r.numero) + " " : ""}${escHtml(r.nome)}</b>
       ${r.reasons.length ? `<em>${escHtml(r.reasons.join(" · "))}</em>` : ""}</span>
@@ -356,7 +379,7 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
         (e.tendencySample?.remates || 0) + " remates em " +
         (e.tendencySample?.jogos || 0) + " jogo(s) registados contra " +
         escHtml(n.opponent) + "). Não inventar plano." : "Sem adversária definida."}</li>`;
-  const interview = prefs.escaloes[e.key];
+  const interview = HandballCoachCoverage.coachPrefsForTeam(prefs, e);
   const show = key => prefs.sections.includes(key);
   const featured = interview.jogoDestaqueId
     ? (store?.games || []).find(g => String(g.id) === interview.jogoDestaqueId) : null;
@@ -373,9 +396,9 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
       ${interview.habitos.length ? `<span>Hábitos hoje: ${interview.habitos.map(h =>
         (interview.habitChecks[today]?.[h]?.done ? "✓ " : "○ ") + escHtml(h)).join(" · ")}</span>` : ""}
       </section>` : "";
-  return `<article class="hm-card coachOsCard coachOs-${e.key}">
+  return `<article class="hm-card coachOsCard" data-coach-team="${escHtml(e.teamEntityId||e.key)}">
     <header><span class="coachOsBadge">${escHtml(e.short)}</span>
-      <div><h3>${escHtml(e.teamEntityName || e.label)}</h3><span>${escHtml(e.clubName || "")} · escalão ${escHtml(e.label)} · Coach OS</span></div>
+      <div><h3>${escHtml(e.teamEntityName || e.label)}</h3><span>${escHtml(e.countryName || "")} · ${escHtml(e.clubName || "")} · ${escHtml(e.escalaoBase || e.short)} · ${escHtml(e.generoLabel || "")} · ${escHtml(e.season || "")}${e.primary ? " · principal" : ""} · Coach OS</span></div>
       <span class="coachOsForm">${s.form.map(r =>
         `<span class="formPill form ${r}">${r}</span>`).join("") || "sem jogos"}</span></header>
     ${nextHtml}<p class="row"><button type="button" class="hm-btn" data-coach-export="${escHtml(e.key)}">Copiar resumo ${escHtml(e.short)}</button>
@@ -390,9 +413,9 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
         <span>Presenças recentes ${e.gestao.presencasRecentes}/${e.gestao.denominadorRecente} · ausentes ${e.gestao.faltasRecentes}/${e.gestao.denominadorRecente}</span>
         <span>Carga prevista da semana: prevista <b>${e.gestaoPlannedLoad.load}</b> (${e.gestaoPlannedLoad.minutes}' planeados) · realizada <b>${e.gestaoPlannedLoad.actualLoad}</b> · ${e.gestaoPlannedLoad.sessions} sessão(ões) · limiar ${escHtml(store?.gestao?.settings?.cargaLimiarSemanal ?? 2500)}</span>
         <span>Disponibilidade: limitada ${e.gestaoCoverage.disponibilidade.limitada} · indisponível ${e.gestaoCoverage.disponibilidade.indisponivel} · em retorno ${e.gestaoCoverage.disponibilidade["em-retorno"]} · cobertura sessões fechadas ${e.gestaoCoverage.sessoesFechadas}/${e.gestaoCoverage.sessoesPlaneadas} · RPE em falta ${e.gestaoCoverage.rpeEmFalta}/${e.gestaoCoverage.rpeDenominador} · testes antigos ${e.gestaoCoverage.testesAntigos}/${e.gestaoCoverage.testesActuais}</span>
-        ${e.gestaoRepeatedAbsences.length?e.gestaoRepeatedAbsences.slice(0,4).map(r=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="agenda"${r.occurrence?` data-coach-gestao-occurrence="${escHtml(r.occurrence)}"`:""} data-coach-gestao-escalao="${escHtml(e.label)}">Faltas repetidas · ${r.numero!=null?escHtml(r.numero)+" ":""}${escHtml(r.nome)} · ausente ${r.ausentes}/${r.convocadas} convocatórias (28 dias)</button>`).join(""):`<span>Sem faltas repetidas (≥2 ausências/28 dias) neste escalão.</span>`}
-        ${e.gestaoAlerts.length?e.gestaoAlerts.slice(0,4).map(a=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="${escHtml(a.tab||a.ref)}"${a.record?` data-coach-gestao-record="${escHtml(a.record)}"`:""}${a.occurrence?` data-coach-gestao-occurrence="${escHtml(a.occurrence)}"`:""} data-coach-gestao-escalao="${escHtml(e.label)}">⚠ ${escHtml(a.title)} · ${escHtml(a.detail)}</button>`).join(""):`<span>Sem alertas de gestão.</span>`}
-        ${e.gestao.next.length?e.gestao.next.map(o=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="agenda" data-coach-gestao-occurrence="${escHtml(o.occurrenceId)}" data-coach-gestao="${escHtml(o.occurrenceId)}" data-coach-gestao-escalao="${escHtml(e.label)}">${escHtml(fmtDay(o.date))} ${escHtml(o.startTime||"")} · ${escHtml(GESTAO_TYPES.find(t=>t.key===o.type)?.label||o.type)} · ${escHtml(o.title)} · não responderam ${o.counts.intencao["nao-respondeu"]}/${o.counts.intencaoDenominador}</button>`).join(""):`<span>Sem próximo evento de gestão registado nos próximos 90 dias.</span>`}
+        ${e.gestaoRepeatedAbsences.length?e.gestaoRepeatedAbsences.slice(0,4).map(r=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="agenda"${r.occurrence?` data-coach-gestao-occurrence="${escHtml(r.occurrence)}"`:""} data-coach-gestao-escalao="${escHtml(e.label)}" data-coach-gestao-team-entity="${escHtml(e.teamEntityId)}" data-coach-gestao-season="${escHtml(e.season)}">Faltas repetidas · ${r.numero!=null?escHtml(r.numero)+" ":""}${escHtml(r.nome)} · ausente ${r.ausentes}/${r.convocadas} convocatórias (28 dias)</button>`).join(""):`<span>Sem faltas repetidas (≥2 ausências/28 dias) nesta equipa.</span>`}
+        ${e.gestaoAlerts.length?e.gestaoAlerts.slice(0,4).map(a=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="${escHtml(a.tab||a.ref)}"${a.record?` data-coach-gestao-record="${escHtml(a.record)}"`:""}${a.occurrence?` data-coach-gestao-occurrence="${escHtml(a.occurrence)}"`:""} data-coach-gestao-escalao="${escHtml(e.label)}" data-coach-gestao-team-entity="${escHtml(e.teamEntityId)}" data-coach-gestao-season="${escHtml(e.season)}">⚠ ${escHtml(a.title)} · ${escHtml(a.detail)}</button>`).join(""):`<span>Sem alertas de gestão.</span>`}
+        ${e.gestao.next.length?e.gestao.next.map(o=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="agenda" data-coach-gestao-occurrence="${escHtml(o.occurrenceId)}" data-coach-gestao="${escHtml(o.occurrenceId)}" data-coach-gestao-escalao="${escHtml(e.label)}" data-coach-gestao-team-entity="${escHtml(e.teamEntityId)}" data-coach-gestao-season="${escHtml(e.season)}">${escHtml(fmtDay(o.date))} ${escHtml(o.startTime||"")} · ${escHtml(GESTAO_TYPES.find(t=>t.key===o.type)?.label||o.type)} · ${escHtml(o.title)} · não responderam ${o.counts.intencao["nao-respondeu"]}/${o.counts.intencaoDenominador}</button>`).join(""):`<span>Sem próximo evento de gestão registado nos próximos 90 dias.</span>`}
         </section>` : ""}
       ${show("estado") ? `<section class="coachOsMini coachOsState"><h4>Estado da equipa</h4>
         <b>${s.wins}V ${s.draws}E ${s.losses}D</b><span>últimos ${s.games} jogo(s) terminados</span>
@@ -413,8 +436,10 @@ export function coachOsHtml(store, now = new Date(), crest = null, options = {})
   return `<section class="coachOs" aria-label="Coach OS" style="--coach-accent:${accent.color}">
     <div class="coachOsHead"><div><p class="sectionLead">Coach OS</p>
       <p class="sectionQuestion">Próximo jogo, semana, carga, recuperação e prioridades num ecrã.</p></div>
-      <span>Equipas separadas por rendimento · só dados registados</span></div>
-    <div class="coachOsCols">${os.escaloes.map(e => escalaoHtml(e, crest, os.today, options.recoveryEditing?.[e.key], prefs, store)).join("")}</div>
+      <span>Época ${escHtml(os.season)} · só equipas treinadas seleccionadas · rendimento separado</span></div>
+    <div class="coachOsCols">${os.escaloes.length ? os.escaloes.map(e => escalaoHtml(e, crest, os.today, options.recoveryEditing?.[e.key], prefs, store)).join("") :
+      `<section class="hm-card coachEmpty"><b>Sem equipas treinadas seleccionadas para ${escHtml(os.season)}.</b>
+       <span>Escolhe em Gestão · As minhas equipas. ${os.suggestions.length ? "Há " + os.suggestions.length + " sugestão(ões), mas nenhuma foi assumida." : "Nenhuma equipa foi assumida."} A análise continua com todas as equipas.</span></section>`}</div>
     ${(() => { const multi = os.physicalLoad.rows.filter(r =>
         Object.keys(r.byTeam || {}).length > 1).slice(0, 6);
       return multi.length ? `<section class="coachOsPhysical"><h4>Carga física total · atleta global</h4>
