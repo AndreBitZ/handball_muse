@@ -1,16 +1,16 @@
 // handball_muse dominio equipas: 08e-criar-hoje.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.136.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.136.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.136.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.136.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.136.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.136.0";
-import { coachOs, coachOsHtml } from "./35-coach-os.mjs?v=v8.136.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.136.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.136.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.136.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.136.0";
-import { showLazyError } from "./08f-consulta-jogos-equipas.mjs?v=v8.136.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.137.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.137.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.137.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.137.0";
+import { coachOs, coachOsHtml, coachOsExportText } from "./35-coach-os.mjs?v=v8.137.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.137.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.137.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.137.0";
+import { showLazyError } from "./08f-consulta-jogos-equipas.mjs?v=v8.137.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -51,8 +51,8 @@ const localIsoDate = (d = new Date()) => {
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.136.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.136.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.137.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.137.0";
 // __HM_BODY__
 const recoveryEditing = {};
 let recoveryForceDefaults = false;
@@ -396,6 +396,20 @@ export function renderCoachTab(){
         document.querySelector(`[data-gestao-tab="${tab}"]`)?.click();
       }}
     catch(e){showLazyError("gestao",e,()=>btn.click());}};
+  document.querySelectorAll("[data-coach-export],[data-coach-share],[data-coach-download]")
+    .forEach(btn=>btn.onclick=async()=>{
+      const key=btn.dataset.coachExport||btn.dataset.coachShare||btn.dataset.coachDownload;
+      const text=coachOsExportText(ctx.store,key,new Date().toISOString().slice(0,10));
+      if(btn.dataset.coachShare&&navigator.share){
+        try{await navigator.share({title:"Coach OS",text});return;}catch{}}
+      if(btn.dataset.coachDownload){
+        const a=document.createElement("a");
+        a.href=URL.createObjectURL(new Blob([text],{type:"text/plain"}));
+        a.download="coach-os-"+key+".txt";a.click();
+        setTimeout(()=>URL.revokeObjectURL(a.href),1000);return;}
+      try{await navigator.clipboard.writeText(text);
+        mostrarMensagem("Resumo Coach OS copiado.");}
+      catch{mostrarMensagem(text.slice(0,180));}});
   document.querySelectorAll("[data-coach-gestao-tab],[data-coach-gestao]")
     .forEach(btn=>btn.onclick=()=>openCoachGestao(btn));
   const interviewSave=document.querySelector("[data-coach-interview-save]");

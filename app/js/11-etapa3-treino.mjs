@@ -1,7 +1,7 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.136.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.136.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.136.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const ensureTrainingStore = (...args) => callModule("ensureTrainingStore", ...args);
@@ -35,16 +35,16 @@ function trainingRoster(teamName,season,escalao){
 function trainingLoadOf(p){return p&&p.presente?Math.round((Number(p.carga)||0)*(Number(p.duracaoMin)||0)):0;}
 function trainingStatsForAthlete(cipa,nome,escalao){
   const sessions=trainingSessions("",escalao||"","");
-  let present=0,minutes=0,load=0,rpeSum=0,total=0;const rows=[];
+  let present=0,minutes=0,load=0,rpeSum=0,rpeKnown=0,total=0;const rows=[];
   sessions.forEach(s=>{
     const p=(s.presencas||[]).find(x=>(cipa&&String(x.cipa||"")===String(cipa))||
       (!cipa&&nome&&semAcentos(x.nome||"")===semAcentos(nome)));
     if(!p)return;
     total++;
-    if(p.presente){present++;minutes+=Number(p.duracaoMin)||0;load+=trainingLoadOf(p);rpeSum+=Number(p.carga)||0;}
+    if(p.presente){present++;minutes+=Number(p.duracaoMin)||0;load+=trainingLoadOf(p);if(Number(p.carga)>0){rpeSum+=Number(p.carga);rpeKnown++;}}
     rows.push({session:s,presence:p});
   });
-  return {total,present,minutes,load,avgRpe:present?rpeSum/present:0,rows};
+  return {total,present,minutes,load,rpeKnown,avgRpe:rpeKnown?rpeSum/rpeKnown:0,rows};
 }
 function trainingHistoryHtml(cipa,nome,escalao){
   const st=trainingStatsForAthlete(cipa,nome,escalao);
@@ -53,10 +53,10 @@ function trainingHistoryHtml(cipa,nome,escalao){
     <div class="kpiGrid">
       <div class="kpi" style="background:var(--lus)"><b>${st.present}/${st.total}</b><span>Presenças</span></div>
       <div class="kpi" style="background:#15803d"><b>${st.minutes}'</b><span>Minutos de carga</span></div>
-      <div class="kpi" style="background:#b45309"><b>${st.present?st.avgRpe.toFixed(1).replace(".",","):"—"}</b><span>Carga percebida média</span></div>
+      <div class="kpi" style="background:#b45309"><b>${st.present?st.avgRpe.toFixed(1).replace(".",","):"—"}</b><span>Carga percebida média (${st.rpeKnown}/${st.present} RPE)</span></div>
       <div class="kpi" style="background:#7c3aed"><b>${st.load}</b><span>Carga total RPE×min</span></div>
     </div>
-    ${st.rows.slice(0,8).map(({session:s,presence:p})=>`<div class="gameRow"><span>${escHtml(s.date)} · ${escHtml(s.teamEntityName||s.teamName)} · ${escHtml(s.focus||"sem foco")}</span><span>${p.presente?`presente · ${p.duracaoMin}' · RPE ${p.carga} · carga ${trainingLoadOf(p)}`:"ausente"}</span></div>`).join("")}`;
+    ${st.rows.slice(0,8).map(({session:s,presence:p})=>`<div class="gameRow"><span>${escHtml(s.date)} · ${escHtml(s.teamEntityName||s.teamName)} · ${escHtml(s.focus||"sem foco")}</span><span>${p.presente?`presente · ${p.duracaoMin}' · RPE ${p.carga??"sem registo"} · carga ${trainingLoadOf(p)}`:"ausente"}</span></div>`).join("")}`;
 }
 function weeklyFocusSuggestion(escalao,teamName){
   const last=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===escalao&&
@@ -85,7 +85,7 @@ function saveTrainingSession(session){
     durationMin:Math.max(1,Number(session.durationMin)||0),
     presencas:(session.presencas||[]).map(p=>({
       cipa:p.cipa?String(p.cipa):null,numero:Number(p.numero)||null,nome:semAcentos(p.nome||""),
-      presente:!!p.presente,carga:Math.min(10,Math.max(1,Number(p.carga)||5)),
+      presente:!!p.presente,carga:Number(p.carga)>0?Math.min(10,Math.max(1,Number(p.carga))):null,
       duracaoMin:p.presente?Math.max(0,Number(p.duracaoMin)||Number(session.durationMin)||0):0
     })),
     createdAt:session.createdAt||now,updatedAt:now,schemaVersion:1,origem:"app",confianca:"alta",confiancaScore:0.9
@@ -139,7 +139,7 @@ function renderTrainingSessions(){
     <h3>Presença e carga por atleta</h3>
     ${roster.length?`<div class="tableWrap"><table><tr><th>Presente</th><th>Atleta</th><th>Objectivos</th><th>RPE 1–10</th><th>Minutos</th><th>Carga</th></tr>
       ${roster.map(p=>{
-        const key=String(p[2]||p[1]);const row=ctx.trainingDraft.rows[key]||{presente:true,carga:5,duracaoMin:ctx.trainingDraft.durationMin};
+        const key=String(p[2]||p[1]);const row=ctx.trainingDraft.rows[key]||{presente:true,carga:null,duracaoMin:ctx.trainingDraft.durationMin};
         const a=p[2]&&ctx.store.atletas?ctx.store.atletas[p[2]]:null;
         const obj=a&&((a.objectivoGolos?"golos "+a.objectivoGolos:"")+(a.objectivoGolos&&a.objectivoRating?" · ":"")+(a.objectivoRating?"rating "+String(a.objectivoRating).replace(".",","):""));
         return `<tr><td><input type="checkbox" data-training-present="${escHtml(key)}" ${row.presente?"checked":""} aria-label="Presente ${escHtml(p[1])}"></td>
@@ -155,8 +155,9 @@ function renderTrainingSessions(){
     ${history.length?history.map(s=>{
       const pres=(s.presencas||[]).filter(p=>p.presente);
       const load=pres.reduce((n,p)=>n+trainingLoadOf(p),0);
-      const avg=pres.length?pres.reduce((n,p)=>n+(Number(p.carga)||0),0)/pres.length:0;
-      return `<div class="gameRow"><span><b>${escHtml(s.date)}</b> · ${escHtml(s.focus||"sem foco")} · ${escHtml(s.durationMin)}' · ${pres.length}/${(s.presencas||[]).length} presentes · RPE médio ${avg?avg.toFixed(1).replace(".",","):"—"} · carga ${load}</span>
+      const rpeRows=pres.filter(p=>Number(p.carga)>0);
+      const avg=rpeRows.length?rpeRows.reduce((n,p)=>n+Number(p.carga),0)/rpeRows.length:0;
+      return `<div class="gameRow"><span><b>${escHtml(s.date)}</b> · ${escHtml(s.focus||"sem foco")} · ${escHtml(s.durationMin)}' · ${pres.length}/${(s.presencas||[]).length} presentes · RPE médio ${avg?avg.toFixed(1).replace(".",","):"—"} (${rpeRows.length}/${pres.length} RPE) · carga ${load}</span>
       <button class="hm-btn" data-delete-training="${escHtml(s.id)}" style="color:var(--adv);font-weight:800">Apagar</button></div>`;
     }).join(""):'<p class="hint">Sem sessões neste filtro.</p>'}
   </section>`;
@@ -173,7 +174,7 @@ function renderTrainingSessions(){
       const rpe=host.querySelector(`[data-training-rpe="${CSS.escape(key)}"]`);
       const mins=host.querySelector(`[data-training-min="${CSS.escape(key)}"]`);
       ctx.trainingDraft.rows[key]={presente:present?present.checked:true,
-        carga:Math.min(10,Math.max(1,Number(rpe&&rpe.value)||5)),
+        carga:Number(rpe&&rpe.value)>0?Math.min(10,Math.max(1,Number(rpe.value))):null,
         duracaoMin:Math.max(0,Number(mins&&mins.value)||0)};
     });
   };
@@ -186,7 +187,7 @@ function renderTrainingSessions(){
       const key=el.dataset.trainingPresent||el.dataset.trainingRpe||el.dataset.trainingMin;
       const cell=host.querySelector(`[data-training-load="${CSS.escape(key)}"]`);
       const row=ctx.trainingDraft.rows[key];
-      if(cell&&row)cell.textContent=row.presente?Math.round(row.carga*row.duracaoMin):0;
+      if(cell&&row)cell.textContent=row.presente&&row.carga?Math.round(row.carga*row.duracaoMin):0;
     };
   });
   $("trainingFocusBtn").onclick=()=>{
@@ -203,7 +204,7 @@ function renderTrainingSessions(){
       date:ctx.trainingDraft.date,season:ctx.trainingDraft.season,escalao:ctx.trainingDraft.escalao,
       teamName:ctx.trainingDraft.teamName,focus:ctx.trainingDraft.focus,durationMin:ctx.trainingDraft.durationMin,
       presencas:roster.map(p=>{
-        const key=String(p[2]||p[1]),row=ctx.trainingDraft.rows[key]||{presente:true,carga:5,duracaoMin:ctx.trainingDraft.durationMin};
+        const key=String(p[2]||p[1]),row=ctx.trainingDraft.rows[key]||{presente:true,carga:null,duracaoMin:ctx.trainingDraft.durationMin};
         return {cipa:p[2]||null,numero:p[0],nome:p[1],presente:row.presente,carga:row.carga,duracaoMin:row.duracaoMin};
       })
     });

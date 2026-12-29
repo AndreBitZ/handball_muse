@@ -876,7 +876,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/js/main.mjs", "39-gestao.mjs"],
       ["app/js/main.mjs", 'gestao: "40-gestao-ui.mjs"'],
       ["app/sw.js", "40-gestao-ui.mjs"],
-      ["app/js/13-fragmentos-drive.mjs", 'kind: "gestao"'],
+      ["app/js/13-fragmentos-drive.mjs", "gestao-eventos"],
       ["app/js/09e-drive-merge.mjs", "gestaoChecksum"],
       ["app/js/22d-posjogo-ambito.mjs", '"gestao"'],
       ["app/js/08g-navegacao.mjs", '["gestao","Gestão"]'],
@@ -903,8 +903,13 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (!gestao.includes(needle)) throw new Error("gestao etapas2-10 sem " + needle);
   for (const needle of ["createGestaoRelatorios", "gestaoAvailabilityStatus", "gestaoSessionLoad",
       "gestaoDevelopmentSeries", "gestaoLibrarySearch", "gestaoCommunicationText",
-      "gestaoIndividualReport", "gestaoCsv", "parseGestaoCsv", "gestaoAlerts", "gestaoCoverage"])
+      "gestaoIndividualReport", "39c-gestao-csv.mjs", "gestaoAlerts", "gestaoCoverage"])
     if (!relatorios.includes(needle)) throw new Error("39b-gestao-relatorios sem " + needle);
+  const gestaoCsvMod = fs.readFileSync(path.join(root, "app/js/39c-gestao-csv.mjs"), "utf8");
+  for (const needle of ["createGestaoCsv", "gestaoCsv", "parseGestaoCsvPreview", "parseGestaoCsv"])
+    if (!gestaoCsvMod.includes(needle)) throw new Error("39c-gestao-csv sem " + needle);
+  if (/document\.|localStorage|fetch\(|indexedDB/.test(gestaoCsvMod))
+    throw new Error("39c-gestao-csv atravessou fronteira pura");
   if (/document\.|localStorage|fetch\(|indexedDB/.test(relatorios))
     throw new Error("39b-gestao-relatorios atravessou fronteira pura");
   for (const needle of ["Sessões e microciclo", "Disponibilidade e retorno", "Biblioteca",
@@ -912,6 +917,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (!ui.includes(needle)) throw new Error("gestao UI etapas2-10 sem " + needle);
   for (const [file, needle] of [
       ["app/sw.js", "39b-gestao-relatorios.mjs"],
+      ["app/sw.js", "39c-gestao-csv.mjs"],
       ["app/sw.js", "41-gestao-modulos-ui.mjs"],
       ["app/sw.js", "41a-gestao-modulos-base.mjs"],
       ["app/sw.js", "41b-gestao-biblioteca-quadro.mjs"],

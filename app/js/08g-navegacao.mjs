@@ -1,12 +1,12 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.136.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.136.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.136.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.136.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.136.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.136.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.136.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.136.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.137.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState } from "./00f-ecra-escalao.mjs?v=v8.137.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.137.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.137.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.137.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.137.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.137.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.137.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -52,7 +52,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.136.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.137.0";
 // __HM_BODY__
 
 // Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
@@ -136,12 +136,17 @@ export function renderCalendarTab(){
         casaTeamEntityId:casaEnt.teamEntityId,casaTeamEntityName:casaEnt.teamEntityName,
         foraClubId:foraEnt.clubId,foraClubName:foraEnt.clubName,
         foraTeamEntityId:foraEnt.teamEntityId,foraTeamEntityName:foraEnt.teamEntityName};
-      const id=[j.id||j.jogoNum||"",data,row.casa,row.fora,escalao].join("|");
+      const id=[data,String(row.casa||"").toLowerCase(),String(row.fora||"").toLowerCase(),escalao].join("|");
       if(!data||seen.has(id))return;seen.add(id);calendarRows.push(row);
     });
   });
-  const gestaoFrom=gestaoAddDays(new Date().toISOString().slice(0,10),-370);
-  const gestaoTo=gestaoAddDays(new Date().toISOString().slice(0,10),370);
+  const todayForRange=new Date();todayForRange.setMinutes(
+    todayForRange.getMinutes()-todayForRange.getTimezoneOffset());
+  const anchorMonth=calendarMonth||todayForRange.toISOString().slice(0,7);
+  const [ay,am]=anchorMonth.split("-").map(Number);
+  const firstCell=new Date(ay,am-1,1-((new Date(ay,am-1,1).getDay()+6)%7));
+  const gestaoFrom=firstCell.toISOString().slice(0,10);
+  const gestaoTo=gestaoAddDays(gestaoFrom,41);
   const gestaoRows=gestaoOccurrences(ctx.store,gestaoFrom,gestaoTo,{includeFap:false})
     .map(o=>({gestao:o,data:o.date,hora:o.startTime,escalao:o.escalao,
       casa:o.title,fora:"",casaTeamEntityId:o.teamEntityId,
@@ -191,12 +196,12 @@ export function renderCalendarTab(){
     if(j.gestao&&j.type!=="jogo"){const o=j.gestao,c=o.counts;
       return `<article class="calendarRow agendaDetailRow"><div class="calendarWhen"><b>${escHtml(j.hora||"hora por definir")}</b><span>${escHtml(j.escalao)}</span></div>
       <div class="calendarMatch"><b>${escHtml(o.title)}</b>
-      <small>${escHtml(GESTAO_TYPES.find(t=>t.key===o.type)?.label||o.type)} · ${escHtml(o.teamEntityName||o.teamName)}${o.location?" · "+escHtml(o.location):""} · convocadas ${c.convocadas} · não responderam ${c.intencao["nao-respondeu"]}/${c.convocadas} · presentes ${c.presentes}/${c.convocadas}</small></div>
+      <small>${escHtml(GESTAO_TYPES.find(t=>t.key===o.type)?.label||o.type)} · ${escHtml(o.teamEntityName||o.teamName)}${o.location?" · "+escHtml(o.location):""} · convocadas ${c.convocadas} · não responderam ${c.intencao["nao-respondeu"]}/${c.intencaoDenominador??c.convocadas} · presentes ${c.presentes}/${c.presencaDenominador??c.convocadas}</small></div>
       <button class="hm-btn" data-calendar-gestao="${escHtml(o.occurrenceId)}">Abrir Gestão</button></article>`;}
     const c=j.gestao?.counts;
     return `<article class="calendarRow agendaDetailRow"><div class="calendarWhen"><b>${escHtml(j.hora||"hora por confirmar")}</b><span>${escHtml(j.escalao)}</span></div>
     <div class="calendarMatch"><b>${escHtml(j.casaTeamEntityName||j.casa||"?")} <span>x</span> ${escHtml(j.foraTeamEntityName||j.fora||"?")}</b>
-    <small>${escHtml(j.casaClubName||"")} · ${escHtml(j.foraClubName||"")}${j.jornada?" · "+escHtml(j.jornada):""}${j.competitionName?" · "+escHtml(j.competitionName):""}${j.phaseLabel?" · "+escHtml(j.phaseLabel):""}${j.recinto?" · "+escHtml(j.recinto):""}${c?" · convocadas "+c.convocadas+" · não responderam "+c.intencao["nao-respondeu"]+"/"+c.convocadas:""}</small></div>
+    <small>${escHtml(j.casaClubName||"")} · ${escHtml(j.foraClubName||"")}${j.jornada?" · "+escHtml(j.jornada):""}${j.competitionName?" · "+escHtml(j.competitionName):""}${j.phaseLabel?" · "+escHtml(j.phaseLabel):""}${j.recinto?" · "+escHtml(j.recinto):""}${c?" · convocadas "+c.convocadas+" · não responderam "+c.intencao["nao-respondeu"]+"/"+(c.intencaoDenominador??c.convocadas):""}</small></div>
     <span class="row">${played?`<strong class="calendarScore">${escHtml(j.golosCasa)}–${escHtml(j.golosFora)}</strong>`
       :`<button class="hm-btn" data-calendar-prepare="${i}">Preparar</button>`}
     ${j.gestao?`<button class="hm-btn" data-calendar-gestao="${escHtml(j.gestao.occurrenceId)}">Convocatória</button>`:""}</span></article>`;};
@@ -214,9 +219,9 @@ export function renderCalendarTab(){
   }).join("");
   panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Calendário · Agenda</span>
     <h2>Agenda mensal</h2><p>Toca num dia para ver jogos e eventos de gestão e preparar. <span class="agendaLegend agendaSenior">Sénior</span> <span class="agendaLegend agendaSub18">Sub18</span> separados por cor.</p>
-    <div class="heroStats"><div class="heroStat"><b>${monthRows.length}</b><span>eventos neste mês</span></div>
-    <div class="heroStat"><b>${rows.length}</b><span>eventos no filtro</span></div>
-    <div class="heroStat"><b>${calendarRows.length}</b><span>eventos no calendário</span></div></div></div>
+    <div class="heroStats"><div class="heroStat"><b>${monthRows.filter(j=>j.escalao.includes("Sénior")).length}</b><span>eventos sénior neste mês</span></div>
+    <div class="heroStat"><b>${monthRows.filter(j=>j.escalao.includes("Sub18")).length}</b><span>eventos Sub18 neste mês</span></div>
+    <div class="heroStat"><b>${monthRows.length}</b><span>eventos neste mês no filtro</span></div></div></div>
     <div class="filters">
     <label>País <select id="calendarCountry"><option value="">Todos os países</option>
     ${countryOptions.map(t=>`<option value="${escHtml(t.id)}" ${t.id===selectedCountry?"selected":""}>${escHtml(t.name)}</option>`).join("")}</select></label>
@@ -234,7 +239,10 @@ export function renderCalendarTab(){
     <div class="agendaWeek">${["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(d=>`<span>${d}</span>`).join("")}</div>
     <div class="agendaGrid" role="grid" aria-label="Agenda de ${escHtml(monthTitle)}">${cells}</div>
     <section class="agendaDetail"><h3>${escHtml(fmt(calendarDay))}</h3>
-    ${dayRows.length?`<div class="calendarList">${dayRows.map(rowHtml).join("")}</div>`:'<p class="emptyState">Sem eventos neste dia com os filtros actuais.</p>'}</section>
+    ${dayRows.length?[...new Set(dayRows.map(j=>j.escalao))].sort().map(esc=>
+      `<section data-calendar-escalao-group="${escHtml(esc)}"><h4>${escHtml(esc)}</h4>
+      <div class="calendarList">${dayRows.filter(j=>j.escalao===esc).map(rowHtml).join("")}</div></section>`).join("")
+      :'<p class="emptyState">Sem eventos neste dia com os filtros actuais.</p>'}</section>
     ${calendarRows.length?"":'<p class="emptyState">Calendário oficial ainda não está neste aparelho. Sincroniza com a Drive em Definições; nada é inventado.</p>'}
     </section>`;
   panel.querySelectorAll("[data-calendar-day]").forEach(btn=>btn.onclick=()=>{

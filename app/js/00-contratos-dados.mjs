@@ -6,7 +6,7 @@
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
 //
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.136.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.137.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -317,7 +317,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.136.0";
     if(t.presencas!==undefined&&!Array.isArray(t.presencas))r.errors.push("treino: presencas nao e lista");
     (Array.isArray(t.presencas)?t.presencas:[]).forEach(function(p,i){
       if(!isObj(p)){r.errors.push("treino.presencas["+i+"]: nao e objecto");return;}
-      if(p.carga!==undefined&&(!isNum(Number(p.carga))||Number(p.carga)<1||Number(p.carga)>10))
+      if(p.carga!==undefined&&p.carga!==null&&(!isNum(Number(p.carga))||Number(p.carga)<1||Number(p.carga)>10))
         r.errors.push("treino.presencas["+i+"]: carga fora de 1-10");
       if(p.duracaoMin!==undefined&&(!isNum(Number(p.duracaoMin))||Number(p.duracaoMin)<0))
         r.errors.push("treino.presencas["+i+"]: duracao invalida");
@@ -665,6 +665,10 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.136.0";
     if((kinds.coachos||0)>1)r.errors.push("manifesto: fragmento coachos duplicado");
     if((kinds.organizacao||0)>1)r.errors.push("manifesto: fragmento organizacao duplicado");
     if((kinds.gestao||0)>1)r.errors.push("manifesto: fragmento gestao duplicado");
+    ["gestao-eventos","gestao-sessoes","gestao-disponibilidade",
+     "gestao-desenvolvimento","gestao-biblioteca","gestao-operacao",
+     "gestao-meta"].forEach(function(k){
+      if((kinds[k]||0)>1)r.errors.push("manifesto: fragmento "+k+" duplicado");});
     if(!HEX64.test(manifest.checksum||""))r.errors.push("manifesto: sem checksum");
     return finish(r);
   }
@@ -699,7 +703,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.136.0";
       mergeReport(r,validateCoachOsPrefs(fragment.data.coachOs));
     if(fragment.kind==="organizacao"&&isObj(fragment.data))
       mergeReport(r,validateOrganization(fragment.data.organizacao));
-    if(fragment.kind==="gestao"&&isObj(fragment.data))
+    if((fragment.kind==="gestao"||String(fragment.kind||"").indexOf("gestao-")===0)&&isObj(fragment.data))
       mergeReport(r,validateGestao(fragment.data.gestao));
     return finish(r);
   }

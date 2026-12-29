@@ -2928,6 +2928,15 @@ header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
 .gestaoFocusHint{margin:10px 0}
 .gestaoModule .filters label{display:grid;gap:4px}
 .gestaoModule textarea{width:100%;box-sizing:border-box}
+.gestaoLibThumb{max-width:160px;max-height:110px;border-radius:10px;display:block;margin:6px 0}
+.gestaoContextList{margin:8px 0;padding-left:20px;display:grid;gap:4px}
+.gestaoBoardStage{overflow-x:auto;border-radius:16px}
+.gestaoBoardPresent{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.gestaoBoardPresent .hm-btn{min-height:44px}
+.gestaoBoardStage:fullscreen{background:var(--bg,#fff);padding:16px;display:flex;flex-direction:column;justify-content:center}
+.gestaoBoardStage:fullscreen svg{max-height:82vh}
+@media(orientation:portrait){.gestaoBoardStage svg{min-width:600px}}
+@media(orientation:landscape){.gestaoBoardStage svg{max-height:72vh}}
 @media(max-width:900px){.gestaoParticipantTouch{grid-template-columns:1fr 1fr}
 .gestaoParticipantTouch>div{grid-column:1/-1}
 .gestaoAttemptRow{grid-template-columns:1fr 1fr}}
@@ -2940,3 +2949,8 @@ header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
 @media(orientation:landscape) and (max-height:600px){
 .gestaoParticipantTouch{grid-template-columns:minmax(130px,1fr) minmax(200px,1.3fr) minmax(240px,1.6fr) minmax(150px,1fr)}
 .gestaoMonthDay{min-height:72px}}
+.gestaoModule .filters{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:10px}
+.gestaoModule .filters input,.gestaoModule .filters select{min-height:44px;width:100%;box-sizing:border-box}
+@media(orientation:portrait) and (max-width:640px){.gestaoModule .filters{grid-template-columns:1fr}
+.gestaoActions .hm-btn,.gestaoActions a.hm-btn{flex:1 1 42%;min-height:44px;text-align:center}}
+@media(orientation:landscape) and (max-height:600px){.gestaoModule .filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}

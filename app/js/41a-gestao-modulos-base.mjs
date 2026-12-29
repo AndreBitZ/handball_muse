@@ -2,17 +2,19 @@
 // dominios 41 (sessoes/disponibilidade/desenvolvimento), 41b
 // (biblioteca/quadro) e 41c (operacao/comunicacao/relatorios/arquivo).
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.136.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.136.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.137.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.137.0";
 import { HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport,
 gestaoCsv, parseGestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday,
-gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.136.0";
+gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.137.0";
 // Helpers novos do domínio (outro agente): namespace + fallback defensivo
 // local enquanto não existirem; quando existirem, o resultado do domínio
 // (validado por forma) manda.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.136.0";
-export const domainFn=(name,...args)=>{try{const fn=GestaoDomain[name]||
-  GestaoDomain.HandballGestao?.[name];
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.137.0";
+export const domainFn=(name,...args)=>{
+try{const fn=GestaoDomain[name]||GestaoDomain.HandballGestao?.[name];
+  if(typeof fn==="function")return fn(...args);}catch{}
+try{const fn=HandballGestao?.[name];
   return typeof fn==="function"?fn(...args):undefined;}catch{return undefined;}};
 export const save=(...a)=>callModule("save",...a);
 export const renderGestaoTab=(...a)=>callModule("renderGestaoTab",...a);
@@ -28,8 +30,11 @@ export const GESTAO_MODULE_TABS=Object.freeze([
 ["biblioteca","Biblioteca"],["quadro","Quadro táctico"],["operacao","Operação"],
 ["comunicacao","Comunicação"],["relatorios","Relatórios"],["arquivo","Arquivo"]]);
 export const LIBRARY_CATEGORIES=["Aquecimento","Alongamentos/mobilidade","Técnica individual",
-"Táctica colectiva","Guarda-redes","Condição física/força","Prevenção","Recuperação",
-"Gestos técnicos","Modelo de jogo","Plano de adversário","Regulamento","Apresentação","Outro"];
+"Táctica colectiva","Guarda-redes","Condição física/força","Pré-época","Testes","Prevenção","Recuperação",
+"Gestos técnicos","Modelo de jogo","Plano de adversário","Reunião","Relatório","Regulamento","Apresentação","Outro"];
+export const DEV_AREAS=["técnica","táctica","físico","GR","comportamento"];
+export const TEST_TYPES=["salto","sprint","direccao","forca","resistencia","remate","outro"];
+export const POSITIONS=["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"];
 export const BLOCK_TYPES=["diálogo","aquecimento","técnica","táctica","GR","força/condição",
 "jogo reduzido","retorno à calma","outro"];
 export const BLOCK_STATES=["planeado","feito","alterado","omitido"];
@@ -40,23 +45,26 @@ sessoes:{collection:"sessions",title:"Sessões e microciclo (Session Builder)",k
 disponibilidade:{collection:"availability",title:"Disponibilidade e retorno",kinds:["lesao","doenca","outro"],
  fields:[["zone","Zona"],["restriction","Restrição prática"],["returnDate","Retorno previsto","date"],["notes","Nota curta, sem diagnóstico","textarea"]]},
 desenvolvimento:{collection:"development",title:"Desenvolvimento, avaliações e testes",kinds:["objectivo","avaliacao","teste","formulario"],
- fields:[["objective","Objectivo / área"],["indicator","Indicador"],["value","Valor (melhor/registado)","number"],["unit","Unidade"],["protocol","Protocolo / condições"],["dueDate","Prazo / revisão","date"],["notes","Comentário / ligação exercício, Playbook, vídeo YouTube","textarea"]]},
-biblioteca:{collection:"library",title:"Biblioteca de exercícios e documentos",kinds:["exercicio","documento","modelo-jogo","plano-adversario","regulamento","apresentacao"],
- fields:[["objective","Objectivo"],["positions","Posições"],["athletes","Nº atletas","number"],["space","Espaço"],["material","Material"],["durationMin","Duração min","number"],["intensity","Intensidade 0-10","number"],["description","Descrição","textarea"],["url","URL Drive/YouTube/HTTPS"],["tags","Etiquetas"]]},
+ fields:[["objective","Objectivo"],["indicator","Indicador"],["value","Valor registado (melhor tentativa recalcula)","number"],["unit","Unidade"],["protocol","Protocolo"],["dueDate","Prazo (objectivo)","date"],["notes","Comentário","textarea"]]},
+biblioteca:{collection:"library",title:"Biblioteca de exercícios e documentos",kinds:["exercicio","documento","modelo-jogo","plano-adversario","reuniao","relatorio","regulamento","apresentacao"],
+ fields:[["objective","Objectivo"],["positions","Posições"],["athletes","Nº atletas","number"],["space","Espaço"],["material","Material"],["durationMin","Duração min","number"],["intensity","Intensidade 0-10","number"],["description","Descrição","textarea"],["url","URL Drive/documento HTTPS"],["tags","Etiquetas (separadas por vírgula)"]]},
 operacao:{collection:"operation",title:"Operação do plantel",kinds:["documento-admin","equipamento","tarefa","checklist","logistica"],
- fields:[["dueDate","Validade / prazo","date"],["quantity","Quantidade","number"],["size","Tamanho"],["notes","Notas (checklist usa linhas [ ]/[x] abaixo)","textarea"]]},
+ fields:[["documentType","Tipo de documento (sem número)"],["dueDate","Validade / prazo","date"],["alertDays","Alerta validade (dias antes)","number"],["quantity","Quantidade total","number"],["size","Tamanho"],["deliveredQty","Entregue (qtd)","number"],["deliveredAt","Data entrega","date"],["returnedQty","Devolvido (qtd)","number"],["returnedAt","Data devolução","date"],["transport","Transporte (logística)"],["meal","Refeição (logística)"],["lodging","Alojamento (logística)"],["material","Material (logística)"],["arrivalTime","Hora de chegada","time"],["notes","Notas (checklist usa linhas [ ]/[x] abaixo)","textarea"]]},
 comunicacao:{collection:"communications",title:"Comunicação sem contas",kinds:["anuncio","modelo","registo-envio"],
  fields:[["channel","Canal: WhatsApp/email/cópia/PDF/partilha"],["group","Grupo"],["sentAt","Enviado em","date"],["message","Texto / modelo","textarea"],["notes","Nota; sem confirmação de leitura","textarea"]]}
 };
 // Estado partilhado dos modulos de gestao (antes lets no ficheiro unico).
 // S.<nome> substitui as variaveis soltas; identidade/objectos iguais.
 export const S={editingModule:null,sessionBlocks:null,devAttempts:null,checklistItems:null,
-boardId:"",boardFrame:0,boardPlaying:null,boardSelected:-1,boardCourt:"inteiro",
-libraryFilters:{q:"",category:"",kind:"",escalao:"",favourite:false},
-devView:{athlete:"",indicator:"",escalao:"Sénior Feminino"},
-commView:{kind:"plano-semanal",escalao:"Sénior Feminino",group:"",text:""},
+boardId:null,boardFrame:0,boardPlaying:null,boardSelected:-1,boardCourt:"inteiro",
+libraryFilters:{q:"",category:"",kind:"",escalao:"",favourite:false,archived:false,season:""},
+devView:{athlete:"",indicator:"",escalao:"Sénior Feminino",position:""},
+showArchived:{desenvolvimento:false,biblioteca:false,quadro:false},
+commView:{kind:"plano-semanal",escalao:"Sénior Feminino",group:"",text:"",occurrenceId:"",templateId:"",recordId:"",channel:"WhatsApp"},
 reportAthlete:"",archiveView:{collection:"development",season:"",preview:null,csvText:""},
-devCsvPreview:null,highlightRecord:null};
+devCsvPreview:null,highlightRecord:null,moduleFilter:null,
+sessionParticipants:null,focusProvenance:null,duplicateWeekEscalao:"Sénior Feminino",
+availabilityFilters:{escalao:"",status:"",q:"",history:false}};
 export { ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, parseGestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText };
 export function book(){return /** @type {any} */ (HandballGestao.normalizeGestao(ctx.store.gestao));}
 export function persist(next){
@@ -85,10 +93,14 @@ export const athleteKeyOf=p=>p?.cipa?"cipa:"+p.cipa:
 export function athleteOptions(){
 const byKey=new Map();
 const add=p=>{if(!p?.nome)return;const k=athleteKeyOf(p);
-  if(!byKey.has(k))byKey.set(k,{cipa:p.cipa||"",numero:p.numero??null,
-    nome:semAcentos(p.nome),escalao:p.escalao||"",teamName:p.teamName||""});};
+  const prev=byKey.get(k);
+  if(!prev)byKey.set(k,{cipa:p.cipa||"",numero:p.numero??null,
+    nome:semAcentos(p.nome),posicao:p.posicao||p.position||"",
+    escalao:p.escalao||"",teamName:p.teamName||"",
+    teamEntityId:p.teamEntityId||"",escaloes:p.escalao?[p.escalao]:[]});
+  else if(p.escalao&&!prev.escaloes.includes(p.escalao))prev.escaloes.push(p.escalao);};
 Object.values(ctx.store.atletas||{}).forEach(a=>add({cipa:a.cipa,numero:a.numero,
-  nome:a.nomeCurto||a.nome,escalao:a.escalao,teamName:a.teamName}));
+  nome:a.nomeCurto||a.nome,posicao:a.posicao,escalao:a.escalao,teamName:a.teamName}));
 Object.entries(ctx.store.fap?.escaloes||{}).forEach(([key,esc])=>{
   const escalao=esc?.label||esc?.escalao||key;
   (esc?.equipas||[]).forEach(t=>(t.plantel||[]).forEach(pl=>add({cipa:pl.cipa,
@@ -113,7 +125,9 @@ const g=book(),out=[];
 g.sessions.filter(r=>!r.archived).forEach(r=>out.push(
   {value:"sessao:"+r.id,label:"Sessão · "+r.date+" · "+r.title+" · "+r.escalao}));
 eventOptions().forEach(o=>out.push({value:"evento:"+o.occurrenceId,
-  label:"Evento · "+o.date+" · "+o.title+" · "+o.escalao}));
+  label:(o.type==="jogo"?"Jogo/pacote · ":"Evento · ")+o.date+" · "+o.title+" · "+o.escalao}));
+g.library.filter(r=>!r.archived).forEach(r=>out.push(
+  {value:"biblioteca:"+r.id,label:"Biblioteca · "+r.title+" · "+(r.category||r.kind)+" · "+r.escalao}));
 trainingOptions().forEach(t=>out.push({value:"treino:"+t.id,
   label:"Treino registado · "+t.date+" · "+(t.focus||"treino")+" · "+t.escalao}));
 athleteOptions().forEach(a=>out.push({value:"atleta:"+athleteKeyOf(a),
@@ -133,10 +147,12 @@ return `<label>${escHtml(label)}<select id="${id}">
   ${options.map(o=>`<option value="${escHtml(o.value)}" ${o.value===current?"selected":""}>${escHtml(o.label)}</option>`).join("")}
   </select></label>`;}
 export function athleteSelectHtml(id,current,escalao){
-const options=athleteOptions();
+const all=athleteOptions();
+const options=escalao?[...all.filter(a=>!a.escaloes?.length||a.escaloes.includes(escalao)),
+  ...all.filter(a=>a.escaloes?.length&&!a.escaloes.includes(escalao))]:all;
 return `<label>Atleta (plantel / FAP)<select id="${id}">
   <option value="">Escolher atleta do plantel</option>
-  ${options.map((a,i)=>`<option value="${i}" ${athleteKeyOf(a)===current?"selected":""}>
+  ${options.map(a=>`<option value="${escHtml(athleteKeyOf(a))}" ${athleteKeyOf(a)===current?"selected":""}>
     ${a.numero??"—"} ${escHtml(a.nome)}${a.escalao?" · "+escHtml(a.escalao):""}${a.teamName?" · "+escHtml(a.teamName):""}</option>`).join("")}
   </select></label>
   <p class="hint">Selector a partir de atletas guardadas, plantéis FAP e plantel da equipa${escalao?" ("+escHtml(escalao)+")":""}. CIPA fica oculto.</p>`;}
@@ -161,12 +177,12 @@ const blocks=Array.isArray(session?.blocks)?session.blocks:parseBlocks(session?.
 const plannedMin=blocks.reduce((n,b)=>n+(Number(b.minutes)||0),0)||
   Number(session?.durationMin)||0;
 const planned=blocks.length?blocks.reduce((n,b)=>
-  n+(Number(b.minutes)||0)*(Number(b.intensity)||0),0):
+  n+(b.intensity!=null&&b.intensity!==""?(Number(b.minutes)||0)*Number(b.intensity):0),0):
   plannedMin*(Number(session?.intensity)||0);
 const done=blocks.filter(b=>["feito","alterado"].includes(b.state));
-const actualMin=done.reduce((n,b)=>n+(b.actualMinutes??Number(b.minutes)??0),0);
-const actual=done.reduce((n,b)=>n+(b.actualMinutes??Number(b.minutes)??0)*
-  (b.actualIntensity??Number(b.intensity)??0),0);
+const actualMin=done.reduce((n,b)=>n+(b.actualMinutes??0),0);
+const actual=done.reduce((n,b)=>n+(b.actualMinutes!=null&&b.actualIntensity!=null?
+  b.actualMinutes*b.actualIntensity:0),0);
 return {plannedMin,actualMin,planned:Math.round(planned),actual:Math.round(actual),
   blocks:blocks.length,done:done.length,
   omitted:blocks.filter(b=>b.state==="omitido").length};}
@@ -217,10 +233,10 @@ const blocks=S.sessionBlocks||[];
 const library=book().library.filter(r=>!r.archived);
 const plays=playbookPlays();
 return `<fieldset class="gestaoBlocks"><legend>Blocos da sessão (Session Builder)</legend>
-<p class="hint">Adicionar, remover e reordenar com ↑ ↓. Cada bloco liga a Biblioteca ou Playbook e regista previsto vs realizado.</p>
+<p class="hint">Adicionar, remover, arrastar (⠿) ou reordenar com ↑ ↓. Cada bloco liga a Biblioteca ou Playbook e regista previsto vs realizado.</p>
 <div class="gestaoBlockList">${blocks.map((b,i)=>`
-<article class="gestaoBlock" data-block-row="${i}">
-  <header><b>Bloco ${i+1}</b><span class="row">
+<article class="gestaoBlock" data-block-row="${i}" draggable="true">
+  <header><b><span class="gestaoDragHandle" data-block-drag="${i}" title="Arrastar bloco" aria-label="Arrastar bloco ${i+1}">⠿</span> Bloco ${i+1}</b><span class="row">
     <button type="button" class="hm-btn" data-block-move="${i}:-1" aria-label="Mover bloco ${i+1} para cima" ${i===0?"disabled":""}>↑</button>
     <button type="button" class="hm-btn" data-block-move="${i}:1" aria-label="Mover bloco ${i+1} para baixo" ${i===blocks.length-1?"disabled":""}>↓</button>
     <button type="button" class="hm-btn" data-block-remove="${i}">Remover</button></span></header>
@@ -250,10 +266,30 @@ export function focusSuggestionHtml(escalao){
 const games=(ctx.store.games||[]).filter(g=>g&&g.finished&&!g.teste&&
   (!escalao||g.escalao===escalao)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
 const last=games[0];
-const textValue=last?`Rever ${last.teamName||""} x ${last.oppName||""} (${last.date}) e tendências do escalão — amostra: ${games.length} jogo(s) terminado(s); foco editável, sem causalidade inventada.`:
-  "Sem jogos terminados neste escalão (amostra 0); definir foco manualmente.";
-return `<div class="gestaoFocusHint"><p class="hint"><b>Foco a partir do último jogo/tendências:</b> ${escHtml(textValue)}</p>
-<button type="button" class="hm-btn" data-focus-use="${escHtml(textValue)}">Usar como objectivo (editável)</button></div>`;}
+let textValue="",provenance=null;
+if(last){
+  const ev=(last.events||[]).filter(e=>e&&e.resultado!=="Anulado");
+  const mine=ev.filter(e=>e.equipa==="MinhaEquipa");
+  const opp=ev.filter(e=>e.equipa!=="MinhaEquipa");
+  const goals=mine.filter(e=>e.resultado==="Golo").length;
+  const conceded=opp.filter(e=>e.resultado==="Golo").length;
+  const shots=mine.filter(e=>["Golo","Defesa","Fora","Poste","Bloco Sofrido"].includes(e.resultado)).length;
+  const perdas=mine.filter(e=>["Perda Bola","Falha Técnica","Roubo Sofrido"].includes(e.resultado)).length;
+  const oppShots=opp.filter(e=>["Golo","Defesa","Fora","Poste","Bloco Sofrido"].includes(e.resultado)).length;
+  const weak=[];
+  if(perdas>=8)weak.push("saída de pressão e perdas ("+perdas+" no último jogo)");
+  if(shots&&goals/shots<0.55)weak.push("eficácia de remate ("+goals+"/"+shots+" no último jogo)");
+  if(conceded>=25)weak.push("bloco central/transição defensiva ("+conceded+" sofridos)");
+  if(oppShots&&conceded/oppShots>0.6)weak.push("defesa de remate adversário ("+conceded+"/"+oppShots+")");
+  if(!weak.length)weak.push("manter ritmo e finalização ("+goals+"-"+conceded+" no último jogo)");
+  textValue=weak.join("; ")+` — amostra: 1 jogo (${last.date}, ${last.teamName||""} x ${last.oppName||""}, ${goals}-${conceded}, remates ${shots}, perdas ${perdas}) de ${games.length} terminado(s) no escalão; sem causalidade.`;
+  provenance={source:"ultimo-jogo",gameId:last.id||"",sample:1,text:textValue};
+}else{
+  textValue="Sem jogos terminados neste escalão (amostra 0); definir foco manualmente.";
+  provenance={source:"manual-sem-amostra",gameId:"",sample:0,text:textValue};}
+return `<div class="gestaoFocusHint"><p class="hint"><b>Foco sugerido do último jogo:</b> ${escHtml(textValue)}</p>
+<button type="button" class="hm-btn" data-focus-use="${escHtml(textValue)}"
+  data-focus-game="${escHtml(provenance.gameId)}" data-focus-sample="${provenance.sample}">Usar como objectivo (editável)</button></div>`;}
 export function linkedTrainingHtml(record){
 const ref=String(record?.attachTo||"");
 const trainingId=ref.startsWith("treino:")?ref.slice(7):record?.trainingId||"";
@@ -270,6 +306,58 @@ return `<fieldset class="gestaoLinkedTraining"><legend>Presenças e RPE do trein
 </article>`).join("")}</div>
 <button type="button" class="hm-btn" data-training-rpe-save="${escHtml(training.id)}">Guardar RPE do treino</button>
 </fieldset>`;}
+export function sessionAvailabilityWarningHtml(record){
+const warnings=[];
+const ref=String(record?.attachTo||"");
+let participants=record?.participants||[];
+if(ref.startsWith("evento:")||record?.eventId){
+  const occ=eventOptions().find(o=>o.occurrenceId===ref.slice(7)||
+    o.eventId===record.eventId);
+  if(occ){const avail=domainFn("gestaoAvailabilityForOccurrence",ctx.store,occ);
+    (avail?.warnings||[]).forEach(w=>warnings.push(w.detail));}}
+if(!warnings.length){
+  const active=book().availability.filter(r=>!r.archived&&
+    r.status!=="fechado"&&r.status!=="disponivel"&&
+    (!record?.escalao||r.escalao===record.escalao));
+  active.slice(0,6).forEach(r=>warnings.push(
+    r.nome+" · "+r.status+(r.returnDate?" · retorno "+r.returnDate:" · sem data de retorno")));}
+return warnings.length?`<p class="gestaoWarning" role="status">⚠ Disponibilidade nesta sessão: ${
+  warnings.map(escHtml).join("; ")}. Incluir continua decisão tua.</p>`:"";}
+export function linkedEventParticipantsHtml(record){
+const ref=String(record?.attachTo||"");
+const occ=ref.startsWith("evento:")?eventOptions().find(o=>o.occurrenceId===ref.slice(7)):
+  record?.eventId?eventOptions().find(o=>o.eventId===record.eventId):null;
+const rows=S.sessionParticipants||record?.participants||occ?.participants||[];
+if(!occ&&!rows.length)return `<fieldset class="gestaoLinkedEvent"><legend>Presenças, minutos e RPE da sessão</legend>
+<p class="hint">Liga a sessão a um evento para fechar presenças/minutos/RPE por toque aqui; sem ligação, guarda participantes na sessão ao editar evento ligado.</p></fieldset>`;
+return `<fieldset class="gestaoLinkedEvent"><legend>Presenças, minutos e RPE ${occ?"do evento ligado":"da sessão"}</legend>
+${occ?`<p>${escHtml(occ.date)} · ${escHtml(occ.title)} · ${escHtml(occ.escalao)}</p>`:""}
+<div class="gestaoList">${rows.map((p,i)=>`<article class="gestaoAgendaRow">
+<div><b>${p.numero??"—"} ${escHtml(p.nome)}</b><span>${p.convocada===false?"não convocada":"convocada"}</span></div>
+<span class="row">${["presente","atrasada","ausente","dispensada","por-registar"].map(st=>
+  `<button type="button" class="hm-btn ${p.presenca===st?"hm-btn-primary":""}"
+    data-session-presence="${i}:${st}" aria-pressed="${p.presenca===st}">${st}</button>`).join("")}</span>
+<label>Min<input type="number" min="0" data-session-minutos="${i}" value="${escHtml(p.minutos??"")}"></label>
+<label>RPE<input type="number" min="1" max="10" step="0.5" data-session-rpe="${i}" value="${escHtml(p.rpe??"")}"></label>
+<label>Motivo<select data-session-motivo-tipo="${i}">
+  ${["","justificada","injustificada","lesao","doenca","escola","trabalho","outro"].map(k=>
+    `<option value="${k}" ${(p.motivoTipo||"")===k?"selected":""}>${k||"por classificar"}</option>`).join("")}</select></label>
+</article>`).join("")||'<p class="emptyState">Sem participantes registadas neste evento.</p>'}</div>
+<button type="button" class="hm-btn" data-session-close>Fechar sessão (presenças + realizado)</button>
+</fieldset>`;}
+export function syncSessionParticipantsFromDom(panel){
+if(!S.sessionParticipants)return;
+panel.querySelectorAll("[data-session-minutos]").forEach(input=>{
+  const i=Number(input.dataset.sessionMinutes);
+  if(S.sessionParticipants[i])S.sessionParticipants[i].minutos=
+    input.value===""?null:Number(input.value);});
+panel.querySelectorAll("[data-session-rpe]").forEach(input=>{
+  const i=Number(input.dataset.sessionRpe);
+  if(S.sessionParticipants[i])S.sessionParticipants[i].rpe=
+    input.value===""?null:Number(input.value);});
+panel.querySelectorAll("[data-session-motivo-tipo]").forEach(input=>{
+  const i=Number(input.dataset.sessionMotivoTipo);
+  if(S.sessionParticipants[i])S.sessionParticipants[i].motivoTipo=input.value;});}
 export function attemptsEditorHtml(){
 const rows=S.devAttempts||[];
 return `<fieldset class="gestaoAttempts"><legend>Tentativas estruturadas</legend>
@@ -295,30 +383,59 @@ export function objectivesWarningHtml(record){
 if(!record?.nome&&!record?.cipa)return "";
 const key=athleteKeyOf(record);
 const active=book().development.filter(r=>!r.archived&&r.kind==="objectivo"&&
-  athleteKeyOf(r)===key&&!["fechado","arquivado"].includes(r.status));
+  athleteKeyOf(r)===key&&(!record.escalao||r.escalao===record.escalao)&&
+  !["fechado","arquivado","atingido"].includes(r.status));
 const count=active.length+(record.kind==="objectivo"&&!active.some(r=>r.id===record.id)?1:0);
-if(count>=2&&count<=4)return `<p class="hint">Objectivos activos desta atleta: ${count}/4 (intervalo recomendado 2–4).</p>`;
-return `<p class="gestaoWarning">⚠ Objectivos activos desta atleta: ${count}. Recomendado 2–4 — ${count<2?"acrescentar foco":"reduzir dispersão"}.</p>`;}
+if(count>=2&&count<=4)return `<p class="hint">Objectivos activos desta atleta neste escalão: ${count}/4 (intervalo recomendado 2–4).</p>`;
+return `<p class="gestaoWarning">⚠ Objectivos activos desta atleta neste escalão: ${count}. Recomendado 2–4 — ${count<2?"acrescentar foco":"reduzir dispersão"}.</p>`;}
 export function formExtrasHtml(tab,e){
 if(tab==="sessoes")return focusSuggestionHtml(e.escalao)+
+  athleteSelectHtml("gm-athlete",athleteKeyOf(e),e.escalao)+
+  `<p class="hint">Atleta obrigatória só em plano individual; nas outras sessões fica vazia.</p>`+
   attachSelectHtml("gm-attachTo",e.attachTo||"","Ligar a evento / treino registado / equipa")+
-  blocksEditorHtml()+linkedTrainingHtml(e);
+  sessionAvailabilityWarningHtml(e)+
+  blocksEditorHtml()+linkedEventParticipantsHtml(e)+linkedTrainingHtml(e);
 if(tab==="disponibilidade")return athleteSelectHtml("gm-athlete",athleteKeyOf(e),e.escalao)+
-  `<p class="hint">Estado derivado hoje: <b>${escHtml(availabilityStatus(e,todayIso()))}</b> (a partir de estado, restrição e retorno previsto).</p>`;
+  `<label>Início do episódio<input type="date" id="gm-start" value="${escHtml(e.start||e.date||todayIso())}"></label>
+  <label>Fecho / fim do episódio<input type="date" id="gm-end" value="${escHtml(e.end||"")}"></label>
+  <p class="hint">Estado derivado hoje: <b>${escHtml(availabilityStatus(e,todayIso()))}</b>. Episódio vale em todos os escalões da atleta; fecho com data fica no histórico. Sem diagnóstico.</p>`;
 if(tab==="desenvolvimento")return athleteSelectHtml("gm-athlete",athleteKeyOf(e),e.escalao)+
   objectivesWarningHtml(e)+
-  `<label>Escala<select id="gm-scale">${SCALES.map(s=>`<option ${String(e.protocol||"").includes("escala "+s)||e.unit===s?"selected":""}>${s}</option>`).join("")}</select></label>`+
+  `<label>Posição<select id="gm-position"><option value="">Por definir</option>
+    ${POSITIONS.map(x=>`<option ${e.position===x?"selected":""}>${x}</option>`).join("")}
+    ${e.position&&!POSITIONS.includes(e.position)?`<option selected>${escHtml(e.position)}</option>`:""}</select></label>
+  <label>Área (avaliação)<select id="gm-area"><option value="">—</option>
+    ${DEV_AREAS.map(x=>`<option ${e.area===x?"selected":""}>${x}</option>`).join("")}</select></label>
+  <label>Tipo de teste<select id="gm-testType"><option value="">—</option>
+    ${TEST_TYPES.map(x=>`<option ${e.testType===x?"selected":""}>${x}</option>`).join("")}</select></label>
+  <label>Melhor tentativa<select id="gm-direction">
+    <option value="max" ${e.direction!=="min"?"selected":""}>Maior é melhor (salto/força/remate)</option>
+    <option value="min" ${e.direction==="min"?"selected":""}>Menor é melhor (sprint/direcção/resistência)</option></select></label>
+  <label>Data de revisão (objectivo)<input type="date" id="gm-reviewDate" value="${escHtml(e.reviewDate||"")}"></label>
+  <label>Condições do teste<input id="gm-conditions" value="${escHtml(e.conditions||"")}" placeholder="Piso, calçado, hora, aquecimento"></label>
+  <label>Escala (avaliação)<select id="gm-scale">${SCALES.map(x=>`<option ${String(e.protocol||"").includes("escala "+x)||e.unit===x?"selected":""}>${x}</option>`).join("")}</select></label>
+  <label>Vídeo YouTube (URL HTTPS)<input id="gm-videoUrl" value="${escHtml(e.videoUrl||"")}"></label>
+  <label>Estatística ligada (referência, sem causalidade)<input id="gm-statRef" value="${escHtml(e.statRef||"")}" placeholder="ex.: jogo 2026-12-19 · eficácia remate 7/10"></label>
+  <label>Formulário interno — perguntas/respostas recolhidas fora da app (uma por linha: pergunta = resposta)
+    <textarea id="gm-formData" rows="4">${escHtml((Array.isArray(e.formData)?e.formData:[]).map(q=>typeof q==="object"?(q.question||q.pergunta||"")+" = "+(q.answer||q.resposta||""):String(q)).join("\n"))}</textarea></label>
+  <p class="hint">Objectivo: prazo + indicador + revisão. Avaliação: área + posição + escala + comentário. Teste: tipo + unidade + protocolo + condições + todas as tentativas (inválidas marcadas). Ligações são contexto, sem causalidade.</p>`+
   attemptsEditorHtml()+
-  attachSelectHtml("gm-attachTo",e.attachTo||"","Ligar a exercício / Playbook / sessão / vídeo (referência)");
+  attachSelectHtml("gm-attachTo",e.attachTo||"","Ligar a exercício (Biblioteca) / Playbook / sessão / jogo");
 if(tab==="biblioteca")return `<label>Categoria<select id="gm-category">
   ${LIBRARY_CATEGORIES.map(c=>`<option ${e.category===c?"selected":""}>${c}</option>`).join("")}
   ${e.category&&!LIBRARY_CATEGORIES.includes(e.category)?`<option selected>${escHtml(e.category)}</option>`:""}
   </select></label>
-  <label>Versão<input type="number" min="1" step="1" id="gm-version" value="${escHtml(e.version||versionOf(e))}"></label>`+
+  <label>Versão<input type="number" min="1" step="1" id="gm-version" value="${escHtml(e.version||versionOf(e))}"></label>
+  <label>Época<input id="gm-season" value="${escHtml(e.season||seasonOf(e.date||todayIso()))}" placeholder="2026-27"></label>
+  <label>Imagem (URL HTTPS)<input id="gm-imageUrl" value="${escHtml(e.imageUrl||"")}"></label>
+  <label>Vídeo YouTube (URL HTTPS)<input id="gm-videoUrl" value="${escHtml(e.videoUrl||"")}"></label>
+  <p class="hint">Metadados ficam na base e abrem offline; ficheiro Drive/YouTube/imagem só abre online. Categorias iniciais são só nomes, sem conteúdo XPS.</p>`+
   attachSelectHtml("gm-attachTo",e.attachTo||"","Anexar a sessão / evento / atleta / equipa / jogo");
 if(tab==="operacao"){
   const athletes=athleteOptions();
-  return attachSelectHtml("gm-attachTo",e.attachTo||"","Logística ligada a evento / jogo / sessão")+
+  return athleteSelectHtml("gm-athlete",athleteKeyOf(e),e.escalao)+
+  `<p class="hint">Documento/equipamento: atleta obrigatória, validade/estado/alerta sem guardar número de documento. Contacto de emergência não é recolhido sem decisão expressa. Logística liga a evento com transporte/refeição/alojamento/material/chegada.</p>`+
+  attachSelectHtml("gm-attachTo",e.attachTo||"","Logística ligada a evento / jogo / sessão")+
   `<label>Responsável (plantel)<select id="gm-responsible-athlete">
     <option value="">Escolher do plantel</option>
     ${athletes.map(a=>`<option value="${escHtml(a.nome)}" ${e.responsible===a.nome?"selected":""}>${a.numero??"—"} ${escHtml(a.nome)}${a.escalao?" · "+escHtml(a.escalao):""}</option>`).join("")}
@@ -332,20 +449,8 @@ return Number(record?.version)||Number(tag?.slice(1))||1;}
 export const cipaOfAthleteKey=key=>String(key||"").startsWith("cipa:")?String(key).slice(5):"";
 export function individualReportText(athlete,escalao){
 const cipa=cipaOfAthleteKey(athlete);
-const fromDomain=cipa?domainFn("gestaoIndividualReport",ctx.store,cipa,escalao,todayIso()):undefined;
-if(typeof fromDomain==="string"&&fromDomain.trim())return fromDomain;
-if(fromDomain&&typeof fromDomain.text==="string"&&fromDomain.text.trim())
-  return fromDomain.text;
-const person=athleteOptions().find(a=>athleteKeyOf(a)===athlete);
-const rows=book().development.filter(r=>!r.archived&&athleteKeyOf(r)===athlete&&
-  (!escalao||r.escalao===escalao)).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
-const objectives=rows.filter(r=>r.kind==="objectivo"&&r.status!=="fechado");
-const lines=[`RELATÓRIO INDIVIDUAL — ${person?person.numero??"—":""} ${person?.nome||athlete} · ${escalao}`,
-  `Objectivos activos: ${objectives.length} (recomendado 2–4)`,
-  ...objectives.map(r=>`- ${r.title} · ${r.objective||""} · prazo ${r.dueDate||"—"} · ${r.status}`),
-  "",`Registos (${rows.length}):`,
-  ...rows.map(r=>`${r.date||"sem data"} · ${r.kind} · ${r.title} · ${r.indicator||""} ${r.value??""} ${r.unit||""} · ${r.protocol||""}${r.notes?" · "+r.notes:""}`)];
-return lines.join("\n");}
+const r=cipa?domainFn("gestaoIndividualReport",ctx.store,cipa,escalao,todayIso()):null;
+return r?.text||"RELATÓRIO INDIVIDUAL — sem CIPA ligado; escolhe atleta do plantel.";}
 export function csvPreviewLocal(textValue,collection){
 const rows=parseGestaoCsv(textValue,collection);
 const lines=String(textValue||"").trim().split(/\r?\n/).filter(Boolean);
@@ -366,13 +471,16 @@ if(fromDomain&&typeof fromDomain==="object"){
   const errors=fromDomain.errors||fromDomain.problems||[];
   if(Array.isArray(rows)){const messages=(Array.isArray(errors)?errors:[errors])
       .map(e=>typeof e==="string"?e:"Linha "+(e.line||"?")+": "+(e.message||e.field||"erro"));
-    return {rows,errors:messages,
+    return {rows,errors:messages,mapping:fromDomain.mapping||[],
+      warnings:(fromDomain.warnings||[]).map(w=>typeof w==="string"?w:w.message||""),
       valid:fromDomain.valid!==false&&!messages.length};}}
 return csvPreviewLocal(textValue,collection);}
 export function csvPreviewHtml(preview,confirmAttr){
 if(!preview)return "";
 return `<div class="gestaoCsvPreview" role="status">
 <p><b>Pré-visualização:</b> ${preview.rows.length} linha(s) válida(s) para importar.</p>
+${preview.mapping?.length?`<p class="hint">Mapeamento de colunas: ${preview.mapping.map(m=>escHtml(m.from)+" → "+escHtml(m.to)).join(" · ")}</p>`:""}
+${preview.warnings?.length?`<ul class="gestaoWarning">${preview.warnings.map(w=>`<li>${escHtml(w)}</li>`).join("")}</ul>`:""}
 ${preview.errors.length?`<ul class="gestaoWarning">${preview.errors.map(e=>`<li>${escHtml(e)}</li>`).join("")}</ul>`:'<p class="hint">Validação sem erros.</p>'}
 ${preview.rows.length?`<div class="gestaoTableWrap"><table class="gestaoTable">
 <thead><tr><th>Título</th><th>Escalão</th><th>Data</th><th>Atleta</th><th>Valor</th></tr></thead>
@@ -382,6 +490,9 @@ ${preview.rows.length?`<div class="gestaoTableWrap"><table class="gestaoTable">
 ${preview.rows.length?`<button type="button" class="hm-btn hm-btn-primary" ${confirmAttr}>Confirmar importação (${preview.rows.length})</button>`:""}
 </div>`;}
 export function consumeOpenRecord(){
+try{const mf=sessionStorage.getItem("gestaoModuleFilter");
+  if(mf){sessionStorage.removeItem("gestaoModuleFilter");
+    S.moduleFilter=JSON.parse(mf);}}catch{}
 try{const raw=sessionStorage.getItem("gestaoOpenRecord");
   if(!raw)return;sessionStorage.removeItem("gestaoOpenRecord");
   const req=JSON.parse(raw);
@@ -392,8 +503,14 @@ try{const raw=sessionStorage.getItem("gestaoOpenRecord");
 }catch{}}
 export function startEdit(tab,record){
 S.editingModule={tab,record:record?{...record}:
-  {id:"",kind:CONFIG[tab].kinds[0],escalao:"Sénior Feminino",
-   teamName:ctx.store.minhaEquipa||"",date:todayIso(),status:"activo"}};
+  {id:"",kind:CONFIG[tab].kinds[0],
+   escalao:S.moduleFilter?.escalao||"Sénior Feminino",
+   teamName:S.moduleFilter?.teamName||ctx.store.minhaEquipa||"",
+   teamEntityId:S.moduleFilter?.teamEntityId||"",
+   season:S.moduleFilter?.season||seasonOf(todayIso()),
+   date:todayIso(),status:tab==="disponibilidade"?"limitada":"activo"}};
+S.sessionParticipants=tab==="sessoes"?(S.editingModule.record.participants||[]).map(p=>({...p})):null;
+S.focusProvenance=null;
 S.sessionBlocks=tab==="sessoes"?parseBlocks(S.editingModule.record.blocks):null;
 S.devAttempts=tab==="desenvolvimento"?parseAttempts(S.editingModule.record.attempts):null;
 S.checklistItems=tab==="operacao"?(Array.isArray(S.editingModule.record.checklistItems)&&

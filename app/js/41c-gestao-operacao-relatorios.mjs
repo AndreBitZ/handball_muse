@@ -1,48 +1,45 @@
 // handball_muse gestao modulos: operacao, comunicacao, relatorios
 // e arquivo. Extraido de 41-gestao-modulos-ui.mjs sem mudar
 // comportamento/API; estado/helpers em 41a, pacote de jogo em 41b.
-import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S } from "./41a-gestao-modulos-base.mjs?v=v8.136.0";
-import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.136.0";
-function communicationTextLocal(kind,escalao){
-const today=todayIso(),monday=gestaoWeekMonday(today),sunday=gestaoAddDays(monday,6);
-const week=gestaoWeekSummary(ctx.store,escalao,today);
-const occ=eventOptions().filter(o=>o.escalao===escalao&&o.date>=monday&&o.date<=sunday);
-if(kind==="plano-semanal")return [`PLANO SEMANAL — ${escalao}`,
-  `Semana ${monday} a ${sunday}`,"",
-  ...occ.map(o=>`${o.date} ${o.startTime||""} · ${o.title}${o.location?" · "+o.location:""}${o.status==="cancelado"?" · CANCELADO":""}`),
-  "",`Confirmaram ${week.confirmadas}/${week.convocadas} · não responderam ${week.naoRespondidas}/${week.convocadas}`].join("\n");
-if(kind==="alteracao"){const next=occ.find(o=>o.date>=today)||occ[0];
-  return next?[`ALTERAÇÃO — ${escalao}`,`${next.title}`,
-    `Data: ${next.date}${next.startTime?" · "+next.startTime:""}${next.endTime?"–"+next.endTime:""}`,
-    next.location?"Local: "+next.location:"",next.arrivalTime?"Chegada: "+next.arrivalTime:"",
-    next.transport?"Transporte: "+next.transport:"",next.notes||""].filter(Boolean).join("\n"):
-    "Sem eventos esta semana para anunciar alteração.";}
-if(kind==="pacote-jogo"){const game=occ.find(o=>o.type==="jogo")||
-    eventOptions().find(o=>o.escalao===escalao&&o.type==="jogo"&&o.date>=today);
-  return game?gamePackageText(game.occurrenceId):"Sem jogo próximo para pacote.";}
-if(kind==="resumo")return gestaoWeeklyReport(ctx.store,escalao,today);
-const next=occ.find(o=>o.date>=today);
-return next?gestaoConvocatoriaText(next):"Sem evento próximo para convocatória.";}
+import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S } from "./41a-gestao-modulos-base.mjs?v=v8.137.0";
+import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.137.0";
 function communicationText(kind,escalao){
 const domainKind=kind==="alteracao"?"alteracao-horario":kind;
-const fromDomain=domainFn("gestaoCommunicationText",ctx.store,domainKind,
-  {escalao,today:todayIso()});
-if(typeof fromDomain==="string"&&fromDomain.trim())return fromDomain;
-return communicationTextLocal(kind,escalao);}
+const template=book().communications.find(r=>r.id===S.commView.templateId);
+return domainFn("gestaoCommunicationText",ctx.store,domainKind,
+  {escalao,today:todayIso(),occurrenceId:S.commView.occurrenceId||"",
+   recordId:S.commView.recordId||"",
+   template:template?.message||""})||"";}
 export function communicationPanelHtml(){
 const textValue=S.commView.text||communicationText(S.commView.kind,S.commView.escalao);
 const encoded=encodeURIComponent(textValue);
 const subject=encodeURIComponent("Gestão "+S.commView.escalao+" — "+S.commView.kind);
+const events=eventOptions().filter(o=>o.escalao===S.commView.escalao);
+const templates=book().communications.filter(r=>!r.archived&&r.kind==="modelo"&&
+  (!r.escalao||r.escalao===S.commView.escalao));
+const drafts=book().communications.filter(r=>!r.archived&&r.kind==="anuncio"&&
+  r.escalao===S.commView.escalao);
 return `<fieldset class="gestaoCommunication"><legend>Gerar comunicação</legend>
 <div class="filters">
 <label>Tipo<select id="comm-kind">
-${[["plano-semanal","Plano semanal"],["alteracao","Alteração de horário/local"],
-["pacote-jogo","Pacote de jogo"],["resumo","Resumo semanal"],["convocatoria","Convocatória próximo evento"]]
+${[["convocatoria","Convocatória"],["plano-semanal","Plano semanal"],
+["alteracao","Alteração de horário/local"],["pacote-jogo","Pacote de jogo"],
+["resumo-pos-jogo","Resumo pós-jogo"],["resumo","Resumo semanal"],
+["anuncio","Anúncio (rascunho da equipa)"]]
 .map(([k,l])=>`<option value="${k}" ${S.commView.kind===k?"selected":""}>${l}</option>`).join("")}</select></label>
 <label>Escalão<select id="comm-escalao">${ESCALOES.map(e=>`<option ${S.commView.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
+<label>Evento<select id="comm-event"><option value="">Automático (próximo/último)</option>
+${events.slice(-40).map(o=>`<option value="${escHtml(o.occurrenceId)}" ${S.commView.occurrenceId===o.occurrenceId?"selected":""}>${escHtml(o.date)} · ${escHtml(o.title)}</option>`).join("")}</select></label>
+<label>Modelo editável<select id="comm-template"><option value="">Sem modelo</option>
+${templates.map(r=>`<option value="${escHtml(r.id)}" ${S.commView.templateId===r.id?"selected":""}>${escHtml(r.title)}</option>`).join("")}</select></label>
+<label>Rascunho anúncio<select id="comm-draft"><option value="">Último rascunho</option>
+${drafts.map(r=>`<option value="${escHtml(r.id)}" ${S.commView.recordId===r.id?"selected":""}>${escHtml(r.title)}</option>`).join("")}</select></label>
+<label>Canal<select id="comm-channel">${["WhatsApp","Email","Cópia","PDF","Partilha sistema"]
+.map(c=>`<option ${S.commView.channel===c?"selected":""}>${c}</option>`).join("")}</select></label>
 <label>Grupo<input id="comm-group" value="${escHtml(S.commView.group)}" placeholder="Grupo WhatsApp / equipa / staff"></label>
 <label>Data de envio<input type="date" id="comm-sent-date" value="${todayIso()}"></label>
 </div>
+<p class="hint">Modelos editáveis em Comunicação → Novo registo (tipo modelo); marcadores entre chavetas: data, hora, local, titulo, equipa, escalao, chegada, transporte, texto.</p>
 <label>Texto gerado (editável)<textarea id="comm-text" rows="10">${escHtml(textValue)}</textarea></label>
 <div class="row gestaoActions">
 <button class="hm-btn hm-btn-primary" data-comm-share>Partilhar (sistema)</button>
@@ -50,56 +47,30 @@ ${[["plano-semanal","Plano semanal"],["alteracao","Alteração de horário/local
 <a class="hm-btn" data-comm-mail href="mailto:?subject=${subject}&body=${encoded}">Email</a>
 <button class="hm-btn" data-comm-copy>Copiar</button>
 <button class="hm-btn" data-comm-pdf>PDF</button>
+<button class="hm-btn" data-comm-txt>Descarregar texto</button>
 <button class="hm-btn" data-comm-register>Registar envio</button>
 </div>
-<p class="hint">Sem contas nem chat interno: partilha externa e registo manual de envio, sem confirmação de leitura.</p>
+<p class="hint">Sem contas nem chat interno: partilha externa e registo manual de envio (quando/grupo/canal), sem confirmação de leitura.</p>
 </fieldset>`;}
 // ---- relatórios / Coach OS de gestão ----
 const REPORT_WIDGETS=[["semana","Relatório semanal por escalão"],
-["cobertura","Cobertura de dados"],["carga-prevista","Carga prevista"],
+["cobertura","Cobertura de dados"],["carga-prevista","Carga prevista/realizada"],
+["disponibilidade","Disponibilidade"],["proximo-jogo","Próximo jogo"],
 ["individual","Relatório individual"],["faltas","Faltas repetidas"],
-["alertas","Alertas accionáveis"]];
+["alertas","Alertas accionáveis"],["revisao","Revisão microciclo"]];
 function reportWidgets(){
 const saved=readSettings().reportWidgets;
 return Array.isArray(saved)&&saved.length?saved:REPORT_WIDGETS.map(([k])=>k);}
-function plannedLoadLocal(escalao){
-const from=todayIso(),to=gestaoAddDays(from,6);
-const sessions=book().sessions.filter(r=>!r.archived&&r.escalao===escalao&&
-  r.date>=from&&r.date<=to);
-const load=sessions.reduce((n,r)=>n+sessionLoad(r).planned,0);
-const minutes=sessions.reduce((n,r)=>n+sessionLoad(r).plannedMin,0);
-return {sessions:sessions.length,minutes,load,from,to};}
 function plannedLoad(escalao){
-const fromDomain=domainFn("gestaoPlannedLoad",ctx.store,escalao,
-  todayIso(),gestaoAddDays(todayIso(),6));
-if(typeof fromDomain==="number"&&Number.isFinite(fromDomain))
-  return {...plannedLoadLocal(escalao),load:Math.round(fromDomain)};
-if(fromDomain&&typeof fromDomain==="object"){
-  const local=plannedLoadLocal(escalao);
-  return {sessions:Number(fromDomain.sessions??local.sessions),
-    minutes:Number(fromDomain.plannedDurationMin??fromDomain.minutes??local.minutes),
-    load:Math.round(Number(fromDomain.plannedLoad??fromDomain.load??local.load)),
-    from:local.from,to:local.to};}
-return plannedLoadLocal(escalao);}
-function repeatedAbsencesLocal(escalao){
-const from=gestaoAddDays(todayIso(),-27);
-let occ=[];try{occ=gestaoOccurrences(ctx.store,from,todayIso(),{includeFap:true});}catch{}
-const byAthlete=new Map();
-occ.filter(o=>o.escalao===escalao&&o.status!=="cancelado").forEach(o=>{
-  (o.participants||[]).filter(p=>p.convocada!==false).forEach(p=>{
-    const key=athleteKeyOf(p);
-    const row=byAthlete.get(key)||{nome:p.nome,numero:p.numero,absences:0,total:0,escalao};
-    row.total++;if(p.presenca==="ausente")row.absences++;
-    byAthlete.set(key,row);});});
-return [...byAthlete.values()].filter(r=>r.absences>=2)
-  .sort((a,b)=>b.absences-a.absences||a.nome.localeCompare(b.nome,"pt"));}
+const from=todayIso(),to=gestaoAddDays(from,6);
+const r=domainFn("gestaoPlannedLoad",ctx.store,escalao,from,to)||{};
+return {sessions:r.sessions||0,minutes:r.plannedDurationMin||0,
+  load:Math.round(r.plannedLoad||0),actual:Math.round(r.actualLoad||0),
+  actualMinutes:r.actualDurationMin||0,known:r.knownLoadSessions||0,from,to};}
 function repeatedAbsences(escalao){
-const fromDomain=domainFn("gestaoRepeatedAbsences",ctx.store,escalao,todayIso());
-if(Array.isArray(fromDomain))return fromDomain.map(r=>({nome:r.nome||r.name||"",
-  numero:r.numero,absences:Number(r.absences??r.ausencias??r.faltas??0),
-  total:Number(r.total??r.convocadas??0),escalao:r.escalao||escalao}))
-  .filter(r=>r.nome);
-return repeatedAbsencesLocal(escalao);}
+return (domainFn("gestaoRepeatedAbsences",ctx.store,escalao,todayIso())||[])
+  .map(r=>({nome:r.nome,numero:r.numero,absences:r.faltas,
+    total:r.presencaDenominador||r.convocadas,escalao}));}
 function alertTarget(a){
 const collection=a.collection||a.colecao||
   ({disponibilidade:"availability",operacao:"operation",desenvolvimento:"development",
@@ -118,12 +89,24 @@ return `<section class="gestaoModule"><h3>Coach OS de gestão e relatórios</h3>
 <div class="row">${REPORT_WIDGETS.map(([k,l])=>`<label class="gestaoCalled">
 <input type="checkbox" data-report-widget="${k}" ${show(k)?"checked":""}> ${l}</label>`).join("")}</div>
 </fieldset>
+<fieldset class="gestaoWidgets"><legend>Limiares visíveis</legend>
+<div class="filters">
+<label>Carga prevista semanal máxima (min×intensidade)
+<input type="number" id="report-load-threshold" min="0" step="100"
+ value="${escHtml(readSettings().cargaLimiarSemanal??2500)}"></label>
+<label>Alerta documento (dias antes da validade)
+<input type="number" id="report-doc-days" min="0" max="365"
+ value="${escHtml(readSettings().documentoAlertaDias??30)}"></label>
+</div><button class="hm-btn" data-report-thresholds>Guardar limiares</button>
+</fieldset>
 ${ESCALOES.map(escalao=>{const cov=gestaoCoverage(ctx.store,escalao,today);
 const planned=plannedLoad(escalao),absences=repeatedAbsences(escalao);
 return `<article class="hm-card hm-card-pad"><h4>${escalao}</h4>
-${show("cobertura")?`<p>Eventos ${cov.eventos} · sessões fechadas ${cov.sessoesFechadas}/${cov.sessoesPlaneadas} · presenças ${cov.presencasRegistadas}/${cov.convocadas} · RPE ${cov.rpeRegistados}/${cov.rpeDenominador}</p>`:""}
+${show("cobertura")?`<p>Cobertura: eventos ${cov.eventos} · sessões fechadas ${cov.sessoesFechadas}/${cov.sessoesPlaneadas}${cov.sessoesFechadasPct==null?"":" ("+cov.sessoesFechadasPct+"%)"} · presenças ${cov.presencasRegistadas}/${cov.convocadas} · RPE ${cov.rpeRegistados}/${cov.rpeDenominador} (em falta ${cov.rpeEmFalta}) · testes antigos ${cov.testesAntigos}/${cov.testesActuais}</p>`:""}
+${show("disponibilidade")?`<p>Disponibilidade registada: limitada ${cov.disponibilidade.limitada} · indisponível ${cov.disponibilidade.indisponivel} · em retorno ${cov.disponibilidade["em-retorno"]} (sem detalhe de saúde)</p>`:""}
+${show("proximo-jogo")?`<p>Próximo jogo: ${cov.proximoJogo?escHtml(cov.proximoJogo.date+" "+(cov.proximoJogo.startTime||"")+" · "+cov.proximoJogo.title):"sem jogo registado nos próximos 90 dias"}</p>`:""}
 ${show("carga-prevista")?`<p><b>Carga prevista 7 dias</b> (${planned.from} a ${planned.to}):
-  ${planned.sessions} sessão(ões) · ${planned.minutes} min · carga ${planned.load} (min×intensidade prevista).
+  ${planned.sessions} sessão(ões) · ${planned.minutes} min · carga prevista ${planned.load} (${planned.known}/${planned.sessions} com carga conhecida) · realizada ${planned.actual} (${planned.actualMinutes} min) · limiar ${escHtml(readSettings().cargaLimiarSemanal??2500)}.
   Sem sessões planeadas, carga prevista é 0 por ausência de plano, não por descanso.</p>`:""}
 ${show("faltas")?`<p><b>Faltas repetidas (28 dias, ≥2):</b> ${absences.length?
   absences.map(r=>escHtml((r.numero??"—")+" "+r.nome+" "+r.absences+"/"+r.total)).join("; "):
@@ -146,32 +129,31 @@ return `<article class="gestaoAgendaRow"><div><b>${escHtml(a.escalao)}</b><span>
 <div class="gestaoEvent"><strong>${escHtml(a.title)}</strong><small>${escHtml(a.detail)}</small>
 <button class="hm-btn" data-alert-open="${escHtml(target.tab)}"
  data-alert-collection="${escHtml(target.collection)}" data-alert-id="${escHtml(target.id)}"
- data-alert-occurrence="${escHtml(target.occurrenceId)}">Abrir registo exacto</button></div></article>`;}).join("")
+ data-alert-occurrence="${escHtml(target.occurrenceId)}">Abrir origem</button>
+<button class="hm-btn" data-alert-resolve="${escHtml(a.kind)}"
+ data-alert-escalao="${escHtml(a.escalao)}" data-alert-ref="${escHtml(a.refTab)}"
+ data-alert-collection="${escHtml(target.collection)}"
+ data-alert-id="${escHtml(target.id)}" data-alert-date="${escHtml(a.date||"")}"
+ data-alert-title="${escHtml(a.title)}" data-alert-detail="${escHtml(a.detail)}"
+ data-alert-occurrence="${escHtml(target.occurrenceId)}">Resolver</button>
+</div></article>`;}).join("")
 :'<p class="emptyState">Sem alertas de gestão.</p>'}</div>`:""}
-<form class="gestaoForm" data-review-form><h4>Revisão de microciclo</h4>
+${show("revisao")?`<form class="gestaoForm" data-review-form><h4>Revisão de microciclo</h4>
 <div class="filters">${fieldHtml("title","Título revisão","text","Revisão "+today)}
 <label>Escalão<select id="gm-escalao"><option>Sénior Feminino</option><option>Sub18 Feminino</option></select></label>
-${fieldHtml("review","Objectivo, sessões, presenças, carga, disponibilidade, foco do jogo e decisão seguinte","textarea","")}
-</div><button class="hm-btn hm-btn-primary" type="submit">Guardar revisão</button></form></section>`;}
+${fieldHtml("reviewObjective","Objectivo do microciclo","text","")}
+${fieldHtml("phase","Fase (MD-4…MD+2)","text","")}
+${fieldHtml("reviewFocus","Foco do jogo","text","")}
+${fieldHtml("reviewDecision","Decisão seguinte","text","")}
+${fieldHtml("review","Sessões feitas, presenças, carga, disponibilidade e notas (denominadores)","textarea","")}
+</div><p class="hint">Resumo automático da semana entra no relatório semanal; aqui fica a decisão. Widgets fixos escolhíveis, sem AI.</p>
+<button class="hm-btn hm-btn-primary" type="submit">Guardar revisão</button></form>
+<div class="gestaoList">${book().communications.filter(r=>!r.archived&&r.kind==="revisao-microciclo")
+  .sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6)
+  .map(r=>`<p><b>${escHtml(r.date)} · ${escHtml(r.escalao)}</b> ${escHtml(r.title)}${r.reviewObjective?" · objectivo "+escHtml(r.reviewObjective):""}${r.reviewFocus?" · foco "+escHtml(r.reviewFocus):""}${r.reviewDecision?" · decisão "+escHtml(r.reviewDecision):""}</p>`).join("")||'<p class="emptyState">Sem revisões de microciclo.</p>'}</div>`:""}
+</section>`;}
 // ---- arquivo ----
-function csvAllLocal(){
-const g=book(),sections=[];
-sections.push("# eventos");
-sections.push(gestaoCsv((g.events||[]).map(e=>({...e,kind:e.type,
-  nome:(e.participants||[]).map(p=>p.nome).join(", "),
-  notes:e.notes}))));
-HandballGestao.GESTAO_COLLECTIONS.forEach(name=>{
-  sections.push("# "+name);
-  sections.push(gestaoCsv(g[name]||[]));});
-return sections.join("\n");}
-function csvAll(){
-const fromDomain=domainFn("gestaoCsvAll",ctx.store);
-if(typeof fromDomain==="string"&&fromDomain.trim())return fromDomain;
-if(fromDomain&&typeof fromDomain==="object"&&typeof (fromDomain.csv||fromDomain.text)==="string")
-  return fromDomain.csv||fromDomain.text;
-const fromBook=domainFn("gestaoCsvAll",book());
-if(typeof fromBook==="string"&&fromBook.trim())return fromBook;
-return csvAllLocal();}
+function csvAll(){return domainFn("gestaoCsvAll",book())||"";}
 function conflictsHtml(){
 const raw=ctx.store.gestao||{},g=book(),rows=[];
 (g.conflicts||[]).filter(c=>c.status!=="resolvido").forEach(c=>
@@ -201,10 +183,18 @@ const seasons=[...new Set([...(g.events||[]).map(e=>e.season),
   .filter(Boolean))].sort();
 if(!S.archiveView.season)S.archiveView.season=seasonOf(todayIso());
 return `<section class="gestaoModule"><h3>Arquivo, importação e endurecimento</h3>
-<p>Fragmento gestão: ${bytes} bytes · eventos ${g.events.length} · sessões ${g.sessions.length} · biblioteca ${g.library.length} · operação ${g.operation.length}. UI lazy; Ao vivo não carrega módulos de gestão.</p>
+<p>Gestão total: ${bytes} bytes · eventos ${g.events.length} · sessões ${g.sessions.length} · biblioteca ${g.library.length} · operação ${g.operation.length}. UI lazy; Ao vivo não carrega módulos de gestão.</p>
+<ul class="gestaoContextList">${HandballGestao.gestaoFragmentSizes(g).map(f=>
+`<li>${escHtml(f.kind)}: ${f.bytes} bytes (${f.pct}% do limite ${f.limit})${f.over?" — ACIMA DO LIMITE, arquivar época/exportar":""}</li>`).join("")}</ul>
 <p>Apagar atleta remove participantes e registos de gestão com esse CIPA; histórico estatístico agregado fica. Sem contas, auditoria é por aparelho/data, não por pessoa.</p>
-<div class="row"><button class="hm-btn" data-archive-json>Exportar JSON gestão</button>
+<div class="row"><button class="hm-btn" data-archive-json>Backup JSON gestão</button>
 <button class="hm-btn" data-archive-csv>Exportar CSV todas as colecções e eventos</button></div>
+<fieldset class="gestaoArchiveImport"><legend>Exportar CSV por módulo</legend>
+<div class="filters"><label>Módulo<select id="archive-export-collection">
+${["events",...HandballGestao.GESTAO_COLLECTIONS].map(n=>`<option>${n}</option>`).join("")}
+</select></label></div>
+<button class="hm-btn" data-archive-csv-module>Exportar CSV do módulo</button>
+</fieldset>
 <fieldset class="gestaoArchiveSeason"><legend>Arquivar época</legend>
 <div class="filters"><label>Época<select id="archive-season">
 ${[...new Set([seasonOf(todayIso()),...seasons])].map(s=>`<option ${S.archiveView.season===s?"selected":""}>${escHtml(s)}</option>`).join("")}
@@ -214,18 +204,23 @@ ${[...new Set([seasonOf(todayIso()),...seasons])].map(s=>`<option ${S.archiveVie
 </fieldset>
 <fieldset class="gestaoArchiveImport"><legend>Importar CSV com pré-visualização</legend>
 <div class="filters"><label>Colecção<select id="archive-collection">
-${HandballGestao.GESTAO_COLLECTIONS.filter(n=>n!=="audit").map(n=>`<option ${S.archiveView.collection===n?"selected":""}>${n}</option>`).join("")}
+${["events",...HandballGestao.GESTAO_COLLECTIONS.filter(n=>n!=="audit")].map(n=>`<option ${S.archiveView.collection===n?"selected":""}>${n}</option>`).join("")}
 </select></label>
 <label>Ficheiro CSV<input type="file" id="archive-csv-file" accept=".csv,text/csv,text/plain"></label></div>
 <label>CSV (separador ;)<textarea id="archive-csv" rows="5" placeholder="title;escalao;teamName;date;nome;value;unit">${escHtml(S.archiveView.csvText)}</textarea></label>
 <button class="hm-btn" data-archive-preview>Pré-visualizar e validar</button>
 ${csvPreviewHtml(S.archiveView.preview,'data-archive-import-csv="1"')}
 </fieldset>
-<label>Importar JSON gestão<textarea id="gm-import-json" rows="5"></textarea></label>
-<button class="hm-btn" data-import-json>Importar e fundir JSON</button>
+<fieldset class="gestaoArchiveImport"><legend>Backup / restauro JSON</legend>
+<label>Ficheiro backup JSON<input type="file" id="archive-json-file" accept=".json,application/json,text/plain"></label>
+<label>Ou colar JSON<textarea id="gm-import-json" rows="5"></textarea></label>
+<div class="row"><button class="hm-btn" data-import-json>Importar e fundir (merge)</button>
+<button class="hm-btn" data-restore-json>Restaurar backup (substituir gestão)</button></div>
+<p class="hint">Fundir usa merge por id/updatedAt/tombstones. Restaurar substitui só a gestão após confirmação e fica auditado; estatística de jogo não é tocada.</p>
+</fieldset>
 <h4>Conflitos e tombstones visíveis</h4>${conflictsHtml()}
 <h4>Registo local de alterações</h4><div class="gestaoList">${g.audit.slice(-30).reverse().map(r=>
-`<p><b>${escHtml(r.date)}</b> ${escHtml(r.title)} · ${escHtml(r.notes||"")}</p>`).join("")||'<p class="emptyState">Sem alterações registadas.</p>'}</div></section>`;}
+`<p><b>${escHtml(String(r.updatedAt||r.date).slice(0,16).replace("T"," "))}</b> ${escHtml(r.title)} · ${escHtml(r.notes||"")}</p>`).join("")||'<p class="emptyState">Sem alterações registadas.</p>'}</div></section>`;}
 export function bindOperacaoComunicacao(panel){
 // operação
 panel.querySelectorAll("[data-check-add]").forEach(b=>b.onclick=()=>{
@@ -251,9 +246,14 @@ panel.querySelectorAll("[data-op-check]").forEach(input=>input.onchange=()=>{
 panel.querySelectorAll("[data-op-equipment]").forEach(b=>b.onclick=()=>{
   const[id,status]=b.dataset.opEquipment.split(":");
   const record=book().operation.find(r=>r.id===id);if(!record)return;
-  persist(HandballGestao.upsertGestaoRecord(book(),"operation",
-    {...record,status,date:todayIso(),equipmentState:{state:status,date:todayIso()},
-     notes:[record.notes,status+" em "+todayIso()].filter(Boolean).join("\n")},
+  const total=record.quantity||record.deliveredQty||1;
+  const next={...record,status};
+  if(status==="entregue"){next.deliveredQty=total;next.deliveredAt=todayIso();}
+  if(status==="devolvido"){next.returnedQty=next.deliveredQty||total;
+    next.returnedAt=todayIso();}
+  next.equipmentState={state:status,date:todayIso(),
+    deliveredQty:next.deliveredQty||0,returnedQty:next.returnedQty||0};
+  persist(HandballGestao.upsertGestaoRecord(book(),"operation",next,
     null,ctx.store.deviceId));});
 const kindSelect=panel.querySelector("#gm-kind");
 if(kindSelect&&S.editingModule?.tab==="operacao")kindSelect.onchange=()=>{
@@ -282,17 +282,31 @@ if(commKind)commKind.onchange=()=>{S.commView.kind=commKind.value;S.commView.tex
   S.commView.group=panel.querySelector("#comm-group")?.value||S.commView.group;renderGestaoTab();};
 const commEscalao=panel.querySelector("#comm-escalao");
 if(commEscalao)commEscalao.onchange=()=>{S.commView.escalao=commEscalao.value;S.commView.text="";
-  renderGestaoTab();};
+  S.commView.occurrenceId="";S.commView.recordId="";renderGestaoTab();};
+[["comm-event","occurrenceId"],["comm-template","templateId"],
+ ["comm-draft","recordId"],["comm-channel","channel"]].forEach(([id,key])=>{
+  const el=panel.querySelector("#"+id);
+  if(el)el.onchange=()=>{S.commView[key]=el.value;S.commView.text="";
+    S.commView.group=panel.querySelector("#comm-group")?.value||S.commView.group;
+    renderGestaoTab();};});
 const commTextValue=()=>panel.querySelector("#comm-text")?.value||
   communicationText(S.commView.kind,S.commView.escalao);
 panel.querySelectorAll("[data-comm-share]").forEach(b=>b.onclick=async()=>{
   const textValue=commTextValue();S.commView.text=textValue;
-  if(navigator.share){try{await navigator.share(
-    {title:"Gestão "+S.commView.escalao,text:textValue});return;}catch{}}
+  if(navigator.share){try{
+    const file=new File([gestaoPdfBlob(textValue)],
+      "comunicacao-"+S.commView.kind+".pdf",{type:"application/pdf"});
+    if(navigator.canShare?.({files:[file]}))
+      await navigator.share({title:"Gestão "+S.commView.escalao,
+        text:textValue,files:[file]});
+    else await navigator.share({title:"Gestão "+S.commView.escalao,text:textValue});
+    return;}catch{}}
   copyText(textValue);});
 panel.querySelectorAll("[data-comm-copy]").forEach(b=>b.onclick=()=>copyText(commTextValue()));
 panel.querySelectorAll("[data-comm-pdf]").forEach(b=>b.onclick=()=>
   download("comunicacao-"+S.commView.kind+".pdf",gestaoPdfBlob(commTextValue()),"application/pdf"));
+panel.querySelectorAll("[data-comm-txt]").forEach(b=>b.onclick=()=>
+  download("comunicacao-"+S.commView.kind+".txt",commTextValue()));
 panel.querySelectorAll("[data-comm-register]").forEach(b=>b.onclick=()=>{
   const sentDate=panel.querySelector("#comm-sent-date")?.value||todayIso();
   const group=panel.querySelector("#comm-group")?.value||S.commView.group;
@@ -301,7 +315,7 @@ panel.querySelectorAll("[data-comm-register]").forEach(b=>b.onclick=()=>{
     {id:uid("comunicacao"),kind:"registo-envio",
      title:"Envio "+S.commView.kind+" · "+S.commView.escalao,escalao:S.commView.escalao,
      teamName:ctx.store.minhaEquipa||"",date:sentDate,season:seasonOf(sentDate),
-     status:"fechado",channel:"partilha/WhatsApp/email/cópia/PDF",group,
+     status:"fechado",channel:panel.querySelector("#comm-channel")?.value||S.commView.channel,group,
      sentAt:sentDate+"T12:00:00.000Z",message:S.commView.text,
      generatedKind:S.commView.kind,shareStatus:"registado",
      notes:"Registo manual; sem confirmação de leitura."},null,ctx.store.deviceId));
@@ -340,36 +354,51 @@ panel.querySelectorAll("[data-alert-open]").forEach(b=>b.onclick=()=>{
       if(record)startEdit(targetTab,record);
       openTab(targetTab);return;}}
   openTab(tab);});
+panel.querySelectorAll("[data-report-thresholds]").forEach(b=>b.onclick=()=>{
+  persistSettings({cargaLimiarSemanal:Number(panel.querySelector("#report-load-threshold")?.value)||0,
+    documentoAlertaDias:Number(panel.querySelector("#report-doc-days")?.value)||0,
+    updatedAt:new Date().toISOString()});
+  mostrarMensagem("Limiares guardados.");});
+panel.querySelectorAll("[data-alert-resolve]").forEach(b=>b.onclick=async()=>{
+  if(!await confirmarNaApp("Resolver alerta \""+b.dataset.alertTitle+"\"? Fecha a origem quando fechável e fica registado (auditoria aparelho/data)."))return;
+  persist(HandballGestao.gestaoResolveAlert(book(),
+    {kind:b.dataset.alertResolve,escalao:b.dataset.alertEscalao,
+     refTab:b.dataset.alertRef,collection:b.dataset.alertCollection,
+     refId:b.dataset.alertId,date:b.dataset.alertDate,
+     title:b.dataset.alertTitle,detail:b.dataset.alertDetail,
+     occurrenceId:b.dataset.alertOccurrence},
+    new Date().toISOString(),ctx.store.deviceId));
+  mostrarMensagem("Alerta resolvido e registado.");});
 const review=panel.querySelector("[data-review-form]");
 if(review)review.onsubmit=ev=>{ev.preventDefault();
   const get=id=>panel.querySelector("#gm-"+id)?.value||"";
   persist(HandballGestao.upsertGestaoRecord(book(),"communications",
     {id:uid("revisao"),kind:"revisao-microciclo",title:get("title"),
-     escalao:get("escalao"),date:todayIso(),review:get("review"),status:"fechado"},
+     escalao:get("escalao"),date:todayIso(),review:get("review"),
+     reviewObjective:get("reviewObjective"),phase:get("phase"),
+     reviewFocus:get("reviewFocus"),reviewDecision:get("reviewDecision"),
+     objective:get("reviewObjective"),status:"fechado"},
     null,ctx.store.deviceId));};
 // arquivo
 panel.querySelectorAll("[data-archive-json]").forEach(b=>b.onclick=()=>
-  download("gestao.json",JSON.stringify(book(),null,2),"application/json"));
+  download("gestao-backup.json",JSON.stringify(
+    HandballGestao.gestaoBackup(book(),new Date().toISOString(),
+      ctx.store.deviceId),null,2),"application/json"));
+panel.querySelectorAll("[data-archive-csv-module]").forEach(b=>b.onclick=()=>{
+  const col=panel.querySelector("#archive-export-collection")?.value||"events";
+  const g=book();
+  const rows=col==="events"?g.events.map(e=>({collection:"events",...e,kind:e.type})):
+    g[col].map(r=>({collection:col,...r}));
+  download("gestao-"+col+".csv",gestaoCsv(rows),"text/csv;charset=utf-8");});
 panel.querySelectorAll("[data-archive-csv]").forEach(b=>b.onclick=()=>
   download("gestao-todas-coleccoes.csv",csvAll(),"text/csv;charset=utf-8"));
 panel.querySelectorAll("[data-archive-season]").forEach(b=>b.onclick=async()=>{
   const season=panel.querySelector("#archive-season")?.value||S.archiveView.season;
   S.archiveView.season=season;
   if(!await confirmarNaApp("Arquivar a época "+season+"? Eventos e registos ficam marcados, nada é apagado."))return;
-  const fromDomain=domainFn("gestaoArchiveSeason",book(),season);
-  let next=null;
-  if(fromDomain&&typeof fromDomain==="object"){
-    if(Array.isArray(fromDomain.events))next=fromDomain;
-    else if(fromDomain.gestao&&Array.isArray(fromDomain.gestao.events))next=fromDomain.gestao;
-    else if(fromDomain.book&&Array.isArray(fromDomain.book.events))next=fromDomain.book;}
-  if(!next){next=book();
-    HandballGestao.GESTAO_COLLECTIONS.forEach(name=>next[name].forEach(r=>{
-      if(r.season===season)r.archived=true;}));
-    next.events.forEach(e=>{if(e.season===season){
-      e.tags=[...new Set([...(e.tags||[]),"arquivado:"+season])];
-      if(e.status==="planeado"&&e.date<todayIso())e.status="realizado";}});
-    next=HandballGestao.normalizeGestao(next);}
-  persist(next);mostrarMensagem("Época "+season+" arquivada.");});
+  persist(HandballGestao.gestaoArchiveSeason(book(),season,
+    new Date().toISOString(),ctx.store.deviceId));
+  mostrarMensagem("Época "+season+" arquivada.");});
 const archiveCollection=panel.querySelector("#archive-collection");
 if(archiveCollection)archiveCollection.onchange=()=>{
   S.archiveView.collection=archiveCollection.value;S.archiveView.preview=null;renderGestaoTab();};
@@ -389,8 +418,12 @@ panel.querySelectorAll("[data-archive-import-csv]").forEach(b=>b.onclick=async()
   if(S.archiveView.preview.errors.length&&!await confirmarNaApp(
     "CSV com erros de validação. Importar só as linhas válidas ("+S.archiveView.preview.rows.length+") para "+S.archiveView.collection+"?"))return;
   let next=book();
-  if(HandballGestao.gestaoImportRecords)next=HandballGestao.gestaoImportRecords(next,S.archiveView.collection,S.archiveView.preview.rows,null,ctx.store.deviceId);
-  else S.archiveView.preview.rows.forEach(r=>{next=HandballGestao.upsertGestaoRecord(next,S.archiveView.collection,r,null,ctx.store.deviceId);});
+  if(S.archiveView.collection==="events")
+    S.archiveView.preview.rows.forEach(r=>{
+      next=HandballGestao.upsertGestaoEvent(next,
+        {...r,type:r.type||r.kind},null,ctx.store.deviceId);});
+  else next=HandballGestao.gestaoImportRecords(next,S.archiveView.collection,
+    S.archiveView.preview.rows,null,ctx.store.deviceId);
   S.archiveView.preview=null;S.archiveView.csvText="";persist(next);
   mostrarMensagem("CSV importado para "+S.archiveView.collection+".");});
 panel.querySelectorAll("[data-conflict-resolve]").forEach(b=>b.onclick=()=>{
@@ -403,8 +436,26 @@ panel.querySelectorAll("[data-conflict-resolve]").forEach(b=>b.onclick=()=>{
   c.status="resolvido";c.resolvedAt=at;c.resolution=choice;
   if(HandballGestao.gestaoAuditEntry)g.audit.push(HandballGestao.gestaoAuditEntry("editar",c.collection,{id:c.recordId||c.id,title:"Conflito resolvido "+(c.field||"")},at,ctx.store.deviceId,"resolução "+choice));
   persist(g);mostrarMensagem("Conflito resolvido: "+choice+".");});
+const jsonFile=panel.querySelector("#archive-json-file");
+if(jsonFile)jsonFile.onchange=async()=>{const f=jsonFile.files?.[0];if(!f)return;
+  panel.querySelector("#gm-import-json").value=await f.text();
+  mostrarMensagem("Backup carregado; escolhe fundir ou restaurar.");};
 panel.querySelectorAll("[data-import-json]").forEach(b=>b.onclick=()=>{
   try{const imported=JSON.parse(panel.querySelector("#gm-import-json").value);
-    persist(HandballGestao.mergeGestao(book(),imported,{auditImport:true,deviceId:ctx.store.deviceId}));}
+    const gestao=HandballGestao.gestaoRestoreBackup(imported);
+    persist(HandballGestao.mergeGestao(book(),gestao,
+      {auditImport:true,deviceId:ctx.store.deviceId}));
+    mostrarMensagem("JSON fundido (merge/tombstones).");}
   catch(e){mostrarMensagem("JSON inválido: "+e.message);}});
+panel.querySelectorAll("[data-restore-json]").forEach(b=>b.onclick=async()=>{
+  try{const imported=JSON.parse(panel.querySelector("#gm-import-json").value);
+    const gestao=HandballGestao.gestaoRestoreBackup(imported);
+    if(!await confirmarNaApp("Restaurar backup e SUBSTITUIR a gestão actual? Estatística de jogo fica intacta."))return;
+    const at=new Date().toISOString();
+    gestao.audit=[...(gestao.audit||[]),
+      HandballGestao.gestaoAuditEntry("restaurar","gestao",
+        {id:"backup",title:"Restauro backup gestão"},at,ctx.store.deviceId,
+        "substituição confirmada")];
+    persist(gestao);mostrarMensagem("Backup de gestão restaurado.");}
+  catch(e){mostrarMensagem("Restauro inválido: "+e.message);}});
 }

@@ -1,7 +1,10 @@
 // handball_muse dominio pos-jogo: 22d-posjogo-ambito.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Ambito de escrita por papel e deteccao de edicoes fora do remoto.
 
-export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta", "playbook", "recuperacao", "coachos", "gestao"]);
+export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta", "playbook", "recuperacao", "coachos", "gestao",
+  "gestao-eventos", "gestao-sessoes", "gestao-disponibilidade",
+  "gestao-desenvolvimento", "gestao-biblioteca", "gestao-operacao",
+  "gestao-meta"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
     return "Este aparelho (Mac) só devolve metadados pós-jogo YouTube: link, offsets, calibração, margens, padrões de margem, timestamps, estados de revisão e selecções de consulta, além da biblioteca Playbook, recuperação manual Coach OS, cobertura/entrevista e Gestão (agenda, convocatórias e presenças). Metadados antigos arquivados são preservados sem acesso; jogos, eventos, atletas e treinos são escritos no iPad.";
@@ -12,7 +15,11 @@ export function roleWriteScopeText(role) {
 
 const KIND_LABELS = {
   jogo: "jogos/eventos", atletas: "atletas", treinos: "treinos",
-  fap: "dados FAP", meta: "preferências/apagamentos", posjogo: "metadados pós-jogo", playbook: "biblioteca Playbook", recuperacao: "recuperação manual Coach OS", coachos: "cobertura/entrevista Coach OS", gestao: "agenda/convocatorias/presencas", organizacao: "organizacao por equipas"
+  fap: "dados FAP", meta: "preferências/apagamentos", posjogo: "metadados pós-jogo", playbook: "biblioteca Playbook", recuperacao: "recuperação manual Coach OS", coachos: "cobertura/entrevista Coach OS", gestao: "agenda/convocatorias/presencas",
+  "gestao-eventos": "agenda/convocatorias/presencas",
+  "gestao-sessoes": "sessoes/modelos", "gestao-disponibilidade": "disponibilidade",
+  "gestao-desenvolvimento": "desenvolvimento", "gestao-biblioteca": "biblioteca/quadro",
+  "gestao-operacao": "operacao/comunicacao", "gestao-meta": "gestao meta/conflitos", organizacao: "organizacao por equipas"
 };
 
 // baseline: {key: checksum} da ultima sincronizacao deste aparelho, ou

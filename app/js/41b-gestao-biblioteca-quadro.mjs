@@ -1,22 +1,17 @@
 // handball_muse gestao modulos: biblioteca e quadro tactico.
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API;
 // estado/helpers partilhados em 41a-gestao-modulos-base.mjs.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S } from "./41a-gestao-modulos-base.mjs?v=v8.136.0";
-function librarySearchLocal(rows){
-const q=semAcentos(S.libraryFilters.q).toLowerCase();
-return rows.filter(r=>(!S.libraryFilters.category||r.category===S.libraryFilters.category)&&
-  (!S.libraryFilters.kind||r.kind===S.libraryFilters.kind)&&
-  (!S.libraryFilters.escalao||r.escalao===S.libraryFilters.escalao)&&
-  (!S.libraryFilters.favourite||r.favourite)&&
-  (!q||semAcentos([r.title,r.objective,r.description,r.category,(r.tags||[]).join(" "),
-    r.positions].join(" ")).toLowerCase().includes(q)));}
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S } from "./41a-gestao-modulos-base.mjs?v=v8.137.0";
 export function libraryRows(){
-const all=book().library.filter(r=>!r.archived);
+const filters={...S.libraryFilters,
+  archived:S.libraryFilters.archived?undefined:false,
+  includeArchived:!!S.libraryFilters.archived};
+const all=book().library.filter(r=>S.libraryFilters.archived||!r.archived);
 const fromDomain=domainFn("gestaoLibrarySearch",book().library,
-  S.libraryFilters.q,S.libraryFilters);
+  S.libraryFilters.q,filters);
 if(Array.isArray(fromDomain)&&fromDomain.every(r=>r&&typeof r==="object"&&r.id))
-  return fromDomain.filter(r=>!r.archived);
-return librarySearchLocal(all);}
+  return fromDomain.filter(r=>S.libraryFilters.archived||!r.archived);
+return all.filter(r=>(!S.libraryFilters.category||r.category===S.libraryFilters.category)&&(!S.libraryFilters.kind||r.kind===S.libraryFilters.kind)&&(!S.libraryFilters.escalao||r.escalao===S.libraryFilters.escalao)&&(!S.libraryFilters.favourite||r.favourite)&&(!S.libraryFilters.season||r.season===S.libraryFilters.season));}
 export function libraryPanelHtml(){
 const games=eventOptions().filter(o=>o.type==="jogo");
 return `<div class="filters">
@@ -27,8 +22,12 @@ ${LIBRARY_CATEGORIES.map(c=>`<option ${S.libraryFilters.category===c?"selected":
 ${CONFIG.biblioteca.kinds.map(k=>`<option ${S.libraryFilters.kind===k?"selected":""}>${k}</option>`).join("")}</select></label>
 <label>Escalão<select id="lib-escalao"><option value="">Sénior e Sub18 separados</option>
 ${ESCALOES.map(e=>`<option ${S.libraryFilters.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
+<label>Época<input id="lib-season" value="${escHtml(S.libraryFilters.season||"")}" placeholder="2026-27"></label>
 <label class="gestaoCalled"><input type="checkbox" id="lib-favourite" ${S.libraryFilters.favourite?"checked":""}> Só favoritos</label>
+<label class="gestaoCalled"><input type="checkbox" id="lib-archived" ${S.libraryFilters.archived?"checked":""}> Mostrar arquivados</label>
+<button type="button" class="hm-btn" data-lib-search>Pesquisar</button>
 </div>
+<p class="hint">Metadados (título/categoria/objectivo/etiquetas/ligações) abrem offline; ficheiro Drive, imagem e YouTube só abrem online.</p>
 <p class="hint">Categorias iniciais: ${LIBRARY_CATEGORIES.map(escHtml).join(" · ")}. Toca numa categoria vazia para criar o primeiro registo nela.</p>
 <div class="row">${LIBRARY_CATEGORIES.map(c=>{const n=book().library.filter(r=>!r.archived&&r.category===c).length;
   return `<button type="button" class="hm-btn" data-lib-category-new="${escHtml(c)}">${escHtml(c)} (${n})</button>`;}).join("")}</div>
@@ -38,27 +37,19 @@ ${games.map(o=>`<option value="${escHtml(o.occurrenceId)}">${escHtml(o.date)} ·
 <div class="row"><button class="hm-btn" data-lib-package="copy">Gerar pacote (copiar)</button>
 <button class="hm-btn" data-lib-package="pdf">Pacote PDF</button>
 <button class="hm-btn" data-lib-package="share">Partilhar pacote</button></div>
-<p class="hint">Índice exportável: convocatória, documentos/biblioteca anexados, quadros, Playbook e ligações YouTube registadas.</p>
+<p class="hint">Índice exportável: convocatória, plano, documentos/biblioteca anexados a este jogo, quadros anexados, Playbook ligado e playlist YouTube. Nada de outro escalão/jogo entra por omissão.</p>
 </fieldset>`;}
 export function gamePackageText(occurrenceId){
 const occ=eventOptions().find(o=>o.occurrenceId===occurrenceId);
 if(!occ)return "";
-const g=book();
-const attached=g.library.filter(r=>!r.archived&&
-  (r.attachTo==="evento:"+occurrenceId||r.attachTo==="equipa:"+occ.escalao));
-const boards=g.boards.filter(r=>!r.archived&&
-  (r.attachTo==="evento:"+occurrenceId||r.escalao===occ.escalao));
-const plays=playbookPlays().filter(p=>!p.escalao||p.escalao===occ.escalao);
-return [gestaoConvocatoriaText(occ),"",
-  `BIBLIOTECA/DOCUMENTOS (${attached.length})`,
-  ...attached.map(r=>`- ${r.title} · ${r.category||r.kind} · v${versionOf(r)}${r.url?" · "+r.url:""}`),
-  "",`QUADROS (${boards.length})`,...boards.map(r=>`- ${r.title} · ${r.escalao}`),
-  "",`PLAYBOOK (${plays.length})`,...plays.map(p=>`- ${p.name} · ${p.phase||""} ${p.system||""}`),
-  "",`ANEXOS DO EVENTO (${(occ.attachments||[]).length})`,
-  ...(occ.attachments||[]).map(a=>`- ${a.name}${a.url?" · "+a.url:""}`)].join("\n");}
+const fromDomain=domainFn("gestaoCommunicationText",ctx.store,"pacote-jogo",
+  {occurrenceId:occ.occurrenceId,escalao:occ.escalao});
+if(typeof fromDomain==="string"&&fromDomain.includes("PACOTE DE JOGO"))
+  return fromDomain;
+return gestaoConvocatoriaText(occ);}
 // ---- quadro táctico ----
 // frames: linhas kind|x|y|label|x2|y2 separadas por --- ; court em category.
-const BOARD_KINDS=[["jogador","Jogador"],["bola","Bola"],["cone","Cone"],
+const BOARD_KINDS=[["jogador","Jogador"],["adversario","Adversária"],["bola","Bola"],["cone","Cone"],
 ["passe","Seta passe"],["deslocamento","Seta deslocamento"],["remate","Seta remate"],
 ["defesa","Seta defesa"],["texto","Texto"],["zona","Zona"]];
 function parseFrames(textValue){
@@ -70,10 +61,12 @@ return (frames.length?frames:[""]).map(frame=>frame.split("\n").map(l=>l.trim())
       x2:p[4]===""||p[4]==null?null:Number(p[4]),y2:p[5]===""||p[5]==null?null:Number(p[5])};}));}
 function serializeFrames(frames){
 return frames.map(items=>items.map(i=>[i.kind,Math.round(i.x*10)/10,
-  Math.round(i.y*10)/10,i.label,i.x2??"",i.y2??""].join("|")).join("\n"))
+  Math.round(i.y*10)/10,String(i.label||"").replace(/[|\n]/g," "),
+  i.x2??"",i.y2??""].join("|")).join("\n"))
   .join("\n---\n");}
 function currentBoard(){
-const boards=book().boards.filter(r=>!r.archived);
+if(S.boardId==="")return null; // "Novo diagrama" explicito
+const boards=book().boards.filter(r=>!r.archived||S.showArchived.quadro);
 return boards.find(r=>r.id===S.boardId)||boards[0]||null;}
 function boardCourtOf(board){
 const court=typeof board?.court==="string"?board.court:board?.boardData?.court;
@@ -107,14 +100,15 @@ if(item.kind==="zona"){const w=(item.x2??22)/100*W,h=(item.y2??30)/100*H;
   return `<g ${common}${selected}><rect x="${cx}" y="${cy}" width="${w}" height="${h}" rx="8"
     fill="rgba(22,122,122,.18)" stroke="#167a7a" stroke-dasharray="6 4"/>
     ${label?`<text x="${cx+6}" y="${cy+16}" class="gestaoBoardText">${label}</text>`:""}</g>`;}
-return `<g ${common}${selected}><circle cx="${cx}" cy="${cy}" r="15" fill="#167a7a" stroke="#fff" stroke-width="2"/>
+const foe=item.kind==="adversario";
+return `<g ${common}${selected}><circle cx="${cx}" cy="${cy}" r="15" fill="${foe?"#c0392b":"#167a7a"}" stroke="#fff" stroke-width="2"/>
   <text x="${cx}" y="${cy+5}" text-anchor="middle" fill="white" font-weight="700">${label||"1"}</text></g>`;}
 function boardSvgHtml(board,frameIndex){
 const court=boardCourtOf(board);
 const frames=parseFrames(board?.frames);
 const items=frames[Math.min(frameIndex,frames.length-1)]||[];
 const W=court==="meio"?200:400;
-return `<svg id="gestaoBoardSvg" viewBox="0 0 ${W} 200" role="img"
+return `<svg id="gestaoBoardSvg" viewBox="0 0 ${W} 200" role="group"
 aria-label="Campo de andebol ${court==="meio"?"meio campo":"inteiro"}, moldura ${frameIndex+1} de ${frames.length}"
 style="width:100%;background:#dff3e4;border:2px solid #167a7a;border-radius:16px;touch-action:none">
 <defs>
@@ -124,6 +118,12 @@ style="width:100%;background:#dff3e4;border:2px solid #167a7a;border-radius:16px
 <marker id="arrDefesa" markerWidth="8" markerHeight="8" refX="6" refY="3" orient="auto"><path d="M0,0 L6,3 L0,6 Z" fill="#6d4aa0"/></marker>
 </defs>
 <rect x="6" y="6" width="${W-12}" height="188" fill="none" stroke="#263746" stroke-width="3"/>
+<rect x="2" y="82" width="8" height="36" fill="none" stroke="#263746" stroke-width="3"/>
+${court==="inteiro"?'<rect x="390" y="82" width="8" height="36" fill="none" stroke="#263746" stroke-width="3"/>':""}
+<line x1="34" y1="94" x2="34" y2="106" stroke="#263746" stroke-width="3"/>
+${court==="inteiro"?'<line x1="366" y1="94" x2="366" y2="106" stroke="#263746" stroke-width="3"/>':""}
+<line x1="22" y1="96" x2="22" y2="104" stroke="#263746" stroke-width="2"/>
+${court==="inteiro"?'<line x1="378" y1="96" x2="378" y2="104" stroke="#263746" stroke-width="2"/>':""}
 ${court==="inteiro"?`<line x1="200" y1="6" x2="200" y2="194" stroke="#263746"/>
 <circle cx="200" cy="100" r="26" fill="none" stroke="#263746"/>
 <path d="M6 48 A58 58 0 0 1 6 152" fill="none" stroke="#263746"/>
@@ -136,7 +136,7 @@ ${court==="inteiro"?`<line x1="200" y1="6" x2="200" y2="194" stroke="#263746"/>
 ${items.map((item,i)=>boardItemSvg(item,i,court)).join("")}
 </svg>`;}
 export function boardHtml(){
-const boards=book().boards.filter(r=>!r.archived);
+const boards=book().boards.filter(r=>!r.archived||S.showArchived.quadro);
 const current=currentBoard();
 if(current&&!S.boardId)S.boardId=current.id;
 const frames=parseFrames(current?.frames);
@@ -153,14 +153,26 @@ ${boards.map(r=>`<option value="${escHtml(r.id)}" ${current?.id===r.id?"selected
 <option value="inteiro" ${boardCourtOf(current)==="inteiro"?"selected":""}>Campo inteiro</option>
 <option value="meio" ${boardCourtOf(current)==="meio"?"selected":""}>Meio campo</option></select></label>
 </div>
-<div class="gestaoList">${boards.map(r=>`<article class="gestaoAgendaRow">
-<div><b>${escHtml(r.escalao)}</b><span>${escHtml(r.category==="meio"?"meio campo":"campo inteiro")}</span></div>
+<label class="gestaoCalled"><input type="checkbox" id="board-archived" ${S.showArchived.quadro?"checked":""}> Mostrar arquivados</label>
+${ESCALOES.map(esc=>boards.some(r=>r.escalao===esc)?
+`<section data-gestao-escalao-group="${escHtml(esc)}"><h4>${escHtml(esc)}</h4>
+<div class="gestaoList">${boards.filter(r=>r.escalao===esc).map(r=>`<article class="gestaoAgendaRow">
+<div><b>${escHtml(r.escalao)}</b><span>${escHtml(boardCourtOf(r)==="meio"?"meio campo":"campo inteiro")}</span></div>
 <div class="gestaoEvent"><strong>${escHtml(r.title)}</strong>
-<small>${parseFrames(r.frames).length} moldura(s) · ${escHtml(r.attachTo||"sem ligação")}</small>
+<small>${escHtml(r.kind)} · ${parseFrames(r.frames).length} moldura(s) · ${escHtml(r.attachTo||"sem ligação")}${r.archived?" · arquivado":""}</small>
 <span class="row"><button class="hm-btn" data-board-open="${escHtml(r.id)}">Abrir diagrama</button>
+<button class="hm-btn" data-board-archive="${escHtml(r.id)}">${r.archived?"Desarquivar":"Arquivar"}</button>
 <button class="hm-btn" data-gm-delete="boards:${escHtml(r.id)}">Apagar</button></span></div></article>`).join("")}
-</div>
+</div></section>`:"").join("")}
+<div class="gestaoBoardStage" id="gestaoBoardStage">
 ${boardSvgHtml(current,S.boardFrame)}
+<div class="row gestaoBoardPresent" role="group" aria-label="Apresentação do quadro">
+<button class="hm-btn" data-board-frame="-1">◀ Moldura</button>
+<span aria-live="polite">Moldura ${S.boardFrame+1}/${frames.length}</span>
+<button class="hm-btn" data-board-frame="1">Moldura ▶</button>
+<button class="hm-btn" data-board-play>${S.boardPlaying?"Parar animação":"Animar transição"}</button>
+<button class="hm-btn" data-board-full>Apresentação ecrã inteiro</button></div>
+</div>
 <div class="row gestaoBoardTools" role="group" aria-label="Adicionar item ao quadro">
 ${BOARD_KINDS.map(([k,l])=>`<button type="button" class="hm-btn" data-board-add="${k}">+ ${l}</button>`).join("")}
 </div>
@@ -178,24 +190,30 @@ ${selected?`<div class="row gestaoBoardSelectedTools">
 <button class="hm-btn" data-board-frame-move="-1" aria-label="Mover moldura para trás">Moldura ↑</button>
 <button class="hm-btn" data-board-frame-move="1" aria-label="Mover moldura para a frente">Moldura ↓</button>
 <button class="hm-btn" data-board-frame-delete>Apagar moldura</button>
-<button class="hm-btn" data-board-play>Animar</button>
 <button class="hm-btn" data-board-png>Exportar PNG</button>
-<button class="hm-btn" data-board-pdf>Exportar PDF diagrama</button>
-<button class="hm-btn" data-board-svg>Exportar SVG</button>
-<button class="hm-btn" data-board-full>Apresentação ecrã inteiro</button></div>
+<button class="hm-btn" data-board-pdf>Exportar PDF moldura</button>
+<button class="hm-btn" data-board-pdf-all>Exportar PDF todas as molduras</button>
+<button class="hm-btn" data-board-svg>Exportar SVG</button></div>
 <form class="gestaoForm" data-board-form><div class="filters">
 ${fieldHtml("title","Título diagrama","text",current?.title||"Jogada")}
+<label>Guardar como<select id="board-kind">
+<option value="diagrama-jogada" ${current?.kind!=="diagrama-exercicio"?"selected":""}>Diagrama de jogada</option>
+<option value="diagrama-exercicio" ${current?.kind==="diagrama-exercicio"?"selected":""}>Diagrama de exercício</option></select></label>
+${fieldHtml("notes","Descrição","textarea",current?.notes||"")}
+${fieldHtml("tags","Etiquetas","text",(current?.tags||[]).join(", "))}
 <label>Escalão<select id="gm-escalao">${ESCALOES.map(x=>`<option ${current?.escalao===x?"selected":""}>${x}</option>`).join("")}</select></label>
 ${fieldHtml("teamName","Equipa","text",current?.teamName||ctx.store.minhaEquipa||"")}
-${attachSelectHtml("gm-attachTo",current?.attachTo||"","Ligar Playbook / sessão / pacote de jogo")}
+${attachSelectHtml("gm-attachTo",current?.attachTo||"","Ligar Playbook / sessão / pacote de jogo / biblioteca")}
 ${fieldHtml("frames","Molduras (texto: tipo|x|y|etiqueta|x2|y2, separadas por ---)","textarea",
   current?.frames||"jogador|20|50|7\nbola|24|50|bola\npasse|28|50|passe|44|50\n---\njogador|45|50|7\nbola|49|50|bola")}
 </div><button class="hm-btn hm-btn-primary" type="submit">Guardar diagrama</button></form>
 </section>`;}
 function saveBoardFrames(frames,extra={}){
 const current=currentBoard();
-const record={id:current?.id||uid("quadro"),kind:"diagrama",
-  title:current?.title||"Jogada",escalao:current?.escalao||"Sénior Feminino",
+const record={id:current?.id||uid("quadro"),
+  kind:current?.kind||"diagrama-jogada",
+  title:current?.title||"Jogada",notes:current?.notes||"",
+  tags:current?.tags||[],escalao:current?.escalao||"Sénior Feminino",
   teamName:current?.teamName||ctx.store.minhaEquipa||"",date:todayIso(),
   season:seasonOf(todayIso()),attachTo:current?.attachTo||"",
   category:boardCourtOf(current),court:boardCourtOf(current),
@@ -260,15 +278,33 @@ push(`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`+
   `trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
 return new Blob(chunks,{type:"application/pdf"});
 }catch{return gestaoPdfBlob(textLines.join("\n"));}}
+function boardPdfAllBlob(board){
+const frames=parseFrames(board?.frames);
+if(frames.length<=1)return boardPdfBlob(board,0);
+// PDF de texto/campo por moldura reutilizando gestaoPdfBlob paginado:
+// indice completo e legivel; moldura visual exporta em PNG/SVG/PDF.
+const lines=[`QUADRO TÁCTICO — ${board?.title||"Diagrama"} · ${board?.escalao||""}`,
+  `Campo ${boardCourtOf(board)} · ${frames.length} moldura(s)`];
+frames.forEach((items,i)=>{lines.push("",`Moldura ${i+1}/${frames.length}`);
+  items.forEach((it,n)=>lines.push(
+    `${n+1}. ${it.kind} · x ${Math.round(it.x)} y ${Math.round(it.y)}`+
+    `${it.label?" · "+it.label:""}${it.x2!=null?" · até x "+Math.round(it.x2)+" y "+Math.round(it.y2??it.y):""}`));});
+return gestaoPdfBlob(lines.join("\n"));}
 export function bindBiblioteca(panel){
 // biblioteca
-["lib-q","lib-category","lib-kind","lib-escalao","lib-favourite"].forEach(id=>{
-  const el=panel.querySelector("#"+id);if(!el)return;
-  el.onchange=()=>{S.libraryFilters={q:panel.querySelector("#lib-q").value,
+const applyLibFilters=()=>{S.libraryFilters={q:panel.querySelector("#lib-q").value,
     category:panel.querySelector("#lib-category").value,
     kind:panel.querySelector("#lib-kind").value,
     escalao:panel.querySelector("#lib-escalao").value,
-    favourite:panel.querySelector("#lib-favourite").checked};renderGestaoTab();};});
+    season:panel.querySelector("#lib-season")?.value.trim()||"",
+    favourite:panel.querySelector("#lib-favourite").checked,
+    archived:panel.querySelector("#lib-archived")?.checked||false};
+  S.showArchived.biblioteca=S.libraryFilters.archived;renderGestaoTab();};
+["lib-q","lib-category","lib-kind","lib-escalao","lib-favourite",
+ "lib-season","lib-archived"].forEach(id=>{
+  const el=panel.querySelector("#"+id);if(!el)return;
+  el.onchange=applyLibFilters;});
+panel.querySelectorAll("[data-lib-search]").forEach(b=>b.onclick=applyLibFilters);
 panel.querySelectorAll("[data-lib-category-new]").forEach(b=>b.onclick=()=>{
   startEdit("biblioteca",null);
   S.editingModule.record.category=b.dataset.libCategoryNew;renderGestaoTab();});
@@ -296,6 +332,14 @@ panel.querySelectorAll("[data-lib-package]").forEach(b=>b.onclick=async()=>{
 }
 export function bindQuadro(panel){
 // quadro táctico
+const boardArchived=panel.querySelector("#board-archived");
+if(boardArchived)boardArchived.onchange=()=>{
+  S.showArchived.quadro=boardArchived.checked;renderGestaoTab();};
+panel.querySelectorAll("[data-board-archive]").forEach(b=>b.onclick=()=>{
+  const r=book().boards.find(x=>x.id===b.dataset.boardArchive);if(!r)return;
+  persist(HandballGestao.upsertGestaoRecord(book(),"boards",
+    {...r,archived:!r.archived,
+     status:!r.archived?"arquivado":"activo"},null,ctx.store.deviceId));});
 const boardSelect=panel.querySelector("#board-select");
 if(boardSelect)boardSelect.onchange=()=>{S.boardId=boardSelect.value;S.boardFrame=0;
   S.boardSelected=-1;renderGestaoTab();};
@@ -315,12 +359,14 @@ panel.querySelectorAll("[data-board-add]").forEach(b=>b.onclick=()=>{
   const kind=b.dataset.boardAdd;
   const frames=parseFrames(currentBoard()?.frames);
   const items=frames[S.boardFrame]||(frames[S.boardFrame]=[]);
-  const n=items.filter(i=>i.kind==="jogador").length+1;
-  items.push({kind,x:30+items.length*4%40,y:30+items.length*6%40,
-    label:kind==="jogador"?String(n):kind==="texto"?"texto":kind==="zona"?"zona":"",
-    x2:["passe","deslocamento","remate","defesa"].includes(kind)?55:
-      kind==="zona"?22:null,
-    y2:["passe","deslocamento","remate","defesa"].includes(kind)?40:
+  const n=items.filter(i=>i.kind===kind).length+1;
+  const x=30+items.length*4%40,y=30+items.length*6%40;
+  items.push({kind,x,y,
+    label:["jogador","adversario"].includes(kind)?String(n):
+      kind==="texto"?"texto":kind==="zona"?"zona":"",
+    x2:["passe","deslocamento","remate","defesa"].includes(kind)?
+      Math.min(100,x+18):kind==="zona"?22:null,
+    y2:["passe","deslocamento","remate","defesa"].includes(kind)?y:
       kind==="zona"?30:null});
   S.boardSelected=items.length-1;saveBoardFrames(frames);});
 panel.querySelectorAll("[data-board-label-save]").forEach(b=>b.onclick=()=>{
@@ -390,31 +436,70 @@ if(boardSvg){
       saveBoardFrames(frames);});
     el.addEventListener("pointercancel",()=>{drag=null;renderGestaoTab();});
     el.addEventListener("keydown",ev=>{
+      const index=Number(el.dataset.boardItem);
+      if(ev.key==="Delete"||ev.key==="Backspace"){
+        ev.preventDefault();
+        const frames=parseFrames(currentBoard()?.frames);
+        frames[S.boardFrame]?.splice(index,1);S.boardSelected=-1;
+        saveBoardFrames(frames);return;}
+      if(ev.key==="Enter"||ev.key===" "){
+        ev.preventDefault();S.boardSelected=index;renderGestaoTab();
+        document.querySelector(`[data-board-item="${index}"]`)?.focus?.();
+        return;}
       const step=ev.shiftKey?5:1;let dx=0,dy=0;
       if(ev.key==="ArrowLeft")dx=-step;else if(ev.key==="ArrowRight")dx=step;
       else if(ev.key==="ArrowUp")dy=-step;else if(ev.key==="ArrowDown")dy=step;
       else return;
       ev.preventDefault();
       const frames=parseFrames(currentBoard()?.frames);
-      const item=frames[S.boardFrame]?.[Number(el.dataset.boardItem)];if(!item)return;
+      const item=frames[S.boardFrame]?.[index];if(!item)return;
       item.x=Math.max(0,Math.min(100,item.x+dx));
       item.y=Math.max(0,Math.min(100,item.y+dy));
-      S.boardSelected=Number(el.dataset.boardItem);saveBoardFrames(frames);});
+      if(item.x2!=null&&item.kind!=="zona")
+        item.x2=Math.max(0,Math.min(100,item.x2+dx));
+      if(item.y2!=null&&item.kind!=="zona")
+        item.y2=Math.max(0,Math.min(100,item.y2+dy));
+      S.boardSelected=index;saveBoardFrames(frames);
+      document.querySelector(`[data-board-item="${index}"]`)?.focus?.();});
     el.addEventListener("click",()=>{
       if(S.boardSelected!==Number(el.dataset.boardItem)){
         S.boardSelected=Number(el.dataset.boardItem);renderGestaoTab();}});});}
-const play=panel.querySelector("[data-board-play]");
-if(play)play.onclick=()=>{clearInterval(S.boardPlaying);
-  const total=parseFrames(currentBoard()?.frames).length;
-  S.boardFrame=0;renderGestaoTab();let step=0;
-  S.boardPlaying=setInterval(()=>{step++;
-    if(step>=total){clearInterval(S.boardPlaying);return;}
-    S.boardFrame=step;renderGestaoTab();},900);};
+panel.querySelectorAll("[data-board-play]").forEach(play=>play.onclick=()=>{
+  if(S.boardPlaying){clearInterval(S.boardPlaying);S.boardPlaying=null;
+    renderGestaoTab();return;}
+  const frames=parseFrames(currentBoard()?.frames);
+  if(frames.length<2)return mostrarMensagem("Animação precisa de pelo menos 2 molduras.");
+  S.boardFrame=0;renderGestaoTab();
+  let step=0;
+  S.boardPlaying=setInterval(()=>{
+    const svg=document.querySelector("#gestaoBoardSvg");
+    const from=frames[step],to=frames[step+1];
+    if(!svg||!to){clearInterval(S.boardPlaying);S.boardPlaying=null;
+      renderGestaoTab();return;}
+    const courtW=boardCourtOf(currentBoard())==="meio"?200:400;
+    // Transicao: itens casados por indice+tipo deslizam para a
+    // posicao da moldura seguinte antes de esta ser desenhada.
+    svg.querySelectorAll("[data-board-item]").forEach(el=>{
+      const i=Number(el.dataset.boardItem);
+      if(from[i]&&to[i]&&from[i].kind===to[i].kind){
+        el.style.transition="transform 800ms ease";
+        el.setAttribute("transform","translate("+
+          ((to[i].x-from[i].x)/100*courtW)+" "+
+          ((to[i].y-from[i].y)/100*200)+")");}});
+    step++;
+    setTimeout(()=>{S.boardFrame=step;
+      if(step>=frames.length-1){clearInterval(S.boardPlaying);
+        S.boardPlaying=null;}
+      renderGestaoTab();},850);
+  },950);});
 const boardForm=panel.querySelector("[data-board-form]");
 if(boardForm)boardForm.onsubmit=ev=>{ev.preventDefault();
   const get=id=>panel.querySelector("#gm-"+id)?.value||"";
   const current=currentBoard();
-  const record={id:current?.id||uid("quadro"),kind:"diagrama",title:get("title"),
+  const record={id:current?.id||uid("quadro"),
+    kind:panel.querySelector("#board-kind")?.value||"diagrama-jogada",
+    title:get("title"),notes:get("notes"),
+    tags:get("tags").split(",").map(x=>x.trim()).filter(Boolean),
     escalao:get("escalao"),teamName:get("teamName"),date:todayIso(),
     season:seasonOf(todayIso()),attachTo:get("attachTo"),
     category:boardCourtOf(current),court:boardCourtOf(current),
@@ -422,9 +507,12 @@ if(boardForm)boardForm.onsubmit=ev=>{ev.preventDefault();
     frames:get("frames"),status:"activo"};
   S.boardId=record.id;
   persist(HandballGestao.upsertGestaoRecord(book(),"boards",record,null,ctx.store.deviceId));};
+const standaloneSvg=svg=>new XMLSerializer().serializeToString(svg)
+  .replace("<svg ",'<svg xmlns="http://www.w3.org/2000/svg" ')
+  .replace("</defs>",'<style>.gestaoBoardText{font:700 11px sans-serif;fill:#263746}</style></defs>');
 panel.querySelectorAll("[data-board-png]").forEach(b=>b.onclick=()=>{
   const svg=panel.querySelector("#gestaoBoardSvg");if(!svg)return;
-  const serialized=new XMLSerializer().serializeToString(svg);
+  const serialized=standaloneSvg(svg);
   const url=URL.createObjectURL(new Blob([serialized],{type:"image/svg+xml;charset=utf-8"}));
   const img=new Image();
   img.onload=()=>{const canvas=document.createElement("canvas");
@@ -442,8 +530,19 @@ panel.querySelectorAll("[data-board-pdf]").forEach(b=>b.onclick=()=>
   download("quadro-tatico.pdf",boardPdfBlob(currentBoard(),S.boardFrame),"application/pdf"));
 panel.querySelectorAll("[data-board-svg]").forEach(b=>b.onclick=()=>{
   const svg=panel.querySelector("#gestaoBoardSvg");
-  if(svg)download("quadro-tatico.svg",
-    new XMLSerializer().serializeToString(svg),"image/svg+xml");});
-panel.querySelectorAll("[data-board-full]").forEach(b=>b.onclick=()=>
-  panel.querySelector("#gestaoBoardSvg")?.requestFullscreen?.());
+  if(svg)download("quadro-tatico.svg",standaloneSvg(svg),"image/svg+xml");});
+panel.querySelectorAll("[data-board-pdf-all]").forEach(b=>b.onclick=()=>
+  download("quadro-tatico-molduras.pdf",boardPdfAllBlob(currentBoard()),
+    "application/pdf"));
+panel.querySelectorAll("[data-board-full]").forEach(b=>b.onclick=()=>{
+  const stage=panel.querySelector("#gestaoBoardStage")||
+    panel.querySelector("#gestaoBoardSvg");
+  stage?.requestFullscreen?.().catch?.(()=>
+    mostrarMensagem("Ecrã inteiro não disponível neste aparelho."));});
+const stage=panel.querySelector("#gestaoBoardStage");
+if(stage)stage.addEventListener("keydown",ev=>{
+  if(!document.fullscreenElement)return;
+  const total=parseFrames(currentBoard()?.frames).length;
+  if(ev.key==="ArrowRight"&&S.boardFrame<total-1){S.boardFrame++;renderGestaoTab();}
+  if(ev.key==="ArrowLeft"&&S.boardFrame>0){S.boardFrame--;renderGestaoTab();}});
 }

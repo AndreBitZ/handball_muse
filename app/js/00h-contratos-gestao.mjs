@@ -56,16 +56,20 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
        "status","cipa","nome","objective","phase","restriction","zone",
        "indicator","unit","protocol","category","positions","space",
        "material","attachTo","responsible","size","channel","group",
-       "location","transport","fapRef","trainingId","eventId","templateId",
-       "focusSource","episodeType","libraryId","playbookId","statRef",
-       "parentId","generatedKind","shareStatus","position"].forEach(function(k){
+       "location","transport","meal","lodging","documentType","reviewObjective",
+       "reviewDecision","reviewFocus","fapRef","trainingId","eventId","templateId",
+       "focusSource","focusGameId","copyKey","sourceId","episodeType",
+       "libraryId","playbookId","statRef","teamEntityName","clubName",
+       "countryId","countryName",
+       "parentId","generatedKind","shareStatus","position","area","testType","direction","conditions"].forEach(function(k){
         if(row[k]!==undefined&&row[k]!==null&&typeof row[k]!=="string")
           r.errors.push(where+"."+k+": nao e texto");});
       ["notes","description","message","review"].forEach(function(k){
         if(row[k]!==undefined&&row[k]!==null&&typeof row[k]!=="string")
           r.errors.push(where+"."+k+": nao e texto");});
-      ["durationMin","intensity","quantity","athletes","numero","scaleMin",
-       "scaleMax","versionNo","revision"].forEach(function(k){
+      ["durationMin","intensity","quantity","athletes","numero","alertDays",
+       "deliveredQty","returnedQty","scaleMin",
+       "scaleMax","versionNo","revision","focusSample","weekdayOffset"].forEach(function(k){
         if(row[k]!==undefined&&row[k]!==null&&!isNum(row[k]))
           r.errors.push(where+"."+k+": nao e numero");});
       if(isNum(row.intensity)&&(row.intensity<0||row.intensity>10))
@@ -75,7 +79,7 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
       ["favourite","archived","cancelled"].forEach(function(k){
         if(row[k]!==undefined&&typeof row[k]!=="boolean")
           r.errors.push(where+"."+k+": nao e booleano");});
-      ["date","dueDate","returnDate","start","end"].forEach(function(k){
+      ["date","dueDate","returnDate","reviewDate","deliveredAt","returnedAt","start","end"].forEach(function(k){
         if(row[k]!==undefined&&row[k]!==""&&row[k]!==null&&!gestaoIsDate(row[k]))
           r.errors.push(where+"."+k+": data invalida");});
       ["createdAt","updatedAt","parentUpdatedAt"].forEach(function(k){
@@ -88,6 +92,15 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
         r.errors.push(where+".sentAt: data/carimbo invalido");
       if((row.kind==="registo-envio"||row.status==="enviado")&&!row.sentAt)
         r.warnings.push(where+": enviado sem sentAt");
+      ["emergencyContact","contactoEmergencia","documentNumber",
+       "numeroDocumento"].forEach(function(k){
+        if(row[k]!==undefined&&row[k]!==null&&row[k]!=="")
+          r.warnings.push(where+"."+k+": campo sensivel ignorado/fora de exportacoes");});
+      if(isNum(row.deliveredQty)&&isNum(row.returnedQty)&&
+         row.returnedQty>row.deliveredQty)
+        r.errors.push(where+".returnedQty: maior que deliveredQty");
+      if(row.arrivalTime&&!/^\d{2}:\d{2}$/.test(String(row.arrivalTime)))
+        r.errors.push(where+".arrivalTime: hora invalida");
       if(row.url!==undefined&&row.url!==""&&row.url!==null&&
          (typeof row.url!=="string"||!/^https:\/\//i.test(row.url)))
         r.errors.push(where+".url: nao e URL HTTPS");
@@ -97,7 +110,7 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
       // blocks/frames/attempts/checklist/items: texto antigo OU lista
       // estruturada de objectos/texto; itens com tipos conferidos.
       ["blocks","frames","attempts","checklist","items","blocksData",
-       "attemptsData","checklistItems","packageItems","links"].forEach(function(k){
+       "attemptsData","checklistItems","packageItems","links","participants","formData"].forEach(function(k){
         var v=row[k];if(v===undefined||v===null||typeof v==="string")return;
         if(!Array.isArray(v)){r.errors.push(where+"."+k+": nao e texto nem lista");return;}
         v.forEach(function(item,j){
@@ -125,6 +138,10 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
             r.errors.push(where+".fieldUpdatedAt."+k+": carimbo invalido");});}
       if(row.videoUrl&&!/^https:\/\//i.test(String(row.videoUrl)))
         r.errors.push(where+".videoUrl: nao e URL HTTPS");
+      if(row.imageUrl&&!/^https:\/\//i.test(String(row.imageUrl)))
+        r.errors.push(where+".imageUrl: nao e URL HTTPS");
+      if(row.direction&&["min","max"].indexOf(row.direction)<0)
+        r.errors.push(where+".direction: nao e min/max");
       if(row.attachments!==undefined&&row.attachments!==null){
         if(!Array.isArray(row.attachments))r.errors.push(where+".attachments: nao e lista");
         else row.attachments.forEach(function(a,j){
@@ -158,16 +175,34 @@ const {isObj,isNum,report,finish,mergeReport}=deps;
           var ex=e.exceptions[day];
           if(!gestaoIsDate(day)||!isObj(ex)||
              (ex.cancelled!==undefined&&typeof ex.cancelled!=="boolean")||
-             (ex.participants!==undefined&&ex.participants!==null&&!Array.isArray(ex.participants)))
-            r.errors.push(where+".exceptions["+day+"]: excepcao invalida");});}
+             (ex.participants!==undefined&&ex.participants!==null&&!Array.isArray(ex.participants))||
+             (ex.overrides!==undefined&&!isObj(ex.overrides)))
+            r.errors.push(where+".exceptions["+day+"]: excepcao invalida");
+          else if(isObj(ex.overrides)){
+            var ov=ex.overrides;
+            ["title","type","teamName","escalao","season","clubId","clubName",
+             "teamEntityId","teamEntityName","countryId","countryName",
+             "fapRef","trainingId","location","transport","meal","lodging","material","notes","status"]
+             .forEach(function(k){if(ov[k]!==undefined&&ov[k]!==null&&typeof ov[k]!=="string")
+               r.errors.push(where+".exceptions["+day+"].overrides."+k+": nao e texto");});
+            if(ov.date&&!gestaoIsDate(ov.date))
+              r.errors.push(where+".exceptions["+day+"].overrides.date: data invalida");
+            if(ov.tags!==undefined&&!Array.isArray(ov.tags)&&typeof ov.tags!=="string")
+              r.errors.push(where+".exceptions["+day+"].overrides.tags: invalido");
+            if(ov.attachments!==undefined&&!Array.isArray(ov.attachments))
+              r.errors.push(where+".exceptions["+day+"].overrides.attachments: nao e lista");}});}
       checkStructured(e,where);
       if(e.participants!==undefined&&!Array.isArray(e.participants))r.errors.push("gestao: participantes invalidos");
       var seenAthlete={};
       (Array.isArray(e.participants)?e.participants:[]).forEach(function(p){
-        if(!isObj(p)||!p.nome||["nao-respondeu","confirmou","nao-vem"].indexOf(p.intencao)<0||
+        if(!isObj(p)||!p.nome||["nao-respondeu","confirmou","nao-vem","sem-registo"].indexOf(p.intencao)<0||
           ["por-registar","presente","atrasada","ausente","dispensada"].indexOf(p.presenca)<0||
           (p.convocada!==undefined&&typeof p.convocada!=="boolean")||
           (p.motivo!==undefined&&p.motivo!==null&&typeof p.motivo!=="string")||
+          (p.motivoTipo!==undefined&&["","justificada","injustificada","lesao","doenca","escola","trabalho","outro"].indexOf(p.motivoTipo)<0)||
+          (p.justificada!==undefined&&p.justificada!==null&&typeof p.justificada!=="boolean")||
+          (p.minutos!==undefined&&p.minutos!==null&&!isNum(p.minutos))||
+          (p.rpe!==undefined&&p.rpe!==null&&(!isNum(p.rpe)||p.rpe<1||p.rpe>10))||
           (p.numero!==undefined&&p.numero!==null&&!isNum(p.numero)))
           r.errors.push("gestao: participante invalido");
         var key=p&&(p.cipa?"cipa:"+p.cipa:"num:"+(p.numero??"")+":"+String(p.nome||"").toLowerCase());

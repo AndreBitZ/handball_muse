@@ -166,13 +166,13 @@ const setFragmented = (dev, on) => {
   const iManA = upsA.indexOf("handball_muse_manifesto.json");
   const iCentralA = upsA.lastIndexOf("handball_muse_base_dados.json");
   check("defeito: fragmentos, manifesto e central espelho gravados por esta ordem",
-    upsA.filter(n => n.startsWith("fragmento_")).length === 12 &&
+    upsA.filter(n => n.startsWith("fragmento_")).length === 18 &&
     iFragA >= 0 && iManA > iFragA && iCentralA > iManA);
   const manifestA = drive.contentOf("handball_muse_manifesto.json");
   const centralA = drive.contentOf("handball_muse_base_dados.json");
   check("manifesto e central na mesma revisao, central espelho completo",
     manifestA.revision === centralA.revision && centralA.games.length === 2 &&
-    manifestA.fragments.length === 12 && manifestA.fragments.some(e=>e.kind==="organizacao") && manifestA.fragments.some(e=>e.kind==="playbook") && manifestA.fragments.some(e=>e.kind==="recuperacao") && manifestA.fragments.some(e=>e.kind==="coachos") && manifestA.fragments.some(e=>e.kind==="gestao"));
+    manifestA.fragments.length === 18 && manifestA.fragments.some(e=>e.kind==="organizacao") && manifestA.fragments.some(e=>e.kind==="playbook") && manifestA.fragments.some(e=>e.kind==="recuperacao") && manifestA.fragments.some(e=>e.kind==="coachos") && manifestA.fragments.some(e=>e.kind==="gestao-eventos"));
   check("fila pendentes vazia apos sucesso",
     (savedConfig(dev).pendingFragments || []).length === 0 &&
     dev.d.getElementById("driveFragmentStatus").textContent.includes("sem fragmentos pendentes"));
@@ -184,7 +184,7 @@ const setFragmented = (dev, on) => {
   const upsA2 = drive.uploadsSince(mark);
   check("segunda sync sem alteracoes: 0 fragmentos gravados (prova delta)",
     upsA2.filter(n => n.startsWith("fragmento_")).length === 0 &&
-    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 12 reutilizado(s)"));
+    dev.d.body.textContent.includes("0 fragmento(s) gravado(s), 18 reutilizado(s)"));
   check("v8.26 segunda sync sem delta: manifesto/espelho nao reescritos, revisao fica",
     !upsA2.includes("handball_muse_manifesto.json") &&
     !upsA2.includes("handball_muse_base_dados.json") &&
