@@ -1,4 +1,4 @@
-// Testes puros da sincronizacao inteligente por ascendencia (v8.144.0).
+// Testes puros da sincronizacao inteligente por ascendencia (v8.145.0).
 import assert from "node:assert/strict";
 import { HandballSmartSync } from "./app/js/46-sync-inteligente.mjs";
 import { HandballSmartSyncConflicts } from "./app/js/46b-sync-conflitos.mjs";
@@ -141,7 +141,7 @@ const fragments = ["meta", "atletas", "treinos", "fap"].map(kind => ({
   checksum: "c".repeat(64), bytes: 10 }));
 const manifest = await HandballFragments.buildManifest(fragments, 11, null,
   "2026-12-16T10:00:00.000Z",
-  { deviceId: "mac", deviceName: "Mac", role: "postgame", appVersion: "v8.144.0" },
+  { deviceId: "mac", deviceName: "Mac", role: "postgame", appVersion: "v8.145.0" },
   childHead);
 assert.equal(manifest.ancestry.revisionId, childHead.revisionId);
 assert.deepEqual(manifest.ancestry.parents, [baseHead.revisionId]);
@@ -150,5 +150,85 @@ const tampered = JSON.parse(JSON.stringify(manifest));
 tampered.ancestry.counts.realGames = 99;
 await assert.rejects(() => HandballFragments.validateManifest(tampered), /checksum/);
 n++; console.log("  ✓ manifesto ascendencia validado e adulteracao detectada");
+
+check("descendente externo legado conhecido classifica tras/divergente provado", () => {
+  const remoteHead = { version: 1, revisionId: "r51-externo", parents: ["legado-r50-abc"],
+    ancestors: ["legado-r50-abc"], revision: 51, deviceId: "migracao",
+    deviceName: "Migracao", role: null, appVersion: null, at: null,
+    contentChecksum: null, counts: {} };
+  assert.equal(HandballSmartSync.isLegacyDescendantOfKnown(remoteHead, 50), true);
+  assert.equal(HandballSmartSync.isLegacyDescendantOfKnown(remoteHead, 49), false);
+  const clean = HandballSmartSync.classifyAncestry({ localHead: null, remoteHead,
+    localDirty: false, knownRevision: 50, localHasData: true });
+  assert.equal(clean.relation, "tras"); assert.equal(clean.proven, true);
+  assert.equal(clean.externalDescendant, true);
+  const dirty = HandballSmartSync.classifyAncestry({ localHead: null, remoteHead,
+    localDirty: true, knownRevision: 50, localHasData: true });
+  assert.equal(dirty.relation, "divergente"); assert.equal(dirty.proven, true);
+});
+
+check("rev50 local + metadados vs rev51 migracao externa adopta sem conflitos", () => {
+  const writable = ["posjogo", "meta", "playbook", "recuperacao", "coachos",
+    "gestao", "gestao-eventos", "gestao-sessoes", "gestao-disponibilidade",
+    "gestao-desenvolvimento", "gestao-biblioteca", "gestao-operacao",
+    "gestao-meta", "organizacao"];
+  for (const role of ["postgame", "live"]) {
+    const local = store();
+    local.games[0].teamName = "Equipa A"; local.games[0].oppName = "Nunalves";
+    local.gestao = { events: [{ id: "ge1", date: "2026-12-30", season: "2026-27",
+      escalao: "Senior Feminino", teamName: "Equipa A", title: "Treino local",
+      participants: [], exceptions: {}, updatedAt: "2026-12-29T10:00:00.000Z" }] };
+    local.playbook = { plays: [{ id: "p1", name: "Jogada local", season: "2026-27",
+      escalao: "Senior Feminino", team: "Equipa A", phase: "ataque",
+      updatedAt: "2026-12-29T10:00:00.000Z" }], deletedPlays: {} };
+    local.photosYouth = true;
+    const remote = store();
+    remote.games[0].oppName = "SC Nun Alvares";
+    remote.games[0].events[0] = { ...remote.games[0].events[0],
+      situacao: undefined, fonteFolha: "Nunalves x Lusi", tempoBloco: "0-5" };
+    delete remote.games[0].events[0].situacao;
+    remote.games.push({ id: "g-taca", season: "2026-27", escalao: "Senior Feminino",
+      teamName: "Equipa A", oppName: "Batalha AC", date: "2026-11-07",
+      finished: true, updatedAt: "2026-12-29T23:20:00.000Z", rosters: {},
+      events: [{ id: "et1", t: 60, parte: 1, equipa: "MinhaEquipa",
+        resultado: "Golo", tipo: "Ponta", zona: "Esq" }], deletedEventIds: [] });
+    const a = HandballSmartSync.analyseRecordChanges({ base: null,
+      local: HandballSmartSync.extractRecords(local),
+      remote: HandballSmartSync.extractRecords(remote),
+      adoptRemoteExternal: true, localWritableKinds: writable });
+    assert.equal(a.conflicts.length, 0, role);
+    const applied = HandballSmartSyncConflicts.applyRecordDecisions({
+      localStore: local, remoteStore: remote, decisions: a.decisions, conflicts: [] });
+    assert.equal(applied.localStore.games.length, 2, role);
+    assert.equal(applied.localStore.games.find(g => g.id === "g1").oppName,
+      "SC Nun Alvares", role);
+    assert.equal(applied.localStore.games.find(g => g.id === "g1")
+      .events[0].fonteFolha, "Nunalves x Lusi", role);
+    assert.equal(applied.localStore.gestao.events[0].title, "Treino local", role);
+    assert.equal(applied.localStore.playbook.plays[0].name, "Jogada local", role);
+    assert.equal(applied.localStore.photosYouth, true, role);
+    assert.equal(applied.remoteStore.gestao.events[0].title, "Treino local", role);
+    // Segunda passagem sobre o resultado: 0 decisoes/conflitos.
+    const again = HandballSmartSync.analyseRecordChanges({ base: null,
+      local: HandballSmartSync.extractRecords(applied.localStore),
+      remote: HandballSmartSync.extractRecords(applied.remoteStore),
+      adoptRemoteExternal: true, localWritableKinds: writable });
+    assert.equal(again.conflicts.length, 0, role);
+    assert.equal(again.decisions.length, 0, role);
+  }
+});
+
+check("conflitos reais agrupam por jogo com resumo curto", () => {
+  const conflicts = Array.from({ length: 184 }, (_, i) => ({
+    id: "c" + i, key: "evento:g6|e" + i, domain: "evento",
+    label: "2026-27 · Senior Feminino · Equipa A · x · Nunalves · 2026-12-08 · evento 2.a parte 57' Golo",
+    descriptor: { gameId: "g6", eventId: "e" + i } }));
+  const groups = HandballSmartSync.groupConflicts(conflicts);
+  assert.equal(groups.length, 1);
+  assert.equal(groups[0].conflicts.length, 184);
+  const summary = HandballSmartSync.conflictSummaryText(conflicts);
+  assert.ok(summary.includes("184 registo(s) em 1 grupo(s)"));
+  assert.ok(summary.length < 220, summary);
+});
 
 console.log(n + "/" + n + " testes sync inteligente OK");

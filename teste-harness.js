@@ -83,7 +83,7 @@ function inlineModules() {
     "const HandballPriority=(()=>{\n"+strip(read("17-pacote-prioritario.mjs"))+"\nreturn HandballPriority;})();",
     "const HandballPlusMinus=(()=>{\n"+strip(read("19-plus-minus.mjs"))+"\nreturn HandballPlusMinus;})();",
     "const HandballDeviceSafety=(()=>{\n"+strip(read("20-seguranca-aparelhos.mjs"))+"\nreturn HandballDeviceSafety;})();",
-    "const HandballSmartSync=(()=>{\n"+strip(read("46-sync-inteligente.mjs"))+"\nreturn HandballSmartSync;})(); const HandballSmartSyncConflicts=(()=>{const {syncableStore,extractRecords,mergedObject,valueText}=HandballSmartSync;\n"+strip(read("46b-sync-conflitos.mjs"))+"\nreturn HandballSmartSyncConflicts;})();",
+    "const HandballSmartSync=(()=>{\n"+strip(read("46-sync-inteligente.mjs"))+"\nreturn HandballSmartSync;})(); const HandballSmartSyncConflicts=(()=>{const {syncableStore,extractRecords,mergedObject,valueText,groupConflicts,conflictSummaryText}=HandballSmartSync;\n"+strip(read("46b-sync-conflitos.mjs"))+"\nreturn HandballSmartSyncConflicts;})();",
     "const HandballLocalStorage=(()=>{\n"+strip(read("02b-armazenamento-local.mjs"))+"\nreturn HandballLocalStorage;})();",
     "const HandballAccessGate=(()=>{\n"+strip(read("21-bloqueio-local.mjs"))+"\nreturn HandballAccessGate;})();",
     wrap("02-store-migracao.mjs"), wrap("03-live-core.mjs"),

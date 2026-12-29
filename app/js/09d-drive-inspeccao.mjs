@@ -1,12 +1,12 @@
 // handball_muse dominio drive: 09d-drive-inspeccao.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.144.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.144.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.144.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.144.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.144.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.144.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.144.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.144.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.145.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.145.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.145.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.145.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.145.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.145.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.145.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.145.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -57,9 +57,9 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.144.0";
-import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.144.0";
-import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.144.0";
+import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.145.0";
+import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.145.0";
+import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.145.0";
 // __HM_BODY__
 export function currentWriter(revision){
   return HandballDeviceSafety.makeWriter({
@@ -312,7 +312,7 @@ export function assertSyncSafety(remote,manual,ancestryState){
 // Baseline = checksums dos fragmentos na ultima sincronizacao deste
 // aparelho (so local, em driveConfig). Sem baseline valido usa-se a
 // heuristica de edicoes locais mais recentes que a copia da Drive.
-export async function assertRoleWriteScope(remote,previousManifest,reusedFapEntry){
+export async function assertRoleWriteScope(remote,previousManifest,reusedFapEntry,opts){
   if(deviceRole()!=="postgame"||!remote) return null;
   const known=ctx.driveConfig.knownFragmentChecksums||null;
   // Baseline sobrevive a upgrade da app: o que a invalida e mudar o
@@ -334,7 +334,9 @@ export async function assertRoleWriteScope(remote,previousManifest,reusedFapEntr
   const assessment=HandballPostgameSync.assessRoleWrite({
     role:"postgame",baseline:localFragments?baseline:null,localFragments,
     localStore:ctx.store,remoteStore:remote,
-    pendingLocal:!!ctx.store.pendingDriveSync});
+    // Descendente externo adoptado: sem baseline, diferencas de jogos sao
+    // a migracao da Drive sobre a revisao conhecida, nao edicoes do Mac.
+    pendingLocal:!!ctx.store.pendingDriveSync&&!(opts&&opts.adoptRemoteExternal)});
   if(assessment.blockers.length) throw new Error(assessment.blockers.join("\n\n"));
   return assessment;
 }

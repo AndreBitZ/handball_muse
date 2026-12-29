@@ -1114,6 +1114,59 @@ const setFragmented = (dev, on) => {
     check("smart sem erros JS", ipadS.errors.length === 0 &&
       macS.errors.length === 0 && devB.errors.length === 0);
   }
+
+  // Descendente externo rev51 sobre legado rev50 conhecido, sem base
+  // comum: Mac e iPad adoptam jogos migrados e fundem Gestao local.
+  for (const role of ["postgame", "live"]) {
+    const driveX = new FakeDrive();
+    const migrated = seedStore();
+    migrated.games[0].oppName = "SC Nun Alvares";
+    migrated.games[0].events[0].fonteFolha = "Nunalves x Lusi";
+    delete migrated.games[0].events[0].situacao;
+    migrated.games.push(game("g-taca", "Sénior Feminino", "16 avos", "Batalha AC"));
+    const dbFolder = driveX.add({ name: "00 - Base de Dados", mimeType: FOLDER,
+      parents: [driveX.root.id] });
+    driveX.add({ name: "handball_muse_base_dados.json", mimeType: "application/json",
+      parents: [dbFolder.id], appProperties: { hmRevision: "51" },
+      content: JSON.stringify({ schema: "handball_muse_database", version: 2,
+        revision: 51, current: "g1", minhaEquipa: "Equipa A", equipas: [],
+        games: migrated.games, atletas: migrated.atletas, treinos: migrated.treinos,
+        deletedGames: migrated.deletedGames, deletedTreinos: {},
+        deletedAtletas: {}, fap: migrated.fap,
+        posjogo: { games: {}, deletedGames: migrated.deletedGames,
+          marginPatterns: { byCategory: {} } },
+        ancestry: { version: 1, revisionId: "r51-externo-teste",
+          parents: ["legado-r50-abc"], ancestors: ["legado-r50-abc"],
+          revision: 51, deviceId: "migracao", deviceName: "Migracao",
+          role: null, appVersion: null, at: "2026-12-29T23:20:00.000Z",
+          contentChecksum: "a".repeat(64),
+          counts: { realGames: 3, realEvents: 3, atletas: 1 } } }) });
+    const localX = seedStore();
+    localX.gestao = { events: [{ id: "ge-local", date: "2026-12-30",
+      season: "2026-27", escalao: "Sénior Feminino", teamName: "Equipa A",
+      title: "Sessao local", participants: [], exceptions: {},
+      updatedAt: "2026-12-29T18:00:00.000Z" }] };
+    localX.photosYouth = true;
+    const devX = makeDevice(driveX, localX, { fragmented: true,
+      fragmentedExplicit: true, lastRevision: 50, deviceRole: role,
+      deviceName: role === "postgame" ? "Mac M3 Pro" : "iPad Ao vivo",
+      localDeviceId: role + "-externo" });
+    await devX.ctx.syncCloudDatabase(true);
+    check("externo rev51 " + role + " adopta migrados e preserva Gestao local",
+      devX.ctx.store.games.length === 3 &&
+      devX.ctx.store.games.find(g => g.id === "g1").oppName === "SC Nun Alvares" &&
+      devX.ctx.store.gestao.events.some(e => e.title === "Sessao local") &&
+      devX.ctx.store.photosYouth === true &&
+      devX.d.body.textContent.includes("Descendente externo adoptado") &&
+      devX.errors.length === 0);
+    mark = driveX.calls.length;
+    await devX.ctx.syncCloudDatabase(true);
+    const upsX2 = driveX.uploadsSince(mark);
+    check("externo rev51 " + role + " segunda sync 0 fragmentos/central/manifesto",
+      upsX2.filter(n => n.startsWith("fragmento_")).length === 0 &&
+      !upsX2.includes("handball_muse_base_dados.json") &&
+      !upsX2.includes("handball_muse_manifesto.json"));
+  }
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
     devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&
     devLegado.errors.length === 0 && devExplicito.errors.length === 0);

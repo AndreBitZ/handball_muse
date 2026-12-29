@@ -1,17 +1,17 @@
 // @ts-check
-// Sincronizacao inteligente por ascendencia (v8.144.0).
+// Sincronizacao inteligente por ascendencia (v8.145.0).
 // A revisao publicada tem ID unico, pai(s), ascendentes, aparelho,
 // checksum de conteudo e contagens. A relacao aparelho/Drive decide-se
 // por ascendencia e por registos alterados desde a base comum local,
 // nunca pela hora do relogio. Este modulo e puro excepto o modal de
 // conflitos; rede, Drive e persistencia ficam em 09h.
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.144.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.144.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.144.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.144.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.144.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.144.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.144.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.145.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.145.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.145.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.145.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.145.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.145.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.145.0";
 
 export const ANCESTRY_VERSION = 1;
 export const SYNC_RELATIONS = Object.freeze({
@@ -85,12 +85,24 @@ export function ancestryFromRemote(remote, manifest) {
 export const isAncestorId = (id, ancestry) => !!id && !!ancestry &&
   (ancestry.revisionId === id || ancestry.parents.includes(id) ||
    ancestry.ancestors.includes(id));
+// Descendente externo de revisao legada conhecida: a Drive avancou por
+// escritor externo (ex.: migracao) a partir da revisao que este aparelho
+// ja conhecia, sem base comum local guardada. A ascendencia prova-o pelo
+// pai/ascendente "legado-r<conhecida>-...".
+export function isLegacyDescendantOfKnown(remoteHead, knownRevision) {
+  const remote = sanitizeAncestry(remoteHead);
+  const known = Math.max(0, Math.floor(Number(knownRevision) || 0));
+  if (!remote || !known || remote.revision <= known) return false;
+  const prefix = "legado-r" + known + "-";
+  return [...remote.parents, ...remote.ancestors]
+    .some(id => String(id).startsWith(prefix));
+}
 export function classifyAncestry(input) {
   const o = input || {}, local = sanitizeAncestry(o.localHead),
     remote = sanitizeAncestry(o.remoteHead);
   const dirty = !!o.localDirty, known = Math.max(0, Number(o.knownRevision) || 0);
-  const out = (relation, reason, proven) => ({ relation,
-    label: SYNC_RELATIONS[relation], reason, proven: !!proven,
+  const out = (relation, reason, proven, extra) => ({ relation,
+    label: SYNC_RELATIONS[relation], reason, proven: !!proven, ...(extra || {}),
     localHead: local, remoteHead: remote,
     commonAncestor: local && remote
       ? [local.revisionId, ...local.ancestors].find(id => isAncestorId(id, remote)) || null
@@ -110,6 +122,11 @@ export function classifyAncestry(input) {
     return out("frente", "Este aparelho descende da revisao da Drive; publicar avanca/substitui a Drive.", true);
   if (local && remote)
     return out("divergente", "Nenhuma revisao descende da outra; fundir por registos desde a base comum.", !!o.hasBase);
+  if (!local && isLegacyDescendantOfKnown(remote, known))
+    return out(dirty ? "divergente" : "tras",
+      dirty ? "A Drive descende da revisao legada conhecida deste aparelho (escritor externo/migracao) e este aparelho tem metadados locais por publicar: adoptar jogos/eventos/atletas/FAP da Drive e fundir os metadados locais, sem conflitos evento a evento."
+        : "A Drive descende da revisao legada conhecida deste aparelho (escritor externo/migracao); descarregar e substituir a copia local.",
+      true, { externalDescendant: true });
   if (o.firstConnection && !o.localHasData && !dirty)
     return out("tras", "Primeira ligacao sem dados locais: adoptar a base da Drive.");
   if (remote.revision > known)
@@ -613,6 +630,33 @@ function containsCipa(value, cipa) {
 }
 export function analyseRecordChanges(input) {
   const o = input || {}, base = o.base || null, local = o.local, remote = o.remote;
+  // Adopcao de descendente externo sem base comum: registos presentes nos
+  // dois lados diferem porque a Drive migrou/corrigiu sobre a revisao
+  // conhecida, nao porque este aparelho os editou. Dominios de metadados
+  // locais (pos-jogo/Playbook/recuperacao/Coach OS/Gestao/preferencias/
+  // organizacao manual) ficam com o valor local; o resto adopta a Drive.
+  // Registo presente so num lado nunca se apaga: fica o lado presente
+  // (jogo novo da Drive entra, jogo local novo nao se perde).
+  if (!base && o.adoptRemoteExternal) {
+    const writable = new Set(o.localWritableKinds || []);
+    const keys = new Set([...local.keys(), ...remote.keys()]);
+    const decisions = [], localChanged = [], remoteChanged = [];
+    keys.forEach(key => {
+      const l = local.get(key) || null, r = remote.get(key) || null;
+      const ref = l || r;
+      if ((l?.hash || "ausente") === (r?.hash || "ausente")) return;
+      let chosen, side;
+      if (l && r) {
+        const localWins = writable.has(ref.writableKind);
+        chosen = localWins ? l : r; side = localWins ? "local" : "remote";
+      } else { chosen = l || r; side = l ? "local" : "remote"; }
+      decisions.push({ key, chosen, side, ref });
+      (side === "local" ? localChanged : remoteChanged).push(key);
+    });
+    return { decisions, conflicts: [], localChanged, remoteChanged,
+      localDirty: localChanged.length > 0,
+      remoteDirty: remoteChanged.length > 0, adoptedExternal: true };
+  }
   const keys = new Set([...(base ? base.keys() : []), ...local.keys(), ...remote.keys()]);
   const decisions = [], conflicts = [], suppressed = new Set();
   const changed = (side, rec, baseRec) => {
@@ -640,6 +684,7 @@ export function analyseRecordChanges(input) {
       domain: parent.ref.domain, label: parent.ref.label, scope: parent.ref.scope,
       writableKind: parent.ref.writableKind, reason,
       base: parent.base, local: l, remote: r, groupKeys: unique,
+      descriptor: parent.ref.descriptor || {},
       fields: fieldDiffs(parent.base?.value, l?.value, r?.value) });
   };
   // Apagar pai contra editar filho/dependente: um so conflito, sem perda.
@@ -695,6 +740,7 @@ export function analyseRecordChanges(input) {
       scope: pair.ref.scope, writableKind: "recuperacao",
       reason: "Mesmo dia/equipa/atleta criado ou editado nos dois aparelhos com registos diferentes.",
       base: pair.base, local: pair.local, remote: other.remote,
+      descriptor: pair.ref.descriptor || {},
       groupKeys, synthetic: "recuperacao-ambito",
       fields: fieldDiffs(pair.base?.value, pair.local?.value, other.remote?.value) });
   });
@@ -736,6 +782,7 @@ export function analyseRecordChanges(input) {
         writableKind: ref.writableKind,
         reason: "Um aparelho apagou e o outro editou/criou o mesmo registo.",
         base: b, local: l, remote: r, groupKeys: [item.key],
+        descriptor: ref.descriptor || {},
         fields: fieldDiffs(b?.value, l?.value, r?.value) });
       return;
     }
@@ -753,6 +800,7 @@ export function analyseRecordChanges(input) {
       reason: "Mesmo registo editado nos dois aparelhos" +
         (merged?.conflicts?.length ? " nos campos " + merged.conflicts.join(", ") : "") + ".",
       base: b, local: l, remote: r, groupKeys: [item.key],
+      descriptor: ref.descriptor || {},
       fields: fieldDiffs(b?.value, l?.value, r?.value),
       conflictingFields: merged?.conflicts || [] });
   });
@@ -771,6 +819,48 @@ export function valueText(value) {
   }
   return text(value, 120);
 }
+// Conflitos reais agrupados por jogo/dominio: resumo legivel, nunca uma
+// parede de milhares de linhas evento a evento.
+export function conflictGroupKey(conflict) {
+  const gameId = conflict?.descriptor?.gameId;
+  if (gameId && ["evento", "stint", "posjogo", "corte", "seleccao",
+    "exportacao", "calibracao"].includes(conflict.domain) ||
+    (gameId && String(conflict.domain || "").startsWith("posjogo-")))
+    return "jogo:" + gameId;
+  if (conflict?.domain === "jogo") return "jogo:" + (conflict.descriptor?.gameId || conflict.key);
+  return "registo:" + conflict.key;
+}
+export function groupConflicts(conflicts) {
+  const groups = new Map();
+  (conflicts || []).forEach(conflict => {
+    const key = conflictGroupKey(conflict);
+    if (!groups.has(key)) {
+      const label = key.startsWith("jogo:")
+        ? String(conflict.label || "Jogo").split(" · evento")[0]
+            .split(" · sete em campo")[0].replace(/^Pos-jogo · /, "")
+        : conflict.label;
+      groups.set(key, { key, label, scope: conflict.scope || "",
+        conflicts: [], domains: {} });
+    }
+    const group = groups.get(key);
+    group.conflicts.push(conflict);
+    group.domains[conflict.domain] = (group.domains[conflict.domain] || 0) + 1;
+  });
+  return [...groups.values()];
+}
+export function conflictSummaryText(conflicts, maxGroups = 6) {
+  const list = conflicts || [];
+  if (!list.length) return "sem conflitos";
+  const groups = groupConflicts(list);
+  const shown = groups.slice(0, maxGroups).map(group => {
+    const parts = Object.entries(group.domains)
+      .map(([domain, count]) => count + " " + domain).join(", ");
+    return group.label + " (" + parts + ")";
+  });
+  return list.length + " registo(s) em " + groups.length + " grupo(s): " +
+    shown.join("; ") +
+    (groups.length > maxGroups ? "; +" + (groups.length - maxGroups) + " grupo(s)" : "");
+}
 export function conflictSummary(conflict) {
   return { id: conflict.id, label: conflict.label, scope: conflict.scope || "",
     reason: conflict.reason,
@@ -780,8 +870,10 @@ export function conflictSummary(conflict) {
 }
 export const HandballSmartSync = Object.freeze({
   ANCESTRY_VERSION, SYNC_RELATIONS, sanitizeCounts, sanitizeAncestry,
-  legacyAncestry, ancestryFromRemote, isAncestorId, classifyAncestry,
+  legacyAncestry, ancestryFromRemote, isAncestorId, isLegacyDescendantOfKnown,
+  classifyAncestry,
   makeAncestry, ancestryText, syncableStore, extractRecords, recordsChanged,
   contentChecksumForStore, contentChecksumForFragments, analyseRecordChanges,
+  conflictGroupKey, groupConflicts, conflictSummaryText,
   conflictSummary, valueText, fieldDiffs, mergedObject
 });

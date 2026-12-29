@@ -158,3 +158,15 @@ ascendencia e registos alterados desde a base comum local, nao pelo relogio.
   usa o merge existente uma vez para estabelecer a revisao-pai; depois disso
   conflito do mesmo registo pede escolha. Sem base comum guardada, a
   comparacao por fragmentos pode pedir mais escolhas, sem perda silenciosa.
+
+## v8.145.0 — descendente externo de revisao legada conhecida
+
+Defeito rev51: migracao externa publicou filha de `legado-r50-...` e os
+aparelhos, sem base comum local, trataram 1.157 eventos migrados J1-J6 e
+9 jogos como conflitos, com parede de linhas no Mac. Correccao: pai/
+ascendente `legado-r<revisao-conhecida>-...` prova descendencia externa.
+Mac e iPad adoptam jogos/eventos/atletas/treinos/FAP/minhaEquipa da Drive e
+fundem metadados locais (pos-jogo, Playbook, recuperacao, Coach OS, Gestao,
+preferencias, organizacao manual) sem conflitos evento a evento; registo
+presente so num lado nunca se apaga. Conflitos reais agrupam-se por jogo/
+dominio no modal e nas mensagens, com resumo curto e uma escolha por grupo.

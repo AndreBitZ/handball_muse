@@ -1,11 +1,11 @@
 // @ts-check
 // Aplicacao de decisoes e modal de conflitos da sincronizacao inteligente.
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.144.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.144.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.144.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.144.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.144.0";
-import { syncableStore, extractRecords, mergedObject, valueText } from "./46-sync-inteligente.mjs?v=v8.144.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.145.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.145.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.145.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.145.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.145.0";
+import { syncableStore, extractRecords, mergedObject, valueText, groupConflicts, conflictSummaryText } from "./46-sync-inteligente.mjs?v=v8.145.0";
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const text = (v, max = 160) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -60,9 +60,13 @@ function applyRecord(store, rec, chosen, other) {
         delete store.deletedGames[rec.id];
         if (store.posjogo?.deletedGames) delete store.posjogo.deletedGames[rec.id];
         const prev = (store.games || []).find(g => g.id === rec.id) || {};
-        setArrayRecord(store.games, rec.id, { ...prev, ...val,
+        setArrayRecord(store.games, rec.id, { ...val,
           events: prev.events || [], lineupStints: prev.lineupStints || [],
-          deletedEventIds: prev.deletedEventIds || [] });
+          deletedEventIds: prev.deletedEventIds || [],
+          ...(prev.fastMode !== undefined ? { fastMode: prev.fastMode } : {}),
+          ...(prev.focusPlayer !== undefined ? { focusPlayer: prev.focusPlayer } : {}),
+          ...(prev.clockStart !== undefined ? { clockStart: prev.clockStart } : {}),
+          ...(prev.clockElapsed !== undefined ? { clockElapsed: prev.clockElapsed } : {}) });
       }
       return;
     }
@@ -94,7 +98,7 @@ function applyRecord(store, rec, chosen, other) {
         delete store.atletas[rec.id]; store.deletedAtletas[rec.id] = deletedAt;
       } else {
         delete store.deletedAtletas[rec.id];
-        store.atletas[rec.id] = { ...(store.atletas[rec.id] || {}), ...val,
+        store.atletas[rec.id] = { ...val,
           inscricoes: store.atletas[rec.id]?.inscricoes || val.inscricoes || [],
           inscricoesRemovidas: store.atletas[rec.id]?.inscricoesRemovidas || [],
           perfilNotas: store.atletas[rec.id]?.perfilNotas || val.perfilNotas,
@@ -140,7 +144,7 @@ function applyRecord(store, rec, chosen, other) {
         delete store.deletedTreinos[rec.id];
         const prev = (store.treinos || []).find(t => t.id === rec.id) || {};
         setArrayRecord(store.treinos, rec.id,
-          { ...prev, ...val, presencas: prev.presencas || [] });
+          { ...val, presencas: prev.presencas || [] });
       }
       return;
     }
@@ -163,7 +167,7 @@ function applyRecord(store, rec, chosen, other) {
       } else {
         delete store.posjogo.deletedGames[d.gameId];
         const prev = store.posjogo.games[d.gameId] || {};
-        store.posjogo.games[d.gameId] = { ...prev, ...val,
+        store.posjogo.games[d.gameId] = { ...val,
           clips: prev.clips || {}, deletedClips: prev.deletedClips || {},
           selections: prev.selections || [], deletedSelections: prev.deletedSelections || {},
           exports: prev.exports || [], calibrationPoints: prev.calibrationPoints || [],
@@ -250,7 +254,7 @@ function applyRecord(store, rec, chosen, other) {
       const prev = store.coachOs.escaloes[d.escalaoKey] || {};
       if (val === null) delete store.coachOs.escaloes[d.escalaoKey];
       else store.coachOs.escaloes[d.escalaoKey] =
-        { ...prev, ...val, habitChecks: prev.habitChecks || {} };
+        { ...val, habitChecks: prev.habitChecks || {} };
       return;
     }
     case "coachos-habito": {
@@ -274,7 +278,7 @@ function applyRecord(store, rec, chosen, other) {
         delete store.gestao.deletedEvents[rec.id];
         const prev = store.gestao.events.find(e => e.id === rec.id) || {};
         setArrayRecord(store.gestao.events, rec.id,
-          { ...prev, ...val, participants: prev.participants || [],
+          { ...val, participants: prev.participants || [],
             exceptions: prev.exceptions || {} });
       }
       return;
@@ -436,83 +440,59 @@ export function resolveConflictsUi(conflicts, opts) {
     applyBtn.type = "button"; applyBtn.className = "hm-btn hm-btn-primary";
     applyBtn.textContent = "Aplicar escolhas e sincronizar"; applyBtn.disabled = true;
     const refresh = () => {
-      applyBtn.disabled = !list.every(c => {
-        const choice = choices[c.id];
-        if (!choice) return false;
-        if (choice.fields) return (c.conflictingFields || [])
-          .every(f => choice.fields[f]);
-        return true;
-      });
+      applyBtn.disabled = !list.every(c => !!choices[c.id]);
     };
-    list.forEach(conflict => {
+    // Agrupado por jogo/dominio: uma escolha por grupo, resumo legivel e
+    // no maximo 3 exemplos — nunca milhares de linhas evento a evento.
+    groupConflicts(list).forEach(group => {
       const section = document.createElement("section");
       section.style.borderTop = "1px solid var(--hm-border,#94a3b8)";
       section.style.padding = "14px 0";
-      const h = document.createElement("h3"); h.textContent = conflict.label;
+      const h = document.createElement("h3");
+      h.textContent = group.label + (group.conflicts.length > 1
+        ? " — " + group.conflicts.length + " registo(s) em conflito" : "");
       const meta = document.createElement("p");
-      meta.textContent = [conflict.scope, conflict.reason].filter(Boolean).join(" · ");
+      meta.textContent = [group.scope,
+        group.conflicts[0]?.reason,
+        group.conflicts.length > 1 ? conflictSummaryText(group.conflicts, 1) : ""]
+        .filter(Boolean).join(" · ");
       section.append(h, meta);
-      const fields = (conflict.fields || []).filter(f => f.field !== "cipa");
-      if (fields.length) {
-        const table = document.createElement("div");
-        fields.slice(0, 12).forEach(f => {
-          const row = document.createElement("div");
-          row.textContent = f.field + " — base: " + valueText(f.base) +
-            " · este aparelho: " + valueText(f.local) +
-            " · Drive: " + valueText(f.remote);
-          table.appendChild(row);
-        });
-        section.appendChild(table);
-      } else {
+      group.conflicts.slice(0, 3).forEach(conflict => {
+        const fields = (conflict.fields || []).filter(f => f.field !== "cipa");
         const row = document.createElement("div");
-        row.textContent = "Este aparelho: " +
-          (conflict.local?.value === null || !conflict.local ? "apagado" : valueText(conflict.local.value)) +
-          " · Drive: " +
-          (conflict.remote?.value === null || !conflict.remote ? "apagado" : valueText(conflict.remote.value));
+        row.textContent = (group.conflicts.length > 1 ? conflict.label + " — " : "") +
+          (fields.length
+            ? fields.slice(0, 4).map(f => f.field + ": este aparelho " +
+                valueText(f.local) + " · Drive " + valueText(f.remote)).join("; ")
+            : "Este aparelho: " +
+              (conflict.local?.value === null || !conflict.local ? "apagado" : valueText(conflict.local.value)) +
+              " · Drive: " +
+              (conflict.remote?.value === null || !conflict.remote ? "apagado" : valueText(conflict.remote.value)));
         section.appendChild(row);
+      });
+      if (group.conflicts.length > 3) {
+        const more = document.createElement("div");
+        more.textContent = "+" + (group.conflicts.length - 3) +
+          " registo(s) do mesmo grupo; a escolha abaixo aplica-se a todos.";
+        section.appendChild(more);
       }
-      const useFields = conflict.conflictingFields?.length &&
-        conflict.local?.value && conflict.remote?.value && !conflict.groupKeys?.length;
-      if (useFields) {
-        choices[conflict.id] = { side: "fundido", fields: {} };
-        conflict.conflictingFields.forEach(field => {
-          const row = document.createElement("div");
-          const label = document.createElement("strong");
-          label.textContent = field + ": "; row.appendChild(label);
-          ["local", "remote"].forEach(side => {
-            const lab = document.createElement("label");
-            const radio = document.createElement("input");
-            radio.type = "radio"; radio.name = conflict.id + "-" + field;
-            radio.value = side; radio.dataset.conflictId = conflict.id;
-            radio.dataset.field = field; radio.dataset.side = side;
-            radio.addEventListener("change", () => {
-              choices[conflict.id].fields[field] = side; refresh();
-            });
-            lab.append(radio, document.createTextNode(
-              side === "local" ? " este aparelho " : " Drive "));
-            row.appendChild(lab);
+      const row = document.createElement("div"); row.className = "row hm-dialog-actions";
+      [["local", "Manter este aparelho"], ["remote", "Usar Drive"]].forEach(([side, label]) => {
+        const btn = document.createElement("button");
+        btn.type = "button"; btn.className = "hm-btn";
+        btn.textContent = label; btn.dataset.groupKey = group.key;
+        btn.dataset.side = side;
+        btn.addEventListener("click", () => {
+          group.conflicts.forEach(c => { choices[c.id] = side; });
+          row.querySelectorAll("button").forEach(b => {
+            b.classList.toggle("hm-btn-primary", b === btn);
+            b.setAttribute("aria-pressed", b === btn ? "true" : "false");
           });
-          section.appendChild(row);
+          refresh();
         });
-      } else {
-        const row = document.createElement("div"); row.className = "row hm-dialog-actions";
-        [["local", "Manter este aparelho"], ["remote", "Usar Drive"]].forEach(([side, label]) => {
-          const btn = document.createElement("button");
-          btn.type = "button"; btn.className = "hm-btn";
-          btn.textContent = label; btn.dataset.conflictId = conflict.id;
-          btn.dataset.side = side;
-          btn.addEventListener("click", () => {
-            choices[conflict.id] = side;
-            row.querySelectorAll("button").forEach(b => {
-              b.classList.toggle("hm-btn-primary", b === btn);
-              b.setAttribute("aria-pressed", b === btn ? "true" : "false");
-            });
-            refresh();
-          });
-          row.appendChild(btn);
-        });
-        section.appendChild(row);
-      }
+        row.appendChild(btn);
+      });
+      section.appendChild(row);
       card.appendChild(section);
     });
     const actions = document.createElement("div"); actions.className = "row hm-dialog-actions";
