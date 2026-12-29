@@ -1,0 +1,333 @@
+// handball_muse 43-campeonatos.mjs - analise individual de cada
+// campeonato: pais -> epoca -> genero -> escalao -> competicao ->
+// fase/zona. Um ambito de cada vez, nunca misturado, nunca limitado
+// as equipas treinadas. Dados obtidos e Dados FAP sempre separados.
+// Reutiliza aggregateEvents, mapas de zonas e tendencias existentes.
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.139.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.139.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.139.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.139.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.139.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.139.0";
+const $ = id => document.getElementById(id);
+const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
+const scoreOf = (...a) => callModule("scoreOf", ...a);
+const LEVELS = ["countryId", "season", "genero", "escalaoBase", "competitionId", "phaseId"];
+const sel = { countryId: "", season: "", genero: "", escalaoBase: "",
+  competitionId: "", phaseId: "", mapTeam: "", trendTeam: "" };
+const pct = (a, b) => b ? Math.round(1000 * a / b) / 10 + "%" : "—";
+const num = (v, d = 1) => v == null || !isFinite(v) ? "—" : fmtPt(v, d);
+const keyOf = s => semAcentos(String(s || "")).toLowerCase().trim();
+const table = (head, rows) => `<div class="tableWrap"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
+const section = (title, sub, body, fap) => `<section class="relSection${fap ? " relSectionFap" : ""}"><div class="relSectionHead"><span>${fap ? "Dados FAP · oficial" : "Dados obtidos · app"}</span><h3>${title}</h3><p>${sub}</p></div>${body}</section>`;
+
+function scopes() {
+  HandballOrganization.applyOrganization(ctx.store);
+  const org = ctx.store.organizacao || {};
+  const map = new Map();
+  const add = f => {
+    if (!f.phaseId) return;
+    const cur = map.get(f.phaseId) || {};
+    for (const [k, v] of Object.entries(f)) if (v && !cur[k]) cur[k] = v;
+    cur.genero = cur.genero || normalizeGenero("", cur.escalao);
+    cur.escalaoBase = cur.escalaoBase || escalaoBase(cur.escalao || "");
+    map.set(f.phaseId, cur);
+  };
+  const comps = new Map((org.competitions || []).map(c => [c.id, c]));
+  (org.phases || []).forEach(ph => {
+    const c = comps.get(ph.competitionId) || {};
+    add({ countryId: ph.countryId || c.countryId, countryName: ph.countryName || c.countryName,
+      season: ph.season || c.season, genero: ph.genero || c.genero,
+      escalao: ph.escalao || c.escalao, escalaoBase: ph.escalaoBase || c.escalaoBase,
+      competitionId: ph.competitionId, competitionName: c.name || "",
+      phaseId: ph.id, phaseLabel: ph.label || "" });
+  });
+  (ctx.store.games || []).filter(g => !g.teste).forEach(g => {
+    const p = HandballOrganization.parseCompetition(g.competition,
+      { season: g.season, escalao: g.escalao, countryId: g.countryId,
+        countryName: g.countryName, phaseName: g.phaseName, zone: g.zone });
+    add({ countryId: g.countryId || p.country.id, countryName: g.countryName || p.country.name,
+      season: g.season || p.season, genero: normalizeGenero(g.genero, g.escalao),
+      escalao: g.escalao, competitionId: g.competitionEntityId || p.competitionId,
+      competitionName: g.competitionName || p.name,
+      phaseId: g.phaseEntityId || p.phaseId, phaseLabel: g.phaseLabel || p.phaseLabel });
+  });
+  Object.entries(ctx.store.fap?.escaloes || {}).forEach(([key, esc]) => {
+    const escalao = normalizeEscalao(esc.label || esc.escalao, key);
+    const season = officialCollectionSeason(ctx.store.fap, esc) || esc.epoca || "";
+    const p = HandballOrganization.parseCompetition(esc.competicao || "",
+      { season, escalao, countryId: esc.countryId, countryName: esc.countryName || esc.pais,
+        phaseName: esc.faseNome, zone: esc.zona });
+    add({ countryId: p.country.id, countryName: p.country.name, season,
+      genero: normalizeGenero(esc.genero, escalao), escalao,
+      competitionId: p.competitionId, competitionName: p.name,
+      phaseId: p.phaseId, phaseLabel: p.phaseLabel, fapKey: key });
+  });
+  const escOrder = ["Sénior", "Sub18", "Sub16", "Sub14", "Sub12"];
+  return [...map.values()].sort((a, b) =>
+    String(b.season).localeCompare(String(a.season)) ||
+    String(a.countryName).localeCompare(String(b.countryName), "pt") ||
+    String(a.genero).localeCompare(String(b.genero)) ||
+    escOrder.indexOf(a.escalaoBase) - escOrder.indexOf(b.escalaoBase) ||
+    String(a.competitionName).localeCompare(String(b.competitionName), "pt") ||
+    String(a.phaseLabel).localeCompare(String(b.phaseLabel), "pt"));
+}
+function normalizeSel(list, changed) {
+  const upto = changed ? LEVELS.indexOf(changed) : LEVELS.length - 1;
+  let pool = list.filter(s => LEVELS.slice(0, upto + 1)
+    .every(k => !sel[k] || s[k] === sel[k]));
+  if (!pool.length) pool = list;
+  const first = pool[0];
+  if (first) LEVELS.forEach((k, i) => { if (i > upto || !sel[k]) sel[k] = first[k] || ""; });
+  return list.find(s => LEVELS.every(k => s[k] === sel[k])) || first || null;
+}
+function optionsFor(list, level) {
+  const i = LEVELS.indexOf(level);
+  const pool = list.filter(s => LEVELS.slice(0, i).every(k => s[k] === sel[k]));
+  const seen = new Map();
+  pool.forEach(s => { if (s[level] && !seen.has(s[level])) seen.set(s[level], s); });
+  return [...seen.values()];
+}
+const labelFor = (level, s) => level === "countryId" ? s.countryName
+  : level === "genero" ? generoLabel(s.genero, s.escalao)
+  : level === "competitionId" ? s.competitionName
+  : level === "phaseId" ? (s.phaseLabel || "Fase por definir") : s[level];
+
+function gameScopeId(g) {
+  const p = HandballOrganization.parseCompetition(g.competition,
+    { season: g.season, escalao: g.escalao, countryId: g.countryId,
+      countryName: g.countryName, phaseName: g.phaseName, zone: g.zone });
+  return g.phaseEntityId || p.phaseId;
+}
+
+export function renderCampeonatosTab() {
+  const panel = $("panel-campeonatos"); if (!panel) return;
+  const list = scopes();
+  if (!list.length) {
+    panel.innerHTML = `<section class="hm-card hm-card-pad"><div class="screenHero">
+      <span class="screenEyebrow">Campeonatos</span><h2>Sem campeonatos neste aparelho</h2>
+      <p>Sincroniza com a Drive em Definições ou regista um jogo. Nada é inventado.</p></div></section>`;
+    return;
+  }
+  const scope = normalizeSel(list);
+  const games = (ctx.store.games || []).filter(g => !g.teste && gameScopeId(g) === scope.phaseId)
+    .sort((a, b) => String(b.date).localeCompare(String(a.date)));
+  const finished = games.filter(g => g.finished);
+  const testeCount = (ctx.store.games || []).filter(g => g.teste && gameScopeId(g) === scope.phaseId).length;
+  const agg = aggregateEvents(finished,
+    { season: scope.season, escalaoBase: scope.escalaoBase, genero: scope.genero });
+  const org = ctx.store.organizacao || {};
+  const fapEsc = scope.fapKey && ctx.store.fap?.escaloes?.[scope.fapKey];
+  const fapOk = fapEsc && (officialCollectionSeason(ctx.store.fap, fapEsc) || fapEsc.epoca) === scope.season
+    ? fapEsc : null;
+  // Equipas do ambito: participacoes + FAP + agregados obtidos.
+  const teams = new Map();
+  const ensureTeam = (name, id) => {
+    const k = id || keyOf(name); if (!k) return null;
+    if (!teams.has(k)) teams.set(k, { name, agg: null, fap: null, clas: null });
+    return teams.get(k);
+  };
+  (org.participations || []).filter(r => r.phaseId === scope.phaseId)
+    .forEach(r => ensureTeam(r.teamEntityName, r.teamEntityId));
+  Object.values(agg.teams).forEach(t => { const e = ensureTeam(t.name, t.teamEntityId); if (e) e.agg = t; });
+  if (fapOk) {
+    (fapOk.equipas || []).forEach(ft => {
+      const ent = HandballOrganization.teamEntityFor(ft.nome, scope.escalao);
+      const e = ensureTeam(ent.teamEntityName, ent.teamEntityId) ||
+        [...teams.values()].find(x => keyOf(x.name) === keyOf(ft.nome));
+      if (e) e.fap = ft;
+    });
+    (fapOk.classificacao || []).forEach(c => {
+      const e = [...teams.values()].find(x => keyOf(x.name) === keyOf(c.equipa || c.nome)) ||
+        ensureTeam(c.equipa || c.nome);
+      if (e) e.clas = c;
+    });
+  }
+  const teamRows = [...teams.values()].map(e => {
+    const a = e.agg;
+    return { ...e, jogos: a?.games || 0, v: a?.wins || 0, e: a?.draws || 0, d: a?.losses || 0,
+      gm: a?.goals || 0, gs: a?.conceded || 0,
+      pts: a ? 3 * a.wins + 2 * a.draws + a.losses : null };
+  }).sort((x, y) => (y.pts ?? -1) - (x.pts ?? -1) || (y.gm - y.gs) - (x.gm - x.gs) ||
+    y.gm - x.gm || x.name.localeCompare(y.name, "pt"));
+  const players = Object.values(agg.players).filter(p => p.name);
+  const gks = Object.values(agg.goalkeepers).filter(g => g.identified !== false);
+  const events = finished.reduce((n, g) => n + (g.events || []).length, 0);
+  const fapGames = fapOk ? [...new Map([...(fapOk.calendario || []), ...(fapOk.jogos || [])]
+    .map(j => [[j.data, j.casa, j.fora].join("|"), j])).values()]
+    .sort((a, b) => String(a.data).localeCompare(String(b.data))) : [];
+
+  const selectHtml = (level, label) => `<label>${label} <select id="champ-${level}" data-champ-level="${level}">
+    ${optionsFor(list, level).map(s => `<option value="${escHtml(s[level])}"${s[level] === sel[level] ? " selected" : ""}>${escHtml(labelFor(level, s))}</option>`).join("")}</select></label>`;
+  const obtainedStandings = teamRows.length ? `<div class="tableWrap"><table>
+    <thead><tr><th>#</th><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Dif</th><th>Pts obtidos</th></tr></thead>
+    <tbody>${teamRows.map((t, i) => `<tr><td>${t.jogos ? i + 1 : "—"}</td><td><b>${escHtml(t.name)}</b>${t.jogos ? "" : " <small>sem jogos obtidos</small>"}</td>
+      <td>${t.jogos}</td><td>${t.v}-${t.e}-${t.d}</td><td>${t.gm}</td><td>${t.gs}</td><td>${t.gm - t.gs}</td>
+      <td>${t.pts ?? "—"}</td></tr>`).join("")}</tbody></table></div>
+    <p class="hint">Pontos obtidos 3/2/1 só dos ${finished.length} jogo(s) terminados registados na app neste campeonato. Não é a classificação oficial.</p>`
+    : `<p class="emptyState">Sem equipas neste campeonato.</p>`;
+  const collective = `<div class="tableWrap"><table>
+    <thead><tr><th>Equipa</th><th>J</th><th>GM/j</th><th>GS/j</th><th>Rem/j</th><th>Ef. remate</th>
+    <th>xG/j (n)</th><th>xG sofr./j</th><th>Perdas/j</th><th>PACE simples/j</th><th>7m G/C</th><th>Excl.</th><th>GR ef. (def/enf)</th></tr></thead>
+    <tbody>${teamRows.map(t => { const a = t.agg; if (!a) return `<tr><td><b>${escHtml(t.name)}</b></td><td>0</td><td colspan="11">sem jogos obtidos — sem leitura inventada</td></tr>`;
+      const enf = a.saves + a.conceded;
+      return `<tr><td><b>${escHtml(t.name)}</b></td><td>${a.games}</td><td>${num(a.perGame.goals)}</td>
+      <td>${num(a.perGame.conceded)}</td><td>${num(a.perGame.shots)}</td>
+      <td>${a.goals}/${a.shots} · ${pct(a.goals, a.shots)}</td>
+      <td>${num(a.perGame.xg, 2)} (n=${a.xgShots})</td><td>${num(a.perGame.xgAgainst, 2)} (n=${a.xgShotsAgainst})</td>
+      <td>${num(a.perGame.perdasSemRemate)}</td><td>${num(a.perGame.paceSimples)}</td>
+      <td>${a.seteWon}/${a.seteConceded}</td><td>${a.excl}</td>
+      <td>${pct(a.saves, enf)} (${a.saves}/${enf})</td></tr>`; }).join("")}</tbody></table></div>
+    <p class="hint">Confronto só dentro deste campeonato/fase. PACE simples = remates + perdas sem remate + blocos sofridos. xG total por jogo com n de remates com xG conhecido.</p>`;
+
+  const ratingPool = players.filter(p => p.minutes >= SAMPLE_RULES.rankingMinutes);
+  const rankCard = (title, rows, note) => `<article class="hm-card relFocusCard"><h4>${title}</h4>
+    ${rows.length ? `<ol>${rows.map(r => `<li>${r}</li>`).join("")}</ol>` : ""}<p class="hint">${note}</p></article>`;
+  const pLine = p => `<b>${escHtml(p.numero != null ? p.numero + " " : "")}${escHtml(p.name)}</b> · ${escHtml(p.team)}`;
+  const rankings = `<div class="relFocusGrid">
+    ${rankCard("Rating (sério)", ratingPool.length >= SAMPLE_RULES.rankingPoolMin
+      ? [...ratingPool].sort(compareRatingRows).slice(0, 5).map(p =>
+        `${pLine(p)} — ${num(p.rating, 1)} · ${Math.round(p.minutes)} min · confiança ${p.confidencePct}%`)
+      : [], `Ranking sério exige ≥${SAMPLE_RULES.rankingMinutes} min e ≥${SAMPLE_RULES.rankingPoolMin} atletas elegíveis; elegíveis agora: ${ratingPool.length}. Sem minutos não há rating inventado.`)}
+    ${rankCard("Marcadoras (bruto)", [...players].sort((a, b) => b.goals - a.goals || a.shots - b.shots)
+      .slice(0, 5).map(p => `${pLine(p)} — ${p.goals}/${p.shots} remates · ${p.gamesCount} jogo(s) · xG total ${num(p.xg, 2)} (n=${p.xgShots})`),
+      "Bruto com denominador: golos sem remates/jogos enganam.")}
+    ${rankCard("Finalização (≥20 remates)", players.filter(p => p.shots >= SAMPLE_RULES.finishingShots)
+      .sort((a, b) => (b.efficacy || 0) - (a.efficacy || 0)).slice(0, 5)
+      .map(p => `${pLine(p)} — ${p.goals}/${p.shots} · ${pct(p.goals, p.shots)} · xG/remate ${num(p.xgPerShot, 2)}`),
+      `Só atletas com ≥${SAMPLE_RULES.finishingShots} remates neste campeonato.`)}
+    ${rankCard("Guarda-redes", [...gks].sort(compareGoalkeeperRows).slice(0, 5)
+      .map(g => `<b>${escHtml(g.numero != null ? g.numero + " " : "")}${escHtml(g.name)}</b> · ${escHtml(g.team)} — ${g.saves}/${g.faced} defesas · ${pct(g.saves, g.faced)} · ${Math.round(g.minutes)} min`),
+      `Ranking sério de GR exige ≥${SAMPLE_RULES.goalkeeperFaced} remates enquadrados, minutos registados e ≥5 GR elegíveis; elegíveis agora: ${gks.filter(g => g.faced >= SAMPLE_RULES.goalkeeperFaced && g.minutes > 0).length}.`)}
+    </div>`;
+  const athletes = players.length ? `<div class="tableWrap"><table>
+    <thead><tr><th>Atleta</th><th>Equipa</th><th>J</th><th>Min</th><th>Golos/Rem</th><th>Ef.</th>
+    <th>xG total (n)</th><th>Perdas</th><th>Rating</th><th>Confiança</th></tr></thead><tbody>
+    ${[...players].sort(compareRatingRows).slice(0, 30).map(p => `<tr><td>${pLine(p)}</td>
+      <td>${escHtml(p.team)}</td><td>${p.gamesCount}</td><td>${p.minutes ? Math.round(p.minutes) : "sem registo"}</td>
+      <td>${p.goals}/${p.shots}</td><td>${pct(p.goals, p.shots)}</td>
+      <td>${num(p.xg, 2)} (n=${p.xgShots})</td><td>${p.perdas}</td>
+      <td>${p.minutes ? num(p.rating, 1) : "6,5 neutro"}</td><td>${p.confidencePct}%</td></tr>`).join("")}
+    </tbody></table></div><p class="hint">${players.length} atleta(s) com eventos neste campeonato; tabela mostra 30 por rating/confiança. Amostra manda: minutos e denominadores sempre visíveis.</p>`
+    : `<p class="emptyState">Sem atletas com eventos obtidos neste campeonato.</p>`;
+
+  const mapTeams = teamRows.filter(t => t.agg);
+  if (sel.mapTeam && !mapTeams.some(t => t.name === sel.mapTeam)) sel.mapTeam = "";
+  const zoneSum = side => {
+    const out = {};
+    mapTeams.filter(t => !sel.mapTeam || t.name === sel.mapTeam).forEach(t => {
+      Object.entries(t.agg[side].zones || {}).forEach(([z, r]) => {
+        const o = out[z] = out[z] || { shots: 0, goals: 0, saves: 0, xg: 0, xgShots: 0 };
+        o.shots += r.shots; o.goals += r.goals; o.saves += r.saves; o.xg += r.xg; o.xgShots += r.xgN;
+      });
+    });
+    return out;
+  };
+  const mapCells = (zones, gr) => Object.fromEntries(Object.entries(zones).map(([z, r]) => {
+    const made = gr ? r.saves : r.goals, den = gr ? r.goals + r.saves : r.shots;
+    const st = zoneRateStyle(made, den, { priorRate: gr ? 0.35 : 0.5 });
+    return [z, { value: made + "/" + den, bg: st.bg,
+      title: `${z}: ${made}/${den} · ${pct(made, den)} · ${st.sample} · cor encolhida pela amostra · xG ${num(r.xg, 2)} (n=${r.xgShots})` }];
+  }));
+  const atkZones = zoneSum("attack"), defZones = zoneSum("defence");
+  const unknownShots = (atkZones["Tipo/zona não registado"]?.shots || 0);
+  const maps = mapTeams.length ? `<label>Equipa do mapa <select id="champMapTeam">
+      <option value="">Todas as equipas do campeonato</option>
+      ${mapTeams.map(t => `<option${t.name === sel.mapTeam ? " selected" : ""}>${escHtml(t.name)}</option>`).join("")}</select></label>
+    <div class="relFocusGrid"><article class="hm-card relFocusCard"><h4>Ataque — golos/remates por zona</h4>
+      ${HandballCourt.shotZoneMapSvg(mapCells(atkZones, false))}</article>
+    <article class="hm-card relFocusCard"><h4>Defesa/GR — defesas/remates enquadrados por zona</h4>
+      ${HandballCourt.shotZoneMapSvg(mapCells(defZones, true))}</article></div>
+    <p class="hint">Campo sempre normal, nunca espelhado. Cor encolhida pela amostra; 1/1 não parece 18/20.${unknownShots ? ` ${unknownShots} remate(s) sem tipo/zona ficam fora do mapa, dentro do denominador das tabelas.` : ""}</p>`
+    : `<p class="emptyState">Sem jogos obtidos para mapa neste campeonato.</p>`;
+
+  if (!sel.trendTeam || !mapTeams.some(t => t.name === sel.trendTeam))
+    sel.trendTeam = mapTeams[0]?.name || "";
+  let trends = `<p class="emptyState">Sem jogos obtidos para tendências neste campeonato.</p>`;
+  if (sel.trendTeam) {
+    const st = opponentTendencies(finished, sel.trendTeam);
+    const dim = (title, rows) => rows?.length ? `<h4>${title}</h4><div class="calendarList">
+      ${rows.slice(0, 6).map(r => `<div class="calendarRow"><div class="calendarMatch">
+        <b>${escHtml(r.label)}</b><small>quota ${pct(r.remates, rows.reduce((n, x) => n + x.remates, 0))} (${r.remates} remates) · ${r.golos}/${r.remates} golos · xG total ${num(r.xg, 2)} (n=${r.xgShots}) · perdas ${r.perdas} · 7m ganhos ${r.seteGanhos} · ${r.jogos} jogo(s) · amostra ${escHtml(r.amostra)}</small></div></div>`).join("")}</div>` : "";
+    trends = `<label>Equipa das tendências <select id="champTrendTeam">
+        ${mapTeams.map(t => `<option${t.name === sel.trendTeam ? " selected" : ""}>${escHtml(t.name)}</option>`).join("")}</select></label>
+      <p class="hint"><b>${escHtml(sel.trendTeam)}</b>: ${st.totals.jogos} jogo(s) obtidos · ${st.totals.remates} remates (${st.totals.golos} golos, xG total ${num(st.totals.xg, 2)} n=${st.totals.xgShots}) · ${st.totals.perdas} perdas · amostra ${escHtml(st.amostra)}. Destaque só com denominador suficiente; abaixo disso é leitura, não sentença.</p>
+      ${st.highlights.length ? `<div class="relFocusGrid">${st.highlights.map(h =>
+        `<article class="hm-card relFocusCard"><h4>${escHtml(h.title)}</h4><p>${escHtml(h.text)}</p></article>`).join("")}</div>` : ""}
+      ${dim("Zona / tipo de remate", st.dimensions.zona)}
+      ${dim("Situação numérica", st.dimensions.situacao)}
+      ${dim("Sistema defensivo enfrentado", st.dimensions.sistemaAtaque)}
+      ${dim("Atleta", st.dimensions.atleta)}`;
+  }
+
+  const obtainedGames = games.length ? `<div class="calendarList">${games.map(g => {
+    const [a, b] = scoreOf(g);
+    return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(g.date || "")}</b>
+      <span>${escHtml(g.jornada || "")}</span></div>
+      <div class="calendarMatch"><b>${escHtml(g.teamName)} x ${escHtml(g.oppName)}</b>
+      <small>${g.finished ? "terminado" : "por terminar"} · ${(g.events || []).length} eventos obtidos</small></div>
+      <span class="row"><strong class="calendarScore">${a}–${b}</strong>
+      ${g.finished ? `<button class="hm-btn" data-action="abrir-jogo" data-id="${escHtml(g.id)}">Abrir</button>` : ""}</span></article>`;
+  }).join("")}</div>` : `<p class="emptyState">Sem jogos obtidos neste campeonato. A análise obtida nasce do registo na app, não da FAP.</p>`;
+
+  const fapSection = fapOk ? `<div class="tableWrap"><table>
+      <thead><tr><th>#</th><th>Equipa</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GM</th><th>GS</th><th>Dif</th><th>Pts</th></tr></thead>
+      <tbody>${[...(fapOk.classificacao || [])].sort((a, b) => (a.posicao || 99) - (b.posicao || 99))
+        .map(c => `<tr><td>${escHtml(c.posicao ?? "—")}</td><td><b>${escHtml(c.equipa || c.nome || "")}</b></td>
+        <td>${escHtml(c.jogos ?? "—")}</td><td>${escHtml(c.vitorias ?? "—")}</td><td>${escHtml(c.empates ?? "—")}</td>
+        <td>${escHtml(c.derrotas ?? "—")}</td><td>${escHtml(c.golosMarcados ?? "—")}</td>
+        <td>${escHtml(c.golosSofridos ?? "—")}</td>
+        <td>${c.golosMarcados != null && c.golosSofridos != null ? c.golosMarcados - c.golosSofridos : "—"}</td>
+        <td>${escHtml(c.pontos ?? "—")}</td></tr>`).join("")}</tbody></table></div>
+      <p class="hint">${(fapOk.equipas || []).length} equipa(s) · ${(fapOk.equipas || []).reduce((n, t) => n + (t.plantel || []).length, 0)} atleta(s) em plantéis acumulados dos boletins (não plantéis inscritos completos) · ${fapGames.length} jogo(s) no calendário oficial.</p>
+      <h4>Jogos e calendário FAP</h4>
+      ${fapGames.length ? `<div class="calendarList">${fapGames.map(j => `<article class="calendarRow">
+        <div class="calendarWhen"><b>${escHtml(j.data || "")}</b><span>${escHtml(j.hora || "")} ${escHtml(j.jornada || "")}</span></div>
+        <div class="calendarMatch"><b>${escHtml(j.casa || "?")} x ${escHtml(j.fora || "?")}</b>
+        <small>${escHtml(j.recinto || "")}</small></div>
+        <strong class="calendarScore">${j.golosCasa != null && j.golosFora != null ? escHtml(j.golosCasa) + "–" + escHtml(j.golosFora) : "por jogar"}</strong></article>`).join("")}</div>`
+        : `<p class="emptyState">Sem calendário FAP recolhido para este campeonato.</p>`}`
+    : `<p class="emptyState">Sem Dados FAP recolhidos para este país/época/género/escalão/competição/fase. Não se usa FAP de outro campeonato, género ou escalão.</p>`;
+
+  panel.innerHTML = `<section class="hm-card hm-card-pad">
+    <div class="screenHero"><span class="screenEyebrow">Campeonatos · análise individual</span>
+    <h2>${escHtml(scope.competitionName || "Campeonato")}${scope.phaseLabel ? " · " + escHtml(scope.phaseLabel) : ""}</h2>
+    <p>${escHtml(scope.countryName)} → ${escHtml(scope.season)} → ${escHtml(generoLabel(scope.genero, scope.escalao))} → ${escHtml(scope.escalaoBase)} → ${escHtml(scope.competitionName)} → ${escHtml(scope.phaseLabel || "Fase por definir")}. Um campeonato de cada vez, sem limitar às minhas equipas e sem misturar campeonatos, géneros ou escalões.</p>
+    <div class="heroStats">
+      <div class="heroStat"><b>${finished.length}</b><span>jogos obtidos terminados (${events} eventos)</span></div>
+      <div class="heroStat"><b>${teamRows.length}</b><span>equipas no âmbito</span></div>
+      <div class="heroStat"><b>${fapOk ? (fapOk.classificacao || []).length : 0}</b><span>equipas na classificação FAP</span></div>
+    </div></div>
+    <div class="filters" aria-label="País, época, género, escalão, competição e fase/zona">
+      ${selectHtml("countryId", "País")}${selectHtml("season", "Época")}
+      ${selectHtml("genero", "Género")}${selectHtml("escalaoBase", "Escalão")}
+      ${selectHtml("competitionId", "Competição")}${selectHtml("phaseId", "Fase/zona")}
+    </div>
+    ${testeCount ? `<p class="hint">${testeCount} jogo(s) TESTE neste âmbito ficam fora de todas as estatísticas.</p>` : ""}
+    <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
+      <h3>Classificação obtida</h3><p>Só jogos registados na app neste campeonato.</p></div>${obtainedStandings}</section>
+    <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
+      <h3>Acumuladas colectivas em confronto</h3><p>Todas as equipas do campeonato, não só as treinadas.</p></div>${collective}</section>
+    <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
+      <h3>Atletas e rankings com amostra</h3><p>Denominadores e minutos sempre visíveis; ranking sério só com amostra.</p></div>
+      ${rankings}${athletes}</section>
+    <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
+      <h3>Mapas</h3><p>Zonas de remate do campeonato ou de uma equipa.</p></div>${maps}</section>
+    <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
+      <h3>Tendências</h3><p>Por equipa, só jogos terminados reais deste campeonato.</p></div>${trends}</section>
+    <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
+      <h3>Jogos obtidos</h3><p>Registo da app; abrir mostra o jogo terminado.</p></div>${obtainedGames}</section>
+    <section class="relSection relSectionFap"><div class="relSectionHead"><span>Dados FAP · oficial</span>
+      <h3>Classificação e calendário oficiais</h3><p>Separados dos dados obtidos; nunca somados nem usados para inventar leitura da app.</p></div>
+      ${fapSection}</section>
+  </section>`;
+  panel.querySelectorAll("[data-champ-level]").forEach(el => el.onchange = () => {
+    sel[el.dataset.champLevel] = el.value;
+    normalizeSel(scopes(), el.dataset.champLevel);
+    sel.mapTeam = ""; sel.trendTeam = "";
+    renderCampeonatosTab();
+  });
+  const mt = $("champMapTeam"); if (mt) mt.onchange = () => { sel.mapTeam = mt.value; renderCampeonatosTab(); };
+  const tt = $("champTrendTeam"); if (tt) tt.onchange = () => { sel.trendTeam = tt.value; renderCampeonatosTab(); };
+}
+export const api = registerModule("43-campeonatos.mjs", { renderCampeonatosTab }, "campeonatos");

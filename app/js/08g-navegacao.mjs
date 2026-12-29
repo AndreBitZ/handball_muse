@@ -1,12 +1,12 @@
 // handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.138.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.138.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.138.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.138.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.138.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.139.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.139.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.139.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.139.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.139.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.139.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.139.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.139.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -52,7 +52,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.138.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.139.0";
 // __HM_BODY__
 
 // Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
@@ -71,18 +71,23 @@ const NAV_ICONS={
  jogadoras:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
  treino:'<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3"/>',
  gestao:'<rect x="4" y="5" width="16" height="15" rx="2"/><path d="M8 3v4M16 3v4M4 10h16M8 15h3M8 18h6"/>',
- coach:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15v-3M12 15V8M16 15v-5"/>'
+ coach:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15v-3M12 15V8M16 15v-5"/>',
+ campeonatos:'<circle cx="12" cy="14" r="5"/><path d="M8.5 10 6 3h4l2 4 2-4h4l-2.5 7"/>'
 };
+// Menu exacto: Principal / Sistema Treinador / Ferramentas (fundo).
+// Portrait: Hoje Ao vivo Jogos Clubes Mais; resto vive no Mais agrupado.
 const NAV_PRIMARY=[["inicio","Hoje"],["calendario","Calendário","wide"],["live","Ao vivo"],
- ["jogos","Jogos"],["equipas","Clubes"],["video","Vídeo","wide"],
- ["relatorios","Relatórios","wide"],["definicoes","Definições","wide"],["mais","Mais","narrow"]];
-const NAV_SECONDARY=[["gestao","Gestão"],["coach","Coach OS"],["jogadoras","Atletas"],["treino","Treino / Foco"]];
+ ["jogos","Jogos"],["equipas","Clubes"],["campeonatos","Campeonatos","wide"],
+ ["video","Vídeo","wide"],["relatorios","Relatórios","wide"],["mais","Mais","narrow"]];
+const NAV_SECONDARY=[["gestao","Gestão"],["coach","Coach OS"],["jogadoras","Atletas"],["treino","Treino/Foco"]];
+const NAV_TOOLS=[["definicoes","Definições"]];
 const navButton=([tab,label,scope])=>`<button class="hm-tab hm-tab-nav hm-btn${scope==="wide"?" navWideOnly":scope==="narrow"?" navNarrowOnly":""}" id="tab-${tab}" data-tab="${tab}" title="${label}" aria-label="${label}"><svg class="navIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${NAV_ICONS[tab]||""}</svg><span class="navLabel">${label}</span><span class="navLock" aria-hidden="true" hidden>🔒</span></button>`;
 export function buildNavigation(){
-  const primary=$("navPrimary"),secondary=$("navSecondary"),toggle=$("sidebarToggle");
+  const primary=$("navPrimary"),secondary=$("navSecondary"),tools=$("navTools"),toggle=$("sidebarToggle");
   if(!primary||primary.dataset.built)return;
   primary.innerHTML=NAV_PRIMARY.map(navButton).join("");
   if(secondary)secondary.innerHTML=NAV_SECONDARY.map(navButton).join("");
+  if(tools)tools.innerHTML=NAV_TOOLS.map(navButton).join("");
   primary.dataset.built="1";
   let collapsed=null;
   try{const saved=localStorage.getItem("hm_sidebar_collapsed");
@@ -331,22 +336,27 @@ export function renderVideoTab(){
 }
 
 export function renderMaisTab(){
+  // Mais agrupado como a sidebar, sem duplicar Hoje/Ao vivo/Jogos/Clubes
+  // que ja vivem na barra inferior portrait.
+  const group=(title,items)=>`<h3 class="maisGroupLabel">${title}</h3><div class="maisGrid">${items.map(([tab,label,sub])=>
+    `<button class="hm-btn maisBtn" data-mais-tab="${tab}">${label}<small>${sub}</small></button>`).join("")}</div>`;
   $("panel-mais").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Mais</span>
-    <h2>O que queres consultar?</h2><p>Calendário, Gestão, Coach OS, atletas, relatórios, treino ou definições. O registo continua só em Ao vivo.</p></div>
-    <div class="maisGrid">
-      <button class="hm-btn maisBtn" data-mais-tab="calendario">Calendário<small>Agenda mensal, dia tocado e preparar jogo</small></button>
-      <button class="hm-btn maisBtn" data-mais-tab="gestao">Gestão<small>Semana, agenda, convocatórias e presenças</small></button>
-      <button class="hm-btn maisBtn" data-mais-tab="coach">Coach OS<small>Semana, carga, prioridades, recuperação, cobertura e entrevista</small></button>
-      <button class="hm-btn maisBtn" data-mais-tab="jogadoras">Atletas<small>Jogadoras, comparação, guarda-redes e perfis</small></button>
-      <button class="hm-btn maisBtn" data-mais-tab="relatorios">Relatórios<small>Ficha de jogo, adversário e scouting pré-jogo</small></button>
-      <button class="hm-btn maisBtn" data-mais-tab="treino">Treino / Foco<small>Sessões, presença, carga e foco da semana</small></button>
-      <button class="hm-btn maisBtn" data-mais-tab="definicoes">Definições<small>Drive, backup, importação e diagnóstico</small></button>
-    </div></section>`;
+    <h2>O que queres consultar?</h2><p>Principal, Sistema Treinador e Ferramentas, como na barra lateral. O registo continua só em Ao vivo.</p></div>
+    ${group("Principal",[["calendario","Calendário","Agenda mensal, dia tocado e preparar jogo"],
+      ["campeonatos","Campeonatos","Cada campeonato isolado: classificação, confronto, atletas, mapas e tendências"],
+      ["video","Vídeo","Pós-jogo, cortes e revisão"],
+      ["relatorios","Relatórios","Ficha de jogo, adversário e scouting pré-jogo"]])}
+    ${group("Sistema Treinador",[["gestao","Gestão","Semana, agenda, convocatórias e presenças"],
+      ["coach","Coach OS","Semana, carga, prioridades, recuperação, cobertura e entrevista"],
+      ["jogadoras","Atletas","Jogadoras, comparação, guarda-redes e perfis"],
+      ["treino","Treino/Foco","Sessões, presença, carga e foco da semana"]])}
+    ${group("Ferramentas",[["definicoes","Definições","Drive, backup, importação e diagnóstico"]])}
+    </section>`;
   document.querySelectorAll("[data-mais-tab]").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.maisTab));
 }
 export function renderTreinoTab(){
   const last=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
-  $("panel-treino").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Treino / Foco</span>
+  $("panel-treino").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Sistema Treinador · Treino/Foco</span>
     <h2>O que treinar a seguir?</h2><p>Foco nascido do último jogo, separado por escalão.</p>
     <div class="heroStats"><div class="heroStat"><b>${last?scoreOf(last).join("–"):"—"}</b><span>${last?escHtml(last.teamName)+" x "+escHtml(last.oppName):"sem jogo terminado"}</span></div>
     <div class="heroStat"><b>${(ctx.store.treinos||[]).length}</b><span>sessões registadas</span></div></div></div>
@@ -475,7 +485,7 @@ export function setTab(tab){
       else showLazyError(tab,ctx._deferredError,()=>setTab(tab));
     }).catch(e=>{ if(ctx.currentTab===tab)showLazyError(tab,e,()=>setTab(tab)); });
   }
-  const lazyNeeds=tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:tab==="gestao"?["gestao"]:[]; // Clubes/Hoje/Jogos: leitura local, sem lazy
+  const lazyNeeds=tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:tab==="gestao"?["gestao"]:tab==="campeonatos"?["campeonatos"]:[]; // Clubes/Hoje/Jogos: leitura local, sem lazy
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
   if(pending){
     pending.then(()=>{ if(ctx.currentTab===tab)setTab(tab); })
@@ -506,7 +516,7 @@ export function renderTabs(){
   const mainTab=ctx.currentTab;
   document.querySelectorAll(".hm-tab-nav").forEach(btn=>{
     const tab=btn.dataset.tab;
-    btn.classList.toggle("sel",tab===mainTab||(tab==="mais"&&["mais","jogadoras","treino","coach","calendario","gestao"].includes(mainTab)));
+    btn.classList.toggle("sel",tab===mainTab||(tab==="mais"&&["mais","calendario","campeonatos","video","relatorios","gestao","coach","jogadoras","treino","definicoes"].includes(mainTab)));
     if(tab===mainTab)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");
     btn.disabled=locked?tab!=="live":tab==="live";
     const label=(btn.querySelector(".navLabel")||{}).textContent||tab;
@@ -524,6 +534,7 @@ export function renderTabs(){
   $("panel-definicoes").hidden=ctx.currentTab!=="definicoes";
   $("panel-jogos").hidden=ctx.currentTab!=="jogos";
   $("panel-equipas").hidden=ctx.currentTab!=="equipas";
+  $("panel-campeonatos").hidden=ctx.currentTab!=="campeonatos";
   $("panel-jogadoras").hidden=ctx.currentTab!=="jogadoras";
   $("panel-mais").hidden=ctx.currentTab!=="mais";
   $("panel-treino").hidden=ctx.currentTab!=="treino";
@@ -567,7 +578,8 @@ export function setupTabs(){
   renderCreateTab();renderTabs();
   const lazyNeeds=ctx.currentTab==="relatorios"?["relatorios"]:
     ctx.currentTab==="treino"?["relatorios","treino"]:
-    ctx.currentTab==="gestao"?["gestao"]:[];
+    ctx.currentTab==="gestao"?["gestao"]:
+    ctx.currentTab==="campeonatos"?["campeonatos"]:[];
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
   const drawInitial=()=>{ ctx.requestRender(ctx.currentTab); };
   if(pending)pending.then(drawInitial).catch(e=>{
@@ -584,6 +596,7 @@ ctx.registerViewRenderer("relatorios",renderReportsTab);
 ctx.registerViewRenderer("definicoes",renderSettingsTab);
 ctx.registerViewRenderer("jogos",renderGamesTab);
 ctx.registerViewRenderer("equipas",renderTeamsTab);
+ctx.registerViewRenderer("campeonatos",(...args)=>callModule("renderCampeonatosTab",...args));
 ctx.registerViewRenderer("jogadoras",renderPlayersTab);
 ctx.registerViewRenderer("mais",renderMaisTab);
 ctx.registerViewRenderer("treino",renderTreinoTab);

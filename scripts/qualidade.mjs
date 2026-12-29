@@ -10,7 +10,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.138.0: subida consciente de 20 KB para a etapa 1
+// Orcamentos v8.139.0: subida consciente de 27 KB para Campeonatos
+// (modulo lazy 43 fora do arranque/Ao vivo, motores reutilizados,
+// sem codigo morto novo; margem volta a ficar curta). Antes: etapa 1
 // de gestao (dominio eager pequeno + UI lazy + CSS), depois da descida
 // v8.133.0 apos arquivar acesso
 // MP4 local/Nvidia/POC/tracking; ficam ~62-66 KB de margem, nao
@@ -20,10 +22,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_475_000,       // correccoes etapas7-10 v8.138.0 (operacao/comunicacao/Coach OS/arquivo 100% codigo, mortos removidos); margem curta
-  jsBytes: 2_205_000,        // correccoes etapas7-10 v8.138.0; margem curta
+  appBytes: 2_502_000,       // correccoes etapas7-10 v8.139.0 (operacao/comunicacao/Coach OS/arquivo 100% codigo, mortos removidos); margem curta
+  jsBytes: 2_232_000,        // correccoes etapas7-10 v8.139.0; margem curta
   cssBytes: 232_000,         // tecto glass premium (todas as superficies; blur so shell/cabecalho/KPI)
-  precacheBytes: 2_462_000,  // correccoes etapas7-10 v8.138.0; margem curta
+  precacheBytes: 2_489_000,  // correccoes etapas7-10 v8.139.0; margem curta
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

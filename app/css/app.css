@@ -2123,7 +2123,8 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
    inferior em portrait/telemovel, lateral recolhivel em landscape largo. */
 :root{--hm-sidebar-w:232px;--hm-sidebar-collapsed-w:72px}
 #tabNav{padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:none}
-.navBrand,.navGroupLabel,#navSecondary{display:none}
+.navBrand,.navGroupLabel,#navSecondary,.navToolsWrap{display:none}
+.maisGroupLabel{margin:22px 0 10px;font-size:13px;font-weight:850;letter-spacing:.08em;text-transform:uppercase;color:var(--hm-muted)}
 .navGroup{display:contents}
 #tabNav .hm-tab-nav{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:56px;padding:8px 2px;border-color:transparent;background:transparent;color:var(--hm-muted);font-size:11px;font-weight:650;box-shadow:none}
 #tabNav .hm-tab-nav.sel{background:transparent;color:var(--hm-primary);box-shadow:inset 0 3px 0 #ff8a1e;font-weight:850}
@@ -2148,6 +2149,7 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
  .navBrandText{font-weight:850;letter-spacing:-.01em;white-space:nowrap;color:#fff}
  #sidebarToggle{margin-left:auto;width:44px;min-height:44px;padding:0;border-color:rgba(255,255,255,.25);background:rgba(255,255,255,.08);color:#d7e6fa;font-size:22px;border-radius:10px}
  .navGroup,#navSecondary{display:grid;gap:2px}
+ .navToolsWrap{display:grid;gap:2px;margin-top:auto;padding-top:10px}
  .navGroupLabel{display:block;margin:18px 10px 6px;color:#8fb4e2;font-size:11px;font-weight:800;letter-spacing:.1em;text-transform:uppercase}
  #tabNav .hm-tab-nav{flex-direction:row;justify-content:flex-start;gap:12px;min-height:44px;padding:8px 12px;border-radius:11px;font-size:14px;text-align:left;color:#d7e6fa}
  #tabNav .hm-tab-nav:hover:not(:disabled){background:rgba(255,255,255,.10);color:#fff}

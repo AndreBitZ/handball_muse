@@ -442,17 +442,19 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   const nav=fs.readFileSync(path.join(root,"app/js/08g-navegacao.mjs"),"utf8");
   const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
   const tabs=fs.readFileSync(path.join(root,"app/js/08a-equipas-catalogo.mjs"),"utf8");
-  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="panel-calendario"','id="panel-video"'])
+  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="navSecondary"','id="navTools"','id="panel-calendario"','id="panel-video"','id="panel-campeonatos"','>Principal<','>Sistema Treinador<','>Ferramentas<','navToolsWrap'])
     if(!index.includes(needle))throw new Error("shell redesign sem "+needle);
-  for(const needle of ['"calendario","Calendário"','"video","Vídeo"','"relatorios","Relatórios"',
-      '"definicoes","Definições"','hm_sidebar_collapsed','renderCalendarTab','renderVideoTab',
-      'btn.disabled=locked?tab!=="live":tab==="live"'])
+  for(const needle of ['"calendario","Calendário"','"campeonatos","Campeonatos"','"video","Vídeo"','"relatorios","Relatórios"',
+      '"definicoes","Definições"','"treino","Treino/Foco"','hm_sidebar_collapsed','renderCalendarTab','renderVideoTab',
+      'btn.disabled=locked?tab!=="live":tab==="live"','panel-campeonatos','renderCampeonatosTab'])
     if(!nav.includes(needle))throw new Error("navegacao redesign sem "+needle);
   for(const needle of ['@media (orientation:landscape) and (min-width:900px)',
-      'body.sidebar-collapsed','.navWideOnly','.navNarrowOnly','.navIcon'])
+      'body.sidebar-collapsed','.navWideOnly','.navNarrowOnly','.navIcon',
+      '.navBrand,.navGroupLabel,#navSecondary,.navToolsWrap{display:none}',
+      '.navToolsWrap{display:grid;gap:2px;margin-top:auto'])
     if(!css.includes(needle))throw new Error("CSS redesign sem "+needle);
-  if(!tabs.includes('"calendario"')||!tabs.includes('"video"'))
-    throw new Error("TABS sem calendario/video redesign");
+  if(!tabs.includes('"calendario"')||!tabs.includes('"video"')||!tabs.includes('"campeonatos"'))
+    throw new Error("TABS sem calendario/video/campeonatos redesign");
 }
 
 // Premium etapa 1 (24 Dez 2026): Andre aprovou a barra lateral e

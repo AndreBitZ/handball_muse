@@ -5,8 +5,8 @@
 // plantel/atleta. Atleta global por CIPA com memberships multiplas. Modulo
 // puro: deriva dos dados existentes sem apagar campos legados.
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.138.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.139.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.139.0";
 
 export const ORGANIZATION_VERSION = 3;
 export const DEFAULT_COUNTRY = Object.freeze({ id: "pais:pt", code: "PT", name: "Portugal" });
@@ -564,7 +564,10 @@ export function applyOrganization(store) {
       row?.[prefix + "teamEntityId"] || row?.teamEntityId);
     if (!team) return null;
     row[prefix + "countryId"] = team.countryId || DEFAULT_COUNTRY.id;
-    row[prefix + "countryCode"] = team.countryCode || DEFAULT_COUNTRY.code;
+    // Sem codigo conhecido nao inventar PT: pais nao-PT sem codigo
+    // continua esse pais (parseCompetition lia PT e mudava o ambito).
+    row[prefix + "countryCode"] = team.countryCode ||
+      ((team.countryId || DEFAULT_COUNTRY.id) === DEFAULT_COUNTRY.id ? DEFAULT_COUNTRY.code : "");
     row[prefix + "countryName"] = team.countryName || DEFAULT_COUNTRY.name;
     row[prefix + "clubId"] = team.clubId;
     row[prefix + "clubName"] = team.clubName;

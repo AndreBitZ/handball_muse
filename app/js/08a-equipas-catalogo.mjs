@@ -1,11 +1,11 @@
 // handball_muse dominio equipas: 08a-equipas-catalogo.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.138.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.138.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.138.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.138.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.138.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.138.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.138.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.139.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.139.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.139.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.139.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.139.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.139.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.139.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -50,7 +50,7 @@ const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // Navegacao principal: Hoje, Ao vivo, Jogos, Clubes, Mais. Bloqueio Ao vivo exacto.
 ctx.currentTab= "inicio";
 ctx.selectedGameId= null;
-export const TABS = ["inicio","calendario","live","jogos","equipas","video","relatorios","definicoes","mais","jogadoras","treino","coach","gestao"];
+export const TABS = ["inicio","calendario","live","jogos","equipas","campeonatos","video","relatorios","definicoes","mais","jogadoras","treino","coach","gestao"];
 export function teamCatalog(){
   const map=new Map();
   const add=(name,season,escalao,competition)=>{
