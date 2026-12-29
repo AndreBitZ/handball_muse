@@ -1,9 +1,9 @@
 // @ts-check
 // Definições · Base de dados: André cria/edita/apaga; Muse/FAP contribuem.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.141.0";
-import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.141.0";
-import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.141.0";
-import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.141.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.142.0";
+import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.142.0";
+import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.142.0";
+import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.142.0";
 const $ = id => document.getElementById(id);
 const save = (...a) => callModule("save", ...a);
 const download = (...a) => callModule("download", ...a);
@@ -38,12 +38,40 @@ function formHtml(row) {
     field("label", "Rótulo", r.label);
   else if (t === "clubs") fields = field("name", "Nome do clube", r.name) +
     selectField("countryId", "País", options("countries", r.countryId));
-  else if (t === "teams") fields = selectField("clubId", "Clube", options("clubs", r.clubId, "Escolhe clube")) +
-    field("escalaoBase", "Escalão base", r.escalaoBase || "", 'placeholder="Sénior, Sub18, Sub20…"') +
-    selectField("genero", "Género", generoOptions(r.genero)) +
-    field("variant", "Variante", r.variant || "", 'placeholder="A, B…"') +
-    field("seasons", "Épocas", (r.seasons || []).join(", "), 'placeholder="2026-27, 2027-28"') +
-    field("name", "Nome da equipa", r.name || "", 'placeholder="Vazio = clube + escalão"');
+  else if (t === "teams") {
+    const roster = r.memberships || [];
+    const athleteOptions = value => `<option value="">Remover ligação</option>` +
+      rowsOf("athletes").map(a => `<option value="${escHtml(a.id)}"${String(a.id) === String(value || "") ? " selected" : ""}>${escHtml(label("athletes", a))}</option>`).join("");
+    fields = selectField("clubId", "Clube", options("clubs", r.clubId, "Escolhe clube")) +
+      field("escalaoBase", "Escalão base", r.escalaoBase || "", 'placeholder="Sénior, Sub18, Sub20…"') +
+      selectField("genero", "Género", generoOptions(r.genero)) +
+      field("variant", "Variante", r.variant || "", 'placeholder="A, B…"') +
+      field("seasons", "Épocas", (r.seasons || []).join(", "), 'placeholder="2026-27, 2027-28"') +
+      field("name", "Nome da equipa", r.name || "", 'placeholder="Vazio = clube + escalão"') +
+      (row ? `<div style="flex:2;min-width:320px"><b>Plantel da equipa</b>
+        <p class="hint">Atleta de formação pode estar em dois escalões de formação ou formação + sénior na mesma época. Cada linha é só esta ligação: número/posição são desta equipa; remover aqui não apaga a atleta nem outra ligação.</p>
+        ${roster.length ? roster.map((m, i) => `<div class="row" style="flex-wrap:wrap">
+          <label style="flex:2;min-width:170px">Atleta<select id="db-roster-athlete-${i}">${athleteOptions(m.cipa)}</select></label>
+          ${field("roster-season-" + i, "Época", m.season || "")}
+          ${field("roster-numero-" + i, "Número", m.numero ?? "", 'inputmode="numeric"')}
+          ${field("roster-posicao-" + i, "Posição nesta equipa", m.posicao || "")}
+        </div>`).join("") : `<p class="hint">Plantel vazio nesta equipa.</p>`}
+        <div class="row" style="flex-wrap:wrap">
+          <label style="flex:2;min-width:170px">Adicionar atleta existente<select id="db-roster-add-athlete">${athleteOptions("")}</select></label>
+          ${field("roster-add-season", "Época", (r.seasons || []).slice(-1)[0] || "")}
+          ${field("roster-add-numero", "Número", "", 'inputmode="numeric"')}
+          ${field("roster-add-posicao", "Posição nesta equipa", "")}
+        </div>
+        <div class="row" style="flex-wrap:wrap">
+          ${field("roster-new-nome", "Criar atleta nova · nome", "")}
+          ${field("roster-new-cipa", "CIPA (opcional, oculto)", "", 'inputmode="numeric"')}
+          ${field("roster-new-ano", "Ano nascimento", "", 'maxlength="4" inputmode="numeric"')}
+          ${field("roster-new-season", "Época", (r.seasons || []).slice(-1)[0] || "")}
+          ${field("roster-new-numero", "Número", "", 'inputmode="numeric"')}
+          ${field("roster-new-posicao", "Posição nesta equipa", "")}
+        </div></div>`
+        : `<p class="hint">Cria a equipa primeiro; depois edita-a para montar o plantel sem duplicar atletas.</p>`);
+  }
   else if (t === "competitions") fields = field("name", "Nome do campeonato", r.name) +
     field("code", "Código", r.code || "") +
     selectField("countryId", "País", options("countries", r.countryId)) +
@@ -73,7 +101,7 @@ function formHtml(row) {
       selectField("genero", "Género", `<option value="">Por definir</option>` + generoOptions(r.genero)) +
       field("posicao", "Posição manual", r.posicao || "") +
       `<div style="flex:2;min-width:300px"><b>Ligações a equipas/épocas</b>
-      <p class="hint">Cada linha é uma ligação: equipa, época, número e posição. Apaga a época/equipa para remover ao guardar; usa a última linha para acrescentar.</p>
+      <p class="hint">Cada linha é uma ligação: equipa, época, número e posição. Pode ter Sub16 + Sub18 ou Sub18 + Sénior na mesma época. Remover uma linha não apaga as outras; usa a última linha para acrescentar.</p>
       ${memberships.map((m, i) => `<div class="row" style="flex-wrap:wrap">
         <label style="flex:2;min-width:170px">Equipa<select id="db-membership-team-${i}">${options("teams", m.teamEntityId, "Remover ligação")}</select></label>
         ${field("membership-season-" + i, "Época", m.season || "")}
@@ -169,6 +197,26 @@ function readForm(row) {
     if (teamId && phaseId && !input.participations.some(part =>
         part.teamEntityId === teamId && part.phaseId === phaseId))
       input.participations.push({ teamEntityId: teamId, phaseId });
+  }
+  if (state.type === "teams" && row) {
+    const lines = [];
+    for (let i = 0; $("db-roster-athlete-" + i); i++) {
+      const athleteId = val("roster-athlete-" + i);
+      if (athleteId) lines.push({ athleteId,
+        season: val("roster-season-" + i),
+        numero: val("roster-numero-" + i),
+        posicao: val("roster-posicao-" + i) });
+    }
+    const addAthlete = val("roster-add-athlete");
+    if (addAthlete) lines.push({ athleteId: addAthlete,
+      season: val("roster-add-season"), numero: val("roster-add-numero"),
+      posicao: val("roster-add-posicao") });
+    const newName = val("roster-new-nome");
+    if (newName) lines.push({ season: val("roster-new-season"),
+      numero: val("roster-new-numero"), posicao: val("roster-new-posicao"),
+      newAthlete: { nomeCurto: newName, cipa: val("roster-new-cipa"),
+        anoNascimento: val("roster-new-ano") } });
+    input.rosterRows = lines;
   }
   if (state.type === "athletes") {
     const lines = [];
@@ -308,6 +356,7 @@ export function openBaseDados(type, id) {
   if (DB.DATABASE_TYPES[type]) state.type = type;
   state.id = id || "";
   state.creating = false;
+  if (typeof ctx.fecharPerfil === "function") ctx.fecharPerfil();
   setTab("definicoes");
   renderSettingsTab();
   const el = $("baseDadosSection");

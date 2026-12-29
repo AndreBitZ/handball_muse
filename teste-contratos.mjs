@@ -3,17 +3,17 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.141.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.141.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.141.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.141.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.141.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.141.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.141.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.141.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.141.0";
-import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.141.0";
-import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.141.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.142.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.142.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.142.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.142.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.142.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.142.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.142.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.142.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.142.0";
+import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.142.0";
+import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.142.0";
 
 
 const myTeam=(season,team,escalao,extra={})=>{const e=ORG.teamEntityFor(team,escalao,extra);
@@ -1614,6 +1614,79 @@ ok("base dados ambitos participacoes cipa legado fusao pais epoca escalao", () =
     {mode:"merge",targetId:escSeniorM.id});
   assert.ok(DB.listDatabaseEntities(store,"teams")
     .some(t=>t.id===teamEs.id&&t.escalao==="Sénior Masculino"));
+  assert.equal(C.validateOrganization(store.organizacao).ok,true);
+});
+
+ok("plantel multi-escalao Sub16 Sub18 Senior mesma epoca sem duplicar", () => {
+  const game=(id,escalao,numero,minutes)=>({id,date:"2026-12-20",finished:true,
+    season:"2026-27",escalao,competition:"Liga",teamName:"Clube X",
+    oppName:"Clube Y",events:[{id:id+"e",equipa:"MinhaEquipa",numero,
+      jogadora:"Ana Silva",cipa:"111",resultado:"Golo",tipo:"6m"}],
+    rosters:{MinhaEquipa:[[numero,"Ana Silva","111"]],Adversário:[]},
+    minutesByCourt:{MinhaEquipa:{"111":minutes*60},Adversário:{}}});
+  const store={minhaEquipa:"Clube X",deletedAtletas:{},deletedTreinos:{},
+    equipas:[],treinos:[{id:"t18",date:"2026-12-22",season:"2026-27",
+      escalao:"Sub18 Feminino",teamName:"Clube X",
+      presencas:[{cipa:"111",presente:true,duracaoMin:60,carga:5}]},
+      {id:"tsen",date:"2026-12-23",season:"2026-27",
+      escalao:"Sénior Feminino",teamName:"Clube X",
+      presencas:[{cipa:"111",presente:true,duracaoMin:30,carga:6}]}],
+    gestao:G.emptyGestao(),
+    games:[game("g16","Sub16 Feminino",7,20),game("g18","Sub18 Feminino",9,30),
+      game("gsen","Sénior Feminino",11,10)],
+    atletas:{111:{cipa:"111",nomeCurto:"Ana Silva",inscricoes:[]}},
+    fap:{escaloes:{
+      sub16:{label:"Sub16 Feminino",epoca:"2026-27",equipas:[{nome:"Clube X",
+        plantel:[{cipa:"111",numero:7,nomeCurto:"Ana Silva"}]}]},
+      sub18:{label:"Sub18 Feminino",epoca:"2026-27",equipas:[{nome:"Clube X",
+        plantel:[{cipa:"111",numero:9,nomeCurto:"Ana Silva"}]}]},
+      senior:{label:"Sénior Feminino",epoca:"2026-27",equipas:[{nome:"Clube X",
+        plantel:[{cipa:"111",numero:11,nomeCurto:"Ana Silva"}]}]}}},
+    organizacao:ORG.emptyOrganization()};
+  ORG.applyOrganization(store);
+  const teams=Object.fromEntries(DB.listDatabaseEntities(store,"teams")
+    .filter(t=>t.clubName==="Clube X").map(t=>[t.escalao,t]));
+  assert.deepEqual(Object.keys(teams).sort(),
+    ["Sub16 Feminino","Sub18 Feminino","Sénior Feminino"]);
+  // Editar plantel directamente em cada equipa: mesma atleta, numero/posicao
+  // proprios por escalao, sem criar outra atleta.
+  DB.setTeamRosterRows(store,teams["Sub16 Feminino"].id,
+    [{athleteId:"111",season:"2026-27",numero:7,posicao:"Ponta Esq"}]);
+  DB.setTeamRosterRows(store,teams["Sub18 Feminino"].id,
+    [{athleteId:"111",season:"2026-27",numero:9,posicao:"Central"}]);
+  DB.setTeamRosterRows(store,teams["Sénior Feminino"].id,
+    [{athleteId:"111",season:"2026-27",numero:11,posicao:"Lateral Esq"},
+     {season:"2026-27",numero:12,posicao:"Pivot",
+       newAthlete:{nomeCurto:"Beatriz Costa",anoNascimento:"2010"}}]);
+  assert.equal(Object.keys(store.atletas).length,2);
+  let memberships=ORG.membershipsForAthlete(store.organizacao,"111");
+  assert.equal(memberships.length,3);
+  assert.deepEqual(memberships.map(m=>[m.escalao,m.numero,m.posicao]).sort(),
+    [["Sub16 Feminino",7,"Ponta Esq"],["Sub18 Feminino",9,"Central"],
+     ["Sénior Feminino",11,"Lateral Esq"]].sort());
+  assert.equal(store.atletas["111"].inscricoes.length,3);
+  const load=ORG.physicalLoad(store,{today:"2026-12-24",days:14,cipa:"111"}).rows[0];
+  assert.equal(load.totalMinutes,150);
+  assert.equal(Object.keys(load.byTeam).length,3);
+  // Remover so Sub18: atleta, Sub16 e Senior ficam; jogo/FAP nao ressuscitam.
+  DB.setTeamRosterRows(store,teams["Sub18 Feminino"].id,[]);
+  memberships=ORG.membershipsForAthlete(store.organizacao,"111");
+  assert.deepEqual(memberships.map(m=>m.escalao).sort(),
+    ["Sub16 Feminino","Sénior Feminino"]);
+  assert.ok(store.atletas["111"]);
+  assert.equal(store.atletas["111"].inscricoes.length,2);
+  assert.equal(store.atletas["111"].inscricoesRemovidas.length,1);
+  ORG.applyOrganization(store);
+  assert.equal(ORG.membershipsForAthlete(store.organizacao,"111").length,2);
+  const remote=structuredClone(store);
+  remote.organizacao=ORG.mergeOrganization(remote.organizacao,store.organizacao,remote);
+  assert.equal(ORG.membershipsForAthlete(remote.organizacao,"111").length,2);
+  // Repor Sub18 vence tombstone e volta a coexistir com Senior.
+  DB.setTeamRosterRows(store,teams["Sub18 Feminino"].id,
+    [{athleteId:"111",season:"2026-27",numero:19,posicao:"Central"}]);
+  memberships=ORG.membershipsForAthlete(store.organizacao,"111");
+  assert.equal(memberships.length,3);
+  assert.equal(memberships.find(m=>m.escalao==="Sub18 Feminino").numero,19);
   assert.equal(C.validateOrganization(store.organizacao).ok,true);
 });
 

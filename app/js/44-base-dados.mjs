@@ -2,10 +2,10 @@
 // Base de dados sob controlo de Andre: CRUD de epocas, paises, clubes,
 // campeonatos/fases, equipas, escaloes e atletas. Muse/FAP contribuem;
 // o registo manual + tombstones em organizacao mandam e nao ressuscitam.
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.141.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.142.0";
 import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero,
-  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.141.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.141.0";
+  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.142.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.142.0";
 
 export const DATABASE_TYPES = Object.freeze({
   seasons: "Épocas", countries: "Países", clubs: "Clubes",
@@ -65,6 +65,13 @@ export function listDatabaseEntities(store, type) {
   if (type === "competitions") rows.forEach(r => {
     r.participations = clone((org.participations || [])
       .filter(part => part.competitionId === r.id));
+  });
+  if (type === "teams") rows.forEach(r => {
+    r.memberships = clone((org.memberships || [])
+      .filter(m => m.teamEntityId === r.id)
+      .sort((a, b) => String(b.season || "").localeCompare(String(a.season || "")) ||
+        (Number(a.numero) || 999) - (Number(b.numero) || 999) ||
+        String(a.nome || "").localeCompare(String(b.nome || ""), "pt")));
   });
   return rows;
 }
@@ -617,7 +624,11 @@ export function upsertDatabaseEntity(store, type, input, opts = {}) {
       store.organizacao.manual.participations.push(...rows);
     }
     if (existing) replaceRefs(store, type, existing, row);
-    if (type === "teams") syncTeamCatalog(store, row);
+    if (type === "teams") {
+      syncTeamCatalog(store, row);
+      if (Array.isArray(input.rosterRows))
+        setTeamRosterRows(store, row.id, input.rosterRows, opts);
+    }
     if (type === "competitions" && !existing) {
       // Campeonato novo nasce com fase por definir editavel.
       const phase = normalizeInput(store, "phases",
@@ -645,43 +656,158 @@ function syncTeamCatalog(store, team) {
       competition: rec.competition || "" });
   });
 }
-export function setAthleteMemberships(store, athlete, memberships) {
+const membershipKeyOf = m => [String(m?.cipa || m?.athleteId || ""),
+  m?.teamEntityId || "", seasonClean(m?.season || m?.epoca || "")].join("|");
+const inscricaoKeyOf = r => [r?.epoca || r?.season || "",
+  r?.teamEntityId || "", r?.escalao || "", r?.equipa || r?.clubName || ""].join("|");
+function membershipRow(athlete, team, m, at) {
+  return { id: "membership:" + slug(athlete.id) + ":" + slug(team.id) + ":" +
+    (seasonClean(m.season) || "sem-epoca"), cipa: String(athlete.id),
+    clubId: team.clubId, clubName: team.clubName, teamEntityId: team.id,
+    teamEntityName: team.name, escalao: team.escalao,
+    escalaoBase: team.escalaoBase, genero: team.genero, gender: team.genero,
+    season: seasonClean(m.season),
+    numero: m.numero === "" || m.numero == null ? null : Number(m.numero),
+    posicao: clean(m.posicao), nome: athlete.nomeCurto || athlete.nome || "",
+    updatedAt: at };
+}
+function tombstoneMembership(store, row, at) {
+  const org = ensureDatabaseRegistry(store);
+  org.deleted.memberships = org.deleted.memberships || {};
+  org.deleted.memberships[row.id] = { id: row.id, type: "memberships",
+    label: (row.nome || row.cipa) + " · " + (row.teamEntityName || row.teamEntityId) +
+      (row.season ? " · " + row.season : ""),
+    keys: identityOf("memberships", row), mergedInto: "",
+    deletedAt: at, actor: "Andre" };
+  org.manual.memberships = org.manual.memberships.filter(m =>
+    membershipKeyOf(m) !== membershipKeyOf(row));
+}
+function clearMembershipTombstone(store, row) {
+  const deleted = ensureDatabaseRegistry(store).deleted.memberships || {};
+  const keys = new Set(identityOf("memberships", row));
+  Object.entries(deleted).forEach(([id, tomb]) => {
+    if (id === row.id || (tomb.keys || []).some(k => keys.has(String(k))))
+      delete deleted[id];
+  });
+}
+function syncAthleteInscricao(store, row, present, at) {
+  const a = store.atletas[row.cipa];
+  if (!a) return;
+  const same = r => seasonClean(r.epoca || r.season) === row.season &&
+    ((r.teamEntityId && r.teamEntityId === row.teamEntityId) ||
+     (!r.teamEntityId && normalizeEscalao(r.escalao) === normalizeEscalao(row.escalao) &&
+      HandballIdentity.sameTeamIdentity(r.equipa || "", row.clubName || "")));
+  const removed = (a.inscricoesRemovidas || []).filter(r => !same(r));
+  a.inscricoes = (a.inscricoes || []).filter(r => !same(r));
+  if (present) {
+    a.inscricoes.push({ equipa: row.clubName, escalao: row.escalao,
+      epoca: row.season, numero: row.numero, posicao: row.posicao,
+      teamEntityId: row.teamEntityId, clubId: row.clubId, atualizadaEm: at });
+  } else {
+    removed.push({ epoca: row.season, escalao: row.escalao,
+      equipa: row.clubName, numero: row.numero ?? "",
+      teamEntityId: row.teamEntityId, removidaEm: at });
+  }
+  a.inscricoesRemovidas = removed;
+  a.updatedAt = at;
+}
+export function setAthleteMemberships(store, athlete, memberships, opts = {}) {
   const org = orgOf(store);
+  const at = nowIso(opts);
+  const before = (org.memberships || []).filter(m =>
+    String(m.cipa) === String(athlete.id));
   const rows = (memberships || []).map(m => {
     const team = org.teams.find(t => t.id === m.teamEntityId);
     if (!team) throw new Error("Ligacao de atleta com equipa inexistente.");
-    return { id: "membership:" + slug(athlete.id) + ":" + slug(team.id) + ":" +
-      (seasonClean(m.season) || "sem-epoca"), cipa: String(athlete.id),
-      clubId: team.clubId, clubName: team.clubName, teamEntityId: team.id,
-      teamEntityName: team.name, escalao: team.escalao,
-      escalaoBase: team.escalaoBase, genero: team.genero, gender: team.genero,
-      season: seasonClean(m.season), numero: m.numero === "" || m.numero == null ? null : Number(m.numero),
-      posicao: clean(m.posicao), nome: athlete.nomeCurto,
-      updatedAt: new Date().toISOString() };
+    if (!seasonClean(m.season))
+      throw new Error("Cada ligacao precisa de epoca (AAAA-AA).");
+    return membershipRow(athlete, team, m, at);
   });
+  const keys = rows.map(membershipKeyOf);
+  if (new Set(keys).size !== keys.length)
+    throw new Error("Ligacao duplicada para a mesma equipa e epoca.");
   const manual = store.organizacao.manual.memberships;
   for (let i = manual.length - 1; i >= 0; i--)
     if (String(manual[i].cipa) === String(athlete.id)) manual.splice(i, 1);
   manual.push(...rows);
-  const a = store.atletas[athlete.id];
-  if (a) {
-    const keyOf = r => [r.epoca || r.season || "", r.escalao || "",
-      r.equipa || r.clubName || "", r.numero ?? ""].join("|");
-    const novas = new Set(rows.map(keyOf));
-    const removidas = new Map((a.inscricoesRemovidas || [])
-      .filter(r => !novas.has(keyOf(r))).map(r => [keyOf(r), r]));
-    (a.inscricoes || []).forEach(r => {
-      if (!novas.has(keyOf(r))) removidas.set(keyOf(r), { epoca: r.epoca || "",
-        escalao: r.escalao || "", equipa: r.equipa || "", numero: r.numero ?? "",
-        teamEntityId: r.teamEntityId || "", removidaEm: new Date().toISOString() });
-    });
-    a.inscricoesRemovidas = [...removidas.values()];
-    a.inscricoes = rows.map(r => ({ equipa: r.clubName, escalao: r.escalao,
-      epoca: r.season, numero: r.numero, posicao: r.posicao,
-      teamEntityId: r.teamEntityId, clubId: r.clubId,
-      atualizadaEm: r.updatedAt }));
-  }
+  rows.forEach(row => {
+    clearMembershipTombstone(store, row);
+    syncAthleteInscricao(store, row, true, at);
+  });
+  before.filter(m => !keys.includes(membershipKeyOf(m))).forEach(row => {
+    tombstoneMembership(store, row, at);
+    syncAthleteInscricao(store, row, false, at);
+  });
   return rows;
+}
+function athleteForRosterRow(store, team, input, at) {
+  const athleteId = clean(input.athleteId || input.cipa);
+  if (athleteId && store.atletas[athleteId] &&
+      !(store.deletedAtletas || {})[athleteId])
+    return { ...store.atletas[athleteId], id: athleteId };
+  const fresh = input.newAthlete || {};
+  const nomeCurto = stripAccentsName(fresh.nomeCurto || fresh.nome || input.nome);
+  const cipa = clean(fresh.cipa || (athleteId && !store.atletas[athleteId] ? athleteId : ""));
+  if (!nomeCurto) throw new Error("Atleta inexistente no plantel.");
+  if (cipa && store.atletas[cipa] && !(store.deletedAtletas || {})[cipa])
+    return { ...store.atletas[cipa], id: cipa };
+  const sameName = Object.entries(store.atletas || {}).filter(([id, a]) =>
+    !(store.deletedAtletas || {})[id] &&
+    HandballIdentity.athleteNameKey(a.nomeCurto || a.nome) ===
+      HandballIdentity.athleteNameKey(nomeCurto));
+  if (!cipa && sameName.length)
+    throw new Error("Ja existe atleta com esse nome: escolhe a existente para nao duplicar.");
+  const id = cipa || "manual-atleta:" + slug(nomeCurto) + ":" +
+    Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+  const athlete = { id, cipa, nomeCurto, nome: stripAccentsName(fresh.nome || nomeCurto),
+    anoNascimento: clean(fresh.anoNascimento), genero: team.genero || "",
+    posicao: clean(input.posicao), inscricoes: [], updatedAt: at };
+  store.atletas[id] = athlete;
+  delete store.deletedAtletas[id];
+  if (cipa) delete store.deletedAtletas[cipa];
+  return athlete;
+}
+// Plantel directo da equipa: cada linha e uma ligacao atleta+equipa+epoca.
+// Remover uma linha apaga so essa ligacao; outras equipas/escaloes ficam.
+export function setTeamRosterRows(store, teamId, rosterRows, opts = {}) {
+  const org = orgOf(store);
+  const team = org.teams.find(t => t.id === teamId);
+  if (!team) throw new Error("Equipa inexistente para editar plantel.");
+  const at = nowIso(opts);
+  const before = (org.memberships || []).filter(m => m.teamEntityId === teamId);
+  const desired = [];
+  (rosterRows || []).forEach(input => {
+    if (!input || (!input.athleteId && !input.cipa &&
+        !clean(input.newAthlete?.nomeCurto || input.newAthlete?.nome || input.nome)))
+      return;
+    if (!seasonClean(input.season))
+      throw new Error("Cada atleta do plantel precisa de epoca (AAAA-AA).");
+    const athlete = athleteForRosterRow(store, team, input, at);
+    desired.push(membershipRow(athlete, team, input, at));
+  });
+  const keys = desired.map(membershipKeyOf);
+  if (new Set(keys).size !== keys.length)
+    throw new Error("Atleta duplicada no plantel da mesma equipa e epoca.");
+  const numbers = desired.filter(r => r.numero != null)
+    .map(r => r.season + "|" + r.numero);
+  if (new Set(numbers).size !== numbers.length)
+    throw new Error("Numero duplicado no plantel da mesma equipa e epoca.");
+  const manual = store.organizacao.manual.memberships;
+  for (let i = manual.length - 1; i >= 0; i--)
+    if (manual[i].teamEntityId === teamId) manual.splice(i, 1);
+  manual.push(...desired);
+  desired.forEach(row => {
+    clearMembershipTombstone(store, row);
+    syncAthleteInscricao(store, row, true, at);
+  });
+  before.filter(m => !keys.includes(membershipKeyOf(m))).forEach(row => {
+    tombstoneMembership(store, row, at);
+    syncAthleteInscricao(store, row, false, at);
+  });
+  audit(store, "editar-plantel", "teams", team,
+    { impact: { memberships: desired.length } }, opts);
+  HandballOrganization.applyOrganization(store);
+  return desired;
 }
 
 function tombstone(store, type, row, mergedInto, opts) {
@@ -889,4 +1015,4 @@ export function deleteDatabaseEntity(store, type, id, opts = {}) {
 export const HandballDatabase = Object.freeze({ DATABASE_TYPES,
   ensureDatabaseRegistry, listDatabaseEntities, getDatabaseEntity,
   databaseLabel, databaseImpact, upsertDatabaseEntity, deleteDatabaseEntity,
-  setAthleteMemberships, databaseSnapshot, restoreDatabaseSnapshot });
+  setAthleteMemberships, setTeamRosterRows, databaseSnapshot, restoreDatabaseSnapshot });

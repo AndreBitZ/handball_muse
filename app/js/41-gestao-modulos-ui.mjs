@@ -3,12 +3,12 @@
 // GESTAO_MODULE_TABS/gestaoModuleHtml/bindGestaoModules. Biblioteca/
 // quadro em 41b, operacao/comunicacao/relatorios/arquivo em 41c,
 // estado/helpers partilhados em 41a. Sem mudar comportamento/API.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, todayIso, uid, ESCALOES, CONFIG, book, persist, download, copyText, athleteKeyOf, athleteOptions, parseBlocks, serializeBlocks, sessionLoad, availabilityStatus, serializeAttempts, parseChecklist, serializeChecklist, fieldHtml, formExtrasHtml, versionOf, cipaOfAthleteKey, individualReportText, csvPreview, csvPreviewHtml, consumeOpenRecord, startEdit, syncBlocksFromDom, syncAttemptsFromDom, syncChecklistFromDom, syncSessionParticipantsFromDom, ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAddDays, gestaoWeekMonday, GESTAO_MODULE_TABS, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, inSelection, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.141.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, todayIso, uid, ESCALOES, CONFIG, book, persist, download, copyText, athleteKeyOf, athleteOptions, parseBlocks, serializeBlocks, sessionLoad, availabilityStatus, serializeAttempts, parseChecklist, serializeChecklist, fieldHtml, formExtrasHtml, versionOf, cipaOfAthleteKey, individualReportText, csvPreview, csvPreviewHtml, consumeOpenRecord, startEdit, syncBlocksFromDom, syncAttemptsFromDom, syncChecklistFromDom, syncSessionParticipantsFromDom, ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAddDays, gestaoWeekMonday, GESTAO_MODULE_TABS, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, inSelection, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.142.0";
 import { libraryRows, libraryPanelHtml, boardHtml, bindBiblioteca,
-bindQuadro } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.141.0";
+bindQuadro } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.142.0";
 import { communicationPanelHtml, reportsHtml, archiveHtml,
 bindOperacaoComunicacao, bindRelatoriosArquivo }
-from "./41c-gestao-operacao-relatorios.mjs?v=v8.141.0";
+from "./41c-gestao-operacao-relatorios.mjs?v=v8.142.0";
 export { GESTAO_MODULE_TABS };
 function sessionsPanelHtml(){S.duplicateWeekEscalao=ensureSelectedEscalao(S.duplicateWeekEscalao);
 const templates=visibleRows(book().templates).filter(r=>!r.archived);

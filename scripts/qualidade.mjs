@@ -10,10 +10,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.141.0: subida consciente de ~86 KB para Base de dados
+// Orcamentos v8.142.0: +13 KB plantel multi-escalao na equipa;
+// antes v8.141.0 subida consciente de ~86 KB para Base de dados
 // sob controlo de Andre (nucleo+UI lazy 44/45 fora do arranque/Ao vivo,
 // registo manual/tombstones eager pequeno em 38b; margem volta curta).
-// Antes v8.141.0: subida consciente de 27 KB para Campeonatos
+// Antes v8.139.0: subida consciente de 27 KB para Campeonatos
 // (modulo lazy 43 fora do arranque/Ao vivo, motores reutilizados,
 // sem codigo morto novo; margem volta a ficar curta). Antes: etapa 1
 // de gestao (dominio eager pequeno + UI lazy + CSS), depois da descida
@@ -25,10 +26,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_588_000,       // base dados v8.141.0; margem curta
-  jsBytes: 2_318_000,        // base dados v8.141.0; margem curta
+  appBytes: 2_601_000,       // base dados v8.142.0; margem curta
+  jsBytes: 2_331_000,        // base dados v8.142.0; margem curta
   cssBytes: 232_000,         // tecto glass premium (todas as superficies; blur so shell/cabecalho/KPI)
-  precacheBytes: 2_576_000,  // base dados v8.141.0; margem curta
+  precacheBytes: 2_589_000,  // base dados v8.142.0; margem curta
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

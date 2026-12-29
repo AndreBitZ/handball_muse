@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.141.0 JS", d.body.textContent.includes("v8.141.0 (JS)"));
+  check("rodapé v8.142.0 JS", d.body.textContent.includes("v8.142.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -1501,7 +1501,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.141.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.142.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2825,7 +2825,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.141.0")&&idx.includes("app.css?v=v8.141.0")&&
+      idx.includes("main.mjs?v=v8.142.0")&&idx.includes("app.css?v=v8.142.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2846,17 +2846,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.141.0')&&vig.includes('TARGET = "v8.141.0"')&&
+      idx.includes('js/atualizar.js?v=v8.142.0')&&vig.includes('TARGET = "v8.142.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.141.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.141.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.142.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.142.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.141.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.142.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -3950,6 +3950,33 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     check("base dados atletas cipa so editor ligacoes",
       d.getElementById("baseDadosSection").textContent.includes("CIPA fica oculto")&&
       !!d.getElementById("dbCreate"));
+    // Plantel directo multi-escalao: mesma atleta Sub18+Senior, remover
+    // ligacao Sub18 na equipa nao apaga Senior nem atleta.
+    w.__ctx.store.equipas.push(
+      {name:"Clube Multi",escalao:"Sub18 Feminino",season:"2026-27"},
+      {name:"Clube Multi",escalao:"Sénior Feminino",season:"2026-27"});
+    w.__ctx.store.atletas["777"]={cipa:"777",nomeCurto:"Ana Multi",inscricoes:[
+      {equipa:"Clube Multi",escalao:"Sub18 Feminino",epoca:"2026-27",numero:9,posicao:"Central"},
+      {equipa:"Clube Multi",escalao:"Sénior Feminino",epoca:"2026-27",numero:11,posicao:"Lateral Esq"}]};
+    click(d.querySelector('[data-db-type="teams"]'));
+    const multiBtn=[...d.querySelectorAll("[data-db-id]")]
+      .find(b=>b.textContent.includes("Clube Multi Sub18"));
+    click(multiBtn);
+    check("plantel equipa editor multi-escalao campos",
+      d.getElementById("baseDadosSection").textContent.includes("Plantel da equipa")&&
+      d.getElementById("baseDadosSection").textContent.includes("formação + sénior")&&
+      !!d.getElementById("db-roster-add-athlete")&&
+      !!d.getElementById("db-roster-new-nome"));
+    const rosterSelect=d.getElementById("db-roster-athlete-0");
+    if(rosterSelect)rosterSelect.value="";
+    d.getElementById("dbForm").dispatchEvent(
+      new w.Event("submit",{bubbles:true,cancelable:true}));
+    await new Promise(r=>setTimeout(r,80));
+    const multiMemberships=(w.__ctx.store.organizacao.memberships||[])
+      .filter(m=>m.cipa==="777");
+    check("plantel equipa remover ligacao mantem outro escalao",
+      !!w.__ctx.store.atletas["777"]&&multiMemberships.length===1&&
+      multiMemberships[0].escalao==="Sénior Feminino");
     const shortcutTypes=[...d.querySelectorAll('[data-action="base-dados"]')]
       .map(b=>b.dataset.type);
     check("base dados atalho definicoes presente",

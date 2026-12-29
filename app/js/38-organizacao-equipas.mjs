@@ -5,11 +5,11 @@
 // plantel/atleta. Atleta global por CIPA com memberships multiplas. Modulo
 // puro: deriva dos dados existentes sem apagar campos legados.
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.141.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.141.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.142.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.142.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, applyManualOrganization, manualOf, deletedOf,
-  auditOf } from "./38b-organizacao-manual.mjs?v=v8.141.0";
+  auditOf } from "./38b-organizacao-manual.mjs?v=v8.142.0";
 export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys };
 
@@ -329,11 +329,12 @@ export function deriveOrganization(store, previous) {
         teamEntityId: ent.teamEntityId, teamEntityName: ent.teamEntityName,
         escalao: ent.escalao, escalaoBase: ent.escalaoBase,
         genero: ent.genero, gender: ent.genero, season,
-        numero: meta.numero ?? null,
+        numero: meta.numero ?? null, posicao: clean(meta.posicao),
         nome: clean(meta.nome), sources: [] };
       memberships.set(key, row);
     }
     if (meta.numero != null && meta.numero !== "") row.numero = Number(meta.numero);
+    if (clean(meta.posicao) && !row.posicao) row.posicao = clean(meta.posicao);
     if (clean(meta.nome) && !row.nome) row.nome = clean(meta.nome);
     if (meta.source && !row.sources.includes(meta.source)) row.sources.push(meta.source);
     return row;
@@ -365,14 +366,17 @@ export function deriveOrganization(store, previous) {
     [["MinhaEquipa", g?.teamName], ["Adversário", g?.oppName]].forEach(([side, name]) =>
       (g?.rosters?.[side] || []).forEach(pl => {
         if (Array.isArray(pl) && pl[2]) addMembership(pl[2], name, g?.escalao,
-          { ...meta, numero: pl[0], nome: pl[1], source: "plantel-jogo" });
+          { ...meta, numero: pl[0], nome: pl[1], posicao: pl[3] || "",
+          source: "plantel-jogo" });
       }));
   });
   Object.entries(store?.atletas || {}).forEach(([cipa, a]) => {
     (a?.inscricoes || []).forEach(i => {
       addMembership(cipa, i?.equipa, i?.escalao,
         { season: i?.epoca, competition: i?.campeonato, numero: i?.numero,
-          nome: a?.nomeCurto || a?.nome, source: "inscricao" });
+          posicao: i?.posicao, teamEntityId: i?.teamEntityId,
+          clubId: i?.clubId, nome: a?.nomeCurto || a?.nome,
+          source: "inscricao" });
       ensureParticipation(ensureTeam(i?.equipa, i?.escalao,
         { season: i?.epoca, source: "inscricao" }), i?.campeonato,
         { season: i?.epoca, escalao: i?.escalao, phaseName: i?.faseNome,
@@ -429,6 +433,7 @@ export function deriveOrganization(store, previous) {
       (ft?.plantel || []).forEach(pl => {
         if (pl?.cipa) addMembership(pl.cipa, ft?.nome || ft?.name, escalao,
           { season, competition, numero: pl.numero,
+            posicao: pl.posicao || pl.posicaoFap,
             nome: pl.nomeCurto || pl.nome, source: "fap" });
       });
     });
@@ -467,7 +472,8 @@ export function deriveOrganization(store, previous) {
       seasonClean(m.season)].join("|");
     if (memberships.has(key)) return;
     addMembership(m.cipa, m.clubName || m.teamEntityName, m.escalao,
-      { season: m.season, numero: m.numero, nome: m.nome, source: "anterior",
+      { season: m.season, numero: m.numero, posicao: m.posicao,
+        nome: m.nome, source: "anterior",
         clubId: m.clubId, clubName: m.clubName, teamEntityId: m.teamEntityId,
         teamEntityName: m.teamEntityName,
         variant: m.variant || (String(m.teamEntityName || "").match(/\s([AB])$/) || [])[1] ||

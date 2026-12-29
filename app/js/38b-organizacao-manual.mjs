@@ -1,8 +1,8 @@
 // @ts-check
 // Registo manual/tombstones da organizacao: Andre manda, fontes/FAP contribuem.
 import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero,
-  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.141.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.141.0";
+  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.142.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.142.0";
 const cloneManual = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const slugManual = v => HandballIdentity.normalizeIdentityText(v).replace(/\s+/g, "-") || "por-definir";
 export const ORGANIZATION_MANUAL_KEYS = Object.freeze(["countries", "seasons",
@@ -50,6 +50,10 @@ export function organizationIdentityKeys(type, row = {}) {
   } else if (type === "escaloes") {
     add(row.label || escalaoComGenero(row.escalaoBase || row.base, row.genero));
   } else if (type === "athletes") { add(row.cipa || row.id); }
+  else if (type === "memberships") {
+    if (row.cipa && row.teamEntityId)
+      keys.add(["membership", row.cipa, row.teamEntityId, row.season || ""].join("|"));
+  }
   // Aliases so identificam dentro do mesmo ambito; nunca soltos.
   (row.aliases || []).forEach(alias => {
     if (type === "countries") add("name:" + alias);
@@ -168,7 +172,8 @@ export function applyManualOrganization({ collections, fapTeams, prev, store, co
       return false;
     });
   };
-  ["countries", "seasons", "clubs", "teams", "competitions", "phases"].forEach(applyTombstones);
+  ["countries", "seasons", "clubs", "teams", "competitions", "phases",
+    "memberships"].forEach(applyTombstones);
   // Dependencias de entidades apagadas nao voltam pela fonte/FAP.
   const countryIds = new Set(collections.countries.map(r => r.id));
   const seasonValues = new Set(collections.seasons.map(r => r.season));

@@ -1,13 +1,13 @@
 // handball_muse dominio equipas: 04c-perfil-equipa.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.141.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.141.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.141.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.141.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.141.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.141.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.141.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.141.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.141.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.142.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.142.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.142.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.142.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.142.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.142.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.142.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.142.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.142.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -38,8 +38,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.141.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.141.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.142.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.142.0";
 // __HM_BODY__
 // --- Atalhos Gestão desta equipa: agenda/sessões/disponibilidade/
 // operação filtrados por equipa+escalão (época quando registada).
@@ -174,17 +174,32 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
     if(!hit.posicaoFap&&posicaoFap)hit.posicaoFap=posicaoFap;
     if(origin)hit.origens.add(origin);
   };
+  const removedLinks=new Set(Object.values(ctx.store.organizacao?.deleted?.memberships||{})
+    .flatMap(t=>(t.keys||[]).filter(k=>String(k).startsWith("membership|"))
+      .map(k=>String(k).split("|"))
+      .filter(parts=>parts[2]===teamEnt.teamEntityId&&(!season||parts[3]===season))
+      .map(parts=>parts[1])));
+  const teamMemberships=(ctx.store.organizacao?.memberships||[])
+    .filter(m=>m.teamEntityId===teamEnt.teamEntityId&&(!season||m.season===season));
+  teamMemberships.forEach(m=>{
+    const a=ctx.store.atletas[m.cipa]||{cipa:m.cipa,nomeCurto:m.nome,posicao:""};
+    const manualPos=m.sources?.includes("manual")?m.posicao:"";
+    addRoster(m.numero,{...a,posicao:manualPos||a.posicao||""},a.fotoUrl,"plantel",m.posicao||"");
+    const hit=rosterMap.get("cipa:"+m.cipa);
+    if(hit){hit.numero=m.numero;if(m.posicao&&!manualPos)hit.posicaoFap=m.posicao;}
+  });
   Object.values(ctx.store.atletas||{}).forEach(a=>{
-    if((ctx.store.deletedAtletas||{})[a.cipa])return;
-    (a.inscricoes||[]).filter(i=>same(i.equipa,teamName)&&(!season||i.epoca===season)&&i.escalao===escalao)
-      .forEach(i=>addRoster(i.numero,a,a.fotoUrl,"app"));
+    if((ctx.store.deletedAtletas||{})[a.cipa]||removedLinks.has(String(a.cipa)))return;
+    (a.inscricoes||[]).filter(i=>((i.teamEntityId&&i.teamEntityId===teamEnt.teamEntityId)||
+      (!i.teamEntityId&&same(i.equipa,teamName)))&&(!season||i.epoca===season)&&i.escalao===escalao)
+      .forEach(i=>addRoster(i.numero,a,a.fotoUrl,"app",i.posicao||""));
   });
   const fapKey2=officialEscalaoKey(escalao);
   const fapEscRaw=fapKey2&&officialData().escaloes?officialData().escaloes[fapKey2]:null;
   const fapSeason=fapEscRaw?officialCollectionSeason(officialData(),fapEscRaw):"";
   const fapEsc2=fapEscRaw&&(!season||fapSeason===season)?fapEscRaw:null;
   const fapTeam2=fapEsc2&&HandballIdentity.matchTeamIdentity(teamName,fapEsc2.equipas||[]).match;
-  (fapTeam2&&fapTeam2.plantel||[]).forEach(pl=>{
+  (fapTeam2&&fapTeam2.plantel||[]).filter(pl=>!removedLinks.has(String(pl.cipa||""))).forEach(pl=>{
     const athlete=(pl.cipa&&ctx.store.atletas[pl.cipa])||
       {cipa:pl.cipa||"",nomeCurto:pl.nomeCurto||pl.nome,posicao:"",fotoUrl:pl.fotoUrl||""};
     addRoster(pl.numero,athlete,pl.fotoUrl,"FAP",pl.posicaoFap||pl.posicao);
@@ -511,7 +526,8 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
         <span>${t.goals-t.conceded>=0?"+":""}${t.goals-t.conceded} diferença</span>
       </div>`:""}
     </header>
-    <p class="tcReportRow"><button class="hm-btn" id="teamReportBtn">Relatórios / scouting desta equipa</button></p>
+    <p class="tcReportRow"><button class="hm-btn" id="teamReportBtn">Relatórios / scouting desta equipa</button>
+    <button class="hm-btn" type="button" data-action="base-dados" data-type="teams" data-id="${escHtml(teamEnt.teamEntityId)}">Editar plantel desta equipa</button></p>
     ${gestaoTeamHtml(teamName,season,escalao,teamEnt,teamEntityName)}
     <section class="teamCollectiveSection teamObtained tcVisualSection">
       <div class="tcSectionHead"><div><span class="tcEyebrow">Leitura rápida</span>
@@ -603,7 +619,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       <div class="tcSectionHead"><div><span class="tcEyebrow">App + FAP, sem duplicar</span>
       <h3>Plantel único</h3></div>
       <span class="tcSectionTotal"><b>${roster.length}</b><small>atletas</small></span></div>
-      <p class="hint tcNote">Toca numa atleta para o perfil individual.</p>
+      <p class="hint tcNote">Toca numa atleta para o perfil individual. Editar plantel remove só a ligação a esta equipa/época; outra equipa/escalão da mesma atleta fica.</p>
       <div class="tcDepthGrid">${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
         const n=roster.filter(i=>HandballIdentity.effectivePosition(i.a,{posicaoFap:i.posicaoFap}).posicao===pos).length;
         return `<span class="${n?"":"tcDepthEmpty"}"><b>${n}</b><small>${escHtml(pos)}</small></span>`;}).join("")}

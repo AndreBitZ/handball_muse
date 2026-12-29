@@ -1,17 +1,17 @@
 // handball_muse dominio drive: 09j-drive-ui-restauro.mjs (bloco C, extraido de 09-drive.mjs sem mudar comportamento).
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.141.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.141.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.141.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.141.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.141.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.141.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.141.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.141.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.141.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.141.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.141.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.141.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.142.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.142.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.142.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.142.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.142.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.142.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.142.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.142.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.142.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.142.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.142.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.142.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_SCOPE = ctx.CLOUD_SCOPE;

@@ -4,14 +4,14 @@
 //   modulo nunca decide escrever.
 //   nunca e sobrescrito nem apagado. Por isso uma sincronizacao interrompida
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.141.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.141.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.141.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.141.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.141.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.141.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.141.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.141.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.142.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.142.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.142.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.142.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.142.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.142.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.142.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.142.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -140,21 +140,33 @@ export function mergeAthlete(local,remote){
   const older=newer===remote?local:remote;
   const out=Object.assign({},clone(older),clone(newer));
   Object.entries(older).forEach(([k,v])=>{ if(out[k]===undefined||out[k]===null||out[k]==="") out[k]=clone(v); });
-  const key=i=>[i.epoca||"",i.escalao||"",i.equipa||"",i.jornada||"",i.numero||""].join("|");
-  const ins=new Map(); [...(older.inscricoes||[]),...(newer.inscricoes||[])].forEach(i=>ins.set(key(i),clone(i)));
-  const removidas=new Map();
+  const key=i=>[i.epoca||"",i.teamEntityId||((i.escalao||"")+"|"+(i.equipa||""))].join("|");
+  const sameLink=(a,b)=>(a.epoca||"")===(b.epoca||"")&&
+    ((a.teamEntityId&&b.teamEntityId&&a.teamEntityId===b.teamEntityId)||
+     ((a.escalao||"")===(b.escalao||"")&&(a.equipa||"")===(b.equipa||"")&&
+      !(a.teamEntityId&&b.teamEntityId&&a.teamEntityId!==b.teamEntityId)));
+  const ins=new Map();
+  [...(older.inscricoes||[]),...(newer.inscricoes||[])].forEach(i=>{
+    const hit=[...ins.entries()].find(([,v])=>sameLink(v,i));
+    ins.set(hit?hit[0]:key(i),clone(i));
+  });
+  const removidas=[];
   [...(local.inscricoesRemovidas||[]),...(remote.inscricoesRemovidas||[])].forEach(r=>{
-    const k=key(r), prev=removidas.get(k);
-    if(!prev||String(r.removidaEm||"")>String(prev.removidaEm||"")) removidas.set(k,clone(r));
+    const ix=removidas.findIndex(v=>sameLink(v,r));
+    if(ix<0)removidas.push(clone(r));
+    else if(String(r.removidaEm||"")>String(removidas[ix].removidaEm||""))
+      removidas[ix]=clone(r);
   });
   // Ligacao removida por Andre nao ressuscita no merge; repor depois vence.
   for(const [k,i] of ins){
-    const rem=removidas.get(k);
+    const rem=removidas.find(r=>sameLink(r,i));
     if(rem&&String(i.atualizadaEm||"")<=String(rem.removidaEm||"")) ins.delete(k);
   }
   if(ins.size||local.inscricoes||remote.inscricoes) out.inscricoes=[...ins.values()];
-  const removidasVivas=[...removidas.values()]
-    .filter(r=>!ins.has(key(r))||String(ins.get(key(r)).atualizadaEm||"")<=String(r.removidaEm||""));
+  const removidasVivas=removidas.filter(r=>{
+    const live=[...ins.values()].find(i=>sameLink(i,r));
+    return !live||String(live.atualizadaEm||"")<=String(r.removidaEm||"");
+  });
   if(removidasVivas.length) out.inscricoesRemovidas=removidasVivas;
   else delete out.inscricoesRemovidas;
   const manual=[local,remote].filter(a=>a&&a.posicaoOrigem==="manual")
