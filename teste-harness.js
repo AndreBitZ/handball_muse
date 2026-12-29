@@ -48,7 +48,7 @@ function inlineModules() {
   const parts = [
     strip(read("00c-estado-central.mjs")),
     strip(read("contexto.mjs")),
-    "ctx.lazyLoaded={relatorios:true,treino:true,leitura:true,posjogo:true,gestao:true,campeonatos:true}; window.__ctx=ctx;",
+    "ctx.lazyLoaded={relatorios:true,treino:true,leitura:true,posjogo:true,gestao:true,campeonatos:true,baseDados:true}; window.__ctx=ctx;",
     "const HandballContracts=(()=>{\n"+strip(read("00h-contratos-gestao.mjs"))+"\n"+strip(read("00-contratos-dados.mjs"))+"\nreturn HandballContracts;})();",
     strip(read("00b-versao.mjs")),
     strip(read("00f-ecra-escalao.mjs")),
@@ -59,7 +59,7 @@ function inlineModules() {
     strip(read("01-utils-xg.mjs")),
     "const HandballCourt=(()=>{\n"+strip(read("01b-campo-oficial.mjs"))+"\nreturn HandballCourt;})();",
     "const HandballIdentity=(()=>{\n"+strip(read("18-identidade-posicoes.mjs"))+"\nreturn HandballIdentity;})();",
-    "const HandballOrganization=(()=>{\n"+strip(read("38-organizacao-equipas.mjs"))+"\nreturn HandballOrganization;})();",
+    "const HandballOrganization=(()=>{\n"+strip(read("38b-organizacao-manual.mjs"))+"\n"+strip(read("38-organizacao-equipas.mjs"))+"\nreturn HandballOrganization;})();",
     "const HandballPossessions=(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\nreturn HandballPossessions;})();",
     "const HandballPlaybookEfficacy=(()=>{\n"+strip(read("33-playbook-eficacia.mjs"))+"\nreturn HandballPlaybookEfficacy;})();",
     "const playbookGameStats=HandballPlaybookEfficacy.playbookGameStats;",
@@ -92,7 +92,7 @@ function inlineModules() {
     wrapDomain(["08f-consulta-jogos-equipas.mjs","08g-navegacao.mjs"]), wrapDomain(["09j-drive-ui-restauro.mjs","09k-drive-ligacao-ficheiros.mjs"]),
     wrapDomain(["09d-drive-inspeccao.mjs","09e-drive-merge.mjs","09f-drive-derivados.mjs","09g-drive-fragmentos.mjs","09h-drive-sync.mjs","09i-drive-definicoes.mjs"]),
     wrap("23-onboarding-google.mjs"), wrap("11-etapa3-treino.mjs"),
-    "const HandballGestaoModules=(()=>{\n"+strip(read("41a-gestao-modulos-base.mjs"))+"\n"+strip(read("41b-gestao-biblioteca-quadro.mjs"))+"\n"+strip(read("41c-gestao-operacao-relatorios.mjs"))+"\n"+strip(read("41-gestao-modulos-ui.mjs"))+"\nreturn {GESTAO_MODULE_TABS,gestaoModuleHtml,bindGestaoModules};})(); const GESTAO_MODULE_TABS=HandballGestaoModules.GESTAO_MODULE_TABS; const gestaoModuleHtml=HandballGestaoModules.gestaoModuleHtml; const bindGestaoModules=HandballGestaoModules.bindGestaoModules;", "const HandballMyTeams=(()=>{\n"+strip(read("42-minhas-equipas-ui.mjs"))+"\nreturn {gestaoSeason,myTeamsHtml,bindMyTeams};})(); const gestaoSeason=HandballMyTeams.gestaoSeason; const myTeamsHtml=HandballMyTeams.myTeamsHtml; const bindMyTeams=HandballMyTeams.bindMyTeams;", wrap("40-gestao-ui.mjs"), wrap("43-campeonatos.mjs"), wrap("11b-etapa3-voz.mjs"), wrap("17b-pacote-ui.mjs"), wrap("14c-fase4-ui.mjs"), wrap("10-main-boot.mjs"),
+    "const HandballGestaoModules=(()=>{\n"+strip(read("41a-gestao-modulos-base.mjs"))+"\n"+strip(read("41b-gestao-biblioteca-quadro.mjs"))+"\n"+strip(read("41c-gestao-operacao-relatorios.mjs"))+"\n"+strip(read("41-gestao-modulos-ui.mjs"))+"\nreturn {GESTAO_MODULE_TABS,gestaoModuleHtml,bindGestaoModules};})(); const GESTAO_MODULE_TABS=HandballGestaoModules.GESTAO_MODULE_TABS; const gestaoModuleHtml=HandballGestaoModules.gestaoModuleHtml; const bindGestaoModules=HandballGestaoModules.bindGestaoModules;", "const HandballMyTeams=(()=>{\n"+strip(read("42-minhas-equipas-ui.mjs"))+"\nreturn {gestaoSeason,myTeamsHtml,bindMyTeams};})(); const gestaoSeason=HandballMyTeams.gestaoSeason; const myTeamsHtml=HandballMyTeams.myTeamsHtml; const bindMyTeams=HandballMyTeams.bindMyTeams;", wrap("40-gestao-ui.mjs"), wrap("43-campeonatos.mjs"), "const HandballDatabase=(()=>{\n"+strip(read("44-base-dados.mjs"))+"\nreturn HandballDatabase;})(); const DB=HandballDatabase;", wrap("45-base-dados-ui.mjs"), wrap("11b-etapa3-voz.mjs"), wrap("17b-pacote-ui.mjs"), wrap("14c-fase4-ui.mjs"), wrap("10-main-boot.mjs"),
     strip(read("main.mjs")),
     // Harness: simula nucleo ja adoptado (boot real assincrono e provado
     // por testes estaticos/core); sem isto JSDOM sincrono via skeleton.

@@ -3,16 +3,17 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.139.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.139.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.139.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.139.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.139.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.139.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.139.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.139.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.139.0";
-import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.139.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.140.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.140.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.140.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.140.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.140.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.140.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.140.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.140.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.140.0";
+import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.140.0";
+import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.140.0";
 
 
 const myTeam=(season,team,escalao,extra={})=>{const e=ORG.teamEntityFor(team,escalao,extra);
@@ -622,7 +623,7 @@ ok("organizacao pais competicoes fases participacoes mesma equipa", () => {
     atletas:{},treinos:[],fap:{escaloes:{senior:{prova:10025,
       competicao:"PO10",zona:"1a Fase - Zona 2",equipas:[],calendario:[]}}}};
   const org=ORG.applyOrganization(store);
-  assert.equal(org.version,3);
+  assert.equal(org.version,4);
   assert.equal(org.countries.length,1);
   assert.equal(org.countries[0].id,"pais:pt");
   assert.equal(org.competitions.length,2);
@@ -1452,6 +1453,168 @@ ok("minhas equipas genero paises duas epocas sugestao tombstone fora seleccao",(
   assert.equal(os.escaloes[0].genero,"masculino");
   const empty=COS.coachOs(store,new Date("2027-01-04T10:00:00"));
   assert.equal(empty.escaloes.length,0);assert.ok(empty.suggestions.length>=1);
+});
+
+ok("base dados CRUD todas entidades duplicados impacto fusao cascata tombstone", () => {
+  const store={minhaEquipa:"Clube X",deletedAtletas:{},deletedTreinos:{},
+    equipas:[],treinos:[],gestao:G.emptyGestao(),
+    games:[{id:"g1",season:"2026-27",escalao:"Sénior Feminino",
+      competition:"PO10 · Fase 1 · Zona 2",teamName:"Clube X",oppName:"Clube Y",
+      events:[{id:"e1",cipa:"111",jogadora:"Ana Silva"}],
+      rosters:{MinhaEquipa:[[7,"Ana Silva","111"]],Adversário:[]}}],
+    atletas:{111:{cipa:"111",nomeCurto:"Ana Silva",inscricoes:[
+      {equipa:"Clube X",escalao:"Sénior Feminino",epoca:"2026-27",numero:7}]}},
+    fap:{escaloes:{senior:{label:"Sénior Feminino",epoca:"2026-27",
+      competicao:"PO10",equipas:[{nome:"Clube X",plantel:[
+        {cipa:"111",numero:7,nomeCurto:"Ana Silva"}]}]}}},
+    organizacao:ORG.emptyOrganization()};
+  ORG.applyOrganization(store);
+  const country=DB.upsertDatabaseEntity(store,"countries",{name:"Espanha",code:"ES"}).row;
+  const season=DB.upsertDatabaseEntity(store,"seasons",
+    {season:"2027-28",countryId:country.id}).row;
+  const club=DB.upsertDatabaseEntity(store,"clubs",
+    {name:"Clube Novo",countryId:country.id}).row;
+  const escalao=DB.upsertDatabaseEntity(store,"escaloes",
+    {escalaoBase:"Sub20",genero:"masculino"}).row;
+  const team=DB.upsertDatabaseEntity(store,"teams",{clubId:club.id,
+    escalaoBase:"Sub20",genero:"masculino",seasons:["2027-28"]}).row;
+  const comp=DB.upsertDatabaseEntity(store,"competitions",{name:"Liga Teste",
+    code:"LT",countryId:country.id,season:"2027-28",escalaoBase:"Sub20",
+    genero:"masculino"}).row;
+  const phase=DB.upsertDatabaseEntity(store,"phases",
+    {competitionId:comp.id,name:"Fase 1",zone:"Zona Norte"}).row;
+  const athlete=DB.upsertDatabaseEntity(store,"athletes",
+    {nomeCurto:"Beatriz Costa",anoNascimento:"2010",genero:"feminino",
+     memberships:[{teamEntityId:team.id,season:"2027-28",numero:9,
+       posicao:"Ponta"}]}).row;
+  assert.ok(country.id&&season.id&&club.id&&escalao.id&&team.id&&comp.id&&phase.id&&athlete.id);
+  assert.equal(DB.listDatabaseEntities(store,"athletes")
+    .find(a=>a.id===athlete.id).memberships.length,1);
+  assert.throws(()=>DB.upsertDatabaseEntity(store,"countries",
+    {name:"Espanha",code:"ES"}),/Duplicado/);
+  const clubX=DB.listDatabaseEntities(store,"clubs").find(c=>c.name==="Clube X");
+  const renamed=DB.upsertDatabaseEntity(store,"clubs",
+    {...clubX,name:"Clube X Novo"}).row;
+  assert.equal(renamed.id,clubX.id);
+  assert.equal(DB.listDatabaseEntities(store,"clubs")
+    .filter(c=>c.name==="Clube X Novo").length,1);
+  assert.ok(DB.listDatabaseEntities(store,"teams")
+    .some(t=>t.name==="Clube X Novo Sénior Feminino"));
+  const teamX=DB.listDatabaseEntities(store,"teams")
+    .find(t=>t.name==="Clube X Novo Sénior Feminino");
+  const impact=DB.databaseImpact(store,"teams",teamX.id);
+  assert.ok(impact.counts.jogos>=1&&impact.counts.fap>=1&&impact.total>0);
+  assert.throws(()=>DB.deleteDatabaseEntity(store,"teams",teamX.id),/bloqueado/);
+  const teamY=DB.listDatabaseEntities(store,"teams")
+    .find(t=>t.name==="Clube Y Sénior Feminino");
+  const merged=DB.deleteDatabaseEntity(store,"teams",teamX.id,
+    {mode:"merge",targetId:teamY.id});
+  assert.equal(merged.mode,"merge");
+  ORG.applyOrganization(store);
+  assert.equal(DB.listDatabaseEntities(store,"teams")
+    .some(t=>t.id===teamX.id),false);
+  assert.equal(store.organizacao.fapTeams.some(t=>t.teamEntityId===teamX.id),false);
+  const remote=structuredClone(store);
+  remote.organizacao=ORG.mergeOrganization(remote.organizacao,store.organizacao,remote);
+  assert.equal(DB.listDatabaseEntities(remote,"teams")
+    .some(t=>t.id===teamX.id),false);
+  const snap=DB.databaseSnapshot(store);
+  DB.deleteDatabaseEntity(store,"competitions",comp.id,
+    {mode:"cascade",confirmed:true});
+  assert.equal(DB.listDatabaseEntities(store,"competitions")
+    .some(c=>c.id===comp.id),false);
+  DB.restoreDatabaseSnapshot(store,snap);
+  assert.equal(DB.listDatabaseEntities(store,"competitions")
+    .some(c=>c.id===comp.id),true);
+  assert.ok(store.organizacao.audit.length>=8);
+  assert.equal(C.validateOrganization(store.organizacao).ok,true);
+  assert.deepEqual(ORG.canonicalOrganization(ORG.deriveOrganization(store)).deleted,
+    ORG.canonicalOrganization(store.organizacao).deleted);
+});
+
+ok("base dados ambitos participacoes cipa legado fusao pais epoca escalao", () => {
+  const store={minhaEquipa:"Clube X",deletedAtletas:{},deletedTreinos:{},
+    equipas:[],treinos:[],gestao:G.emptyGestao(),posjogo:{games:{g1:{clips:{
+      c1:{athleteCipa:"manual-atleta:ana",athleteName:"Ana Silva"}}}}},
+    games:[{id:"g1",season:"2026-27",escalao:"Sénior Feminino",
+      competition:"PO10 · Fase 1 · Zona 2",teamName:"Clube X",oppName:"Clube Y",
+      events:[{id:"e1",cipa:"111",jogadora:"Ana Silva"}],
+      rosters:{MinhaEquipa:[[7,"Ana Silva","111"]],Adversário:[]}}],
+    atletas:{111:{cipa:"111",nomeCurto:"Ana Silva",inscricoes:[
+      {equipa:"Clube X",escalao:"Sénior Feminino",epoca:"2026-27",numero:7}]}},
+    fap:{escaloes:{senior:{label:"Sénior Feminino",epoca:"2026-27",
+      competicao:"PO10",equipas:[{nome:"Clube X",plantel:[
+        {cipa:"111",numero:7,nomeCurto:"Ana Silva"}]}]}}},
+    organizacao:ORG.emptyOrganization()};
+  ORG.applyOrganization(store);
+  const es=DB.upsertDatabaseEntity(store,"countries",{name:"Espanha",code:"ES"}).row;
+  // Mesmo rotulo noutro ambito nao e duplicado.
+  const seasonEs=DB.upsertDatabaseEntity(store,"seasons",
+    {season:"2026-27",countryId:es.id}).row;
+  assert.ok(seasonEs.id);
+  const clubEs=DB.upsertDatabaseEntity(store,"clubs",
+    {name:"Clube X",countryId:es.id}).row;
+  assert.ok(clubEs.id);
+  const comp27=DB.upsertDatabaseEntity(store,"competitions",{name:"PO10",
+    code:"PO10",season:"2027-28",escalaoBase:"Sénior",genero:"feminino"}).row;
+  assert.ok(comp27.id);
+  const phase27=DB.listDatabaseEntities(store,"phases")
+    .find(ph=>ph.competitionId===comp27.id);
+  const comp26=DB.listDatabaseEntities(store,"competitions")
+    .find(c=>c.code==="PO10"&&c.season==="2026-27");
+  const phaseSame=DB.upsertDatabaseEntity(store,"phases",
+    {competitionId:comp27.id,name:"Fase 1",zone:"Zona 2"}).row;
+  assert.ok(phaseSame.id&&phaseSame.id!==phase27.id);
+  // Participacao manual equipa+fase no campeonato.
+  const teamX=DB.listDatabaseEntities(store,"teams")
+    .find(t=>t.name==="Clube X Sénior Feminino");
+  const compEdited=DB.upsertDatabaseEntity(store,"competitions",
+    {...comp27,participations:[{teamEntityId:teamX.id,phaseId:phaseSame.id}]}).row;
+  assert.equal(compEdited.participations.length,1);
+  assert.equal(compEdited.participations[0].teamEntityId,teamX.id);
+  // Atleta manual ganha CIPA: chave e referencias migram, sem duplicar.
+  const manual=DB.upsertDatabaseEntity(store,"athletes",
+    {nomeCurto:"Beatriz Costa",genero:"feminino",memberships:[
+      {teamEntityId:teamX.id,season:"2026-27",numero:9,posicao:"Ponta"}]}).row;
+  store.posjogo.games.g1.clips.c1.athleteCipa=manual.id;
+  const withCipa=DB.upsertDatabaseEntity(store,"athletes",
+    {...manual,cipa:"222",memberships:manual.memberships}).row;
+  assert.equal(withCipa.id,"222");
+  assert.equal(store.atletas[manual.id],undefined);
+  assert.equal(store.posjogo.games.g1.clips.c1.athleteCipa,"222");
+  assert.equal(DB.listDatabaseEntities(store,"athletes")
+    .find(a=>a.id==="222").memberships.length,1);
+  // Impacto legado sem IDs: jogo so com nomes conta para equipa/clube.
+  const legacy={...structuredClone(store),games:[{id:"leg",season:"2026-27",
+    escalao:"Sénior Feminino",competition:"PO10",teamName:"Clube X",
+    oppName:"Clube Y",events:[{id:"le"}],rosters:{MinhaEquipa:[],Adversário:[]}}]};
+  delete legacy.games[0].teamEntityId;delete legacy.games[0].oppTeamEntityId;
+  delete legacy.games[0].clubId;delete legacy.games[0].competitionEntityId;
+  ORG.applyOrganization(legacy);
+  const legacyTeam=DB.listDatabaseEntities(legacy,"teams")
+    .find(t=>t.name==="Clube X Sénior Feminino");
+  assert.ok(DB.databaseImpact(legacy,"teams",legacyTeam.id).counts.jogos>=1);
+  // Fundir pais/epoca/escalao nao apaga equipas manuais dependentes.
+  const pt=DB.listDatabaseEntities(store,"countries").find(c=>c.code==="PT");
+  const teamEs=DB.upsertDatabaseEntity(store,"teams",{clubId:clubEs.id,
+    escalaoBase:"Sub20",genero:"masculino",seasons:["2026-27"]}).row;
+  DB.deleteDatabaseEntity(store,"countries",es.id,{mode:"merge",targetId:pt.id});
+  assert.ok(DB.listDatabaseEntities(store,"teams").some(t=>t.id===teamEs.id));
+  const seasonPt=DB.listDatabaseEntities(store,"seasons")
+    .find(x=>x.season==="2026-27"&&x.countryId===pt.id);
+  const season28=DB.upsertDatabaseEntity(store,"seasons",{season:"2028-29"}).row;
+  DB.deleteDatabaseEntity(store,"seasons",season28.id,
+    {mode:"merge",targetId:seasonPt.id});
+  assert.ok(DB.listDatabaseEntities(store,"teams").some(t=>t.id===teamEs.id));
+  const escSub20=DB.listDatabaseEntities(store,"escaloes")
+    .find(e=>e.label==="Sub20 Masculino");
+  const escSeniorM=DB.upsertDatabaseEntity(store,"escaloes",
+    {escalaoBase:"Sénior",genero:"masculino"}).row;
+  DB.deleteDatabaseEntity(store,"escaloes",escSub20.id,
+    {mode:"merge",targetId:escSeniorM.id});
+  assert.ok(DB.listDatabaseEntities(store,"teams")
+    .some(t=>t.id===teamEs.id&&t.escalao==="Sénior Masculino"));
+  assert.equal(C.validateOrganization(store.organizacao).ok,true);
 });
 
 console.log(n + "/" + n + " testes contratos OK");

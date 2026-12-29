@@ -309,6 +309,30 @@ const setFragmented = (dev, on) => {
   await dev.ctx.syncCloudDatabase(true);
   check("organizacao segunda sync: 0 fragmentos",
     drive.uploadsSince(mark).filter(n=>n.startsWith("fragmento_")).length===0);
+  // Tombstone manual sincroniza no fragmento organizacao e segunda sync 0.
+  dev.ctx.store.organizacao.manual=dev.ctx.store.organizacao.manual||{};
+  dev.ctx.store.organizacao.deleted={teams:{"equipa:apagada-teste":{
+    id:"equipa:apagada-teste",type:"teams",label:"Equipa Apagada Teste",
+    keys:["id:equipa:apagada-teste"],mergedInto:"",
+    deletedAt:new Date().toISOString(),actor:"Andre"}}};
+  dev.ctx.store.organizacao.audit=[{id:"audit-teste",at:new Date().toISOString(),
+    action:"apagar",type:"teams",entityId:"equipa:apagada-teste",
+    label:"Equipa Apagada Teste",actor:"Andre"}];
+  dev.ctx.store.pendingDriveSync=true;
+  mark = drive.calls.length;
+  await dev.ctx.syncCloudDatabase(true);
+  const fragUpsTomb = drive.uploadsSince(mark).filter(n => n.startsWith("fragmento_"));
+  const manifestTomb=drive.contentOf("handball_muse_manifesto.json");
+  const orgFileTomb=manifestTomb.fragments.find(e=>e.kind==="organizacao").path.slice(-1)[0];
+  check("base dados tombstone auditoria sync so organizacao",
+    fragUpsTomb.length===1 && fragUpsTomb[0].startsWith("fragmento_organizacao") &&
+    !!drive.contentOf(orgFileTomb).data.organizacao.deleted.teams["equipa:apagada-teste"] &&
+    drive.contentOf(orgFileTomb).data.organizacao.audit
+      .some(a=>a.id==="audit-teste"));
+  mark = drive.calls.length;
+  await dev.ctx.syncCloudDatabase(true);
+  check("base dados tombstone segunda sync: 0 fragmentos",
+    drive.uploadsSince(mark).filter(n=>n.startsWith("fragmento_")).length===0);
 
   // E: checksum adulterado -> fallback central sem sobrescrever dados bons,
   // depois reparacao na proxima escrita fragmentada

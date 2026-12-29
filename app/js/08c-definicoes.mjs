@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.139.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.139.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.139.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.139.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.139.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.139.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.139.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.140.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.140.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.140.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.140.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.140.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.140.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.140.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -215,6 +215,9 @@ export function renderSettingsTab(){
     <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos guardados</span></div>
     <div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas na base</span></div></div></div>
     <div id="settingsDriveSlot"></div>
+    ${tryCallModule("baseDadosHtml", `<section aria-label="Base de dados"><h3>Base de dados</h3>
+      <p class="hint">Tu mandas na base: criar, editar e apagar épocas, países, clubes, campeonatos/fases, equipas, escalões e atletas.</p>
+      <p class="row"><button type="button" class="hm-btn hm-btn-primary" data-action="base-dados" data-type="teams">Abrir Base de dados</button></p></section>`)}
     <h3>Registo ao vivo</h3>
     <p class="hint"><label><input type="checkbox" id="focusModeEnabled" ${ctx.store.focusModeEnabled?"checked":""}>
     Modo uma jogadora (scouting focado) activo. Só se activa/desactiva aqui nas Definições; no Ao vivo escolhes apenas a atleta focada.</label></p>
@@ -296,6 +299,7 @@ export function renderSettingsTab(){
   const psb=$("playsSaveBtn");
   if(psb)psb.onclick=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["plays","prefsUpdatedAt"]});save({touchGame:false});render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
   bindPlaybook();
+  tryCallModule("bindBaseDados", undefined);
   renderCloud();
   restoreFormState($("panel-definicoes"),preserved);
 }

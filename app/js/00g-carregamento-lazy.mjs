@@ -1,13 +1,14 @@
 // handball_muse nucleo lazy: relatorios/leitura/treino/pos-jogo so quando
 // abertos (bloco C, extraido de contexto.mjs sem mudar comportamento).
-import { ctx, registerModule } from "./contexto.mjs?v=v8.139.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.139.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.140.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.140.0";
 
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs"],
   treino: ["./11-etapa3-treino.mjs"],
   campeonatos: ["./43-campeonatos.mjs"],
+  baseDados: ["./44-base-dados.mjs", "./45-base-dados-ui.mjs"],
   gestao: ["./41a-gestao-modulos-base.mjs",
     "./41b-gestao-biblioteca-quadro.mjs",
     "./41c-gestao-operacao-relatorios.mjs",
@@ -92,7 +93,7 @@ export function prefetchLazy() {
   if (ctx.game && !ctx.game.finished) return;
   // Pos-jogo nunca entra no prefetch: nao pesar arranque/registo no iPad.
   const run = () => {
-    const p = ensureLazy(LAZY_MODULES.filter(n => n !== "posjogo" && n !== "gestao" && n !== "campeonatos"));
+    const p = ensureLazy(LAZY_MODULES.filter(n => n !== "posjogo" && n !== "gestao" && n !== "campeonatos" && n !== "baseDados"));
     if (p) p.catch(() => {});
   };
   if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 5000 });

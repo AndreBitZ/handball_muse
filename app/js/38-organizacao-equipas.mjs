@@ -5,10 +5,15 @@
 // plantel/atleta. Atleta global por CIPA com memberships multiplas. Modulo
 // puro: deriva dos dados existentes sem apagar campos legados.
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.139.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.139.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.140.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.140.0";
+import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
+  organizationIdentityKeys, applyManualOrganization, manualOf, deletedOf,
+  auditOf } from "./38b-organizacao-manual.mjs?v=v8.140.0";
+export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
+  organizationIdentityKeys };
 
-export const ORGANIZATION_VERSION = 3;
+export const ORGANIZATION_VERSION = 4;
 export const DEFAULT_COUNTRY = Object.freeze({ id: "pais:pt", code: "PT", name: "Portugal" });
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const clean = v => String(v || "").replace(/\s+/g, " ").trim();
@@ -34,6 +39,7 @@ const addDays = (dateIso, n) => {
 export function emptyOrganization() {
   return { version: ORGANIZATION_VERSION, countries: [], seasons: [], clubs: [],
     teams: [], memberships: [], competitions: [], phases: [], participations: [],
+    escaloes: [], manual: emptyManualOrganization(), deleted: {}, audit: [],
     fapTeams: [], counts: { countries: 0, seasons: 0, clubs: 0, teams: 0,
       memberships: 0, competitions: 0, phases: 0, participations: 0, athletes: 0,
       games: 0, events: 0, trainings: 0, migrationPreserved: true }, migratedAt: null };
@@ -463,7 +469,9 @@ export function deriveOrganization(store, previous) {
     addMembership(m.cipa, m.clubName || m.teamEntityName, m.escalao,
       { season: m.season, numero: m.numero, nome: m.nome, source: "anterior",
         clubId: m.clubId, clubName: m.clubName, teamEntityId: m.teamEntityId,
-        variant: m.variant });
+        teamEntityName: m.teamEntityName,
+        variant: m.variant || (String(m.teamEntityName || "").match(/\s([AB])$/) || [])[1] ||
+          (String(m.teamEntityId || "").match(/:([ab])$/) || [])[1] || "" });
   });
 
   (prev?.competitions || []).forEach(c => {
@@ -531,12 +539,19 @@ export function deriveOrganization(store, previous) {
     migrationPreserved: true };
   const stamps = [...(store?.games || []).map(g => g?.updatedAt),
     ...(store?.treinos || []).map(t => t?.updatedAt)].filter(Boolean).sort();
-  return { version: ORGANIZATION_VERSION, countries: countryRows, seasons: seasonRows,
-    clubs: clubRows, teams: teamRows, memberships: membershipRows,
-    competitions: competitionRows, phases: phaseRows, participations: participationRows,
-    fapTeams: [...fapTeams.values()].sort((a, b) =>
-      a.teamEntityName.localeCompare(b.teamEntityName, "pt")),
-    counts, migratedAt: prev?.migratedAt || stamps[stamps.length - 1] || null };
+  const collections = { countries: countryRows, seasons: seasonRows, clubs: clubRows,
+    teams: teamRows, competitions: competitionRows, phases: phaseRows,
+    memberships: membershipRows, participations: participationRows };
+  const manualResult = applyManualOrganization({ collections, fapTeams, prev, store, counts });
+  const c = manualResult.collections;
+  return { version: ORGANIZATION_VERSION, countries: c.countries,
+    seasons: c.seasons, clubs: c.clubs, teams: c.teams,
+    memberships: c.memberships, competitions: c.competitions,
+    phases: c.phases, participations: c.participations,
+    escaloes: manualResult.escaloes, manual: manualResult.manual,
+    deleted: manualResult.deleted, audit: manualResult.audit,
+    fapTeams: manualResult.fapRows, counts: manualResult.finalCounts,
+    migratedAt: prev?.migratedAt || stamps[stamps.length - 1] || null };
 }
 
 export function normalizeOrganization(input, store) {
@@ -654,7 +669,33 @@ export function applyOrganization(store) {
 }
 
 export function mergeOrganization(local, remote, store) {
-  const merged = { version: ORGANIZATION_VERSION,
+  const unionRows = (a, b) => {
+    const byId = new Map();
+    [...(a || []), ...(b || [])].forEach(r => {
+      if (!r?.id) return;
+      const old = byId.get(r.id);
+      if (!old || String(r.updatedAt || "") >= String(old.updatedAt || "")) byId.set(r.id, clone(r));
+    });
+    return [...byId.values()];
+  };
+  const manual = Object.fromEntries(ORGANIZATION_MANUAL_KEYS.map(k =>
+    [k, unionRows(manualOf(local)[k], manualOf(remote)[k])]));
+  const deleted = {};
+  [...Object.keys(deletedOf(local)), ...Object.keys(deletedOf(remote))].forEach(type => {
+    deleted[type] = {};
+    [deletedOf(local)[type], deletedOf(remote)[type]].forEach(rows =>
+      Object.entries(rows || {}).forEach(([id, row]) => {
+        const old = deleted[type][id];
+        if (!old || String(row?.deletedAt || "") >= String(old.deletedAt || ""))
+          deleted[type][id] = clone(row);
+      }));
+  });
+  const auditById = new Map();
+  [...auditOf(local), ...auditOf(remote)].forEach(r => {
+    if (r?.id) auditById.set(r.id, r); });
+  const merged = { version: ORGANIZATION_VERSION, manual, deleted,
+    audit: [...auditById.values()].sort((a, b) =>
+      String(a.at || "").localeCompare(String(b.at || ""))),
     countries: [...(local?.countries || []), ...(remote?.countries || [])],
     seasons: [...(local?.seasons || []), ...(remote?.seasons || [])],
     clubs: [...(local?.clubs || []), ...(remote?.clubs || [])],
@@ -855,6 +896,14 @@ export function validateOrganization(org) {
       errors.push("organizacao: participacao sem fase " + key);
     participationSeen.add(key);
   });
+  if (org.manual !== undefined && (typeof org.manual !== "object" || Array.isArray(org.manual)))
+    errors.push("organizacao: manual invalido");
+  if (org.deleted !== undefined && (typeof org.deleted !== "object" || Array.isArray(org.deleted)))
+    errors.push("organizacao: deleted invalido");
+  if (org.audit !== undefined && !Array.isArray(org.audit))
+    errors.push("organizacao: audit invalido");
+  if (org.escaloes !== undefined && !Array.isArray(org.escaloes))
+    errors.push("organizacao: escaloes invalido");
   if (!(org.teams || []).length) warnings.push("organizacao: sem equipas derivadas");
   return { ok: !errors.length, errors, warnings,
     counts: { countries: (org.countries || []).length,
@@ -886,8 +935,13 @@ export function canonicalOrganization(org) {
   const competitions = (org?.competitions || []).map(strip);
   const phases = (org?.phases || []).map(strip);
   const participations = (org?.participations || []).map(strip);
+  const manual = Object.fromEntries(ORGANIZATION_MANUAL_KEYS.map(k =>
+    [k, (manualOf(org)[k] || []).map(strip).sort((a, b) =>
+      String(a.id).localeCompare(String(b.id)))]));
   return { version: ORGANIZATION_VERSION, countries, seasons, clubs, teams,
     memberships, competitions, phases, participations,
+    escaloes: (org?.escaloes || []).map(strip), manual,
+    deleted: deletedOf(org), audit: auditOf(org),
     fapTeams: (org?.fapTeams || []).map(strip),
     counts: { countries: countries.length, seasons: seasons.length,
       clubs: clubs.length, teams: teams.length, memberships: memberships.length,
@@ -898,8 +952,9 @@ export function canonicalOrganization(org) {
 }
 
 export const HandballOrganization = Object.freeze({ ORGANIZATION_VERSION,
-  DEFAULT_COUNTRY, countryFor, parseCompetition, competitionLabel,
-  emptyOrganization, teamEntityFor, deriveOrganization, normalizeOrganization,
+  ORGANIZATION_MANUAL_KEYS, DEFAULT_COUNTRY, countryFor, parseCompetition,
+  competitionLabel, emptyOrganization, emptyManualOrganization,
+  organizationIdentityKeys, teamEntityFor, deriveOrganization, normalizeOrganization,
   applyOrganization, mergeOrganization, membershipsForAthlete, teamsForClub,
   participationsForTeam, competitionForGame, gamesForTeam, physicalLoad,
   cloudGamePathParts, cloudOpponentPathParts, validateOrganization,

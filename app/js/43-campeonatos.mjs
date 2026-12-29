@@ -3,12 +3,12 @@
 // fase/zona. Um ambito de cada vez, nunca misturado, nunca limitado
 // as equipas treinadas. Dados obtidos e Dados FAP sempre separados.
 // Reutiliza aggregateEvents, mapas de zonas e tendencias existentes.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.139.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.139.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.139.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.139.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.139.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.139.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.140.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.140.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.140.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.140.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.140.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.140.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
@@ -42,10 +42,12 @@ function scopes() {
       competitionId: ph.competitionId, competitionName: c.name || "",
       phaseId: ph.id, phaseLabel: ph.label || "" });
   });
+  const livePhaseIds = new Set((org.phases || []).map(ph => ph.id));
   (ctx.store.games || []).filter(g => !g.teste).forEach(g => {
     const p = HandballOrganization.parseCompetition(g.competition,
       { season: g.season, escalao: g.escalao, countryId: g.countryId,
         countryName: g.countryName, phaseName: g.phaseName, zone: g.zone });
+    if (!livePhaseIds.has(g.phaseEntityId || p.phaseId)) return;
     add({ countryId: g.countryId || p.country.id, countryName: g.countryName || p.country.name,
       season: g.season || p.season, genero: normalizeGenero(g.genero, g.escalao),
       escalao: g.escalao, competitionId: g.competitionEntityId || p.competitionId,
@@ -58,6 +60,7 @@ function scopes() {
     const p = HandballOrganization.parseCompetition(esc.competicao || "",
       { season, escalao, countryId: esc.countryId, countryName: esc.countryName || esc.pais,
         phaseName: esc.faseNome, zone: esc.zona });
+    if (!livePhaseIds.has(p.phaseId)) return;
     add({ countryId: p.country.id, countryName: p.country.name, season,
       genero: normalizeGenero(esc.genero, escalao), escalao,
       competitionId: p.competitionId, competitionName: p.name,
@@ -106,7 +109,8 @@ export function renderCampeonatosTab() {
   if (!list.length) {
     panel.innerHTML = `<section class="hm-card hm-card-pad"><div class="screenHero">
       <span class="screenEyebrow">Campeonatos</span><h2>Sem campeonatos neste aparelho</h2>
-      <p>Sincroniza com a Drive em Definições ou regista um jogo. Nada é inventado.</p></div></section>`;
+      <p>Sincroniza com a Drive em Definições, regista um jogo ou cria o campeonato na Base de dados. Nada é inventado.</p>
+      <p class="row"><button type="button" class="hm-btn hm-btn-primary" data-action="base-dados" data-type="competitions">Gerir campeonatos</button></p></div></section>`;
     return;
   }
   const scope = normalizeSel(list);
@@ -297,7 +301,8 @@ export function renderCampeonatosTab() {
       <div class="heroStat"><b>${finished.length}</b><span>jogos obtidos terminados (${events} eventos)</span></div>
       <div class="heroStat"><b>${teamRows.length}</b><span>equipas no âmbito</span></div>
       <div class="heroStat"><b>${fapOk ? (fapOk.classificacao || []).length : 0}</b><span>equipas na classificação FAP</span></div>
-    </div></div>
+    </div>
+    <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir campeonatos/fases na Base de dados</button></p></div>
     <div class="filters" aria-label="País, época, género, escalão, competição e fase/zona">
       ${selectHtml("countryId", "País")}${selectHtml("season", "Época")}
       ${selectHtml("genero", "Género")}${selectHtml("escalaoBase", "Escalão")}

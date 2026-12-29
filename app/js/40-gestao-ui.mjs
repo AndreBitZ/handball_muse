@@ -1,19 +1,19 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.139.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.139.0";
-import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.139.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.139.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.140.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.140.0";
+import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.140.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.140.0";
 import { HandballGestao, GESTAO_TYPES, GESTAO_INTENTIONS, GESTAO_PRESENCES, GESTAO_MOTIVO_TIPOS,
 gestaoOccurrences, gestaoWeekSummary, gestaoConvocatoriaText,
-gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.139.0";
+gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.140.0";
 // Helpers novos do domínio (outro agente): import por namespace para a UI
 // funcionar com fallback defensivo enquanto ainda não existirem.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.139.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.140.0";
 const domainFn=(name,...args)=>{try{const fn=GestaoDomain[name]||
   GestaoDomain.HandballGestao?.[name];
   return typeof fn==="function"?fn(...args):undefined;}catch{return undefined;}};
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.139.0";
-import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.139.0";
-import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.139.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.140.0";
+import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.140.0";
+import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.140.0";
 const $=(...a)=>callModule("$",...a);
 const save=(...a)=>callModule("save",...a);
 const rosterForTeam=(...a)=>callModule("rosterForTeam",...a);
@@ -458,7 +458,8 @@ panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero">
     <button class="hm-btn ${gestaoTab==="semana"?"hm-btn-primary":""}" data-gestao-tab="semana">Semana</button>
     <button class="hm-btn ${gestaoTab==="agenda"?"hm-btn-primary":""}" data-gestao-tab="agenda">Agenda</button>
     ${GESTAO_MODULE_TABS.map(([k,l])=>`<button class="hm-btn ${gestaoTab===k?"hm-btn-primary":""}" data-gestao-tab="${k}">${l}</button>`).join("")}
-    <button class="hm-btn" id="gestaoNew">Novo evento</button></div>
+    <button class="hm-btn" id="gestaoNew">Novo evento</button>
+    <button type="button" class="hm-btn" data-action="base-dados" data-type="teams">Base de dados</button></div>
   ${formHtml()}${detailHtml()}
   ${gestaoTab==="minhas"?myTeamsHtml(season,allTeamOptions()):
     gestaoTab==="semana"?weekHtml():gestaoTab==="agenda"?agendaHtml():

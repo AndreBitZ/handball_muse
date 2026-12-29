@@ -6,7 +6,7 @@
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
 //
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.139.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.140.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -566,10 +566,12 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.139.0";
     if(!isObj(input)){r.errors.push("organizacao: nao e objecto");return finish(r);}
     if(input.version!==undefined&&(!isNum(input.version)||input.version<0))
       r.errors.push("organizacao: versao invalida");
-    if(isNum(input.version)&&input.version>3)
+    if(isNum(input.version)&&input.version>4)
       r.warnings.push("organizacao: schema futuro v"+input.version+" preservado sem truncar");
-    ["countries","seasons","clubs","teams","memberships","competitions","phases","participations","fapTeams"].forEach(function(k){
+    ["countries","seasons","clubs","teams","memberships","competitions","phases","participations","fapTeams","escaloes","audit"].forEach(function(k){
       if(input[k]!==undefined&&!Array.isArray(input[k]))r.errors.push("organizacao: "+k+" nao e lista");});
+    if(input.manual!==undefined&&!isObj(input.manual))r.errors.push("organizacao: manual invalido");
+    if(input.deleted!==undefined&&!isObj(input.deleted))r.errors.push("organizacao: deleted invalido");
     var countryIds={},clubIds={},teamIds={},membershipKeys={},competitionIds={},phaseIds={},participationKeys={};
     (Array.isArray(input.countries)?input.countries:[]).forEach(function(c){
       if(!isObj(c)||!c.id||!c.name)r.errors.push("organizacao: pais invalido");
@@ -857,7 +859,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.139.0";
     mergeReport(r,validateRecovery(store.recuperacao));
     if(store.coachOs===undefined)store.coachOs={version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}};
     if(store.gestao===undefined)store.gestao={version:1,events:[],deletedEvents:{}};
-    if(store.organizacao===undefined)store.organizacao={version:2,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],fapTeams:[],counts:{},migratedAt:null};
+    if(store.organizacao===undefined)store.organizacao={version:4,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],escaloes:[],manual:{countries:[],seasons:[],clubs:[],teams:[],competitions:[],phases:[],escaloes:[],memberships:[],participations:[]},deleted:{},audit:[],fapTeams:[],counts:{},migratedAt:null};
     mergeReport(r,validateCoachOsPrefs(store.coachOs));
     mergeReport(r,validateOrganization(store.organizacao));
     mergeReport(r,validateGestao(store.gestao));
@@ -902,7 +904,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.139.0";
       pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",localRevision:Number(s.localRevision)||0,storageVersion:Number(s.storageVersion)||0,appVersion:s.appVersion||"",prefsUpdatedAt:s.prefsUpdatedAt||null,uiTab:s.uiTab||null,
       equipas:s.equipas||[],plays:s.plays||[],
       fastModeDefault:!!s.fastModeDefault,focusModeEnabled:!!s.focusModeEnabled,goalZoneEnabled:!!s.goalZoneEnabled,dashboardTiles:s.dashboardTiles||[],
-      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},recuperacao:s.recuperacao||{version:1,records:[],deletedRecords:{}},coachOs:s.coachOs||{version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}},gestao:s.gestao||{version:1,events:[],deletedEvents:{}},organizacao:s.organizacao||{version:2,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],fapTeams:[],counts:{},migratedAt:null},
+      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},recuperacao:s.recuperacao||{version:1,records:[],deletedRecords:{}},coachOs:s.coachOs||{version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}},gestao:s.gestao||{version:1,events:[],deletedEvents:{}},organizacao:s.organizacao||{version:4,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],escaloes:[],manual:{countries:[],seasons:[],clubs:[],teams:[],competitions:[],phases:[],escaloes:[],memberships:[],participations:[]},deleted:{},audit:[],fapTeams:[],counts:{},migratedAt:null},
       updatedAt:new Date().toISOString()};
     return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta,fap:s.fap||null};
   }
