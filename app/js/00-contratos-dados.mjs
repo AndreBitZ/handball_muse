@@ -6,7 +6,7 @@
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
 //
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.143.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.144.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -673,6 +673,17 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.143.0";
      "gestao-desenvolvimento","gestao-biblioteca","gestao-operacao",
      "gestao-meta"].forEach(function(k){
       if((kinds[k]||0)>1)r.errors.push("manifesto: fragmento "+k+" duplicado");});
+    if(manifest.ancestry!==undefined){
+      var anc=manifest.ancestry;
+      if(!isObj(anc)||anc.version!==1||typeof anc.revisionId!=="string"||!anc.revisionId||
+         !Array.isArray(anc.parents)||!Array.isArray(anc.ancestors)||
+         anc.parents.some(function(x){return typeof x!=="string"||!x;})||
+         anc.ancestors.some(function(x){return typeof x!=="string"||!x;})||
+         !Number.isInteger(anc.revision)||anc.revision!==manifest.revision||
+         (anc.contentChecksum!==null&&anc.contentChecksum!==undefined&&!HEX64.test(anc.contentChecksum))||
+         !isObj(anc.counts))
+        r.errors.push("manifesto: ascendencia invalida");
+    }
     if(!HEX64.test(manifest.checksum||""))r.errors.push("manifesto: sem checksum");
     return finish(r);
   }

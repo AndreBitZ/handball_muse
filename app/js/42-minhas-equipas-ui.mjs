@@ -1,11 +1,11 @@
 // As minhas equipas por epoca: seccao Gestao (lazy). Escolhe equipas ja
 // criadas; nao cria nem duplica equipa/plantel. Sugestoes nunca sao
 // assumidas: so entram com toque explicito do Andre.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.143.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.144.0";
 import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp }
-  from "./01-utils-xg.mjs?v=v8.143.0";
-import { GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.143.0";
-import { HandballGestao, GESTAO_ROLES } from "./39-gestao.mjs?v=v8.143.0";
+  from "./01-utils-xg.mjs?v=v8.144.0";
+import { GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.144.0";
+import { HandballGestao, GESTAO_ROLES } from "./39-gestao.mjs?v=v8.144.0";
 
 let filter = { q: "", country: "", genero: "", escalaoBase: "" };
 const todayIso = () => { const d = new Date();

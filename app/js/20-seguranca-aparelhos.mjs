@@ -5,7 +5,7 @@
 //   conflito visivel, nunca fusao silenciosa automatica.
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.143.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.144.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
@@ -126,12 +126,13 @@ export function databaseSummary(db) {
     gestaoChecksum: db && typeof db.gestaoChecksum === "string" ? db.gestaoChecksum : null,
     organizacaoChecksum: db && typeof db.organizacaoChecksum === "string" ? db.organizacaoChecksum : null,
     updatedAt: db && db.updatedAt ? String(db.updatedAt) : null,
+    ancestry: db && db.ancestry && db.ancestry.revisionId ? db.ancestry : null,
     lastWriter: sanitizeWriter(db && db.lastWriter)
   };
 }
 export function summaryText(s) {
   if (!s) return "sem base";
-  return "revisão " + s.revision + " · " + s.realGames + " jogo(s) real(is) · " +
+  return "revisão " + s.revision + (s.ancestry ? " (" + s.ancestry.revisionId + ")" : "") + " · " + s.realGames + " jogo(s) real(is) · " +
     s.realEvents + " evento(s) · " + s.atletas + " atleta(s) · " + s.treinos + " treino(s)";
 }
 export function writerText(w) {

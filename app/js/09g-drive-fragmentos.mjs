@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09g-drive-fragmentos.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.143.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.143.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.143.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.143.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.143.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.143.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.143.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.143.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.143.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.143.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.143.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.143.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.144.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.144.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.144.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.144.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.144.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.144.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.144.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.144.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.144.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.144.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.144.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.144.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -61,8 +61,8 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.143.0";
-import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.143.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.144.0";
+import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.144.0";
 // Leitura por caminho sem criar pastas: ler nunca escreve na Drive.
 export async function findCloudPathFile(parts,opts){
   const cacheKey="path/"+parts.join("/");
@@ -259,7 +259,7 @@ export async function planFragmentedCloud(revision,previousManifest,repairKeys,r
   diff.unchanged.forEach(f=>{ if(repair.has(f.key)&&!f.reused) toWrite.push(f); });
   return {built,diff,toWrite,repair};
 }
-export async function writeFragmentedCloud(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan,assertBeforeManifest){
+export async function writeFragmentedCloud(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan,assertBeforeManifest,ancestry){
   let built,diff,toWrite,repair;
   // Defesa em profundidade: mesmo com plano errado, o Mac nunca grava
   if(deviceRole()==="postgame"&&plan&&plan.toWrite&&
@@ -305,7 +305,7 @@ export async function writeFragmentedCloud(revision,previousManifest,manifestFil
       if(!file)throw new Error("Fragmento reutilizado em falta na Drive: "+f.key+". Manifesto novo não publicado; sincroniza para reparar.");
     });
     const manifest=await HandballFragments.buildManifest(built.fragments,revision,previousManifest,
-      new Date().toISOString(),currentWriter(revision));
+      new Date().toISOString(),currentWriter(revision),ancestry||null);
     assertNoLocalCredentials(manifest,"manifesto");
     if(typeof assertBeforeManifest==="function")await assertBeforeManifest();
     const savedManifest=await uploadCloudFile(HandballFragments.MANIFEST_NAME,JSON.stringify(manifest),
@@ -315,7 +315,9 @@ export async function writeFragmentedCloud(revision,previousManifest,manifestFil
     await HandballFragments.validateManifest(manifestBack);
     if(Number(manifestBack.revision)!==Number(revision)||
        manifestBack.checksum!==manifest.checksum||
-       !manifestBack.lastWriter||manifestBack.lastWriter.deviceId!==ctx.driveConfig.localDeviceId)
+       !manifestBack.lastWriter||manifestBack.lastWriter.deviceId!==ctx.driveConfig.localDeviceId||
+       (ancestry&&(!manifestBack.ancestry||manifestBack.ancestry.revisionId!==ancestry.revisionId||
+         JSON.stringify(manifestBack.ancestry.parents)!==JSON.stringify(ancestry.parents))))
       throw new Error("Leitura de volta do manifesto não bate (revisão/checksum/escritor). Não declarar sincronizado; inspecciona a base em só leitura.");
     return {changed:toWrite.length,unchanged:built.fragments.length-toWrite.length,
       removed:diff.removed.length,manifest:manifestBack,manifestFile:savedManifest,readBack:true};

@@ -132,3 +132,29 @@ antigo sem apagar nada; manifesto/fragmentos antigos continuam legíveis e a
 base central antiga continua fallback. Prova pendente: duas sincronizações
 no aparelho principal (primeira com delta, segunda 0 fragmentos sem
 reescrever manifesto/espelho) antes do jogo de sábado.
+
+## v8.144.0 — sincronizacao inteligente por ascendencia
+
+Cada revisao publicada leva ID unico, pai(s), ascendentes, aparelho/papel,
+checksum de conteudo e contagens no manifesto e no espelho central. A relacao
+aparelho/Drive e Igual, A frente, Atras, Divergente ou Conflito, decidida por
+ascendencia e registos alterados desde a base comum local, nao pelo relogio.
+
+- Aparelho descendente da Drive avanca/substitui a Drive como revisao filha.
+- Drive descendente do aparelho e descarregada e substitui a copia local
+  sincronizavel, preservando jogo activo/TESTE local.
+- Divergencia funde por registos/tombstones; campos disjuntos fundem sozinhos.
+- Mesmo registo editado dos dois lados, ou apagar contra editar, para a
+  sincronizacao automatica e, na manual, pede escolha do Andre
+  (Manter este aparelho / Usar Drive, ou por campo). A versao nao escolhida
+  fica arquivada localmente e no backup completo anterior.
+- Antes de substituir/fundir: backup completo da Drive relido, contagens,
+  checksum e readback de fragmentos/manifesto/central. Segunda sincronizacao
+  igual grava 0 fragmentos e nao reescreve manifesto/espelho.
+- Papeis: iPad Ao vivo escreve tudo; Mac Pos-jogo so resolve/publica
+  pos-jogo, Playbook, recuperacao, Coach OS, gestao e preferencias.
+  Conflito fora desse ambito bloqueia no Mac e resolve-se no iPad.
+- Bootstrap legado: sem base comum/ascendencia anterior, a primeira fusao
+  usa o merge existente uma vez para estabelecer a revisao-pai; depois disso
+  conflito do mesmo registo pede escolha. Sem base comum guardada, a
+  comparacao por fragmentos pode pedir mais escolhas, sem perda silenciosa.

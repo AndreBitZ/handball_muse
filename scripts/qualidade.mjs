@@ -10,7 +10,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.143.0: subida consciente ~27 KB layout plantel/perfil
+// Orcamentos v8.144.0: subida consciente ~90 KB sincronizacao inteligente
+// por ascendencia (46/46b registos/conflitos + integracao Drive/UI;
+// sem dados embutidos, margem volta curta). Antes v8.143.0: ~27 KB layout plantel/perfil
 // (cards foto, KPI/radar/carga/notas; motores/dados reutilizados, sem
 // modulo novo nem dados embutidos; margem volta curta). Antes v8.142.0:
 // +13 KB plantel multi-escalao na equipa;
@@ -29,10 +31,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_628_000,       // plantel/perfil v8.143.0; margem curta
-  jsBytes: 2_352_000,        // plantel/perfil v8.143.0; margem curta
-  cssBytes: 238_000,         // glass premium + plantel/perfil v8.143.0
-  precacheBytes: 2_616_000,  // plantel/perfil v8.143.0; margem curta
+  appBytes: 2_720_000,       // sync inteligente v8.144.0; margem curta
+  jsBytes: 2_442_000,        // sync inteligente v8.144.0; margem curta
+  cssBytes: 238_000,         // glass premium + plantel/perfil v8.144.0
+  precacheBytes: 2_708_000,  // sync inteligente v8.144.0; margem curta
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
@@ -88,6 +90,7 @@ const SUITES = {
     ["tipos-jsdoc", "scripts/tipos.mjs", 120_000],
     ["contratos", "teste-contratos.mjs", 60_000],
     ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
+    ["sync-inteligente", "teste-sync-inteligente.mjs", 60_000],
     ["core", "teste-core.mjs", 180_000],
     ["ponta-a-ponta", "scripts/verificacao-ponta-a-ponta.mjs", 60_000]
   ],
@@ -98,6 +101,7 @@ const SUITES = {
     ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
     ["core", "teste-core.mjs", 180_000],
     ["render-app", "teste-app.js", 240_000],
+    ["sync-inteligente", "teste-sync-inteligente.mjs", 60_000],
     ["sync-fragmentos", "teste-fragmentos.js", 240_000],
     ["sync-drive", "teste-drive.js", 240_000],
     ["ponta-a-ponta", "scripts/verificacao-ponta-a-ponta.mjs", 60_000],

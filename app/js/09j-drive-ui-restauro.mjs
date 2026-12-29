@@ -1,17 +1,18 @@
 // handball_muse dominio drive: 09j-drive-ui-restauro.mjs (bloco C, extraido de 09-drive.mjs sem mudar comportamento).
 // handball_muse modulo 09-drive.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.143.0";
-import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.143.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.143.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.143.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.143.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.143.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.143.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.143.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.143.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.143.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.143.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.143.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.144.0";
+import {APP_VERSION, escHtml, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.144.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.144.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.144.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.144.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.144.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.144.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.144.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.144.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.144.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.144.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.144.0";
+import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.144.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_SCOPE = ctx.CLOUD_SCOPE;
@@ -74,6 +75,11 @@ export function renderDeviceSecurity(){
     known?("Base conhecida: "+escHtml(HandballDeviceSafety.summaryText(known))+".")
       :"Base conhecida: ainda nenhuma neste aparelho.",
     escHtml(HandballDeviceSafety.writerText(writer))+".",
+    escHtml(HandballSmartSync.ancestryText(ctx.driveConfig.syncAncestryState||
+      (ctx.driveConfig.syncAncestry?{relation:"igual",label:"Igual",
+        reason:"ultima revisao conhecida neste aparelho",
+        localHead:ctx.driveConfig.syncAncestry,
+        remoteHead:ctx.driveConfig.syncAncestry}:null)))+".",
     escHtml(HandballPostgameSync.roleWriteScopeText(role)),
     "Metadados pós-jogo neste aparelho: "+
       escHtml(HandballPostgameSync.postgameSummaryText(ctx.store&&ctx.store.posjogo))+".",
@@ -311,6 +317,14 @@ export async function restoreStore(newStore,label){
   return fotos;
   },{store:candidate});
   if(fotosApagadas.length)clearPhotoCacheUrls(fotosApagadas).catch(()=>{});
+  ctx.driveConfig.syncAncestry=null;
+  ctx.driveConfig.syncAncestryFolderId=null;
+  ctx.driveConfig.syncAncestryState={relation:"divergente",label:"Divergente",
+    reason:"restauro/importacao: ascendencia desconhecida; comparar registos e pedir escolha em conflito",
+    localHead:null,remoteHead:null,proven:false,at:new Date().toISOString()};
+  try{localStorage.removeItem("muse_andebol_sync_base_v1");}catch(e){}
+  try{const db=await idbOpen();if(db){const tx=db.transaction("kv","readwrite");tx.objectStore("kv").delete("sync_base_v1");await idbTxDone(tx);}}catch(e){}
+  saveCloudConfig();
   ctx.replaceStore(ctx.domainActions.STORE_RESTORED,candidate);
   ctx.game=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished)||
     ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||newGame("Sem jogo");

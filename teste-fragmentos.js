@@ -1008,6 +1008,112 @@ const setFragmented = (dev, on) => {
       driveP3.contentOf("handball_muse_manifesto.json").revision===manifestBeforeP3.revision+1 &&
       devP3.errors.length===0);
   }
+
+  // Smart sync: dois aparelhos offline, divergencia, conflito e tombstone.
+  {
+    const driveS = new FakeDrive();
+    const seedS = seedStore();
+    seedS.recuperacao = { records: [{ id: "rec1", date: "2026-12-14",
+      escalao: "Sénior Feminino", team: "Equipa A", cipa: "111111",
+      numero: 11, nome: "Jogadora Um", sleepHours: 8,
+      updatedAt: "2026-12-14T10:00:00.000Z" }], deletedRecords: {} };
+    const ipadS = makeDevice(driveS, JSON.parse(JSON.stringify(seedS)), {});
+    await ipadS.ctx.syncCloudDatabase(true);
+    const macS = makeDevice(driveS, emptyStore(), { lastSync: undefined,
+      deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-smart" });
+    await macS.ctx.inspectCloudBaseReadOnly();
+    await macS.ctx.confirmInspectedBase();
+    await macS.ctx.syncCloudDatabase(true);
+    const head0 = driveS.contentOf("handball_muse_manifesto.json").ancestry;
+    check("smart manifesto leva revisao-pai aparelho checksum contagens",
+      !!head0 && !!head0.revisionId && Array.isArray(head0.parents) &&
+      head0.deviceId === "ipad-teste" && /^[0-9a-f]{64}$/.test(head0.contentChecksum) &&
+      head0.counts.realGames === 2 && savedConfig(macS).syncAncestry.revisionId === head0.revisionId &&
+      macS.d.body.textContent.includes("Sincronizacao inteligente: Igual"));
+    // Offline disjunto: iPad evento, Mac recuperacao.
+    ipadS.ctx.store.games.find(g => g.id === "g1").events.push({
+      id: "smart-e1", t: 600, parte: 1, equipa: "MinhaEquipa", numero: 11,
+      jogadora: "Jogadora Um", resultado: "Golo", tipo: "7m", situacao: "Igualdade" });
+    ipadS.ctx.store.pendingDriveSync = true;
+    macS.ctx.store.recuperacao.records[0].sleepHours = 9;
+    macS.ctx.store.pendingDriveSync = true;
+    await ipadS.ctx.syncCloudDatabase(true);
+    await macS.ctx.syncCloudDatabase(true);
+    const headMerge = driveS.contentOf("handball_muse_manifesto.json").ancestry;
+    check("smart divergencia disjunta Mac funde e adopta evento iPad",
+      macS.ctx.store.games.find(g => g.id === "g1").events.some(e => e.id === "smart-e1") &&
+      macS.ctx.store.recuperacao.records[0].sleepHours === 9 &&
+      headMerge.parents.length === 2);
+    mark = driveS.calls.length;
+    await macS.ctx.syncCloudDatabase(true);
+    const upsSmart2 = driveS.uploadsSince(mark);
+    check("smart segunda sync igual 0 fragmentos sem manifesto",
+      upsSmart2.filter(n => n.startsWith("fragmento_")).length === 0 &&
+      !upsSmart2.includes("handball_muse_manifesto.json"));
+    await ipadS.ctx.syncCloudDatabase(true);
+    check("smart iPad atras adopta recuperacao Mac sem apagar evento",
+      ipadS.ctx.store.recuperacao.records[0].sleepHours === 9 &&
+      ipadS.ctx.store.games.find(g => g.id === "g1").events.some(e => e.id === "smart-e1"));
+    // Conflito mesmo registo, relogio errado: automatica para, manual escolhe.
+    const devB = makeDevice(driveS, emptyStore(), { lastSync: undefined,
+      deviceRole: "live", deviceName: "iPad B", localDeviceId: "ipad-b-smart" });
+    await devB.ctx.inspectCloudBaseReadOnly();
+    await devB.ctx.confirmInspectedBase();
+    await devB.ctx.syncCloudDatabase(true);
+    ipadS.ctx.store.treinos[0].nota = "Drive futuro";
+    ipadS.ctx.store.treinos[0].updatedAt = "2030-01-01T00:00:00.000Z";
+    ipadS.ctx.store.pendingDriveSync = true;
+    await ipadS.ctx.syncCloudDatabase(true);
+    devB.ctx.store.treinos[0].nota = "Escolha Andre";
+    devB.ctx.store.treinos[0].updatedAt = "2020-01-01T00:00:00.000Z";
+    devB.ctx.store.pendingDriveSync = true;
+    mark = driveS.calls.length;
+    let autoErr = "";
+    try { await devB.ctx.syncCloudDatabase(false); } catch (e) { autoErr = String(e.message || e); }
+    check("smart conflito automatica para sem gravar",
+      autoErr.includes("Conflito") && driveS.uploadsSince(mark).length === 0 &&
+      savedConfig(devB).syncAncestryState.relation === "conflito");
+    const manualPromise = devB.ctx.syncCloudDatabase(true);
+    await new Promise(r => setTimeout(r, 80));
+    const keepBtn = [...devB.d.querySelectorAll("button")]
+      .find(b => b.textContent === "Manter este aparelho");
+    const applyBtn = [...devB.d.querySelectorAll("button")]
+      .find(b => b.textContent === "Aplicar escolhas e sincronizar");
+    check("smart modal conflito visivel com escolha Andre",
+      !!keepBtn && !!applyBtn && devB.d.body.textContent.includes("Escolha Andre") &&
+      devB.d.body.textContent.includes("Drive futuro"));
+    keepBtn.click(); applyBtn.click();
+    await manualPromise;
+    check("smart escolha local vence relogio errado e arquiva perdedor",
+      devB.ctx.store.treinos[0].nota === "Escolha Andre" &&
+      driveS.contentOf("handball_muse_manifesto.json").ancestry.parents.length === 2);
+    await ipadS.ctx.syncCloudDatabase(true);
+    check("smart outro aparelho atras adopta escolha",
+      ipadS.ctx.store.treinos[0].nota === "Escolha Andre");
+    // Apagar contra editar: iPad apaga treino, B edita presenca offline.
+    devB.ctx.store.treinos[0].presencas = [{ cipa: "111111", numero: 11,
+      nome: "Jogadora Um", estado: "ausente" }];
+    devB.ctx.store.pendingDriveSync = true;
+    ipadS.ctx.store.treinos = [];
+    ipadS.ctx.store.deletedTreinos = { t1: "2026-12-20T10:00:00.000Z" };
+    ipadS.ctx.store.pendingDriveSync = true;
+    await ipadS.ctx.syncCloudDatabase(true);
+    const deletePromise = devB.ctx.syncCloudDatabase(true);
+    await new Promise(r => setTimeout(r, 80));
+    const keep2 = [...devB.d.querySelectorAll("button")]
+      .find(b => b.textContent === "Manter este aparelho");
+    const apply2 = [...devB.d.querySelectorAll("button")]
+      .find(b => b.textContent === "Aplicar escolhas e sincronizar");
+    check("smart apagar contra editar pede escolha", !!keep2 && !!apply2);
+    keep2.click(); apply2.click();
+    await deletePromise;
+    check("smart escolher editar restaura treino e presenca",
+      devB.ctx.store.treinos.length === 1 &&
+      devB.ctx.store.treinos[0].presencas[0].estado === "ausente" &&
+      !devB.ctx.store.deletedTreinos.t1);
+    check("smart sem erros JS", ipadS.errors.length === 0 &&
+      macS.errors.length === 0 && devB.errors.length === 0);
+  }
   check("sem erros JS", dev.errors.length === 0 && devNovo.errors.length === 0 &&
     devNovo2.errors.length === 0 && devCasca.errors.length === 0 &&
     devLegado.errors.length === 0 && devExplicito.errors.length === 0);

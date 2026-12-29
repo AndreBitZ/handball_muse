@@ -1,12 +1,12 @@
 // handball_muse dominio drive: 09h-drive-sync.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.143.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.143.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.143.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.143.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.143.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.143.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.143.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.143.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.144.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.144.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.144.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.144.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.144.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.144.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.144.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.144.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -57,10 +57,104 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.143.0";
-import { assertCompleteDatabase, cloudDatabasePayload, mergeCloudDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.143.0";
-import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.143.0";
-import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalOfficialComplete, officialCalendarCount, fetchDeferredOfficial, localOfficialNeedsRemote, planFragmentedCloud, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterOfficialAdoption, resolveRemoteOfficial, restrictPostgamePlan, rotateBackups, scheduleDeferredOfficial, writeFragmentedCloud } from "./09g-drive-fragmentos.mjs?v=v8.143.0";
+import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.144.0";
+import { assertCompleteDatabase, cloudDatabasePayload, mergeCloudDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.144.0";
+import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.144.0";
+import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalOfficialComplete, officialCalendarCount, fetchDeferredOfficial, localOfficialNeedsRemote, planFragmentedCloud, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterOfficialAdoption, resolveRemoteOfficial, restrictPostgamePlan, rotateBackups, scheduleDeferredOfficial, writeFragmentedCloud } from "./09g-drive-fragmentos.mjs?v=v8.144.0";
+import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.144.0";
+import { HandballSmartSyncConflicts } from "./46b-sync-conflitos.mjs?v=v8.144.0";
+const SYNC_BASE_KEY="sync_base_v1";
+const SYNC_BASE_LS="muse_andebol_sync_base_v1";
+const SYNC_ARCHIVE_LS="muse_andebol_sync_conflicts_v1";
+const cloneSync=v=>v===undefined?undefined:JSON.parse(JSON.stringify(v));
+async function idbKvGet(key){
+  try{
+    const db=await ctx.idbOpen(); if(!db)return null;
+    return await new Promise(resolve=>{
+      const req=db.transaction("kv","readonly").objectStore("kv").get(key);
+      req.onsuccess=()=>resolve(req.result||null); req.onerror=()=>resolve(null);
+    });
+  }catch(e){return null;}
+}
+async function idbKvPut(key,value){
+  try{
+    const db=await ctx.idbOpen(); if(!db)return false;
+    return await new Promise(resolve=>{
+      const tx=db.transaction("kv","readwrite");
+      tx.objectStore("kv").put(value,key);
+      tx.oncomplete=()=>resolve(true); tx.onerror=()=>resolve(false); tx.onabort=()=>resolve(false);
+    });
+  }catch(e){return false;}
+}
+async function loadSyncBase(){
+  let raw=await idbKvGet(SYNC_BASE_KEY);
+  if(!raw){try{raw=localStorage.getItem(SYNC_BASE_LS);}catch(e){}}
+  try{
+    const base=typeof raw==="string"?JSON.parse(raw):raw;
+    if(!base||base.version!==1||base.folderId!==ctx.driveConfig.folderId)return null;
+    if(Number(base.configGeneration||0)!==Number(ctx.driveConfig.configGeneration||0))return null;
+    const head=HandballSmartSync.sanitizeAncestry(base.head);
+    const known=ctx.driveConfig.syncAncestryFolderId===ctx.driveConfig.folderId
+      ?HandballSmartSync.sanitizeAncestry(ctx.driveConfig.syncAncestry):null;
+    if(known&&(!head||head.revisionId!==known.revisionId))return null;
+    if(!base.store||typeof base.store!=="object")return null;
+    return {...base,head};
+  }catch(e){return null;}
+}
+async function saveSyncBase(head,revision,manifestChecksum,fragmentChecksums,fapChecksum){
+  if(!head)return false;
+  const snapshot={version:1,folderId:ctx.driveConfig.folderId,
+    configGeneration:Number(ctx.driveConfig.configGeneration||0),head,revision,
+    manifestChecksum:manifestChecksum||null,
+    fragmentChecksums:fragmentChecksums||null,fapChecksum:fapChecksum||null,
+    summary:finalDatabaseSummary(revision,null,manifestChecksum,head),
+    store:HandballSmartSync.syncableStore(ctx.store),
+    savedAt:new Date().toISOString()};
+  const text=JSON.stringify(snapshot);
+  if(await idbKvPut(SYNC_BASE_KEY,text))return true;
+  try{localStorage.setItem(SYNC_BASE_LS,text);return true;}catch(e){return false;}
+}
+async function saveConflictArchive(entries){
+  if(!entries||!entries.length)return;
+  let old=[];
+  try{old=JSON.parse(localStorage.getItem(SYNC_ARCHIVE_LS)||"[]");}catch(e){}
+  const next=[...entries,...(Array.isArray(old)?old:[])].slice(0,50);
+  if(await idbKvPut("sync_conflicts_v1",JSON.stringify(next)))return;
+  try{localStorage.setItem(SYNC_ARCHIVE_LS,JSON.stringify(next));}catch(e){}
+}
+function applySyncableToLocal(syncable,fap){
+  const before=ctx.store;
+  const preserve=(before.games||[]).filter(g=>g&&(g.teste||
+    g.id===before.current||g.id===before.activeGameId)&&
+    !(syncable.games||[]).some(x=>x.id===g.id));
+  const localMp4={};
+  Object.entries(before.posjogo?.games||{}).forEach(([id,meta])=>{
+    if(meta&&meta.localMp4)localMp4[id]=cloneSync(meta.localMp4);
+  });
+  ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
+    const deviceId=store.deviceId, pending=store.pendingDriveSync;
+    Object.assign(store,cloneSync(syncable));
+    store.games=[...(store.games||[]),...cloneSync(preserve)];
+    store.current=before.current&&store.games.some(g=>g.id===before.current)
+      ?before.current:(store.games[0]?.id||null);
+    store.activeGameId=before.activeGameId&&store.games.some(g=>g.id===before.activeGameId)
+      ?before.activeGameId:null;
+    store.deviceId=deviceId; store.pendingDriveSync=pending;
+    store.fap=fap===undefined?before.fap:cloneSync(fap);
+    Object.entries(localMp4).forEach(([id,mp4])=>{
+      if(store.posjogo?.games?.[id]&&!store.posjogo.games[id].localMp4)
+        store.posjogo.games[id].localMp4=mp4;
+    });
+    delete store.posicoesZerozero;
+  });
+  ctx.game=ctx.store.games.find(g=>g.id===ctx.store.activeGameId&&!g.finished)||
+    ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||ctx.game;
+}
+async function officialChecksumOf(fap,known){
+  if(known)return known;
+  if(fap&&fap.escaloes)return HandballFragments.contentChecksum(fap).catch(()=>null);
+  return null;
+}
 export async function syncCloudDatabase(manual,opts){
   opts=opts||{};
   const btn0=$("driveBtn"); if(btn0)btn0.textContent="Sincronizar Drive · a carregar dados do aparelho…";
@@ -127,6 +221,8 @@ export async function syncCloudDatabase(manual,opts){
     const existingFapFile=prefetched[CLOUD_OFFICIAL_NAME]||null;
     let revision=1, previousManifest=null, manifestFile=null, fragmentNote="", remote=null, manifestValid=false;
     let reusedFapEntry=null, reusedFapSeparate=null;
+    let ancestryState=null, remoteHead=null, localHead=null, syncBase=null,
+      recordAnalysis=null, finalAncestry=null, conflictArchive=[];
     try{
       progress(25,"a ler manifesto/fragmentos");
       const fragRead=databaseFolderId
@@ -177,8 +273,81 @@ export async function syncCloudDatabase(manual,opts){
       remote.manifestChecksum=previousManifest.checksum;
     const canonicalSeen=canonicalSnapshot(prefetched,remote,previousManifest);
     if(!manifestValid){canonicalSeen.manifestChecksum=null;canonicalSeen.manifestWriter=null;}
-    const safety=assertSyncSafety(remote,manual);
-    const roleAssessment=await assertRoleWriteScope(remote,previousManifest,reusedFapEntry);
+    if(remote&&previousManifest&&!remote.ancestry)remote.ancestry=previousManifest.ancestry||null;
+    remoteHead=remote?HandballSmartSync.ancestryFromRemote(remote,previousManifest):null;
+    localHead=ctx.driveConfig.syncAncestryFolderId===ctx.driveConfig.folderId
+      ?HandballSmartSync.sanitizeAncestry(ctx.driveConfig.syncAncestry):null;
+    syncBase=await loadSyncBase();
+    if(syncBase&&!localHead)localHead=syncBase.head;
+    const localSummary0=localDatabaseSummary();
+    let localDirty=!!ctx.store.pendingDriveSync&&
+      !(!ctx.driveConfig.lastSync&&localSummary0.realGames===0&&localSummary0.atletas===0);
+    if(remote){
+      const localRecords=HandballSmartSync.extractRecords(ctx.store);
+      const remoteRecords=HandballSmartSync.extractRecords(remote);
+      const baseRecords=syncBase?HandballSmartSync.extractRecords(syncBase.store):null;
+      const knownChecks=ctx.driveConfig.knownFragmentChecksums?.checksums||null;
+      const manifestByKey=new Map((previousManifest?.fragments||[]).map(f=>[f.key,f]));
+      const kindChanged=(side)=>{
+        if(!knownChecks||!previousManifest)return null;
+        const kinds=new Set();
+        const keys=new Set([...Object.keys(knownChecks),...manifestByKey.keys()]);
+        keys.forEach(key=>{
+          const entry=manifestByKey.get(key);
+          const kind=entry?.kind||(key==="meta"?"meta":key);
+          if(side==="remote"&&entry&&knownChecks[key]!==entry.checksum)kinds.add(kind);
+          if(side==="local"&&knownChecks[key]&&(!entry||knownChecks[key]!==entry.checksum))kinds.add(kind);
+        });
+        return kinds;
+      };
+      const localKinds=kindChanged("local"), remoteKinds=kindChanged("remote");
+      const fragFn=kinds=>kinds?rec=>{
+        const kind=rec.writableKind==="meta-forbidden"?"meta":rec.writableKind;
+        return kinds.has(kind)||(kind==="jogo"&&kinds.has("jogo"));
+      }:undefined;
+      recordAnalysis=HandballSmartSync.analyseRecordChanges({
+        base:baseRecords,local:localRecords,remote:remoteRecords,
+        localFragmentChanged:fragFn(localKinds),
+        remoteFragmentChanged:fragFn(remoteKinds)});
+      if(baseRecords)localDirty=recordAnalysis.localDirty;
+      else if(localHead&&remoteHead&&localHead.revisionId===remoteHead.revisionId)
+        localDirty=recordAnalysis.localDirty||!!ctx.store.pendingDriveSync;
+      recordAnalysis.localRecords=localRecords;
+      recordAnalysis.remoteRecords=remoteRecords;
+      recordAnalysis.baseRecords=baseRecords;
+    }
+    ancestryState=HandballSmartSync.classifyAncestry({
+      localHead,remoteHead,localDirty,
+      localHasData:localSummary0.realGames>0||localSummary0.atletas>0,
+      knownRevision:Number(ctx.driveConfig.lastRevision)||0,
+      firstConnection:!ctx.driveConfig.lastSync,hasBase:!!syncBase});
+    ancestryState.legacyBootstrap=!!(remote&&!syncBase&&!localHead&&
+      remoteHead&&remoteHead.revisionId.startsWith("legado-"));
+    if(recordAnalysis?.conflicts?.length&&ancestryState.relation==="divergente"&&
+       !ancestryState.legacyBootstrap){
+      ancestryState={...ancestryState,relation:"conflito",label:"Conflito",
+        reason:recordAnalysis.conflicts.length+" registo(s) editado(s) nos dois aparelhos desde a base comum; escolha do Andre necessaria, sem perda silenciosa."};
+    }
+    ctx.driveConfig.syncAncestryState={...ancestryState,at:new Date().toISOString()};
+    saveCloudConfig();
+    fragmentNote+=" "+HandballSmartSync.ancestryText(ancestryState);
+    if(ancestryState.relation==="conflito"&&!manual){
+      ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
+        store.pendingDriveSync=true;
+      },{snapshotKeys:["pendingDriveSync"]});
+      throw new Error("Sincronizacao automatica parada: Conflito em "+
+        recordAnalysis.conflicts.map(c=>c.label).join("; ")+
+        ". Nada foi gravado nem substituido. Abre Definições e sincroniza manualmente para escolher este aparelho ou a Drive em cada registo.");
+    }
+    if(deviceRole()==="postgame"&&recordAnalysis&&["divergente","conflito"].includes(ancestryState.relation)){
+      const writable=HandballPostgameSync.POSTGAME_WRITABLE_KINDS;
+      const blocked=recordAnalysis.conflicts.filter(c=>!writable.includes(c.writableKind));
+      if(blocked.length)throw new Error("Limite do Mac (Pos-jogo): conflito fora do ambito de escrita ("+
+        blocked.map(c=>c.label).join("; ")+"). Nada foi gravado. Resolve no iPad (Ao vivo), que escreve jogos/atletas/treinos/FAP/organizacao; o Mac so resolve pos-jogo, Playbook, recuperacao, Coach OS, gestao e preferencias.");
+    }
+    const safety=assertSyncSafety(remote,manual,ancestryState);
+    const roleAssessment=(ancestryState.relation==="tras"&&!localDirty)
+      ?null:await assertRoleWriteScope(remote,previousManifest,reusedFapEntry);
     if(roleAssessment)(roleAssessment.warnings||[]).forEach(w=>{fragmentNote+=" ⚠ "+w;});
     const postgameUnchanged=deviceRole()==="postgame"&&remote
       ? postgameUnchangedVsRemote(remote) : false;
@@ -200,10 +369,12 @@ export async function syncCloudDatabase(manual,opts){
     mark("leitura");
     const expectedRevision=remote?(Number(remote.revision)||0):0;
     if(remote){
-      try{ const db=await ctx.idbOpen(); if(db)db.transaction("kv","readwrite").objectStore("kv")
-        .put(JSON.stringify({savedAt:new Date().toISOString(),store:ctx.store}),"backup_local"); }catch(e){}
+      await idbKvPut("backup_local",JSON.stringify({
+        savedAt:new Date().toISOString(),store:ctx.store,
+        ancestry:localHead,remoteAncestry:remoteHead,relation:ancestryState.relation}));
       const forceBackup=!!(opts.forceBackup||safety.firstConnection||safety.conflict||
-        safety.strongConfirmed||(safety.shrink&&(safety.shrink.games||safety.shrink.events)));
+        safety.strongConfirmed||(safety.shrink&&(safety.shrink.games||safety.shrink.events))||
+        ["frente","tras","divergente","conflito"].includes(ancestryState.relation));
       if(HandballFragments.backupDue(ctx.driveConfig,today,forceBackup)){
         try{
           const complete=await completeRemoteForBackup(remote,databaseFolderId);
@@ -232,9 +403,74 @@ export async function syncCloudDatabase(manual,opts){
           fragmentNote+=" ⚠ Backup completo adiado ("+(e.message||e)+"); nenhum backup incompleto foi gravado e a data nao foi marcada.";
         }
       }
-      progress(60,"a fundir dados"); mergeCloudDatabase(remote);
+      progress(60,"a fundir dados");
+      const localFapBefore=cloneSync(ctx.store.fap||null);
+      if(ancestryState.relation==="tras"){
+        const remoteSyncable=HandballSmartSync.syncableStore(remote);
+        applySyncableToLocal(remoteSyncable,
+          remote.fap?.escaloes?remote.fap:localFapBefore);
+        mergeCloudDatabase({...cloneSync(remote),...remoteSyncable,
+          fap:remote.fap?.escaloes?remote.fap:localFapBefore,
+          schema:"handball_muse_database",revision:remote.revision});
+        fragmentNote+=" Drive descendente: copia local substituida pela Drive apos backup, contagens e checksum; jogo activo/TESTE local preservado.";
+      }else if(ancestryState.relation==="frente"){
+        const localSyncable=HandballSmartSync.syncableStore(ctx.store);
+        applySyncableToLocal(localSyncable,localFapBefore);
+        mergeCloudDatabase({...localSyncable,fap:localFapBefore,
+          schema:"handball_muse_database",revision:remote.revision,
+          deletedGames:localSyncable.deletedGames,
+          deletedTreinos:localSyncable.deletedTreinos,
+          deletedAtletas:localSyncable.deletedAtletas});
+        fragmentNote+=" Aparelho descendente: Drive nao foi fundida para tras; publica-se a copia local como filha da revisao da Drive.";
+      }else if(["divergente","conflito"].includes(ancestryState.relation)&&
+               ancestryState.legacyBootstrap){
+        mergeCloudDatabase(remote);
+        fragmentNote+=" Bootstrap legado sem base comum: fusao existente uma vez para estabelecer ascendencia; a partir desta revisao pai/base comum mandam e conflito do mesmo registo pede escolha.";
+      }else if(["divergente","conflito"].includes(ancestryState.relation)){
+        let choices={};
+        if(recordAnalysis.conflicts.length){
+          if(!manual)throw new Error("Conflito por resolver; sincronizacao automatica nao grava nada.");
+          choices=await HandballSmartSyncConflicts.resolveConflictsUi(
+            recordAnalysis.conflicts,{});
+          if(!choices)throw new Error("Sincronizacao cancelada no conflito. Nada foi gravado nem substituido; os dois lados ficam como estavam e o backup da Drive ficou guardado.");
+        }
+        const applied=HandballSmartSyncConflicts.applyRecordDecisions({
+          localStore:ctx.store,remoteStore:remote,
+          decisions:recordAnalysis.decisions,conflicts:recordAnalysis.conflicts,
+          choices});
+        conflictArchive=applied.archive;
+        await saveConflictArchive(conflictArchive);
+        const baseFapChecksum=syncBase?.fapChecksum||null;
+        const localFapChecksum=await officialChecksumOf(localFapBefore,
+          reusedFapEntry?null:null);
+        const remoteFapChecksum=await officialChecksumOf(remote.fap,
+          remote.fapChecksum||reusedFapEntry?.checksum||reusedFapSeparate?.checksum||null);
+        let chosenFap=localFapBefore;
+        if(deviceRole()==="postgame")chosenFap=remote.fap?.escaloes?remote.fap:localFapBefore;
+        else if(localFapChecksum&&localFapChecksum===remoteFapChecksum)chosenFap=localFapBefore;
+        else if(baseFapChecksum&&localFapChecksum===baseFapChecksum)
+          chosenFap=remote.fap?.escaloes?remote.fap:localFapBefore;
+        else if(baseFapChecksum&&remoteFapChecksum===baseFapChecksum)chosenFap=localFapBefore;
+        else if(remote.fap?.escaloes&&localFapBefore?.escaloes){
+          const stampOf=f=>Date.parse(f?.actualizado||f?.updatedAt||f?.dataRecolha||"")||0;
+          chosenFap=stampOf(remote.fap)>stampOf(localFapBefore)?remote.fap:localFapBefore;
+          fragmentNote+=" FAP alterado dos dois lados: escolhido o bloco oficial mais recente por inteiro, sem unir apagamentos oficiais antigos.";
+        }else if(remote.fap?.escaloes)chosenFap=remote.fap;
+        applySyncableToLocal(applied.localStore,chosenFap);
+        mergeCloudDatabase({...cloneSync(remote),...applied.remoteStore,
+          fap:chosenFap,schema:"handball_muse_database",revision:remote.revision});
+        fragmentNote+=" Divergente fundido por registos/tombstones desde a base comum: "+
+          recordAnalysis.decisions.length+" decisao(oes) automatica(s), "+
+          recordAnalysis.conflicts.length+" conflito(s) resolvido(s) por escolha.";
+      }else{
+        mergeCloudDatabase(remote);
+      }
       enforcePostgameScope(remote);
-      const postMergeShrink=assertPostMergeNoUnexpectedShrink(remote,safety,manual);
+      if(deviceRole()==="postgame"&&ancestryState.relation==="frente")
+        fragmentNote+=" Limite do Mac: so dominios pos-jogo/gestao/preferencias avancam; jogos/atletas/treinos/FAP/organizacao ficam nos valores da Drive.";
+      const postMergeShrink=assertPostMergeNoUnexpectedShrink(remote,safety,manual,ancestryState);
+      if(postMergeShrink?.ancestryExplained)
+        fragmentNote+=" Encolhimento explicado por tombstones/ascendencia provada, com backup e readback.";
       if(postMergeShrink&&postMergeShrink.strongConfirmed)
         fragmentNote+=" ⚠ Encolhimento pós-fusão confirmado manualmente ("+
           postMergeShrink.items.map(x=>x.key+" -"+x.unexpected).join(", ")+").";
@@ -243,7 +479,8 @@ export async function syncCloudDatabase(manual,opts){
       rerenderAfterOfficialAdoption();
       // tem de passar os dois, nunca reutilizar numero ja usado.
       revision=Math.max(Number(remote.revision)||0,
-        (previousManifest&&Number(previousManifest.revision))||0)+1;
+        (previousManifest&&Number(previousManifest.revision))||0,
+        Number(localHead?.revision)||0)+1;
     }
     mark("fusao");
     const snapshotCounter=ctx.localChangeCounter;
@@ -277,12 +514,43 @@ export async function syncCloudDatabase(manual,opts){
       metaRev(prefetched[HandballFragments.MANIFEST_NAME])<expectedRevision;
     const repairWritableKeys=deviceRole()==="postgame"
       ? repairKeys.filter(k=>k==="posjogo"||k==="meta"||k==="playbook"||k==="recuperacao"||k==="coachos"||k.startsWith("gestao")) : repairKeys;
+    const centralNoDelta=!!(!fragmented&&remote&&
+      ["igual","tras"].includes(ancestryState?.relation)&&
+      !checksumRecovery&&!staleRemoteMetadata&&!repairWritableKeys.length);
     const noDelta=!!(!checksumRecovery&&!staleRemoteMetadata&&
       !repairWritableKeys.length&&
-      ((fragmented&&previousManifest&&plan&&!plan.toWrite.length&&
+      (centralNoDelta||
+       (fragmented&&previousManifest&&plan&&!plan.toWrite.length&&
         !plan.diff.removed.length)||
        (deviceRole()==="postgame"&&remote&&postgameUnchanged&&
         (!plan||!plan.toWrite.length))));
+    if(noDelta){
+      finalAncestry=remoteHead;
+    }else if(remote||localSummary0.realGames>0){
+      const contentChecksum=plan?.built?.fragments
+        ?await HandballSmartSync.contentChecksumForFragments(plan.built.fragments)
+        :await HandballSmartSync.contentChecksumForStore(ctx.store,
+          await officialChecksumOf(ctx.store.fap,null));
+      const counts=HandballSmartSync.sanitizeCounts(
+        finalDatabaseSummary(revision,null,null,null));
+      let parents=[];
+      if(remoteHead&&localHead&&localHead.revisionId!==remoteHead.revisionId){
+        if(["divergente","conflito"].includes(ancestryState.relation)&&
+           HandballSmartSync.isAncestorId(localHead.revisionId,remoteHead)){
+          const branch=HandballSmartSync.makeAncestry({
+            revision:Math.max(1,localHead.revision),parents:[localHead],
+            deviceId:ctx.driveConfig.localDeviceId,
+            deviceName:deviceDisplayName(),role:deviceRole(),
+            appVersion:ctx.APP_VERSION,contentChecksum,counts});
+          parents=[remoteHead,branch];
+        }else parents=[remoteHead,localHead];
+      }else if(remoteHead)parents=[remoteHead];
+      else if(localHead)parents=[localHead];
+      finalAncestry=HandballSmartSync.makeAncestry({
+        revision,parents,deviceId:ctx.driveConfig.localDeviceId,
+        deviceName:deviceDisplayName(),role:deviceRole(),
+        appVersion:ctx.APP_VERSION,contentChecksum,counts});
+    }
     let saved=manifestFile||existing||null, publishedManifestChecksum=null;
     if(noDelta&&!opts.forceCentralMirror){
       await assertRemoteUnchanged(databaseFolderId,expectedRevision,
@@ -293,7 +561,7 @@ export async function syncCloudDatabase(manual,opts){
         " reutilizado(s), sem alterações — manifesto não reescrito (revisão "+revision+").";
       if(mirrorDue&&!(deviceRole()==="postgame"&&postgameUnchanged)){
         if(await ensureLocalOfficialComplete(reusedFapEntry,reusedFapSeparate,existingFapFile)){
-          const payload=await cloudDatabasePayload(revision);
+          const payload=await cloudDatabasePayload(revision,finalAncestry);
           const parsed=JSON.parse(payload);
           await assertCompleteDatabase(parsed,"espelho central");
           await verifyDatabaseChecksum(parsed,"base preparada para gravar");
@@ -331,6 +599,7 @@ export async function syncCloudDatabase(manual,opts){
           fragmentNote+=" FAP separado inalterado (checksum igual), não reescrito.";
         }else{
           const fapDoc={schema:"handball_muse_fap",version:1,revision,checksum:fapChecksum,
+            ancestry:finalAncestry,ancestryId:finalAncestry?.revisionId||null,
             updatedAt:new Date().toISOString(),fap:ctx.store.fap};
           assertNoLocalCredentials(fapDoc,"ficheiro FAP separado");
           const fapText=JSON.stringify(fapDoc);
@@ -356,7 +625,8 @@ export async function syncCloudDatabase(manual,opts){
         progress(80,"a gravar fragmentos alterados");
         try{
           const fw=await writeFragmentedCloud(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan,
-            ()=>assertRemoteUnchanged(databaseFolderId,expectedRevision,expectedRevision,canonicalSeen));
+            ()=>assertRemoteUnchanged(databaseFolderId,expectedRevision,expectedRevision,canonicalSeen),
+            finalAncestry);
           fragmentedOk=true;
           publishedManifestChecksum=fw.manifest&&fw.manifest.checksum||null;
           if(fw.manifestFile&&fw.manifestFile.id){
@@ -395,7 +665,7 @@ export async function syncCloudDatabase(manual,opts){
         }else if(!fapComplete){
           throw new Error("Integridade: FAP por resolver e sem fragmentos válidos; base central não gravada incompleta. Nada foi sobrescrito na central; sincroniza outra vez para resolver o FAP.");
         }else{
-          const payload=await cloudDatabasePayload(revision);
+          const payload=await cloudDatabasePayload(revision,finalAncestry);
           const parsed=JSON.parse(payload);
           await assertCompleteDatabase(parsed,"espelho central");
           await verifyDatabaseChecksum(parsed,"base preparada para gravar");
@@ -418,16 +688,39 @@ export async function syncCloudDatabase(manual,opts){
     {
       const finalSummary=finalDatabaseSummary(revision,null,
         publishedManifestChecksum||
-        ((previousManifest&&revision===expectedRevision)?previousManifest.checksum:null));
+        ((previousManifest&&revision===expectedRevision)?previousManifest.checksum:null),
+        finalAncestry);
       const finalWriter=noDelta&&safety.summary&&safety.summary.lastWriter
         ? safety.summary.lastWriter : currentWriter(revision);
       recordKnownBase(finalSummary,finalWriter);
+      let finalFragmentChecksums=null;
       if(plan&&plan.built){
+        finalFragmentChecksums=Object.fromEntries(plan.built.fragments.map(f=>[f.key,f.checksum]));
         ctx.driveConfig.knownFragmentChecksums={revision,appVersion:ctx.APP_VERSION,
           fragmentVersion:HandballFragments.FRAGMENT_VERSION,
-          checksums:Object.fromEntries(plan.built.fragments.map(f=>[f.key,f.checksum]))};
+          checksums:finalFragmentChecksums};
+      }else if(noDelta&&previousManifest){
+        finalFragmentChecksums=Object.fromEntries(previousManifest.fragments.map(f=>[f.key,f.checksum]));
+        ctx.driveConfig.knownFragmentChecksums={revision,appVersion:ctx.APP_VERSION,
+          fragmentVersion:HandballFragments.FRAGMENT_VERSION,
+          checksums:finalFragmentChecksums};
       }else{
         ctx.driveConfig.knownFragmentChecksums=null;
+      }
+      if(finalAncestry){
+        ctx.driveConfig.syncAncestry=finalAncestry;
+        ctx.driveConfig.syncAncestryFolderId=ctx.driveConfig.folderId;
+        ctx.driveConfig.syncAncestryState={relation:"igual",label:"Igual",
+          reason:"sincronizacao concluida com backup, contagens, checksum e readback",
+          localHead:finalAncestry,remoteHead:finalAncestry,proven:true,
+          at:new Date().toISOString()};
+        const baseSaved=await saveSyncBase(finalAncestry,revision,
+          publishedManifestChecksum||previousManifest?.checksum||null,
+          finalFragmentChecksums,
+          await officialChecksumOf(ctx.store.fap,reusedFapEntry?.checksum||null));
+        fragmentNote+=" "+HandballSmartSync.ancestryText(ctx.driveConfig.syncAncestryState)+
+          (baseSaved?" Base comum guardada neste aparelho para a proxima divergencia.":
+            " ⚠ Base comum nao coube no armazenamento local; proxima divergencia usa fragmentos e pode pedir mais escolhas, sem perda silenciosa.");
       }
       ctx.driveConfig.lastConflict=null;
       if(ctx.driveConfig.firstConnection&&ctx.driveConfig.firstConnection.status==="confirmed")

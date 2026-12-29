@@ -4,14 +4,14 @@
 //   modulo nunca decide escrever.
 //   nunca e sobrescrito nem apagado. Por isso uma sincronizacao interrompida
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.143.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.143.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.143.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.143.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.143.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.143.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.143.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.143.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.144.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.144.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.144.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.144.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.144.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.144.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.144.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.144.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -334,7 +334,7 @@ export async function buildFragments(store, revision, opts) {
   return { revision: rev, fragments };
 }
 
-export async function buildManifest(fragments, revision, previousManifest, updatedAt, lastWriter) {
+export async function buildManifest(fragments, revision, previousManifest, updatedAt, lastWriter, ancestry) {
   const prev = new Map(((previousManifest && previousManifest.fragments) || [])
     .map(e => [e.key, e]));
   const entries = fragments.map(f => {
@@ -349,12 +349,14 @@ export async function buildManifest(fragments, revision, previousManifest, updat
     at: lastWriter.at || updatedAt || new Date().toISOString(),
     revision, appVersion: lastWriter.appVersion || null
   } : null;
-  const checksum = await sha256Hex(canonicalJson(writer
-    ? { revision, fragments: entries, lastWriter: writer }
-    : { revision, fragments: entries }));
+  const anc = ancestry && ancestry.revisionId ? ancestry : null;
+  const checksum = await sha256Hex(canonicalJson(
+    { revision, fragments: entries, ...(writer ? { lastWriter: writer } : {}),
+      ...(anc ? { ancestry: anc } : {}) }));
   const manifest = { schema: MANIFEST_SCHEMA, version: FRAGMENT_VERSION, revision,
     updatedAt: updatedAt || new Date().toISOString(), fragments: entries, checksum };
   if (writer) manifest.lastWriter = writer;
+  if (anc) manifest.ancestry = anc;
   return manifest;
 }
 
@@ -363,9 +365,10 @@ export async function validateManifest(manifest) {
   const fail = msg => { throw new Error("Manifesto invalido: " + msg + " Nada foi sobrescrito."); };
   const report = HandballContracts.validateSyncManifest(manifest);
   if (!report.ok) fail(report.errors[0].replace(/^manifesto:\s*/, "") + ".");
-  const calc = await sha256Hex(canonicalJson(manifest.lastWriter
-    ? { revision: manifest.revision, fragments: manifest.fragments, lastWriter: manifest.lastWriter }
-    : { revision: manifest.revision, fragments: manifest.fragments }));
+  const calc = await sha256Hex(canonicalJson(
+    { revision: manifest.revision, fragments: manifest.fragments,
+      ...(manifest.lastWriter ? { lastWriter: manifest.lastWriter } : {}),
+      ...(manifest.ancestry ? { ancestry: manifest.ancestry } : {}) }));
   if (calc !== manifest.checksum) fail("checksum nao bate.");
   return true;
 }
@@ -440,6 +443,7 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     revision: manifest.revision, checksum, manifestChecksum: manifest.checksum,
     updatedAt: manifest.updatedAt || null,
     lastWriter: manifest.lastWriter || null,
+    ancestry: manifest.ancestry || null,
     deviceId: (manifest.lastWriter && manifest.lastWriter.deviceId) || meta.deviceId || null,
     current: meta.current || null,
     minhaEquipa: meta.minhaEquipa || "", equipas: clone(meta.equipas || []),

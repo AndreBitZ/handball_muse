@@ -1,11 +1,11 @@
 // handball_muse dominio equipas: 08f-consulta-jogos-equipas.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.143.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.143.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.143.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.143.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.143.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.143.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.143.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.144.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.144.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.144.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.144.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.144.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.144.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.144.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -51,7 +51,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.143.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.144.0";
 // __HM_BODY__
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
