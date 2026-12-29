@@ -1,4 +1,4 @@
-import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.133.0";
+import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.135.0";
 // handball_muse dominio pos-jogo: 22a-posjogo-base.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Base pura: URL/margens/calibracao/MP4/cortes/exportacao/seleccoes.
 // Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,

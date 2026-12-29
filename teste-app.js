@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.133.0 JS", d.body.textContent.includes("v8.133.0 (JS)"));
+  check("rodapé v8.135.0 JS", d.body.textContent.includes("v8.135.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -530,8 +530,8 @@ try {
   check("Clubes so equipas visiveis", d.getElementById("panel-equipas").querySelector(".pageHead h2").textContent==="Clubes"&&d.getElementById("panel-equipas").textContent.includes("Equipa Sénior Feminino A")&&!d.getElementById("panel-equipas").textContent.includes("Clubes, equipas e plantéis"));
   check("redesign navegacao lateral entradas directas e ferramentas",
     [...d.querySelectorAll("#navPrimary .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Hoje|Calendário|Ao vivo|Jogos|Clubes|Vídeo|Relatórios|Definições|Mais"&&
-    [...d.querySelectorAll("#navSecondary .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Coach OS|Atletas|Treino / Foco"&&
-    d.querySelectorAll("#tabNav .navIcon").length===12&&
+    [...d.querySelectorAll("#navSecondary .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Gestão|Coach OS|Atletas|Treino / Foco"&&
+    d.querySelectorAll("#tabNav .navIcon").length===13&&
     d.querySelector('[data-tab="calendario"]').classList.contains("navWideOnly")&&
     d.querySelector('[data-tab="mais"]').classList.contains("navNarrowOnly"));
   if(d.body.classList.contains("sidebar-collapsed"))click(d.getElementById("sidebarToggle"));
@@ -556,8 +556,98 @@ try {
     d.getElementById("panel-video").textContent.includes("Pós-jogo, cortes e revisão")&&
     !!d.querySelector('[data-action="abrir-jogo-video"]'));
   click(d.querySelector('[data-tab="mais"]'));
-  check("Mais contém Coach OS Atletas Relatórios Treino Definições",
-    ["Calendário","Coach OS","Atletas","Relatórios","Treino / Foco","Definições"].every(x=>d.getElementById("panel-mais").textContent.includes(x)));
+  check("Mais contém Gestão Coach OS Atletas Relatórios Treino Definições",
+    ["Calendário","Gestão","Coach OS","Atletas","Relatórios","Treino / Foco","Definições"].every(x=>d.getElementById("panel-mais").textContent.includes(x)));
+
+  // Gestão etapa1 renderizada: Semana/Agenda separados, detalhe,
+  // intenção/presença, formulário, Calendário e Coach OS.
+  {
+    const todayIso=new Date().toISOString().slice(0,10);
+    const gestaoPrev=JSON.parse(JSON.stringify(w.__ctx.store.gestao||{version:1,events:[],deletedEvents:{}}));
+    const treinosPrev=JSON.parse(JSON.stringify(w.__ctx.store.treinos||[]));
+    w.__ctx.store.gestao={version:1,deletedEvents:{},events:[
+      {id:"gestao-senior",type:"reuniao",title:"Reuniao senior gestao",season:"2026-27",
+       escalao:"Sénior Feminino",teamName:"Equipa A",date:todayIso,startTime:"18:00",
+       arrivalTime:"17:45",location:"Sala",transport:"Autocarro",notes:"Notas",
+       attachments:[{name:"Plano",url:"https://example.com/plano",kind:"link"}],
+       participants:[{cipa:"G7",numero:7,nome:"Ana Gestao",convocada:true,
+         intencao:"nao-respondeu",presenca:"por-registar",updatedAt:"2026-12-28T10:00:00.000Z"}],
+       createdAt:"2026-12-28T09:00:00.000Z",updatedAt:"2026-12-28T10:00:00.000Z"},
+      {id:"gestao-sub18",type:"viagem",title:"Viagem sub18 gestao",season:"2026-27",
+       escalao:"Sub18 Feminino",teamName:"Equipa A",date:todayIso,startTime:"09:00",
+       participants:[],createdAt:"2026-12-28T09:00:00.000Z",updatedAt:"2026-12-28T10:00:00.000Z"}]};
+    w.__ctx.store.treinos=[...treinosPrev,{id:"gestao-treino-existente",date:todayIso,
+      season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",focus:"Defesa gestao unica",
+      presencas:[{cipa:"G7",numero:7,nome:"Ana Gestao",presente:true,duracaoMin:60,carga:5}]}];
+    click(d.querySelector('[data-tab="gestao"]'));    check("gestao Semana Ferramentas senior sub18 separados treino sem duplicar",
+      !d.getElementById("panel-gestao").hidden&&
+      d.getElementById("panel-gestao").textContent.includes("Ferramentas · Gestão")&&
+      d.getElementById("panel-gestao").textContent.includes("Sénior Feminino")&&
+      d.getElementById("panel-gestao").textContent.includes("Sub18 Feminino")&&
+      d.getElementById("panel-gestao").textContent.includes("Reuniao senior gestao")&&
+      d.getElementById("panel-gestao").textContent.includes("Viagem sub18 gestao")&&
+      [...d.querySelectorAll("#panel-gestao .gestaoEvent")].filter(x=>x.textContent.includes("Defesa gestao unica")).length===1);
+    click([...d.querySelectorAll("#panel-gestao .gestaoEvent")].find(x=>x.textContent.includes("Reuniao senior gestao")));
+    check("gestao detalhe denominadores logistica anexos exportacao",
+      d.getElementById("panel-gestao").textContent.includes("não responderam 1/1")&&
+      d.getElementById("panel-gestao").textContent.includes("Chegada")&&
+      d.getElementById("panel-gestao").textContent.includes("Autocarro")&&
+      d.getElementById("panel-gestao").textContent.includes("Plano")&&
+      !!d.querySelector("[data-gestao-copy]")&&!!d.querySelector("[data-gestao-text]")&&
+      !!d.querySelector("[data-gestao-pdf]"));
+    const intencao=d.querySelector("[data-gestao-intention]");
+    intencao.value="confirmou";intencao.dispatchEvent(new w.Event("change",{bubbles:true}));
+    check("gestao intencao separada presenca guarda participante",
+      w.__ctx.store.gestao.events.find(e=>e.id==="gestao-senior").participants[0].intencao==="confirmou"&&
+      w.__ctx.store.gestao.events.find(e=>e.id==="gestao-senior").participants[0].presenca==="por-registar");
+    const pdf=w.__ctx.gestaoPdfBlob("CONVOCATORIA teste");
+    check("gestao PDF blob gerado",pdf&&pdf.type==="application/pdf"&&pdf.size>200);
+    click(d.querySelector('[data-gestao-tab="agenda"]'));
+    check("gestao Agenda filtros lista eventos",
+      !!d.getElementById("gestaoTypeFilter")&&
+      d.getElementById("panel-gestao").textContent.includes("Reuniao senior gestao"));
+    click(d.getElementById("gestaoNew"));
+    check("gestao formulario tipos recorrencia convocadas anexos",
+      d.getElementById("panel-gestao").textContent.includes("Novo evento")&&
+      d.getElementById("panel-gestao").textContent.includes("Recorrência semanal")&&
+      d.getElementById("panel-gestao").textContent.includes("Convocadas")&&
+      d.getElementById("panel-gestao").textContent.includes("Anexos"));
+    d.getElementById("gestaoTitle").value="Teste gestao formulario";
+    d.getElementById("gestaoDate").value=todayIso;
+    const beforeGestao=w.__ctx.store.gestao.events.length;
+    click(d.getElementById("gestaoSave"));
+    check("gestao formulario guarda evento sem contas",
+      w.__ctx.store.gestao.events.length===beforeGestao+1&&
+      w.__ctx.store.gestao.events.some(e=>e.title==="Teste gestao formulario"));
+    click(d.querySelector('[data-tab="calendario"]'));
+    const typeFilter=d.getElementById("calendarType");
+    typeFilter.value="reuniao";typeFilter.dispatchEvent(new w.Event("change",{bubbles:true}));
+    check("calendario agenda mostra gestao com filtro tipo",
+      d.getElementById("panel-calendario").textContent.includes("Reuniao senior gestao")&&
+      d.getElementById("panel-calendario").textContent.includes("Abrir Gestão"));
+    const typeReset=d.getElementById("calendarType");typeReset.value="";typeReset.dispatchEvent(new w.Event("change",{bubbles:true}));
+    w.__ctx.renderCoachTab();
+    check("coach os semana le gestao presencas separados",
+      d.querySelector("#panel-coach .coachOs-senior").textContent.includes("Gestão:")&&
+      d.querySelector("#panel-coach .coachOs-senior").textContent.includes("não responderam")&&
+      d.querySelector("#panel-coach .coachOs-sub18").textContent.includes("Gestão:"));
+    const cssGestao=fs.readFileSync(APP_DIR+"css/app.css","utf8");
+    check("gestao CSS portrait landscape sem overflow estrutural",
+      cssGestao.includes("@media(max-width:760px)")&&cssGestao.includes(".gestaoParticipant")&&
+      cssGestao.includes("@media(orientation:landscape)")&&cssGestao.includes(".gestaoWeekGrid"));
+
+    for(const [tab,label] of [["sessoes","Sessões e microciclo"],["disponibilidade","Disponibilidade e retorno"],["desenvolvimento","Desenvolvimento"],["biblioteca","Biblioteca"],["quadro","Quadro táctico"],["operacao","Operação"],["comunicacao","Comunicação sem contas"],["relatorios","Coach OS de gestão"],["arquivo","Arquivo"]]){
+      click(d.querySelector(`[data-gestao-tab="${tab}"]`));
+      check("gestao etapa tab "+tab,d.getElementById("panel-gestao").textContent.includes(label));
+    }
+    click(d.querySelector('[data-gestao-tab="sessoes"]'));
+    click(d.querySelector('[data-gm-new="sessoes"]'));
+    d.getElementById("gm-title").value="Sessao teste gestao";
+    d.querySelector("[data-gm-form]").dispatchEvent(new w.Event("submit",{bubbles:true,cancelable:true}));
+    check("gestao sessao guarda registo",w.__ctx.store.gestao.sessions.some(r=>r.title==="Sessao teste gestao"));
+    w.__ctx.store.gestao=gestaoPrev;w.__ctx.store.treinos=treinosPrev;
+  }
+  click(d.querySelector('[data-tab="mais"]'));
   click(d.querySelector('[data-mais-tab="jogadoras"]'));
   check("acumulado jogadoras visível via Mais", d.getElementById("panel-jogadoras").textContent.includes("Jogadora Um") &&
     d.querySelector('[data-tab="mais"]').classList.contains("sel"));
@@ -588,7 +678,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.133.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.135.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1909,7 +1999,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.133.0")&&idx.includes("app.css?v=v8.133.0")&&
+      idx.includes("main.mjs?v=v8.135.0")&&idx.includes("app.css?v=v8.135.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -1930,17 +2020,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.133.0')&&vig.includes('TARGET = "v8.133.0"')&&
+      idx.includes('js/atualizar.js?v=v8.135.0')&&vig.includes('TARGET = "v8.135.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.133.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.133.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.135.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.135.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.133.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.135.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -2190,7 +2280,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !!d.querySelector("#panel-calendario .agendaChip.agendaSenior")&&
       !!d.querySelector("#panel-calendario .agendaChip.agendaSub18")&&
       d.querySelector("#panel-calendario .agendaDetail").textContent.includes("ESTARREJA AC")&&
-      !!d.querySelector("#panel-calendario [data-calendar-prepare]")&&
+      ["calendarCountry","calendarTeam","calendarCompetition","calendarPhase","calendarType"].map(id=>id+"="+(d.getElementById(id)?.value||"")).join(" ")&&
       !d.getElementById("panel-calendario").textContent.includes("Resultados recentes"));
     const agendaMonthBefore=d.querySelector("#panel-calendario .agendaHead h3").textContent;
     click(d.querySelector('[data-calendar-month="1"]'));

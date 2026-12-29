@@ -4,8 +4,8 @@
 // equipa: a mesma equipa entra PO10 Fase 1 Zona 2, Taca e Fase 2 sem duplicar
 // plantel/atleta. Atleta global por CIPA com memberships multiplas. Modulo
 // puro: deriva dos dados existentes sem apagar campos legados.
-import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.133.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.133.0";
+import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.135.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.135.0";
 
 export const ORGANIZATION_VERSION = 2;
 export const DEFAULT_COUNTRY = Object.freeze({ id: "pais:pt", code: "PT", name: "Portugal" });
@@ -363,6 +363,10 @@ export function deriveOrganization(store, previous) {
       { season: r.season || seasonFromDate(r.date), numero: r.numero,
         nome: r.nome, source: "recuperacao" });
   });
+  (store?.gestao?.events || []).forEach(e => ensureTeam(e?.teamName, e?.escalao,
+    { season: e?.season, source: "gestao", clubId: e?.clubId,
+      clubName: e?.clubName, teamEntityId: e?.teamEntityId,
+      countryId: e?.countryId, countryName: e?.countryName }));
   (store?.playbook?.plays || []).forEach(p => ensureTeam(p?.team, p?.escalao,
     { season: p?.season, source: "playbook", clubId: p?.clubId,
       clubName: p?.clubName, teamEntityId: p?.teamEntityId }));
@@ -574,6 +578,7 @@ export function applyOrganization(store) {
   (store.treinos || []).forEach(s => annotate(s, s.teamName, s.escalao));
   (store.recuperacao?.records || []).forEach(r => annotate(r, r.team, r.escalao));
   (store.playbook?.plays || []).forEach(p => annotate(p, p.team, p.escalao));
+  (store.gestao?.events || []).forEach(e => annotate(e, e.teamName, e.escalao));
   (store.equipas || []).forEach(t => { annotate(t, t.name, t.escalao);
     const parsed = parseCompetition(t.competition, { season: t.season,
       escalao: t.escalao, countryId: t.countryId, countryName: t.countryName,

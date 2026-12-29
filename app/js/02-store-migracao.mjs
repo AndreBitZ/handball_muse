@@ -1,15 +1,16 @@
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.133.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.133.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.133.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.133.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.133.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.133.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.133.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.133.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.133.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.133.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.133.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.135.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.135.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.135.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.135.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.135.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.135.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.135.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.135.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.135.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.135.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.135.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.135.0";
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
 const setupTabs = (...args) => callModule("setupTabs", ...args);
@@ -235,7 +236,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], playbook:HandballPlaybook.emptyPlaybook(), recuperacao:HandballRecovery.emptyRecovery(),coachOs:HandballCoachCoverage.emptyCoachOsPrefs(), organizacao:HandballOrganization.emptyOrganization(), treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:false, playEnabled:false, plays:[], playbook:HandballPlaybook.emptyPlaybook(), recuperacao:HandballRecovery.emptyRecovery(),coachOs:HandballCoachCoverage.emptyCoachOsPrefs(), gestao:HandballGestao.emptyGestao(), organizacao:HandballOrganization.emptyOrganization(), treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
 }
 ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,store=>{
 store.appVersion = APP_VERSION;
@@ -262,6 +263,7 @@ if(!Array.isArray(store.plays)) store.plays=[];
 store.playbook=HandballPlaybook.normalizePlaybook(store.playbook);
 store.recuperacao=HandballRecovery.normalizeRecovery(store.recuperacao);
 store.coachOs=HandballCoachCoverage.normalizeCoachOsPrefs(store.coachOs);
+store.gestao=HandballGestao.normalizeGestao(store.gestao);
 if(!Array.isArray(store.treinos)) store.treinos=[];
 if(!store.deletedTreinos||typeof store.deletedTreinos!=="object") store.deletedTreinos={};
 if(store.voiceEnabled===undefined) store.voiceEnabled=false;
@@ -954,6 +956,10 @@ function scrubAthleteIdentity(store,cipa,knownNames,deletedAt){
       return false;
     });
     if(store.recuperacao.records.length!==before)touched++;
+  }
+  if(store.gestao){
+    const removed=HandballGestao.removeAthleteFromGestao(store.gestao,key);
+    store.gestao=removed.gestao; touched+=removed.touched;
   }
   if(store.posjogo){
     const before=JSON.stringify(store.posjogo);

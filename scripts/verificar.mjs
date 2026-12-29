@@ -863,3 +863,43 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (recovery.includes(forbidden))
       throw new Error("pagina recuperacao apaga dados: " + forbidden);
 }
+// Gestao etapa1: agenda/convocatorias/presencas sem contas, fragmento
+// proprio gravavel no Mac, UI lazy fora do Ao vivo.
+{
+  const gestao = fs.readFileSync(path.join(root, "app/js/39-gestao.mjs"), "utf8");
+  for (const needle of ["GESTAO_TYPES", "gestaoOccurrences", "gestaoWeekSummary",
+      "mergeGestao", "deletedEvents", "gestaoConvocatoriaText"])
+    if (!gestao.includes(needle)) throw new Error("gestao etapa1 sem " + needle);
+  if (/document\.|localStorage|fetch\(|indexedDB/.test(gestao))
+    throw new Error("39-gestao atravessou fronteira pura");
+  for (const [file, needle] of [
+      ["app/js/main.mjs", "39-gestao.mjs"],
+      ["app/js/main.mjs", 'gestao: "40-gestao-ui.mjs"'],
+      ["app/sw.js", "40-gestao-ui.mjs"],
+      ["app/js/13-fragmentos-drive.mjs", 'kind: "gestao"'],
+      ["app/js/09e-drive-merge.mjs", "gestaoChecksum"],
+      ["app/js/22d-posjogo-ambito.mjs", '"gestao"'],
+      ["app/js/08g-navegacao.mjs", '["gestao","Gestão"]'],
+      ["teste-contratos.mjs", "gestao etapa1"],
+      ["teste-app.js", "gestao Semana Ferramentas"]]) {
+    const text = fs.readFileSync(path.join(root, file), "utf8");
+    if (!text.includes(needle)) throw new Error(`${file} sem gestao etapa1 ${needle}`);
+  }
+}
+// Gestao etapas2-10: modulos lazy, sem contas/chat/AI/GPS/tracking.
+{
+  const gestao = fs.readFileSync(path.join(root, "app/js/39-gestao.mjs"), "utf8");
+  const ui = fs.readFileSync(path.join(root, "app/js/41-gestao-modulos-ui.mjs"), "utf8");
+  for (const needle of ["GESTAO_COLLECTIONS", "gestaoAlerts", "gestaoWeeklyReport", "parseGestaoCsv"])
+    if (!gestao.includes(needle)) throw new Error("gestao etapas2-10 sem " + needle);
+  for (const needle of ["Sessões e microciclo", "Disponibilidade e retorno", "Biblioteca",
+      "Quadro táctico", "Operação do plantel", "Comunicação sem contas", "Arquivo"])
+    if (!ui.includes(needle)) throw new Error("gestao UI etapas2-10 sem " + needle);
+  for (const [file, needle] of [
+      ["app/sw.js", "41-gestao-modulos-ui.mjs"],
+      ["teste-contratos.mjs", "gestao etapas2-10"],
+      ["teste-app.js", "gestao etapa tab"]]) {
+    const text = fs.readFileSync(path.join(root, file), "utf8");
+    if (!text.includes(needle)) throw new Error(`${file} sem gestao etapas2-10 ${needle}`);
+  }
+}

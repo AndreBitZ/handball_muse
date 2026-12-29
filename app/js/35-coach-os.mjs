@@ -3,13 +3,14 @@
 // rendimento senior/Sub18 nunca se mistura. Carga fisica total e da pessoa.
 // Le apenas dados registados e recuperacao manual declarada. Sem score,
 // sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.133.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.133.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.133.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.133.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.133.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.133.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.133.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.135.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.135.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.135.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.135.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.135.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.135.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.135.0";
+import { gestaoWeekSummary, gestaoAlerts, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.135.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -195,6 +196,8 @@ export function coachOs(store, now = new Date()) {
     const tendencies = next ? opponentTendencies(games, next.opponentRaw || next.opponent) : null;
     return { ...esc, ...teamIdentityFor(store, esc), candidates, next,
       week: weekTrainings(store, esc.label, today),
+      gestao: gestaoWeekSummary(store, esc.label, today),
+      gestaoAlerts: gestaoAlerts(store, today).filter(a=>a.escalao===esc.label),
       load: athleteLoad(store, esc.label, today),
       state: teamState(store, esc.label, candidates),
       recovery: HandballRecovery.recoverySummary(store?.recuperacao, esc.label, today),
@@ -312,7 +315,12 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
       ${show("semana") ? `<section class="coachOsMini coachOsWeek"><h4>Semana de treinos</h4>
         <b>${w.done}/${w.done + w.planned}</b><span>sessões feitas/registadas · ${escHtml(fmtDay(w.monday))}–${escHtml(fmtDay(w.sunday))}</span>
         <span>Presenças ${w.present}/${w.roster} (${pct(w.present, w.roster)}) · carga RPE×min ${w.load}</span>
-        <span>${w.focus.length ? "Foco: " + escHtml(w.focus.join(" · ")) : "Sem foco registado esta semana."}</span></section>` : ""}
+        <span>${w.focus.length ? "Foco: " + escHtml(w.focus.join(" · ")) : "Sem foco registado esta semana."}</span>
+        <span>Gestão: ${e.gestao.events.length} evento(s) · convocadas ${e.gestao.convocadas} · não responderam ${e.gestao.naoRespondidas}/${e.gestao.convocadas} · confirmaram ${e.gestao.confirmadas}/${e.gestao.convocadas} · não vêm ${e.gestao.naoVem}/${e.gestao.convocadas}</span>
+        <span>Presenças recentes ${e.gestao.presencasRecentes}/${e.gestao.denominadorRecente} · ausentes ${e.gestao.faltasRecentes}/${e.gestao.denominadorRecente}</span>
+        ${e.gestaoAlerts.length?e.gestaoAlerts.slice(0,4).map(a=>`<button class="hm-btn coachGestaoBtn" data-coach-gestao-tab="${escHtml(a.ref)}">⚠ ${escHtml(a.title)} · ${escHtml(a.detail)}</button>`).join(""):`<span>Sem alertas de gestão.</span>`}
+        ${e.gestao.next.length?e.gestao.next.map(o=>`<button class="hm-btn coachGestaoBtn" data-coach-gestao="${escHtml(o.occurrenceId)}">${escHtml(fmtDay(o.date))} ${escHtml(o.startTime||"")} · ${escHtml(GESTAO_TYPES.find(t=>t.key===o.type)?.label||o.type)} · ${escHtml(o.title)} · não responderam ${o.counts.intencao["nao-respondeu"]}/${o.counts.convocadas}</button>`).join(""):`<span>Sem próximo evento de gestão registado.</span>`}
+        </section>` : ""}
       ${show("estado") ? `<section class="coachOsMini coachOsState"><h4>Estado da equipa</h4>
         <b>${s.wins}V ${s.draws}E ${s.losses}D</b><span>últimos ${s.games} jogo(s) terminados</span>
         <span>Golos ${s.gf}–${s.ga} · xG ${f2(s.xg)} (n=${s.xgShots}) contra ${f2(s.xgAgainst)} (n=${s.xgAgainstShots})</span>

@@ -1,10 +1,10 @@
 // handball_muse dominio pos-jogo: 22d-posjogo-ambito.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Ambito de escrita por papel e deteccao de edicoes fora do remoto.
 
-export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta", "playbook", "recuperacao", "coachos"]);
+export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta", "playbook", "recuperacao", "coachos", "gestao"]);
 export function roleWriteScopeText(role) {
   if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo YouTube: link, offsets, calibração, margens, padrões de margem, timestamps, estados de revisão e selecções de consulta, além da biblioteca Playbook e recuperação manual Coach OS. Metadados antigos arquivados são preservados sem acesso; jogos, eventos, atletas e treinos são escritos no iPad.";
+    return "Este aparelho (Mac) só devolve metadados pós-jogo YouTube: link, offsets, calibração, margens, padrões de margem, timestamps, estados de revisão e selecções de consulta, além da biblioteca Playbook, recuperação manual Coach OS, cobertura/entrevista e Gestão (agenda, convocatórias e presenças). Metadados antigos arquivados são preservados sem acesso; jogos, eventos, atletas e treinos são escritos no iPad.";
   if (role === "live")
     return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
   return "Papel por escolher: sem âmbito de escrita definido.";
@@ -12,7 +12,7 @@ export function roleWriteScopeText(role) {
 
 const KIND_LABELS = {
   jogo: "jogos/eventos", atletas: "atletas", treinos: "treinos",
-  fap: "dados FAP", meta: "preferências/apagamentos", posjogo: "metadados pós-jogo", playbook: "biblioteca Playbook", recuperacao: "recuperação manual Coach OS", coachos: "cobertura/entrevista Coach OS", organizacao: "organizacao por equipas"
+  fap: "dados FAP", meta: "preferências/apagamentos", posjogo: "metadados pós-jogo", playbook: "biblioteca Playbook", recuperacao: "recuperação manual Coach OS", coachos: "cobertura/entrevista Coach OS", gestao: "agenda/convocatorias/presencas", organizacao: "organizacao por equipas"
 };
 
 // baseline: {key: checksum} da ultima sincronizacao deste aparelho, ou

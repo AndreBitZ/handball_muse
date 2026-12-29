@@ -1,36 +1,13 @@
 // @ts-check
 // handball_muse modulo 00-contratos-dados.mjs
-// Arquitectura etapa 1/A/B: contratos de dados versionados e validacao
 // unica, incluindo mutacoes em tempo real (evento, plantel, campo,
 // minutos, relogio/ciclo, store, atletas, sync/migracao/reconciliacao/
 // importacao e pos-jogo).
-// ES module sem dependencias: valida e migra jogo/evento/atleta/treino e
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
-// desconhecidos; schema futuro (> suportado) fica intacto para rollback.
-// Checksums continuam no modulo de fragmentos (operacao assincrona); este
-// modulo decide apenas se a forma dos dados e aceitavel.
 //
-// @typedef {{ok:boolean,errors:string[],warnings:string[],counts?:Object,schemaVersion?:number}} ValidationReport
-// @typedef {{id?:string,equipa?:string,resultado?:string,t?:number,parte?:number,numero?:number|string|null,jogadora?:string,cipa?:string,situacao?:string,schemaVersion?:number,origem?:string,confiancaScore?:number}} HandballEvent
-// @typedef {{id:string,date?:string,season?:string,escalao?:string,teamName?:string,oppName?:string,events?:HandballEvent[],rosters?:Object,schemaVersion?:number,origem?:string,confiancaScore?:number}} HandballGame
-// @typedef {{cipa?:string,nomeCurto?:string,inscricoes?:Object[],anoNascimento?:string|number,schemaVersion?:number,origem?:string,confiancaScore?:number}} HandballAthlete
-// @typedef {{id:string,date?:string,presencas?:Object[],schemaVersion?:number,origem?:string,confiancaScore?:number}} HandballTraining
-// @typedef {{id?:string,startSeconds?:number,endSeconds?:number,status?:string,updatedAt?:string}} VideoClip
-// @typedef {{videoUrl?:string,videoOffsets?:Object,clips?:Object<string,VideoClip>|VideoClip[],selections?:Object[],updatedAt?:string}} VideoGameMetadata
-// @typedef {{version?:number,games?:Object<string,VideoGameMetadata>,deletedGames?:Object,marginPatterns?:Object}} PostgameMetadata
-// @typedef {{key:string,kind:string,path:string[],checksum:string,bytes?:number,revision?:number}} SyncManifestEntry
-// @typedef {{schema:string,version:number,revision:number,fragments:SyncManifestEntry[],checksum:string,updatedAt?:string,lastWriter?:Object}} SyncManifest
-// @typedef {{schema:string,version:number,kind:string,key:string,checksum:string,data:Object}} SyncFragment
-// @typedef {{id:string,name:string,team:string,season:string,escalao:string,phase:string,system:string,variants:Object[],notes?:string,active?:boolean,createdAt?:string,updatedAt?:string}} PlaybookPlay
-// @typedef {{version?:number,plays?:PlaybookPlay[],deletedPlays?:Object<string,string>}} Playbook
-// @typedef {{id:string,date:string,escalao:string,team:string,cipa?:string,numero?:number|null,nome:string,sleepHours?:number|null,sleepQuality?:number|null,pain?:number|null,painArea?:string,availability?:string,readiness?:string,notes?:string,createdAt?:string,updatedAt?:string}} RecoveryRecord
-// @typedef {{version?:number,records?:RecoveryRecord[],deletedRecords?:Object<string,string>}} Recovery
-// @typedef {{version?:number,accent?:string,sections?:string[],updatedAt?:string,escaloes?:Object}} CoachOsPrefs
-// @typedef {{version?:number,clubs?:Object[],teams?:Object[],memberships?:Object[],fapTeams?:Object[],counts?:Object,migratedAt?:string|null}} Organization
-// @typedef {{games?:HandballGame[],atletas?:Object<string,HandballAthlete>,treinos?:HandballTraining[],posjogo?:PostgameMetadata|null,playbook?:Playbook|null,recuperacao?:Recovery|null,coachOs?:CoachOsPrefs|null,organizacao?:Organization|null,fap?:Object|null,schemaVersion?:number}} HandballStore
   var SCHEMA_VERSION=1;
-  var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao"];
+  var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
   var DATABASE_VERSION=2;
   var STORAGE_VERSION=2;
@@ -307,6 +284,7 @@
     mergeReport(r,validateRecovery(store.recuperacao));
     mergeReport(r,validateCoachOsPrefs(store.coachOs));
     mergeReport(r,validateOrganization(store.organizacao));
+    mergeReport(r,validateGestao(store.gestao));
     if(f.gameId&&!gameIds[String(f.gameId)])
       r.errors.push("store: jogo focado desapareceu ("+f.gameId+")");
     if(f.athleteKey)mergeReport(r,validateAthleteMutation(store,f.athleteKey));
@@ -318,7 +296,7 @@
       treinos:Array.isArray(store.treinos)?store.treinos.length:0,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
       jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
-      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),...orgCounts(store.organizacao)};
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),gestao:Array.isArray(store.gestao&&store.gestao.events)?store.gestao.events.length:0,...orgCounts(store.organizacao)};
     return finish(r);
   }
   function validateAthlete(a,cipaKey){
@@ -463,6 +441,7 @@
     mergeReport(r,validateRecovery(store.recuperacao));
     mergeReport(r,validateCoachOsPrefs(store.coachOs));
     mergeReport(r,validateOrganization(store.organizacao));
+    mergeReport(r,validateGestao(store.gestao));
     return finish(r);
   }
 
@@ -520,6 +499,7 @@
     mergeReport(r,validateRecovery(store.recuperacao));
     mergeReport(r,validateCoachOsPrefs(store.coachOs));
     mergeReport(r,validateOrganization(store.organizacao));
+    mergeReport(r,validateGestao(store.gestao));
     return finish(r);
   }
   function coachOsFilled(input){
@@ -572,6 +552,7 @@
     if(!isObj(store)){r.errors.push("coachOs: store invalida");return finish(r);}
     mergeReport(r,validateCoachOsPrefs(store.coachOs));
     mergeReport(r,validateOrganization(store.organizacao));
+    mergeReport(r,validateGestao(store.gestao));
     return finish(r);
   }
   function validateOrganization(input){
@@ -637,10 +618,38 @@
       participacoes:Array.isArray(input.participations)?input.participations.length:0};
     return finish(r);
   }
+  function validateGestao(input){
+    var r=report();
+    if(input==null){r.counts={gestao:0};return finish(r);}
+    if(!isObj(input)){r.errors.push("gestao: nao e objecto");return finish(r);}
+    if(input.version!==undefined&&(!isNum(input.version)||input.version<1))r.errors.push("gestao: versao invalida");
+    if(isNum(input.version)&&input.version>1)r.warnings.push("gestao: schema futuro preservado");
+    if(input.events!==undefined&&!Array.isArray(input.events))r.errors.push("gestao: eventos invalidos");
+    if(input.deletedEvents!==undefined&&!isObj(input.deletedEvents))r.errors.push("gestao: deletedEvents invalido");
+    var ids={},types=["treino","jogo","reuniao","viagem","teste","outro"];
+    (Array.isArray(input.events)?input.events:[]).forEach(function(e,i){
+      if(!isObj(e)||!e.id){r.errors.push("gestao.eventos["+i+"]: invalido");return;}
+      if(ids[e.id])r.errors.push("gestao: duplicado "+e.id);ids[e.id]=1;
+      if(types.indexOf(e.type)<0||!/^\d{4}-\d{2}-\d{2}$/.test(String(e.date||""))||!e.escalao||!e.teamName)
+        r.errors.push("gestao.eventos["+i+"]: tipo/data/equipa invalido");
+      if(e.participants!==undefined&&!Array.isArray(e.participants))r.errors.push("gestao: participantes invalidos");
+      (Array.isArray(e.participants)?e.participants:[]).forEach(function(p){
+        if(!isObj(p)||!p.nome||["nao-respondeu","confirmou","nao-vem"].indexOf(p.intencao)<0||
+          ["por-registar","presente","atrasada","ausente","dispensada"].indexOf(p.presenca)<0)
+          r.errors.push("gestao: participante invalido");});
+      if(isObj(input.deletedEvents)&&input.deletedEvents[e.id]&&!(String(e.updatedAt||"")>String(input.deletedEvents[e.id])))
+        r.errors.push("gestao: tombstone vivo "+e.id);});
+    r.counts={gestao:Array.isArray(input.events)?input.events.length:0};return finish(r);
+  }
+  function validateGestaoMutation(store){
+    var r=report();if(!isObj(store)){r.errors.push("gestao: store invalida");return finish(r);}
+    mergeReport(r,validateGestao(store.gestao));return finish(r);
+  }
   function validateOrganizationMutation(store){
     var r=report();
     if(!isObj(store)){r.errors.push("organizacao: store invalida");return finish(r);}
-    mergeReport(r,validateOrganization(store.organizacao));return finish(r);
+    mergeReport(r,validateOrganization(store.organizacao));
+    mergeReport(r,validateGestao(store.gestao));return finish(r);
   }
   function validateSyncManifest(manifest){
     var r=report();
@@ -677,6 +686,7 @@
     if((kinds.recuperacao||0)>1)r.errors.push("manifesto: fragmento recuperacao duplicado");
     if((kinds.coachos||0)>1)r.errors.push("manifesto: fragmento coachos duplicado");
     if((kinds.organizacao||0)>1)r.errors.push("manifesto: fragmento organizacao duplicado");
+    if((kinds.gestao||0)>1)r.errors.push("manifesto: fragmento gestao duplicado");
     if(!HEX64.test(manifest.checksum||""))r.errors.push("manifesto: sem checksum");
     return finish(r);
   }
@@ -711,6 +721,8 @@
       mergeReport(r,validateCoachOsPrefs(fragment.data.coachOs));
     if(fragment.kind==="organizacao"&&isObj(fragment.data))
       mergeReport(r,validateOrganization(fragment.data.organizacao));
+    if(fragment.kind==="gestao"&&isObj(fragment.data))
+      mergeReport(r,validateGestao(fragment.data.gestao));
     return finish(r);
   }
   function validateDatabaseEnvelope(input){
@@ -766,13 +778,14 @@
     mergeReport(r,validateRecovery(store.recuperacao));
     mergeReport(r,validateCoachOsPrefs(store.coachOs));
     mergeReport(r,validateOrganization(store.organizacao));
+    mergeReport(r,validateGestao(store.gestao));
     r.counts={jogos:Array.isArray(store.games)?store.games.length:0,
       eventos:(Array.isArray(store.games)?store.games:[]).reduce(function(n,g){return n+((g&&g.events&&g.events.length)||0);},0),
       atletas:Object.keys(isObj(store.atletas)?store.atletas:{}).length,
       treinos:Array.isArray(store.treinos)?store.treinos.length:0,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
       jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
-      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),...orgCounts(store.organizacao)};
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),gestao:Array.isArray(store.gestao&&store.gestao.events)?store.gestao.events.length:0,...orgCounts(store.organizacao)};
     return finish(r);
   }
   function eventConfidence(e){
@@ -859,15 +872,17 @@
     if(store.recuperacao===undefined)store.recuperacao={version:1,records:[],deletedRecords:{}};
     mergeReport(r,validateRecovery(store.recuperacao));
     if(store.coachOs===undefined)store.coachOs={version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}};
+    if(store.gestao===undefined)store.gestao={version:1,events:[],deletedEvents:{}};
     if(store.organizacao===undefined)store.organizacao={version:2,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],fapTeams:[],counts:{},migratedAt:null};
     mergeReport(r,validateCoachOsPrefs(store.coachOs));
     mergeReport(r,validateOrganization(store.organizacao));
+    mergeReport(r,validateGestao(store.gestao));
     r.counts={jogos:store.games.length,
       eventos:store.games.reduce(function(n,g){return n+((g.events||[]).length);},0),
       atletas:Object.keys(store.atletas).length,treinos:store.treinos.length,
       posjogoJogos:Object.keys(isObj(store.posjogo&&store.posjogo.games)?store.posjogo.games:{}).length,
       jogadas:Array.isArray(store.playbook&&store.playbook.plays)?store.playbook.plays.length:0,
-      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),...orgCounts(store.organizacao)};
+      recuperacao:Array.isArray(store.recuperacao&&store.recuperacao.records)?store.recuperacao.records.length:0,coachOs:coachOsFilled(store.coachOs),gestao:Array.isArray(store.gestao&&store.gestao.events)?store.gestao.events.length:0,...orgCounts(store.organizacao)};
     r.schemaVersion=SCHEMA_VERSION;
     return finish(r);
   }
@@ -903,7 +918,7 @@
       pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",localRevision:Number(s.localRevision)||0,storageVersion:Number(s.storageVersion)||0,appVersion:s.appVersion||"",prefsUpdatedAt:s.prefsUpdatedAt||null,uiTab:s.uiTab||null,
       equipas:s.equipas||[],plays:s.plays||[],
       fastModeDefault:!!s.fastModeDefault,focusModeEnabled:!!s.focusModeEnabled,goalZoneEnabled:!!s.goalZoneEnabled,dashboardTiles:s.dashboardTiles||[],
-      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},recuperacao:s.recuperacao||{version:1,records:[],deletedRecords:{}},coachOs:s.coachOs||{version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}},organizacao:s.organizacao||{version:2,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],fapTeams:[],counts:{},migratedAt:null},
+      playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},recuperacao:s.recuperacao||{version:1,records:[],deletedRecords:{}},coachOs:s.coachOs||{version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}},gestao:s.gestao||{version:1,events:[],deletedEvents:{}},organizacao:s.organizacao||{version:2,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],fapTeams:[],counts:{},migratedAt:null},
       updatedAt:new Date().toISOString()};
     return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta,fap:s.fap||null};
   }
@@ -930,7 +945,7 @@
     var m=entities.meta||{};
     ["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas","photosSenior","photosYouth","minhaEquipa",
      "pendingDriveSync","deviceId","equipas","plays","fastModeDefault","localRevision","storageVersion","appVersion","prefsUpdatedAt","uiTab",
-     "goalZoneEnabled","focusModeEnabled","playEnabled","voiceEnabled","dashboardTiles","posjogo","playbook","recuperacao","coachOs","organizacao"].forEach(function(k){
+     "goalZoneEnabled","focusModeEnabled","playEnabled","voiceEnabled","dashboardTiles","posjogo","playbook","recuperacao","coachOs","organizacao","gestao"].forEach(function(k){
        if(m[k]!==undefined)s[k]=clone(m[k]);
      });
     if(entities.fap!==undefined)s.fap=clone(entities.fap);
@@ -964,7 +979,7 @@ export const HandballContracts=Object.freeze({
     validateClockLifecycle:validateClockLifecycle,
     validateReconciliationState:validateReconciliationState,
     validateAthleteMutation:validateAthleteMutation,
-    validatePostgameMutation:validatePostgameMutation,validatePlaybook:validatePlaybook,validatePlaybookMutation:validatePlaybookMutation,validateRecovery:validateRecovery,validateRecoveryMutation:validateRecoveryMutation,validateCoachOsPrefs:validateCoachOsPrefs,validateCoachOsMutation:validateCoachOsMutation,validateOrganization:validateOrganization,validateOrganizationMutation:validateOrganizationMutation,
+    validatePostgameMutation:validatePostgameMutation,validatePlaybook:validatePlaybook,validatePlaybookMutation:validatePlaybookMutation,validateRecovery:validateRecovery,validateRecoveryMutation:validateRecoveryMutation,validateCoachOsPrefs:validateCoachOsPrefs,validateCoachOsMutation:validateCoachOsMutation,validateOrganization:validateOrganization,validateOrganizationMutation:validateOrganizationMutation,validateGestao:validateGestao,validateGestaoMutation:validateGestaoMutation,
     validateStoreMutation:validateStoreMutation,
     validateAthlete:validateAthlete,validateTraining:validateTraining,
     validateVideoClip:validateVideoClip,

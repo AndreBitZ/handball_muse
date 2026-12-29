@@ -15,7 +15,7 @@
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 //   payloads/fragmentos/exports: assertNoCredentials prova-o antes de gravar.
 
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.133.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.135.0";
 
 export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
 export const ROLE_LABELS = Object.freeze({
@@ -123,6 +123,7 @@ export function databaseSummary(db) {
     treinos: db && Array.isArray(db.treinos) ? db.treinos.length : 0,
     jogadas: db && db.playbook && Array.isArray(db.playbook.plays) ? db.playbook.plays.length : 0,
     recuperacao: db && db.recuperacao && Array.isArray(db.recuperacao.records) ? db.recuperacao.records.length : 0,
+    gestao: db && db.gestao && Array.isArray(db.gestao.events) ? db.gestao.events.length : 0,
     coachOs: db && db.coachOs && db.coachOs.escaloes ? ["senior","sub18"].reduce((n,k)=>{const e=db.coachOs.escaloes[k]||{};return n+(e.objetivo?1:0)+(e.objetivoData?1:0)+(e.meta?1:0)+(e.referencia?1:0)+((e.habitos||[]).length?1:0)+(e.jogoDestaqueId?1:0);},0) : 0,
     equipas: db && Array.isArray(db.equipas) ? db.equipas.length : countObj(db && db.equipas),
     clubes: db && db.organizacao && Array.isArray(db.organizacao.clubs) ? db.organizacao.clubs.length : 0,
@@ -140,6 +141,7 @@ export function databaseSummary(db) {
     playbookChecksum: db && typeof db.playbookChecksum === "string" ? db.playbookChecksum : null,
     recuperacaoChecksum: db && typeof db.recuperacaoChecksum === "string" ? db.recuperacaoChecksum : null,
     coachOsChecksum: db && typeof db.coachOsChecksum === "string" ? db.coachOsChecksum : null,
+    gestaoChecksum: db && typeof db.gestaoChecksum === "string" ? db.gestaoChecksum : null,
     organizacaoChecksum: db && typeof db.organizacaoChecksum === "string" ? db.organizacaoChecksum : null,
     updatedAt: db && db.updatedAt ? String(db.updatedAt) : null,
     lastWriter: sanitizeWriter(db && db.lastWriter)
@@ -366,7 +368,7 @@ export function assessSyncSafety(input) {
 export function shrinkingDeletions(localStore, remote) {
   const out = { games: 0, events: 0, deletedEvents: 0, atletas: 0, treinos: 0,
     posjogoCortes: 0, posjogoSelecoes: 0, posjogoCortesJogoApagado: 0,
-    posjogoSelecoesJogoApagado: 0, jogadas: 0, total: 0 };
+    posjogoSelecoesJogoApagado: 0, jogadas: 0, recuperacao: 0, gestao: 0, total: 0 };
   if (!localStore || !remote) return out;
   const deletedGames = localStore.deletedGames || {};
   (Array.isArray(remote.games) ? remote.games : []).forEach(g => {
@@ -403,6 +405,10 @@ export function shrinkingDeletions(localStore, remote) {
     .map(record => record && record.id).filter(Boolean));
   Object.keys((localStore.recuperacao && localStore.recuperacao.deletedRecords) || {})
     .forEach(id => { if (remoteRecovery.has(id)) out.recuperacao++; });
+  const remoteGestao = new Set(((remote.gestao && remote.gestao.events) || [])
+    .map(e => e && e.id).filter(Boolean));
+  Object.keys((localStore.gestao && localStore.gestao.deletedEvents) || {})
+    .forEach(id => { if (remoteGestao.has(id)) out.gestao++; });
   const localPos = localStore.posjogo && localStore.posjogo.games ? localStore.posjogo.games : {};
   const remotePos = remote.posjogo && remote.posjogo.games ? remote.posjogo.games : {};
   Object.entries(remotePos).forEach(([gameId, r]) => {
@@ -442,6 +448,7 @@ export function unexpectedSummaryShrink(remoteSummary, finalSummary, shrink, opt
     treinos: s.treinos || 0,
     jogadas: s.jogadas || 0,
     recuperacao: s.recuperacao || 0,
+    gestao: s.gestao || 0,
     posjogoCortes: (s.posjogoCortes || 0) + (s.posjogoCortesJogoApagado || 0),
     posjogoSelecoes: (s.posjogoSelecoes || 0) + (s.posjogoSelecoesJogoApagado || 0)
   };

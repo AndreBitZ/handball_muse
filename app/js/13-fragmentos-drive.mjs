@@ -20,13 +20,14 @@
 //   delta desaparecia. A revisao guardada na entrada e a revisao em que
 //   aquele conteudo foi escrito pela primeira vez.
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.133.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.133.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.133.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.133.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.133.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.133.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.133.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.135.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.135.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.135.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.135.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.135.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.135.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.135.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.135.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -195,6 +196,7 @@ function sanitizeAtletas(atletas, deletedAtletas) {
     if(copy.posicaoOrigem==="zerozero"){delete copy.posicao;delete copy.posicaoOrigem;delete copy.posicaoEditadaEm;}
     delete copy.posicaoZerozero;
     delete copy.organizacao; // derivado: vive no fragmento organizacao
+    delete copy.gestao; // gestao vive no fragmento proprio
     if (copy.dataNascimento) {
       copy.anoNascimento = copy.anoNascimento || String(copy.dataNascimento).slice(0, 4);
       delete copy.dataNascimento;
@@ -265,6 +267,8 @@ export async function buildFragments(store, revision, opts) {
           delete prefs.organizacao; return prefs; })() } },
     // Organizacao por equipas em fragmento proprio: clubes, equipas e
     // memberships CIPA nao reescrevem jogos/eventos quando so mudam nomes.
+    { kind: "gestao", key: "gestao", data: {
+        gestao: HandballGestao.normalizeGestao(store.gestao) } },
     { kind: "organizacao", key: "organizacao", data: {
         // Canonica sem proveniencia/contagens volateis: editar evento,
         // playbook ou recuperacao nao reescreve a organizacao se clubes,
@@ -485,6 +489,7 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     playbook: HandballPlaybook.normalizePlaybook((byKind.playbook || {}).playbook),
     recuperacao: HandballRecovery.normalizeRecovery((byKind.recuperacao || {}).recuperacao),
     coachOs: HandballCoachCoverage.normalizeCoachOsPrefs((byKind.coachos || {}).coachOs),
+    gestao: HandballGestao.normalizeGestao((byKind.gestao || {}).gestao),
     organizacao: (byKind.organizacao || {}).organizacao || null,
     _fapIncomplete: !!reusedEntries.fap,
     _reusedFragmentEntries: reusedEntries
