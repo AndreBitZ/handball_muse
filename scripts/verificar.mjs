@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 232000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto glass premium/gestao 232000; remover CSS morto/duplicado`);
+  if (cssBytes > 238000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto glass premium/gestao/plantel-perfil 238000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",

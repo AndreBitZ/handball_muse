@@ -10,7 +10,10 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.142.0: +13 KB plantel multi-escalao na equipa;
+// Orcamentos v8.143.0: subida consciente ~27 KB layout plantel/perfil
+// (cards foto, KPI/radar/carga/notas; motores/dados reutilizados, sem
+// modulo novo nem dados embutidos; margem volta curta). Antes v8.142.0:
+// +13 KB plantel multi-escalao na equipa;
 // antes v8.141.0 subida consciente de ~86 KB para Base de dados
 // sob controlo de Andre (nucleo+UI lazy 44/45 fora do arranque/Ao vivo,
 // registo manual/tombstones eager pequeno em 38b; margem volta curta).
@@ -26,10 +29,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_601_000,       // base dados v8.142.0; margem curta
-  jsBytes: 2_331_000,        // base dados v8.142.0; margem curta
-  cssBytes: 232_000,         // tecto glass premium (todas as superficies; blur so shell/cabecalho/KPI)
-  precacheBytes: 2_589_000,  // base dados v8.142.0; margem curta
+  appBytes: 2_628_000,       // plantel/perfil v8.143.0; margem curta
+  jsBytes: 2_352_000,        // plantel/perfil v8.143.0; margem curta
+  cssBytes: 238_000,         // glass premium + plantel/perfil v8.143.0
+  precacheBytes: 2_616_000,  // plantel/perfil v8.143.0; margem curta
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

@@ -33,7 +33,7 @@ export const PERFORMANCE_TARGETS = Object.freeze({
   jsdomLiveHiddenNodes: 150,
   updateProbeMinIntervalMs: 15 * 60 * 1000,
   secondSyncChangedFragments: 0,
-  appBytes: 2_601_000, jsBytes: 2_331_000, cssBytes: 232_000, // base dados v8.142.0 lazy; margem curta
+  appBytes: 2_628_000, jsBytes: 2_352_000, cssBytes: 238_000, // plantel perfil v8.143.0; margem curta
   precacheBytes: 2_589_000, indexBytes: 29_000,
   syntheticContractsMs: 1000, syntheticFragmentsMs: 2000,
   syntheticPostgameMs: 1000
