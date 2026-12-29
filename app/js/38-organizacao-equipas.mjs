@@ -5,11 +5,11 @@
 // plantel/atleta. Atleta global por CIPA com memberships multiplas. Modulo
 // puro: deriva dos dados existentes sem apagar campos legados.
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.140.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.140.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.141.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.141.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, applyManualOrganization, manualOf, deletedOf,
-  auditOf } from "./38b-organizacao-manual.mjs?v=v8.140.0";
+  auditOf } from "./38b-organizacao-manual.mjs?v=v8.141.0";
 export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys };
 

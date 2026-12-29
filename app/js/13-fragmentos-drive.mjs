@@ -4,14 +4,14 @@
 //   modulo nunca decide escrever.
 //   nunca e sobrescrito nem apagado. Por isso uma sincronizacao interrompida
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.140.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.140.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.140.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.140.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.140.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.140.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.140.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.140.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.141.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.141.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.141.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.141.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.141.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.141.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.141.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.141.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -142,7 +142,21 @@ export function mergeAthlete(local,remote){
   Object.entries(older).forEach(([k,v])=>{ if(out[k]===undefined||out[k]===null||out[k]==="") out[k]=clone(v); });
   const key=i=>[i.epoca||"",i.escalao||"",i.equipa||"",i.jornada||"",i.numero||""].join("|");
   const ins=new Map(); [...(older.inscricoes||[]),...(newer.inscricoes||[])].forEach(i=>ins.set(key(i),clone(i)));
-  if(ins.size) out.inscricoes=[...ins.values()];
+  const removidas=new Map();
+  [...(local.inscricoesRemovidas||[]),...(remote.inscricoesRemovidas||[])].forEach(r=>{
+    const k=key(r), prev=removidas.get(k);
+    if(!prev||String(r.removidaEm||"")>String(prev.removidaEm||"")) removidas.set(k,clone(r));
+  });
+  // Ligacao removida por Andre nao ressuscita no merge; repor depois vence.
+  for(const [k,i] of ins){
+    const rem=removidas.get(k);
+    if(rem&&String(i.atualizadaEm||"")<=String(rem.removidaEm||"")) ins.delete(k);
+  }
+  if(ins.size||local.inscricoes||remote.inscricoes) out.inscricoes=[...ins.values()];
+  const removidasVivas=[...removidas.values()]
+    .filter(r=>!ins.has(key(r))||String(ins.get(key(r)).atualizadaEm||"")<=String(r.removidaEm||""));
+  if(removidasVivas.length) out.inscricoesRemovidas=removidasVivas;
+  else delete out.inscricoesRemovidas;
   const manual=[local,remote].filter(a=>a&&a.posicaoOrigem==="manual")
     .sort((x,y)=>String(x.posicaoEditadaEm||"").localeCompare(String(y.posicaoEditadaEm||""))).pop();
   if(manual){ out.posicao=manual.posicao||""; out.posicaoOrigem="manual";

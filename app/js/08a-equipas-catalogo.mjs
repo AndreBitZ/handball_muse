@@ -1,11 +1,11 @@
 // handball_muse dominio equipas: 08a-equipas-catalogo.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.140.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.140.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.140.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.140.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.140.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.140.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.140.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.141.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.141.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.141.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.141.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.141.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.141.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.141.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -52,6 +52,12 @@ ctx.currentTab= "inicio";
 ctx.selectedGameId= null;
 export const TABS = ["inicio","calendario","live","jogos","equipas","campeonatos","video","relatorios","definicoes","mais","jogadoras","treino","coach","gestao"];
 export function teamCatalog(){
+  const org=ctx.store.organizacao||{}, deleted=org.deleted||{}, manual=org.manual||{};
+  const tombstoned=(type,id)=>{
+    const tomb=(deleted[type]||{})[id]; if(!tomb) return false;
+    const row=(manual[type]||[]).find(r=>String(r.id)===String(id));
+    return !row || String(row.updatedAt||"")<=String(tomb.deletedAt||"");
+  };
   const map=new Map();
   const add=(name,season,escalao,competition)=>{
     if(!name) return;
@@ -61,6 +67,8 @@ export function teamCatalog(){
     if(existing){if(!existing.season&&season)existing.season=season;return;}
     const key=[season||"",escalao||"",HandballIdentity.teamIdentityKey(name)].join("|");
     if(!map.has(key)){const ent=HandballOrganization.teamEntityFor(name,escalao);
+      if(tombstoned("teams",ent.teamEntityId)||tombstoned("clubs",ent.clubId)||
+        tombstoned("escaloes","escalao:"+slugId(ent.escalao))) return;
       map.set(key,{id:slugId(name),name,season:season||"",escalao:escalao||"",
         escalaoBase:ent.escalaoBase,genero:ent.genero,
         competition:competition||"",clubId:ent.clubId,clubName:ent.clubName,

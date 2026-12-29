@@ -2,10 +2,10 @@
 // Base de dados sob controlo de Andre: CRUD de epocas, paises, clubes,
 // campeonatos/fases, equipas, escaloes e atletas. Muse/FAP contribuem;
 // o registo manual + tombstones em organizacao mandam e nao ressuscitam.
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.140.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.141.0";
 import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero,
-  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.140.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.140.0";
+  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.141.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.141.0";
 
 export const DATABASE_TYPES = Object.freeze({
   seasons: "Épocas", countries: "Países", clubs: "Clubes",
@@ -664,9 +664,23 @@ export function setAthleteMemberships(store, athlete, memberships) {
     if (String(manual[i].cipa) === String(athlete.id)) manual.splice(i, 1);
   manual.push(...rows);
   const a = store.atletas[athlete.id];
-  if (a) a.inscricoes = rows.map(r => ({ equipa: r.clubName, escalao: r.escalao,
-    epoca: r.season, numero: r.numero, posicao: r.posicao,
-    teamEntityId: r.teamEntityId, clubId: r.clubId }));
+  if (a) {
+    const keyOf = r => [r.epoca || r.season || "", r.escalao || "",
+      r.equipa || r.clubName || "", r.numero ?? ""].join("|");
+    const novas = new Set(rows.map(keyOf));
+    const removidas = new Map((a.inscricoesRemovidas || [])
+      .filter(r => !novas.has(keyOf(r))).map(r => [keyOf(r), r]));
+    (a.inscricoes || []).forEach(r => {
+      if (!novas.has(keyOf(r))) removidas.set(keyOf(r), { epoca: r.epoca || "",
+        escalao: r.escalao || "", equipa: r.equipa || "", numero: r.numero ?? "",
+        teamEntityId: r.teamEntityId || "", removidaEm: new Date().toISOString() });
+    });
+    a.inscricoesRemovidas = [...removidas.values()];
+    a.inscricoes = rows.map(r => ({ equipa: r.clubName, escalao: r.escalao,
+      epoca: r.season, numero: r.numero, posicao: r.posicao,
+      teamEntityId: r.teamEntityId, clubId: r.clubId,
+      atualizadaEm: r.updatedAt }));
+  }
   return rows;
 }
 
