@@ -2,9 +2,9 @@
 // Modulo PURO: ambito/categoria, plano de cortes, manifesto JSON/CSV e
 // nomes de ficheiro de timestamps sem acentos. Exportacao MP4 arquivada
 // a 28 Dez 2026; original completo no arquivo do repositorio.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.145.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.145.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.145.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.146.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.146.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.146.0";
 
 export const EXPORT_SCOPES = Object.freeze([
   { key: "confirmados", label: "Só confirmados" },

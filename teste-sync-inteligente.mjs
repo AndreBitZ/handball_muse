@@ -1,4 +1,4 @@
-// Testes puros da sincronizacao inteligente por ascendencia (v8.145.0).
+// Testes puros da sincronizacao inteligente por ascendencia (v8.146.0).
 import assert from "node:assert/strict";
 import { HandballSmartSync } from "./app/js/46-sync-inteligente.mjs";
 import { HandballSmartSyncConflicts } from "./app/js/46b-sync-conflitos.mjs";
@@ -141,7 +141,7 @@ const fragments = ["meta", "atletas", "treinos", "fap"].map(kind => ({
   checksum: "c".repeat(64), bytes: 10 }));
 const manifest = await HandballFragments.buildManifest(fragments, 11, null,
   "2026-12-16T10:00:00.000Z",
-  { deviceId: "mac", deviceName: "Mac", role: "postgame", appVersion: "v8.145.0" },
+  { deviceId: "mac", deviceName: "Mac", role: "postgame", appVersion: "v8.146.0" },
   childHead);
 assert.equal(manifest.ancestry.revisionId, childHead.revisionId);
 assert.deepEqual(manifest.ancestry.parents, [baseHead.revisionId]);
@@ -156,15 +156,23 @@ check("descendente externo legado conhecido classifica tras/divergente provado",
     ancestors: ["legado-r50-abc"], revision: 51, deviceId: "migracao",
     deviceName: "Migracao", role: null, appVersion: null, at: null,
     contentChecksum: null, counts: {} };
-  assert.equal(HandballSmartSync.isLegacyDescendantOfKnown(remoteHead, 50), true);
-  assert.equal(HandballSmartSync.isLegacyDescendantOfKnown(remoteHead, 49), false);
-  const clean = HandballSmartSync.classifyAncestry({ localHead: null, remoteHead,
-    localDirty: false, knownRevision: 50, localHasData: true });
-  assert.equal(clean.relation, "tras"); assert.equal(clean.proven, true);
-  assert.equal(clean.externalDescendant, true);
-  const dirty = HandballSmartSync.classifyAncestry({ localHead: null, remoteHead,
-    localDirty: true, knownRevision: 50, localHasData: true });
+  assert.equal(HandballSmartSync.externalLegacyParent(remoteHead), 50);
+  for (const known of [0, 44, 49, 50])
+    assert.equal(HandballSmartSync.isLegacyDescendantOfKnown(remoteHead, known),
+      true, "known " + known);
+  assert.equal(HandballSmartSync.isLegacyDescendantOfKnown(remoteHead, 51), false);
+  for (const known of [0, 44, 50]) {
+    const clean = HandballSmartSync.classifyAncestry({ localHead: null, remoteHead,
+      localDirty: false, knownRevision: known, localHasData: true });
+    assert.equal(clean.relation, "tras", "known " + known);
+    assert.equal(clean.proven, true); assert.equal(clean.externalDescendant, true);
+  }
+  const oldHead = { ...remoteHead, revisionId: "r44-local", parents: [],
+    ancestors: [], revision: 44 };
+  const dirty = HandballSmartSync.classifyAncestry({ localHead: oldHead, remoteHead,
+    localDirty: true, knownRevision: 44, localHasData: true });
   assert.equal(dirty.relation, "divergente"); assert.equal(dirty.proven, true);
+  assert.equal(dirty.externalDescendant, true);
 });
 
 check("rev50 local + metadados vs rev51 migracao externa adopta sem conflitos", () => {
@@ -216,6 +224,36 @@ check("rev50 local + metadados vs rev51 migracao externa adopta sem conflitos", 
     assert.equal(again.conflicts.length, 0, role);
     assert.equal(again.decisions.length, 0, role);
   }
+  // So local preservado; tombstone local nao ressuscita pela migracao.
+  const localOnly = store();
+  localOnly.games.push({ ...JSON.parse(JSON.stringify(localOnly.games[0])),
+    id: "g-local", oppName: "Local FC" });
+  localOnly.deletedGames = { "g-taca": "2026-12-29T20:00:00.000Z" };
+  const remoteOnly = store();
+  remoteOnly.games.push({ ...JSON.parse(JSON.stringify(remoteOnly.games[0])),
+    id: "g-taca", oppName: "Batalha AC" });
+  const keep = HandballSmartSync.analyseRecordChanges({ base: null,
+    local: HandballSmartSync.extractRecords(localOnly),
+    remote: HandballSmartSync.extractRecords(remoteOnly),
+    adoptRemoteExternal: true, localWritableKinds: writable });
+  assert.equal(keep.conflicts.length, 0);
+  const kept = HandballSmartSyncConflicts.applyRecordDecisions({
+    localStore: localOnly, remoteStore: remoteOnly,
+    decisions: keep.decisions, conflicts: [] });
+  assert.ok(kept.localStore.games.some(g => g.id === "g-local"));
+  assert.ok(!kept.localStore.games.some(g => g.id === "g-taca"));
+  assert.ok(kept.localStore.deletedGames["g-taca"]);
+  // Base valida (pai legado) prova edicao concorrente: conflito real.
+  const base = store(), editedLocal = store(), migrated = store();
+  editedLocal.games[0].events[0].resultado = "Defesa";
+  migrated.games[0].events[0].resultado = "Fora/Poste";
+  const proven = HandballSmartSync.analyseRecordChanges({
+    base: HandballSmartSync.extractRecords(base),
+    local: HandballSmartSync.extractRecords(editedLocal),
+    remote: HandballSmartSync.extractRecords(migrated),
+    adoptRemoteExternal: true, localWritableKinds: writable });
+  assert.equal(proven.conflicts.length, 1);
+  assert.equal(proven.conflicts[0].domain, "evento");
 });
 
 check("conflitos reais agrupam por jogo com resumo curto", () => {

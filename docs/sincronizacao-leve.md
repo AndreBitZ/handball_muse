@@ -170,3 +170,17 @@ fundem metadados locais (pos-jogo, Playbook, recuperacao, Coach OS, Gestao,
 preferencias, organizacao manual) sem conflitos evento a evento; registo
 presente so num lado nunca se apaga. Conflitos reais agrupam-se por jogo/
 dominio no modal e nas mensagens, com resumo curto e uma escolha por grupo.
+
+## v8.146.0 — descendente externo sem pressupor revisao local
+
+A v8.145.0 ainda falhou no Mac (1.167 conflitos em 16 grupos, Garrett
+incluido): so adoptava se a revisao conhecida fosse exactamente a do pai
+legado e sem base comum. Correccao: o pai/ascendente `legado-r<N>-...` na
+ascendencia remota, com N anterior a revisao remota, prova descendente
+externo qualquer que seja a revisao conhecida local (44, ausente ou 50),
+a cabeca local antiga ou a base comum antiga. Base anterior ao pai legado
+nao prova edicao concorrente e e ignorada nesta adopcao; base do pai ou
+posterior prova-a e o mesmo registo editado dos dois lados continua
+conflito real agrupado. Jogos/eventos adoptam a Drive, metadados locais e
+registos so locais preservam-se, tombstones nao ressuscitam, shell Garrett
+republicado nao e conflito. Segunda sincronizacao igual: 0 fragmentos.

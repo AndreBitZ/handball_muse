@@ -1115,14 +1115,20 @@ const setFragmented = (dev, on) => {
       macS.errors.length === 0 && devB.errors.length === 0);
   }
 
-  // Descendente externo rev51 sobre legado rev50 conhecido, sem base
-  // comum: Mac e iPad adoptam jogos migrados e fundem Gestao local.
-  for (const role of ["postgame", "live"]) {
+  // Descendente externo rev51 sobre legado-r50: revisao conhecida antiga
+  // (44), ausente ou 50, base comum antiga/ausente. Mac e iPad adoptam
+  // jogos migrados (incl. shell Garrett) e fundem Gestao local.
+  for (const cenario of [
+    { role: "postgame", known: 44, staleBase: true },
+    { role: "live", known: 0, staleBase: false },
+    { role: "postgame", known: 50, staleBase: false }]) {
+    const role = cenario.role;
     const driveX = new FakeDrive();
     const migrated = seedStore();
     migrated.games[0].oppName = "SC Nun Alvares";
     migrated.games[0].events[0].fonteFolha = "Nunalves x Lusi";
     delete migrated.games[0].events[0].situacao;
+    migrated.games[1].oppName = "CJ A. GARRETT"; // shell Garrett corrigido
     migrated.games.push(game("g-taca", "Sénior Feminino", "16 avos", "Batalha AC"));
     const dbFolder = driveX.add({ name: "00 - Base de Dados", mimeType: FOLDER,
       parents: [driveX.root.id] });
@@ -1148,13 +1154,27 @@ const setFragmented = (dev, on) => {
       updatedAt: "2026-12-29T18:00:00.000Z" }] };
     localX.photosYouth = true;
     const devX = makeDevice(driveX, localX, { fragmented: true,
-      fragmentedExplicit: true, lastRevision: 50, deviceRole: role,
+      fragmentedExplicit: true, lastRevision: cenario.known, deviceRole: role,
       deviceName: role === "postgame" ? "Mac M3 Pro" : "iPad Ao vivo",
-      localDeviceId: role + "-externo" });
+      localDeviceId: role + "-externo-" + cenario.known });
+    if (cenario.staleBase) {
+      const stale = seedStore();
+      stale.games[0].oppName = "Nome antigo rev44";
+      stale.games[0].events[0].resultado = "Defesa";
+      stale.games[1].oppName = "Garrett invertido rev44";
+      devX.w.localStorage.setItem("muse_andebol_sync_base_v1", JSON.stringify({
+        version: 1, folderId: driveX.root.id, configGeneration: 0,
+        head: { version: 1, revisionId: "r44-local", parents: [], ancestors: [],
+          revision: 44, deviceId: "mac", deviceName: "Mac", role: "postgame",
+          appVersion: null, at: null, contentChecksum: null, counts: {} },
+        revision: 44, store: stale }));
+    }
     await devX.ctx.syncCloudDatabase(true);
-    check("externo rev51 " + role + " adopta migrados e preserva Gestao local",
+    check("externo rev51 " + role + " known=" + cenario.known +
+      " adopta migrados/Garrett e preserva Gestao local",
       devX.ctx.store.games.length === 3 &&
       devX.ctx.store.games.find(g => g.id === "g1").oppName === "SC Nun Alvares" &&
+      devX.ctx.store.games.find(g => g.id === "g2").oppName === "CJ A. GARRETT" &&
       devX.ctx.store.gestao.events.some(e => e.title === "Sessao local") &&
       devX.ctx.store.photosYouth === true &&
       devX.d.body.textContent.includes("Descendente externo adoptado") &&
@@ -1162,7 +1182,8 @@ const setFragmented = (dev, on) => {
     mark = driveX.calls.length;
     await devX.ctx.syncCloudDatabase(true);
     const upsX2 = driveX.uploadsSince(mark);
-    check("externo rev51 " + role + " segunda sync 0 fragmentos/central/manifesto",
+    check("externo rev51 " + role + " known=" + cenario.known +
+      " segunda sync 0 fragmentos/central/manifesto",
       upsX2.filter(n => n.startsWith("fragmento_")).length === 0 &&
       !upsX2.includes("handball_muse_base_dados.json") &&
       !upsX2.includes("handball_muse_manifesto.json"));
