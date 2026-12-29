@@ -41,6 +41,8 @@ export const CloudFilesAdapter = Object.freeze({
       host === "docs.google.com" || host.endsWith(".docs.google.com");
   },
   fileUrl: (id, query = "") => DRIVE_FILES + "/" + enc(id) + query,
+  viewUrl: id => id ? "https://drive.google.com/file/d/" + enc(id) + "/view" : "",
+  idFromViewUrl: url => String(url || "").match(/drive\.google\.com\/file\/d\/([\w-]+)/)?.[1] || "",
   mediaUrl: id => DRIVE_FILES + "/" + enc(id) + "?alt=media",
   listUrl: query => DRIVE_FILES + "?q=" + enc(query),
   listFieldsUrl: (query, fields, pageSize) =>

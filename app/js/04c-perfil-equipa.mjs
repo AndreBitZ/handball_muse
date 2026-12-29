@@ -1,14 +1,17 @@
 // handball_muse dominio equipas: 04c-perfil-equipa.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.135.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.135.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.135.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.135.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.135.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.135.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.135.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.136.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.136.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.136.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.136.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.136.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.136.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.136.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.136.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.136.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
+const fecharPerfil = (...args) => callModule("fecharPerfil", ...args);
 const activeExclusions = (...args) => callModule("activeExclusions", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const bindVideoSection = (...args) => callModule("bindVideoSection", ...args);
@@ -35,9 +38,50 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.135.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.135.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.136.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.136.0";
 // __HM_BODY__
+// --- Atalhos Gestão desta equipa: agenda/sessões/disponibilidade/
+// operação filtrados por equipa+escalão (época quando registada).
+function gestaoTeamHtml(teamName,season,escalao,teamEnt,teamEntityName){
+  const today=(()=>{const d=new Date();
+    d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
+    return d.toISOString().slice(0,10);})();
+  const book=HandballGestao.normalizeGestao(ctx.store.gestao);
+  const sameTeam=r=>r.escalao===escalao&&
+    ((r.teamEntityId&&teamEnt.teamEntityId&&r.teamEntityId===teamEnt.teamEntityId)||
+     HandballIdentity.sameTeamIdentity(r.teamName||"",teamName)||
+     HandballIdentity.sameTeamIdentity(r.teamEntityName||"",teamEntityName))&&
+    (!season||!r.season||r.season===season);
+  const occ=HandballGestao.gestaoOccurrences(ctx.store,today,
+    HandballGestao.gestaoAddDays(today,60),{includeFap:true})
+    .filter(o=>sameTeam(o)&&o.status!=="cancelado");
+  const naoResponderam=occ.reduce((n,o)=>n+(o.counts?.intencao?.["nao-respondeu"]||0),0);
+  const convocadas=occ.reduce((n,o)=>n+(o.counts?.convocadas||0),0);
+  const sessions=book.sessions.filter(r=>sameTeam(r)&&!r.archived);
+  const availability=book.availability.filter(r=>sameTeam(r)&&!r.archived&&
+    r.status!=="fechado"&&r.status!=="disponivel");
+  const operation=book.operation.filter(r=>sameTeam(r)&&!r.archived&&
+    r.status!=="fechado"&&r.status!=="devolvido");
+  const btn=(tab,label,detail)=>`<button type="button" class="hm-btn"
+    data-gestao-open-tab="${tab}" data-gestao-open-team="${escHtml(teamName)}"
+    data-gestao-open-escalao="${escHtml(escalao)}"
+    data-gestao-open-season="${escHtml(season||"")}"
+    data-gestao-open-team-entity="${escHtml(teamEnt.teamEntityId||"")}">
+    <b>${label}</b><small>${escHtml(detail)}</small></button>`;
+  return `<section class="teamCollectiveSection tcVisualSection teamGestao" data-team-gestao>
+    <div class="tcSectionHead"><div><span class="tcEyebrow">Gestão · ${escHtml(escalao)}</span>
+    <h3>Gestão desta equipa</h3></div>
+    <span class="tcSectionTotal"><b>${occ.length}</b><small>eventos próximos</small></span></div>
+    <div class="row gestaoTeamShortcuts">
+      ${btn("agenda","Agenda",occ.length+" evento(s) em 60 dias · não responderam "+naoResponderam+"/"+convocadas)}
+      ${btn("sessoes","Sessões",sessions.length+" sessão(ões) registada(s)")}
+      ${btn("disponibilidade","Disponibilidade",availability.length+" limitação(ões) activa(s)")}
+      ${btn("operacao","Operação",operation.length+" documento(s)/tarefa(s) em aberto")}
+    </div>
+    <p class="hint">Atalhos abrem a Gestão já filtrada para ${escHtml(teamEntityName)} · escalão ${escHtml(escalao)}${season?" · "+escHtml(season):""}; sénior e Sub18 nunca se misturam.</p>
+  </section>`;
+}
 export function abrirPerfilEquipa(teamName,season,escalao,competition){
   const same=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
   const teamEnt=HandballOrganization.teamEntityFor(teamName,escalao);
@@ -468,6 +512,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       </div>`:""}
     </header>
     <p class="tcReportRow"><button class="hm-btn" id="teamReportBtn">Relatórios / scouting desta equipa</button></p>
+    ${gestaoTeamHtml(teamName,season,escalao,teamEnt,teamEntityName)}
     <section class="teamCollectiveSection teamObtained tcVisualSection">
       <div class="tcSectionHead"><div><span class="tcEyebrow">Leitura rápida</span>
       <h3>Dados obtidos — acumuladas colectivas</h3></div>
@@ -586,6 +631,22 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
     </section>
   </div>`;
   const trb=$("teamReportBtn"); if(trb)trb.onclick=()=>abrirRelatorios("",teamName,escalao,season);
+  // Atalho Gestão: alvo exacto em hmGestaoOpen antes de fechar/lazy/setTab.
+  document.querySelectorAll("#perfilOverlay [data-gestao-open-tab]").forEach(btn=>{
+    btn.onclick=async()=>{
+      const target={tab:btn.dataset.gestaoOpenTab||"agenda",record:"",
+        occurrence:"",team:btn.dataset.gestaoOpenTeam||teamName,
+        escalao:btn.dataset.gestaoOpenEscalao||escalao,
+        season:btn.dataset.gestaoOpenSeason||season||"",
+        teamEntityId:btn.dataset.gestaoOpenTeamEntity||teamEnt.teamEntityId||"",
+        source:"perfil-equipa"};
+      try{sessionStorage.setItem("hmGestaoOpen",JSON.stringify(target));}catch{}
+      fecharPerfil();
+      try{const pending=ensureLazy(["gestao"]);if(pending)await pending;
+        callModule("setTab","gestao");
+        document.querySelector(`[data-gestao-tab="${target.tab}"]`)?.click();
+      }catch(e){mostrarMensagem("Gestão não abriu: "+(e.message||e));}
+    };});
   abrirOverlayPerfil();renderTeamMaps();
 }
 export const api = registerModule("04c-perfil-equipa.mjs", { abrirPerfilEquipa }, "equipas");

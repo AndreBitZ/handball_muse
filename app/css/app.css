@@ -2871,3 +2871,72 @@ header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
 @media(orientation:landscape) and (max-height:600px){.gestaoWeekGrid{grid-template-columns:repeat(7,minmax(180px,1fr))}
 .gestaoParticipant{grid-template-columns:minmax(150px,1fr) repeat(2,minmax(130px,1fr))}}
 .gestaoModule{margin:14px 0}.gestaoList{display:grid;gap:9px;margin:12px 0}.gestaoReport{white-space:pre-wrap;font:inherit;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:12px}.gestaoWarning{border:1px solid #f2b544;border-radius:12px;padding:10px}
+
+/* Gestão módulos: agenda dia/semana/mês, toque, blocos, quadro, relatórios. */
+.gestaoAgendaModes{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:12px 0}
+.gestaoAgendaModes .hm-btn{min-height:44px}
+.gestaoAgendaPeriod{text-transform:capitalize}
+.gestaoAgendaAnchor{display:flex;gap:6px;align-items:center}
+.gestaoAgendaAnchor input{min-height:44px}
+.gestaoDayLink{background:none;border:0;color:inherit;font:inherit;font-weight:800;cursor:pointer;padding:6px;min-height:44px;text-align:left}
+.gestaoMonthGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:6px;margin:12px 0}
+.gestaoMonthHead{text-align:center;font-weight:850;font-size:12px;text-transform:uppercase;color:var(--muted)}
+.gestaoMonthDay{min-height:92px;border:1px solid var(--border);border-radius:13px;padding:6px;background:var(--surface);display:flex;flex-direction:column;gap:4px;min-width:0}
+.gestaoOutside{opacity:.45}
+.gestaoMonthChip{border:0;border-left:4px solid var(--accent);border-radius:8px;padding:5px 6px;text-align:left;font-size:11px;font-weight:750;line-height:1.25;cursor:pointer;background:var(--surface);color:inherit;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-height:32px}
+.gestaoMonthChip.gestaoSenior{border-left-color:#167a7a}
+.gestaoMonthChip.gestaoSub18{border-left-color:#7c6bd9}
+.gestaoCancelledBadge{background:#c0392b;color:#fff;border-radius:999px;padding:2px 8px;font-size:11px;letter-spacing:.04em}
+.gestaoEvent.gestaoCancelled strong,.gestaoMonthChip.gestaoCancelled{text-decoration:line-through}
+.gestaoParticipantTouch{grid-template-columns:minmax(150px,1fr) minmax(220px,1.4fr) minmax(260px,1.8fr) minmax(180px,1fr)}
+.gestaoTouchGroup{display:grid;gap:4px}
+.gestaoTouchLabel{font-weight:700;font-size:.9rem}
+.gestaoTouchBtns{display:flex;gap:6px;flex-wrap:wrap}
+.gestaoTouchBtn{min-height:44px;flex:1 1 auto;padding:8px 10px}
+.gestaoReasonInline{display:grid;gap:4px;font-weight:700}
+.gestaoReasonRow{display:flex;gap:6px}
+.gestaoReasonRow input{flex:1;min-width:0;min-height:44px}
+.gestaoReasonRow .hm-btn{min-height:44px}
+.gestaoAttachments{display:grid;gap:8px;margin:10px 0}
+.gestaoAttachment{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.gestaoAttachment small{color:var(--muted)}
+.gestaoBlocks,.gestaoAttempts,.gestaoChecklist,.gestaoLinkedTraining,.gestaoGamePackage,.gestaoCommunication,.gestaoWidgets,.gestaoIndividualReport,.gestaoArchiveSeason,.gestaoArchiveImport{border:1px solid var(--border);border-radius:16px;padding:13px;margin:12px 0}
+.gestaoBlock{border:1px solid var(--border);border-radius:14px;padding:10px;margin:10px 0;background:var(--surface)}
+.gestaoBlock header{display:flex;justify-content:space-between;gap:10px;align-items:center;flex-wrap:wrap}
+.gestaoBlock header .hm-btn{min-height:44px;min-width:44px}
+.gestaoAttemptRow{display:grid;grid-template-columns:repeat(4,minmax(110px,1fr)) auto;gap:8px;align-items:end}
+.gestaoAttemptRow label,.gestaoChecklistRow label{display:grid;gap:4px}
+.gestaoChecklistRow{display:grid;grid-template-columns:auto 1fr auto;gap:8px;align-items:center}
+.gestaoChecklistRow input{min-height:44px}
+.gestaoChecklistInline{display:grid;gap:6px;margin-top:6px}
+.gestaoDone{text-decoration:line-through;color:var(--muted)}
+.gestaoHighlight{outline:3px solid var(--accent);border-radius:14px}
+.gestaoChart{width:100%;height:auto;background:var(--surface);border:1px solid var(--border);border-radius:14px}
+.gestaoChartAxis{stroke:var(--border);stroke-width:1.5}
+.gestaoChartLine{fill:none;stroke:#167a7a;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
+.gestaoChartDot{fill:#f2b544;stroke:#263746;stroke-width:1.5}
+.gestaoChartText{fill:currentColor;font-size:12px;font-weight:700}
+.gestaoTableWrap{overflow-x:auto}
+.gestaoTable{border-collapse:collapse;width:100%}
+.gestaoTable th,.gestaoTable td{border:1px solid var(--border);padding:8px;text-align:left}
+.gestaoCsvPreview{margin:12px 0}
+.gestaoBoardTools,.gestaoBoardSelectedTools{display:flex;gap:8px;flex-wrap:wrap;align-items:end;margin:10px 0}
+.gestaoBoardTools .hm-btn,.gestaoBoardSelectedTools .hm-btn{min-height:44px}
+.gestaoBoardText{font-size:11px;font-weight:700;fill:#263746}
+.gestaoBoardSelected{outline:none;filter:drop-shadow(0 0 4px #f2b544)}
+[data-board-item]:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.gestaoFocusHint{margin:10px 0}
+.gestaoModule .filters label{display:grid;gap:4px}
+.gestaoModule textarea{width:100%;box-sizing:border-box}
+@media(max-width:900px){.gestaoParticipantTouch{grid-template-columns:1fr 1fr}
+.gestaoParticipantTouch>div{grid-column:1/-1}
+.gestaoAttemptRow{grid-template-columns:1fr 1fr}}
+@media(max-width:640px){.gestaoMonthDay{min-height:64px;padding:4px}
+.gestaoMonthChip{font-size:0;padding:0;height:10px;min-height:10px}
+.gestaoParticipantTouch{grid-template-columns:1fr}
+.gestaoChecklistRow{grid-template-columns:auto 1fr}
+.gestaoChecklistRow .hm-btn{grid-column:2}
+.gestaoAgendaModes .hm-btn{flex:1}}
+@media(orientation:landscape) and (max-height:600px){
+.gestaoParticipantTouch{grid-template-columns:minmax(130px,1fr) minmax(200px,1.3fr) minmax(240px,1.6fr) minmax(150px,1fr)}
+.gestaoMonthDay{min-height:72px}}

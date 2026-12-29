@@ -1,12 +1,12 @@
 // handball_muse dominio drive: 09h-drive-sync.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.135.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.135.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.135.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.135.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.135.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.135.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.135.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.135.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.136.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.136.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.136.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.136.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.136.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.136.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.136.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.136.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -57,10 +57,10 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.135.0";
-import { assertCompleteDatabase, cloudDatabasePayload, mergeCloudDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.135.0";
-import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.135.0";
-import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalOfficialComplete, officialCalendarCount, fetchDeferredOfficial, localOfficialNeedsRemote, planFragmentedCloud, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterOfficialAdoption, resolveRemoteOfficial, restrictPostgamePlan, rotateBackups, scheduleDeferredOfficial, writeFragmentedCloud } from "./09g-drive-fragmentos.mjs?v=v8.135.0";
+import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.136.0";
+import { assertCompleteDatabase, cloudDatabasePayload, mergeCloudDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.136.0";
+import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.136.0";
+import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalOfficialComplete, officialCalendarCount, fetchDeferredOfficial, localOfficialNeedsRemote, planFragmentedCloud, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterOfficialAdoption, resolveRemoteOfficial, restrictPostgamePlan, rotateBackups, scheduleDeferredOfficial, writeFragmentedCloud } from "./09g-drive-fragmentos.mjs?v=v8.136.0";
 // __HM_BODY__
 export async function syncCloudDatabase(manual,opts){
   opts=opts||{};

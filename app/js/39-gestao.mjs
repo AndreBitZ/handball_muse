@@ -1,6 +1,7 @@
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.135.0";
-import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.135.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.135.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.136.0";
+import { normalizeEscalao, officialKeyForEscalao } from "./00f-ecra-escalao.mjs?v=v8.136.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.136.0";
+import { createGestaoRelatorios } from "./39b-gestao-relatorios.mjs?v=v8.136.0";
 export const GESTAO_VERSION = 1;
 export const GESTAO_TYPES = Object.freeze([
 {key:"treino",label:"Treino"},{key:"jogo",label:"Jogo"},
@@ -19,10 +20,32 @@ const text=(v,max=160)=>String(v??"").replace(/\s+/g," ").trim().slice(0,max);
 const longText=(v,max=2000)=>String(v??"").trim().slice(0,max);
 const stamp=v=>/^\d{4}-\d{2}-\d{2}T/.test(String(v||""))?String(v):"";
 const dateOnly=v=>{const s=text(v,10);if(!/^\d{4}-\d{2}-\d{2}$/.test(s))return "";
-const d=new Date(s+"T12:00:00");return Number.isNaN(d.getTime())?"":s;};
+const d=new Date(s+"T12:00:00");
+return Number.isNaN(d.getTime())||d.getFullYear()!==+s.slice(0,4)||
+  d.getMonth()+1!==+s.slice(5,7)||d.getDate()!==+s.slice(8,10)?"":s;};
 const timeOnly=v=>{const m=String(v||"").match(/^(\d{1,2})[:h](\d{2})/);
 return m&&+m[1]<24&&+m[2]<60?m[1].padStart(2,"0")+":"+m[2]:"";};
 const keyText=v=>semAcentos(text(v)).toLowerCase();
+const stampOrDate=v=>stamp(v)||dateOnly(v);
+const numOrNull=v=>v==null||v===""||Number.isNaN(Number(v))?null:Number(v);
+const intOrZero=v=>Math.max(0,Math.round(Number(v)||0));
+function structured(v){
+if(v==null)return v===undefined?undefined:null;
+if(typeof v==="string"){const s=v.trim();
+  if((s.startsWith("[")&&s.endsWith("]"))||(s.startsWith("{")&&s.endsWith("}"))){
+    try{return structured(JSON.parse(s));}catch{return longText(v,12000);}}
+  return longText(v,12000);}
+if(typeof v==="number"||typeof v==="boolean")return v;
+try{const s=JSON.stringify(v);return s.length>60000?null:JSON.parse(s);}catch{return null;}}
+function normalizeFieldUpdatedAt(v){
+const out={};if(!isObj(v))return out;
+Object.entries(v).slice(0,80).forEach(([k,when])=>{
+  const key=text(k,80),at=stamp(when);if(key&&at)out[key]=at;});
+return out;}
+const sameValue=(a,b)=>JSON.stringify(a??null)===JSON.stringify(b??null);
+function shortHash(s){let h=5381;for(let i=0;i<s.length;i++)h=((h<<5)+h+s.charCodeAt(i))>>>0;
+return h.toString(36);}
+const pctOf=(n,d)=>d?Math.round(1000*n/d)/10:null;
 export const gestaoAddDays=(date,n)=>{const d=new Date(date+"T12:00:00");
 d.setDate(d.getDate()+n);const x=new Date(d);
 x.setMinutes(x.getMinutes()-x.getTimezoneOffset());return x.toISOString().slice(0,10);};
@@ -36,7 +59,7 @@ const seasonOfDate=date=>{if(!date)return "";const y=+date.slice(0,4),m=+date.sl
 const start=m>=7?y:y-1;return `${start}-${String(start+1).slice(2)}`;};
 const safeUrl=v=>{try{const u=new URL(String(v||""));
 return ["https:","http:"].includes(u.protocol)?u.href:"";}catch{return "";}};
-export function emptyGestao(){return {version:GESTAO_VERSION,events:[],deletedEvents:{},sessions:[],templates:[],availability:[],development:[],library:[],boards:[],operation:[],communications:[],audit:[],deletedRecords:{}};}
+export function emptyGestao(){return {version:GESTAO_VERSION,events:[],deletedEvents:{},sessions:[],templates:[],availability:[],development:[],library:[],boards:[],operation:[],communications:[],audit:[],deletedRecords:{},conflicts:[],settings:{}};}
 export function gestaoAthleteKey(p){return p?.cipa?"cipa:"+p.cipa:
 "num:"+(p?.numero??"")+":"+keyText(p?.nome);}
 export function normalizeGestaoParticipant(input){
@@ -64,10 +87,13 @@ return [...byKey.values()].sort((a,b)=>(a.numero??999)-(b.numero??999)||a.nome.l
 function normalizeAttachments(rows){
 const seen=new Set(),out=[];
 (Array.isArray(rows)?rows:[]).forEach(raw=>{if(!isObj(raw))return;
-  const url=safeGestaoUrl(raw.url),name=text(raw.name,120)||url;
-  if(!name&&!url)return;const k=name+"|"+url;if(seen.has(k))return;seen.add(k);
-  out.push({id:text(raw.id,80)||"anexo-"+(out.length+1),name,url,
-    kind:text(raw.kind,40),note:text(raw.note,200)});});
+  const url=safeUrl(raw.url),driveId=text(raw.driveId,200),
+    name=text(raw.name,160)||url||driveId;
+  if(!name&&!url&&!driveId)return;
+  const id=text(raw.id,100)||"anexo-"+(out.length+1);
+  const k=id+"|"+name+"|"+url+"|"+driveId;if(seen.has(k))return;seen.add(k);
+  out.push({id,name,url,kind:text(raw.kind,60),note:longText(raw.note,1000),
+    driveId,offline:raw.offline===true});});
 return out.slice(0,30);
 }
 function normalizeException(raw){
@@ -112,9 +138,33 @@ return {id:text(input.id,100),type,
   participants:normalizeParticipants(input.participants),
   recurrence,exceptions,
   status:["planeado","cancelado","realizado"].includes(input.status)?input.status:"planeado",
+  archived:input.archived===true,
   fapRef:text(input.fapRef,240),trainingId:text(input.trainingId,100),
+  revision:intOrZero(input.revision),versionNo:intOrZero(input.versionNo),
+  parentUpdatedAt:stamp(input.parentUpdatedAt),
+  fieldUpdatedAt:normalizeFieldUpdatedAt(input.fieldUpdatedAt),
   createdAt:stamp(input.createdAt),updatedAt:stamp(input.updatedAt)};
 }
+export function normalizeGestaoConflicts(rows){
+const byId=new Map();
+(Array.isArray(rows)?rows:[]).forEach(raw=>{if(!isObj(raw))return;
+  const collection=text(raw.collection,60),recordId=text(raw.recordId||raw.eventId,100),
+    field=text(raw.field,120);if(!collection||!recordId||!field)return;
+  const id=text(raw.id,160)||("conflito-"+shortHash([collection,recordId,field,
+    JSON.stringify(raw.localValue??null),JSON.stringify(raw.remoteValue??null),
+    raw.parentUpdatedAt||""].join("|")));
+  const conflict={id,collection,recordId,eventId:collection==="events"?recordId:text(raw.eventId,100),
+    field,title:text(raw.title,200),escalao:normalizeEscalao(raw.escalao,raw.escalao)||text(raw.escalao,60),
+    season:text(raw.season,20).replace("/","-"),
+    localValue:structured(raw.localValue),remoteValue:structured(raw.remoteValue),
+    chosenValue:structured(raw.chosenValue),
+    parentUpdatedAt:stamp(raw.parentUpdatedAt),
+    localUpdatedAt:stamp(raw.localUpdatedAt),remoteUpdatedAt:stamp(raw.remoteUpdatedAt),
+    detectedAt:stamp(raw.detectedAt),status:text(raw.status,40)||"pendente"};
+  const prev=byId.get(id);
+  if(!prev||conflict.detectedAt>=prev.detectedAt)byId.set(id,conflict);});
+return [...byId.values()].sort((a,b)=>
+  String(b.detectedAt).localeCompare(String(a.detectedAt))||a.id.localeCompare(b.id)).slice(0,200);}
 /** @returns {any} */
 export function normalizeGestao(input){
 const src=isObj(input)?input:{},deletedEvents={};
@@ -130,7 +180,8 @@ const byId=new Map();
 byId.forEach((e,id)=>delete deletedEvents[id]);
 return {version:GESTAO_VERSION,events:[...byId.values()].sort((a,b)=>
   (a.date+a.startTime).localeCompare(b.date+b.startTime)||a.title.localeCompare(b.title,"pt")),
-  deletedEvents,...normalizeGestaoCollections(src)};
+  deletedEvents,...normalizeGestaoCollections(src),
+  conflicts:normalizeGestaoConflicts(src.conflicts),settings:isObj(src.settings)?clone(src.settings):{}};
 }
 export function gestaoValidationErrors(event){
 const e=normalizeGestaoEvent(event),errors=[];
@@ -146,76 +197,237 @@ if(e.recurrence&&e.recurrence.until&&e.recurrence.until<e.date)
 if(e.type==="jogo"&&!e.fapRef)errors.push("Jogo de gestão tem de ligar a um jogo FAP existente.");
 return errors;
 }
-export function upsertGestaoEvent(gestao,event,now){
+const MERGE_META=new Set(["id","createdAt","updatedAt","parentUpdatedAt","fieldUpdatedAt","revision"]);
+function stampLocalEdit(prev,next,at){
+const fields={...(prev?.fieldUpdatedAt||{})};
+fields.__base=prev?.fieldUpdatedAt?.__base||prev?.parentUpdatedAt||
+  prev?.createdAt||prev?.updatedAt||at;
+Object.keys(next).forEach(k=>{if(MERGE_META.has(k))return;
+  const declared=next.fieldUpdatedAt?.[k];
+  if(!prev){if(declared)fields[k]=declared;return;}
+  if(!sameValue(prev[k],next[k]))fields[k]=declared&&declared>at?declared:at;
+  else if(declared&&declared>(fields[k]||""))fields[k]=declared;});
+next.fieldUpdatedAt=normalizeFieldUpdatedAt(fields);
+next.parentUpdatedAt=prev?.updatedAt||next.parentUpdatedAt||"";
+next.revision=prev?Math.max(intOrZero(prev.revision),intOrZero(next.revision))+1:
+  Math.max(1,intOrZero(next.revision));
+if(!next.versionNo&&prev?.versionNo)next.versionNo=prev.versionNo;
+return next;}
+function appendGestaoAudit(book,entry){
+if(!entry)return book;
+book.audit=[...(book.audit||[]).filter(r=>r.id!==entry.id),entry]
+  .sort((a,b)=>String(a.updatedAt).localeCompare(String(b.updatedAt))).slice(-500);
+return book;}
+function mergeFieldLevel(a,b,collection,conflicts){
+if(!a)return clone(b);if(!b)return clone(a);
+const out={id:a.id},fieldUpdatedAt={};
+const parentA=a.parentUpdatedAt||"",parentB=b.parentUpdatedAt||"",
+  sameParent=parentA===parentB;
+const keys=new Set([...Object.keys(a),...Object.keys(b)]);
+keys.forEach(field=>{
+  if(MERGE_META.has(field))return;
+  const va=a[field],vb=b[field];
+  const ta=a.fieldUpdatedAt?.[field]||a.fieldUpdatedAt?.__base||
+      a.parentUpdatedAt||a.createdAt||a.updatedAt||"",
+    tb=b.fieldUpdatedAt?.[field]||b.fieldUpdatedAt?.__base||
+      b.parentUpdatedAt||b.createdAt||b.updatedAt||"";
+  if(sameValue(va,vb)){out[field]=clone(va);
+    const t=ta>tb?ta:tb;if(t)fieldUpdatedAt[field]=t;return;}
+  const bothFromParent=sameParent&&parentA&&ta>parentA&&tb>parentB;
+  const legacyTie=sameParent&&!parentA&&a.updatedAt&&a.updatedAt===b.updatedAt;
+  let winner;
+  if(ta!==tb)winner=ta>tb?a:b;
+  else winner=String(b.updatedAt||"")>=String(a.updatedAt||"")?b:a;
+  out[field]=clone(winner[field]);
+  const wt=winner===a?ta:tb;if(wt)fieldUpdatedAt[field]=wt;
+  if(collection!=="audit"&&(bothFromParent||legacyTie)){
+    const localValue=structured(va),remoteValue=structured(vb);
+    conflicts.push({id:"conflito-"+shortHash([collection,a.id,field,
+      JSON.stringify(localValue??null),JSON.stringify(remoteValue??null),
+      parentA].join("|")),collection,recordId:a.id,
+      eventId:collection==="events"?a.id:"",field,
+      title:text((winner.title||a.title||b.title||a.id),200),
+      escalao:winner.escalao||a.escalao||b.escalao||"",
+      season:winner.season||a.season||b.season||"",
+      localValue,remoteValue,chosenValue:structured(out[field]),
+      parentUpdatedAt:parentA,localUpdatedAt:a.updatedAt||"",
+      remoteUpdatedAt:b.updatedAt||"",
+      detectedAt:[a.updatedAt,b.updatedAt].filter(Boolean).sort().at(-1)||"",
+      status:"pendente"});}});
+out.createdAt=[a.createdAt,b.createdAt].filter(Boolean).sort()[0]||"";
+out.updatedAt=[a.updatedAt,b.updatedAt].filter(Boolean).sort().at(-1)||"";
+out.parentUpdatedAt=sameParent?parentA:
+  (parentA===b.updatedAt?parentA:parentB===a.updatedAt?parentB:
+   [parentA,parentB].filter(Boolean).sort().at(-1)||"");
+out.revision=Math.max(intOrZero(a.revision),intOrZero(b.revision),
+  sameValue(a,b)?0:1);
+if(a.versionNo||b.versionNo)out.versionNo=Math.max(intOrZero(a.versionNo),intOrZero(b.versionNo));
+const baseTimes=[a.fieldUpdatedAt?.__base,b.fieldUpdatedAt?.__base,
+  a.parentUpdatedAt,b.parentUpdatedAt,a.createdAt,b.createdAt].filter(Boolean).sort();
+if(baseTimes.length)fieldUpdatedAt.__base=baseTimes[0];
+out.fieldUpdatedAt=fieldUpdatedAt;
+return out;}
+export function upsertGestaoEvent(gestao,event,now,deviceId){
 const book=normalizeGestao(gestao),at=stamp(now)||new Date().toISOString();
 const next=normalizeGestaoEvent(event);
 if(!next||!next.id)throw new Error("Gestão: evento sem id.");
 const errors=gestaoValidationErrors(next);if(errors.length)throw new Error(errors.join(" "));
 const prev=book.events.find(e=>e.id===next.id);
 next.createdAt=prev?.createdAt||next.createdAt||at;next.updatedAt=at;
+stampLocalEdit(prev,next,at);
 book.events=book.events.filter(e=>e.id!==next.id).concat(next);
-delete book.deletedEvents[next.id];return normalizeGestao(book);
-}
-export function removeGestaoEvent(gestao,id,now){
-const book=normalizeGestao(gestao),key=text(id,100);if(!key)return book;
-book.events=book.events.filter(e=>e.id!==key);
-book.deletedEvents[key]=stamp(now)||new Date().toISOString();
+delete book.deletedEvents[next.id];
+appendGestaoAudit(book,gestaoAuditEntry(prev?"editar":"criar","events",next,at,deviceId));
 return normalizeGestao(book);
 }
-function mergeParticipants(a,b){
+export function removeGestaoEvent(gestao,id,now,deviceId){
+const book=normalizeGestao(gestao),key=text(id,100);if(!key)return book;
+const prev=book.events.find(e=>e.id===key),at=stamp(now)||new Date().toISOString();
+book.events=book.events.filter(e=>e.id!==key);
+book.deletedEvents[key]=at;
+if(prev)appendGestaoAudit(book,gestaoAuditEntry("apagar","events",prev,at,deviceId));
+return normalizeGestao(book);
+}
+function mergeParticipants(a,b,eventA,eventB,conflicts){
 const byKey=new Map();
-[...(a||[]),...(b||[])].forEach(p=>{const k=gestaoAthleteKey(p),prev=byKey.get(k);
-  if(!prev||String(p.updatedAt||"")>=String(prev.updatedAt||""))byKey.set(k,clone(p));});
+(a||[]).forEach(p=>byKey.set(gestaoAthleteKey(p),clone(p)));
+(b||[]).forEach(p=>{const k=gestaoAthleteKey(p),prev=byKey.get(k);
+  if(!prev){byKey.set(k,clone(p));return;}
+  const winner=String(p.updatedAt||"")>=String(prev.updatedAt||"")?p:prev;
+  const parent=eventA?.parentUpdatedAt||"";
+  const concurrent=conflicts&&eventA&&eventB&&
+    (eventA.parentUpdatedAt||"")===(eventB.parentUpdatedAt||"")&&
+    ((parent&&prev.updatedAt>parent&&p.updatedAt>parent)||
+     (!parent&&prev.updatedAt&&prev.updatedAt===p.updatedAt));
+  if(concurrent)["convocada","intencao","presenca","motivo"].forEach(field=>{
+    if(sameValue(prev[field],p[field]))return;
+    conflicts.push({id:"conflito-"+shortHash(["events",eventA.id,
+      "participants."+k+"."+field,JSON.stringify(prev[field]??null),
+      JSON.stringify(p[field]??null),parent].join("|")),
+      collection:"events",recordId:eventA.id,eventId:eventA.id,
+      field:"participants."+k+"."+field,title:eventA.title||eventB.title||eventA.id,
+      escalao:eventA.escalao,season:eventA.season,
+      localValue:structured(prev[field]),remoteValue:structured(p[field]),
+      chosenValue:structured(winner[field]),parentUpdatedAt:parent,
+      localUpdatedAt:prev.updatedAt||"",remoteUpdatedAt:p.updatedAt||"",
+      detectedAt:[prev.updatedAt,p.updatedAt].filter(Boolean).sort().at(-1)||"",
+      status:"pendente"});});
+  byKey.set(k,clone(winner));});
 return normalizeParticipants([...byKey.values()]);
 }
-function mergeEvent(a,b){
+function mergeEvent(a,b,conflicts=[]){
 if(!a)return clone(b);if(!b)return clone(a);
-const newer=String(b.updatedAt||"")>=String(a.updatedAt||"")?b:a;
-const older=newer===b?a:b,out={...clone(older),...clone(newer)};
-out.participants=mergeParticipants(a.participants,b.participants);
-out.exceptions={...clone(a.exceptions||{})};
-Object.entries(b.exceptions||{}).forEach(([date,ex])=>{
+const {participants:pa,exceptions:xa,...restA}=a;
+const {participants:pb,exceptions:xb,...restB}=b;
+const out=mergeFieldLevel(restA,restB,"events",conflicts);
+out.participants=mergeParticipants(pa,pb,a,b,conflicts);
+out.exceptions={...clone(xa||{})};
+Object.entries(xb||{}).forEach(([date,ex])=>{
   const prev=out.exceptions[date];
-  if(!prev||String(ex.updatedAt||"")>=String(prev.updatedAt||""))
-    out.exceptions[date]={...clone(ex),participants:ex.participants?
-      mergeParticipants(prev?.participants,ex.participants):prev?.participants||null};
-  else if(prev.participants&&ex.participants)
-    prev.participants=mergeParticipants(prev.participants,ex.participants);});
-out.createdAt=[a.createdAt,b.createdAt].filter(Boolean).sort()[0]||newer.createdAt;
+  if(!prev){out.exceptions[date]=clone(ex);return;}
+  const winner=String(ex.updatedAt||"")>=String(prev.updatedAt||"")?ex:prev;
+  out.exceptions[date]={...clone(winner),
+    participants:(prev.participants||ex.participants)?
+      mergeParticipants(prev.participants||[],ex.participants||[],a,b,conflicts):null};});
 return normalizeGestaoEvent(out);
 }
-export function mergeGestao(local,remote){
+export function mergeGestao(local,remote,options={}){
 const a=normalizeGestao(local),b=normalizeGestao(remote),deletedEvents={...a.deletedEvents};
+const conflicts=[...a.conflicts,...b.conflicts];
 Object.entries(b.deletedEvents).forEach(([id,when])=>{
   if(!deletedEvents[id]||when>deletedEvents[id])deletedEvents[id]=when;});
 const byId=new Map();
-[...a.events,...b.events].forEach(e=>byId.set(e.id,mergeEvent(byId.get(e.id),e)));
+a.events.forEach(e=>byId.set(e.id,e));
+b.events.forEach(e=>byId.set(e.id,byId.has(e.id)?
+  mergeEvent(byId.get(e.id),e,conflicts):e));
 const merged={version:GESTAO_VERSION,events:[...byId.values()],deletedEvents,
-deletedRecords:{...a.deletedRecords}};
+deletedRecords:{...a.deletedRecords},conflicts,settings:String(b.settings?.updatedAt||"")>=String(a.settings?.updatedAt||"")?{...(a.settings||{}),...(b.settings||{})}:{...(b.settings||{}),...(a.settings||{})}};
 Object.entries(b.deletedRecords||{}).forEach(([k,when])=>{
   if(!merged.deletedRecords[k]||when>merged.deletedRecords[k])merged.deletedRecords[k]=when;});
 GESTAO_COLLECTIONS.forEach(name=>{
   const map=new Map();
-  [...(a[name]||[]),...(b[name]||[])].forEach(r=>{
-    const prev=map.get(r.id);
-    if(!prev||String(r.updatedAt||"")>=String(prev.updatedAt||""))map.set(r.id,clone(r));});
+  (a[name]||[]).forEach(r=>map.set(r.id,r));
+  (b[name]||[]).forEach(r=>map.set(r.id,map.has(r.id)?
+    normalizeGestaoRecord(mergeFieldLevel(map.get(r.id),r,name,conflicts)):r));
   merged[name]=[...map.values()];});
-return normalizeGestao(merged);
+let out=normalizeGestao(merged);
+if(options?.auditImport){
+  const at=stamp(options.now)||new Date().toISOString();
+  appendGestaoAudit(out,gestaoAuditEntry("importar","gestao",
+    {id:"merge",title:"Importação de gestão",season:options.season||"",
+     escalao:options.escalao||""},at,options.deviceId,
+    options.detail||"fundir dados importados"));
+  out=normalizeGestao(out);}
+return out;
 }
+const ACCENT_CLASSES={a:"aáàâãä",e:"eéèêë",i:"iíìîï",o:"oóòôõö",u:"uúùûü",c:"cç",n:"nñ"};
+function namePattern(name){
+const clean=semAcentos(name).trim();if(!clean)return null;
+const body=clean.split(/\s+/).map(word=>[...word].map(ch=>{
+  const low=ch.toLowerCase(),cls=ACCENT_CLASSES[low];
+  return cls?"["+cls+cls.toUpperCase()+"]":
+    ch.replace(/[.*+?^${}()|[\]\\]/g,"\\$&");}).join(""))
+  .join("[\\s\\-]+");
+return new RegExp("(?<![\\p{L}\\p{N}])"+body+"(?![\\p{L}\\p{N}])","giu");}
 export function removeAthleteFromGestao(gestao,cipa){
-const book=normalizeGestao(gestao),key=String(cipa||"");let touched=0;
+const book=normalizeGestao(gestao),key=String(cipa||"").trim();
+if(!key)return {gestao:book,touched:0,removed:0,anonymized:0,namesKnown:0};
+const names=new Set();
+const learn=name=>{const clean=semAcentos(text(name,100)).trim();
+  if(!clean)return;names.add(clean);
+  const parts=clean.split(/\s+/);
+  if(parts.length>2)names.add(parts[0]+" "+parts.at(-1));};
+book.events.forEach(e=>{e.participants.forEach(p=>{
+    if(String(p.cipa||"")===key)learn(p.nome);});
+  Object.values(e.exceptions||{}).forEach(ex=>(ex.participants||[]).forEach(p=>{
+    if(String(p.cipa||"")===key)learn(p.nome);}));});
+GESTAO_COLLECTIONS.forEach(name=>book[name].forEach(r=>{
+  if(String(r.cipa||"")===key)learn(r.nome);}));
+const patterns=[...names].sort((a,b)=>b.length-a.length).map(namePattern).filter(Boolean);
+const nameKeys=new Set([...names].map(keyText));
+const scrubText=v=>{let out=String(v??"");
+  patterns.forEach(re=>{out=out.replace(re,"Atleta removida");});
+  if(key.length>=3)out=out.split(key).join("[removido]");
+  return out;};
+const scrubValue=v=>{
+  if(typeof v==="string")return scrubText(v);
+  if(Array.isArray(v))return v.map(scrubValue);
+  if(isObj(v))return Object.fromEntries(Object.entries(v)
+    .map(([k,val])=>[k,scrubValue(val)]));
+  return v;};
+let touched=0,removed=0,anonymized=0;
+const isAthlete=p=>String(p?.cipa||"")===key||
+  (!p?.cipa&&nameKeys.has(keyText(p?.nome)));
 book.events.forEach(e=>{
-  const before=e.participants.length;
-  e.participants=e.participants.filter(p=>String(p.cipa||"")!==key);
-  Object.values(e.exceptions||{}).forEach(ex=>{if(ex.participants)
-    ex.participants=ex.participants.filter(p=>String(p.cipa||"")!==key);});
-  if(e.participants.length!==before)touched++;});
+  const before=JSON.stringify(e);
+  e.participants=e.participants.filter(p=>!isAthlete(p));
+  Object.values(e.exceptions||{}).forEach(ex=>{
+    if(ex.participants)ex.participants=ex.participants.filter(p=>!isAthlete(p));
+    if(ex.overrides){ex.overrides.title=scrubText(ex.overrides.title);
+      ex.overrides.notes=scrubText(ex.overrides.notes);}});
+  e.title=scrubText(e.title);e.notes=scrubText(e.notes);
+  e.attachments=(e.attachments||[]).map(a=>({...a,
+    name:scrubText(a.name),note:scrubText(a.note)}));
+  e.participants.forEach(p=>{p.motivo=scrubText(p.motivo);});
+  if(JSON.stringify(e)!==before){touched++;anonymized++;}});
 GESTAO_COLLECTIONS.forEach(name=>{
-  const before=book[name].length;
-  book[name]=book[name].filter(r=>String(r.cipa||"")!==key);
-  if(book[name].length!==before)touched++;});
-return {gestao:normalizeGestao(book),touched};
-}
+  const keep=[];
+  book[name].forEach(r=>{
+    const own=String(r.cipa||"")===key||
+      (!r.cipa&&r.nome&&nameKeys.has(keyText(r.nome)));
+    const personal=["sessions","availability","development","operation"].includes(name);
+    if(own&&personal){removed++;touched++;return;}
+    const before=JSON.stringify(r),next=scrubValue(clone(r));
+    if(own){next.cipa="";next.nome="";}
+    if(JSON.stringify(next)!==before){touched++;anonymized++;}
+    keep.push(next);});
+  book[name]=keep;});
+book.conflicts=book.conflicts.map(c=>{
+  const before=JSON.stringify(c),next=scrubValue(clone(c));
+  if(JSON.stringify(next)!==before){touched++;anonymized++;}
+  return next;});
+return {gestao:normalizeGestao(book),touched,removed,anonymized,
+  namesKnown:names.size};}
 export function gestaoCounts(participants){
 const rows=(participants||[]).filter(p=>p.convocada!==false);
 const count=(field,key)=>rows.filter(p=>p[field]===key).length;
@@ -249,7 +461,7 @@ while(cursor<=end&&cursor<=until&&guard++<800){
   const weeks=Math.floor((Date.parse(gestaoWeekMonday(cursor))-Date.parse(anchor))/(7*86400000));
   if(cursor>=e.date&&e.recurrence.weekdays.includes(weekday)&&weeks%e.recurrence.interval===0){
     const occ=occurrenceFromEvent(e,cursor,e.exceptions[cursor]);
-    if(occ.status!=="cancelado"&&occ.date>=start&&occ.date<=end)out.push(occ);}
+    if(occ.date>=start&&occ.date<=end)out.push(occ);}
   cursor=gestaoAddDays(cursor,1);}
 return out;
 }
@@ -317,7 +529,7 @@ return out;
 export function gestaoOccurrences(store,from,to,options={}){
 const start=dateOnly(from),end=dateOnly(to)||start;if(!start)return [];
 const book=normalizeGestao(store?.gestao),overlays=new Map(),standalone=[];
-book.events.forEach(e=>{
+book.events.forEach(e=>{if(e.archived&&!options.includeArchived)return;
   if(e.trainingId)overlays.set("training:"+e.trainingId,e);
   else if(e.fapRef)overlays.set("fap:"+e.fapRef,e);
   else standalone.push(e);});
@@ -325,7 +537,8 @@ let rows=standalone.flatMap(e=>expandGestaoEvent(e,start,end));
 if(options.includeTrainings!==false)rows=rows.concat(trainingOccurrences(store,start,end,overlays));
 if(options.includeFap)rows=rows.concat(officialOccurrences(store,start,end,overlays));
 const represented=new Set(rows.map(r=>r.eventId).filter(Boolean));
-book.events.filter(e=>(e.trainingId||e.fapRef)&&!represented.has(e.id))
+book.events.filter(e=>(e.trainingId||e.fapRef)&&!represented.has(e.id)&&
+  (!e.archived||options.includeArchived))
   .forEach(e=>{rows=rows.concat(expandGestaoEvent(e,start,end));});
 return rows.sort((a,b)=>(a.date+a.startTime+a.escalao+a.title)
   .localeCompare(b.date+b.startTime+b.escalao+b.title,"pt"));
@@ -372,29 +585,62 @@ return lines.join("\n");
 }
 
 export const GESTAO_COLLECTIONS=Object.freeze(["sessions","templates","availability","development","library","boards","operation","communications","audit"]);
-const RECORD_FIELDS=["id","kind","title","season","escalao","teamName","teamEntityId","date","dueDate","status","cipa","numero","nome","objective","phase","durationMin","intensity","blocks","notes","restriction","zone","returnDate","indicator","value","unit","protocol","attempts","category","positions","athletes","space","material","description","url","tags","favourite","archived","attachTo","frames","responsible","quantity","size","message","channel","sentAt","group","review","createdAt","updatedAt"];
+export const GESTAO_RECORD_STRUCTURED_FIELDS=Object.freeze([
+"blocksData","eventId","trainingId","templateId","planned","actual","focusSource",
+"episodeType","start","end","teamEntityId","scaleMin","scaleMax","attemptsData",
+"position","libraryId","playbookId","videoUrl","statRef","versionNo","parentId",
+"links","packageItems","boardData","court","checklistItems","equipmentState",
+"generatedKind","shareStatus","revision","parentUpdatedAt","fieldUpdatedAt",
+"attachments"]);
+const RECORD_FIELDS=["id","kind","title","season","escalao","teamName","teamEntityId","date","dueDate","status","cipa","numero","nome","objective","phase","durationMin","intensity","blocks","notes","restriction","zone","returnDate","indicator","value","unit","protocol","attempts","category","positions","athletes","space","material","description","url","tags","favourite","archived","attachTo","frames","responsible","quantity","size","message","channel","sentAt","group","review","createdAt","updatedAt",
+...GESTAO_RECORD_STRUCTURED_FIELDS];
+const STRUCTURED_VALUE_FIELDS=["blocksData","planned","actual","attemptsData",
+"links","packageItems","boardData","checklistItems","equipmentState"];
+const RECORD_TEXT_FIELDS=["eventId","trainingId","templateId","focusSource",
+"episodeType","libraryId","playbookId","statRef","parentId","generatedKind",
+"shareStatus"];
 export function normalizeGestaoRecord(input){
 if(!isObj(input)||!text(input.id,100))return null;
 const out={};
-RECORD_FIELDS.forEach(k=>{if(input[k]!==undefined)out[k]=clone(input[k]);});
-out.id=text(input.id,100);out.kind=text(input.kind,40)||"registo";
-out.title=text(input.title,160)||out.kind;out.season=text(input.season,20).replace("/","-");
+out.id=text(input.id,100);out.kind=text(input.kind,60)||"registo";
+out.title=text(input.title,200)||out.kind;out.season=text(input.season,20).replace("/","-");
 out.escalao=normalizeEscalao(input.escalao,input.escalao)||text(input.escalao,60);
-out.teamName=text(input.teamName,100);out.date=dateOnly(input.date);
+out.teamName=text(input.teamName,100);out.teamEntityId=text(input.teamEntityId,200);
+out.date=dateOnly(input.date);
 out.dueDate=dateOnly(input.dueDate);out.returnDate=dateOnly(input.returnDate);
-out.status=text(input.status,40)||"activo";out.cipa=text(input.cipa,40);
-out.numero=input.numero==null||input.numero===""?null:Number(input.numero);
+out.status=text(input.status,60)||"activo";out.cipa=text(input.cipa,40);
+out.numero=numOrNull(input.numero);
 out.nome=semAcentos(text(input.nome,100));
-["objective","phase","restriction","zone","indicator","unit","protocol","category","positions","space","material","attachTo","responsible","size","channel","group"].forEach(k=>out[k]=text(input[k],200));
+["objective","phase","restriction","zone","indicator","unit","protocol","category","positions","space","material","attachTo","responsible","size","channel","group"].forEach(k=>out[k]=text(input[k],300));
 ["notes","description","message","review","blocks","frames","attempts"].forEach(k=>out[k]=longText(input[k],12000));
 out.durationMin=Math.max(0,Number(input.durationMin)||0);
 out.intensity=Math.max(0,Math.min(10,Number(input.intensity)||0));
-out.value=input.value===""||input.value==null?null:Number(input.value);
+out.value=numOrNull(input.value);
 out.quantity=Math.max(0,Number(input.quantity)||0);
 out.athletes=Math.max(0,Number(input.athletes)||0);
 out.url=safeGestaoUrl(input.url);out.favourite=!!input.favourite;out.archived=!!input.archived;
-out.tags=[...new Set((Array.isArray(input.tags)?input.tags:String(input.tags||"").split(",")).map(x=>text(x,40)).filter(Boolean))].slice(0,16);
-out.sentAt=stamp(input.sentAt);out.createdAt=stamp(input.createdAt);out.updatedAt=stamp(input.updatedAt);
+out.tags=[...new Set((Array.isArray(input.tags)?input.tags:String(input.tags||"").split(",")).map(x=>text(x,60)).filter(Boolean))].slice(0,24);
+out.sentAt=stampOrDate(input.sentAt);
+out.createdAt=stamp(input.createdAt);out.updatedAt=stamp(input.updatedAt);
+STRUCTURED_VALUE_FIELDS.forEach(k=>{
+  if(input[k]!==undefined)out[k]=structured(input[k]);});
+RECORD_TEXT_FIELDS.forEach(k=>{
+  if(input[k]!==undefined)out[k]=text(input[k],300);});
+["start","end"].forEach(k=>{if(input[k]===undefined)return;
+  out[k]=typeof input[k]==="number"?input[k]:
+    stampOrDate(input[k])||timeOnly(input[k])||text(input[k],80);});
+if(input.scaleMin!==undefined)out.scaleMin=numOrNull(input.scaleMin);
+if(input.scaleMax!==undefined)out.scaleMax=numOrNull(input.scaleMax);
+if(input.position!==undefined)out.position=Array.isArray(input.position)?
+  input.position.map(x=>text(x,80)).filter(Boolean).slice(0,12):text(input.position,120);
+if(input.court!==undefined)out.court=isObj(input.court)||Array.isArray(input.court)?
+  structured(input.court):text(input.court,120);
+if(input.videoUrl!==undefined)out.videoUrl=safeGestaoUrl(input.videoUrl);
+if(input.versionNo!==undefined)out.versionNo=intOrZero(input.versionNo);
+if(input.attachments!==undefined)out.attachments=normalizeAttachments(input.attachments);
+out.revision=intOrZero(input.revision);
+out.parentUpdatedAt=stamp(input.parentUpdatedAt);
+out.fieldUpdatedAt=normalizeFieldUpdatedAt(input.fieldUpdatedAt);
 return out;}
 function safeGestaoUrl(v){const s=text(v,600);return /^https:\/\//i.test(s)?s:"";}
 export function normalizeGestaoCollections(src){
@@ -411,10 +657,38 @@ GESTAO_COLLECTIONS.forEach(name=>{
     const prev=byId.get(r.id);
     if(!prev||r.updatedAt>=prev.updatedAt)byId.set(r.id,r);});
   byId.forEach((r,id)=>delete deletedRecords[name+":"+id]);
-  out[name]=[...byId.values()].sort((a,b)=>
+  let rows=[...byId.values()];
+  if(name==="audit")rows=rows.sort((a,b)=>
+    String(a.updatedAt).localeCompare(String(b.updatedAt))).slice(-500);
+  out[name]=rows.sort((a,b)=>
     String(a.date||a.dueDate||"").localeCompare(String(b.date||b.dueDate||""))||
     a.title.localeCompare(b.title,"pt"));});
 return out;}
+let gestaoAuditSeq=0;
+export function gestaoAuditEntry(action,collection,record,now,deviceId,detail){
+const opts=isObj(action)?action:{action,collection,record,now,deviceId,detail};
+const act=text(opts.action,40)||"editar",
+  col=text(opts.collection,60)||"gestao",
+  rec=isObj(opts.record)?opts.record:{id:opts.record||opts.id||"",
+    title:opts.title||""},
+  at=stamp(opts.now)||new Date().toISOString(),
+  device=text(isObj(opts.deviceId)?opts.deviceId.deviceId:opts.deviceId,60),
+  recordId=text(rec.id||opts.id,100);
+gestaoAuditSeq=(gestaoAuditSeq+1)%1000000;
+return normalizeGestaoRecord({
+  id:"audit-"+at.replace(/[^0-9]/g,"")+"-"+col+"-"+recordId+"-"+act+"-"+
+    gestaoAuditSeq.toString(36)+shortHash(at+col+recordId+act+gestaoAuditSeq),
+  kind:"alteracao",generatedKind:act,
+  title:col+": "+(text(rec.title,160)||recordId||act),
+  season:rec.season||opts.season||"",escalao:rec.escalao||opts.escalao||"",
+  teamName:rec.teamName||"",teamEntityId:rec.teamEntityId||"",
+  date:at.slice(0,10),status:act,
+  cipa:rec.cipa||"",numero:rec.numero??null,nome:rec.nome||"",
+  eventId:col==="events"?recordId:(rec.eventId||""),
+  statRef:col+":"+recordId,
+  notes:[act,opts.detail||detail||"",device?"aparelho "+device:""]
+    .filter(Boolean).join(" · "),
+  createdAt:at,updatedAt:at,revision:1});}
 export function upsertGestaoRecord(gestao,collection,record,now,deviceId){
 if(!GESTAO_COLLECTIONS.includes(collection))throw new Error("Colecção de gestão inválida.");
 const book=normalizeGestao(gestao),at=stamp(now)||new Date().toISOString();
@@ -422,81 +696,59 @@ const next=normalizeGestaoRecord(record);
 if(!next)throw new Error("Registo de gestão inválido.");
 const prev=book[collection].find(r=>r.id===next.id);
 next.createdAt=prev?.createdAt||next.createdAt||at;next.updatedAt=at;
+stampLocalEdit(prev,next,at);
 book[collection]=book[collection].filter(r=>r.id!==next.id).concat(next);
 delete book.deletedRecords[collection+":"+next.id];
-book.audit=book.audit.concat(normalizeGestaoRecord({id:"audit-"+at+"-"+next.id,
-  kind:"alteracao",title:collection+": "+next.title,date:at.slice(0,10),
-  notes:(prev?"editar":"criar")+" · aparelho "+text(deviceId,40),createdAt:at,updatedAt:at})).slice(-300);
+if(collection!=="audit"){
+  const action=isObj(deviceId)&&deviceId.action?deviceId.action:
+    (prev?"editar":"criar");
+  appendGestaoAudit(book,gestaoAuditEntry(action,collection,next,at,
+    isObj(deviceId)?deviceId.deviceId:deviceId,
+    isObj(deviceId)?deviceId.detail:""));}
 return normalizeGestao(book);}
-export function removeGestaoRecord(gestao,collection,id,now){
-const book=normalizeGestao(gestao),at=stamp(now)||new Date().toISOString();
-book[collection]=(book[collection]||[]).filter(r=>r.id!==id);
-book.deletedRecords[collection+":"+id]=at;return normalizeGestao(book);}
-export function gestaoAlerts(store,today){
-const g=normalizeGestao(store?.gestao),alerts=[];
-const add=(escalao,kind,title,detail,ref)=>alerts.push({escalao,kind,title,detail,ref});
-["Sénior Feminino","Sub18 Feminino"].forEach(escalao=>{
-  const week=gestaoWeekSummary(store,escalao,today);
-  if(week.naoRespondidas)add(escalao,"nao-respondidas","Não responderam",
-    week.naoRespondidas+"/"+week.convocadas+" convocadas esta semana","semana");
-  if(week.faltasRecentes)add(escalao,"faltas","Faltas recentes",
-    week.faltasRecentes+"/"+week.denominadorRecente+" convocadas em 14 dias","semana");});
-g.availability.filter(r=>r.status!=="fechado").forEach(r=>{
-  if(r.returnDate&&r.returnDate<today)add(r.escalao,"retorno","Retorno vencido",
-    r.nome+" · previsto "+r.returnDate,"disponibilidade");
-  if(r.status==="limitada"&&!r.returnDate)add(r.escalao,"limitacao","Limitação sem data",
-    r.nome+" · "+(r.restriction||"restrição por definir"),"disponibilidade");});
-g.operation.filter(r=>r.status!=="fechado"&&r.status!=="devolvido").forEach(r=>{
-  const due=r.dueDate||r.date;
-  if(due&&due<today)add(r.escalao,"operacao","Prazo vencido",r.title+" · "+due,"operacao");
-  else if(due&&due<=gestaoAddDays(today,30))add(r.escalao,"operacao","Prazo próximo",r.title+" · "+due,"operacao");});
-g.development.filter(r=>r.kind==="teste").forEach(r=>{
-  if(r.date&&r.date<gestaoAddDays(today,-90))add(r.escalao,"teste","Teste antigo",
-    r.nome+" · "+r.title+" · "+r.date,"desenvolvimento");});
-return alerts;}
-export function gestaoCoverage(store,escalao,today){
-const monday=gestaoWeekMonday(today),sunday=gestaoAddDays(monday,6);
-const occ=gestaoOccurrences(store,monday,sunday).filter(o=>o.escalao===escalao);
-const g=normalizeGestao(store?.gestao);
-const sessions=g.sessions.filter(r=>r.escalao===escalao&&r.date>=monday&&r.date<=sunday);
-const trainings=(store?.treinos||[]).filter(t=>normalizeEscalao(t.escalao,t.escalao)===escalao&&t.date>=monday&&t.date<=sunday);
-const presences=occ.reduce((n,o)=>n+o.counts.presenca.presente+o.counts.presenca.atrasada+o.counts.presenca.ausente+o.counts.presenca.dispensada,0);
-const convocadas=occ.reduce((n,o)=>n+o.counts.convocadas,0);
-const rpe=trainings.flatMap(t=>t.presencas||[]).filter(p=>p.presente);
-return {eventos:occ.length,sessoesPlaneadas:sessions.length,
-  sessoesFechadas:sessions.filter(r=>r.status==="fechado").length,
-  presencasRegistadas:presences,convocadas,
-  presencasPct:convocadas?Math.round(100*presences/convocadas):null,
-  treinos:trainings.length,rpeRegistados:rpe.filter(p=>Number(p.carga)>0).length,
-  rpeDenominador:rpe.length};}
-export function gestaoWeeklyReport(store,escalao,today){
-const week=gestaoWeekSummary(store,escalao,today),cov=gestaoCoverage(store,escalao,today);
-const alerts=gestaoAlerts(store,today).filter(a=>a.escalao===escalao);
-return ["RELATÓRIO SEMANAL — "+escalao,"Semana "+week.monday+" a "+week.sunday,
-"Eventos: "+week.events.length+" · convocadas "+week.convocadas,
-"Confirmaram "+week.confirmadas+"/"+week.convocadas+" · não responderam "+week.naoRespondidas+"/"+week.convocadas+" · não vêm "+week.naoVem+"/"+week.convocadas,
-"Presenças recentes "+week.presencasRecentes+"/"+week.denominadorRecente+" · ausentes "+week.faltasRecentes+"/"+week.denominadorRecente,
-"Sessões planeadas "+cov.sessoesPlaneadas+" · fechadas "+cov.sessoesFechadas+"/"+cov.sessoesPlaneadas,
-"Presenças registadas "+cov.presencasRegistadas+"/"+cov.convocadas+(cov.presencasPct==null?"":" ("+cov.presencasPct+"%)"),
-"RPE registado "+cov.rpeRegistados+"/"+cov.rpeDenominador,
-"Alertas: "+(alerts.length?alerts.map(a=>a.title+" — "+a.detail).join("; "):"sem alertas"),
-"Próximos: "+(week.next.map(o=>o.date+" "+o.title).join("; ")||"sem eventos")].join("\n");}
-export function gestaoCsv(records){
-const cols=["id","kind","title","season","escalao","teamName","date","dueDate","status","cipa","nome","value","unit","notes"];
-const esc=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
-return [cols.join(";"),...(records||[]).map(r=>cols.map(c=>esc(r[c])).join(";"))].join("\n");}
-export function parseGestaoCsv(textValue,collection){
-const lines=String(textValue||"").trim().split(/\r?\n/).filter(Boolean);
-if(lines.length<2)return [];
-const split=line=>line.split(";").map(x=>x.trim().replace(/^"|"$/g,"").replace(/""/g,'"'));
-const head=split(lines[0]);
-return lines.slice(1).map((line,i)=>{const vals=split(line),row={};
-  head.forEach((h,j)=>row[h]=vals[j]||"");
-  row.id=row.id||collection+"-csv-"+Date.now().toString(36)+"-"+i;
-  row.kind=row.kind||collection;return normalizeGestaoRecord(row);}).filter(Boolean);}
+export function removeGestaoRecord(gestao,collection,id,now,deviceId){
+if(!GESTAO_COLLECTIONS.includes(collection))throw new Error("Colecção de gestão inválida.");
+const book=normalizeGestao(gestao),at=stamp(now)||new Date().toISOString(),
+  key=text(id,100);
+const prev=book[collection].find(r=>r.id===key);
+book[collection]=(book[collection]||[]).filter(r=>r.id!==key);
+if(key)book.deletedRecords[collection+":"+key]=at;
+if(prev&&collection!=="audit")
+  appendGestaoAudit(book,gestaoAuditEntry("apagar",collection,prev,at,deviceId));
+return normalizeGestao(book);}
+export function gestaoImportRecords(gestao,collection,records,now,deviceId){
+if(!GESTAO_COLLECTIONS.includes(collection))throw new Error("Colecção de gestão inválida.");
+let book=normalizeGestao(gestao);
+const at=stamp(now)||new Date().toISOString();let imported=0;
+(Array.isArray(records)?records:[]).forEach(raw=>{
+  const rec=normalizeGestaoRecord(raw);if(!rec)return;
+  book=upsertGestaoRecord(book,collection,rec,at,
+    {deviceId:isObj(deviceId)?deviceId.deviceId:deviceId,action:"importar",
+     detail:"importação "+collection});imported++;});
+if(imported)appendGestaoAudit(book,gestaoAuditEntry("importar",collection,
+  {id:"lote-"+at,title:imported+" registo(s) importado(s)"},at,
+  isObj(deviceId)?deviceId.deviceId:deviceId,"total "+imported));
+return normalizeGestao(book);}
+// Relatorios e helpers derivados vivem em 39b; re-exportados aqui para
+// a API publica de 39-gestao ficar exactamente a mesma.
+export const {gestaoAvailabilityStatus, gestaoAvailabilityForOccurrence, gestaoSessionLoad, gestaoDevelopmentSeries, gestaoComparison, gestaoLibrarySearch,
+gestaoRepeatedAbsences, gestaoPlannedLoad, gestaoIndividualReport, gestaoCommunicationText, gestaoArchiveSeason, gestaoAlerts,
+gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoCsvAll, parseGestaoCsvPreview, parseGestaoCsv} =
+  createGestaoRelatorios({isObj, clone, text, stamp, dateOnly, keyText, stampOrDate, numOrNull,
+    pctOf, seasonOfDate, gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey, normalizeGestao, normalizeGestaoEvent, normalizeGestaoRecord,
+    gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit});
 export const HandballGestao=Object.freeze({GESTAO_VERSION,GESTAO_TYPES,
 GESTAO_INTENTIONS,GESTAO_PRESENCES,emptyGestao,normalizeGestaoParticipant,
 normalizeGestaoEvent,normalizeGestao,gestaoValidationErrors,upsertGestaoEvent,
 removeGestaoEvent,mergeGestao,removeAthleteFromGestao,gestaoCounts,
 expandGestaoEvent,gestaoOfficialRef,gestaoOccurrences,gestaoWeekSummary,
-gestaoConvocatoriaText,gestaoAthleteKey,gestaoAddDays,gestaoWeekMonday,GESTAO_COLLECTIONS,normalizeGestaoRecord,normalizeGestaoCollections,upsertGestaoRecord,removeGestaoRecord,gestaoAlerts,gestaoCoverage,gestaoWeeklyReport,gestaoCsv,parseGestaoCsv});
+gestaoConvocatoriaText,gestaoAthleteKey,gestaoAddDays,gestaoWeekMonday,
+GESTAO_COLLECTIONS,GESTAO_RECORD_STRUCTURED_FIELDS,normalizeGestaoRecord,
+normalizeGestaoCollections,normalizeGestaoConflicts,upsertGestaoRecord,
+removeGestaoRecord,gestaoImportRecords,gestaoAuditEntry,gestaoAlerts,
+gestaoCoverage,gestaoWeeklyReport,gestaoCsv,gestaoCsvAll,parseGestaoCsv,
+parseGestaoCsvPreview,gestaoAvailabilityStatus,
+gestaoAvailabilityForOccurrence,gestaoSessionLoad,gestaoDevelopmentSeries,
+gestaoComparison,gestaoLibrarySearch,gestaoCommunicationText,
+gestaoIndividualReport,gestaoRepeatedAbsences,gestaoPlannedLoad,
+gestaoArchiveSeason});

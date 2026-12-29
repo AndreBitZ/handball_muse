@@ -1,11 +1,18 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.135.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.135.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.135.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.135.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.136.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.136.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.136.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.136.0";
 import { HandballGestao, GESTAO_TYPES, GESTAO_INTENTIONS, GESTAO_PRESENCES,
 gestaoOccurrences, gestaoWeekSummary, gestaoConvocatoriaText,
-gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.135.0";
-import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.135.0";
+gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.136.0";
+// Helpers novos do domínio (outro agente): import por namespace para a UI
+// funcionar com fallback defensivo enquanto ainda não existirem.
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.136.0";
+const domainFn=(name,...args)=>{try{const fn=GestaoDomain[name]||
+  GestaoDomain.HandballGestao?.[name];
+  return typeof fn==="function"?fn(...args):undefined;}catch{return undefined;}};
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.136.0";
+import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.136.0";
 const $=(...a)=>callModule("$",...a);
 const save=(...a)=>callModule("save",...a);
 const rosterForTeam=(...a)=>callModule("rosterForTeam",...a);
@@ -17,6 +24,7 @@ const fmtDate=d=>new Date(d+"T12:00:00").toLocaleDateString("pt-PT",
 {weekday:"short",day:"numeric",month:"short"});
 const typeLabel=k=>GESTAO_TYPES.find(x=>x.key===k)?.label||k;
 let gestaoTab="semana",weekOffset=0,selectedOccurrenceId="",editing=null;
+let agendaView="lista",agendaAnchor=todayIso();
 let filters={from:gestaoAddDays(todayIso(),-14),to:gestaoAddDays(todayIso(),60),
 escalao:"",team:"",type:"",q:""};
 let formParticipants=[];
@@ -65,20 +73,56 @@ return wide.find(o=>o.occurrenceId===id)||null;
 export function openGestaoOccurrence(id){
 selectedOccurrenceId=id;gestaoTab="agenda";editing=null;
 const occ=findOccurrence(id);
-if(occ){filters.from=gestaoAddDays(occ.date,-7);filters.to=gestaoAddDays(occ.date,30);}
+if(occ){filters.from=gestaoAddDays(occ.date,-7);filters.to=gestaoAddDays(occ.date,30);
+  agendaAnchor=occ.date;if(agendaView==="lista")agendaView="dia";}
 setTab("gestao");
 }
+function consumeOpenRequest(){
+try{const hm=sessionStorage.getItem("hmGestaoOpen");
+  if(hm){sessionStorage.removeItem("hmGestaoOpen");sessionStorage.setItem("hmGestaoLastOpen",hm);const req=JSON.parse(hm);
+    if(req.tab)gestaoTab=req.tab;
+    if(req.escalao)filters.escalao=req.escalao;
+    if(req.teamEntityId)filters.team=req.teamEntityId;
+    if(req.occurrence){selectedOccurrenceId=req.occurrence;gestaoTab="agenda";
+      const occ=findOccurrence(req.occurrence);
+      if(occ){agendaAnchor=occ.date;agendaView="dia";filters.from=gestaoAddDays(occ.date,-7);filters.to=gestaoAddDays(occ.date,30);}}
+    if(req.record){const [collection,id]=String(req.record).includes(":")?String(req.record).split(/:(.+)/).filter(Boolean):["",req.record];
+      try{sessionStorage.setItem("gestaoOpenRecord",JSON.stringify({collection,id}));}catch{}}
+    if(req.tab||req.occurrence||req.record)return;}
+  const raw=sessionStorage.getItem("gestaoOpenOccurrence");
+  if(!raw)return;sessionStorage.removeItem("gestaoOpenOccurrence");
+  const req=JSON.parse(raw),id=typeof req==="string"?req:req?.occurrenceId||req?.id;
+  if(id){selectedOccurrenceId=id;gestaoTab="agenda";editing=null;
+    const occ=findOccurrence(id);
+    if(occ){agendaAnchor=occ.date;agendaView="dia";}}}catch{}}
 function countsHtml(o){const c=o.counts;return `<span class="gestaoCounts">
 <b>${c.convocadas}</b> convocadas · confirmaram <b>${c.intencao.confirmou}/${c.convocadas}</b> ·
 não responderam <b>${c.intencao["nao-respondeu"]}/${c.convocadas}</b> ·
 presentes/atrasadas <b>${c.presentes}/${c.convocadas}</b> ·
 ausentes <b>${c.presenca.ausente}/${c.convocadas}</b></span>`;}
+export function attachmentUrl(a){
+if(a?.url)return a.url;
+const id=a?.driveId||a?.driveID||String(a?.note||"").match(/DriveID:\s*([\w-]{8,})/)?.[1]||"";
+return CloudFilesAdapter.viewUrl(id);
+}
+export function attachmentNote(a){
+return String(a?.note||"").replace(/DriveID:\s*[\w-]{8,}\s*·?\s*/,"").trim();}
+export function attachmentCloudId(a){
+return a?.driveId||a?.driveID||
+  CloudFilesAdapter.idFromViewUrl(a?.url)||
+  String(a?.note||"").match(/DriveID:\s*([\w-]{8,})/)?.[1]||"";}
+function recurrenceLabel(o){
+if(!o.recurrence)return o.isRecurring?" · recorrente":"";
+const n=Number(o.recurrence.interval)||1;
+return " · repete "+(n>1?"de "+n+" em "+n+" semanas":"semanalmente")+
+  (o.recurrence.until?" até "+o.recurrence.until:"");}
 function eventButton(o){
-return `<button type="button" class="hm-btn gestaoEvent ${o.escalao.includes("Sub18")?"gestaoSub18":"gestaoSenior"} ${o.status==="cancelado"?"gestaoCancelled":""}"
-  data-gestao-open="${escHtml(o.occurrenceId)}">
-  <span><b>${escHtml(o.startTime||"hora por definir")} · ${escHtml(typeLabel(o.type))}</b>
+const cancelled=o.status==="cancelado";
+return `<button type="button" class="hm-btn gestaoEvent ${o.escalao.includes("Sub18")?"gestaoSub18":"gestaoSenior"} ${cancelled?"gestaoCancelled":""}"
+  data-gestao-open="${escHtml(o.occurrenceId)}" aria-label="${escHtml(o.title)}${cancelled?" (cancelado)":""}">
+  <span><b>${escHtml(o.startTime||"hora por definir")} · ${escHtml(typeLabel(o.type))}${cancelled?' <span class="gestaoCancelledBadge">CANCELADO</span>':""}</b>
   <strong>${escHtml(o.title)}</strong>
-  <small>${escHtml(o.teamEntityName||o.teamName)} · ${escHtml(o.escalao)}${o.location?" · "+escHtml(o.location):""}${o.source==="fap"?" · FAP":o.source==="treino"?" · treino registado":""}</small></span>
+  <small>${escHtml(o.teamEntityName||o.teamName)} · ${escHtml(o.escalao)}${o.location?" · "+escHtml(o.location):""}${o.source==="fap"?" · FAP":o.source==="treino"?" · treino registado":""}${escHtml(recurrenceLabel(o))}</small></span>
   ${countsHtml(o)}</button>`;
 }
 function weekHtml(){
@@ -101,15 +145,68 @@ return `<div class="gestaoWeekHead"><button class="hm-btn" data-gestao-week="-1"
   <button class="hm-btn" data-gestao-week="1">Semana seguinte ›</button></div>
   ${section("Sénior Feminino")}${section("Sub18 Feminino")}`;
 }
+function agendaRange(){
+if(agendaView==="dia")return[agendaAnchor,agendaAnchor];
+if(agendaView==="semana"){const m=gestaoWeekMonday(agendaAnchor);
+  return[m,gestaoAddDays(m,6)];}
+if(agendaView==="mes"){const first=agendaAnchor.slice(0,8)+"01";
+  const start=gestaoWeekMonday(first);
+  return[start,gestaoAddDays(start,41)];}
+return[filters.from,filters.to];}
+function agendaPeriodLabel(){
+const[from,to]=agendaRange();
+if(agendaView==="dia")return fmtDate(agendaAnchor);
+if(agendaView==="mes")return new Date(agendaAnchor+"T12:00:00")
+  .toLocaleDateString("pt-PT",{month:"long",year:"numeric"});
+return fmtDate(from)+" – "+fmtDate(to);}
+function agendaRowsHtml(rows){
+if(agendaView==="dia"){
+  return `<div class="gestaoAgenda">${rows.length?rows.map(o=>`<article class="gestaoAgendaRow">
+    <div><b>${escHtml(fmtDate(o.date))}</b><span>${escHtml(o.startTime||"hora por definir")}</span></div>
+    ${eventButton(o)}</article>`).join(""):'<p class="emptyState">Sem eventos neste dia.</p>'}</div>`;}
+if(agendaView==="semana"){
+  const[monday]=agendaRange();
+  return `<div class="gestaoWeekGrid gestaoAgendaWeek">${Array.from({length:7},(_,i)=>{
+    const date=gestaoAddDays(monday,i),day=rows.filter(o=>o.date===date);
+    return `<div class="gestaoDay ${date===todayIso()?"gestaoToday":""}">
+      <h4><button type="button" class="hm-btn gestaoDayLink" data-gestao-day="${date}">${escHtml(fmtDate(date))}</button></h4>
+      ${day.length?day.map(eventButton).join(""):'<p class="gestaoEmpty">Sem eventos</p>'}</div>`;}).join("")}</div>`;}
+if(agendaView==="mes"){
+  const[start]=agendaRange(),month=agendaAnchor.slice(0,7);
+  return `<div class="gestaoMonthGrid" role="grid" aria-label="Calendário mensal">
+    ${["Seg","Ter","Qua","Qui","Sex","Sáb","Dom"].map(d=>`<span class="gestaoMonthHead">${d}</span>`).join("")}
+    ${Array.from({length:42},(_,i)=>{const date=gestaoAddDays(start,i);
+      const day=rows.filter(o=>o.date===date);
+      return `<div class="gestaoMonthDay ${date.slice(0,7)!==month?"gestaoOutside":""} ${date===todayIso()?"gestaoToday":""}">
+        <button type="button" class="hm-btn gestaoDayLink" data-gestao-day="${date}"
+          aria-label="Ver dia ${date}">${Number(date.slice(8,10))}</button>
+        ${day.map(o=>`<button type="button" class="hm-btn gestaoMonthChip ${o.escalao.includes("Sub18")?"gestaoSub18":"gestaoSenior"} ${o.status==="cancelado"?"gestaoCancelled":""}"
+          data-gestao-open="${escHtml(o.occurrenceId)}" title="${escHtml(o.title)}">
+          ${escHtml((o.startTime?o.startTime+" ":"")+o.title)}${o.status==="cancelado"?" (cancelado)":""}</button>`).join("")}
+      </div>`;}).join("")}</div>`;}
+return `<div class="gestaoAgenda">${rows.length?rows.map(o=>`<article class="gestaoAgendaRow">
+  <div><b>${escHtml(fmtDate(o.date))}</b><span>${escHtml(o.startTime||"hora por definir")}</span></div>
+  ${eventButton(o)}</article>`).join(""):'<p class="emptyState">Sem eventos neste filtro.</p>'}</div>`;}
 function agendaHtml(){
 const q=semAcentos(filters.q).toLowerCase();
-const rows=occurrences(filters.from,filters.to).filter(o=>
+const[rangeFrom,rangeTo]=agendaRange();
+const rows=occurrences(rangeFrom,rangeTo).filter(o=>
   (!filters.escalao||normalizeEscalao(o.escalao,o.escalao)===filters.escalao)&&
   (!filters.team||o.teamEntityId===filters.team)&&
   (!filters.type||o.type===filters.type)&&
   (!q||semAcentos([o.title,o.teamName,o.location,o.notes].join(" ")).toLowerCase().includes(q)));
 const teams=teamOptions();
-return `<div class="filters gestaoFilters">
+return `<div class="row gestaoAgendaModes" role="group" aria-label="Vista da agenda">
+  ${[["dia","Dia"],["semana","Semana"],["mes","Mês"],["lista","Lista"]].map(([k,l])=>
+    `<button type="button" class="hm-btn ${agendaView===k?"hm-btn-primary":""}"
+      data-gestao-agenda-view="${k}" aria-pressed="${agendaView===k}">${l}</button>`).join("")}
+  ${agendaView!=="lista"?`<button type="button" class="hm-btn" data-gestao-agenda-nav="-1" aria-label="Período anterior">‹</button>
+  <strong class="gestaoAgendaPeriod">${escHtml(agendaPeriodLabel())}</strong>
+  <button type="button" class="hm-btn" data-gestao-agenda-nav="today">Hoje</button>
+  <button type="button" class="hm-btn" data-gestao-agenda-nav="1" aria-label="Período seguinte">›</button>
+  <label class="gestaoAgendaAnchor">Data<input type="date" id="gestaoAgendaAnchor" value="${escHtml(agendaAnchor)}"></label>`:""}
+  </div>
+  <div class="filters gestaoFilters">
   <label>De<input type="date" id="gestaoFrom" value="${escHtml(filters.from)}"></label>
   <label>Até<input type="date" id="gestaoTo" value="${escHtml(filters.to)}"></label>
   <label>Escalão<select id="gestaoEscalaoFilter"><option value="">Sénior e Sub18 separados</option>
@@ -119,23 +216,50 @@ return `<div class="filters gestaoFilters">
   <label>Tipo<select id="gestaoTypeFilter"><option value="">Todos os tipos</option>
     ${GESTAO_TYPES.map(t=>`<option value="${t.key}" ${filters.type===t.key?"selected":""}>${t.label}</option>`).join("")}</select></label>
   <label>Procurar<input id="gestaoSearch" value="${escHtml(filters.q)}" placeholder="Título, local ou nota"></label></div>
-  <p class="hint">${rows.length} evento(s) no filtro. Jogos FAP e treinos existentes aparecem uma vez, ligados à convocatória.</p>
-  <div class="gestaoAgenda">${rows.length?rows.map(o=>`<article class="gestaoAgendaRow">
-    <div><b>${escHtml(fmtDate(o.date))}</b><span>${escHtml(o.startTime||"hora por definir")}</span></div>
-    ${eventButton(o)}</article>`).join(""):'<p class="emptyState">Sem eventos neste filtro.</p>'}</div>`;
+  <p class="hint">${rows.length} evento(s) no filtro. Jogos FAP e treinos existentes aparecem uma vez, ligados à convocatória. Eventos cancelados ficam visíveis como CANCELADO.</p>
+  ${agendaRowsHtml(rows)}`;
 }
+function touchGroupHtml(label,options,current,attr,key){
+return `<div class="gestaoTouchGroup" role="group" aria-label="${escHtml(label)}">
+  <span class="gestaoTouchLabel">${escHtml(label)}</span>
+  <span class="gestaoTouchBtns">${options.map(x=>
+    `<button type="button" class="hm-btn gestaoTouchBtn ${current===x.key?"hm-btn-primary":""}"
+      data-${attr}="${escHtml(key)}" data-value="${x.key}"
+      aria-pressed="${current===x.key}">${x.label}</button>`).join("")}</span></div>`;}
 function participantRowsHtml(occ){
 if(!occ.participants.length)return `<p class="emptyState">Sem convocadas registadas. Edita o evento para carregar o plantel da equipa.</p>`;
 return `<div class="gestaoParticipants">${occ.participants.map(p=>{
   const key=gestaoAthleteKey(p);
-  return `<article class="gestaoParticipant ${p.convocada?"":"gestaoNotCalled"}">
+  return `<article class="gestaoParticipant gestaoParticipantTouch ${p.convocada?"":"gestaoNotCalled"}">
     <div><b>${p.numero??"—"} ${escHtml(p.nome)}</b>
-    <small>${p.convocada?"Convocada":"Não convocada"}${p.sourceTeamName?" · origem "+escHtml(p.sourceTeamName):""}${p.motivo?" · "+escHtml(p.motivo):""}</small></div>
-    <label>Intenção<select data-gestao-intention="${escHtml(key)}">
-      ${GESTAO_INTENTIONS.map(x=>`<option value="${x.key}" ${p.intencao===x.key?"selected":""}>${x.label}</option>`).join("")}</select></label>
-    <label>Presença<select data-gestao-presence="${escHtml(key)}">
-      ${GESTAO_PRESENCES.map(x=>`<option value="${x.key}" ${p.presenca===x.key?"selected":""}>${x.label}</option>`).join("")}</select></label>
+    <small>${p.convocada?"Convocada":"Não convocada"}${p.sourceTeamName?" · origem "+escHtml(p.sourceTeamName):""}</small></div>
+    ${touchGroupHtml("Intenção",GESTAO_INTENTIONS,p.intencao,"gestao-intention",key)}
+    ${touchGroupHtml("Presença",GESTAO_PRESENCES,p.presenca,"gestao-presence",key)}
+    <label class="gestaoReasonInline">Motivo
+      <span class="gestaoReasonRow"><input data-gestao-reason="${escHtml(key)}"
+        value="${escHtml(p.motivo||"")}" placeholder="Doença, lesão, escola, outro"
+        aria-label="Motivo de ${escHtml(p.nome)}">
+      <button type="button" class="hm-btn" data-gestao-reason-save="${escHtml(key)}">Guardar motivo</button></span>
+    </label>
   </article>`;}).join("")}</div>`;
+}
+function availabilityWarningsHtml(occ){
+const fromDomain=domainFn("gestaoAvailabilityForOccurrence",ctx.store,occ);
+const rows=Array.isArray(fromDomain)?fromDomain:
+  Array.isArray(fromDomain?.warnings)?fromDomain.warnings:
+  Array.isArray(fromDomain?.rows)?fromDomain.rows:null;
+const warnings=rows?rows.map(r=>typeof r==="string"?r:r.detail||
+    [r.nome||r.name,r.label||r.status,r.restriction,
+     r.returnDate?"retorno "+r.returnDate:""].filter(Boolean).join(" · ")).filter(Boolean):
+  (ctx.store.gestao?.availability||[]).filter(r=>r.status!=="fechado"&&
+    occ.participants.some(p=>(p.cipa&&p.cipa===r.cipa)||
+      semAcentos(p.nome||"").toLowerCase()===semAcentos(r.nome||"").toLowerCase()))
+    .map(r=>{const derived=r.cipa?domainFn("gestaoAvailabilityStatus",
+        ctx.store.gestao,r.cipa,occ.escalao,occ.teamEntityId,occ.date):undefined;
+      const status=typeof derived==="string"?derived:derived?.label||derived?.status||r.status;
+      return r.nome+" "+status+(r.restriction?" · "+r.restriction:"")+
+        (r.returnDate?" · retorno "+r.returnDate:"");});
+return warnings.length?`<p class="gestaoWarning">⚠ Disponibilidade: ${warnings.map(escHtml).join("; ")}. Incluir continua decisão tua.</p>`:"";
 }
 function detailHtml(){
 const occ=selectedOccurrenceId?findOccurrence(selectedOccurrenceId):null;
@@ -149,9 +273,16 @@ return `<section class="hm-card hm-card-pad gestaoDetail" aria-label="Detalhe do
   ${occ.arrivalTime?`<p><b>Chegada:</b> ${escHtml(occ.arrivalTime)}</p>`:""}
   ${occ.transport?`<p><b>Transporte:</b> ${escHtml(occ.transport)}</p>`:""}
   ${occ.notes?`<p><b>Notas:</b> ${escHtml(occ.notes)}</p>`:""}
-  ${occ.attachments?.length?`<p><b>Anexos:</b> ${occ.attachments.map(a=>a.url?
-    `<a href="${escHtml(a.url)}" target="_blank" rel="noopener noreferrer">${escHtml(a.name)}</a>`:
-    escHtml(a.name)).join(" · ")}</p>`:""}
+  ${occ.status==="cancelado"?'<p class="gestaoWarning"><b>CANCELADO</b> — ocorrência visível, não conta como evento activo.</p>':""}
+  ${occ.recurrence?`<p><b>Recorrência:</b> ${escHtml(recurrenceLabel(occ).replace(/^ · /,""))}</p>`:""}
+  ${occ.attachments?.length?`<div class="gestaoAttachments"><b>Anexos</b>
+    ${occ.attachments.map(a=>{const url=attachmentUrl(a),driveId=attachmentCloudId(a),
+      note=attachmentNote(a);
+      return `<span class="gestaoAttachment">${url?
+        `<a class="hm-btn" href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">Abrir ${escHtml(a.name||url)}</a>`:
+        `<b>${escHtml(a.name||"Anexo")}</b>`}
+        <small>${escHtml([a.kind,driveId?"DriveID "+driveId:"",note].filter(Boolean).join(" · "))}</small></span>`;}).join("")}
+    </div>`:""}
   <div class="row gestaoActions">
     <button class="hm-btn hm-btn-primary" data-gestao-edit="${escHtml(occ.occurrenceId)}">Editar / convocatória</button>
     <button class="hm-btn" data-gestao-copy="${escHtml(occ.occurrenceId)}">Copiar convocatória</button>
@@ -160,9 +291,7 @@ return `<section class="hm-card hm-card-pad gestaoDetail" aria-label="Detalhe do
     ${occ.source==="gestao"?`<button class="hm-btn" data-gestao-cancel="${escHtml(occ.occurrenceId)}">${occ.isRecurring?"Cancelar ocorrência":"Cancelar evento"}</button>
     <button class="hm-btn" data-gestao-delete="${escHtml(occ.occurrenceId)}">Apagar${occ.isRecurring?" série":""}</button>`:""}
   </div>
-  ${(()=>{const warnings=(ctx.store.gestao?.availability||[]).filter(r=>
-    r.status!=="fechado"&&occ.participants.some(p=>p.cipa&&p.cipa===r.cipa));
-    return warnings.length?`<p class="gestaoWarning">⚠ Disponibilidade: ${warnings.map(r=>escHtml(r.nome)+" "+escHtml(r.status)+(r.restriction?" · "+escHtml(r.restriction):"")).join("; ")}. Incluir continua decisão tua.</p>`:"";})()}
+  ${availabilityWarningsHtml(occ)}
   <h4>Convocadas, intenção e presença</h4>${participantRowsHtml(occ)}
 </section>`;
 }
@@ -202,26 +331,28 @@ return `<section class="hm-card hm-card-pad gestaoForm" aria-label="Editar event
     <p class="hint">O jogo continua a ser o da FAP; aqui guardas só convocatória, chegada, transporte, notas e anexos.</p></div>
   <label>Notas<textarea id="gestaoNotes" rows="3">${escHtml(e.notes)}</textarea></label>
   <label>Etiquetas (separadas por vírgula)<input id="gestaoTags" value="${escHtml((e.tags||[]).join(", "))}"></label>
-  <label>Anexos — uma linha por anexo: nome | URL Drive/HTTPS | tipo
-    <textarea id="gestaoAttachments" rows="3" placeholder="Plano de jogo | URL | documento">${escHtml((e.attachments||[]).map(a=>[a.name,a.url,a.kind].join(" | ")).join("\n"))}</textarea></label>
+  <label>Anexos — uma linha por anexo: nome | URL Drive/HTTPS | tipo | DriveID | nota
+    <textarea id="gestaoAttachments" rows="3" placeholder="Plano de jogo | URL HTTPS | documento | DriveID | nota curta">${escHtml((e.attachments||[]).map(a=>[a.name,a.url||"",a.kind||"",attachmentCloudId(a),attachmentNote(a)].join(" | ")).join("\n"))}</textarea></label>
+  <p class="hint">Com DriveID e sem URL, o botão Abrir constrói a ligação Drive. A nota fica visível no detalhe.</p>
   ${editing.scope!=="occurrence"&&!e.trainingId&&!e.fapRef?`<fieldset class="gestaoRecurrence">
     <legend>Recorrência semanal</legend>
     <label><input type="checkbox" id="gestaoRepeat" ${e.recurrence?"checked":""}> Repetir semanalmente</label>
     <div class="gestaoWeekdays">${["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"].map((d,i)=>
       `<label><input type="checkbox" data-gestao-weekday="${i}" ${e.recurrence?.weekdays?.includes(i)?"checked":""}> ${d}</label>`).join("")}</div>
+    <label>Intervalo (semanas)<input type="number" id="gestaoRepeatInterval" min="1" max="4" step="1"
+      value="${escHtml(e.recurrence?.interval||1)}"></label>
     <label>Até<input type="date" id="gestaoRepeatUntil" value="${escHtml(e.recurrence?.until||"")}"></label>
+    <p class="hint">Intervalo 2 = de 2 em 2 semanas. Ocorrência cancelada fica visível como CANCELADO.</p>
   </fieldset>`:""}
   <div class="gestaoRosterHead"><h4>Convocadas</h4>
     <button type="button" class="hm-btn" id="gestaoLoadRoster">Carregar plantel da equipa</button></div>
   <div class="gestaoFormParticipants">${formParticipants.map((p,i)=>`
-    <article class="gestaoParticipant ${p.convocada?"":"gestaoNotCalled"}">
+    <article class="gestaoParticipant gestaoParticipantTouch ${p.convocada?"":"gestaoNotCalled"}">
       <label class="gestaoCalled"><input type="checkbox" data-gestao-called="${i}" ${p.convocada?"checked":""}>
         <b>${p.numero??"—"} ${escHtml(p.nome)}</b></label>
-      <label>Intenção<select data-gestao-form-intention="${i}">${GESTAO_INTENTIONS.map(x=>
-        `<option value="${x.key}" ${p.intencao===x.key?"selected":""}>${x.label}</option>`).join("")}</select></label>
-      <label>Presença<select data-gestao-form-presence="${i}">${GESTAO_PRESENCES.map(x=>
-        `<option value="${x.key}" ${p.presenca===x.key?"selected":""}>${x.label}</option>`).join("")}</select></label>
-      <label>Motivo<input data-gestao-form-reason="${i}" value="${escHtml(p.motivo)}" placeholder="Doença, lesão, escola, outro"></label>
+      ${touchGroupHtml("Intenção",GESTAO_INTENTIONS,p.intencao,"gestao-form-intention",String(i))}
+      ${touchGroupHtml("Presença",GESTAO_PRESENCES,p.presenca,"gestao-form-presence",String(i))}
+      <label class="gestaoReasonInline">Motivo<input data-gestao-form-reason="${i}" value="${escHtml(p.motivo)}" placeholder="Doença, lesão, escola, outro"></label>
     </article>`).join("")||'<p class="emptyState">Sem plantel carregado.</p>'}</div>
   <div class="row"><select id="gestaoOtherAthlete" aria-label="Adicionar atleta de outra equipa">
     <option value="">Adicionar atleta de outra equipa/escalão</option>
@@ -233,6 +364,7 @@ return `<section class="hm-card hm-card-pad gestaoForm" aria-label="Editar event
 }
 export function renderGestaoTab(){
 const panel=$("panel-gestao");if(!panel)return;
+consumeOpenRequest();
 const week=gestaoWeekSummary(ctx.store,"Sénior Feminino",todayIso());
 const week18=gestaoWeekSummary(ctx.store,"Sub18 Feminino",todayIso());
 panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero">
@@ -252,10 +384,12 @@ panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero">
 bindGestao(panel);bindGestaoModules(panel,t=>{gestaoTab=t;renderGestaoTab();});
 }
 function syncFormParticipants(panel){
+const pressed=(attr,i)=>panel.querySelector(
+  `[data-${attr}="${i}"][aria-pressed="true"]`)?.dataset.value;
 formParticipants=formParticipants.map((p,i)=>({...p,
   convocada:panel.querySelector(`[data-gestao-called="${i}"]`)?.checked!==false,
-  intencao:panel.querySelector(`[data-gestao-form-intention="${i}"]`)?.value||p.intencao,
-  presenca:panel.querySelector(`[data-gestao-form-presence="${i}"]`)?.value||p.presenca,
+  intencao:pressed("gestao-form-intention",i)||p.intencao,
+  presenca:pressed("gestao-form-presence",i)||p.presenca,
   motivo:panel.querySelector(`[data-gestao-form-reason="${i}"]`)?.value||"",
   updatedAt:new Date().toISOString()}));
 }
@@ -337,29 +471,75 @@ const url=URL.createObjectURL(blob),a=document.createElement("a");
 a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
 setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
+// PDF texto com acentos: WinAnsiEncoding (Latin-1 + extras), sem remover
+// acentos e sem truncar linhas/páginas. Offsets e Length em bytes.
+const WINANSI_EXTRA={"\u20ac":0x80,"\u201a":0x82,"\u0192":0x83,"\u201e":0x84,
+"\u2026":0x85,"\u2020":0x86,"\u2021":0x87,"\u02c6":0x88,"\u2030":0x89,
+"\u0160":0x8a,"\u2039":0x8b,"\u0152":0x8c,"\u017d":0x8e,"\u2018":0x91,
+"\u2019":0x92,"\u201c":0x93,"\u201d":0x94,"\u2022":0x95,"\u2013":0x96,
+"\u2014":0x97,"\u02dc":0x98,"\u2122":0x99,"\u0161":0x9a,"\u203a":0x9b,
+"\u0153":0x9c,"\u017e":0x9e,"\u0178":0x9f};
+export function winAnsiBytes(str){
+const out=[];
+for(const ch of String(str??"")){
+  const code=ch.codePointAt(0);
+  if(code===0x0a||code===0x0d){out.push(0x0a);continue;}
+  if(code===0x09){out.push(0x20,0x20);continue;}
+  if(code>=0x20&&code<=0x7e){out.push(code);continue;}
+  if(code>=0xa0&&code<=0xff){out.push(code);continue;}
+  out.push(WINANSI_EXTRA[ch]??0x3f);}
+return Uint8Array.from(out);}
+function wrapPdfLine(line,max=92){
+const words=String(line).split(/\s+/).filter(Boolean);
+if(!words.length)return [""];
+const out=[];let cur="";
+const pushLong=word=>{let rest=word;
+  while(rest.length>max){out.push(rest.slice(0,max));rest=rest.slice(max);}
+  cur=rest;};
+words.forEach(word=>{
+  if(word.length>max){if(cur)out.push(cur);cur="";pushLong(word);return;}
+  if(!cur)cur=word;
+  else if((cur+" "+word).length<=max)cur+=" "+word;
+  else{out.push(cur);cur=word;}});
+if(cur||!out.length)out.push(cur);
+return out;}
 export function gestaoPdfBlob(text){
-const lines=semAcentos(text).split("\n").flatMap(line=>{
-  const out=[];let s=line;while(s.length>92){out.push(s.slice(0,92));s=s.slice(92);}
-  out.push(s);return out;}).slice(0,220);
-const esc=s=>s.replace(/\\/g,"\\\\").replace(/\(/g,"\\(").replace(/\)/g,"\\)")
-  .replace(/[^\x20-\x7e]/g,"?");
+const lines=String(text??"").replace(/\r\n?/g,"\n").split("\n")
+  .flatMap(line=>wrapPdfLine(line,92));
+const escBytes=line=>{const bytes=winAnsiBytes(line),out=[];
+  bytes.forEach(b=>{if(b===0x5c||b===0x28||b===0x29)out.push(0x5c);
+    out.push(b);});
+  return Uint8Array.from(out);};
 const pages=[];for(let i=0;i<lines.length;i+=44)pages.push(lines.slice(i,i+44));
 if(!pages.length)pages.push([""]);
-let objects=["<< /Type /Catalog /Pages 2 0 R >>"];
+const chunks=[];let length=0;
+const push=part=>{const bytes=typeof part==="string"?
+  Uint8Array.from([...part].map(c=>c.charCodeAt(0)&0xff)):part;
+  chunks.push(bytes);length+=bytes.length;};
+/** @type {any[]} */ const objects=[];
+objects.push("<< /Type /Catalog /Pages 2 0 R >>");
 const pageIds=pages.map((_,i)=>3+i*2),contentIds=pages.map((_,i)=>4+i*2);
 objects.push(`<< /Type /Pages /Kids [${pageIds.map(id=>id+" 0 R").join(" ")}] /Count ${pages.length} >>`);
 pages.forEach((page,i)=>{
-  objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica >> >> >> /Contents ${contentIds[i]} 0 R >>`);
-  const stream="BT /F1 11 Tf 42 800 Td 15 TL "+page.map(line=>
-    `(${esc(line)}) Tj T*`).join(" ")+" ET";
-  objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);});
-let pdf="%PDF-1.4\n",offsets=[0];
-objects.forEach((obj,i)=>{offsets.push(pdf.length);pdf+=`${i+1} 0 obj\n${obj}\nendobj\n`;});
-const xref=pdf.length;
-pdf+=`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`+
+  objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 << /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >> >> >> /Contents ${contentIds[i]} 0 R >>`);
+  const streamParts=[winAnsiBytes("BT /F1 11 Tf 42 800 Td 15 TL ")];
+  page.forEach(line=>{streamParts.push(winAnsiBytes("("),escBytes(line),
+    winAnsiBytes(") Tj T* "));});
+  streamParts.push(winAnsiBytes("ET"));
+  const streamLength=streamParts.reduce((n,b)=>n+b.length,0);
+  objects.push({header:`<< /Length ${streamLength} >>\nstream\n`,
+    parts:streamParts,footer:"\nendstream"});});
+push("%PDF-1.4\n");
+const offsets=[0];
+objects.forEach((obj,i)=>{offsets.push(length);push(`${i+1} 0 obj\n`);
+  if(typeof obj==="string")push(obj);
+  else{push(obj.header);obj.parts.forEach(push);push(obj.footer);}
+  push("\nendobj\n");});
+const xref=length;
+push(`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`+
   offsets.slice(1).map(n=>String(n).padStart(10,"0")+" 00000 n \n").join("")+
-  `trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`;
-return new Blob([pdf],{type:"application/pdf"});
+  `trailer\n<< /Size ${objects.length+1} /Root 1 0 R >>\nstartxref\n${xref}\n%%EOF`);
+return new Blob(chunks,{type:"application/pdf"});
 }
 function bindGestao(panel){
 panel.querySelectorAll("[data-gestao-tab]").forEach(b=>b.onclick=()=>{
@@ -387,12 +567,36 @@ panel.querySelectorAll("[data-gestao-edit]").forEach(b=>b.onclick=async()=>{
   if(occ.isRecurring)scope=await confirmarNaApp(
     "Editar só esta ocorrência?\n\nOK = só "+occ.date+". Cancelar = série inteira.")?"occurrence":"series";
   startEdit(occ,scope);});
-panel.querySelectorAll("[data-gestao-intention]").forEach(sel=>sel.onchange=()=>{
+panel.querySelectorAll("[data-gestao-agenda-view]").forEach(b=>b.onclick=()=>{
+  agendaView=b.dataset.gestaoAgendaView;renderGestaoTab();});
+panel.querySelectorAll("[data-gestao-agenda-nav]").forEach(b=>b.onclick=()=>{
+  const nav=b.dataset.gestaoAgendaNav;
+  if(nav==="today")agendaAnchor=todayIso();
+  else if(agendaView==="dia")agendaAnchor=gestaoAddDays(agendaAnchor,Number(nav));
+  else if(agendaView==="semana")agendaAnchor=gestaoAddDays(agendaAnchor,Number(nav)*7);
+  else if(agendaView==="mes"){const d=new Date(agendaAnchor+"T12:00:00");
+    d.setMonth(d.getMonth()+Number(nav));
+    agendaAnchor=d.toISOString().slice(0,10);}
+  renderGestaoTab();});
+const anchorInput=panel.querySelector("#gestaoAgendaAnchor");
+if(anchorInput)anchorInput.onchange=()=>{agendaAnchor=anchorInput.value||todayIso();
+  renderGestaoTab();};
+panel.querySelectorAll("[data-gestao-day]").forEach(b=>b.onclick=()=>{
+  agendaAnchor=b.dataset.gestaoDay;agendaView="dia";renderGestaoTab();});
+panel.querySelectorAll("[data-gestao-intention]").forEach(btn=>btn.onclick=()=>{
   const occ=findOccurrence(selectedOccurrenceId);
-  if(occ)updateParticipant(occ,sel.dataset.gestaoIntention,"intencao",sel.value);});
-panel.querySelectorAll("[data-gestao-presence]").forEach(sel=>sel.onchange=()=>{
+  if(occ)updateParticipant(occ,btn.dataset.gestaoIntention,"intencao",btn.dataset.value);});
+panel.querySelectorAll("[data-gestao-presence]").forEach(btn=>btn.onclick=()=>{
   const occ=findOccurrence(selectedOccurrenceId);
-  if(occ)updateParticipant(occ,sel.dataset.gestaoPresence,"presenca",sel.value);});
+  if(occ)updateParticipant(occ,btn.dataset.gestaoPresence,"presenca",btn.dataset.value);});
+panel.querySelectorAll("[data-gestao-reason-save]").forEach(btn=>btn.onclick=()=>{
+  const occ=findOccurrence(selectedOccurrenceId);if(!occ)return;
+  const key=btn.dataset.gestaoReasonSave;
+  const input=panel.querySelector(`[data-gestao-reason="${CSS.escape(key)}"]`);
+  updateParticipant(occ,key,"motivo",input?.value||"");});
+panel.querySelectorAll("[data-gestao-reason]").forEach(input=>{
+  input.onkeydown=ev=>{if(ev.key==="Enter"){ev.preventDefault();
+    panel.querySelector(`[data-gestao-reason-save="${CSS.escape(input.dataset.gestaoReason)}"]`)?.click();}};});
 const exportOcc=id=>findOccurrence(id);
 panel.querySelectorAll("[data-gestao-copy]").forEach(b=>b.onclick=async()=>{
   const occ=exportOcc(b.dataset.gestaoCopy);if(!occ)return;
@@ -422,6 +626,12 @@ panel.querySelectorAll("[data-gestao-delete]").forEach(b=>b.onclick=async()=>{
   saveGestao(HandballGestao.removeGestaoEvent(ctx.store.gestao,occ.eventId));
   selectedOccurrenceId="";renderGestaoTab();});
 if(!editing)return;
+["gestao-form-intention","gestao-form-presence"].forEach(attr=>{
+  panel.querySelectorAll(`[data-${attr}]`).forEach(btn=>btn.onclick=()=>{
+    panel.querySelectorAll(`[data-${attr}="${btn.dataset[attr.replace(/-([a-z])/g,(_,c)=>c.toUpperCase())]}"]`)
+      .forEach(other=>{const active=other===btn;
+        other.setAttribute("aria-pressed",String(active));
+        other.classList.toggle("hm-btn-primary",active);});});});
 const typeSel=panel.querySelector("#gestaoType");
 if(typeSel)typeSel.onchange=()=>{syncFormParticipants(panel);
   editing.event.type=typeSel.value;renderGestaoTab();};
@@ -444,8 +654,16 @@ if(saveBtn)saveBtn.onclick=()=>{
   syncFormParticipants(panel);
   const team=teamOptions()[Number(panel.querySelector("#gestaoTeam").value)]||{};
   const attachments=panel.querySelector("#gestaoAttachments").value.split("\n")
-    .map(line=>{const [name,url,kind]=line.split("|").map(x=>(x||"").trim());
-      return name||url?{name:name||url,url:url||"",kind:kind||""}:null;}).filter(Boolean);
+    .map(line=>{const parts=line.split("|").map(x=>(x||"").trim());
+      const[name,url,kind,driveId,...rest]=parts;
+      const note=rest.join(" | ").trim();
+      if(!name&&!url&&!driveId)return null;
+      const finalUrl=url||CloudFilesAdapter.viewUrl(driveId);
+      // driveId/nota também codificados na nota para sobreviverem a
+      // normalizações que ainda não preservem os campos novos.
+      return {name:name||finalUrl,url:finalUrl,kind:kind||"",driveId:driveId||"",
+        note:[driveId?"DriveID: "+driveId:"",note].filter(Boolean).join(" · ")};})
+    .filter(Boolean);
   const repeat=panel.querySelector("#gestaoRepeat")?.checked;
   const event={...editing.event,
     type:panel.querySelector("#gestaoType").value,
@@ -465,7 +683,8 @@ if(saveBtn)saveBtn.onclick=()=>{
     tags:panel.querySelector("#gestaoTags").value,
     attachments,participants:formParticipants,
     fapRef:panel.querySelector("#gestaoOfficialRef")?.value||editing.event.fapRef||"",
-    recurrence:repeat?{freq:"semanal",interval:1,
+    recurrence:repeat?{freq:"semanal",
+      interval:Math.max(1,Math.min(4,Number(panel.querySelector("#gestaoRepeatInterval")?.value)||1)),
       weekdays:[...panel.querySelectorAll("[data-gestao-weekday]:checked")]
         .map(x=>Number(x.dataset.gestaoWeekday)),
       until:panel.querySelector("#gestaoRepeatUntil").value}:null};
@@ -493,4 +712,5 @@ if(saveBtn)saveBtn.onclick=()=>{
 };
 }
 export const api=registerModule("40-gestao-ui.mjs",
-{renderGestaoTab,openGestaoOccurrence,gestaoPdfBlob},"gestao");
+{renderGestaoTab,openGestaoOccurrence,gestaoPdfBlob,winAnsiBytes,
+attachmentUrl,attachmentCloudId,attachmentNote},"gestao");

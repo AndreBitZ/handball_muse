@@ -3,16 +3,16 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.135.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.135.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.135.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.135.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.135.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.135.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.135.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.135.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.135.0";
-import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.135.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.136.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.136.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.136.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.136.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.136.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.136.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.136.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.136.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.136.0";
+import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.136.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -640,7 +640,7 @@ ok("gestao etapa1 agenda recorrencia excepcoes denominadores exportacao", () => 
     season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
     date:"2027-01-04",startTime:"19:00",endTime:"20:30",arrivalTime:"18:40",
     location:"Pavilhao",transport:"Autocarro",notes:"Levar coletes",
-    tags:["tatica"],attachments:[{name:"Plano",url:"https://example.com/plano",kind:"link"}],
+    tags:["tatica"],attachments:[{id:"anexo-plano",name:"Plano",url:"https://example.com/plano",kind:"link",note:"versao 1",driveId:"drive-123",offline:true}],
     participants:[
       {cipa:"A7",numero:7,nome:"Ana",convocada:true,intencao:"confirmou",presenca:"presente",updatedAt:"2027-01-01T10:00:00.000Z"},
       {cipa:"B8",numero:8,nome:"Bia",convocada:true,intencao:"nao-respondeu",presenca:"por-registar",updatedAt:"2027-01-01T10:00:00.000Z"},
@@ -650,8 +650,17 @@ ok("gestao etapa1 agenda recorrencia excepcoes denominadores exportacao", () => 
       "2027-01-11":{overrides:{location:"Pavilhao B"},updatedAt:"2027-01-02T10:00:00.000Z"}},
     createdAt:"2027-01-01T09:00:00.000Z",updatedAt:"2027-01-01T10:00:00.000Z"});
   const occ=G.expandGestaoEvent(ev,"2027-01-01","2027-01-31");
-  assert.deepEqual(occ.map(o=>o.date),["2027-01-04","2027-01-11","2027-01-13"]);
-  assert.equal(occ[1].location,"Pavilhao B");
+  assert.deepEqual(occ.map(o=>o.date),
+    ["2027-01-04","2027-01-06","2027-01-11","2027-01-13"]);
+  assert.equal(occ[1].status,"cancelado"); // cancelada visivel, nao some
+  assert.equal(occ[1].occurrenceId,"ev1@2027-01-06");
+  assert.equal(occ[2].location,"Pavilhao B");
+  assert.deepEqual(ev.attachments[0],{id:"anexo-plano",name:"Plano",
+    url:"https://example.com/plano",kind:"link",note:"versao 1",
+    driveId:"drive-123",offline:true});
+  const weekStore={gestao:{version:1,events:[ev],deletedEvents:{}},treinos:[],fap:null};
+  const week=G.gestaoWeekSummary(weekStore,"Sénior Feminino","2027-01-06");
+  assert.deepEqual(week.events.map(o=>o.date),["2027-01-04"]); // semana exclui cancelada dos denominadores
   assert.equal(occ[0].counts.convocadas,2);
   assert.equal(occ[0].counts.intencao.confirmou,1);
   assert.equal(occ[0].counts.intencao["nao-respondeu"],1);
@@ -726,5 +735,427 @@ ok("gestao etapas2-10 sessoes disponibilidade desenvolvimento biblioteca quadro 
   assert.equal(scrub.gestao.availability.length,0);
   assert.equal(scrub.gestao.development.length,0);
 });
+
+
+ok("gestao records estruturados preservam campos e sentAt aceita data", () => {
+  const rec=G.normalizeGestaoRecord({id:"r-estruturado",kind:"sessao",
+    title:"Sessao estruturada",season:"2026/27",escalao:"Sénior Feminino",
+    teamName:"Equipa A",teamEntityId:"equipa:a-senior",date:"2027-01-04",
+    blocksData:[{title:"6x5",durationMin:20,intensity:8}],
+    eventId:"ev1",trainingId:"t1",templateId:"m1",
+    planned:{durationMin:90,intensity:7},actual:{durationMin:80,intensity:8},
+    focusSource:"tendencias",episodeType:"lesao",start:"2027-01-04",
+    end:"2027-01-20",scaleMin:0,scaleMax:10,
+    attemptsData:[{value:40},{value:42}],position:"Ponta Esq",
+    libraryId:"l1",playbookId:"p1",videoUrl:"https://example.com/video",
+    statRef:"jogo:g1",versionNo:3,parentId:"r-pai",
+    links:[{kind:"playbook",id:"p1"}],packageItems:[{title:"Video"}],
+    boardData:{frames:[{x:20,y:50}]},court:"inteiro",
+    checklistItems:[{title:"Coletes",done:true}],
+    equipmentState:{coletes:"entregue"},generatedKind:"plano-semanal",
+    shareStatus:"pronto",revision:4,parentUpdatedAt:"2027-01-01T10:00:00.000Z",
+    fieldUpdatedAt:{title:"2027-01-02T10:00:00.000Z"},
+    attachments:[{id:"a1",name:"Plano",url:"https://example.com/plano",
+      kind:"pdf",note:"offline",driveId:"drive-1",offline:true}],
+    sentAt:"2027-01-03",createdAt:"2027-01-01T09:00:00.000Z",
+    updatedAt:"2027-01-02T10:00:00.000Z"});
+  assert.equal(rec.season,"2026-27");assert.equal(rec.sentAt,"2027-01-03");
+  assert.equal(rec.blocksData[0].title,"6x5");
+  assert.equal(rec.eventId,"ev1");assert.equal(rec.trainingId,"t1");
+  assert.equal(rec.templateId,"m1");assert.equal(rec.planned.durationMin,90);
+  assert.equal(rec.actual.intensity,8);assert.equal(rec.focusSource,"tendencias");
+  assert.equal(rec.episodeType,"lesao");assert.equal(rec.start,"2027-01-04");
+  assert.equal(rec.end,"2027-01-20");assert.equal(rec.teamEntityId,"equipa:a-senior");
+  assert.equal(rec.scaleMin,0);assert.equal(rec.scaleMax,10);
+  assert.equal(rec.attemptsData[1].value,42);assert.equal(rec.position,"Ponta Esq");
+  assert.equal(rec.libraryId,"l1");assert.equal(rec.playbookId,"p1");
+  assert.match(rec.videoUrl,/example/);assert.equal(rec.statRef,"jogo:g1");
+  assert.equal(rec.versionNo,3);assert.equal(rec.parentId,"r-pai");
+  assert.equal(rec.links[0].id,"p1");assert.equal(rec.packageItems[0].title,"Video");
+  assert.equal(rec.boardData.frames[0].x,20);assert.equal(rec.court,"inteiro");
+  assert.equal(rec.checklistItems[0].done,true);
+  assert.equal(rec.equipmentState.coletes,"entregue");
+  assert.equal(rec.generatedKind,"plano-semanal");assert.equal(rec.shareStatus,"pronto");
+  assert.equal(rec.revision,4);
+  assert.equal(rec.parentUpdatedAt,"2027-01-01T10:00:00.000Z");
+  assert.equal(rec.fieldUpdatedAt.title,"2027-01-02T10:00:00.000Z");
+  assert.equal(rec.attachments[0].driveId,"drive-1");
+  assert.equal(rec.attachments[0].offline,true);
+  const round=G.normalizeGestao({version:1,events:[],deletedEvents:{},
+    sessions:[rec],deletedRecords:{}});
+  assert.deepEqual(round.sessions[0].blocksData,rec.blocksData);
+  assert.equal(round.sessions[0].sentAt,"2027-01-03");
+});
+
+ok("gestao disponibilidade por atleta escalao equipa data e ocorrencia", () => {
+  let g=G.emptyGestao();
+  g=G.upsertGestaoRecord(g,"availability",{id:"disp-ana",kind:"lesao",
+    title:"Limitacao Ana",season:"2026-27",escalao:"Sénior Feminino",
+    teamName:"Equipa A",teamEntityId:"equipa:a-senior",date:"2027-01-01",
+    start:"2027-01-01",end:"2027-01-20",cipa:"A7",nome:"Ana",
+    status:"limitada",episodeType:"lesao",zone:"joelho",
+    restriction:"sem contacto",returnDate:"2027-01-10"},
+    "2027-01-01T10:00:00.000Z");
+  const st=G.gestaoAvailabilityStatus(g,"A7","Sénior Feminino",
+    "equipa:a-senior","2027-01-12");
+  assert.equal(st.status,"limitada");assert.equal(st.active,true);
+  assert.equal(st.overdue,true);assert.equal(st.recordId,"disp-ana");
+  assert.equal(G.gestaoAvailabilityStatus(g,"A7","Sub18 Feminino",
+    "equipa:a-senior","2027-01-12").status,"disponivel");
+  assert.equal(G.gestaoAvailabilityStatus(g,"A7","Sénior Feminino",
+    "equipa:outra","2027-01-12").status,"disponivel");
+  assert.equal(G.gestaoAvailabilityStatus(g,"A7","Sénior Feminino",
+    "equipa:a-senior","2027-01-21").status,"disponivel");
+  const occ={occurrenceId:"ev@2027-01-12",eventId:"ev",date:"2027-01-12",
+    escalao:"Sénior Feminino",teamEntityId:"equipa:a-senior",participants:[
+    {cipa:"A7",numero:7,nome:"Ana",convocada:true,intencao:"confirmou",presenca:"por-registar"},
+    {cipa:"B8",numero:8,nome:"Bia",convocada:true,intencao:"confirmou",presenca:"por-registar"}]};
+  const avail=G.gestaoAvailabilityForOccurrence({gestao:g},occ);
+  assert.equal(avail.counts.total,2);assert.equal(avail.counts.limitada,1);
+  assert.equal(avail.counts.disponivel,1);assert.equal(avail.warnings.length,1);
+  assert.equal(avail.warnings[0].refId,"disp-ana");
+  assert.equal(avail.warnings[0].occurrenceId,"ev@2027-01-12");
+});
+
+ok("gestao carga sessao blocos previsto realizado e carga planeada", () => {
+  const session={id:"s-carga",kind:"sessao",title:"Defesa",season:"2026-27",
+    escalao:"Sénior Feminino",teamName:"Equipa A",date:"2027-01-04",
+    durationMin:90,intensity:7,status:"fechado",
+    planned:{durationMin:90,intensity:7},actual:{durationMin:80,intensity:8},
+    blocksData:[{title:"Aquecimento",durationMin:15,intensity:4},
+      {title:"6x5",durationMin:25,intensity:9}]};
+  const load=G.gestaoSessionLoad(session);
+  assert.equal(load.plannedLoad,630);assert.equal(load.actualLoad,640);
+  assert.equal(load.blockLoad,285);assert.equal(load.deviation,10);
+  assert.ok(Math.abs(load.completionPct-101.6)<0.01);
+  let g=G.upsertGestaoRecord(G.emptyGestao(),"sessions",session,
+    "2027-01-04T10:00:00.000Z");
+  g=G.upsertGestaoRecord(g,"sessions",{...session,id:"s-carga-2",
+    date:"2027-01-06",planned:{durationMin:60,intensity:5},
+    actual:null,status:"planeado",blocksData:[]},"2027-01-04T11:00:00.000Z");
+  g=G.upsertGestaoRecord(g,"sessions",{...session,id:"s-sub18",
+    escalao:"Sub18 Feminino",date:"2027-01-06"},"2027-01-04T12:00:00.000Z");
+  const planned=G.gestaoPlannedLoad({gestao:g},"Sénior Feminino",
+    "2027-01-04","2027-01-10");
+  assert.equal(planned.sessions,2);assert.equal(planned.plannedLoad,930);
+  assert.equal(planned.plannedDurationMin,150);
+  assert.equal(planned.byDate["2027-01-06"],300);
+  assert.equal(planned.byWeek["2027-01-04"],930);
+});
+
+ok("gestao desenvolvimento serie comparacao posicao e biblioteca pesquisa", () => {
+  const records=[
+    {id:"d1",kind:"teste",title:"Salto",indicator:"CMJ",escalao:"Sénior Feminino",
+     teamName:"Equipa A",date:"2026-09-01",cipa:"A7",nome:"Ana",value:40,unit:"cm",position:"Ponta Esq"},
+    {id:"d2",kind:"teste",title:"Salto",indicator:"CMJ",escalao:"Sénior Feminino",
+     teamName:"Equipa A",date:"2027-01-10",cipa:"A7",nome:"Ana",unit:"cm",
+     position:"Ponta Esq",attemptsData:[{value:42},{value:44}]},
+    {id:"d3",kind:"teste",title:"Salto",indicator:"CMJ",escalao:"Sénior Feminino",
+     teamName:"Equipa A",date:"2027-01-10",cipa:"B8",nome:"Bia",value:38,unit:"cm",position:"Ponta Esq"},
+    {id:"d4",kind:"teste",title:"Salto",indicator:"CMJ",escalao:"Sub18 Feminino",
+     teamName:"Equipa A",date:"2027-01-10",cipa:"C9",nome:"Cris",value:50,unit:"cm",position:"Ponta Esq"}];
+  const series=G.gestaoDevelopmentSeries(records,"A7","Salto");
+  assert.equal(series.n,2);assert.equal(series.first.value,40);
+  assert.equal(series.last.value,44);assert.equal(series.delta,4);
+  assert.equal(series.deltaPct,10);assert.equal(series.trend,"subida");
+  const comp=G.gestaoComparison(records,{escalao:"Sénior Feminino",
+    position:"Ponta Esq",title:"Salto"});
+  assert.equal(comp.n,2);assert.equal(comp.mean,41);assert.equal(comp.median,41);
+  assert.equal(comp.rows[0].nome,"Ana");assert.equal(comp.rows[0].rank,1);
+  assert.equal(comp.rows[0].percentile,100);assert.equal(comp.rows[1].deltaMean,-3);
+  const library=[
+    {id:"l1",kind:"exercicio",title:"Superioridade 6x5",escalao:"Sénior Feminino",
+     category:"tatica",objective:"fechar centro",positions:"Ponta Esq, Central",
+     tags:["6x5"],favourite:true,description:"Exercicio de superioridade"},
+    {id:"l2",kind:"exercicio",title:"Transicao",escalao:"Sénior Feminino",
+     category:"fisico",objective:"correr",positions:"Ponta Dir",tags:["contra-ataque"]},
+    {id:"l3",kind:"documento",title:"Superioridade arquivo",escalao:"Sénior Feminino",
+     category:"tatica",archived:true}];
+  const found=G.gestaoLibrarySearch(library,"superioridade 6x5",
+    {escalao:"Sénior Feminino",category:"tatica",position:"Ponta Esq"});
+  assert.deepEqual(found.map(r=>r.id),["l1"]);assert.ok(found[0].score>10);
+  assert.equal(G.gestaoLibrarySearch(library,"superioridade",
+    {includeArchived:true}).length,2);
+});
+
+ok("gestao comunicacao todos tipos relatorio individual e faltas repetidas", () => {
+  const mkEvent=(id,date,presenca,intencao="confirmou")=>({id,type:"treino",
+    title:"Treino "+date,season:"2026-27",escalao:"Sénior Feminino",
+    teamName:"Equipa A",date,startTime:"19:00",endTime:"20:30",
+    location:"Pavilhao",participants:[
+      {cipa:"A7",numero:7,nome:"Ana",convocada:true,intencao,presenca,
+       updatedAt:"2027-01-01T10:00:00.000Z"},
+      {cipa:"B8",numero:8,nome:"Bia",convocada:true,intencao:"confirmou",
+       presenca:"presente",updatedAt:"2027-01-01T10:00:00.000Z"}],
+    createdAt:"2027-01-01T09:00:00.000Z",updatedAt:"2027-01-01T10:00:00.000Z"});
+  let g=G.emptyGestao();
+  [mkEvent("ev-a","2027-01-05","ausente"),mkEvent("ev-b","2027-01-12","ausente"),
+   mkEvent("ev-c","2027-01-19","presente"),
+   {id:"ev-jogo",type:"jogo",title:"Equipa A x Equipa B",season:"2026-27",
+    escalao:"Sénior Feminino",teamName:"Equipa A",date:"2027-01-09",
+    startTime:"18:30",arrivalTime:"17:30",location:"Pavilhao",
+    fapRef:"fap:1",participants:mkEvent("x","2027-01-09","por-registar").participants,
+    attachments:[{id:"an1",name:"Plano jogo",url:"https://example.com/plano",
+      kind:"pdf",note:"",driveId:"drive-jogo",offline:true}],
+    createdAt:"2027-01-01T09:00:00.000Z",updatedAt:"2027-01-01T10:00:00.000Z"}
+  ].forEach(e=>{g=G.upsertGestaoEvent(g,e,"2027-01-01T10:00:00.000Z");});
+  g=G.upsertGestaoRecord(g,"library",{id:"pacote-1",kind:"plano-adversario",
+    title:"Plano adversario",escalao:"Sénior Feminino",teamName:"Equipa A",
+    eventId:"ev-jogo",packageItems:[{title:"Video adversario",
+      url:"https://example.com/video"}],
+    checklistItems:[{title:"Coletes",done:true},{title:"Bolas",done:false}]},
+    "2027-01-02T10:00:00.000Z");
+  g=G.upsertGestaoRecord(g,"development",{id:"dev-ana",kind:"teste",
+    title:"Salto",escalao:"Sénior Feminino",teamName:"Equipa A",
+    date:"2027-01-10",cipa:"A7",nome:"Ana",value:44,unit:"cm"},
+    "2027-01-10T10:00:00.000Z");
+  const store={gestao:g,treinos:[],fap:null};
+  const repeated=G.gestaoRepeatedAbsences(store,"Sénior Feminino","2027-01-20");
+  assert.equal(repeated.length,1);assert.equal(repeated[0].cipa,"A7");
+  assert.equal(repeated[0].faltas,2);assert.equal(repeated[0].convocadas,4);
+  assert.equal(repeated[0].pct,50);
+  assert.equal(repeated[0].lastOccurrenceId,"ev-b@2027-01-12");
+  const individual=G.gestaoIndividualReport(store,"A7","Sénior Feminino","2027-01-20");
+  assert.equal(individual.nome,"Ana");assert.equal(individual.presencas.presentes,1);
+  assert.equal(individual.presencas.convocadas,4);
+  assert.match(individual.text,/1\/4 \(25%\)/);
+  assert.match(individual.text,/Faltas repetidas.*2\/4 \(50%\)/);
+  assert.match(individual.text,/Salto 44 cm/);
+  assert.match(G.gestaoCommunicationText(store,"plano-semanal",
+    {escalao:"Sénior Feminino",today:"2027-01-06"}),/PLANO SEMANAL/);
+  assert.match(G.gestaoCommunicationText(store,"plano-semanal",
+    {escalao:"Sénior Feminino",today:"2027-01-06"}),/Equipa A x Equipa B/);
+  const occ=G.gestaoOccurrences(store,"2027-01-09","2027-01-09")
+    .find(o=>o.eventId==="ev-jogo");
+  assert.match(G.gestaoCommunicationText(store,"convocatoria",
+    {occurrenceId:occ.occurrenceId,today:"2027-01-06"}),/CONVOCATÓRIA/);
+  const change=G.gestaoCommunicationText(store,"alteracao-horario",
+    {occurrenceId:occ.occurrenceId,today:"2027-01-06",
+     previous:{date:"2027-01-09",startTime:"17:00",location:"Pavilhao B"}});
+  assert.match(change,/Hora: 17:00 → 18:30/);
+  assert.match(change,/Local: Pavilhao B → Pavilhao/);
+  const pack=G.gestaoCommunicationText(store,"pacote-jogo",
+    {occurrenceId:occ.occurrenceId,today:"2027-01-06"});
+  assert.match(pack,/PACOTE DE JOGO/);assert.match(pack,/Video adversario/);
+  assert.match(pack,/\[x\] Coletes/);assert.match(pack,/Plano jogo/);
+  assert.match(G.gestaoCommunicationText(store,"resumo",
+    {escalao:"Sénior Feminino",today:"2027-01-06"}),/RELATÓRIO SEMANAL/);
+});
+
+ok("gestao csv all preview erros validos e importacao auditada", () => {
+  let g=G.upsertGestaoRecord(G.emptyGestao(),"development",
+    {id:"d-csv",kind:"teste",title:"Salto; vertical",season:"2026-27",
+     escalao:"Sénior Feminino",teamName:"Equipa A",date:"2027-01-10",
+     cipa:"A7",nome:"Ana",value:44,unit:"cm",
+     attemptsData:[{value:42},{value:44}],sentAt:"2027-01-10"},
+    "2027-01-10T10:00:00.000Z");
+  g=G.upsertGestaoEvent(g,{id:"ev-csv",type:"reuniao",title:"Reuniao CSV",
+    season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
+    date:"2027-01-11",participants:[]},"2027-01-10T11:00:00.000Z");
+  const csv=G.gestaoCsvAll(g);
+  assert.match(csv,/collection;id;kind;title/);
+  assert.match(csv,/"development";"d-csv";"teste";"Salto; vertical"/);
+  assert.match(csv,/"events";"ev-csv";"reuniao";"Reuniao CSV"/);
+  const preview=G.parseGestaoCsvPreview(csv);
+  assert.equal(preview.valid,true);assert.ok(preview.rows.length>=3);
+  assert.equal(preview.rows.find(r=>r.id==="d-csv").attemptsData[1].value,44);
+  assert.equal(preview.rows.find(r=>r.id==="ev-csv").collection,"events");
+  const bad=G.parseGestaoCsvPreview(
+    "id;title;date;value;sentAt\n"+
+    "x1;Salto;2027-02-30;abc;ontem\n"+
+    "x1;;2027-01-10;42;2027-01-10","development");
+  assert.equal(bad.valid,false);assert.equal(bad.rows.length,0);
+  assert.ok(bad.errors.some(e=>e.line===2&&e.field==="date"));
+  assert.ok(bad.errors.some(e=>e.line===2&&e.field==="value"));
+  assert.ok(bad.errors.some(e=>e.line===3&&e.field==="id"));
+  assert.ok(bad.errors.some(e=>e.line===3&&e.field==="title"));
+  const good=G.parseGestaoCsvPreview(
+    "title;escalao;teamName;date;nome;value;unit;sentAt\n"+
+    "Sprint;Sénior Feminino;Equipa A;2027-01-04;Ana;3,2;s;2027-01-04",
+    "development");
+  assert.equal(good.valid,true);assert.equal(good.rows[0].value,3.2);
+  assert.equal(good.rows[0].sentAt,"2027-01-04");
+  const imported=G.gestaoImportRecords(G.emptyGestao(),"development",
+    good.rows,"2027-01-05T10:00:00.000Z","aparelho-teste");
+  assert.equal(imported.development.length,1);
+  assert.ok(imported.audit.some(r=>r.generatedKind==="importar"));
+});
+
+ok("gestao merge field-level records eventos conflitos visiveis e audit", () => {
+  const baseRecord={id:"r-merge",kind:"sessao",title:"Titulo base",
+    season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
+    date:"2027-01-04",objective:"base",notes:"base"};
+  const base=G.upsertGestaoRecord(G.emptyGestao(),"sessions",baseRecord,
+    "2027-01-01T10:00:00.000Z","local");
+  const local=G.upsertGestaoRecord(base,"sessions",
+    {...base.sessions[0],title:"Titulo local",objective:"objectivo local"},
+    "2027-01-02T10:00:00.000Z","local");
+  const remote=G.upsertGestaoRecord(base,"sessions",
+    {...base.sessions[0],title:"Titulo remoto",notes:"nota remota"},
+    "2027-01-03T10:00:00.000Z","remoto");
+  const merged=G.mergeGestao(local,remote);
+  assert.equal(merged.sessions[0].title,"Titulo remoto");
+  assert.equal(merged.sessions[0].objective,"objectivo local");
+  assert.equal(merged.sessions[0].notes,"nota remota");
+  const conflict=merged.conflicts.find(c=>c.collection==="sessions"&&
+    c.recordId==="r-merge"&&c.field==="title");
+  assert.ok(conflict);assert.equal(conflict.localValue,"Titulo local");
+  assert.equal(conflict.remoteValue,"Titulo remoto");
+  assert.equal(conflict.chosenValue,"Titulo remoto");
+  assert.equal(conflict.parentUpdatedAt,"2027-01-01T10:00:00.000Z");
+  assert.equal(G.mergeGestao(merged,merged).conflicts
+    .filter(c=>c.id===conflict.id).length,1);
+  const remoteAgain=G.upsertGestaoRecord(remote,"sessions",
+    {...remote.sessions[0],notes:"nota remota 2"},
+    "2027-01-03T12:00:00.000Z","remoto");
+  assert.equal(G.mergeGestao(local,remoteAgain).sessions[0].objective,
+    "objectivo local");
+  const baseEvent={id:"ev-merge",type:"treino",title:"Treino base",
+    season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
+    date:"2027-01-04",location:"Pavilhao A",notes:"base",participants:[]};
+  const eventBase=G.upsertGestaoEvent(G.emptyGestao(),baseEvent,
+    "2027-01-01T10:00:00.000Z","local");
+  const eventLocal=G.upsertGestaoEvent(eventBase,
+    {...eventBase.events[0],title:"Treino local",location:"Pavilhao B"},
+    "2027-01-02T10:00:00.000Z","local");
+  const eventRemote=G.upsertGestaoEvent(eventBase,
+    {...eventBase.events[0],title:"Treino remoto",notes:"nota remota"},
+    "2027-01-03T10:00:00.000Z","remoto");
+  const eventMerged=G.mergeGestao(eventLocal,eventRemote);
+  assert.equal(eventMerged.events[0].title,"Treino remoto");
+  assert.equal(eventMerged.events[0].location,"Pavilhao B");
+  assert.equal(eventMerged.events[0].notes,"nota remota");
+  assert.ok(eventMerged.conflicts.some(c=>c.collection==="events"&&
+    c.field==="title"&&c.eventId==="ev-merge"));
+  const auditKinds=eventMerged.audit.map(r=>r.generatedKind);
+  assert.ok(auditKinds.includes("criar"));assert.ok(auditKinds.includes("editar"));
+  const deletedEvent=G.removeGestaoEvent(eventMerged,"ev-merge",
+    "2027-01-04T10:00:00.000Z","local");
+  assert.ok(deletedEvent.audit.some(r=>r.generatedKind==="apagar"&&
+    r.statRef==="events:ev-merge"));
+  const deletedRecord=G.removeGestaoRecord(merged,"sessions","r-merge",
+    "2027-01-04T10:00:00.000Z","local");
+  assert.ok(deletedRecord.audit.some(r=>r.generatedKind==="apagar"&&
+    r.statRef==="sessions:r-merge"));
+  const entry=G.gestaoAuditEntry("importar","development",
+    {id:"d1",title:"Salto",escalao:"Sénior Feminino"},
+    "2027-01-05T10:00:00.000Z","aparelho-x","lote CSV");
+  assert.equal(entry.generatedKind,"importar");
+  assert.equal(entry.statRef,"development:d1");
+  assert.match(entry.notes,/importar.*lote CSV.*aparelho-x/);
+});
+
+ok("gestao alertas refs exactas faltas repetidas e testes antigos percentagem", () => {
+  const participant=(cipa,nome,presenca,intencao="confirmou")=>({cipa,
+    numero:cipa==="A7"?7:8,nome,convocada:true,intencao,presenca,
+    updatedAt:"2027-01-01T10:00:00.000Z"});
+  const event=(id,date,anaPresenca,intencao="confirmou")=>({id,type:"treino",
+    title:"Treino "+date,season:"2026-27",escalao:"Sénior Feminino",
+    teamName:"Equipa A",date,participants:[
+      participant("A7","Ana",anaPresenca,intencao),
+      participant("B8","Bia","presente")],
+    createdAt:"2027-01-01T09:00:00.000Z",updatedAt:"2027-01-01T10:00:00.000Z"});
+  let g=G.emptyGestao();
+  [event("ev-1","2027-01-05","ausente"),event("ev-2","2027-01-12","ausente"),
+   event("ev-3","2027-01-20","por-registar","nao-respondeu")]
+    .forEach(e=>{g=G.upsertGestaoEvent(g,e,"2027-01-01T10:00:00.000Z");});
+  const add=(col,rec)=>{g=G.upsertGestaoRecord(g,col,rec,
+    "2027-01-15T10:00:00.000Z");};
+  add("development",{id:"teste-antigo",kind:"teste",title:"Salto",
+    escalao:"Sénior Feminino",teamName:"Equipa A",date:"2026-09-01",
+    cipa:"A7",nome:"Ana",value:40,unit:"cm"});
+  add("development",{id:"teste-novo",kind:"teste",title:"Salto",
+    escalao:"Sénior Feminino",teamName:"Equipa A",date:"2027-01-10",
+    cipa:"B8",nome:"Bia",value:38,unit:"cm"});
+  add("availability",{id:"disp-1",kind:"lesao",title:"Retorno Ana",
+    escalao:"Sénior Feminino",teamName:"Equipa A",date:"2027-01-01",
+    cipa:"A7",nome:"Ana",status:"limitada",restriction:"sem contacto",
+    returnDate:"2027-01-18"});
+  add("operation",{id:"op-1",kind:"documento-admin",title:"Exame Ana",
+    escalao:"Sénior Feminino",teamName:"Equipa A",cipa:"A7",nome:"Ana",
+    dueDate:"2027-01-19",status:"activo"});
+  const alerts=G.gestaoAlerts({gestao:g,treinos:[],fap:null},"2027-01-20");
+  const nao=alerts.find(a=>a.kind==="nao-respondidas");
+  assert.equal(nao.refTab,"agenda");assert.equal(nao.refId,"ev-3");
+  assert.equal(nao.occurrenceId,"ev-3@2027-01-20");
+  assert.match(nao.detail,/1\/2 convocadas \(50%\)/);
+  const faltas=alerts.find(a=>a.kind==="faltas-repetidas");
+  assert.equal(faltas.refTab,"agenda");assert.equal(faltas.refId,"A7");
+  assert.equal(faltas.occurrenceId,"ev-2@2027-01-12");
+  assert.equal(faltas.pct,66.7);assert.match(faltas.detail,/2\/3/);
+  const teste=alerts.find(a=>a.kind==="teste");
+  assert.equal(teste.refTab,"desenvolvimento");assert.equal(teste.refId,"teste-antigo");
+  assert.equal(teste.occurrenceId,"");assert.equal(teste.pct,50);
+  assert.match(teste.detail,/1\/2 testes actuais antigos \(50%\)/);
+  assert.equal(alerts.find(a=>a.kind==="retorno").refId,"disp-1");
+  assert.equal(alerts.find(a=>a.kind==="operacao").refTab,"operacao");
+  assert.equal(alerts.find(a=>a.kind==="operacao").refId,"op-1");
+  assert.ok(alerts.every(a=>a.ref===a.refTab&&"refId" in a&&"occurrenceId" in a));
+});
+
+ok("gestao arquivar epoca eventos e records sem apagar outras epocas", () => {
+  let g=G.emptyGestao();
+  g=G.upsertGestaoEvent(g,{id:"ev-antigo",type:"reuniao",title:"Reuniao antiga",
+    season:"2025-26",escalao:"Sénior Feminino",teamName:"Equipa A",
+    date:"2026-01-10",participants:[]},"2026-01-01T10:00:00.000Z");
+  g=G.upsertGestaoEvent(g,{id:"ev-actual",type:"reuniao",title:"Reuniao actual",
+    season:"2026-27",escalao:"Sénior Feminino",teamName:"Equipa A",
+    date:"2027-01-10",participants:[]},"2027-01-01T10:00:00.000Z");
+  g=G.upsertGestaoRecord(g,"sessions",{id:"s-antiga",kind:"sessao",
+    title:"Sessao antiga",season:"2025-26",escalao:"Sénior Feminino",
+    teamName:"Equipa A",date:"2026-01-10"},"2026-01-01T10:00:00.000Z");
+  g=G.upsertGestaoRecord(g,"library",{id:"l-sem-epoca",kind:"exercicio",
+    title:"Exercicio reutilizavel",escalao:"Sénior Feminino",
+    teamName:"Equipa A"},"2026-01-01T10:00:00.000Z");
+  const archived=G.gestaoArchiveSeason(g,"2025/26","2027-06-01T10:00:00.000Z");
+  assert.equal(archived.events.find(e=>e.id==="ev-antigo").archived,true);
+  assert.equal(archived.events.find(e=>e.id==="ev-actual").archived,false);
+  assert.equal(archived.sessions[0].archived,true);
+  assert.equal(archived.library[0].archived,false);
+  assert.ok(archived.audit.some(r=>r.generatedKind==="arquivar"&&
+    /eventos 1 · registos 1/.test(r.notes)));
+  const occ=G.gestaoOccurrences({gestao:archived,treinos:[],fap:null},
+    "2026-01-01","2027-01-31");
+  assert.deepEqual(occ.map(o=>o.eventId),["ev-actual"]);
+});
+
+ok("gestao scrub atleta anonimiza nome sem cipa audit comunicacao notas titulos", () => {
+  let g=G.emptyGestao();
+  g=G.upsertGestaoEvent(g,{id:"ev-scrub",type:"treino",
+    title:"Treino Maria Beatriz Leao",season:"2026-27",
+    escalao:"Sénior Feminino",teamName:"Equipa A",date:"2027-01-04",
+    notes:"Maria Leao com carga reduzida",participants:[
+      {cipa:"M9",numero:9,nome:"Maria Beatriz Leao",convocada:true,
+       intencao:"confirmou",presenca:"presente",
+       updatedAt:"2027-01-01T10:00:00.000Z"},
+      {cipa:"B8",numero:8,nome:"Bia",convocada:true,intencao:"confirmou",
+       presenca:"presente",motivo:"trabalhou com Maria Leao",
+       updatedAt:"2027-01-01T10:00:00.000Z"}]},
+    "2027-01-01T10:00:00.000Z");
+  g=G.upsertGestaoRecord(g,"operation",{id:"op-maria",kind:"documento-admin",
+    title:"Exame Maria Beatriz Leao",escalao:"Sénior Feminino",
+    teamName:"Equipa A",cipa:"M9",nome:"Maria Beatriz Leao",
+    dueDate:"2027-01-20"},"2027-01-02T10:00:00.000Z");
+  g=G.upsertGestaoRecord(g,"communications",{id:"com-sem-cipa",
+    kind:"registo-envio",title:"Aviso Maria Leao",escalao:"Sénior Feminino",
+    teamName:"Equipa A",date:"2027-01-03",channel:"WhatsApp",
+    message:"Maria Beatriz Leao chega mais tarde. Maria Leao confirmou.",
+    notes:"Falar com Maria Leao",sentAt:"2027-01-03"},
+    "2027-01-03T10:00:00.000Z");
+  g=G.upsertGestaoRecord(g,"library",{id:"lib-sem-cipa",kind:"documento",
+    title:"Plano Maria Leao",escalao:"Sénior Feminino",teamName:"Equipa A",
+    description:"Exercicios para Maria Beatriz Leao",
+    blocksData:[{title:"Bloco Maria Leao"}]},"2027-01-03T11:00:00.000Z");
+  const scrub=G.removeAthleteFromGestao(g,"M9");
+  const json=JSON.stringify(scrub.gestao);
+  assert.equal(scrub.gestao.events[0].participants.length,1);
+  assert.equal(scrub.gestao.operation.length,0);
+  assert.equal(scrub.gestao.communications.length,1);
+  assert.match(scrub.gestao.communications[0].message,/Atleta removida/);
+  assert.doesNotMatch(json,/Maria Beatriz|Maria Leao|M9/);
+  assert.ok(scrub.anonymized>=3);assert.ok(scrub.removed>=1);
+  assert.ok(scrub.namesKnown>=2);
+});
+
 
 console.log(n + "/" + n + " testes contratos OK");

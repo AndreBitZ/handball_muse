@@ -1,13 +1,16 @@
 // handball_muse nucleo lazy: relatorios/leitura/treino/pos-jogo so quando
 // abertos (bloco C, extraido de contexto.mjs sem mudar comportamento).
-import { ctx, registerModule } from "./contexto.mjs?v=v8.135.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.135.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.136.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.136.0";
 
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
   leitura: ["./14c-fase4-ui.mjs"],
   treino: ["./11-etapa3-treino.mjs"],
-  gestao: ["./40-gestao-ui.mjs", "./41-gestao-modulos-ui.mjs"],
+  gestao: ["./41a-gestao-modulos-base.mjs",
+    "./41b-gestao-biblioteca-quadro.mjs",
+    "./41c-gestao-operacao-relatorios.mjs",
+    "./41-gestao-modulos-ui.mjs", "./40-gestao-ui.mjs"],
   // Prioridade 6: pos-jogo (24-30) fora do arranque/Ao vivo no iPad.
   // So carrega ao abrir a aba Video de um jogo terminado; 22 fica no
   // nucleo porque store/sync/apagamentos precisam dos metadados.

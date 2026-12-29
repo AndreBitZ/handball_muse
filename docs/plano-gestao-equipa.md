@@ -281,3 +281,8 @@ Adiar: quadro táctico completo, formulários complexos, importação automátic
 ## Estado 29 Dec 2026 madrugada
 
 Etapas 1–10 implementadas localmente em v8.135.0: agenda/convocatórias/presenças, sessões/microciclo/modelos, disponibilidade/retorno, desenvolvimento/testes/CSV, biblioteca, quadro táctico, operação, comunicação exportável, Coach OS/relatórios/alertas e arquivo/import-export/auditoria. Sem contas/chat/AI/GPS/tracking/MP4/Nvidia. Publicação depende de aprovação GitHub; prova no aparelho pendente.
+
+
+## Correcção pós-auditoria 29 Dec 2026
+
+Auditoria v8.135.0 classificou aplicação ponta a ponta em 35–40%. v8.136.0 corrige gaps: agenda dia/semana/mês, toque/motivo, Session Builder estruturado, disponibilidade derivada, desenvolvimento/testes/gráficos, biblioteca pesquisável, quadro por toque/arrastar/PNG, operação estruturada, comunicação gerada/partilhável, Coach OS com carga prevista/alertas exactos, CSV/import/arquivo/conflitos/auditoria completos e testes específicos. Prova no aparelho e uso real continuam pendentes.

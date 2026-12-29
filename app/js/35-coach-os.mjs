@@ -3,14 +3,15 @@
 // rendimento senior/Sub18 nunca se mistura. Carga fisica total e da pessoa.
 // Le apenas dados registados e recuperacao manual declarada. Sem score,
 // sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.135.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.135.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.135.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.135.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.135.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.135.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.135.0";
-import { gestaoWeekSummary, gestaoAlerts, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.135.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.136.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.136.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.136.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.136.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.136.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.136.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.136.0";
+import { gestaoWeekSummary, gestaoAlerts, GESTAO_TYPES,
+  HandballGestao } from "./39-gestao.mjs?v=v8.136.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -30,6 +31,139 @@ const fixtureDate = v => { const t = String(v || "").trim();
 const same = (a, b) => !!(a && b && HandballIdentity.sameTeamIdentity(a, b));
 const f2 = v => v == null || !Number.isFinite(v) ? "—" : v.toFixed(2).replace(".", ",");
 const pct = (n, d) => d ? Math.round(100 * n / d) + "%" : "—";
+
+// --- Gestão: registo exacto, carga prevista e faltas repetidas ---
+// Helpers do domínio (39) são usados quando existirem; sem eles, o
+// fallback local lê as mesmas ocorrências/registos normalizados.
+// Nunca inventa: denominadores sempre visíveis, sénior/Sub18 separados.
+const gestaoHelper = (...fns) =>
+  fns.find(f => typeof f === "function") || null;
+const ALERT_TAB_BY_KIND = { "nao-respondidas": "agenda", faltas: "agenda",
+  retorno: "disponibilidade", limitacao: "disponibilidade",
+  disponibilidade: "disponibilidade", operacao: "operacao",
+  teste: "desenvolvimento", desenvolvimento: "desenvolvimento",
+  sessao: "sessoes", carga: "sessoes", semana: "semana" };
+const ALERT_COLLECTION_BY_TAB = { disponibilidade: "availability",
+  operacao: "operation", desenvolvimento: "development",
+  sessoes: "sessions", biblioteca: "library", quadro: "boards",
+  comunicacao: "communications", arquivo: "audit" };
+function coachAlertExactTarget(store, alert, today) {
+  // 1) O domínio já pode entregar o alvo exacto no alerta.
+  const tab = alert.tab || alert.refTab || ALERT_TAB_BY_KIND[alert.kind] ||
+    alert.ref || "semana";
+  let record = typeof alert.record === "string" ? alert.record : "";
+  if (!record && alert.record && typeof alert.record === "object")
+    record = (alert.record.collection || ALERT_COLLECTION_BY_TAB[tab] || "") +
+      ":" + (alert.record.id || "");
+  if (!record && alert.kind === "conflito" && (alert.refId || alert.id))
+    record = "conflicts:" + (alert.refId || alert.id);
+  if (!record && !alert.occurrenceId &&
+      (alert.recordId || alert.refId) &&
+      (alert.collection || ALERT_COLLECTION_BY_TAB[tab]) &&
+      !["nao-respondidas", "faltas", "faltas-repetidas"].includes(alert.kind))
+    record = (alert.collection || ALERT_COLLECTION_BY_TAB[tab]) + ":" +
+      (alert.recordId || alert.refId);
+  let occurrence = alert.occurrenceId || alert.occurrence || "";
+  if (record && !record.includes(":") &&
+      (alert.collection || ALERT_COLLECTION_BY_TAB[tab]))
+    record = (alert.collection || ALERT_COLLECTION_BY_TAB[tab]) + ":" + record;
+  if (record.endsWith(":") ) record = "";
+  if (record || occurrence) return { tab, record, occurrence };
+  // 2) Fallback: derivar do registo/ocorrência que originou o alerta.
+  const book = HandballGestao.normalizeGestao(store?.gestao);
+  const collection = alert.collection || ALERT_COLLECTION_BY_TAB[tab];
+  if (collection && Array.isArray(book[collection])) {
+    const detail = String(alert.detail || "");
+    const rows = book[collection].filter(r =>
+      normalizeEscalao(r.escalao, r.escalao) === alert.escalao && !r.archived);
+    const hit = rows.find(r => detail.startsWith((r.nome || "") + " ·") ||
+        (r.title && detail.startsWith(r.title + " ·")) ||
+        (r.nome && detail.includes(r.nome)) ||
+        (r.title && detail.includes(r.title))) ||
+      rows.find(r => r.status !== "fechado" && r.status !== "devolvido") || rows[0];
+    if (hit) return { tab, record: collection + ":" + hit.id, occurrence: "" };
+  }
+  // Alertas de semana: ocorrência exacta (não respondidas / falta recente).
+  const from = HandballGestao.gestaoAddDays(today, -13);
+  const to = HandballGestao.gestaoAddDays(today, 7);
+  const occ = HandballGestao.gestaoOccurrences(store, from, to, { includeFap: true })
+    .filter(o => normalizeEscalao(o.escalao, o.escalao) === alert.escalao &&
+      o.status !== "cancelado");
+  const hit = alert.kind === "faltas"
+    ? [...occ].reverse().find(o => (o.counts?.presenca?.ausente || 0) > 0)
+    : occ.find(o => o.date >= today &&
+        (o.counts?.intencao?.["nao-respondeu"] || 0) > 0) ||
+      occ.find(o => (o.counts?.intencao?.["nao-respondeu"] || 0) > 0);
+  return { tab: hit ? "agenda" : tab, record: "",
+    occurrence: hit ? hit.occurrenceId : "" };
+}
+function coachPlannedLoad(store, label, today) {
+  const helper = gestaoHelper(HandballGestao.gestaoPlannedLoad);
+  if (helper) {
+    try {
+      const monday = HandballGestao.gestaoWeekMonday(today);
+      const out = helper(store, label, monday,
+        HandballGestao.gestaoAddDays(monday, 6));
+      if (out && typeof out === "object") return {
+        minutes: Math.round(Number(out.plannedDurationMin ?? out.minutes ??
+          out.minutos ?? out.durationMin) || 0),
+        load: Math.round(Number(out.plannedLoad ?? out.load ?? out.carga ??
+          out.rpeLoad) || 0),
+        sessions: Number(out.sessions ?? out.sessoes) || 0,
+        events: Number(out.events ?? out.eventos) || 0,
+        source: "dominio" };
+    } catch { /* fallback abaixo */ }
+  }
+  const monday = HandballGestao.gestaoWeekMonday(today);
+  const sunday = HandballGestao.gestaoAddDays(monday, 6);
+  const book = HandballGestao.normalizeGestao(store?.gestao);
+  const sessions = book.sessions.filter(r =>
+    normalizeEscalao(r.escalao, r.escalao) === label && !r.archived &&
+    r.date >= monday && r.date <= sunday && r.status !== "cancelado");
+  const occ = HandballGestao.gestaoOccurrences(store, monday, sunday,
+    { includeFap: true }).filter(o =>
+    normalizeEscalao(o.escalao, o.escalao) === label && o.status !== "cancelado");
+  const hhmm = v => { const m = String(v || "").match(/^(\d{2}):(\d{2})$/);
+    return m ? Number(m[1]) * 60 + Number(m[2]) : null; };
+  let minutes = 0, load = 0;
+  sessions.forEach(r => { const d = Number(r.durationMin) || 0;
+    minutes += d; load += Math.round(d * (Number(r.intensity) || 0)); });
+  occ.forEach(o => { const a = hhmm(o.startTime), b = hhmm(o.endTime);
+    if (a != null && b != null && b > a) minutes += b - a; });
+  return { minutes, load, sessions: sessions.length, events: occ.length,
+    source: "fallback" };
+}
+function coachRepeatedAbsences(store, label, today) {
+  const helper = gestaoHelper(HandballGestao.gestaoRepeatedAbsences);
+  if (helper) {
+    try {
+      const out = helper(store, label, today);
+      const rows = Array.isArray(out) ? out : out?.rows;
+      if (Array.isArray(rows)) return rows.map(r => ({
+        numero: r.numero ?? null, nome: r.nome || r.name || "",
+        ausentes: Number(r.ausentes ?? r.absences ?? r.faltas) || 0,
+        convocadas: Number(r.convocadas ?? r.total ?? r.denominador) || 0,
+        occurrence: r.lastOccurrenceId || r.occurrenceId || r.occurrence || "" }))
+        .filter(r => r.nome && r.ausentes >= 2);
+    } catch { /* fallback abaixo */ }
+  }
+  const from = HandballGestao.gestaoAddDays(today, -27);
+  const occ = HandballGestao.gestaoOccurrences(store, from, today,
+    { includeFap: true }).filter(o =>
+    normalizeEscalao(o.escalao, o.escalao) === label && o.status !== "cancelado");
+  const byAthlete = new Map();
+  occ.forEach(o => (o.participants || []).filter(p => p.convocada !== false)
+    .forEach(p => {
+      const key = HandballGestao.gestaoAthleteKey(p);
+      const row = byAthlete.get(key) || { numero: p.numero ?? null,
+        nome: p.nome, ausentes: 0, convocadas: 0, occurrence: "" };
+      row.convocadas++;
+      if (p.presenca === "ausente") { row.ausentes++; row.occurrence = o.occurrenceId; }
+      byAthlete.set(key, row);
+    }));
+  return [...byAthlete.values()].filter(r => r.ausentes >= 2)
+    .sort((a, b) => b.ausentes - a.ausentes || b.convocadas - a.convocadas);
+}
 
 function teamIdentityFor(store, esc) {
   const prefs = HandballCoachCoverage.normalizeCoachOsPrefs(store?.coachOs)
@@ -197,7 +331,10 @@ export function coachOs(store, now = new Date()) {
     return { ...esc, ...teamIdentityFor(store, esc), candidates, next,
       week: weekTrainings(store, esc.label, today),
       gestao: gestaoWeekSummary(store, esc.label, today),
-      gestaoAlerts: gestaoAlerts(store, today).filter(a=>a.escalao===esc.label),
+      gestaoPlannedLoad: coachPlannedLoad(store, esc.label, today),
+      gestaoRepeatedAbsences: coachRepeatedAbsences(store, esc.label, today),
+      gestaoAlerts: gestaoAlerts(store, today).filter(a=>a.escalao===esc.label)
+        .map(a => ({ ...a, ...coachAlertExactTarget(store, a, today) })),
       load: athleteLoad(store, esc.label, today),
       state: teamState(store, esc.label, candidates),
       recovery: HandballRecovery.recoverySummary(store?.recuperacao, esc.label, today),
@@ -318,8 +455,10 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
         <span>${w.focus.length ? "Foco: " + escHtml(w.focus.join(" · ")) : "Sem foco registado esta semana."}</span>
         <span>Gestão: ${e.gestao.events.length} evento(s) · convocadas ${e.gestao.convocadas} · não responderam ${e.gestao.naoRespondidas}/${e.gestao.convocadas} · confirmaram ${e.gestao.confirmadas}/${e.gestao.convocadas} · não vêm ${e.gestao.naoVem}/${e.gestao.convocadas}</span>
         <span>Presenças recentes ${e.gestao.presencasRecentes}/${e.gestao.denominadorRecente} · ausentes ${e.gestao.faltasRecentes}/${e.gestao.denominadorRecente}</span>
-        ${e.gestaoAlerts.length?e.gestaoAlerts.slice(0,4).map(a=>`<button class="hm-btn coachGestaoBtn" data-coach-gestao-tab="${escHtml(a.ref)}">⚠ ${escHtml(a.title)} · ${escHtml(a.detail)}</button>`).join(""):`<span>Sem alertas de gestão.</span>`}
-        ${e.gestao.next.length?e.gestao.next.map(o=>`<button class="hm-btn coachGestaoBtn" data-coach-gestao="${escHtml(o.occurrenceId)}">${escHtml(fmtDay(o.date))} ${escHtml(o.startTime||"")} · ${escHtml(GESTAO_TYPES.find(t=>t.key===o.type)?.label||o.type)} · ${escHtml(o.title)} · não responderam ${o.counts.intencao["nao-respondeu"]}/${o.counts.convocadas}</button>`).join(""):`<span>Sem próximo evento de gestão registado.</span>`}
+        <span>Carga prevista da semana: <b>${e.gestaoPlannedLoad.minutes}'</b> planeados · intensidade×min ${e.gestaoPlannedLoad.load} · ${e.gestaoPlannedLoad.sessions} sessão(ões) planeada(s) · ${e.gestaoPlannedLoad.events} evento(s)</span>
+        ${e.gestaoRepeatedAbsences.length?e.gestaoRepeatedAbsences.slice(0,4).map(r=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="agenda"${r.occurrence?` data-coach-gestao-occurrence="${escHtml(r.occurrence)}"`:""} data-coach-gestao-escalao="${escHtml(e.label)}">Faltas repetidas · ${r.numero!=null?escHtml(r.numero)+" ":""}${escHtml(r.nome)} · ausente ${r.ausentes}/${r.convocadas} convocatórias (28 dias)</button>`).join(""):`<span>Sem faltas repetidas (≥2 ausências/28 dias) neste escalão.</span>`}
+        ${e.gestaoAlerts.length?e.gestaoAlerts.slice(0,4).map(a=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="${escHtml(a.tab||a.ref)}"${a.record?` data-coach-gestao-record="${escHtml(a.record)}"`:""}${a.occurrence?` data-coach-gestao-occurrence="${escHtml(a.occurrence)}"`:""} data-coach-gestao-escalao="${escHtml(e.label)}">⚠ ${escHtml(a.title)} · ${escHtml(a.detail)}</button>`).join(""):`<span>Sem alertas de gestão.</span>`}
+        ${e.gestao.next.length?e.gestao.next.map(o=>`<button type="button" class="hm-btn coachGestaoBtn" data-coach-gestao-tab="agenda" data-coach-gestao-occurrence="${escHtml(o.occurrenceId)}" data-coach-gestao="${escHtml(o.occurrenceId)}" data-coach-gestao-escalao="${escHtml(e.label)}">${escHtml(fmtDay(o.date))} ${escHtml(o.startTime||"")} · ${escHtml(GESTAO_TYPES.find(t=>t.key===o.type)?.label||o.type)} · ${escHtml(o.title)} · não responderam ${o.counts.intencao["nao-respondeu"]}/${o.counts.convocadas}</button>`).join(""):`<span>Sem próximo evento de gestão registado.</span>`}
         </section>` : ""}
       ${show("estado") ? `<section class="coachOsMini coachOsState"><h4>Estado da equipa</h4>
         <b>${s.wins}V ${s.draws}E ${s.losses}D</b><span>últimos ${s.games} jogo(s) terminados</span>
@@ -353,4 +492,6 @@ export function coachOsHtml(store, now = new Date(), crest = null, options = {})
   </section>`;
 }
 export const HandballCoachOs = Object.freeze({ coachOs, coachOsHtml,
-  COACH_OS_ESCALOES, COACH_OS_LIMITS });
+  COACH_OS_ESCALOES, COACH_OS_LIMITS,
+  gestaoPlannedLoad: coachPlannedLoad, gestaoRepeatedAbsences: coachRepeatedAbsences,
+  gestaoAlertExactTarget: coachAlertExactTarget });

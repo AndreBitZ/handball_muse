@@ -36,7 +36,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.135.0 JS", d.body.textContent.includes("v8.135.0 (JS)"));
+  check("rodapé v8.136.0 JS", d.body.textContent.includes("v8.136.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -595,8 +595,7 @@ try {
       d.getElementById("panel-gestao").textContent.includes("Plano")&&
       !!d.querySelector("[data-gestao-copy]")&&!!d.querySelector("[data-gestao-text]")&&
       !!d.querySelector("[data-gestao-pdf]"));
-    const intencao=d.querySelector("[data-gestao-intention]");
-    intencao.value="confirmou";intencao.dispatchEvent(new w.Event("change",{bubbles:true}));
+    click([...d.querySelectorAll("[data-gestao-intention]")].find(x=>x.dataset.value==="confirmou"||x.value==="confirmou"||x.textContent.trim()==="Confirmou"));
     check("gestao intencao separada presenca guarda participante",
       w.__ctx.store.gestao.events.find(e=>e.id==="gestao-senior").participants[0].intencao==="confirmou"&&
       w.__ctx.store.gestao.events.find(e=>e.id==="gestao-senior").participants[0].presenca==="por-registar");
@@ -647,6 +646,441 @@ try {
     check("gestao sessao guarda registo",w.__ctx.store.gestao.sessions.some(r=>r.title==="Sessao teste gestao"));
     w.__ctx.store.gestao=gestaoPrev;w.__ctx.store.treinos=treinosPrev;
   }
+  // Gestão especificação renderizada (etapas 1-10): fluxos contra a
+  // especificação final. Se UI/domínio (39/40/41) ainda não entregam,
+  // cada falha diz exactamente o que falta; não se baixa a fasquia.
+  {
+    const spec=(n,f)=>{try{const r=f();
+      if(r===true)ok.push(n);else fail.push(n+" :: "+(r||"condição falsa"));}
+      catch(e){fail.push(n+" :: excepção "+(e.message||e));}};
+    const dayOff=n=>{const x=new Date();x.setDate(x.getDate()+n);
+      x.setMinutes(x.getMinutes()-x.getTimezoneOffset());
+      return x.toISOString().slice(0,10);};
+    const todayS=dayOff(0);
+    const seasonS=(()=>{const now=new Date();
+      const y=now.getMonth()>=6?now.getFullYear():now.getFullYear()-1;
+      return y+"-"+String(y+1).slice(2);})();
+    const CIPA_SPEC="GESTAO-CIPA-7";
+    const gestaoPrev2=JSON.parse(JSON.stringify(w.__ctx.store.gestao||{}));
+    const atletasPrev2=JSON.parse(JSON.stringify(w.__ctx.store.atletas||{}));
+    const minhaPrev2=w.__ctx.store.minhaEquipa;
+    const ana={cipa:CIPA_SPEC,numero:7,nome:"Ana Gestao",convocada:true,
+      intencao:"confirmou",presenca:"presente",motivo:"",
+      updatedAt:todayS+"T10:00:00.000Z"};
+    const evSpec=(id,date,participants)=>({id,type:"treino",
+      title:"Treino spec "+id,season:seasonS,escalao:"Sénior Feminino",
+      teamName:"Equipa A",date,startTime:"18:00",endTime:"19:30",
+      location:"Pavilhao spec",participants,
+      createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T10:00:00.000Z"});
+    w.__ctx.store.minhaEquipa="Equipa A";
+    w.__ctx.store.atletas={...atletasPrev2,[CIPA_SPEC]:{cipa:CIPA_SPEC,
+      nomeCurto:"Ana Gestao",inscricoes:[{equipa:"Equipa A",
+      escalao:"Sénior Feminino",epoca:seasonS,numero:7}]}};
+    w.__ctx.store.gestao={version:1,deletedEvents:{},deletedRecords:{},
+      settings:{limiarFaltas:2,updatedAt:todayS+"T09:00:00.000Z"},
+      conflicts:[{id:"spec-conflito",collection:"sessions",
+        recordId:"spec-sessao",field:"title",status:"pendente",
+        title:"Sessao spec",escalao:"Sénior Feminino",season:seasonS,
+        localValue:"Sessao spec local",remoteValue:"Sessao spec remota",
+        local:"Sessao spec local",remote:"Sessao spec remota",
+        detectedAt:todayS+"T09:00:00.000Z",
+        createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"}],
+      events:[
+        evSpec("spec-ev-hoje",todayS,[ana,{cipa:"GESTAO-CIPA-8",numero:8,
+          nome:"Bia Gestao",convocada:true,intencao:"nao-vem",
+          presenca:"ausente",motivo:"Doenca",updatedAt:todayS+"T10:00:00.000Z"}]),
+        evSpec("spec-ev-falta1",dayOff(-9),[{...ana,presenca:"ausente",motivo:"Escola"}]),
+        evSpec("spec-ev-falta2",dayOff(-16),[{...ana,presenca:"ausente",motivo:""}]),
+        evSpec("spec-ev-futuro",dayOff(3),[{...ana,intencao:"nao-respondeu",
+          presenca:"por-registar"}])],
+      sessions:[{id:"spec-sessao",kind:"sessao",title:"Sessao spec local",
+        season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+        date:todayS,status:"planeado",objective:"Defesa",phase:"MD-3",
+        durationMin:90,intensity:7,
+        blocks:"Aquecimento | 15 | 4\nDefesa 6-0 | 30 | 8",
+        createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"}],
+      templates:[],availability:[{id:"spec-avail",kind:"lesao",
+        title:"Limitacao Ana spec",season:seasonS,escalao:"Sénior Feminino",
+        teamName:"Equipa A",date:dayOff(-5),status:"limitada",
+        cipa:CIPA_SPEC,numero:7,nome:"Ana Gestao",zone:"joelho",
+        restriction:"sem contacto spec",returnDate:dayOff(-1),
+        createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"}],
+      development:[
+        {id:"spec-obj",kind:"objectivo",title:"Objectivo defesa spec",
+          season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+          date:dayOff(-20),status:"activo",cipa:CIPA_SPEC,numero:7,
+          nome:"Ana Gestao",objective:"Defesa 1x1",dueDate:dayOff(30),
+          createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"},
+        {id:"spec-teste1",kind:"teste",title:"CMJ spec",season:seasonS,
+          escalao:"Sénior Feminino",teamName:"Equipa A",date:dayOff(-20),
+          status:"activo",cipa:CIPA_SPEC,numero:7,nome:"Ana Gestao",
+          indicator:"CMJ",value:28,unit:"cm",protocol:"Maos na cintura",
+          createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"},
+        {id:"spec-teste2",kind:"teste",title:"CMJ spec",season:seasonS,
+          escalao:"Sénior Feminino",teamName:"Equipa A",date:dayOff(-2),
+          status:"activo",cipa:CIPA_SPEC,numero:7,nome:"Ana Gestao",
+          indicator:"CMJ",value:31,unit:"cm",protocol:"Maos na cintura",
+          createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"}],
+      library:[
+        {id:"spec-lib1",kind:"exercicio",title:"Defesa 6-0 exercicio spec",
+          season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+          date:todayS,status:"activo",category:"Defesa",objective:"6-0",
+          positions:"Central",athletes:14,space:"Meio campo",material:"Bolas",
+          durationMin:20,intensity:7,description:"Deslocamentos",
+          tags:["defesa"],createdAt:todayS+"T09:00:00.000Z",
+          updatedAt:todayS+"T09:00:00.000Z"},
+        {id:"spec-lib2",kind:"exercicio",title:"Ataque posicional spec",
+          season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+          date:todayS,status:"activo",category:"Ataque",objective:"Circulacao",
+          durationMin:15,intensity:6,description:"Circulacao de bola",
+          tags:["ataque"],createdAt:todayS+"T09:00:00.000Z",
+          updatedAt:todayS+"T09:00:00.000Z"}],
+      boards:[{id:"spec-board",kind:"diagrama",title:"Jogada spec",
+        season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+        date:todayS,status:"activo",attachTo:"Playbook spec",
+        frames:"jogador|20|50|7\nbola|24|50|bola\n---\njogador|45|50|7\nbola|49|50|bola",
+        createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"}],
+      operation:[
+        {id:"spec-op",kind:"checklist",title:"Checklist jogo spec",
+          season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+          date:todayS,dueDate:dayOff(2),status:"activo",responsible:"Staff",
+          notes:"Camisolas\nBolas",
+          checklist:[{label:"Camisolas spec",done:false},
+            {label:"Bolas spec",done:true}],
+          checklistItems:[{label:"Camisolas spec",done:false},
+            {label:"Bolas spec",done:true}],
+          createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"},
+        {id:"spec-doc",kind:"documento-admin",title:"Cartao atleta spec",
+          season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+          date:todayS,dueDate:dayOff(10),status:"activo",cipa:CIPA_SPEC,
+          numero:7,nome:"Ana Gestao",responsible:"Staff",
+          createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"}],
+      communications:[
+        {id:"spec-comm",kind:"modelo",title:"Modelo convocacao spec",
+          season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+          date:todayS,status:"activo",channel:"WhatsApp",group:"Senior",
+          message:"Treino {data} em {local}. Confirmar presenca.",
+          createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"},
+        {id:"spec-envio",kind:"registo-envio",title:"Envio anterior spec",
+          season:seasonS,escalao:"Sénior Feminino",teamName:"Equipa A",
+          date:dayOff(-1),status:"enviado",channel:"WhatsApp",group:"Senior",
+          message:"Convocatoria anterior",sentAt:dayOff(-1)+"T12:00:00.000Z",
+          createdAt:todayS+"T09:00:00.000Z",updatedAt:todayS+"T09:00:00.000Z"}],
+      audit:[]};
+    const panelG=()=>d.getElementById("panel-gestao");
+    const openGestaoTab=tab=>{click(d.querySelector('[data-tab="gestao"]'));
+      const b=d.querySelector('[data-gestao-tab="'+tab+'"]');
+      if(b)click(b);return panelG();};
+    const btnIn=(root,re)=>[...root.querySelectorAll("button")]
+      .find(b=>re.test(b.textContent));
+    const fire=(el,type)=>el.dispatchEvent(new w.Event(type,{bubbles:true}));
+
+    spec("gestao spec agenda dia toque motivo guarda participante",()=>{
+      const p=openGestaoTab("semana");
+      const day=[...p.querySelectorAll(".gestaoDay,[data-gestao-day]")]
+        .find(x=>x.textContent.includes("Treino spec spec-ev-hoje"));
+      if(!day)return "evento de hoje nao aparece na coluna do dia da Semana";
+      const evBtn=[...day.querySelectorAll("button")]
+        .find(b=>b.textContent.includes("Treino spec spec-ev-hoje"));
+      if(!evBtn)return "evento do dia nao e tocavel (sem botao)";
+      click(evBtn);
+      const motivo=panelG().querySelector("[data-gestao-reason]")||
+        [...panelG().querySelectorAll("input")].find(i=>
+          /motivo/i.test((i.placeholder||"")+" "+(i.getAttribute("aria-label")||"")));
+      if(!motivo)return "detalhe do evento sem controlo de motivo por participante";
+      motivo.value="Escola spec";fire(motivo,"change");fire(motivo,"input");
+      const saveMotivo=panelG().querySelector("[data-gestao-reason-save]");
+      if(saveMotivo)click(saveMotivo);
+      const saved=(w.__ctx.store.gestao.events
+        .find(e=>e.id==="spec-ev-hoje")||{}).participants||[];
+      return saved.some(x=>x.motivo==="Escola spec")||
+        "motivo editado no detalhe nao foi guardado no participante";});
+
+    spec("gestao spec session builder blocos carga prevista guarda",()=>{
+      let p=openGestaoTab("sessoes");
+      let add=p.querySelector("[data-session-add-block],[data-gm-add-block]")||
+        btnIn(p,/adicionar bloco/i);
+      if(!add){const novo=p.querySelector('[data-gm-new="sessoes"]')||
+          btnIn(p,/nova sess/i);if(novo)click(novo);p=panelG();
+        add=p.querySelector("[data-session-add-block],[data-gm-add-block]")||
+          btnIn(p,/adicionar bloco/i);}
+      if(!add)return "sessoes sem session builder (botao adicionar bloco)";
+      click(add);p=panelG();
+      const blockRows=p.querySelectorAll(
+        "[data-session-block],[data-gm-block],.gestaoBlock,.sessionBlock");
+      if(blockRows.length<1)return "adicionar bloco nao criou linha de bloco editavel";
+      if(!/carga prevista|intensidade prevista|\d+\s*min/i.test(p.textContent))
+        return "builder sem duracao/carga prevista visivel";
+      const title=p.querySelector("#gm-title,[data-session-title]");
+      if(title)title.value="Sessao builder spec";
+      const form=p.querySelector("[data-gm-form],[data-session-form]");
+      if(form)form.dispatchEvent(new w.Event("submit",
+        {bubbles:true,cancelable:true}));
+      else{const save=btnIn(panelG(),/guardar/i);if(save)click(save);}
+      const rec=(w.__ctx.store.gestao.sessions||[])
+        .find(r=>r.title==="Sessao builder spec");
+      if(!rec)return "sessao do builder nao foi guardada";
+      const blocks=Array.isArray(rec.blocksData)?rec.blocksData:
+        Array.isArray(rec.blocks)?rec.blocks:
+        String(rec.blocks||"").split("\n").filter(Boolean);
+      return blocks.length>=1||
+        "sessao guardada sem blocos estruturados/texto de blocos";});
+
+    spec("gestao spec disponibilidade selector atleta sem CIPA visivel",()=>{
+      let p=openGestaoTab("disponibilidade");
+      const novo=p.querySelector('[data-gm-new="disponibilidade"]')||
+        btnIn(p,/novo registo|nova/i);
+      if(novo)click(novo);p=panelG();
+      const sel=[...p.querySelectorAll("select")].find(s=>
+        [...s.options].some(o=>o.textContent.includes("Ana Gestao")));
+      if(!sel)return "disponibilidade sem selector de atleta (nome livre/CIPA)";
+      if(p.textContent.includes(CIPA_SPEC)||
+         [...sel.options].some(o=>o.textContent.includes(CIPA_SPEC)))
+        return "CIPA visivel no selector/ecra de disponibilidade";
+      sel.value=[...sel.options]
+        .find(o=>o.textContent.includes("Ana Gestao")).value;fire(sel,"change");
+      const status=p.querySelector("#gm-status,[data-availability-status]");
+      if(status){status.value="limitada";fire(status,"change");}
+      const restr=p.querySelector("#gm-restriction,[data-availability-restriction]");
+      if(restr)restr.value="sem salto spec";
+      const title=p.querySelector("#gm-title");if(title)title.value="Limitacao selector spec";
+      const form=p.querySelector("[data-gm-form],[data-availability-form]");
+      if(form)form.dispatchEvent(new w.Event("submit",
+        {bubbles:true,cancelable:true}));
+      else{const save=btnIn(panelG(),/guardar/i);if(save)click(save);}
+      const rec=(w.__ctx.store.gestao.availability||[])
+        .find(r=>r.title==="Limitacao selector spec"||
+          r.restriction==="sem salto spec");
+      if(!rec)return "registo de disponibilidade do selector nao guardado";
+      return (rec.cipa===CIPA_SPEC&&rec.nome==="Ana Gestao")||
+        "selector nao ligou atleta por CIPA oculto (cipa="+rec.cipa+")";});
+
+    spec("gestao spec desenvolvimento grafico CSV preview importa",()=>{
+      let p=openGestaoTab("desenvolvimento");
+      const chart=p.querySelector("[data-dev-chart],svg,canvas");
+      if(!chart)return "desenvolvimento sem grafico de testes";
+      if(!/CMJ/.test(p.textContent)||!/31/.test(p.textContent))
+        return "grafico/lista nao mostra ultimo CMJ 31";
+      const csv=p.querySelector("#gm-csv,[data-dev-csv],textarea");
+      if(!csv)return "desenvolvimento sem area CSV";
+      csv.value="title;escalao;teamName;date;nome;cipa;indicator;value;unit\n"+
+        "CMJ spec;Sénior Feminino;Equipa A;"+todayS+";Ana Gestao;"+CIPA_SPEC+";CMJ;33;cm";
+      fire(csv,"input");
+      const preview=btnIn(panelG(),/pre-visualizar|pré-visualizar|preview|verificar/i);
+      if(!preview)return "CSV sem pre-visualizacao antes de importar";
+      click(preview);p=panelG();
+      if(!/33/.test(p.textContent))return "pre-visualizacao CSV nao mostra linha 33";
+      const imp=p.querySelector("[data-gm-import-csv]")||
+        btnIn(p,/confirmar importa|importar/i);
+      if(!imp)return "CSV sem botao importar apos preview";
+      click(imp);
+      return (w.__ctx.store.gestao.development||[])
+        .some(r=>Number(r.value)===33&&r.indicator==="CMJ")||
+        "CSV pre-visualizado nao importou registo CMJ 33";});
+
+    spec("gestao spec biblioteca pesquisa filtra",()=>{
+      let p=openGestaoTab("biblioteca");
+      if(!p.textContent.includes("Defesa 6-0 exercicio spec")||
+         !p.textContent.includes("Ataque posicional spec"))
+        return "biblioteca nao lista exercicios registados";
+      const search=p.querySelector("[data-library-search],#lib-q,#gm-search")||
+        [...p.querySelectorAll("input")].find(i=>
+          /pesquis|procurar|filtrar/i.test((i.placeholder||"")+" "+
+            (i.getAttribute("aria-label")||"")));
+      if(!search)return "biblioteca sem pesquisa";
+      search.value="Defesa 6-0";fire(search,"input");fire(search,"change");
+      p=panelG();
+      return (p.textContent.includes("Defesa 6-0 exercicio spec")&&
+        !p.textContent.includes("Ataque posicional spec"))||
+        "pesquisa biblioteca nao filtrou (ataque continua visivel)";});
+
+    spec("gestao spec quadro arrastar item e botao PNG",()=>{
+      let p=openGestaoTab("quadro");
+      const item=p.querySelector("[data-board-item],[draggable='true']");
+      if(!item)return "quadro sem itens arrastaveis no campo";
+      const svg=p.querySelector("#gestaoBoardSvg");
+      if(svg)svg.getBoundingClientRect=()=>({left:0,top:0,width:400,
+        height:200,right:400,bottom:200,x:0,y:0});
+      const before=item.outerHTML;
+      const drag=(type,x,y)=>item.dispatchEvent(new w.MouseEvent(type,
+        {bubbles:true,clientX:x,clientY:y}));
+      drag("pointerdown",80,100);drag("pointermove",160,100);
+      drag("pointerup",160,100);drag("dragstart",80,100);drag("dragend",160,100);
+      p=panelG();
+      const item2=p.querySelector("[data-board-item],[draggable='true']");
+      const after=item2?item2.outerHTML:"";
+      if(before===after)return "arrastar item do quadro nao moveu posicao :: "+
+        String(before).slice(0,160)+" || "+String(after).slice(0,160)+
+        " frames="+JSON.stringify((w.__ctx.store.gestao.boards||[])
+          .map(b=>b.frames));
+      const png=p.querySelector("[data-board-png]")||btnIn(p,/PNG/);
+      if(!png)return "quadro sem botao PNG";
+      return /PNG/.test(png.textContent)||"botao de exportacao nao diz PNG";});
+
+    spec("gestao spec operacao checklist marca e guarda",()=>{
+      let p=openGestaoTab("operacao");
+      if(!p.textContent.includes("Checklist jogo spec"))
+        return "operacao nao lista checklist registada";
+      const box=[...p.querySelectorAll("input[type='checkbox']")]
+        .find(i=>/camisolas/i.test((i.closest("label")||i.parentElement||{})
+          .textContent||"")||i.dataset.checklist!==undefined);
+      if(!box)return "checklist sem caixas marcaveis por item";
+      box.checked=true;fire(box,"change");fire(box,"click");
+      const rec=(w.__ctx.store.gestao.operation||[])
+        .find(r=>r.id==="spec-op")||{};
+      const items=rec.checklistItems||rec.checklist||rec.items||[];
+      return (Array.isArray(items)&&items.some(i=>i.done===true&&
+        /camisolas/i.test(i.label||i.title||"")))||
+        "marcar checklist nao guardou item feito no registo";});
+
+    spec("gestao spec comunicacao gerar partilhar sentAt",()=>{
+      let p=openGestaoTab("comunicacao");
+      const gen=p.querySelector("[data-comm-generate]")||
+        btnIn(p,/gerar/i);
+      if(gen)click(gen);
+      const kindSel=panelG().querySelector("#comm-kind");
+      if(kindSel){kindSel.value="convocatoria";fire(kindSel,"change");}
+      p=panelG();
+      if(!p.querySelector("#comm-text,[data-comm-text]"))
+        return "comunicacao sem texto gerado editavel";
+      const generated=[...p.querySelectorAll("textarea,input")]
+        .map(i=>i.value).join("\n")+"\n"+p.textContent;
+      if(!/Treino/.test(generated)||/\{data\}|\{local\}/.test(generated))
+        return "texto gerado nao substituiu {data}/{local} do modelo";
+      const share=p.querySelector("[data-comm-share]")||
+        btnIn(p,/partilhar|copiar|whatsapp/i);
+      if(!share)return "comunicacao sem partilhar/copiar";
+      const sent=p.querySelector("[data-comm-register],[data-comm-sent]")||
+        btnIn(p,/marcar enviado|registar envio|enviado/i);
+      if(!sent)return "comunicacao sem registar envio (sentAt)";
+      click(sent);
+      return (w.__ctx.store.gestao.communications||[])
+        .some(r=>r.sentAt&&r.id!=="spec-envio")||
+        "registar envio nao gravou sentAt novo";});
+
+    spec("gestao spec relatorios widgets alerta exacto",()=>{
+      let p=openGestaoTab("relatorios");
+      const widgets=p.querySelectorAll("[data-report-widget],.gestaoWidget,"+
+        ".hm-card,.coachOsMini");
+      const denominators=(p.textContent.match(/\d+\/\d+/g)||[]).length;
+      if(widgets.length<3||denominators<3)
+        return "relatorios sem widgets com denominadores ("+
+          widgets.length+" widgets, "+denominators+" denominadores)";
+      const alertBtn=[...p.querySelectorAll("button")].find(b=>
+        b.dataset.alertId==="spec-avail"||
+        b.dataset.coachGestaoRecord==="availability:spec-avail"||
+        (/retorno|limitacao|Ana Gestao/i.test(
+          (b.closest("article")||b).textContent)&&
+         (b.dataset.alertOpen||b.dataset.coachGestaoRecord||
+          b.dataset.gestaoRecord||b.dataset.record)));
+      if(!alertBtn)return "alerta de relatorio sem registo exacto no botao";
+      click(alertBtn);p=panelG();
+      const payload=(()=>{try{return JSON.parse(
+        w.sessionStorage.getItem("hmGestaoOpen")||w.sessionStorage.getItem("hmGestaoLastOpen")||"{}");}catch{return{};}})();
+      const exact=String(payload.record||"").includes("spec-avail")||
+        p.textContent.includes("sem contacto spec");
+      return exact||"clicar alerta nao abriu registo spec-avail exacto";});
+
+    spec("gestao spec arquivo CSV conflitos resolver",()=>{
+      let p=openGestaoTab("arquivo");
+      const csvBtn=p.querySelector("[data-archive-csv]")||
+        btnIn(p,/CSV/);
+      if(!csvBtn)return "arquivo sem exportacao CSV";
+      if(!/conflito/i.test(p.textContent))
+        return "arquivo nao mostra conflitos de sincronizacao";
+      if(!/Sessao spec local/.test(p.textContent)||
+         !/Sessao spec remota/.test(p.textContent))
+        return "conflito nao mostra versao local vs remota";
+      const resolve=btnIn(p,/manter|usar|resolver|aceitar/i);
+      if(!resolve)return "conflito sem accao de resolucao";
+      click(resolve);p=panelG();
+      const left=(w.__ctx.store.gestao.conflicts||[])
+        .filter(c=>c.id==="spec-conflito"&&c.status!=="resolvido");
+      return left.length===0||"resolver conflito nao o fechou no store";});
+
+    spec("gestao spec perfil atleta gestao denominadores atalho sem CIPA",()=>{
+      if(typeof w.__ctx.abrirPerfilJogadora!=="function")
+        return "abrirPerfilJogadora nao exposto em __ctx";
+      w.__ctx.abrirPerfilJogadora(CIPA_SPEC,
+        {team:"Equipa A",season:seasonS,escalao:"Sénior Feminino"},
+        "Sénior Feminino");
+      const overlay=d.getElementById("perfilOverlay");
+      const text=overlay.textContent;
+      if(!/Presenças/.test(text))return "perfil atleta sem seccao Presencas";
+      if(!text.includes("1/3")||!text.includes("2/3"))
+        return "presencas perfil sem denominadores 1/3 presentes 2/3 ausentes";
+      if(!/Disponibilidade/.test(text)||
+         !/retorno vencido|limitada|sem contacto/i.test(text))
+        return "perfil sem disponibilidade estado derivado";
+      if(!/Desenvolvimento/.test(text)||!/CMJ/.test(text)||!/31/.test(text))
+        return "perfil sem desenvolvimento objectivos/testes CMJ 31";
+      if(!/Documentos|operação/i.test(text)||
+         !text.includes("Cartao atleta spec"))
+        return "perfil sem documentos/operacao da atleta";
+      if(overlay.innerHTML.includes(CIPA_SPEC))
+        return "CIPA visivel no perfil atleta";
+      const btn=[...overlay.querySelectorAll("[data-gestao-open-tab]")]
+        .find(b=>/abrir gestão/i.test(b.textContent));
+      if(!btn)return "perfil atleta sem atalho Abrir Gestao";
+      click(btn);
+      const payload=JSON.parse(w.sessionStorage.getItem("hmGestaoOpen")||w.sessionStorage.getItem("hmGestaoLastOpen")||"{}");
+      if(payload.tab!=="semana"||!payload.athlete||
+         payload.athlete.nome!=="Ana Gestao")
+        return "atalho perfil nao guardou hmGestaoOpen exacto: "+
+          JSON.stringify(payload);
+      return !panelG().hidden||"atalho perfil nao abriu painel Gestao";});
+
+    spec("gestao spec perfil equipa atalhos gestao dessa equipa",()=>{
+      if(typeof w.__ctx.abrirPerfilEquipa!=="function")
+        return "abrirPerfilEquipa nao exposto em __ctx";
+      w.__ctx.abrirPerfilEquipa("Equipa A",seasonS,"Sénior Feminino");
+      const overlay=d.getElementById("perfilOverlay");
+      const tabs=[...overlay.querySelectorAll("[data-gestao-open-tab]")]
+        .map(b=>b.dataset.gestaoOpenTab);
+      for(const t of ["agenda","sessoes","disponibilidade","operacao"])
+        if(!tabs.includes(t))return "perfil equipa sem atalho Gestao "+t;
+      const btn=[...overlay.querySelectorAll("[data-gestao-open-tab]")]
+        .find(b=>b.dataset.gestaoOpenTab==="disponibilidade");
+      if(btn.dataset.gestaoOpenTeam!=="Equipa A"||
+         btn.dataset.gestaoOpenEscalao!=="Sénior Feminino")
+        return "atalho equipa sem equipa/escalao exactos";
+      click(btn);
+      const payload=JSON.parse(w.sessionStorage.getItem("hmGestaoOpen")||w.sessionStorage.getItem("hmGestaoLastOpen")||"{}");
+      if(payload.tab!=="disponibilidade"||payload.team!=="Equipa A")
+        return "hmGestaoOpen equipa incorrecto: "+JSON.stringify(payload);
+      return (!panelG().hidden&&
+        panelG().textContent.includes("Disponibilidade"))||
+        "atalho equipa nao abriu Gestao disponibilidade";});
+
+    spec("gestao spec coach os carga prevista faltas repetidas alerta exacto",()=>{
+      w.__ctx.renderCoachTab();
+      const card=d.querySelector("#panel-coach .coachOs-senior");
+      if(!card)return "Coach OS sem card senior";
+      if(!/carga prevista/i.test(card.textContent))
+        return "Coach OS sem carga prevista da semana";
+      if(!/faltas repetidas/i.test(card.textContent)||
+         !card.textContent.includes("Ana Gestao")||
+         !card.textContent.includes("2/3"))
+        return "Coach OS sem faltas repetidas Ana Gestao 2/3";
+      const alertBtn=[...card.querySelectorAll("[data-coach-gestao-tab]")]
+        .find(b=>b.dataset.coachGestaoRecord==="availability:spec-avail");
+      if(!alertBtn)return "alerta Coach OS sem data-coach-gestao-record exacto";
+      if(alertBtn.dataset.coachGestaoTab!=="disponibilidade")
+        return "alerta Coach OS tab errada: "+alertBtn.dataset.coachGestaoTab;
+      click(alertBtn);
+      const payload=JSON.parse(w.sessionStorage.getItem("hmGestaoOpen")||w.sessionStorage.getItem("hmGestaoLastOpen")||"{}");
+      if(payload.record!=="availability:spec-avail"||
+         payload.tab!=="disponibilidade")
+        return "hmGestaoOpen Coach OS incorrecto: "+JSON.stringify(payload);
+      return (!panelG().hidden&&
+        panelG().textContent.includes("Disponibilidade"))||
+        "alerta Coach OS nao abriu Gestao disponibilidade";});
+
+    w.__ctx.store.gestao=gestaoPrev2;
+    w.__ctx.store.atletas=atletasPrev2;
+    w.__ctx.store.minhaEquipa=minhaPrev2;
+    try{w.sessionStorage.removeItem("hmGestaoOpen");}catch(e){}
+  }
   click(d.querySelector('[data-tab="mais"]'));
   click(d.querySelector('[data-mais-tab="jogadoras"]'));
   check("acumulado jogadoras visível via Mais", d.getElementById("panel-jogadoras").textContent.includes("Jogadora Um") &&
@@ -678,7 +1112,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.135.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.136.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1999,7 +2433,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.135.0")&&idx.includes("app.css?v=v8.135.0")&&
+      idx.includes("main.mjs?v=v8.136.0")&&idx.includes("app.css?v=v8.136.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2020,17 +2454,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.135.0')&&vig.includes('TARGET = "v8.135.0"')&&
+      idx.includes('js/atualizar.js?v=v8.136.0')&&vig.includes('TARGET = "v8.136.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.135.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.135.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.136.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.136.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.135.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.136.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));

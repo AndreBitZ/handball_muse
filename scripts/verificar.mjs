@@ -122,8 +122,8 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 226000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto glass premium 226000; remover CSS morto/duplicado`);
+  if (cssBytes > 232000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto glass premium/gestao 232000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -887,19 +887,73 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   }
 }
 // Gestao etapas2-10: modulos lazy, sem contas/chat/AI/GPS/tracking.
+// Relatorios/helpers derivados em 39b (39 acima de 60 KB), re-exportados
+// por 39; fronteira pura e precache cobrem os dois ficheiros.
 {
   const gestao = fs.readFileSync(path.join(root, "app/js/39-gestao.mjs"), "utf8");
-  const ui = fs.readFileSync(path.join(root, "app/js/41-gestao-modulos-ui.mjs"), "utf8");
-  for (const needle of ["GESTAO_COLLECTIONS", "gestaoAlerts", "gestaoWeeklyReport", "parseGestaoCsv"])
+  const relatorios = fs.readFileSync(path.join(root, "app/js/39b-gestao-relatorios.mjs"), "utf8");
+  // UI modulos partida por dominio: 41 sessoes/disponibilidade/
+  // desenvolvimento, 41a base partilhada, 41b biblioteca/quadro,
+  // 41c operacao/comunicacao/relatorios/arquivo.
+  const ui = ["41-gestao-modulos-ui.mjs", "41a-gestao-modulos-base.mjs",
+    "41b-gestao-biblioteca-quadro.mjs", "41c-gestao-operacao-relatorios.mjs"]
+    .map(f => fs.readFileSync(path.join(root, "app/js", f), "utf8")).join("\n");
+  for (const needle of ["GESTAO_COLLECTIONS", "gestaoAlerts", "gestaoWeeklyReport", "parseGestaoCsv",
+      "39b-gestao-relatorios.mjs", "createGestaoRelatorios"])
     if (!gestao.includes(needle)) throw new Error("gestao etapas2-10 sem " + needle);
+  for (const needle of ["createGestaoRelatorios", "gestaoAvailabilityStatus", "gestaoSessionLoad",
+      "gestaoDevelopmentSeries", "gestaoLibrarySearch", "gestaoCommunicationText",
+      "gestaoIndividualReport", "gestaoCsv", "parseGestaoCsv", "gestaoAlerts", "gestaoCoverage"])
+    if (!relatorios.includes(needle)) throw new Error("39b-gestao-relatorios sem " + needle);
+  if (/document\.|localStorage|fetch\(|indexedDB/.test(relatorios))
+    throw new Error("39b-gestao-relatorios atravessou fronteira pura");
   for (const needle of ["Sessões e microciclo", "Disponibilidade e retorno", "Biblioteca",
       "Quadro táctico", "Operação do plantel", "Comunicação sem contas", "Arquivo"])
     if (!ui.includes(needle)) throw new Error("gestao UI etapas2-10 sem " + needle);
   for (const [file, needle] of [
+      ["app/sw.js", "39b-gestao-relatorios.mjs"],
       ["app/sw.js", "41-gestao-modulos-ui.mjs"],
+      ["app/sw.js", "41a-gestao-modulos-base.mjs"],
+      ["app/sw.js", "41b-gestao-biblioteca-quadro.mjs"],
+      ["app/sw.js", "41c-gestao-operacao-relatorios.mjs"],
+      ["app/js/00g-carregamento-lazy.mjs", "41a-gestao-modulos-base.mjs"],
+      ["app/js/00g-carregamento-lazy.mjs", "41b-gestao-biblioteca-quadro.mjs"],
+      ["app/js/00g-carregamento-lazy.mjs", "41c-gestao-operacao-relatorios.mjs"],
       ["teste-contratos.mjs", "gestao etapas2-10"],
       ["teste-app.js", "gestao etapa tab"]]) {
     const text = fs.readFileSync(path.join(root, file), "utf8");
     if (!text.includes(needle)) throw new Error(`${file} sem gestao etapas2-10 ${needle}`);
+  }
+}
+
+// Modulos acima de 60 KB partidos sem mudar comportamento/API:
+// validacao gestao em 00h (fabrica injectada, re-exportada via
+// HandballContracts) e seccao Gestao do perfil em 04e (importada
+// por 04b). Precache/EAGER cobrem os dois ficheiros novos.
+{
+  const contratos = fs.readFileSync(path.join(root, "app/js/00-contratos-dados.mjs"), "utf8");
+  const contratosGestao = fs.readFileSync(path.join(root, "app/js/00h-contratos-gestao.mjs"), "utf8");
+  const perfil = fs.readFileSync(path.join(root, "app/js/04b-perfil-atleta.mjs"), "utf8");
+  const perfilGestao = fs.readFileSync(path.join(root, "app/js/04e-perfil-gestao.mjs"), "utf8");
+  for (const needle of ["00h-contratos-gestao.mjs", "createGestaoContracts",
+      "validateGestao:validateGestao", "validateGestaoMutation:validateGestaoMutation"])
+    if (!contratos.includes(needle)) throw new Error("contratos sem partilha gestao " + needle);
+  for (const needle of ["createGestaoContracts", "function validateGestao(input)",
+      "function validateGestaoMutation(store)", "GESTAO_COLLECTIONS"])
+    if (!contratosGestao.includes(needle)) throw new Error("00h-contratos-gestao sem " + needle);
+  if (/document\.|localStorage|fetch\(|indexedDB|contexto\.mjs/.test(contratosGestao))
+    throw new Error("00h-contratos-gestao atravessou fronteira pura");
+  for (const needle of ["04e-perfil-gestao.mjs", "gestaoAthleteHtml(cipa,a,escSel,seasonSel,"])
+    if (!perfil.includes(needle)) throw new Error("04b-perfil-atleta sem seccao gestao " + needle);
+  for (const needle of ["export function gestaoAthleteHtml", "data-athlete-gestao",
+      "Presenças, disponibilidade e desenvolvimento"])
+    if (!perfilGestao.includes(needle)) throw new Error("04e-perfil-gestao sem " + needle);
+  for (const [file, needle] of [
+      ["app/sw.js", "00h-contratos-gestao.mjs"],
+      ["app/sw.js", "04e-perfil-gestao.mjs"],
+      ["app/js/main.mjs", "00h-contratos-gestao.mjs"],
+      ["app/js/main.mjs", "04e-perfil-gestao.mjs"]]) {
+    const text = fs.readFileSync(path.join(root, file), "utf8");
+    if (!text.includes(needle)) throw new Error(`${file} sem modulo partido ${needle}`);
   }
 }

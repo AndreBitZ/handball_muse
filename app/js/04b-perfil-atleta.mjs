@@ -1,12 +1,14 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.135.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.135.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.135.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.135.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.135.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.135.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.135.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.135.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.136.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.136.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.136.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.136.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.136.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.136.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.136.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.136.0";
+import { gestaoAthleteHtml } from "./04e-perfil-gestao.mjs?v=v8.136.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.136.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -36,8 +38,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.135.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.135.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.136.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.136.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -194,6 +196,9 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       <details class="detailBox"><summary>Histórico cronológico (${chronologicalGames.length} jogo(s))</summary>
       ${chronologicalGames.map(g=>`<div class="gameRow"><span>${escHtml(g.date)} · ${escHtml(g.teamEntityName||g.teamName)} x ${escHtml(g.oppTeamEntityName||g.oppName)}</span><span class="hint">escalão ${escHtml(g.escalao)} · ${escHtml(g.season||"")}</span></div>`).join("")||'<p class="hint">Sem jogos registados.</p>'}</details>
     </section>
+    ${gestaoAthleteHtml(cipa,a,escSel,seasonSel,
+      (inscSel&&inscSel.equipa)||(backTeam&&backTeam.team)||"",
+      inscSel?inscSel.numero:null)}
     <p class="row"><button class="hm-btn" id="athleteReportBtn" style="flex:1;padding:14px;font-weight:800">Relatórios</button>
     <button class="hm-btn" id="athleteDeleteBtn" style="flex:1;padding:14px;font-weight:800;color:var(--adv)">Apagar atleta</button></p>
     <details class="detailBox"><summary>Apagar atleta — o que acontece</summary><p class="hint">Apagar atleta remove identidade, foto e objectivos e limpa nome/CIPA de eventos, plantéis e treinos. Resultados e totais de equipa ficam. Tombstone sincroniza para não regressar; backups antigos e fonte oficial FAP fora da app não são apagados por este botão.</p></details>
@@ -618,6 +623,22 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     <div id="perfilHistEquipas" hidden><h3>Equipas onde jogou</h3>${equipasHist||'<p class="hint">Sem inscrições registadas.</p>'}</div>
   </div>`;
   const arb=$("athleteReportBtn"); if(arb)arb.onclick=()=>abrirRelatorios("",(inscSel&&inscSel.equipa)||(backTeam&&backTeam.team)||"",escSel,(inscSel&&inscSel.epoca)||seasonSel);
+  // Atalho Gestão: alvo exacto em hmGestaoOpen antes de fechar/lazy/setTab.
+  document.querySelectorAll("#perfilOverlay [data-gestao-open-tab]").forEach(btn=>{
+    btn.onclick=async()=>{
+      const target={tab:btn.dataset.gestaoOpenTab||"semana",
+        record:btn.dataset.gestaoOpenRecord||"",occurrence:"",
+        escalao:escSel,season:seasonSel,
+        team:(inscSel&&inscSel.equipa)||(backTeam&&backTeam.team)||"",
+        athlete:{nome:a.nomeCurto,numero:inscSel?inscSel.numero:null},
+        source:"perfil-atleta"};
+      try{sessionStorage.setItem("hmGestaoOpen",JSON.stringify(target));}catch{}
+      fecharPerfil();
+      try{const pending=ensureLazy(["gestao"]);if(pending)await pending;
+        callModule("setTab","gestao");
+        document.querySelector(`[data-gestao-tab="${target.tab}"]`)?.click();
+      }catch(e){mostrarMensagem("Gestão não abriu: "+(e.message||e));}
+    };});
   const adb=$("athleteDeleteBtn"); if(adb)adb.onclick=async()=>{
     if(!await confirmarNaApp("Apagar esta atleta da app?\n\nRemove identidade, foto e objectivos e limpa nome/CIPA de eventos, planteis e treinos. Resultados e totais de equipa ficam."))return;
     if(!await confirmarNaApp("Confirmar outra vez: apagar atleta com tombstone sincronizado?"))return;

@@ -6,6 +6,7 @@
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
 //
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.136.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -328,6 +329,10 @@
     source.errors.forEach(function(m){target.errors.push(prefix?prefix+" "+m:m);});
     source.warnings.forEach(function(m){target.warnings.push(prefix?prefix+" "+m:m);});
   }
+  // Validacao da gestao vive em 00h (fabrica injectada, sem ciclo);
+  // re-exportada abaixo via HandballContracts, API inalterada.
+  const {validateGestao,validateGestaoMutation}=createGestaoContracts(
+    {isObj,isNum,report,finish,mergeReport});
   function validateVideoClip(clip,label){
     var r=report(),where=label||"corte";
     if(!isObj(clip)){r.errors.push(where+": nao e objecto");return finish(r);}
@@ -617,33 +622,6 @@
       fases:Array.isArray(input.phases)?input.phases.length:0,
       participacoes:Array.isArray(input.participations)?input.participations.length:0};
     return finish(r);
-  }
-  function validateGestao(input){
-    var r=report();
-    if(input==null){r.counts={gestao:0};return finish(r);}
-    if(!isObj(input)){r.errors.push("gestao: nao e objecto");return finish(r);}
-    if(input.version!==undefined&&(!isNum(input.version)||input.version<1))r.errors.push("gestao: versao invalida");
-    if(isNum(input.version)&&input.version>1)r.warnings.push("gestao: schema futuro preservado");
-    if(input.events!==undefined&&!Array.isArray(input.events))r.errors.push("gestao: eventos invalidos");
-    if(input.deletedEvents!==undefined&&!isObj(input.deletedEvents))r.errors.push("gestao: deletedEvents invalido");
-    var ids={},types=["treino","jogo","reuniao","viagem","teste","outro"];
-    (Array.isArray(input.events)?input.events:[]).forEach(function(e,i){
-      if(!isObj(e)||!e.id){r.errors.push("gestao.eventos["+i+"]: invalido");return;}
-      if(ids[e.id])r.errors.push("gestao: duplicado "+e.id);ids[e.id]=1;
-      if(types.indexOf(e.type)<0||!/^\d{4}-\d{2}-\d{2}$/.test(String(e.date||""))||!e.escalao||!e.teamName)
-        r.errors.push("gestao.eventos["+i+"]: tipo/data/equipa invalido");
-      if(e.participants!==undefined&&!Array.isArray(e.participants))r.errors.push("gestao: participantes invalidos");
-      (Array.isArray(e.participants)?e.participants:[]).forEach(function(p){
-        if(!isObj(p)||!p.nome||["nao-respondeu","confirmou","nao-vem"].indexOf(p.intencao)<0||
-          ["por-registar","presente","atrasada","ausente","dispensada"].indexOf(p.presenca)<0)
-          r.errors.push("gestao: participante invalido");});
-      if(isObj(input.deletedEvents)&&input.deletedEvents[e.id]&&!(String(e.updatedAt||"")>String(input.deletedEvents[e.id])))
-        r.errors.push("gestao: tombstone vivo "+e.id);});
-    r.counts={gestao:Array.isArray(input.events)?input.events.length:0};return finish(r);
-  }
-  function validateGestaoMutation(store){
-    var r=report();if(!isObj(store)){r.errors.push("gestao: store invalida");return finish(r);}
-    mergeReport(r,validateGestao(store.gestao));return finish(r);
   }
   function validateOrganizationMutation(store){
     var r=report();
