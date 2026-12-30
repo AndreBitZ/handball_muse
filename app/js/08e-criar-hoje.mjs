@@ -1,17 +1,16 @@
-// handball_muse dominio equipas: 08e-criar-hoje.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.150.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.150.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.150.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.150.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.150.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.150.0";
-import { coachOs, coachOsHtml, coachOsExportText } from "./35-coach-os.mjs?v=v8.150.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.150.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.150.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.150.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.150.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.150.0";
-import { showLazyError } from "./08f-consulta-jogos-equipas.mjs?v=v8.150.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.151.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.151.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.151.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.151.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.151.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.151.0";
+import { coachOs, coachOsHtml, coachOsExportText } from "./35-coach-os.mjs?v=v8.151.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.151.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.151.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.151.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.151.0";
+import { showLazyError } from "./08f-consulta-jogos-equipas.mjs?v=v8.151.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -29,9 +28,6 @@ const restoreStore = (...args) => callModule("restoreStore", ...args);
 const save = (...args) => callModule("save", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const dashboardHtml = (...args) => callModule("dashboardHtml", ...args);
-// logoEquipaUrl vive no modulo lazy de relatorios: Hoje nao pode crashar
-// nem esperar por ele. Fallback local no FAP ja adoptado/cache do fim de
-// semana; sem logo, iniciais. Escalao normalizado (Senior -> Sénior).
 const logoEquipaUrl = (name, escalao) => {
   const esc = normalizeEscalao(escalao);
   const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
@@ -51,9 +47,8 @@ const localIsoDate = (d = new Date()) => {
   return x.toISOString().slice(0, 10);
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
-// handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.150.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.150.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.151.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.151.0";
 // __HM_BODY__
 const recoveryEditing = {};
 let recoveryForceDefaults = false;
@@ -320,7 +315,8 @@ export function renderCoachTab(){
   }
   panel.innerHTML=`<section class="hm-card hm-card-pad coachCard"><div class="screenHero coachHero">
     <span class="screenEyebrow">Sistema Treinador · Coach OS</span><h2>Coach OS</h2>
-    <p>Semana, carga, prioridades, recuperação, cobertura e entrevista só das equipas treinadas seleccionadas; rendimento separado por equipa, sem score mágico nem diagnóstico.</p></div></section>
+    <p>Semana, carga, prioridades, recuperação, cobertura e entrevista só das equipas treinadas seleccionadas; rendimento separado por equipa, sem score mágico nem diagnóstico.</p>
+    <nav class="coachAnchors" aria-label="Âncoras Coach OS">${[["semana","Semana"],["carga","Carga"],["prioridades","Prioridades"],["recuperacao","Recuperação"],["cobertura","Cobertura"],["entrevista","Entrevista"]].map(([k,l])=>`<button type="button" class="hm-btn" data-coach-anchor="${k}">${l}</button>`).join("")}</nav></div></section>
   ${coachOsHtml(ctx.store,new Date(),crestHtml,{recoveryEditing})}
   ${HandballCoachCoverage.coachCoverageHtml(ctx.store,{
     driveConfigured:!!(ctx.driveConfig.clientId||ctx.driveConfig.apiKey||ctx.driveConfig.folderId),
@@ -329,6 +325,13 @@ export function renderCoachTab(){
     revision:ctx.driveConfig.lastRemoteRevision||ctx.driveConfig.lastRevision||"",
     lastSyncError:ctx.driveConfig.lastSyncError||""},new Date())}`;
   if(preserved&&Object.keys(preserved.fields||{}).length)restoreFormState(panel,preserved);
+  ["semana","carga","prioridades","recuperacao"].forEach(k=>{
+    const el=panel.querySelector(`[data-coach-section="${k}"]`);if(el)el.id="coach-"+k;});
+  panel.querySelectorAll("[data-coach-anchor]").forEach(btn=>btn.onclick=()=>{
+    const el=document.getElementById("coach-"+btn.dataset.coachAnchor);if(!el)return;
+    if(el.tagName==="DETAILS")el.open=true;
+    el.scrollIntoView({behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"auto":"smooth",block:"start"});
+    el.setAttribute("tabindex","-1");el.focus({preventScroll:true});});
   const recoveryEscalao=key=>coachOs(ctx.store,new Date()).escaloes.find(e=>e.key===key);
   document.querySelectorAll("[data-recovery-edit]").forEach(btn=>btn.onclick=()=>{
     recoveryEditing[btn.dataset.recoveryEdit]=btn.dataset.recoveryId;
@@ -398,8 +401,6 @@ export function renderCoachTab(){
       esc.label+") e marcada para sincronizar com a Drive. Sem score nem diagnóstico.");
   });
   // Alerta/atalho Coach OS abre o registo exacto: o alvo fica em
-  // sessionStorage hmGestaoOpen ANTES de ensureLazy/setTab/click, para
-  // a Gestão (40/41) o consumir no primeiro render. Sem CIPA no alvo.
   const openCoachGestao=async btn=>{
     const tab=btn.dataset.coachGestaoTab||"agenda";
     const occurrence=btn.dataset.coachGestaoOccurrence||btn.dataset.coachGestao||"";

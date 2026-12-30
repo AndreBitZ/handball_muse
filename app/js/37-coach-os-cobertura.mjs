@@ -1,13 +1,8 @@
 // @ts-check
-// Coach OS cobertura e entrevista: metodo athletedata adaptado sem fonte
-// de saude externa. Primeiro ligacoes/cobertura, depois so o que os dados
-// nao sabem (objectivo, habitos, destaque, cor, seccoes). Nada inventado:
-// falta fica visivel, totais sao conferidos por somas independentes.
-// Modulo puro, sem DOM/storage/rede e sem dados de equipas embutidos.
-import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.150.0";
-import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.150.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.150.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.150.0";
+import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
+import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.151.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.151.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
 
 export const COACH_OS_PREFS_VERSION = 1;
 export const COACH_OS_ACCENTS = Object.freeze([
@@ -151,8 +146,6 @@ function mergeHabitChecks(a, b) {
   });
   return out;
 }
-// Fusao por escalao: entrevista mais recente vence nesse escalao, sem
-// apagar o outro; checks de habitos fundem por dia/habito mais recente.
 export function mergeCoachOsPrefs(local, remote) {
   const a = normalizeCoachOsPrefs(local), b = normalizeCoachOsPrefs(remote);
   const globalWinner = b.updatedAt > a.updatedAt ? b : a;
@@ -318,8 +311,6 @@ function escalaoCoverage(store, esc, today) {
     nextCalendarDate: future.map(r => fixtureDate(r.data || r.date))
       .filter(Boolean).sort()[0] || "" };
 }
-// Cobertura e validacao de totais: somas por escalao conferem com o total
-// calculado directamente; divergencia aparece, nunca e escondida.
 export function coachCoverage(store, connections = {}, now = new Date()) {
   const today = iso(now);
   const selected = selectedCoachTeams(store || {}, today);
@@ -465,7 +456,7 @@ export function coachCoverageHtml(store, connections = {}, now = new Date()) {
   const report = coachCoverage(store, connections, now);
   const prefs = normalizeCoachOsPrefs(store?.coachOs);
   const accent = COACH_OS_ACCENTS.find(a => a.key === prefs.accent);
-  return `<section class="hm-card hm-card-pad coachCoverage" aria-label="Cobertura e entrevista Coach OS"
+  return `<section id="coach-cobertura" class="hm-card hm-card-pad coachCoverage" aria-label="Cobertura e entrevista Coach OS"
       style="--coach-accent:${accent.color}">
     <div class="coverageHead"><div><p class="sectionLead">Coach OS · Cobertura e entrevista</p>
       <p class="sectionQuestion">Ligações, cobertura e faltas antes de decidir.</p></div>
@@ -478,7 +469,7 @@ export function coachCoverageHtml(store, connections = {}, now = new Date()) {
     ${report.missing.length ? `<div class="coverageMissing"><h4>Faltas visíveis</h4>
       <ul>${report.missing.map(m => `<li>${escHtml(m)}</li>`).join("")}</ul></div>`
       : `<p class="coverageComplete">Sem faltas de cobertura detectadas com os dados guardados.</p>`}
-    <details class="interviewBox" ${report.interview.filled < report.interview.total ? "open" : ""}>
+    <details id="coach-entrevista" class="interviewBox" ${report.interview.filled < report.interview.total ? "open" : ""}>
       <summary>Entrevista Coach OS · só o que os dados não sabem</summary>
       <p>Objectivo, meta, referência, hábitos, jogo em destaque, cor e secções. “Saltar” é válido: campo vazio fica vazio, nada é inventado.</p>
       <div class="interviewGlobal">

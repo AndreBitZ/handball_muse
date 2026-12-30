@@ -1,19 +1,18 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.150.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.150.0";
-import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.150.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.150.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.151.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.151.0";
+import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.151.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
 import { HandballGestao, GESTAO_TYPES, GESTAO_INTENTIONS, GESTAO_PRESENCES, GESTAO_MOTIVO_TIPOS,
 gestaoOccurrences, gestaoWeekSummary, gestaoConvocatoriaText,
-gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.150.0";
-// Helpers novos do domínio (outro agente): import por namespace para a UI
+gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.151.0";
 // funcionar com fallback defensivo enquanto ainda não existirem.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.150.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.151.0";
 const domainFn=(name,...args)=>{try{const fn=GestaoDomain[name]||
   GestaoDomain.HandballGestao?.[name];
   return typeof fn==="function"?fn(...args):undefined;}catch{return undefined;}};
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.150.0";
-import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.150.0";
-import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.150.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.151.0";
+import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.151.0";
+import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.151.0";
 const $=(...a)=>callModule("$",...a);
 const save=(...a)=>callModule("save",...a);
 const rosterForTeam=(...a)=>callModule("rosterForTeam",...a);
@@ -66,7 +65,6 @@ function rosterParticipants(team,season,escalao,existing=[]){
 const byKey=new Map(existing.map(p=>[gestaoAthleteKey(p),{...p}]));
 let roster=[];try{roster=rosterForTeam(team,season,escalao)||[];}catch{}
 roster.forEach(p=>{const base={cipa:p[2]||"",numero:p[0],nome:p[1],
-    // Carregar plantel nao convoca: marcar convocada e acto explicito,
     // senao denominadores nascem inventados.
     convocada:false,intencao:"sem-registo",presenca:"por-registar",motivo:""};
   const key=gestaoAthleteKey(base);
@@ -114,7 +112,6 @@ try{const hm=sessionStorage.getItem("hmGestaoOpen");
     if(req.tab)gestaoTab=req.tab;
     if(req.escalao)filters.escalao=req.escalao;
     if(req.teamEntityId)filters.team=req.teamEntityId;
-    // Atalho de equipa/atleta filtra tambem os modulos, nao so agenda.
     try{sessionStorage.setItem("gestaoModuleFilter",JSON.stringify({
       escalao:req.escalao||"",teamEntityId:req.teamEntityId||"",
       teamName:req.team||"",season:req.season||"",
@@ -443,6 +440,30 @@ const conflicts=(ctx.store.gestao?.conflicts||[])
   .filter(c=>c.status!=="resolvido").length;
 const pendingFragments=(ctx.driveConfig?.pendingFragments||[]).length;
 const syncPending=!!ctx.store.pendingDriveSync||pendingFragments>0;
+const book=HandballGestao.normalizeGestao(ctx.store.gestao);
+const vis=rows=>(rows||[]).filter(r=>r.season===season&&inSelection(r)&&!r.archived);
+const noReply=weekRows.filter(o=>o.date>=todayIso()).reduce((n,o)=>n+(o.counts?.intencao?.["nao-respondeu"]||0),0);
+const counts={minhas:selected.length,semana:weekRows.length,agenda:weekRows.length,
+sessoes:vis(book.sessions).length,disponibilidade:vis(book.availability).filter(r=>r.status!=="fechado").length,
+desenvolvimento:vis(book.development).length,biblioteca:vis(book.library).length,
+quadro:vis(book.boards).length,operacao:vis(book.operation).length,
+comunicacao:vis(book.communications).length,relatorios:0,arquivo:conflicts};
+const alerts={semana:noReply,agenda:noReply,disponibilidade:counts.disponibilidade,
+sessoes:vis(book.sessions).filter(r=>r.date<todayIso()&&!["fechado","arquivado"].includes(r.status)).length,
+desenvolvimento:vis(book.development).filter(r=>r.dueDate&&r.dueDate<todayIso()&&!["atingido","fechado"].includes(r.status)).length,
+operacao:vis(book.operation).filter(r=>!["fechado","devolvido","arquivado"].includes(r.status)).length,
+arquivo:conflicts};
+const labels={minhas:"As minhas equipas",semana:"Semana",agenda:"Agenda",
+...Object.fromEntries(GESTAO_MODULE_TABS)};
+const menuItem=k=>`<button type="button" class="hm-btn gestaoMenuItem ${gestaoTab===k?"isActive":""}" data-gestao-tab="${k}" ${gestaoTab===k?'aria-current="page"':""}><span>${labels[k]}</span>${counts[k]?`<b class="gestaoMenuBadge ${alerts[k]?"isAlert":""}" aria-label="${counts[k]} registo(s)${alerts[k]?`, ${alerts[k]} pendente(s)`:""}">${counts[k]}</b>`:""}</button>`;
+const menuGroup=(title,items)=>`<div class="gestaoMenuGroup"><h3>${title}</h3>${items.map(menuItem).join("")}</div>`;
+const gestaoMenu=`<nav class="gestaoMenu" aria-label="Menu Gestão">${menuItem("minhas")}
+${menuGroup("Planear",["semana","agenda","sessoes"])}
+${menuGroup("Equipa",["disponibilidade","desenvolvimento","operacao"])}
+${menuGroup("Recursos",["biblioteca","quadro","comunicacao"])}
+${menuGroup("Saída",["relatorios","arquivo"])}
+<div class="gestaoMenuActions"><button class="hm-btn hm-btn-primary" id="gestaoNew">Novo evento</button>
+<button type="button" class="hm-btn" data-action="base-dados" data-type="teams">Base de dados</button></div></nav>`;
 panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero">
   <span class="screenEyebrow">Sistema Treinador · Gestão</span><h2>Agenda, convocatórias e presenças</h2>
   <p>Quem vem, quem falta e o que acontece esta semana nas equipas que treinas em ${escHtml(season)}. Intenção registada manualmente, sem contas.</p>
@@ -453,17 +474,12 @@ panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero">
   <div class="heroStat"><b>${conflicts}</b><span>conflito(s) de sincronização por resolver</span></div></div>
   ${syncPending||conflicts?`<p class="gestaoWarning" role="status">${syncPending?"⚠ Alterações de gestão neste aparelho por enviar para a Drive (fila visível, nada apagado).":""}${conflicts?` ⚠ ${conflicts} conflito(s) por resolver — <button type="button" class="hm-btn" data-gestao-tab="arquivo">Abrir Arquivo/conflitos</button>`:""}</p>`:`<p class="hint">Sincronização: sem fila pendente nem conflitos de gestão conhecidos neste aparelho.</p>`}
   </div>
-  <div class="row gestaoTabs" role="tablist" aria-label="Gestão">
-    <button class="hm-btn ${gestaoTab==="minhas"?"hm-btn-primary":""}" data-gestao-tab="minhas">As minhas equipas</button>
-    <button class="hm-btn ${gestaoTab==="semana"?"hm-btn-primary":""}" data-gestao-tab="semana">Semana</button>
-    <button class="hm-btn ${gestaoTab==="agenda"?"hm-btn-primary":""}" data-gestao-tab="agenda">Agenda</button>
-    ${GESTAO_MODULE_TABS.map(([k,l])=>`<button class="hm-btn ${gestaoTab===k?"hm-btn-primary":""}" data-gestao-tab="${k}">${l}</button>`).join("")}
-    <button class="hm-btn" id="gestaoNew">Novo evento</button>
-    <button type="button" class="hm-btn" data-action="base-dados" data-type="teams">Base de dados</button></div>
+  <div class="gestaoLayout">${gestaoMenu}<div class="gestaoContent">
   ${formHtml()}${detailHtml()}
   ${gestaoTab==="minhas"?myTeamsHtml(season,allTeamOptions()):
     gestaoTab==="semana"?weekHtml():gestaoTab==="agenda"?agendaHtml():
     gestaoModuleHtml(gestaoTab)}
+  </div></div>
 </section>`;
 bindGestao(panel);bindGestaoModules(panel,t=>{gestaoTab=t;renderGestaoTab();});
 if(gestaoTab==="minhas")bindMyTeams(panel,{season,
@@ -581,7 +597,6 @@ const url=URL.createObjectURL(blob),a=document.createElement("a");
 a.href=url;a.download=name;document.body.appendChild(a);a.click();a.remove();
 setTimeout(()=>URL.revokeObjectURL(url),1000);
 }
-// PDF texto com acentos: WinAnsiEncoding (Latin-1 + extras), sem remover
 // acentos e sem truncar linhas/páginas. Offsets e Length em bytes.
 const WINANSI_EXTRA={"\u20ac":0x80,"\u201a":0x82,"\u0192":0x83,"\u201e":0x84,
 "\u2026":0x85,"\u2020":0x86,"\u2021":0x87,"\u02c6":0x88,"\u2030":0x89,

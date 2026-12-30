@@ -1,4 +1,4 @@
-// Testes puros da sincronizacao inteligente por ascendencia (v8.150.0).
+// Testes puros da sincronizacao inteligente por ascendencia (v8.151.0).
 import assert from "node:assert/strict";
 import { HandballSmartSync } from "./app/js/46-sync-inteligente.mjs";
 import { HandballSmartSyncConflicts } from "./app/js/46b-sync-conflitos.mjs";
@@ -141,7 +141,7 @@ const fragments = ["meta", "atletas", "treinos", "fap"].map(kind => ({
   checksum: "c".repeat(64), bytes: 10 }));
 const manifest = await HandballFragments.buildManifest(fragments, 11, null,
   "2026-12-16T10:00:00.000Z",
-  { deviceId: "mac", deviceName: "Mac", role: "postgame", appVersion: "v8.150.0" },
+  { deviceId: "mac", deviceName: "Mac", role: "postgame", appVersion: "v8.151.0" },
   childHead);
 assert.equal(manifest.ancestry.revisionId, childHead.revisionId);
 assert.deepEqual(manifest.ancestry.parents, [baseHead.revisionId]);

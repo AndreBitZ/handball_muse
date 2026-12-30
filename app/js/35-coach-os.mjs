@@ -1,17 +1,13 @@
 // @ts-check
-// Coach OS: um ecra no Hoje por equipa do clube; escalao e atributo e
-// rendimento senior/Sub18 nunca se mistura. Carga fisica total e da pessoa.
-// Le apenas dados registados e recuperacao manual declarada. Sem score,
-// sem carga muscular inventada nem diagnostico: limiares sempre visiveis.
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.150.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.150.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.150.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.150.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.150.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.150.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.150.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.151.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.151.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.151.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.151.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.151.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
 import { gestaoWeekSummary, gestaoAlerts, gestaoCoverage, GESTAO_TYPES,
-  HandballGestao } from "./39-gestao.mjs?v=v8.150.0";
+  HandballGestao } from "./39-gestao.mjs?v=v8.151.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -38,10 +34,6 @@ const rowForTeam = (esc, row, nameField = "teamName") => {
   return (esc.candidates || []).some(c => same(c, row?.[nameField] || row?.team));
 };
 
-// --- Gestão: registo exacto, carga prevista e faltas repetidas ---
-// Helpers do domínio (39) são usados quando existirem; sem eles, o
-// fallback local lê as mesmas ocorrências/registos normalizados.
-// Nunca inventa: denominadores sempre visíveis, sénior/Sub18 separados.
 const ALERT_TAB_BY_KIND = { "nao-respondidas": "agenda", faltas: "agenda",
   retorno: "disponibilidade", limitacao: "disponibilidade",
   disponibilidade: "disponibilidade", operacao: "operacao",
@@ -297,7 +289,7 @@ function recoveryHtml(e, today, editingId) {
       <span class="recoveryActions"><button type="button" class="hm-btn" data-recovery-edit="${escHtml(e.key)}" data-recovery-id="${escHtml(x.id)}">Editar</button>
       <button type="button" class="hm-btn" data-recovery-delete="${escHtml(e.key)}" data-recovery-id="${escHtml(x.id)}">Apagar</button></span></div>`).join("");
   const id = "recovery-" + String(e.key).replace(/[^a-zA-Z0-9_-]/g, "-");
-  return `<section class="coachOsRecovery" aria-label="Recuperação manual ${escHtml(e.short)}">
+  return `<section class="coachOsRecovery" data-coach-section="recuperacao" aria-label="Recuperação manual ${escHtml(e.short)}">
     <div class="recoveryHead"><div><h4>Recuperação manual · ${escHtml(e.short)}</h4>
       <span>Sono, dor, disponibilidade e prontidão declarados. Sem score mágico nem diagnóstico.</span></div>
       <b>${r.athletes}</b><span>atleta(s) · últimos 7 dias</span></div>
@@ -405,7 +397,7 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
 <button type="button" class="hm-btn" data-coach-share="${escHtml(e.key)}">Partilhar resumo ${escHtml(e.short)}</button>
 <button type="button" class="hm-btn" data-coach-download="${escHtml(e.key)}">Descarregar resumo ${escHtml(e.short)}</button></p>${interviewHtml}
     <div class="coachOsGrid">
-      ${show("semana") ? `<section class="coachOsMini coachOsWeek"><h4>Semana de treinos</h4>
+      ${show("semana") ? `<section class="coachOsMini coachOsWeek" data-coach-section="semana"><h4>Semana de treinos</h4>
         <b>${w.done}/${w.done + w.planned}</b><span>sessões feitas/registadas · ${escHtml(fmtDay(w.monday))}–${escHtml(fmtDay(w.sunday))}</span>
         <span>Presenças ${w.present}/${w.roster} (${pct(w.present, w.roster)}) · carga RPE×min ${w.load}</span>
         <span>${w.focus.length ? "Foco: " + escHtml(w.focus.join(" · ")) : "Sem foco registado esta semana."}</span>
@@ -421,10 +413,10 @@ function escalaoHtml(e, crest, today, editingId, prefs, store) {
         <b>${s.wins}V ${s.draws}E ${s.losses}D</b><span>últimos ${s.games} jogo(s) terminados</span>
         <span>Golos ${s.gf}–${s.ga} · xG ${f2(s.xg)} (n=${s.xgShots}) contra ${f2(s.xgAgainst)} (n=${s.xgAgainstShots})</span>
         <span>Perdas sem remate registadas: ${s.perdas}</span></section>` : ""}
-      ${show("carga") ? `<section class="coachOsMini coachOsLoad"><h4>Carga 14 dias · atletas em risco</h4>
+      ${show("carga") ? `<section class="coachOsMini coachOsLoad" data-coach-section="carga"><h4>Carga 14 dias · atletas em risco</h4>
         ${loadRows || `<span>Sem minutos de jogo nem treinos registados desde ${escHtml(fmtDay(e.load.since))}.</span>`}
         <small>Risco = carga registada: jogo ≥${COACH_OS_LIMITS.gameMinutes14}', total ≥${COACH_OS_LIMITS.totalMinutes14}', RPE×min ≥${COACH_OS_LIMITS.rpeLoad14} ou último RPE ≥${COACH_OS_LIMITS.lastRpe}. Não é diagnóstico.</small></section>` : ""}
-      ${show("prioridades") ? `<section class="coachOsMini coachOsPrio"><h4>Prioridades da adversária</h4>
+      ${show("prioridades") ? `<section class="coachOsMini coachOsPrio" data-coach-section="prioridades"><h4>Prioridades da adversária</h4>
         <ul>${prio}</ul></section>` : ""}
     </div>${show("recuperacao") ? recoveryHtml(e, today, editingId) : ""}</article>`;
 }
