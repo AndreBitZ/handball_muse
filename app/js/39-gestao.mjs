@@ -1,8 +1,8 @@
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.152.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
-import { createGestaoRelatorios } from "./39b-gestao-relatorios.mjs?v=v8.152.0";
-import { createMyTeams } from "./39d-minhas-equipas.mjs?v=v8.152.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.153.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.153.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.153.0";
+import { createGestaoRelatorios } from "./39b-gestao-relatorios.mjs?v=v8.153.0";
+import { createMyTeams } from "./39d-minhas-equipas.mjs?v=v8.153.0";
 export const GESTAO_VERSION = 1;
 export const GESTAO_TYPES = Object.freeze([
 {key:"treino",label:"Treino"},{key:"jogo",label:"Jogo"},
@@ -952,8 +952,9 @@ if(!isObj(src)||(!Array.isArray(src.events)&&
 return normalizeGestao(src);}
 
 export const {gestaoSeasonFor,myTeamRecordId,myTeamsForSeason,
-myTeamIdsForSeason,activeTeamForSeason,activeTeamsForSeason,
-setActiveTeamForSeason,activeTeamSelectorHtml,gestaoRecordInSelection,
+myTeamIdsForSeason,currentMyTeamsForSeason,activeTeamForSeason,
+activeTeamsForSeason,setActiveTeamForSeason,syncActiveTeamForSeason,
+activeTeamSelectorHtml,gestaoRecordInSelection,
 gestaoOutsideSelection,
 suggestedMyTeams}=createMyTeams({text,keyText,seasonOfDate,shortHash,
 normalizeGestao,GESTAO_COLLECTIONS});
@@ -982,7 +983,8 @@ gestaoAvailabilityForOccurrence,gestaoSessionLoad,gestaoAthleteLoad,gestaoSessio
 gestaoComparison,gestaoLibrarySearch,gestaoBestAttempt,gestaoDirection,gestaoCommunicationText,
 gestaoIndividualReport,gestaoRepeatedAbsences,gestaoPlannedLoad,
 gestaoArchiveSeason,GESTAO_ROLES,myTeamRecordId,
-myTeamsForSeason,myTeamIdsForSeason,activeTeamForSeason,
-activeTeamsForSeason,setActiveTeamForSeason,activeTeamSelectorHtml,
+myTeamsForSeason,myTeamIdsForSeason,currentMyTeamsForSeason,
+activeTeamForSeason,activeTeamsForSeason,setActiveTeamForSeason,
+syncActiveTeamForSeason,activeTeamSelectorHtml,
 gestaoRecordInSelection,gestaoOutsideSelection,suggestedMyTeams,
 gestaoSeasonFor});

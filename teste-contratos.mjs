@@ -3,17 +3,17 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.152.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.152.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.152.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.152.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.152.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.152.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.152.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.152.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.152.0";
-import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.152.0";
-import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.152.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.153.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.153.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.153.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.153.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.153.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.153.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.153.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.153.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.153.0";
+import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.153.0";
+import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.153.0";
 
 
 const myTeam=(season,team,escalao,extra={})=>{const e=ORG.teamEntityFor(team,escalao,extra);
@@ -1462,6 +1462,89 @@ ok("equipa activa unica persistida epoca alertas relatorios coach preserva outra
     G.setActiveTeamForSeason("2026-27",seniorId);
     assert.equal(COS.coachOs(store,new Date("2027-01-04T10:00:00")).escaloes[0].label,
       "Sénior Feminino");
+  }finally{delete globalThis.localStorage;}
+});
+
+
+ok("filtro sincroniza minhas equipas Lusitano Canedo datas sem sinais contexto",()=>{
+  const mem=new Map();globalThis.localStorage={
+    getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,String(v)),
+    removeItem:k=>mem.delete(k)};
+  try{
+    const S="2026-27",JAN="2027-01-15";
+    const lusS=myTeam(S,"Lusitano","Sénior Feminino");
+    const lus18=myTeam(S,"Lusitano","Sub18 Feminino");
+    const can=myTeam(S,"Canedo","Sénior Feminino",{primary:false,role:"adjunto"});
+    // Janeiro: Lusitano sénior+Sub18 terminam 2027-01-14, Canedo começa 2027-01-15.
+    let g=gestaoWith(S,[{...lusS,endDate:"2027-01-14"},
+      {...lus18,primary:false,endDate:"2027-01-14"},
+      {...can,startDate:"2027-01-15"}]);
+    g.myTeams[2].primary=false;
+    // Antes da troca (2027-01-14): Lusitano actuais, Canedo futura fora;
+    // fim hoje ainda actual, início amanhã ainda fora.
+    assert.deepEqual(G.currentMyTeamsForSeason(g,S,"2027-01-14")
+      .map(r=>r.teamEntityId),[lusS.teamEntityId,lus18.teamEntityId]);
+    G.setActiveTeamForSeason(S,lus18.teamEntityId);
+    assert.equal(G.syncActiveTeamForSeason(g,S,"2027-01-14").teamEntityId,
+      lus18.teamEntityId);
+    // Dia da troca: fim ontem sai, início hoje entra; activa Lusitano
+    // passa automaticamente a Canedo (única actual restante).
+    assert.deepEqual(G.currentMyTeamsForSeason(g,S,JAN)
+      .map(r=>r.teamEntityId),[can.teamEntityId]);
+    assert.equal(G.syncActiveTeamForSeason(g,S,JAN).teamEntityId,can.teamEntityId);
+    assert.ok(mem.get("hmActiveTeamBySeason").includes(can.teamEntityId));
+    const html=G.activeTeamSelectorHtml(g,S,JAN);
+    assert.match(html,/Sincronizado com As minhas equipas/);
+    assert.match(html,/Canedo/);assert.doesNotMatch(html,/data-active-team="[^"]*lusitano/);
+    assert.match(html,/Adjunto · desde 2027-01-15/);
+    // Configuração/histórico preservados: as três continuam configuradas.
+    assert.equal(G.myTeamsForSeason(g,S).length,3);
+    // Fronteiras: fim hoje/amanhã dentro; início amanhã fora.
+    const edge=gestaoWith(S,[{...lusS,endDate:JAN},
+      {...lus18,primary:false,endDate:"2027-01-16"},
+      {...can,startDate:"2027-01-16"}]);
+    assert.deepEqual(G.currentMyTeamsForSeason(edge,S,JAN)
+      .map(r=>r.teamEntityId),[lusS.teamEntityId,lus18.teamEntityId]);
+    // Adicionar não rouba activa manual válida; remover inactiva idem;
+    // remover activa cai para principal/primeira; uma só auto-selecciona.
+    let book=gestaoWith(S,[lusS]);g=book;
+    assert.equal(G.syncActiveTeamForSeason(g,S,JAN).teamEntityId,lusS.teamEntityId);
+    book=G.upsertGestaoRecord(book,"myTeams",{...lus18,primary:false});
+    assert.equal(G.syncActiveTeamForSeason(book,S,JAN).teamEntityId,lusS.teamEntityId);
+    G.setActiveTeamForSeason(S,lus18.teamEntityId);
+    book=G.upsertGestaoRecord(book,"myTeams",{...can,primary:false});
+    assert.equal(G.syncActiveTeamForSeason(book,S,JAN).teamEntityId,lus18.teamEntityId);
+    book=G.removeGestaoRecord(book,"myTeams",can.id);
+    assert.equal(G.syncActiveTeamForSeason(book,S,JAN).teamEntityId,lus18.teamEntityId);
+    book=G.removeGestaoRecord(book,"myTeams",lus18.id);
+    assert.equal(G.syncActiveTeamForSeason(book,S,JAN).teamEntityId,lusS.teamEntityId);
+    // Tornar principal muda fallback, não a manual válida; função reflecte.
+    book=G.upsertGestaoRecord(book,"myTeams",{...lus18,primary:true,role:"analista"});
+    book=G.upsertGestaoRecord(book,"myTeams",{...lusS,primary:false});
+    assert.equal(G.syncActiveTeamForSeason(book,S,JAN).teamEntityId,lusS.teamEntityId);
+    assert.match(G.activeTeamSelectorHtml(book,S,JAN),/Analista · principal/);
+    book=G.removeGestaoRecord(book,"myTeams",lusS.id);
+    assert.equal(G.syncActiveTeamForSeason(book,S,JAN).teamEntityId,lus18.teamEntityId);
+    // Sync outro aparelho: configuração nova entra, manual válida fica;
+    // activa removida no outro aparelho cai para principal restante.
+    const synced=gestaoWith(S,[{...can,primary:true},{...lusS,primary:false}]);
+    G.setActiveTeamForSeason(S,lusS.teamEntityId);
+    assert.equal(G.syncActiveTeamForSeason(synced,S,JAN).teamEntityId,lusS.teamEntityId);
+    assert.equal(G.currentMyTeamsForSeason(synced,S,JAN).length,2);
+    const synced2=gestaoWith(S,[{...can,primary:true}]);
+    assert.equal(G.syncActiveTeamForSeason(synced2,S,JAN).teamEntityId,can.teamEntityId);
+    // Época muda lista e preserva a outra época.
+    const two={settings:{myTeamsSeason:S},myTeams:[
+      {...lusS,primary:true},myTeam("2025-26","Lusitano","Sénior Feminino")]};
+    G.setActiveTeamForSeason("2025-26",two.myTeams[1].teamEntityId);
+    assert.equal(G.syncActiveTeamForSeason(two,S,JAN).teamEntityId,lusS.teamEntityId);
+    assert.equal(G.activeTeamForSeason(two,"2025-26",JAN).teamEntityId,
+      two.myTeams[1].teamEntityId);
+    assert.equal(G.myTeamsForSeason(two,"2025-26").length,1);
+    // Sem actual: nenhuma assumida e escolha guardada limpa.
+    const ended=gestaoWith(S,[{...lusS,endDate:"2027-01-14"}]);
+    assert.equal(G.syncActiveTeamForSeason(ended,S,JAN),null);
+    assert.doesNotMatch(mem.get("hmActiveTeamBySeason"),new RegExp(S));
   }finally{delete globalThis.localStorage;}
 });
 

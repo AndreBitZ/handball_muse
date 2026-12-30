@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.152.0 JS", d.body.textContent.includes("v8.152.0 (JS)"));
+  check("rodapé v8.153.0 JS", d.body.textContent.includes("v8.153.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -781,6 +781,63 @@ try {
       d.getElementById("panel-gestao").textContent.includes("Reuniao senior gestao")&&
       !d.getElementById("panel-gestao").textContent.includes("Viagem sub18 gestao")&&
       w.__ctx.store.gestao.myTeams.length===2);
+    // Filtro sincroniza so com As minhas equipas: abrir equipa/jogo/
+    // deep link nao muda a activa; terminar/adicionar/sync muda.
+    {
+      click(d.querySelector("#panel-gestao [data-active-team='equipa:equipa:sub18-feminino:a']"));
+      const storedBefore=w.localStorage.getItem("hmActiveTeamBySeason");
+      w.__ctx.abrirPerfilEquipa("Equipa A",seasonNow,"Sénior Feminino");
+      const tmpGame={id:"tmp-filtro",date:todayIso,finished:true,season:seasonNow,
+        escalao:"Sénior Feminino",teamName:"Equipa A",oppName:"Equipa B",
+        events:[],rosters:{MinhaEquipa:[],"Adversário":[]}};
+      w.__ctx.store.games.push(tmpGame);
+      try{w.__ctx.abrirJogo("tmp-filtro");}catch(e){}
+      w.__ctx.store.games=w.__ctx.store.games.filter(g=>g.id!=="tmp-filtro");
+      w.sessionStorage.setItem("hmGestaoOpen",JSON.stringify(
+        {tab:"agenda",occurrence:"gestao-senior@"+todayIso,
+         teamEntityId:"equipa:equipa:senior-feminino:a",season:seasonNow}));
+      click(d.querySelector('[data-tab="gestao"]'));
+      check("abrir equipa jogo deep link nao muda equipa a trabalhar",
+        w.localStorage.getItem("hmActiveTeamBySeason")===storedBefore&&
+        d.querySelector("#panel-gestao .activeTeamOption.isActive").dataset.activeTeam===
+          "equipa:equipa:sub18-feminino:a"&&
+        d.getElementById("panel-gestao").textContent.includes("Reuniao senior gestao"));
+      // Janeiro Lusitano->Canedo renderizado: Sub18 termina ontem,
+      // Canedo comeca hoje; activa cai para principal restante.
+      const dayMs=86400000,isoOf=t=>new Date(t).toISOString().slice(0,10);
+      const gestaoSync=JSON.parse(JSON.stringify(w.__ctx.store.gestao));
+      gestaoSync.myTeams.find(r=>r.id==="minha-sub18").endDate=
+        isoOf(Date.parse(todayIso)-dayMs);
+      gestaoSync.myTeams.push({id:"minha-canedo",kind:"equipa-treinada",
+        title:"Canedo Sénior Feminino",season:seasonNow,escalao:"Sénior Feminino",
+        escalaoBase:"Sénior",genero:"feminino",teamName:"Canedo",clubName:"Canedo",
+        teamEntityId:"equipa:canedo:senior-feminino",
+        teamEntityName:"Canedo Sénior Feminino",countryId:"pais:pt",
+        countryName:"Portugal",role:"adjunto",primary:false,startDate:todayIso});
+      w.__ctx.store.gestao=gestaoSync;
+      w.__ctx.renderCoachTab();
+      check("terminar activa e adicionar Canedo sincroniza selector coach",
+        d.querySelectorAll("#panel-coach [data-active-team]").length===2&&
+        !d.querySelector("#panel-coach [data-active-team='equipa:equipa:sub18-feminino:a']")&&
+        !!d.querySelector("#panel-coach [data-active-team='equipa:canedo:senior-feminino']")&&
+        d.querySelector("#panel-coach .activeTeamOption.isActive").dataset.activeTeam===
+          "equipa:equipa:senior-feminino:a"&&
+        d.getElementById("panel-coach").textContent.includes("Sincronizado com As minhas equipas"));
+      // Sync outro aparelho remove senior: activa passa a Canedo.
+      gestaoSync.myTeams=gestaoSync.myTeams.filter(r=>r.id!=="minha-senior");
+      w.__ctx.store.gestao=gestaoSync;
+      click(d.querySelector('[data-tab="gestao"]'));
+      check("sync remove activa passa Canedo historico configuracao preservados",
+        d.querySelector("#panel-gestao .activeTeamOption.isActive").dataset.activeTeam===
+          "equipa:canedo:senior-feminino"&&
+        w.__ctx.store.gestao.myTeams.some(r=>r.id==="minha-sub18")&&
+        w.__ctx.store.gestao.events.some(e=>e.id==="gestao-senior"));
+      // Repor fixture senior/sub18 activa senior para os blocos seguintes.
+      w.__ctx.store.gestao={...gestaoSync,...myTeamsFixture(seasonNow)};
+      click(d.querySelector('[data-tab="gestao"]'));
+      click(d.querySelector("#panel-gestao [data-active-team='equipa:equipa:senior-feminino:a']"));
+      click(d.querySelector('[data-gestao-tab="semana"]'));
+    }
     // Etapas 1-3: hero separado, fila/conflito, De/Ate, editar sem
     // auto-convocar, plano individual exige atleta, duplicar idempotente.
     w.__ctx.store.pendingDriveSync=true;
@@ -1559,7 +1616,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.152.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.153.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2883,7 +2940,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.152.0")&&idx.includes("app.css?v=v8.152.0")&&
+      idx.includes("main.mjs?v=v8.153.0")&&idx.includes("app.css?v=v8.153.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2904,17 +2961,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.152.0')&&vig.includes('TARGET = "v8.152.0"')&&
+      idx.includes('js/atualizar.js?v=v8.153.0')&&vig.includes('TARGET = "v8.153.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.152.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.152.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.153.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.153.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.152.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.153.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));

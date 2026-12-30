@@ -1,8 +1,8 @@
 // @ts-check
-import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
-import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.152.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.152.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
+import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.153.0";
+import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.153.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.153.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.153.0";
 
 export const COACH_OS_PREFS_VERSION = 1;
 export const COACH_OS_ACCENTS = Object.freeze([
@@ -48,7 +48,7 @@ const isTest = g => !!(g && (g.teste || g.isTest));
 export function selectedCoachTeams(store, today) {
   const season = HandballGestao.gestaoSeasonFor(store || {}, today);
   const configured = HandballGestao.myTeamsForSeason(store?.gestao, season);
-  const activeId = HandballGestao.activeTeamForSeason(store?.gestao, season)?.teamEntityId || "";
+  const activeId = HandballGestao.activeTeamForSeason(store?.gestao, season, today)?.teamEntityId || "";
   const mapTeam = r => ({
     key: r.teamEntityId, label: normalizeEscalao(r.escalao),
     short: r.escalaoBase || escalaoBase(r.escalao), season,

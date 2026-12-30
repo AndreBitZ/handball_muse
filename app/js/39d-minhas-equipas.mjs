@@ -1,7 +1,7 @@
 // As minhas equipas por época: relação época x teamEntityId existente.
 // Não cria nem copia equipa/plantel; sugestões nunca são assumidas.
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.152.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.153.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.153.0";
 export function createMyTeams(deps){
 const {text,keyText,seasonOfDate,shortHash,normalizeGestao,GESTAO_COLLECTIONS}=deps;
 // As minhas equipas: relacao epoca x teamEntityId ja existente. Nao cria
@@ -20,39 +20,66 @@ return (book.myTeams||[]).filter(r=>r.season===epoca)
  String(a.teamEntityName||a.teamName).localeCompare(String(b.teamEntityName||b.teamName),"pt"));}
 function myTeamIdsForSeason(gestao,season){
 return myTeamsForSeason(gestao,season).map(r=>r.teamEntityId).filter(Boolean);}
-// Equipa activa: uma só no momento, partilhada Gestão/Coach OS e
-// persistida neste aparelho por época; não altera As minhas equipas.
+// Equipa activa: uma so, partilhada Gestao/Coach OS, persistida neste
+// aparelho por epoca. Sincroniza SO com As minhas equipas (configuracao
+// do treinador): abrir jogo/equipa/atleta/calendario/deep link nunca a
+// muda. Actual = inicio<=referencia<=fim (vazio=aberto); referencia e
+// hoje limitado a epoca escolhida. Futura/terminada sai das opcoes sem
+// apagar configuracao nem historico.
 const ACTIVE_TEAM_KEY="hmActiveTeamBySeason";
 const escActive=v=>String(v??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ROLE_LABELS={principal:"Treinador principal",adjunto:"Adjunto",
+preparador:"Preparador físico",analista:"Analista",outra:"Outra função"};
+function seasonRefDate(season,today){
+const epoca=text(season,20).replace("/","-"),y=+epoca.slice(0,4);
+const d=text(today,10)||new Date().toISOString().slice(0,10);
+if(!y)return d;
+const start=y+"-07-01",end=(y+1)+"-06-30";
+return d<start?start:d>end?end:d;}
+function currentMyTeamsForSeason(gestao,season,today){
+const ref=seasonRefDate(season,today);
+return myTeamsForSeason(gestao,season).filter(r=>
+ (!r.startDate||r.startDate<=ref)&&(!r.endDate||r.endDate>=ref));}
 function activeTeamChoices(){
 try{const raw=globalThis.localStorage?.getItem(ACTIVE_TEAM_KEY);
 const parsed=raw?JSON.parse(raw):{};return parsed&&typeof parsed==="object"&&!Array.isArray(parsed)?parsed:{};}
 catch{return {};}}
 function setActiveTeamForSeason(season,teamEntityId){
 const epoca=text(season,20).replace("/","-"),id=text(teamEntityId,160);
-if(!epoca||!id)return false;
-try{const choices=activeTeamChoices();choices[epoca]=id;
+if(!epoca)return false;
+try{const choices=activeTeamChoices();
+if(id)choices[epoca]=id;else delete choices[epoca];
 globalThis.localStorage?.setItem(ACTIVE_TEAM_KEY,JSON.stringify(choices));return true;}
 catch{return false;}}
-function activeTeamForSeason(gestao,season){
-const rows=myTeamsForSeason(gestao,season);if(!rows.length)return null;
+function activeTeamForSeason(gestao,season,today){
+const rows=currentMyTeamsForSeason(gestao,season,today);if(!rows.length)return null;
 const epoca=text(season,20).replace("/","-");
 return rows.find(r=>r.teamEntityId===activeTeamChoices()[epoca])||rows[0];}
-function activeTeamsForSeason(gestao,season){
-const active=activeTeamForSeason(gestao,season);return active?[active]:[];}
-function activeTeamSelectorHtml(gestao,season){
-const rows=myTeamsForSeason(gestao,season),active=activeTeamForSeason(gestao,season);
+// Reconcilia a escolha guardada com a configuracao actual: manual
+// valida fica intacta; invalida/ausente passa a principal/primeira
+// actual (ou nenhuma). E o unico caminho automatico.
+function syncActiveTeamForSeason(gestao,season,today){
+const active=activeTeamForSeason(gestao,season,today);
+const epoca=text(season,20).replace("/","-");
+if(activeTeamChoices()[epoca]!==(active?.teamEntityId||""))
+ setActiveTeamForSeason(epoca,active?.teamEntityId||"");
+return active;}
+function activeTeamsForSeason(gestao,season,today){
+const active=activeTeamForSeason(gestao,season,today);return active?[active]:[];}
+function activeTeamSelectorHtml(gestao,season,today){
+const rows=currentMyTeamsForSeason(gestao,season,today);
+const active=syncActiveTeamForSeason(gestao,season,today);
 if(!rows.length)return `<section class="activeTeamPicker isEmpty" aria-label="Equipa a trabalhar">
-<div><span>Equipa a trabalhar</span><strong>Sem equipa seleccionada</strong>
-<small>Configura primeiro As minhas equipas nesta época; nenhuma equipa é assumida.</small></div></section>`;
+<div><span>Equipa a trabalhar</span><strong>Sem equipa actual</strong>
+<small>Sincronizado com As minhas equipas: nenhuma equipa de treinador actual nesta época (por começar, terminada ou por configurar). Configuração e histórico ficam preservados.</small></div></section>`;
 return `<section class="activeTeamPicker" aria-label="Equipa a trabalhar">
 <div class="activeTeamIntro"><span>Equipa a trabalhar</span>
 <strong>${escActive(active.teamEntityName||active.teamName)}</strong>
-<small>Só esta equipa aparece aqui. As outras continuam configuradas e guardadas.</small></div>
+<small>Sincronizado com As minhas equipas ${escActive(text(season,20))}: só equipas actuais de treinador; escolhe manualmente entre elas.</small></div>
 <div class="hm-btn activeTeamOptions" role="group" aria-label="Escolher equipa a trabalhar">
 ${rows.map(r=>`<button type="button" class="hm-btn activeTeamOption${r.teamEntityId===active.teamEntityId?" isActive":""}"
  data-active-team="${escActive(r.teamEntityId)}" aria-pressed="${r.teamEntityId===active.teamEntityId}">
- <b>${escActive(r.teamEntityName||r.teamName)}</b><small>${escActive(r.escalao)}${r.primary?" · principal":""}</small></button>`).join("")}
+ <b>${escActive(r.teamEntityName||r.teamName)}</b><small>${escActive(r.escalao)} · ${escActive(ROLE_LABELS[r.role]||r.role||"")}${r.primary?" · principal":""}${r.startDate?" · desde "+escActive(r.startDate):""}${r.endDate?" · até "+escActive(r.endDate):""}</small></button>`).join("")}
 </div></section>`;}
 function gestaoRecordInSelection(record,selection){
 const rows=Array.isArray(selection)?selection:[];
@@ -95,7 +122,8 @@ const byId=new Map((org.teams||[]).map(t=>[t.id,t]));
 return [...reasons.values()].sort((a,b)=>
  String(a.team.name).localeCompare(String(b.team.name),"pt"));}
 return {gestaoSeasonFor,myTeamRecordId,myTeamsForSeason,
-myTeamIdsForSeason,activeTeamForSeason,activeTeamsForSeason,
-setActiveTeamForSeason,activeTeamSelectorHtml,gestaoRecordInSelection,
+myTeamIdsForSeason,currentMyTeamsForSeason,activeTeamForSeason,
+activeTeamsForSeason,setActiveTeamForSeason,syncActiveTeamForSeason,
+activeTeamSelectorHtml,gestaoRecordInSelection,
 gestaoOutsideSelection,suggestedMyTeams};
 }

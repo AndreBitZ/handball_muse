@@ -2,15 +2,15 @@
 // dominios 41 (sessoes/disponibilidade/desenvolvimento), 41b
 // (biblioteca/quadro) e 41c (operacao/comunicacao/relatorios/arquivo).
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.152.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.153.0";
 import { HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport,
 gestaoCsv, parseGestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday,
-gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.152.0";
+gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.153.0";
 // Helpers novos do domínio (outro agente): namespace + fallback defensivo
 // local enquanto não existirem; quando existirem, o resultado do domínio
 // (validado por forma) manda.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.152.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.153.0";
 export const domainFn=(name,...args)=>{
 try{const fn=GestaoDomain[name]||GestaoDomain.HandballGestao?.[name];
   if(typeof fn==="function")return fn(...args);}catch{}
@@ -533,26 +533,19 @@ ${preview.rows.length?`<button type="button" class="hm-btn hm-btn-primary" ${con
 export function consumeOpenRecord(){
 try{const mf=sessionStorage.getItem("gestaoModuleFilter");
   if(mf){sessionStorage.removeItem("gestaoModuleFilter");
-    S.moduleFilter=JSON.parse(mf);
-    if(S.moduleFilter?.teamEntityId&&configuredTeams()
-      .some(t=>t.teamEntityId===S.moduleFilter.teamEntityId)){
-      HandballGestao.setActiveTeamForSeason(selectedSeason(),
-        S.moduleFilter.teamEntityId);S.activeTeamId=S.moduleFilter.teamEntityId;}}}catch{}
+    S.moduleFilter=JSON.parse(mf);}}catch{}
 try{const raw=sessionStorage.getItem("gestaoOpenRecord");
   if(!raw)return;sessionStorage.removeItem("gestaoOpenRecord");
   const req=JSON.parse(raw);
   if(req?.collection&&req?.id){S.highlightRecord={collection:req.collection,id:req.id};
     const tab=Object.entries(CONFIG).find(([,c])=>c.collection===req.collection)?.[0];
     if(tab){const record=book()[req.collection].find(r=>r.id===req.id);
-      if(record?.teamEntityId&&configuredTeams()
-        .some(t=>t.teamEntityId===record.teamEntityId)){
-        HandballGestao.setActiveTeamForSeason(selectedSeason(),record.teamEntityId);
-        S.activeTeamId=record.teamEntityId;}
+      // Abrir registo nao muda a Equipa a trabalhar.
       if(record)startEdit(tab,record);}}
 }catch{}}
 export function startEdit(tab,record){
-const team=selectedTeams().find(t=>
-  t.teamEntityId===S.moduleFilter?.teamEntityId)||selectedTeams()[0]||null;
+const team=(record?.teamEntityId?configuredTeams().find(t=>
+  t.teamEntityId===record.teamEntityId):null)||selectedTeams()[0]||null;
 S.editingModule={tab,record:record?{...record}:
   {id:"",kind:CONFIG[tab].kinds[0],
    escalao:team?.escalao||"",escalaoBase:team?.escalaoBase||"",

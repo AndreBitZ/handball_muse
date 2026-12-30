@@ -1,18 +1,18 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.152.0";
-import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.152.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.153.0";
+import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.153.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.153.0";
 import { HandballGestao, GESTAO_TYPES, GESTAO_INTENTIONS, GESTAO_PRESENCES, GESTAO_MOTIVO_TIPOS,
 gestaoOccurrences, gestaoWeekSummary, gestaoConvocatoriaText,
-gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.152.0";
+gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.153.0";
 // funcionar com fallback defensivo enquanto ainda não existirem.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.152.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.153.0";
 const domainFn=(name,...args)=>{try{const fn=GestaoDomain[name]||
   GestaoDomain.HandballGestao?.[name];
   return typeof fn==="function"?fn(...args):undefined;}catch{return undefined;}};
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.152.0";
-import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.152.0";
-import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.152.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.153.0";
+import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.153.0";
+import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.153.0";
 const $=(...a)=>callModule("$",...a);
 const save=(...a)=>callModule("save",...a);
 const rosterForTeam=(...a)=>callModule("rosterForTeam",...a);
@@ -31,14 +31,21 @@ function configuredTeams(){return HandballGestao.myTeamsForSeason(
   ctx.store.gestao,gestaoSeason());}
 function selectedTeams(){return HandballGestao.activeTeamsForSeason(
   ctx.store.gestao,gestaoSeason());}
+// Manual apenas: selector Equipa a trabalhar / Trabalhar com esta.
+// Abrir evento, calendario ou deep link nunca chama isto.
 function activateTeam(teamEntityId){
-if(!configuredTeams().some(t=>t.teamEntityId===teamEntityId))return false;
+if(!HandballGestao.currentMyTeamsForSeason(ctx.store.gestao,gestaoSeason())
+ .some(t=>t.teamEntityId===teamEntityId))return false;
 HandballGestao.setActiveTeamForSeason(gestaoSeason(),teamEntityId);
 filters={...filters,escalao:"",genero:"",team:""};
 selectedOccurrenceId="";editing=null;formParticipants=[];return true;}
 /** @returns {any[]} */
 function teamOptions(){const season=gestaoSeason();
-return selectedTeams().map(r=>({name:r.clubName||r.teamName,season,
+const rows=selectedTeams();
+const extra=editing?.event?.teamEntityId&&!rows.some(r=>
+ r.teamEntityId===editing.event.teamEntityId)?
+ configuredTeams().filter(r=>r.teamEntityId===editing.event.teamEntityId):[];
+return [...rows,...extra].map(r=>({name:r.clubName||r.teamName,season,
   escalao:r.escalao,escalaoBase:r.escalaoBase,genero:r.genero,
   clubId:r.clubId,clubName:r.clubName,teamEntityId:r.teamEntityId,
   teamEntityName:r.teamEntityName,countryId:r.countryId,
@@ -83,20 +90,20 @@ return gestaoOccurrences(ctx.store,from,to,{includeFap:true})
 .filter(o=>o.season===season&&inSelection(o));}
 function findOccurrence(id){
 const date=String(id||"").match(/(\d{4}-\d{2}-\d{2})/)?.[1];
-if(date)return occurrences(gestaoAddDays(date,-7),gestaoAddDays(date,7))
-  .find(o=>o.occurrenceId===id)||null;
+const search=(from,to)=>occurrences(from,to).find(o=>o.occurrenceId===id)||
+ // Detalhe explicito de outra equipa configurada abre sem mudar a
+ // activa; listas/semana continuam so da activa.
+ gestaoOccurrences(ctx.store,from,to,{includeFap:true})
+ .find(o=>o.occurrenceId===id&&o.season===gestaoSeason()&&
+  configuredTeams().some(t=>t.teamEntityId===o.teamEntityId))||null;
+if(date)return search(gestaoAddDays(date,-7),gestaoAddDays(date,7));
 if(String(id||"").startsWith("treino:")){
   const t=(ctx.store.treinos||[]).find(x=>"treino:"+x.id===id);
-  if(t?.date)return occurrences(gestaoAddDays(t.date,-7),gestaoAddDays(t.date,7))
-    .find(o=>o.occurrenceId===id)||null;}
-return occurrences(gestaoAddDays(todayIso(),-60),gestaoAddDays(todayIso(),180))
-  .find(o=>o.occurrenceId===id)||null;
+  if(t?.date)return search(gestaoAddDays(t.date,-7),gestaoAddDays(t.date,7));}
+return search(gestaoAddDays(todayIso(),-60),gestaoAddDays(todayIso(),180));
 }
 export function openGestaoOccurrence(id){
 const date=String(id||"").match(/(\d{4}-\d{2}-\d{2})/)?.[1]||todayIso();
-const any=gestaoOccurrences(ctx.store,gestaoAddDays(date,-7),gestaoAddDays(date,7),
-  {includeFap:true}).find(o=>o.occurrenceId===id);
-if(any?.teamEntityId)activateTeam(any.teamEntityId);
 selectedOccurrenceId=id;gestaoTab="agenda";editing=null;
 const occ=findOccurrence(id);
 if(occ){filters.from=gestaoAddDays(occ.date,-7);filters.to=gestaoAddDays(occ.date,30);
@@ -107,7 +114,6 @@ function consumeOpenRequest(){
 try{const hm=sessionStorage.getItem("hmGestaoOpen");
   if(hm){sessionStorage.removeItem("hmGestaoOpen");sessionStorage.setItem("hmGestaoLastOpen",hm);const req=JSON.parse(hm);
     if(req.tab)gestaoTab=req.tab;
-    if(req.teamEntityId)activateTeam(req.teamEntityId);
     if(req.escalao)filters.escalao=req.escalao;
     if(req.teamEntityId)filters.team=req.teamEntityId;
     try{sessionStorage.setItem("gestaoModuleFilter",JSON.stringify({
@@ -118,9 +124,6 @@ try{const hm=sessionStorage.getItem("hmGestaoOpen");
       const occ=findOccurrence(req.occurrence);
       if(occ){agendaAnchor=occ.date;agendaView="dia";filters.from=gestaoAddDays(occ.date,-7);filters.to=gestaoAddDays(occ.date,30);}}
     if(req.record){const [collection,id]=String(req.record).includes(":")?String(req.record).split(/:(.+)/).filter(Boolean):["",req.record];
-      const rec=collection?(HandballGestao.normalizeGestao(ctx.store.gestao)[collection]||[])
-        .find(r=>r.id===id):null;
-      if(rec?.teamEntityId)activateTeam(rec.teamEntityId);
       try{sessionStorage.setItem("gestaoOpenRecord",JSON.stringify({collection,id}));}catch{}}
     if(req.tab||req.occurrence||req.record)return;}
   const raw=sessionStorage.getItem("gestaoOpenOccurrence");
@@ -855,8 +858,8 @@ if(saveBtn)saveBtn.onclick=()=>{
       weekdays:[...panel.querySelectorAll("[data-gestao-weekday]:checked")]
         .map(x=>Number(x.dataset.gestaoWeekday)),
       until:panel.querySelector("#gestaoRepeatUntil").value}:null};
-  if(!team.teamEntityId||!inSelection(event)){
-    mostrarMensagem("Só podes criar/editar eventos das equipas seleccionadas em "+gestaoSeason()+".");
+  if(!team.teamEntityId||!configuredTeams().some(t=>t.teamEntityId===team.teamEntityId)){
+    mostrarMensagem("Só podes criar/editar eventos das equipas configuradas em As minhas equipas "+gestaoSeason()+".");
     return;}
   try{
     let book=HandballGestao.normalizeGestao(ctx.store.gestao);

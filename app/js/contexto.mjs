@@ -1,5 +1,5 @@
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.152.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.152.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.153.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.153.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({

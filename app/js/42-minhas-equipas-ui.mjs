@@ -1,12 +1,12 @@
 // As minhas equipas por epoca: seccao Gestao (lazy). Escolhe equipas ja
 // criadas; nao cria nem duplica equipa/plantel. Sugestoes nunca sao
 // assumidas: so entram com toque explicito do Andre.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
 import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp }
-  from "./01-utils-xg.mjs?v=v8.152.0";
-import { GENEROS, generoLabel, normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.152.0";
-import { HandballGestao, GESTAO_ROLES } from "./39-gestao.mjs?v=v8.152.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
+  from "./01-utils-xg.mjs?v=v8.153.0";
+import { GENEROS, generoLabel, normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.153.0";
+import { HandballGestao, GESTAO_ROLES } from "./39-gestao.mjs?v=v8.153.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.153.0";
 
 let filter = { q: "", country: "", genero: "", escalaoBase: "" };
 const todayIso = () => { const d = new Date();
@@ -59,7 +59,9 @@ function allTeams(season, teamOptionsAll) {
 const roleLabel = key => GESTAO_ROLES.find(r => r.key === key)?.label || key;
 export function myTeamsHtml(season, teamOptionsAll) {
   const selected = HandballGestao.myTeamsForSeason(ctx.store.gestao, season);
-  const active = HandballGestao.activeTeamForSeason(ctx.store.gestao, season);
+  const currentIds = new Set(HandballGestao
+    .currentMyTeamsForSeason(ctx.store.gestao, season).map(r => r.teamEntityId));
+  const active = HandballGestao.syncActiveTeamForSeason(ctx.store.gestao, season);
   const selectedIds = new Set(selected.map(r => r.teamEntityId));
   const outside = HandballGestao.gestaoOutsideSelection(ctx.store.gestao, season);
   const suggestions = HandballGestao.suggestedMyTeams(ctx.store, season);
@@ -82,7 +84,7 @@ export function myTeamsHtml(season, teamOptionsAll) {
       ${seasonOptions(season).map(x => `<option value="${escHtml(x)}"
         ${x === season ? "selected" : ""}>${escHtml(x)}</option>`).join("")}
     </select></label></div>
-  <p class="hint">Configura aqui várias equipas treinadas. Gestão e Coach OS trabalham só com a <b>Equipa a trabalhar</b> escolhida no selector destacado; Hoje usa as equipas configuradas em ${escHtml(season)}.
+  <p class="hint">Configura aqui várias equipas treinadas. Gestão e Coach OS trabalham só com a <b>Equipa a trabalhar</b>, sincronizada automaticamente com esta lista: só equipas actuais (início até hoje, fim hoje ou depois; vazio = aberto) entram no selector, escolhes manualmente entre elas, e se a activa sair passa à principal/primeira restante. Abrir jogo, equipa, atleta ou calendário não muda a activa; Hoje usa as equipas configuradas em ${escHtml(season)}.
     Análise continua com todas as equipas, países, épocas, clubes, géneros,
     escalões e campeonatos. Calendário alterna As minhas equipas / Todas.
     Escolher aqui não cria nem duplica equipa.</p>
@@ -94,10 +96,13 @@ export function myTeamsHtml(season, teamOptionsAll) {
     <article class="hm-card dashCard" data-my-team="${escHtml(r.id)}">
       <h3>${escHtml(r.teamEntityName || r.teamName)}${r.primary ?
         ' <span class="teamIdentityBadges"><span>Principal</span></span>' : ""}${active?.teamEntityId === r.teamEntityId ?
-        ' <span class="teamIdentityBadges"><span>A trabalhar</span></span>' : ""}</h3>
+        ' <span class="teamIdentityBadges"><span>A trabalhar</span></span>' : ""}${currentIds.has(r.teamEntityId) ?
+        ' <span class="teamIdentityBadges"><span>Actual</span></span>' :
+        ' <span class="teamIdentityBadges"><span>' + (r.startDate && r.startDate > todayIso() ? "Por começar " + escHtml(r.startDate) : "Terminada " + escHtml(r.endDate || "")) + '</span></span>'}</h3>
       <p class="teamClubLine">${escHtml(r.countryName || "Portugal")} ·
         ${escHtml(r.clubName || "")} · ${escHtml(r.escalaoBase || "")} ·
-        ${escHtml(generoLabel(r.genero, r.escalao))} · ${escHtml(r.season)}</p>
+        ${escHtml(generoLabel(r.genero, r.escalao))} · ${escHtml(r.season)} ·
+        ${escHtml(roleLabel(r.role))}${r.startDate ? " · desde " + escHtml(r.startDate) : ""}${r.endDate ? " · até " + escHtml(r.endDate) : ""}</p>
       <div class="filters">
         <label>Função<select data-my-role>${GESTAO_ROLES.map(x =>
           `<option value="${x.key}" ${x.key === r.role ? "selected" : ""}>${x.label}</option>`).join("")}</select></label>
@@ -107,7 +112,7 @@ export function myTeamsHtml(season, teamOptionsAll) {
           Equipa principal da época</label>
       </div>
       <div class="row gestaoActions">
-        <button type="button" class="hm-btn" data-active-team="${escHtml(r.teamEntityId)}" aria-pressed="${active?.teamEntityId === r.teamEntityId}">Trabalhar com esta</button>
+        ${currentIds.has(r.teamEntityId) ? `<button type="button" class="hm-btn" data-active-team="${escHtml(r.teamEntityId)}" aria-pressed="${active?.teamEntityId === r.teamEntityId}">Trabalhar com esta</button>` : ""}
         <button type="button" class="hm-btn hm-btn-primary" data-my-save="${escHtml(r.id)}">Guardar</button>
         <button type="button" class="hm-btn" data-my-remove="${escHtml(r.id)}">Remover da selecção</button>
       </div>
@@ -186,6 +191,7 @@ export function bindMyTeams(panel, opts) {
     const first = !HandballGestao.myTeamsForSeason(ctx.store.gestao, season).length;
     saveGestao(HandballGestao.upsertGestaoRecord(ctx.store.gestao, "myTeams",
       recordForTeam(normalized, season, { primary: first })));
+    HandballGestao.syncActiveTeamForSeason(ctx.store.gestao, season);
     mostrarMensagem("Equipa adicionada a As minhas equipas " + season + ".");
     render();
   });
@@ -208,6 +214,7 @@ export function bindMyTeams(panel, opts) {
     book = HandballGestao.upsertGestaoRecord(book, "myTeams",
       { ...prev, ...patch, date: patch.startDate || prev.date || "" });
     saveGestao(book);
+    HandballGestao.syncActiveTeamForSeason(ctx.store.gestao, season);
     mostrarMensagem("As minhas equipas guardado: " +
       (prev.teamEntityName || prev.teamName) + " · " + roleLabel(patch.role) + ".");
     render();
@@ -221,6 +228,7 @@ export function bindMyTeams(panel, opts) {
       "ficam preservados; só sai da selecção.")) return;
     saveGestao(HandballGestao.removeGestaoRecord(ctx.store.gestao,
       "myTeams", prev.id));
+    HandballGestao.syncActiveTeamForSeason(ctx.store.gestao, season);
     mostrarMensagem("Removida da selecção. Equipa e registos preservados.");
     render();
   });
