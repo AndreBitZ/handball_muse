@@ -1,11 +1,11 @@
 // @ts-check
 // Aplicacao de decisoes e modal de conflitos da sincronizacao inteligente.
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.154.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.154.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.154.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.154.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.154.0";
-import { syncableStore, extractRecords, mergedObject, valueText, groupConflicts, conflictSummaryText } from "./46-sync-inteligente.mjs?v=v8.154.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.155.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.155.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.155.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.155.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.155.0";
+import { syncableStore, extractRecords, mergedObject, valueText, groupConflicts, conflictSummaryText } from "./46-sync-inteligente.mjs?v=v8.155.0";
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const text = (v, max = 160) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);

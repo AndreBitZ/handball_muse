@@ -1,6 +1,3 @@
-// Identidade robusta equipa/atleta + posicao manual/FAP.
-// Regra: nome exacto da federacao NAO e obrigatorio. CIPA manda; depois
-// escalao/epoca + equipa normalizada + numero/nome. Ambiguo fica em revisao.
 const GENERIC_TEAM_TOKENS=new Set(["de","da","do","das","dos","e","fc","ac","cd","acd","ca","csc","cdc","sc","ad","arc","cj","clube","desportivo","desportiva","futebol","andebol","associacao","grupo","uniao","centro","cultura","recreio","academia"]);
 export function normalizeIdentityText(raw){
   return String(raw||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"")
@@ -13,7 +10,6 @@ function teamTokenVariants(raw){
   return [...new Set(variants.map(v=>{
     const toks=normalizeIdentityText(v).split(" ").filter(Boolean);
     let core=toks.filter(t=>!GENERIC_TEAM_TOKENS.has(t));
-    // A/B final distingue equipas; iniciais soltas so caem com nucleo longo.
     if(core.length>2)core=core.filter(t=>!["a","o","as","os","c"].includes(t));
     return (core.length?core:toks).join(" ");
   }).filter(Boolean))];
@@ -39,10 +35,7 @@ function variantScore(a,b){
   const jac=inter/(aset.size+bset.size-inter||1);
   score=Math.max(score,jac*.92);
   const sim=1-editDistance(aj,bj)/Math.max(aj.length,bj.length,1);
-  // Abreviaturas coladas tipo Nunalves ~ Nun Alvares: similaridade alta,
-  // mas abaixo de igualdade/subconjunto para nao vencer um match claro.
   if(sim>=.78)score=Math.max(score,.80+(sim-.78)*.35);
-  // Nome colado/abreviado contra nome composto: Nunalves ~ Nun Alvares.
   if(Math.min(at.length,bt.length)===1&&Math.max(at.length,bt.length)>1&&sim>=.78){
     let pref=0;while(pref<Math.min(aj.length,bj.length)&&aj[pref]===bj[pref])pref++;
     if(pref>=5)score=Math.max(score,.87);
@@ -107,9 +100,6 @@ export function knownPosition(raw){
   const clean=String(raw||"").trim();
   return KNOWN_POSITIONS.has(clean)?clean:"";
 }
-// Posicao: manual registada na atleta manda (inclui vazio manual);
-// sem manual, so posicao FAP conhecida preenche. Nenhuma fonte externa
-// adicional e obtida, guardada ou sincronizada.
 export function effectivePosition(athlete,identity){
   if(athlete&&athlete.posicaoOrigem==="manual"){
     return {posicao:knownPosition(athlete.posicao),origem:"manual"};
@@ -125,6 +115,28 @@ export function positionLabel(athlete,identity){
   if(ef.posicao)return ef.posicao+(ef.origem==="fap"?" (FAP)":"");
   return "posição por definir";
 }
+export function resolveTeamCandidate(rows,c){
+  const scope=r=>(!r.countryId||!c.countryId||r.countryId===c.countryId)&&
+    (!r.season||!c.season||r.season===c.season)&&
+    (!r.escalaoBase||!c.escalaoBase||r.escalaoBase===c.escalaoBase)&&
+    (!r.genero||!c.genero||r.genero===c.genero)&&
+    String(r.variant||"")===String(c.variant||"");
+  const scored=(rows||[]).filter(scope).map(row=>{
+    const names=[row.name,row.clubName,...(row.aliases||[])].filter(Boolean);
+    let score=row.teamEntityId&&row.teamEntityId===c.teamEntityId?100:0;
+    for(const n of names){const s=teamMatchScore(n,c.name);
+      score=Math.max(score,s>=.999?96:s>=.84?84+s:0);}
+    const a=new Set((row.cipas||[]).map(String)),b=new Set((c.cipas||[]).map(String));
+    const hit=[...b].filter(x=>a.has(x)).length;
+    if(hit>=2&&hit>=Math.min(a.size,b.size)*.4)score=Math.max(score,92);
+    return {row,score};
+  }).filter(x=>x.score>=84).sort((x,y)=>y.score-x.score);
+  if(!scored.length)return {row:null,ambiguous:false,score:0};
+  const tied=scored.filter(x=>scored[0].score-x.score<3);
+  return tied.length>1&&scored[0].score<100
+    ? {row:null,ambiguous:true,score:scored[0].score,candidates:tied.map(x=>x.row)}
+    : {row:scored[0].row,ambiguous:false,score:scored[0].score};
+}
 export const HandballIdentity=Object.freeze({normalizeIdentityText,teamIdentityKey,teamMatchScore,sameTeamIdentity,
-  matchTeamIdentity,athleteNameKey,matchAthleteIdentity,normalizePositionLabel,knownPosition,
+  matchTeamIdentity,resolveTeamCandidate,athleteNameKey,matchAthleteIdentity,normalizePositionLabel,knownPosition,
   effectivePosition,positionLabel});

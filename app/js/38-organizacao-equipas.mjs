@@ -1,15 +1,9 @@
-// @ts-check
-// Organizacao: pais -> epoca -> clube -> equipa do escalao -> competicoes
-// -> fases/zonas -> jogos. Campeonato e participacao da equipa, nao pai da
-// equipa: a mesma equipa entra PO10 Fase 1 Zona 2, Taca e Fase 2 sem duplicar
-// plantel/atleta. Atleta global por CIPA com memberships multiplas. Modulo
-// puro: deriva dos dados existentes sem apagar campos legados.
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.154.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.154.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.155.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.155.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, applyManualOrganization, manualOf, deletedOf,
-  auditOf } from "./38b-organizacao-manual.mjs?v=v8.154.0";
+  auditOf } from "./38b-organizacao-manual.mjs?v=v8.155.0";
 export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys };
 
@@ -48,7 +42,6 @@ export function emptyOrganization() {
 function splitTeamName(rawName, rawEscalao) {
   let name = clean(rawName) || "Equipa por definir";
   const escalao = normalizeEscalao(rawEscalao) || "Escalão desconhecido";
-  // O nome guardado pode ja trazer o escalao; o clube nao o repete.
   name = name.replace(/\b(s[ée]nior(?:es)?|sub\s*-?\s*(?:18|16|14|12))\s*(feminino|masculino|misto)?\b/gi, " ")
     .replace(/\s+/g, " ").trim();
   let variant = "";
@@ -59,8 +52,6 @@ function splitTeamName(rawName, rawEscalao) {
 }
 
 export function teamEntityFor(rawName, rawEscalao, opts = {}) {
-  // Genero explicito manda na leitura nova; escalao legado fica composto
-  // para nao quebrar IDs/FAP/historico ja guardados.
   const genero = normalizeGenero(opts.genero || opts.gender || opts.sexo, rawEscalao);
   const escalao = escalaoComGenero(rawEscalao, genero);
   const rawParts = splitTeamName(rawName, escalao);
@@ -120,7 +111,6 @@ export function parseCompetition(rawCompetition, meta = {}) {
     if (zp && !zone) zone = "Zona " + zp[1].toUpperCase();
     if (!phaseName && !zone) phaseName = phaseLabelInput;
   }
-  // FAP guarda zona como "1a Fase - Zona 2"; fase numerica e ID oficial.
   const zonePhase = zone.match(/^(\d+)\s*[aª]?\s*fase\s*[-–]\s*(.+)$/i);
   if (zonePhase) { if (!phaseName) phaseName = "Fase " + zonePhase[1]; zone = clean(zonePhase[2]); }
   const rawPhase = raw.match(/\b(?:fase\s*(\d+)|((?:\d+)\s*[aª]?\s*fase))\b/i);
@@ -203,8 +193,6 @@ export function deriveOrganization(store, previous) {
         teamIds: [], sources: [] };
       clubs.set(clubId, club);
     }
-    // Nome de clube mais completo vence sobre a forma curta,
-    // sem mudar o ID estavel derivado da identidade.
     if (base.clubName.length > club.name.length &&
         HandballIdentity.sameTeamIdentity(base.clubName, club.name)) club.name = base.clubName;
     if (meta.source !== "anterior" && clean(rawName) &&
@@ -450,8 +438,6 @@ export function deriveOrganization(store, previous) {
     });
   });
   if (mine) {
-    // Minha equipa prova o clube, nao inventa escaloes: so cria equipas
-    // dos escaloes ja evidenciados; sem evidencia fica escalao desconhecido.
     const mineKey = HandballIdentity.teamIdentityKey(mine);
     const evidenced = [...teams.values()].filter(t => t.clubKey === mineKey ||
       HandballIdentity.sameTeamIdentity(t.clubName, mine) ||
@@ -464,7 +450,6 @@ export function deriveOrganization(store, previous) {
       .forEach(t => ensureTeam(mine, t.escalao,
         { source: "minha-equipa", variant: t.variant }));
   }
-  // Memberships anteriores sem fonte actual nao se perdem numa migracao.
   (prev?.memberships || []).forEach(m => {
     if (!m?.cipa || (store?.deletedAtletas || {})[m.cipa]) return;
     const ent = teamEntityFor(m.clubName || m.teamEntityName, m.escalao, m);
@@ -585,8 +570,6 @@ export function applyOrganization(store) {
       row?.[prefix + "teamEntityId"] || row?.teamEntityId);
     if (!team) return null;
     row[prefix + "countryId"] = team.countryId || DEFAULT_COUNTRY.id;
-    // Sem codigo conhecido nao inventar PT: pais nao-PT sem codigo
-    // continua esse pais (parseCompetition lia PT e mudava o ambito).
     row[prefix + "countryCode"] = team.countryCode ||
       ((team.countryId || DEFAULT_COUNTRY.id) === DEFAULT_COUNTRY.id ? DEFAULT_COUNTRY.code : "");
     row[prefix + "countryName"] = team.countryName || DEFAULT_COUNTRY.name;
@@ -738,8 +721,6 @@ export function gamesForTeam(store, teamEntityId) {
     g?.teamEntityId === teamEntityId || g?.oppTeamEntityId === teamEntityId);
 }
 
-// Carga fisica e da pessoa: soma minutos de todas as equipas. Rendimento
-// nao entra aqui nem se mistura entre equipas/escaloes.
 export function physicalLoad(store, opts = {}) {
   const today = dateOnly(opts.today) || new Date().toISOString().slice(0, 10);
   const days = Math.max(1, Number(opts.days) || 14);

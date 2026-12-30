@@ -2,15 +2,15 @@
 // dominios 41 (sessoes/disponibilidade/desenvolvimento), 41b
 // (biblioteca/quadro) e 41c (operacao/comunicacao/relatorios/arquivo).
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.154.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.155.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.155.0";
 import { HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport,
 gestaoCsv, parseGestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday,
-gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.154.0";
+gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.155.0";
 // Helpers novos do domínio (outro agente): namespace + fallback defensivo
 // local enquanto não existirem; quando existirem, o resultado do domínio
 // (validado por forma) manda.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.154.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.155.0";
 export const domainFn=(name,...args)=>{
 try{const fn=GestaoDomain[name]||GestaoDomain.HandballGestao?.[name];
   if(typeof fn==="function")return fn(...args);}catch{}

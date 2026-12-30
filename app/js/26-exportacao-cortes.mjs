@@ -1,6 +1,6 @@
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.154.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.154.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.154.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.155.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.155.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.155.0";
 
 export const EXPORT_SCOPES = Object.freeze([
   { key: "confirmados", label: "Só confirmados" },

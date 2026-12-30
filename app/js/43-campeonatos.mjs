@@ -1,20 +1,17 @@
-// handball_muse 43-campeonatos.mjs - analise individual de cada
-// campeonato: pais -> epoca -> genero -> escalao -> competicao ->
-// fase/zona. Um ambito de cada vez, nunca misturado, nunca limitado
-// as equipas treinadas. Dados obtidos e Dados FAP sempre separados.
-// Reutiliza aggregateEvents, mapas de zonas e tendencias existentes.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.154.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.154.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.154.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.154.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.154.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.155.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.155.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.155.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.155.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.155.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.155.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
 const LEVELS = ["countryId", "season", "genero", "escalaoBase", "competitionId", "phaseId"];
 const sel = { countryId: "", season: "", genero: "", escalaoBase: "",
   competitionId: "", phaseId: "", mapTeam: "", trendTeam: "" };
+let view = "cards";
+const cardFilter = { countryId: "", season: "", genero: "", escalaoBase: "" };
 const pct = (a, b) => b ? Math.round(1000 * a / b) / 10 + "%" : "—";
 const num = (v, d = 1) => v == null || !isFinite(v) ? "—" : fmtPt(v, d);
 const keyOf = s => semAcentos(String(s || "")).toLowerCase().trim();
@@ -84,13 +81,6 @@ function normalizeSel(list, changed) {
   if (first) LEVELS.forEach((k, i) => { if (i > upto || !sel[k]) sel[k] = first[k] || ""; });
   return list.find(s => LEVELS.every(k => s[k] === sel[k])) || first || null;
 }
-function optionsFor(list, level) {
-  const i = LEVELS.indexOf(level);
-  const pool = list.filter(s => LEVELS.slice(0, i).every(k => s[k] === sel[k]));
-  const seen = new Map();
-  pool.forEach(s => { if (s[level] && !seen.has(s[level])) seen.set(s[level], s); });
-  return [...seen.values()];
-}
 const labelFor = (level, s) => level === "countryId" ? s.countryName
   : level === "genero" ? generoLabel(s.genero, s.escalao)
   : level === "competitionId" ? s.competitionName
@@ -113,6 +103,49 @@ export function renderCampeonatosTab() {
       <p class="row"><button type="button" class="hm-btn hm-btn-primary" data-action="base-dados" data-type="competitions">Gerir campeonatos</button></p></div></section>`;
     return;
   }
+  if (view === "cards") {
+    const org0 = ctx.store.organizacao || {};
+    const shown = list.filter(s => Object.entries(cardFilter)
+      .every(([k, v]) => !v || s[k] === v));
+    const opts = (level, label) => `<label>${label} <select data-card-filter="${level}">
+      <option value="">Todos</option>${[...new Map(list.map(s => [s[level], s])).values()]
+        .map(s => `<option value="${escHtml(s[level])}"${s[level] === cardFilter[level] ? " selected" : ""}>${escHtml(labelFor(level, s))}</option>`).join("")}</select></label>`;
+    const card = s => {
+      const games0 = (ctx.store.games || []).filter(g => !g.teste && gameScopeId(g) === s.phaseId);
+      const teams0 = new Set((org0.participations || [])
+        .filter(r => r.phaseId === s.phaseId).map(r => r.teamEntityId));
+      const fap0 = s.fapKey && ctx.store.fap?.escaloes?.[s.fapKey];
+      const fapGames0 = fap0 ? new Set([...(fap0.calendario || []), ...(fap0.jogos || [])]
+        .map(j => [j.data, j.casa, j.fora].join("|"))).size : 0;
+      return `<article class="hm-card dashCard clubTeamCard" data-champ-card="${escHtml(s.phaseId)}"
+        role="button" tabindex="0" aria-label="Abrir ${escHtml(s.competitionName)} ${escHtml(s.phaseLabel || "")}">
+        <h3>${escHtml(s.competitionName || "Campeonato")}${s.phaseLabel ? " · " + escHtml(s.phaseLabel) : ""}</h3>
+        <p class="teamClubLine">${escHtml(s.countryName)} · ${escHtml(s.season)} · ${escHtml(generoLabel(s.genero, s.escalao))} · ${escHtml(s.escalaoBase)}</p>
+        <section class="teamSourceSection"><h4>Dados obtidos</h4>
+        <p>${teams0.size} equipa(s) · ${games0.filter(g => g.finished).length}/${games0.length} jogo(s) registado(s) terminado(s)</p></section>
+        <section class="teamSourceSection"><h4>Dados FAP</h4>
+        <p>${fap0 ? `${(fap0.equipas || []).length} equipa(s) · ${(fap0.classificacao || []).length} na classificação · ${fapGames0} jogo(s) oficiais` : "Sem Dados FAP neste âmbito."}</p></section>
+        <p class="hint">Classificação e acumuladas ›</p></article>`;
+    };
+    panel.innerHTML = `<section class="hm-card hm-card-pad"><div class="screenHero">
+      <span class="screenEyebrow">Campeonatos</span><h2>Campeonatos criados</h2>
+      <p>Um card por âmbito. Toca para classificação e acumuladas.</p>
+      <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button></p></div>
+      <div class="filters">${opts("countryId", "País")}${opts("season", "Época")}
+      ${opts("genero", "Género")}${opts("escalaoBase", "Escalão")}</div>
+      ${shown.length ? `<div class="teamCards">${shown.map(card).join("")}</div>`
+        : `<p class="emptyState">Sem campeonatos neste filtro.</p>`}</section>`;
+    panel.querySelectorAll("[data-card-filter]").forEach(el => el.onchange = () => {
+      cardFilter[el.dataset.cardFilter] = el.value; renderCampeonatosTab(); });
+    panel.querySelectorAll("[data-champ-card]").forEach(el => {
+      const open = () => { const s = list.find(x => x.phaseId === el.dataset.champCard);
+        if (!s) return; LEVELS.forEach(k => sel[k] = s[k] || "");
+        sel.mapTeam = ""; sel.trendTeam = ""; view = "detail"; renderCampeonatosTab(); };
+      el.onclick = open;
+      el.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); open(); } };
+    });
+    return;
+  }
   const scope = normalizeSel(list);
   const games = (ctx.store.games || []).filter(g => !g.teste && gameScopeId(g) === scope.phaseId)
     .sort((a, b) => String(b.date).localeCompare(String(a.date)));
@@ -124,7 +157,6 @@ export function renderCampeonatosTab() {
   const fapEsc = scope.fapKey && ctx.store.fap?.escaloes?.[scope.fapKey];
   const fapOk = fapEsc && (officialCollectionSeason(ctx.store.fap, fapEsc) || fapEsc.epoca) === scope.season
     ? fapEsc : null;
-  // Equipas do ambito: participacoes + FAP + agregados obtidos.
   const teams = new Map();
   const ensureTeam = (name, id) => {
     const k = id || keyOf(name); if (!k) return null;
@@ -161,8 +193,6 @@ export function renderCampeonatosTab() {
     .map(j => [[j.data, j.casa, j.fora].join("|"), j])).values()]
     .sort((a, b) => String(a.data).localeCompare(String(b.data))) : [];
 
-  const selectHtml = (level, label) => `<label>${label} <select id="champ-${level}" data-champ-level="${level}">
-    ${optionsFor(list, level).map(s => `<option value="${escHtml(s[level])}"${s[level] === sel[level] ? " selected" : ""}>${escHtml(labelFor(level, s))}</option>`).join("")}</select></label>`;
   const obtainedStandings = teamRows.length ? `<div class="tableWrap"><table>
     <thead><tr><th>#</th><th>Equipa</th><th>J</th><th>V-E-D</th><th>GM</th><th>GS</th><th>Dif</th><th>Pts obtidos</th></tr></thead>
     <tbody>${teamRows.map((t, i) => `<tr><td>${t.jogos ? i + 1 : "—"}</td><td><b>${escHtml(t.name)}</b>${t.jogos ? "" : " <small>sem jogos obtidos</small>"}</td>
@@ -302,12 +332,8 @@ export function renderCampeonatosTab() {
       <div class="heroStat"><b>${teamRows.length}</b><span>equipas no âmbito</span></div>
       <div class="heroStat"><b>${fapOk ? (fapOk.classificacao || []).length : 0}</b><span>equipas na classificação FAP</span></div>
     </div>
-    <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir campeonatos/fases na Base de dados</button></p></div>
-    <div class="filters" aria-label="País, época, género, escalão, competição e fase/zona">
-      ${selectHtml("countryId", "País")}${selectHtml("season", "Época")}
-      ${selectHtml("genero", "Género")}${selectHtml("escalaoBase", "Escalão")}
-      ${selectHtml("competitionId", "Competição")}${selectHtml("phaseId", "Fase/zona")}
-    </div>
+    <p class="row"><button type="button" class="hm-btn" id="champBack">← Campeonatos</button>
+    <button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button></p></div>
     ${testeCount ? `<p class="hint">${testeCount} jogo(s) TESTE neste âmbito ficam fora de todas as estatísticas.</p>` : ""}
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
       <h3>Classificação obtida</h3><p>Só jogos registados na app neste campeonato.</p></div>${obtainedStandings}</section>
@@ -326,12 +352,8 @@ export function renderCampeonatosTab() {
       <h3>Classificação e calendário oficiais</h3><p>Separados dos dados obtidos; nunca somados nem usados para inventar leitura da app.</p></div>
       ${fapSection}</section>
   </section>`;
-  panel.querySelectorAll("[data-champ-level]").forEach(el => el.onchange = () => {
-    sel[el.dataset.champLevel] = el.value;
-    normalizeSel(scopes(), el.dataset.champLevel);
-    sel.mapTeam = ""; sel.trendTeam = "";
-    renderCampeonatosTab();
-  });
+  const back = $("champBack");
+  if (back) back.onclick = () => { view = "cards"; renderCampeonatosTab(); };
   const mt = $("champMapTeam"); if (mt) mt.onchange = () => { sel.mapTeam = mt.value; renderCampeonatosTab(); };
   const tt = $("champTrendTeam"); if (tt) tt.onchange = () => { sel.trendTeam = tt.value; renderCampeonatosTab(); };
 }

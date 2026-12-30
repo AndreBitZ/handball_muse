@@ -1,7 +1,7 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.154.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.154.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.155.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.155.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.155.0";
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);

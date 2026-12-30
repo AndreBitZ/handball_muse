@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.154.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.154.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.154.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.154.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.155.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.155.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.155.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.155.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.155.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);

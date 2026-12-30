@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.154.0 JS", d.body.textContent.includes("v8.154.0 (JS)"));
+  check("rodapé v8.155.0 JS", d.body.textContent.includes("v8.155.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -633,13 +633,13 @@ try {
       calendario:[{data:"2027-01-09",hora:"18:30",jornada:"J02",casa:"Equipa A",fora:"Equipa B",golosCasa:null,golosFora:null}],
       jogos:[]}}};
     click(d.querySelector('[data-tab="campeonatos"]'));
-    const setChamp=(id,value)=>{const el=d.getElementById(id);el.value=value;
-      el.dispatchEvent(new w.Event("change",{bubbles:true}));};
-    setChamp("champ-countryId","pais:pt");setChamp("champ-genero","feminino");
-    const champComp=[...d.getElementById("champ-competitionId").options].find(o=>o.textContent.includes("PO10"));
-    if(champComp)setChamp("champ-competitionId",champComp.value);
-    const champPhase=[...d.getElementById("champ-phaseId").options].find(o=>o.textContent.includes("Zona 2"));
-    if(champPhase)setChamp("champ-phaseId",champPhase.value);
+    const champCards=[...d.querySelectorAll("#panel-campeonatos [data-champ-card]")];
+    check("campeonatos cards criados contagens obtidos FAP separados",
+      champCards.length>=2&&champCards.some(c=>c.textContent.includes("PO10")&&
+        c.textContent.includes("Zona 2")&&c.textContent.includes("Dados obtidos")&&
+        c.textContent.includes("Dados FAP")&&c.textContent.includes("jogo(s) registado(s)"))&&
+      champCards.some(c=>c.textContent.includes("ASOBAL")));
+    click(champCards.find(c=>c.textContent.includes("PO10")));
     const champText=()=>d.getElementById("panel-campeonatos").textContent;
     check("campeonatos PT feminino isolado secoes dados obtidos FAP separados",
       !d.getElementById("panel-campeonatos").hidden&&
@@ -647,17 +647,17 @@ try {
        "Mapas","Tendências","Jogos obtidos","Dados obtidos","Dados FAP",
        "Classificação e calendário oficiais","Ana A","Equipa A"].every(x=>champText().includes(x))&&
       !champText().includes("Pablo X")&&!champText().includes("Club X")&&
-      !!d.getElementById("champ-countryId")&&!!d.getElementById("champ-season")&&
-      !!d.getElementById("champ-genero")&&!!d.getElementById("champ-escalaoBase")&&
-      !!d.getElementById("champ-competitionId")&&!!d.getElementById("champ-phaseId")&&
+      !!d.getElementById("champBack")&&
       d.querySelectorAll("#panel-campeonatos .officialCourt").length>=2&&
       !/undefined|NaN/.test(champText()));
-    setChamp("champ-countryId","pais:es");
+    click(d.getElementById("champBack"));
+    check("campeonatos voltar cards",!!d.querySelector("#panel-campeonatos [data-champ-card]"));
+    click([...d.querySelectorAll("#panel-campeonatos [data-champ-card]")]
+      .find(c=>c.textContent.includes("ASOBAL")));
     check("campeonatos ES masculino isolado sem FAP de outro ambito",
       champText().includes("Club X")&&champText().includes("Pablo X")&&
       champText().includes("Masculino")&&!champText().includes("Ana A")&&
-      champText().includes("Sem Dados FAP recolhidos")&&
-      d.getElementById("champ-genero").value==="masculino");
+      champText().includes("Sem Dados FAP recolhidos"));
     w.__ctx.store.games.length=champGamesPrev;w.__ctx.store.fap=champFapPrev;
     if(w.__ctx.HandballOrganization)w.__ctx.HandballOrganization.applyOrganization(w.__ctx.store);
   }
@@ -1616,7 +1616,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.154.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.155.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2847,13 +2847,13 @@ try {
     !d8.getElementById("panel-equipas").textContent.includes("Ponta Esq (FAP)")&&
     !d8.getElementById("panel-equipas").textContent.includes("Pivot (FAP)"));
   c8([...d8.querySelectorAll('#panel-equipas [data-action="perfil-equipa"]')]
-    .find(b=>b.dataset.team==="Lusitano"));
+    .find(b=>b.dataset.team.startsWith("LUSITANO")));
   check("equipa plantel criado mostra posicao FAP sem bloco legado",
     d8.getElementById("perfilOverlay").textContent.includes("Maria Silva")&&
     d8.getElementById("perfilOverlay").textContent.includes("Ponta Esq (FAP)"));
   c8(d8.querySelector('#perfilOverlay [data-action="voltar-equipas"]'));
   c8([...d8.querySelectorAll('#panel-equipas [data-action="perfil-equipa"]')]
-    .find(b=>b.dataset.team==="Monte"));
+    .find(b=>b.dataset.team.includes("MONTE")));
   check("equipa adversaria plantel mostra posicao FAP",
     d8.getElementById("perfilOverlay").textContent.includes("Pivot (FAP)"));
   c8(d8.querySelector('#perfilOverlay [data-action="voltar-equipas"]'));
@@ -2964,7 +2964,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.154.0")&&idx.includes("app.css?v=v8.154.0")&&
+      idx.includes("main.mjs?v=v8.155.0")&&idx.includes("app.css?v=v8.155.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -2985,17 +2985,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.154.0')&&vig.includes('TARGET = "v8.154.0"')&&
+      idx.includes('js/atualizar.js?v=v8.155.0')&&vig.includes('TARGET = "v8.155.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.154.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.154.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.155.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.155.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.154.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.155.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -3161,7 +3161,9 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     w.__ctx.store.equipas=[{name:"Academico",escalao:"Sénior Feminino",season:seasonNow},
       {name:"Monte",escalao:"Sénior Feminino",season:seasonNow},
       {name:"S. Felix",escalao:"Sénior Feminino",season:seasonNow},
-      {name:"Nunalves",escalao:"Sénior Feminino",season:seasonNow}];
+      {name:"Nunalves",escalao:"Sénior Feminino",season:seasonNow},
+      {name:"ACD Monte",escalao:"Sénior Feminino",season:""},
+      {name:"SC Nun Alvares",escalao:"Sénior Feminino",season:""}];
     w.__ctx.store.atletas={"9001":{nome:"Maria Exemplo Silva",nomeCurto:"Maria Silva",
       posicao:"Central",posicaoOrigem:"manual",fotoUrl:"https://si.fpa.pt/foto.png",
       inscricoes:[{equipa:"Academico",escalao:"Sénior Feminino",epoca:seasonNow,numero:11}]}};
@@ -3181,15 +3183,15 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         classificacao:[],jogos:[],calendario:[{id:2,data:iso(sun),hora:"15:00",casa:"LUSITANO FC",fora:"CJ A. GARRETT",jornada:"J10",recinto:"Fontelo"}]}}};
     w.__ctx.renderTeamsTab();
     const teamCards=[...d.querySelectorAll("#panel-equipas [data-team-identity]")];
-    const acadCards=teamCards.filter(c=>c.textContent.includes("Academico Sénior Feminino"));
+    const acadCards=teamCards.filter(c=>c.dataset.teamIdentity==="equipa:academico:senior-feminino");
     check("Clubes identidade unica variantes Academico Monte Felix Nunalves",
       acadCards.length===1&&
       teamCards.every(c=>c.dataset.teamIdentity.startsWith("equipa:")&&c.dataset.clubIdentity.startsWith("clube:"))&&
       d.querySelectorAll("#panel-equipas .clubGroup").length===0&&d.querySelectorAll("#panel-equipas .clubGroupTitle").length===0&&
       d.getElementById("panel-equipas").querySelector(".pageHead h2").textContent==="Clubes"&&
-      teamCards.filter(c=>c.textContent.includes("Monte Sénior Feminino")).length===1&&
-      teamCards.filter(c=>c.textContent.includes("S. Felix Sénior Feminino")).length===1&&
-      teamCards.filter(c=>c.textContent.includes("Nunalves Sénior Feminino")).length===1&&
+      teamCards.filter(c=>c.dataset.teamIdentity==="equipa:monte:senior-feminino").length===1&&
+      teamCards.filter(c=>c.dataset.teamIdentity==="equipa:s-felix-marinha:senior-feminino").length===1&&
+      teamCards.filter(c=>c.dataset.teamIdentity==="equipa:nunalves:senior-feminino").length===1&&
       teamCards.filter(c=>c.textContent.includes("AD SANJOANENSE Sénior Feminino")).length===1);
     check("Clubes filtros ordem pais epoca clube escalao competicao fase",
       [...d.querySelectorAll("#panel-equipas .filters select")].map(x=>x.id).join("|")==="teamCountry|teamSeason|teamClub|teamGenero|teamEscalao|teamCompetition|teamPhase"&&
@@ -3221,7 +3223,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !/undefined|NaN|\[object/.test(equipasTxt));
     check("plantel so pagina equipa cartao clicavel foto numero nome posicao",
       cssRoster.includes(".teamCollective .rosterVisualCard")&&
-      cssRoster.includes("#panel-equipas .clubTeamCard{cursor:pointer}")&&
+      cssRoster.includes("#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard{cursor:pointer}")&&
       cssRoster.includes(".rosterPhotoWrap{position:relative;height:168px")&&
       cssRoster.includes(".rosterNumberBadge")&&
       cssRoster.includes(".rosterLastName")&&
@@ -3324,7 +3326,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     w.__ctx.currentTab="equipas";w.__ctx.renderTeamsTab();
     const equipasTxt2=d.getElementById("panel-equipas").textContent;
     const lusTeamBtn=[...d.querySelectorAll('#panel-equipas [data-action="perfil-equipa"]')]
-      .find(b=>b.dataset.team==="Lusitano FC"&&b.dataset.escalao==="Sénior Feminino");
+      .find(b=>b.dataset.team.toUpperCase().startsWith("LUSITANO")&&b.dataset.escalao==="Sénior Feminino");
     check("Clubes xG decimal portugues sem replace literal",
       equipasTxt2.includes("13,03")&&!equipasTxt2.includes(".replace")&&
       !/\d+\.\d{2}/.test(equipasTxt2));

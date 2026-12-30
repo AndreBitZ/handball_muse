@@ -1,8 +1,6 @@
-// @ts-check
-// Registo manual/tombstones da organizacao: Andre manda, fontes/FAP contribuem.
 import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero,
-  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.154.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.154.0";
+  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.155.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.155.0";
 const cloneManual = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const slugManual = v => HandballIdentity.normalizeIdentityText(v).replace(/\s+/g, "-") || "por-definir";
 export const ORGANIZATION_MANUAL_KEYS = Object.freeze(["countries", "seasons",
@@ -23,8 +21,6 @@ export function organizationIdentityKeys(type, row = {}) {
   const keys = new Set();
   const add = v => { const x = slugManual(v); if (x && x !== "por-definir") keys.add(x); };
   if (row.id) keys.add("id:" + row.id);
-  // Chaves com ambito: PO10 noutra epoca/genero, Fase 1 noutro campeonato
-  // ou o mesmo nome de clube noutro pais sao entidades diferentes.
   if (type === "countries") { add("code:" + (row.code || "")); add("name:" + (row.name || "")); }
   else if (type === "seasons") {
     if (row.season || row.label)
@@ -54,7 +50,6 @@ export function organizationIdentityKeys(type, row = {}) {
     if (row.cipa && row.teamEntityId)
       keys.add(["membership", row.cipa, row.teamEntityId, row.season || ""].join("|"));
   }
-  // Aliases so identificam dentro do mesmo ambito; nunca soltos.
   (row.aliases || []).forEach(alias => {
     if (type === "countries") add("name:" + alias);
     else if (type === "clubs") add((row.countryId || "pais:pt") + "|name:" + alias);
@@ -71,15 +66,12 @@ function tombstoneFor(deleted, type, row, manualRow) {
   const hit = Object.values(rows).find(t => t && (
     t.id === row?.id || (t.keys || []).some(k => keys.has(String(k)))));
   if (!hit) return null;
-  // Recriar/editar depois do apagamento e decisao nova de Andre: vence.
   if (manualRow?.updatedAt && hit.deletedAt && manualRow.updatedAt > hit.deletedAt)
     return null;
   return hit;
 }
 
 export function applyManualOrganization({ collections, fapTeams, prev, store, counts }) {
-  // Registo manual de Andre manda sobre fontes/FAP: overrides e entidades
-  // manuais entram; tombstones removem ou fundem sem ressurreicao.
   const manual = manualOf(prev), deleted = deletedOf(prev), audit = auditOf(prev);
   const mergeManual = (type, rows) => {
     (manual[type] || []).forEach(m => {
@@ -92,7 +84,6 @@ export function applyManualOrganization({ collections, fapTeams, prev, store, co
       rows[ix] = { ...derived, ...cloneManual(m), id: m.id,
         aliases: [...new Set([...(derived.aliases || []), ...(m.aliases || [])])],
         sources: [...new Set([...(derived.sources || []), "manual"])] };
-      // Referencias derivadas com o ID antigo passam para o ID estavel manual.
       if (derived.id !== m.id) {
         const remap = (list, fields) => list.forEach(r => fields.forEach(f => {
           if (r[f] === derived.id) r[f] = m.id; }));
@@ -174,7 +165,6 @@ export function applyManualOrganization({ collections, fapTeams, prev, store, co
   };
   ["countries", "seasons", "clubs", "teams", "competitions", "phases",
     "memberships"].forEach(applyTombstones);
-  // Dependencias de entidades apagadas nao voltam pela fonte/FAP.
   const countryIds = new Set(collections.countries.map(r => r.id));
   const seasonValues = new Set(collections.seasons.map(r => r.season));
   const clubIds = new Set(collections.clubs.map(r => r.id));
