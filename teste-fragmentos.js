@@ -5,6 +5,12 @@
 // sync interrompido antes do manifesto, aparelho novo via manifesto,
 // restore antigo central, tombstones, cascas vazias bloqueiam primeira sync.
 const { appHtml, loadJsdom } = require("./teste-harness.js");
+const crypto = require("crypto");
+const canonicalJson = v => v === null || typeof v !== "object" ? JSON.stringify(v) ?? "null"
+  : Array.isArray(v) ? "[" + v.map(canonicalJson).join(",") + "]"
+  : "{" + Object.keys(v).filter(k => v[k] !== undefined).sort()
+      .map(k => JSON.stringify(k) + ":" + canonicalJson(v[k])).join(",") + "}";
+const contentChecksum = v => crypto.createHash("sha256").update(canonicalJson(v)).digest("hex");
 const { JSDOM } = loadJsdom();
 const FOLDER = "application/vnd.google-apps.folder";
 
@@ -1130,6 +1136,11 @@ const setFragmented = (dev, on) => {
     delete migrated.games[0].events[0].situacao;
     migrated.games[1].oppName = "CJ A. GARRETT"; // shell Garrett corrigido
     migrated.games.push(game("g-taca", "Sénior Feminino", "16 avos", "Batalha AC"));
+    const legacyPosjogo = { version: 1, games: { g1: {
+        videoUrl: "", videoOffsets: { 1: 0, 2: 0 },
+        clips: { c1: { id: "c1", gameId: "g1", status: "proposto",
+          sourceSnapshot: { type: "Golo" } } }, selections: [] } },
+      deletedGames: migrated.deletedGames, marginPatterns: { byCategory: {} } };
     const dbFolder = driveX.add({ name: "00 - Base de Dados", mimeType: FOLDER,
       parents: [driveX.root.id] });
     driveX.add({ name: "handball_muse_base_dados.json", mimeType: "application/json",
@@ -1139,8 +1150,7 @@ const setFragmented = (dev, on) => {
         games: migrated.games, atletas: migrated.atletas, treinos: migrated.treinos,
         deletedGames: migrated.deletedGames, deletedTreinos: {},
         deletedAtletas: {}, fap: migrated.fap,
-        posjogo: { games: {}, deletedGames: migrated.deletedGames,
-          marginPatterns: { byCategory: {} } },
+        posjogo: legacyPosjogo, posjogoChecksum: contentChecksum(legacyPosjogo),
         ancestry: { version: 1, revisionId: "r51-externo-teste",
           parents: ["legado-r50-abc"], ancestors: ["legado-r50-abc"],
           revision: 51, deviceId: "migracao", deviceName: "Migracao",
@@ -1185,6 +1195,16 @@ const setFragmented = (dev, on) => {
       devX.ctx.store.photosYouth === true &&
       devX.d.body.textContent.includes("Descendente externo adoptado") &&
       devX.errors.length === 0);
+    const backupX = [...driveX.files.values()]
+      .find(f => /_rev51\.json$/.test(f.name) && f.name !== "handball_muse_base_dados.json");
+    const backupDb = backupX ? JSON.parse(backupX.content) : {};
+    check("externo rev51 " + role + " known=" + cenario.known +
+      " backup completo canonico dominios omitidos",
+      ["posjogo","playbook","recuperacao","coachOs","gestao","organizacao"]
+        .every(k => backupDb[k] && /^[0-9a-f]{64}$/.test(backupDb[k+"Checksum"]||"") &&
+          backupDb[k+"Checksum"] === contentChecksum(backupDb[k])) &&
+      backupDb.posjogo.games.g1.clips.c1.playId === null &&
+      backupDb.posjogo.games.g1.clips.c1.sourceSnapshot.playId === "");
     mark = driveX.calls.length;
     await devX.ctx.syncCloudDatabase(true);
     const upsX2 = driveX.uploadsSince(mark);

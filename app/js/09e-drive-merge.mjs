@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.147.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.147.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.147.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.147.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.147.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.147.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.147.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.147.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.147.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.147.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.147.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.147.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.148.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.148.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.148.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.148.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.148.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.148.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.148.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.148.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.148.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.148.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.148.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.148.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -61,7 +61,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.147.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.148.0";
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
   if(!atletas.length) return;
@@ -325,9 +325,29 @@ export function validateDatabaseObject(db,label){
     throw new Error("Integridade: sessão de treino inválida em "+label+". Nada foi gravado."); });
   return true;
 }
+export function databaseDomains(db){
+  return [
+    ["posjogo","pos-jogo",HandballPostgameSync.applyPostgameDeletions(
+      HandballPostgameSync.seedPostgameFromGames(db.posjogo,db.games||[]),
+      {deletedGames:db.deletedGames||{},deletedAtletas:db.deletedAtletas||{}})],
+    ["playbook","playbook",HandballPlaybook.normalizePlaybook(db.playbook)],
+    ["recuperacao","recuperacao",HandballRecovery.normalizeRecovery(db.recuperacao)],
+    ["coachOs","entrevista Coach OS",HandballCoachCoverage.normalizeCoachOsPrefs(db.coachOs)],
+    ["gestao","gestao",HandballGestao.normalizeGestao(db.gestao)],
+    ["organizacao","organizacao",HandballOrganization.canonicalOrganization(
+      HandballOrganization.deriveOrganization(db))]
+  ];
+}
+export async function canonicalizeDatabaseDomains(db){
+  for(const [key,,canonical] of databaseDomains(db)){
+    db[key]=canonical;
+    db[key+"Checksum"]=await HandballFragments.contentChecksum(canonical).catch(()=>null);
+    if(!db[key+"Checksum"])throw new Error("Integridade: sem SHA-256 para "+key+"; backup nao gravado incompleto.");
+  }
+  return db;
+}
 export async function verifyDatabaseChecksum(db,label){
   validateDatabaseObject(db,label);
-  if(!db.checksum) return true; // bases antigas sem checksum continuam legíveis
   const core={revision:db.revision,current:db.current,atletas:db.atletas||{},
     games:db.games,deletedGames:db.deletedGames||{}};
   if(db.treinos!==undefined||db.deletedTreinos!==undefined){
@@ -338,43 +358,19 @@ export async function verifyDatabaseChecksum(db,label){
     core.fap=db.fap||null; core.fapChecksum=db.fapChecksum||null;
     core.equipas=db.equipas||[];
   }
-  const calc=await sha256Hex(JSON.stringify(core));
+  const calc=db.checksum?await sha256Hex(JSON.stringify(core)):null;
   if(calc && calc!==db.checksum)
     throw new Error("Integridade: checksum não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
-  if(db.posjogo!==undefined&&db.posjogoChecksum){
-    const posCalc=await HandballFragments.contentChecksum(
-      HandballPostgameSync.normalizePostgameMetadata(db.posjogo)).catch(()=>null);
-    if(posCalc&&posCalc!==db.posjogoChecksum)
-      throw new Error("Integridade: checksum pos-jogo não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
-  }
-  if(db.playbook!==undefined&&db.playbookChecksum){
-    const playCalc=await HandballFragments.contentChecksum(
-      HandballPlaybook.normalizePlaybook(db.playbook)).catch(()=>null);
-    if(playCalc&&playCalc!==db.playbookChecksum)
-      throw new Error("Integridade: checksum playbook não bate em "+label+". Sincronização parada, nada foi sobrescrito.");
-  }
-  if(db.recuperacao!==undefined&&db.recuperacaoChecksum){
-    const recCalc=await HandballFragments.contentChecksum(
-      HandballRecovery.normalizeRecovery(db.recuperacao)).catch(()=>null);
-    if(recCalc&&recCalc!==db.recuperacaoChecksum)
-      throw new Error("Integridade: checksum recuperacao nao bate em "+label+". Sincronizacao parada, nada foi sobrescrito.");
-  }
-  if(db.coachOs!==undefined&&db.coachOsChecksum){
-    const coachCalc=await HandballFragments.contentChecksum(
-      HandballCoachCoverage.normalizeCoachOsPrefs(db.coachOs)).catch(()=>null);
-    if(coachCalc&&coachCalc!==db.coachOsChecksum)
-      throw new Error("Integridade: checksum entrevista Coach OS nao bate em "+label+". Sincronizacao parada, nada foi sobrescrito.");
-  }
-  if(db.gestao!==undefined&&db.gestaoChecksum){
-    const gestaoCalc=await HandballFragments.contentChecksum(
-      HandballGestao.normalizeGestao(db.gestao)).catch(()=>null);
-    if(gestaoCalc&&gestaoCalc!==db.gestaoChecksum)
-      throw new Error("Integridade: checksum gestao nao bate em "+label+". Sincronizacao parada, nada foi sobrescrito.");
-  }
-  if(db.organizacao!==undefined&&db.organizacaoChecksum){
-    const orgCalc=await HandballFragments.contentChecksum(db.organizacao).catch(()=>null);
-    if(orgCalc&&orgCalc!==db.organizacaoChecksum)
-      throw new Error("Integridade: checksum organizacao nao bate em "+label+". Sincronizacao parada, nada foi sobrescrito.");
+  for(const [key,domain,canonical] of databaseDomains(db)){
+    const declared=db[key+"Checksum"];
+    if(db[key]===undefined||!declared)continue;
+    const calcs=await Promise.all([canonical,db[key]].map(v=>
+      HandballFragments.contentChecksum(v).catch(()=>null)));
+    // Legado: checksum pode assinar bruto pre-normalizacao (ex. clips sem
+    // campos Playbook) ou canonico actual. Um dos dois exacto prova
+    // integridade; adulteracao nao bate em nenhum e continua a parar.
+    if(calcs[0]&&calcs[1]&&!calcs.includes(declared))
+      throw new Error("Integridade: checksum "+domain+" nao bate em "+label+". Sincronizacao parada, nada foi sobrescrito.");
   }
   if(db.fap&&db.fap.escaloes&&db.fapChecksum){
     const fapCalc=await HandballFragments.contentChecksum(db.fap).catch(()=>null);
@@ -430,22 +426,7 @@ export async function cloudDatabasePayload(revision,ancestry){
   if(fapCompleto&&fapCompleto.escaloes&&!fapChecksum)
     throw new Error("Integridade: sem SHA-256 para verificar o FAP; espelho central nao gravado.");
   const equipas=teamCatalog();
-  const posjogo=HandballPostgameSync.applyPostgameDeletions(
-    HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,view.games),{
-      deletedGames:ctx.store.deletedGames||{},deletedAtletas:ctx.store.deletedAtletas||{}});
-  const posjogoChecksum=await HandballFragments.contentChecksum(posjogo).catch(()=>null);
-  const playbook=HandballPlaybook.normalizePlaybook(ctx.store.playbook);
-  const playbookChecksum=await HandballFragments.contentChecksum(playbook).catch(()=>null);
-  const recuperacao=HandballRecovery.normalizeRecovery(ctx.store.recuperacao);
-  const recuperacaoChecksum=await HandballFragments.contentChecksum(recuperacao).catch(()=>null);
-  const coachOs=HandballCoachCoverage.normalizeCoachOsPrefs(ctx.store.coachOs);
-  const coachOsChecksum=await HandballFragments.contentChecksum(coachOs).catch(()=>null);
-  const gestao=HandballGestao.normalizeGestao(ctx.store.gestao);
-  const gestaoChecksum=await HandballFragments.contentChecksum(gestao).catch(()=>null);
-  const organizacaoRaw=HandballOrganization.deriveOrganization(
-    Object.assign({},ctx.store,{games:view.games,atletas}));
-  const organizacao=HandballOrganization.canonicalOrganization(organizacaoRaw);
-  const organizacaoChecksum=await HandballFragments.contentChecksum(organizacao).catch(()=>null);
+  const posjogo=HandballPostgameSync.seedPostgameFromGames(ctx.store.posjogo,view.games);
   const payloadGames=view.games.map(g=>{const c=Object.assign({},g);delete c.videoLocal;delete c.videoUrl;delete c.videoOffsets;delete c.videoOffsetSeconds;return c;});
   const core={revision,current:view.current,atletas,games:payloadGames,deletedGames:ctx.store.deletedGames||{},
     treinos:ctx.store.treinos||[],deletedTreinos:ctx.store.deletedTreinos||{},
@@ -460,7 +441,10 @@ export async function cloudDatabasePayload(revision,ancestry){
     nota: "Esta base manda. jogo.json e eventos.csv nas pastas dos jogos são derivados.",
     estrutura: "handballmuse/pais/epoca/clube/equipa/competicao/fase-zona/Jogos/jogo",
     equipas,
-    revision, checksum, fapChecksum, posjogo, posjogoChecksum, playbook, playbookChecksum, recuperacao, recuperacaoChecksum, coachOs, coachOsChecksum, gestao, gestaoChecksum, organizacao, organizacaoChecksum,
+    revision, checksum, fapChecksum, posjogo,
+    playbook:ctx.store.playbook, recuperacao:ctx.store.recuperacao,
+    coachOs:ctx.store.coachOs, gestao:ctx.store.gestao,
+    organizacao:ctx.store.organizacao,
     updatedAt: new Date().toISOString(),
     deviceId: ctx.driveConfig.localDeviceId,
     lastWriter: currentWriter(revision), ancestry: ancestry||null,
@@ -479,7 +463,8 @@ export async function cloudDatabasePayload(revision,ancestry){
     games: payloadGames,
     deletedGames: ctx.store.deletedGames || {}
   };
+  await canonicalizeDatabaseDomains(payloadObject);
   assertNoLocalCredentials(payloadObject,"espelho central");
   return JSON.stringify(payloadObject);
 }
-export const api = registerModule("09e-drive-merge.mjs", { linkAthletesToRosters, mergeCloudDatabase, validateDatabaseObject, verifyDatabaseChecksum, assertCompleteDatabase, sha256Hex, cloudDatabasePayload, syncGames, syncStoreView }, "drive");
+export const api = registerModule("09e-drive-merge.mjs", { linkAthletesToRosters, mergeCloudDatabase, validateDatabaseObject, verifyDatabaseChecksum, canonicalizeDatabaseDomains, assertCompleteDatabase, sha256Hex, cloudDatabasePayload, syncGames, syncStoreView }, "drive");

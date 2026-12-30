@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09g-drive-fragmentos.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.147.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.147.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.147.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.147.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.147.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.147.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.147.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.147.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.147.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.147.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.147.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.147.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.148.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.148.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.148.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.148.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.148.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.148.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.148.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.148.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.148.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.148.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.148.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.148.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -61,8 +61,8 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.147.0";
-import { assertCompleteDatabase, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.147.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.148.0";
+import { assertCompleteDatabase, canonicalizeDatabaseDomains, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.148.0";
 // Leitura por caminho sem criar pastas: ler nunca escreve na Drive.
 export async function findCloudPathFile(parts,opts){
   const cacheKey="path/"+parts.join("/");
@@ -589,8 +589,9 @@ export async function completeRemoteForBackup(remote,databaseFolderId){
     if(copy.fap&&copy.fap.escaloes)copy.fapChecksum=await HandballFragments.contentChecksum(copy.fap).catch(()=>null);
     copy.checksum=await databaseCoreChecksum(copy);
   }
-  copy.gestao=HandballGestao.normalizeGestao(copy.gestao);
-  copy.gestaoChecksum=await HandballFragments.contentChecksum(copy.gestao).catch(()=>null);
+  // Backup completo materializa defaults/checksums canonicos de todos os
+  // dominios, mesmo fragmentos omitidos na rev51 externa.
+  await canonicalizeDatabaseDomains(copy);
   await assertCompleteDatabase(copy,"backup");
   await verifyDatabaseChecksum(copy,"backup");
   return copy;
