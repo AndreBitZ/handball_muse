@@ -50,7 +50,9 @@ em separado: filtros, acumuladas, relatórios e conclusões não juntam escalõe
   semana quando existem, serve para upgrades e fica fora de estatísticas,
   perfis, relatórios e acumuladas.
 - **Playbook por âmbito.** Biblioteca de jogadas nomeadas criada pelo André
-  em Definições, por equipa, época e escalão, com fase ofensiva/defensiva,
+  na vista Playbook do menu Principal (após Vídeo, antes de Relatórios;
+  em portrait, Mais → Principal; Definições só tem o interruptor do Ao vivo
+  e um atalho), por equipa, época e escalão, com fase ofensiva/defensiva,
   sistema e variantes; nasce vazia, sincroniza na Drive em fragmento próprio
   e o Ao vivo só oferece jogadas activas do âmbito do jogo. Etapa 2 liga
   jogada a posse, eventos e corte de vídeo e mede eficácia por posse ligada

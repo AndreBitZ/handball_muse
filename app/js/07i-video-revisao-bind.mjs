@@ -1,9 +1,9 @@
 // handball_muse dominio video: 07i-video-revisao-bind.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.155.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.155.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.155.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.155.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.155.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.156.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.156.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.156.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.156.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.156.0";
 // Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -27,11 +27,11 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { download } from "./07a-exportacao.mjs?v=v8.155.0";
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.155.0";
-import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, parseVideoOffset, postgameMeta, videoEventLabel } from "./07c-video-base-cortes.mjs?v=v8.155.0";
-import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.155.0";
-import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.155.0";
+import { download } from "./07a-exportacao.mjs?v=v8.156.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.156.0";
+import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, parseVideoOffset, postgameMeta, videoEventLabel } from "./07c-video-base-cortes.mjs?v=v8.156.0";
+import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.156.0";
+import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.156.0";
 // __HM_BODY__
 // Etapa 5: toda a revisao grava so no fragmento posjogo (clips + padroes
 // de margem aprendidos). Jogos/eventos nunca mudam ao rever.

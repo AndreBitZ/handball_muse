@@ -442,19 +442,26 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   const nav=fs.readFileSync(path.join(root,"app/js/08g-navegacao.mjs"),"utf8");
   const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
   const tabs=fs.readFileSync(path.join(root,"app/js/08a-equipas-catalogo.mjs"),"utf8");
-  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="navSecondary"','id="navTools"','id="panel-calendario"','id="panel-video"','id="panel-campeonatos"','>Principal<','>Sistema Treinador<','>Ferramentas<','navToolsWrap'])
+  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="navSecondary"','id="navTools"','id="panel-calendario"','id="panel-video"','id="panel-playbook"','id="panel-campeonatos"','>Principal<','>Sistema Treinador<','>Ferramentas<','navToolsWrap'])
     if(!index.includes(needle))throw new Error("shell redesign sem "+needle);
-  for(const needle of ['"calendario","Calendário"','"campeonatos","Campeonatos"','"video","Vídeo"','"relatorios","Relatórios"',
+  if(!(index.indexOf('id="panel-video"')<index.indexOf('id="panel-playbook"')&&
+      index.indexOf('id="panel-playbook"')<index.indexOf('id="panel-relatorios"')))
+    throw new Error("panel-playbook fora da ordem Video>Playbook>Relatorios");
+  for(const needle of ['"calendario","Calendário"','"campeonatos","Campeonatos"','"video","Vídeo"','"playbook","Playbook","wide"','"relatorios","Relatórios"',
       '"definicoes","Definições"','"treino","Treino/Foco"','hm_sidebar_collapsed','renderCalendarTab','renderVideoTab',
-      'btn.disabled=locked?tab!=="live":tab==="live"','panel-campeonatos','renderCampeonatosTab'])
+      'btn.disabled=locked?tab!=="live":tab==="live"','TABS.forEach(t=>{const p=$("panel-"+t)','renderCampeonatosTab',
+      '["playbook","Playbook","Jogadas nomeadas e variantes"]'])
     if(!nav.includes(needle))throw new Error("navegacao redesign sem "+needle);
+  if(!(nav.indexOf('["video","Vídeo","wide"]')<nav.indexOf('["playbook","Playbook","wide"]')&&
+      nav.indexOf('["playbook","Playbook","wide"]')<nav.indexOf('["relatorios","Relatórios","wide"]')))
+    throw new Error("Playbook fora da ordem Principal Video>Playbook>Relatorios");
   for(const needle of ['@media (orientation:landscape) and (min-width:900px)',
       'body.sidebar-collapsed','.navWideOnly','.navNarrowOnly','.navIcon',
       '.navBrand,.navGroupLabel,#navSecondary,.navToolsWrap{display:none}',
       '.navToolsWrap{display:grid;gap:2px;margin-top:auto'])
     if(!css.includes(needle))throw new Error("CSS redesign sem "+needle);
-  if(!tabs.includes('"calendario"')||!tabs.includes('"video"')||!tabs.includes('"campeonatos"'))
-    throw new Error("TABS sem calendario/video/campeonatos redesign");
+  if(!tabs.includes('"video","playbook","relatorios"')||!tabs.includes('"campeonatos"'))
+    throw new Error("TABS sem calendario/video/playbook/relatorios redesign");
 }
 
 // Premium etapa 1 (24 Dez 2026): Andre aprovou a barra lateral e
@@ -569,9 +576,10 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("README sem ligacao manutencao bloco3");
 }
 
-// Playbook etapa 1: biblioteca nomeada por ambito, CRUD Definições,
-// fragmento Drive proprio e picker ao vivo filtrado. Sem dados
-// embutidos: modulo puro nasce vazio e nao conhece equipas/jogadas.
+// Playbook etapa 1 + menu Principal (v8.156.0): biblioteca nomeada por
+// ambito, CRUD na vista propria (Definicoes so toggle/atalho, sem
+// duplicacao), fragmento Drive proprio e picker ao vivo filtrado. Sem
+// dados embutidos: modulo puro nasce vazio e nao conhece equipas/jogadas.
 {
   const playbook = fs.readFileSync(path.join(root, "app/js/32-playbook.mjs"), "utf8");
   for (const needle of ["emptyPlaybook", "playValidationErrors", "mergePlaybook",
@@ -584,6 +592,10 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/sw.js", "32-playbook.mjs"],
       ["app/js/08c-definicoes.mjs", "playbookSaveBtn"],
       ["app/js/08c-definicoes.mjs", "PLAYBOOK_UPDATED"],
+      ["app/js/08c-definicoes.mjs", "renderPlaybookTab"],
+      ["app/js/08c-definicoes.mjs", 'registerViewRenderer("playbook",renderPlaybookTab)'],
+      ["app/js/08c-definicoes.mjs", "playbookOpenBtn"],
+      ["app/js/08c-definicoes.mjs", 'setTab("playbook")'],
       ["app/js/06-live-render.mjs", "playOptionsForGame"],
       ["app/js/03-live-core.mjs", "jogadaVarianteId"],
       ["app/js/13-fragmentos-drive.mjs", 'kind: "playbook"'],
@@ -591,10 +603,17 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/js/22d-posjogo-ambito.mjs", '"playbook"'],
       ["teste-contratos.mjs", "playbook etapa1"],
       ["teste-fragmentos.js", "playbook delta"],
-      ["teste-app.js", "playbook CRUD"]]) {
+      ["teste-app.js", "playbook CRUD"],
+      ["teste-app.js", "playbook menu Principal"],
+      ["teste-app.js", "playbook Definicoes so toggle e atalho"],
+      ["teste-app.js", "playbook bloqueado com jogo activo"]]) {
     if (!fs.readFileSync(path.join(root, file), "utf8").includes(needle))
       throw new Error(`${file} sem playbook etapa1 ${needle}`);
   }
+  const defs = fs.readFileSync(path.join(root, "app/js/08c-definicoes.mjs"), "utf8");
+  if ((defs.match(/\$\{playbookHtml\(\)\}/g) || []).length !== 1 ||
+      defs.includes("bindPlaybook();\n  tryCallModule"))
+    throw new Error("Playbook duplicado nas Definicoes: biblioteca so na vista propria");
 }
 
 // Playbook etapa 2: jogada->posse->evento->corte, eficacia confrontada

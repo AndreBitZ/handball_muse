@@ -1,13 +1,13 @@
 // @ts-check
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.155.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.155.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.155.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.155.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.155.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.155.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.155.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.156.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.156.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.156.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.156.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.156.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.156.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.156.0";
 import { gestaoWeekSummary, gestaoAlerts, gestaoCoverage, GESTAO_TYPES,
-  HandballGestao } from "./39-gestao.mjs?v=v8.155.0";
+  HandballGestao } from "./39-gestao.mjs?v=v8.156.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },

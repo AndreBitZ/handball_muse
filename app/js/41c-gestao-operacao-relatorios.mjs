@@ -1,8 +1,8 @@
 // handball_muse gestao modulos: operacao, comunicacao, relatorios
 // e arquivo. Extraido de 41-gestao-modulos-ui.mjs sem mudar
 // comportamento/API; estado/helpers em 41a, pacote de jogo em 41b.
-import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, visibleRows, inSelection } from "./41a-gestao-modulos-base.mjs?v=v8.155.0";
-import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.155.0";
+import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, visibleRows, inSelection } from "./41a-gestao-modulos-base.mjs?v=v8.156.0";
+import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.156.0";
 function communicationText(kind,escalao){
 const domainKind=kind==="alteracao"?"alteracao-horario":kind;
 const template=visibleRows(book().communications).find(r=>r.id===S.commView.templateId);

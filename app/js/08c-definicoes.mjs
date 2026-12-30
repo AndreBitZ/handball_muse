@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.155.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.155.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.155.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.155.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.155.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.155.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.155.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.156.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.156.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.156.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.156.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.156.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.156.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.156.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -23,9 +23,7 @@ const restoreStore = (...args) => callModule("restoreStore", ...args);
 const save = (...args) => callModule("save", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 const dashboardHtml = (...args) => callModule("dashboardHtml", ...args);
-// logoEquipaUrl vive no modulo lazy de relatorios: Hoje nao pode crashar
-// nem esperar por ele. Fallback local no FAP ja adoptado/cache do fim de
-// semana; sem logo, iniciais. Escalao normalizado (Senior -> Sénior).
+// logoEquipaUrl lazy (relatorios); fallback FAP/cache, sem logo iniciais.
 const logoEquipaUrl = (name, escalao) => {
   const esc = normalizeEscalao(escalao);
   const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
@@ -47,9 +45,8 @@ const localIsoDate = (d = new Date()) => {
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 // handball_muse modulo 08-tabs-consulta.js - Catalogo, agregados, filtros, definicoes e criar jogo.
 // __HM_BODY__
-// Playbook etapa 1: biblioteca criada pelo utilizador (sem dados
-// embutidos), ambito equipa/epoca/escalao/fase/sistema + variantes.
-// CRUD nas Definicoes; sincroniza em fragmento proprio (13/09e).
+// Playbook: biblioteca do utilizador (sem dados embutidos), vista
+// propria no menu Principal; Definicoes so toggle/atalho. Fragmento 13/09e.
 let playbookEditingId=null;
 let playbookFilter={q:"",phase:""};
 function playbookBook(){return HandballPlaybook.normalizePlaybook(ctx.store.playbook);}
@@ -97,8 +94,7 @@ function playbookHtml(){
   const team=editing?editing.team:(ctx.store.minhaEquipa||playbookTeams()[0]||"");
   const season=editing?editing.season:seasonOf();
   const escalao=editing?editing.escalao:ESCALOES[0];
-  return `<h3>Playbook</h3>
-    <p class="hint">Biblioteca de jogadas nomeadas por equipa, época e escalão, com fase ofensiva/defensiva, sistema e variantes. Nasce vazia, guarda neste aparelho e sincroniza na Drive em fragmento próprio. Activa <b>Jogada nomeada</b> acima para escolher no Ao vivo só as jogadas do âmbito do jogo.</p>
+  return `<p class="hint">Biblioteca por equipa, época e escalão: fase, sistema e variantes. Nasce vazia, guarda neste aparelho e sincroniza na Drive. Para escolher no Ao vivo, activa <b>Jogada nomeada</b> em Definições.</p>
     <input type="hidden" id="playbookId" value="${escHtml(editing?editing.id:"")}">
     <p class="hint"><label>Nome da jogada<input id="playbookName" value="${escHtml(editing?editing.name:"")}" placeholder="Nome teu da jogada"></label></p>
     <div class="row">
@@ -135,13 +131,13 @@ function playbookSave(nextBook,message){
     store.playbook=HandballPlaybook.normalizePlaybook(nextBook);
   },{snapshotKeys:["playbook"],validate:"playbook"});
   save({touchGame:false});
-  renderSettingsTab();
+  renderPlaybookTab();
   if(message)mostrarMensagem(message);
 }
 function bindPlaybookList(){
   const list=$("playbookList"); if(!list)return;
   list.querySelectorAll("[data-playbook-edit]").forEach(b=>b.onclick=()=>{
-    playbookEditingId=b.dataset.playbookEdit; renderSettingsTab();
+    playbookEditingId=b.dataset.playbookEdit; renderPlaybookTab();
     const name=$("playbookName"); if(name)name.focus({preventScroll:false});
   });
   list.querySelectorAll("[data-playbook-duplicate]").forEach(b=>b.onclick=()=>{
@@ -195,7 +191,7 @@ function bindPlaybook(){
     }catch(e){mostrarMensagem(e.message||String(e));}
   };
   const cancel=$("playbookCancelBtn");
-  if(cancel)cancel.onclick=()=>{playbookEditingId=null;renderSettingsTab();};
+  if(cancel)cancel.onclick=()=>{playbookEditingId=null;renderPlaybookTab();};
   const search=$("playbookSearch"),phase=$("playbookPhaseFilter");
   const refresh=()=>{
     playbookFilter={q:search?search.value:"",phase:phase?phase.value:""};
@@ -206,6 +202,17 @@ function bindPlaybook(){
   bindPlaybookList();
 }
 
+export function renderPlaybookTab(){
+  const panel=$("panel-playbook");if(!panel)return;
+  const plays=playbookBook().plays;
+  panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Principal · Playbook</span>
+    <h2>Jogadas nomeadas</h2><p>Biblioteca única: criar, editar e activar aqui. Em Definições fica só o interruptor do Ao vivo.</p>
+    <div class="heroStats"><div class="heroStat"><b>${plays.length}</b><span>jogada(s) na biblioteca</span></div>
+    <div class="heroStat"><b>${plays.filter(p=>p.active).length}</b><span>activa(s) para o Ao vivo</span></div></div></div>
+    ${playbookHtml()}</section>`;
+  bindPlaybook();
+}
+ctx.registerViewRenderer("playbook",renderPlaybookTab);
 export function renderSettingsTab(){
   const preserved=captureFormState($("panel-definicoes"));
   const card=$("driveCard");
@@ -227,9 +234,9 @@ export function renderSettingsTab(){
     Zona da baliza GR (opcional): toque extra só em remate enquadrado (golo/defesa), com botão Saltar. Desligado por defeito.</label></p>
     <p class="hint"><label><input type="checkbox" id="playEnabled" ${ctx.store.playEnabled?"checked":""}>
     Jogada nomeada do Playbook (opcional, desligada por defeito): escolher no Ao vivo, fica nos eventos até mudar. Nunca obrigatória.</label></p>
-    ${playbookHtml()}
+    <p class="row"><button class="hm-btn" id="playbookOpenBtn">Abrir Playbook — biblioteca de jogadas</button></p>
     <details class="detailBox"><summary>Jogadas simples antigas</summary>
-    <p class="hint">Lista antiga sem âmbito, mantida por compatibilidade. O Playbook acima é a biblioteca nova.</p>
+    <p class="hint">Lista antiga sem âmbito, mantida por compatibilidade. A biblioteca nova é o Playbook, no menu Principal.</p>
     <textarea id="playsList" rows="4" placeholder="Jogada 1&#10;Jogada 2">${escHtml((ctx.store.plays||[]).join("\n"))}</textarea>
     <p class="row"><button class="hm-btn" id="playsSaveBtn">Guardar jogadas simples</button></p></details>
     <p class="hint"><label><input type="checkbox" id="voiceEnabled" ${ctx.store.voiceEnabled===true?"checked":""}>
@@ -298,15 +305,12 @@ export function renderSettingsTab(){
   if(phY)phY.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.photosYouth=!!phY.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["photosYouth","prefsUpdatedAt"]});if(!phY.checked)clearPhotoCacheAll();save({touchGame:false});render();};
   const psb=$("playsSaveBtn");
   if(psb)psb.onclick=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.plays=$("playsList").value.split("\n").map(x=>semAcentos(x.trim())).filter(Boolean);store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["plays","prefsUpdatedAt"]});save({touchGame:false});render();mostrarMensagem("Jogadas guardadas: "+ctx.store.plays.length);};
-  bindPlaybook();
+  const pob=$("playbookOpenBtn");if(pob)pob.onclick=()=>setTab("playbook");
   tryCallModule("bindBaseDados", undefined);
   renderCloud();
   restoreFormState($("panel-definicoes"),preserved);
 }
-// v8.33.0: cache compacta do calendario (so fixtures proximos + logos),
-// para o Hoje mostrar o fim de semana antes do FAP completo carregar.
-// Derivada local, nunca sincroniza, nunca inventa: sem cache e sem FAP,
-// o estado honesto de sincronizar continua.
+// Cache local do calendario p/ Hoje antes do FAP completo; nunca sincroniza/inventa.
 export const WEEKEND_CACHE_KEY="hm_weekend_cache_v1";
 export function weekendCacheRead(){
   try{const raw=localStorage.getItem(WEEKEND_CACHE_KEY);const x=raw?JSON.parse(raw):null;
@@ -340,4 +344,4 @@ export function weekendCacheWrite(fap){
     if(total)localStorage.setItem(WEEKEND_CACHE_KEY,JSON.stringify(out));
   }catch(e){}
 }
-export const api = registerModule("08c-definicoes.mjs", { renderSettingsTab, weekendCacheWrite }, "definicoes");
+export const api = registerModule("08c-definicoes.mjs", { renderSettingsTab, renderPlaybookTab, weekendCacheWrite }, "definicoes");

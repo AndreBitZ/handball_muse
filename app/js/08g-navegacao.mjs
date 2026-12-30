@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.155.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.155.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.155.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.155.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.155.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.155.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.155.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.155.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.156.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.156.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.156.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.156.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.156.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.156.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.156.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.156.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.155.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.156.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -59,6 +59,7 @@ const NAV_ICONS={
  jogos:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v4M8 21h8M12 18v3"/>',
  equipas:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 1 3 3 3 5"/>',
  video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+ playbook:'<path d="M5 4h13v16H5zM9 4v16M12 9h3M12 13h3"/>',
  relatorios:'<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 16v-4M12 16V9M15 16v-2"/>',
  definicoes:'<circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/>',
  mais:'<rect x="4" y="4" width="7" height="7" rx="1"/><rect x="13" y="4" width="7" height="7" rx="1"/><rect x="4" y="13" width="7" height="7" rx="1"/><rect x="13" y="13" width="7" height="7" rx="1"/>',
@@ -70,7 +71,8 @@ const NAV_ICONS={
 };
 const NAV_PRIMARY=[["inicio","Hoje"],["calendario","Calendário","wide"],["live","Ao vivo"],
  ["jogos","Jogos"],["equipas","Clubes"],["campeonatos","Campeonatos","wide"],
- ["video","Vídeo","wide"],["relatorios","Relatórios","wide"],["mais","Mais","narrow"]];
+ ["video","Vídeo","wide"],["playbook","Playbook","wide"],
+ ["relatorios","Relatórios","wide"],["mais","Mais","narrow"]];
 const NAV_SECONDARY=[["gestao","Gestão"],["coach","Coach OS"],["jogadoras","Atletas"],["treino","Treino/Foco"]];
 const NAV_TOOLS=[["definicoes","Definições"]];
 const navButton=([tab,label,scope])=>`<button class="hm-tab hm-tab-nav hm-btn${scope==="wide"?" navWideOnly":scope==="narrow"?" navNarrowOnly":""}" id="tab-${tab}" data-tab="${tab}" title="${label}" aria-label="${label}"><svg class="navIcon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${NAV_ICONS[tab]||""}</svg><span class="navLabel">${label}</span><span class="navLock" aria-hidden="true" hidden>🔒</span></button>`;
@@ -335,6 +337,7 @@ export function renderMaisTab(){
     ${group("Principal",[["calendario","Calendário","Agenda mensal, dia tocado e preparar jogo"],
       ["campeonatos","Campeonatos","Cada campeonato isolado: classificação, confronto, atletas, mapas e tendências"],
       ["video","Vídeo","Pós-jogo, cortes e revisão"],
+      ["playbook","Playbook","Jogadas nomeadas e variantes"],
       ["relatorios","Relatórios","Ficha de jogo, adversário e scouting pré-jogo"]])}
     ${group("Sistema Treinador",[["gestao","Gestão","Semana, agenda, convocatórias e presenças"],
       ["coach","Coach OS","Semana, carga, prioridades, recuperação, cobertura e entrevista"],
@@ -490,7 +493,7 @@ export function renderTabs(){
   const mainTab=ctx.currentTab;
   document.querySelectorAll(".hm-tab-nav").forEach(btn=>{
     const tab=btn.dataset.tab;
-    btn.classList.toggle("sel",tab===mainTab||(tab==="mais"&&["mais","calendario","campeonatos","video","relatorios","gestao","coach","jogadoras","treino","definicoes"].includes(mainTab)));
+    btn.classList.toggle("sel",tab===mainTab||(tab==="mais"&&!["inicio","live","jogos","equipas"].includes(mainTab)));
     if(tab===mainTab)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");
     btn.disabled=locked?tab!=="live":tab==="live";
     const label=(btn.querySelector(".navLabel")||{}).textContent||tab;
@@ -500,20 +503,7 @@ export function renderTabs(){
     btn.setAttribute("aria-label",isLocked?label+" bloqueado":label);
   });
   $("liveLockBar").style.display=locked?"block":"none";
-  $("panel-live").hidden=ctx.currentTab!=="live";
-  $("panel-inicio").hidden=ctx.currentTab!=="inicio";
-  $("panel-calendario").hidden=ctx.currentTab!=="calendario";
-  $("panel-video").hidden=ctx.currentTab!=="video";
-  $("panel-relatorios").hidden=ctx.currentTab!=="relatorios";
-  $("panel-definicoes").hidden=ctx.currentTab!=="definicoes";
-  $("panel-jogos").hidden=ctx.currentTab!=="jogos";
-  $("panel-equipas").hidden=ctx.currentTab!=="equipas";
-  $("panel-campeonatos").hidden=ctx.currentTab!=="campeonatos";
-  $("panel-jogadoras").hidden=ctx.currentTab!=="jogadoras";
-  $("panel-mais").hidden=ctx.currentTab!=="mais";
-  $("panel-treino").hidden=ctx.currentTab!=="treino";
-  $("panel-coach").hidden=ctx.currentTab!=="coach";
-  $("panel-gestao").hidden=ctx.currentTab!=="gestao";
+  TABS.forEach(t=>{const p=$("panel-"+t);if(p)p.hidden=ctx.currentTab!==t;});
   ["clockBtn","partBtn","endBtn","undoBtn","exportBtn","jsonBtn"].forEach(id=>{
     if($(id))$(id).disabled=ctx.currentTab!=="live";
   });
