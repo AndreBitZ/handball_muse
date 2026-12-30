@@ -1,8 +1,8 @@
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.151.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
-import { createGestaoRelatorios } from "./39b-gestao-relatorios.mjs?v=v8.151.0";
-import { createMyTeams } from "./39d-minhas-equipas.mjs?v=v8.151.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.152.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
+import { createGestaoRelatorios } from "./39b-gestao-relatorios.mjs?v=v8.152.0";
+import { createMyTeams } from "./39d-minhas-equipas.mjs?v=v8.152.0";
 export const GESTAO_VERSION = 1;
 export const GESTAO_TYPES = Object.freeze([
 {key:"treino",label:"Treino"},{key:"jogo",label:"Jogo"},
@@ -653,18 +653,17 @@ book.events.filter(e=>(e.trainingId||e.fapRef)&&!represented.has(e.id)&&
 return rows.sort((a,b)=>(a.date+a.startTime+a.escalao+a.title)
   .localeCompare(b.date+b.startTime+b.escalao+b.title,"pt"));
 }
-export function gestaoWeekSummary(store,escalao,today){
+export function gestaoWeekSummary(store,escalao,today,selection){
 const monday=gestaoWeekMonday(today),sunday=gestaoAddDays(monday,6);
 const label=normalizeEscalao(escalao,escalao);
-const week=gestaoOccurrences(store,monday,sunday,{includeFap:true})
-  .filter(o=>normalizeEscalao(o.escalao,o.escalao)===label&&o.status!=="cancelado");
+const inWeek=o=>normalizeEscalao(o.escalao,o.escalao)===label&&o.status!=="cancelado"&&
+  (!selection||gestaoRecordInSelection(o,selection));
+const week=gestaoOccurrences(store,monday,sunday,{includeFap:true}).filter(inWeek);
 const since=gestaoAddDays(today,-13);
-const recent=gestaoOccurrences(store,since,today,{includeFap:true})
-  .filter(o=>normalizeEscalao(o.escalao,o.escalao)===label&&o.status!=="cancelado");
+const recent=gestaoOccurrences(store,since,today,{includeFap:true}).filter(inWeek);
 const sum=(rows,field,key)=>rows.reduce((n,o)=>n+(o.counts?.[field]?.[key]||0),0);
 const upcoming=gestaoOccurrences(store,today,gestaoAddDays(today,90),
-  {includeFap:true})
-  .filter(o=>normalizeEscalao(o.escalao,o.escalao)===label&&o.status!=="cancelado");
+  {includeFap:true}).filter(inWeek);
 return {monday,sunday,events:week,
   next:upcoming.slice(0,4),nextWeek:week.filter(o=>o.date>=today).slice(0,4),
   convocadas:week.reduce((n,o)=>n+o.counts.convocadas,0),
@@ -953,7 +952,9 @@ if(!isObj(src)||(!Array.isArray(src.events)&&
 return normalizeGestao(src);}
 
 export const {gestaoSeasonFor,myTeamRecordId,myTeamsForSeason,
-myTeamIdsForSeason,gestaoRecordInSelection,gestaoOutsideSelection,
+myTeamIdsForSeason,activeTeamForSeason,activeTeamsForSeason,
+setActiveTeamForSeason,activeTeamSelectorHtml,gestaoRecordInSelection,
+gestaoOutsideSelection,
 suggestedMyTeams}=createMyTeams({text,keyText,seasonOfDate,shortHash,
 normalizeGestao,GESTAO_COLLECTIONS});
 // Relatorios e helpers derivados vivem em 39b; re-exportados aqui para
@@ -963,7 +964,7 @@ gestaoRepeatedAbsences, gestaoPlannedLoad, gestaoIndividualReport, gestaoCommuni
 gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoCsvAll, parseGestaoCsvPreview, parseGestaoCsv} =
   createGestaoRelatorios({isObj, clone, text, stamp, dateOnly, keyText, stampOrDate, numOrNull,
     pctOf, seasonOfDate, gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey, normalizeGestao, normalizeGestaoEvent, normalizeGestaoRecord,
-    gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, myTeamsForSeason, gestaoRecordInSelection, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit});
+    gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, myTeamsForSeason, activeTeamsForSeason, gestaoRecordInSelection, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit});
 export const HandballGestao=Object.freeze({GESTAO_VERSION,GESTAO_TYPES,
 GESTAO_INTENTIONS,GESTAO_PRESENCES,GESTAO_MOTIVO_TIPOS,emptyGestao,normalizeGestaoParticipant,
 normalizeGestaoEvent,normalizeGestao,gestaoValidationErrors,upsertGestaoEvent,
@@ -981,5 +982,7 @@ gestaoAvailabilityForOccurrence,gestaoSessionLoad,gestaoAthleteLoad,gestaoSessio
 gestaoComparison,gestaoLibrarySearch,gestaoBestAttempt,gestaoDirection,gestaoCommunicationText,
 gestaoIndividualReport,gestaoRepeatedAbsences,gestaoPlannedLoad,
 gestaoArchiveSeason,GESTAO_ROLES,myTeamRecordId,
-myTeamsForSeason,myTeamIdsForSeason,gestaoRecordInSelection,
-gestaoOutsideSelection,suggestedMyTeams,gestaoSeasonFor});
+myTeamsForSeason,myTeamIdsForSeason,activeTeamForSeason,
+activeTeamsForSeason,setActiveTeamForSeason,activeTeamSelectorHtml,
+gestaoRecordInSelection,gestaoOutsideSelection,suggestedMyTeams,
+gestaoSeasonFor});

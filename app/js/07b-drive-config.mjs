@@ -1,12 +1,9 @@
-// handball_muse dominio definicoes: 07b-drive-config.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.151.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.151.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.151.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.151.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.151.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.151.0";
-// Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
-// de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.152.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.152.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.152.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.152.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.152.0";
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
@@ -27,10 +24,7 @@ const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
-// handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
 // __HM_BODY__
-// Google Drive: OAuth no browser (drive.file), sem segredos na app publicada.
-// A pasta raiz handballmuse é autorizada uma vez no Google Picker; a app cria a estrutura.
 export const CLOUD_SCOPE = CloudFilesAdapter.scope;
 ctx.driveConfig= {};
 try { ctx.driveConfig = JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}"); } catch(e) { ctx.driveConfig = {}; }
@@ -39,12 +33,6 @@ export const CLOUD_DATABASE_NAME = "handball_muse_base_dados.json";
 export const CLOUD_OFFICIAL_NAME = "handball_muse_fap.json";
 ctx.driveSyncPromise= null; ctx.driveSyncTimer= null;
 if(ctx.driveConfig.database===undefined) ctx.driveConfig.database = true;
-// Fase 3 activa por defeito (v6.2.0, ordem do André): aparelhos novos e
-// existentes sem escolha explicita registada passam a fragmentada ligada.
-// O false que a v6.1.0 gravava por defeito nao era escolha do utilizador.
-// So a checkbox em Definicoes marca fragmentedExplicit=true; a partir dai
-// ligar/desligar e preferencia explicita deste aparelho e nunca e apagada
-// por uma actualizacao. A base central continua espelho/rollback.
 if(ctx.driveConfig.fragmentedExplicit===true)
   ctx.driveConfig.fragmented = ctx.driveConfig.fragmented===true;
 else
@@ -53,16 +41,8 @@ if(!Array.isArray(ctx.driveConfig.pendingFragments)) ctx.driveConfig.pendingFrag
 if(!ctx.driveConfig.folderIds) ctx.driveConfig.folderIds = {};
 if(!ctx.driveConfig.fileIds) ctx.driveConfig.fileIds = {};
 if(!Array.isArray(ctx.driveConfig.pendingDerivedKeys)) ctx.driveConfig.pendingDerivedKeys = [];
-// Acesso avancado arquivado a 28 Dez 2026: apagar copias locais antigas
-// de chave/codigo de emparelhamento; metadados pos-jogo ficam intactos.
 if(ctx.driveConfig.nvidiaApiKey) delete ctx.driveConfig.nvidiaApiKey;
 if(ctx.driveConfig.nvidiaLocalPair) delete ctx.driveConfig.nvidiaLocalPair;
-// Etapa 1 pos-jogo (seguranca iPad/Mac): papel, identidade e confirmacao da
-// primeira ligacao vivem SO neste aparelho (driveConfig local). Nunca entram
-// na base sincronizada, fragmentos, backups ou exports. Aparelho que ja
-// sincronizou antes desta versao fica confirmado (grandfather) e o papel
-// por defeito e Ao vivo, editavel em Definicoes; aparelho novo nasce sem
-// papel e em so-leitura ate inspeccionar e confirmar a base da Drive.
 if(!ctx.driveConfig.localDeviceId)
   ctx.driveConfig.localDeviceId = Date.now().toString(36)+Math.random().toString(36).slice(2,10);
 ctx.driveConfig.deviceRole = HandballDeviceSafety.normalizeDeviceRole(ctx.driveConfig.deviceRole);
@@ -122,8 +102,6 @@ export function assertNoLocalCredentialsInText(text,label){
 export const cloudStatus = msg => { $("cloudStatus").textContent = msg; };
 export let driveConfigQuotaWarned=false;
 export function pruneCloudIdCaches(){
-  // IDs em cache crescem sem limite (pastas/fragmentos por epoca): poda
-  // os mais antigos; um ID podado so custa uma nova pesquisa na Drive.
   for(const field of ["folderIds","fileIds"]){
     const cache=ctx.driveConfig[field];
     if(!cache||typeof cache!=="object") continue;
@@ -135,8 +113,6 @@ export function saveCloudConfig(){
   pruneCloudIdCaches();
   try{ localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(ctx.driveConfig)); }
   catch(e){
-    // Quota cheia: libertar caches de IDs e tentar uma vez; avisar uma vez
-    // em vez de falhar a sincronizacao em silencio.
     ctx.driveConfig.folderIds={}; ctx.driveConfig.fileIds={};
     try{ localStorage.setItem("muse_andebol_drive_v1", JSON.stringify(ctx.driveConfig)); }
     catch(e2){

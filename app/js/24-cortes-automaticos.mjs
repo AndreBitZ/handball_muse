@@ -1,13 +1,7 @@
-// handball_muse modulo 24-cortes-automaticos.mjs - etapas 4-5 pos-jogo.
-// Gera cortes PROPOSTOS a partir dos eventos registados e da configuracao
-// de video da etapa 3 (YouTube, offsets/calibracao e margens).
-// A revisao manual (etapa 5, modulo 25) so acontece depois; regenerar
-// nunca pisa confirmado/rejeitado/corrigido a mao. O Mac gera e sincroniza
-// apenas metadados; o iPad consulta timestamps e estados.
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.151.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.151.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.151.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.152.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.152.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.152.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -51,11 +45,6 @@ const attackingTeamOf = e => {
   return pair ? pair.victimTeam : e?.equipa;
 };
 
-// Prioridade 5: identidade estavel independente do indice. Com id registado
-// usa-se o id; sem id, fingerprint do conteudo do evento (parte, tempo,
-// equipa, resultado, tipo/zona, atleta, situacao, sistema, contraparte).
-// Inserir/apagar OUTROS eventos nao muda a chave; eventos identicos em tudo
-// desempatam por ocorrencia entre si (unico caso ambiguo por natureza).
 function eventFingerprint(e) {
   if (e?.id) return slug(e.id);
   const raw = [partOf(e), Math.round(Number(e?.t) || 0), e?.equipa || "",
@@ -188,8 +177,6 @@ function sortedEvents(game) {
   return ordered;
 }
 
-// Verdade unica das posses: o nucleo estatistico do modulo 12. O video
-// so filtra posses sem tempo (contador visivel) e ancora IDs estaveis.
 function buildPossessions(game, ordered) {
   const byEvent = new Map(ordered.map(x => [x.e, x]));
   const built = HandballPossessions.buildPossessions(game, { keepEvents: true });
@@ -232,9 +219,6 @@ function possessionOutcome(p) {
 const CONFIDENCE_RANK = { baixa: 0, media: 1, alta: 2 };
 const capConfidence = (level, cap) =>
   CONFIDENCE_RANK[level] <= CONFIDENCE_RANK[cap] ? level : cap;
-// Prioridade 5: confianca inclui qualidade da calibracao/offset da parte.
-// Sem calibracao nunca e alta; 1 ponto nao mede erro; erro grande ou
-// calibracao nao aplicada aos offsets baixa a confianca com motivo visivel.
 function calibrationFor(metadata, part) {
   const summary = HandballPostgameSync.calibrationSummary(metadata?.calibrationPoints);
   const byPart = summary.byPart[part] || { points: 0, offset: null, maxErrorSeconds: null, meanErrorSeconds: null };
@@ -334,7 +318,6 @@ function baseClip(game, metadata, rosters, spec) {
   const anchorKey = spec.anchorKey || spec.events[spec.events.length - 1].key ||
     eventFingerprint(main);
   const shots = spec.events.map(x => x.e).filter(e => SHOTS.includes(e.resultado));
-  // Playbook etapa2: corte herda jogada dominante dos seus eventos.
   const playRef = HandballPlaybookEfficacy.possessionPlayRef(game, {
     equipa: attackingTeam, events: [...spec.events, ...(spec.extraEvents || [])].map(x => x.e),
     adminEventObjects: [], transitionEvent: null });
@@ -470,7 +453,6 @@ export function generateAutomaticClips(game, metadata, options = {}) {
     if (clip) clips.push(clip);
   });
 
-  // Sequencias 7m: ganho + exclusao eventual + remate, um so corte.
   const consumed = new Set();
   timed.forEach((x, pos) => {
     const e = x.e;
@@ -611,10 +593,6 @@ const comparableClip = clip => {
   return JSON.stringify(copy);
 };
 
-// Regenerar nao ressuscita apagados nem pisa confirmado/rejeitado/corrigido
-// a mao (mesmo que tenha voltado a proposto). Cortes
-// automaticos propostos que deixaram de nascer dos eventos sao removidos;
-// cortes manuais/futuros fora do gerador ficam intactos.
 export function mergeGeneratedClips(existingClips, deletedClips, generatedClips) {
   const existing = existingClips || {};
   const deleted = deletedClips || {};
@@ -632,8 +610,6 @@ export function mergeGeneratedClips(existingClips, deletedClips, generatedClips)
     }
     if (clip.source !== "automatico-eventos") out[clip.id] = clip;
   });
-  // Prioridade 5: corte revisto legado (id antigo dependente de indice)
-  // casa com o gerado novo por sourceKey ou eventos+tipo; nao duplica.
   const protectedExisting = Object.values(existing)
     .filter(c => c?.id && !deleted[c.id] && isProtected(c));
   const aliasOf = clip => protectedExisting.find(c => c.id !== clip.id &&
@@ -662,10 +638,6 @@ export function mergeGeneratedClips(existingClips, deletedClips, generatedClips)
 }
 
 
-// Prioridade 5: saude dos cortes guardados face aos eventos/configuracao
-// actuais. Revisto nunca e apagado nem pisado; fica VISIVEL como obsoleto
-// (evento/offset/calibracao/margem mudou) ou orfao (evento apagado ou o
-// corte ja nao nasce dos eventos), com motivos, para o Andre decidir.
 const personKeyOf = person => person
   ? (person.cipa || ((person.numero ?? "") + "|" + (person.nome || ""))) : "";
 const sameSet = (a, b) => {

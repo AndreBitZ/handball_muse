@@ -1,16 +1,16 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.151.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.151.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.151.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.151.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.151.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.151.0";
-import { coachOs, coachOsHtml, coachOsExportText } from "./35-coach-os.mjs?v=v8.151.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.151.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.151.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.151.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.151.0";
-import { showLazyError } from "./08f-consulta-jogos-equipas.mjs?v=v8.151.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.152.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.152.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.152.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.152.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.152.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.152.0";
+import { coachOs, coachOsHtml, coachOsExportText } from "./35-coach-os.mjs?v=v8.152.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.152.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.152.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.152.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.152.0";
+import { showLazyError } from "./08f-consulta-jogos-equipas.mjs?v=v8.152.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -47,8 +47,8 @@ const localIsoDate = (d = new Date()) => {
   return x.toISOString().slice(0, 10);
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.151.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.151.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.152.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.152.0";
 // __HM_BODY__
 const recoveryEditing = {};
 let recoveryForceDefaults = false;
@@ -315,7 +315,8 @@ export function renderCoachTab(){
   }
   panel.innerHTML=`<section class="hm-card hm-card-pad coachCard"><div class="screenHero coachHero">
     <span class="screenEyebrow">Sistema Treinador · Coach OS</span><h2>Coach OS</h2>
-    <p>Semana, carga, prioridades, recuperação, cobertura e entrevista só das equipas treinadas seleccionadas; rendimento separado por equipa, sem score mágico nem diagnóstico.</p>
+    <p>Semana, carga, prioridades, recuperação, cobertura e entrevista só da Equipa a trabalhar; rendimento separado por equipa, sem score mágico nem diagnóstico.</p>
+    ${HandballGestao.activeTeamSelectorHtml(ctx.store.gestao,HandballGestao.gestaoSeasonFor(ctx.store,localIsoDate()))}
     <nav class="coachAnchors" aria-label="Âncoras Coach OS">${[["semana","Semana"],["carga","Carga"],["prioridades","Prioridades"],["recuperacao","Recuperação"],["cobertura","Cobertura"],["entrevista","Entrevista"]].map(([k,l])=>`<button type="button" class="hm-btn" data-coach-anchor="${k}">${l}</button>`).join("")}</nav></div></section>
   ${coachOsHtml(ctx.store,new Date(),crestHtml,{recoveryEditing})}
   ${HandballCoachCoverage.coachCoverageHtml(ctx.store,{
@@ -327,6 +328,13 @@ export function renderCoachTab(){
   if(preserved&&Object.keys(preserved.fields||{}).length)restoreFormState(panel,preserved);
   ["semana","carga","prioridades","recuperacao"].forEach(k=>{
     const el=panel.querySelector(`[data-coach-section="${k}"]`);if(el)el.id="coach-"+k;});
+  panel.querySelectorAll("[data-active-team]").forEach(btn=>btn.onclick=()=>{
+    const season=HandballGestao.gestaoSeasonFor(ctx.store,localIsoDate());
+    if(HandballGestao.myTeamsForSeason(ctx.store.gestao,season)
+      .some(t=>t.teamEntityId===btn.dataset.activeTeam)){
+      HandballGestao.setActiveTeamForSeason(season,btn.dataset.activeTeam);
+      Object.keys(recoveryEditing).forEach(k=>delete recoveryEditing[k]);
+      recoveryForceDefaults=true;renderCoachTab();}});
   panel.querySelectorAll("[data-coach-anchor]").forEach(btn=>btn.onclick=()=>{
     const el=document.getElementById("coach-"+btn.dataset.coachAnchor);if(!el)return;
     if(el.tagName==="DETAILS")el.open=true;
@@ -458,7 +466,7 @@ export function renderCoachTab(){
       },{snapshotKeys:["coachOs"],validate:"coachOs"});
     }catch(e){return mostrarMensagem("Entrevista não guardada: "+(e.message||e));}
     save(); renderCoachTab();
-    mostrarMensagem("Entrevista Coach OS guardada neste aparelho e marcada para sincronizar com a Drive. Equipas separadas; campo vazio fica vazio.");
+    mostrarMensagem("Entrevista Coach OS da equipa activa guardada neste aparelho e marcada para sincronizar com a Drive. Outra equipa preservada; campo vazio fica vazio.");
   };
   document.querySelectorAll("[data-coach-habit]").forEach(box=>box.onchange=()=>{
     try{

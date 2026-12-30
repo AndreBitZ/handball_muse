@@ -1,15 +1,15 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.151.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.151.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.151.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.151.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.151.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.151.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.151.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.151.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
-import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.151.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.151.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, RATING_FORMULA_PT, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.152.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.152.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.152.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.152.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.152.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.152.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.152.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
+import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.152.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.152.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 const teamEnt=(name,escalao)=>HandballOrganization.teamEntityFor(name,escalao);

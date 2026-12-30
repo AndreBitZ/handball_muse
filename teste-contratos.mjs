@@ -3,17 +3,17 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.151.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.151.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.151.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.151.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.151.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.151.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.151.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.151.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.151.0";
-import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.151.0";
-import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.151.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.152.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.152.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.152.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.152.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.152.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.152.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.152.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.152.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.152.0";
+import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.152.0";
+import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.152.0";
 
 
 const myTeam=(season,team,escalao,extra={})=>{const e=ORG.teamEntityFor(team,escalao,extra);
@@ -396,25 +396,24 @@ ok("coach os etapa1 proximo contagem semana carga risco estado prioridades separ
       sub18:{competicao:"Liga Sub18",calendario:[
       {id:"f2",data:"2026-12-26",hora:"15:00",casa:"Equipa A",fora:"Equipa C",jornada:"J10"}]}}}};
   const os=COS.coachOs(store,new Date("2026-12-24T10:00:00"));
-  assert.equal(os.escaloes.length,2);
+  assert.equal(os.configuredTeams.length,2);
+  assert.equal(os.escaloes.length,1);
+  assert.equal(os.activeTeam.label,"Sénior Feminino");
   assert.equal(os.escaloes[0].next.opponent,"Equipa Sénior Feminino B");
   assert.equal(os.escaloes[0].next.opponentRaw,"Equipa B");
   assert.equal(os.escaloes[0].next.countdown,"faltam 3 dias");
-  assert.equal(os.escaloes[1].next.opponent,"Equipa C Sub18 Feminino");
-  assert.equal(os.escaloes[1].next.countdown,"faltam 2 dias");
+  assert.equal(os.configuredTeams[1].label,"Sub18 Feminino");
   assert.equal(os.escaloes[0].week.done,1);
   assert.equal(os.escaloes[0].week.planned,1);
   assert.equal(os.escaloes[0].week.present,1);
-  assert.equal(os.escaloes[1].week.done,1);
   assert.equal(os.escaloes[0].load.rows[0].gameMinutes,160);
   assert.equal(os.escaloes[0].load.rows[0].totalMinutes,250);
   assert.ok(os.escaloes[0].load.flagged[0].reasons.includes("minutos de jogo altos"));
-  assert.equal(os.escaloes[1].load.rows[0].totalMinutes,90);
   assert.equal(os.escaloes[0].state.games,2);
   assert.ok(os.escaloes[0].priorities.length>=1);
   const html=COS.coachOsHtml(store,new Date("2026-12-24T10:00:00"));
   assert.match(html,/Coach OS/); assert.match(html,/Sénior Feminino/);
-  assert.match(html,/Sub18 Feminino/); assert.match(html,/Semana de treinos/);
+  assert.doesNotMatch(html,/Sub18 Feminino/); assert.match(html,/Semana de treinos/);
   assert.match(html,/Carga 14 dias/); assert.match(html,/Prioridades da adversária/);
   assert.doesNotMatch(html,/undefined|NaN|recuperação 84/);
 });
@@ -485,7 +484,7 @@ ok("coach os etapa2 merge tombstone edicao posterior e opcoes sem inventar", () 
       myTeam("2026-27","Equipa A","Sub18 Feminino")])},
     new Date("2026-12-24T10:00:00"));
   assert.match(html,/Recuperação manual · Sénior/);
-  assert.match(html,/Recuperação manual · Sub18/);
+  assert.doesNotMatch(html,/Recuperação manual · Sub18/);
   assert.match(html,/Sem score mágico nem diagnóstico/);
   assert.doesNotMatch(html,/A7|C9/);
 });
@@ -550,15 +549,16 @@ ok("coach os cobertura ligacoes faltas e validacao de totais", () => {
   const report = COV.coachCoverage(store, { driveConfigured: true,
     folderChosen: true, lastSync: "24/12 10:00", pending: false },
     new Date("2026-12-24T10:00:00"));
-  assert.equal(report.totals.games, 3);
-  assert.equal(report.totals.realGames, 2);
-  assert.equal(report.totals.events, 4);
+  assert.equal(report.totals.games, 2);
+  assert.equal(report.totals.realGames, 1);
+  assert.equal(report.totals.events, 3);
+  assert.equal(report.configuredTeams.length, 2);
+  assert.equal(report.escaloes.length, 1);
   assert.equal(report.escaloes[0].realEvents, 2);
   assert.equal(report.escaloes[0].clipsConfirmed, 1);
   assert.equal(report.escaloes[0].clipsReview, 1);
   assert.ok(report.checks.every(c => c.ok));
-  assert.ok(report.missing.some(m => m.includes("calendário FAP em falta")));
-  assert.ok(report.missing.some(m => m.includes("Entrevista Coach OS incompleta: 0/12")));
+  assert.ok(report.missing.some(m => m.includes("Entrevista Coach OS incompleta: 0/6")));
   const html = COV.coachCoverageHtml(store, {}, new Date("2026-12-24T10:00:00"));
   assert.match(html, /Cobertura e entrevista/);
   assert.match(html, /Validação de totais/);
@@ -1431,6 +1431,39 @@ g.myTeams=[myTeam("2026-27","Equipa A","Sénior Feminino")];g.settings={...g.set
   assert.doesNotMatch(JSON.stringify(scrub.gestao),/\"Ana\"/);
 });
 
+
+ok("equipa activa unica persistida epoca alertas relatorios coach preserva outra",()=>{
+  const mem=new Map();globalThis.localStorage={
+    getItem:k=>mem.get(k)||null,setItem:(k,v)=>mem.set(k,String(v)),
+    removeItem:k=>mem.delete(k)};
+  try{
+    const g=gestaoWith("2026-27",[myTeam("2026-27","Equipa A","Sénior Feminino"),
+      myTeam("2026-27","Equipa A","Sub18 Feminino")]);
+    const seniorId=g.myTeams[0].teamEntityId,subId=g.myTeams[1].teamEntityId;
+    assert.equal(G.activeTeamForSeason(g,"2026-27").teamEntityId,seniorId);
+    assert.equal(G.setActiveTeamForSeason("2026-27",subId),true);
+    assert.equal(G.activeTeamForSeason(g,"2026-27").teamEntityId,subId);
+    assert.equal(G.myTeamsForSeason(g,"2026-27").length,2);
+    const ev=(id,escalao,teamEntityId,title)=>({id,type:"reuniao",title,
+      season:"2026-27",escalao,teamName:"Equipa A",teamEntityId,
+      date:"2027-01-04",participants:[{cipa:id,numero:7,nome:"Ana "+id,
+        convocada:true,intencao:"nao-respondeu",presenca:"por-registar"}]});
+    let book=G.upsertGestaoEvent(g,ev("sen","Sénior Feminino",seniorId,"Senior activo"));
+    book=G.upsertGestaoEvent(book,ev("sub","Sub18 Feminino",subId,"Sub activo"));
+    const store={gestao:book,treinos:[],fap:null,games:[],atletas:{}};
+    const alerts=G.gestaoAlerts(store,"2027-01-04")
+      .filter(a=>a.kind==="nao-respondidas");
+    assert.equal(alerts.length,1);assert.equal(alerts[0].escalao,"Sub18 Feminino");
+    assert.match(G.gestaoWeeklyReport(store,"Sub18 Feminino","2027-01-04"),/Sub activo/);
+    assert.doesNotMatch(G.gestaoWeeklyReport(store,"Sub18 Feminino","2027-01-04"),/Senior activo/);
+    const os=COS.coachOs(store,new Date("2027-01-04T10:00:00"));
+    assert.equal(os.escaloes.length,1);assert.equal(os.escaloes[0].label,"Sub18 Feminino");
+    assert.equal(book.events.length,2);
+    G.setActiveTeamForSeason("2026-27",seniorId);
+    assert.equal(COS.coachOs(store,new Date("2027-01-04T10:00:00")).escaloes[0].label,
+      "Sénior Feminino");
+  }finally{delete globalThis.localStorage;}
+});
 
 ok("minhas equipas genero paises duas epocas sugestao tombstone fora seleccao",()=>{
   const fem=ORG.teamEntityFor("Clube X","Sénior Feminino");

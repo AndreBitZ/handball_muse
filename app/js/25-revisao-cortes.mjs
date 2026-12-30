@@ -1,11 +1,5 @@
-// handball_muse modulo 25-revisao-cortes.mjs - etapa 5 pos-jogo.
-// Revisao manual SO depois dos cortes automaticos (etapa 4): confirmar em
-// lote, corrigir inicio/fim/atleta/tipo/categorias, rejeitar, voltar a
-// proposto e aprender padroes de margem das correccoes confirmadas.
-// Modulo puro: sem DOM, sem rede, sem dados de equipas. Quem chama (Mac)
-// grava no fragmento posjogo; o iPad apenas consulta os estados.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.151.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.151.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.152.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.152.0";
 
 export const CLIP_REVIEW_STATUSES = Object.freeze([
   { key: "proposto", label: "Por rever" },
@@ -55,8 +49,6 @@ export function reviewSummary(clips) {
   };
 }
 
-// Muda o estado de um conjunto de cortes (lote). Por defeito so toca em
-// propostos, para confirmar/rejeitar em lote nao reescrever ja revistos.
 function setClipStatus(clips, ids, status, options = {}) {
   const at = nowIso(options);
   const wanted = new Set((ids || []).map(String));
@@ -85,14 +77,9 @@ export function rejectClips(clips, ids, options = {}) {
   return setClipStatus(clips, ids, "rejeitado", options);
 }
 export function returnClipsToProposed(clips, ids, options = {}) {
-  // Voltar a proposto nao apaga a correccao manual: regenerar continua sem
-  // pisar (manualCorrection/reviewedAt protegem no merge da etapa 4).
   return setClipStatus(clips, ids, "proposto", { ...options, onlyProposed: false });
 }
 
-// Corrige um corte automatico. patch: {startSeconds,endSeconds,athlete,
-// type,categories}. Guardar a correccao confirma o corte. O snapshot
-// automatico original fica registado na primeira correccao.
 export function correctClip(clip, patch = {}, options = {}) {
   if (!clip || !clip.id) return { ok: false, error: "Corte não encontrado." };
   const start = patch.startSeconds === undefined ? cleanSecond(clip.startSeconds)
@@ -157,9 +144,6 @@ export function correctClip(clip, patch = {}, options = {}) {
     correctedFields.add("categorias");
   else correctedFields.delete("categorias");
 
-  // Prioridade 5: guardar sem mudar nada face ao corte actual ja
-  // confirmado nao reescreve reviewedAt/updatedAt nem alimenta padroes,
-  // mesmo que exista correccao anterior face ao snapshot automatico.
   if (clip.status === "confirmado" &&
       start === cleanSecond(clip.startSeconds) &&
       end === cleanSecond(clip.endSeconds) &&
@@ -171,9 +155,6 @@ export function correctClip(clip, patch = {}, options = {}) {
     return { ok: true, unchanged: true,
       clip: HandballPostgameSync.normalizeAutomaticClip(clone(clip), clip.gameId) };
   const at = nowIso(options);
-  // Proveniencia por lado: so muda no lado cuja janela muda nesta
-  // correccao; confirmar sem tocar na janela sugerida mantem a origem
-  // automatica, e corrigir a mao depois passa esse lado a manual.
   const provenanceSource = ["manual", "analise-local", "nvidia"]
     .includes(options.provenance) ? options.provenance : "manual";
   const correctionProvenance = { ...(clip.correctionProvenance || {}) };
@@ -191,7 +172,6 @@ export function correctClip(clip, patch = {}, options = {}) {
     ...clone(clip),
     startSeconds: start, endSeconds: end, athlete, athleteTeam,
     type, categories,
-    // Margens efectivas depois da correccao, relativas a janela automatica.
     marginBefore: originalMarginBefore === null ? clip.marginBefore
       : Math.max(0, Math.min(60, originalMarginBefore + (originalStart - start))),
     marginAfter: originalMarginAfter === null ? clip.marginAfter
@@ -236,11 +216,6 @@ export function marginCategoryOfClip(clip) {
   });
 }
 
-// Aprende padroes de TODOS os jogos: so cortes confirmados com correccao
-// manual contam, e SO o lado realmente corrigido (inicio -> margem antes
-// na categoria do primeiro evento; fim -> margem depois na categoria do
-// ultimo evento). Lado sem correccao ou sem delta nao gera amostra, e
-// reaprender sem mudanca preserva updatedAt (nao actualiza padroes a toa).
 export function marginBeforeCategoryOfClip(clip) {
   return (clip && clip.marginBeforeCategory) || marginCategoryOfClip(clip);
 }
@@ -268,8 +243,6 @@ export function learnMarginPatterns(metadata, options = {}) {
       const endCorrected = fields.length
         ? fields.includes("fim") : endDelta !== 0;
       const provenance = clip.correctionProvenance || {};
-      // Sugestao automatica aplicada nao e correccao manual: fora dos
-      // padroes. Legado sem proveniencia conta como manual.
       const lanceKey = gameId + "|" + (clip.eventId || clip.possessionId ||
         String(clip.sourceKey || clip.id).replace(/^[^:]+:/, ""));
       if (startCorrected && startDelta !== 0 && Math.abs(startDelta) <= 30 &&
@@ -298,7 +271,6 @@ export function learnMarginPatterns(metadata, options = {}) {
   });
   const at = nowIso(options);
   const byCategory = {};
-  // Categorias futuras/desconhecidas preservadas, nao apagadas ao reaprender.
   Object.entries(previous.byCategory).forEach(([key, pattern]) => {
     if (!HandballPostgameSync.VIDEO_MARGIN_CATEGORIES.some(c => c.key === key))
       byCategory[key] = pattern;
@@ -332,8 +304,6 @@ export function learnMarginPatterns(metadata, options = {}) {
   });
 }
 
-// Aplica os padroes as margens de um jogo (explicito, idempotente): as
-// categorias sem amostras mantem as margens actuais do jogo.
 export function applyMarginPatterns(margins, patterns) {
   const current = HandballPostgameSync.normalizeVideoMargins(margins);
   const learned = HandballPostgameSync.normalizeMarginPatterns(patterns);
@@ -341,7 +311,6 @@ export function applyMarginPatterns(margins, patterns) {
   const applied = [], skipped = [];
   Object.entries(learned.byCategory).forEach(([key, pattern]) => {
     if (!next[key]) return;
-    // Lado sem amostras mantem a margem actual do jogo.
     const before = pattern.beforeSamples >= 3 ? pattern.before : next[key].before;
     const after = pattern.afterSamples >= 3 ? pattern.after : next[key].after;
     if ((pattern.beforeSamples && pattern.beforeSamples < 3) ||

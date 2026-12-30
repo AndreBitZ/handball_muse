@@ -1,13 +1,13 @@
 // @ts-check
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.151.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.151.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.151.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.151.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.151.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.152.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.152.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.152.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.152.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.152.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
 import { gestaoWeekSummary, gestaoAlerts, gestaoCoverage, GESTAO_TYPES,
-  HandballGestao } from "./39-gestao.mjs?v=v8.151.0";
+  HandballGestao } from "./39-gestao.mjs?v=v8.152.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -231,12 +231,17 @@ function teamState(store, esc, candidates) {
 export function coachOs(store, now = new Date()) {
   const today = iso(now);
   const selected = HandballCoachCoverage.selectedCoachTeams(store || {}, today);
-  const teamIds = selected.teams.map(t => t.teamEntityId);
+  const teamIds = selected.configuredTeams.map(t => t.teamEntityId);
+  const physical = HandballOrganization.physicalLoad(store || {},
+    { today, days: 14, teamEntityIds: teamIds });
+  const activeId = selected.activeTeam?.teamEntityId || "";
+  physical.rows = (physical.rows || []).filter(r =>
+    Object.keys(r.byTeam || {}).includes(activeId));
   return { today, season: selected.season, selectedTeams: selected.teams,
-    suggestions: selected.teams.length ? [] :
+    configuredTeams: selected.configuredTeams, activeTeam: selected.activeTeam,
+    suggestions: selected.configuredTeams.length ? [] :
       HandballGestao.suggestedMyTeams(store || {}, selected.season),
-    physicalLoad: HandballOrganization.physicalLoad(store || {},
-      { today, days: 14, teamEntityIds: teamIds }),
+    physicalLoad: physical,
     escaloes: selected.teams.map(esc0 => {
     const candidates = candidatesOf(store, esc0);
     const esc = { ...esc0, candidates };
@@ -245,7 +250,7 @@ export function coachOs(store, now = new Date()) {
     const tendencies = next ? opponentTendencies(games, next.opponentRaw || next.opponent) : null;
     return { ...esc, ...teamIdentityFor(store, esc), candidates, next,
       week: weekTrainings(store, esc, today),
-      gestao: gestaoWeekSummary(store, esc.label, today),
+      gestao: gestaoWeekSummary(store, esc.label, today, [esc]),
       gestaoPlannedLoad: coachPlannedLoad(store, esc.label, today),
       gestaoRepeatedAbsences: coachRepeatedAbsences(store, esc.label, today),
       gestaoCoverage: gestaoCoverage(store, esc.label, today),
@@ -428,13 +433,13 @@ export function coachOsHtml(store, now = new Date(), crest = null, options = {})
   return `<section class="coachOs" aria-label="Coach OS" style="--coach-accent:${accent.color}">
     <div class="coachOsHead"><div><p class="sectionLead">Coach OS</p>
       <p class="sectionQuestion">Próximo jogo, semana, carga, recuperação e prioridades num ecrã.</p></div>
-      <span>Época ${escHtml(os.season)} · só equipas treinadas seleccionadas · rendimento separado</span></div>
+      <span>Época ${escHtml(os.season)} · só a Equipa a trabalhar · rendimento separado</span></div>
     <div class="coachOsCols">${os.escaloes.length ? os.escaloes.map(e => escalaoHtml(e, crest, os.today, options.recoveryEditing?.[e.key], prefs, store)).join("") :
-      `<section class="hm-card coachEmpty"><b>Sem equipas treinadas seleccionadas para ${escHtml(os.season)}.</b>
-       <span>Escolhe em Gestão · As minhas equipas. ${os.suggestions.length ? "Há " + os.suggestions.length + " sugestão(ões), mas nenhuma foi assumida." : "Nenhuma equipa foi assumida."} A análise continua com todas as equipas.</span></section>`}</div>
+      `<section class="hm-card coachEmpty"><b>Sem equipa a trabalhar para ${escHtml(os.season)}.</b>
+       <span>Configura em Gestão · As minhas equipas. ${os.suggestions.length ? "Há " + os.suggestions.length + " sugestão(ões), mas nenhuma foi assumida." : "Nenhuma equipa foi assumida."} A análise continua com todas as equipas.</span></section>`}</div>
     ${(() => { const multi = os.physicalLoad.rows.filter(r =>
         Object.keys(r.byTeam || {}).length > 1).slice(0, 6);
-      return multi.length ? `<section class="coachOsPhysical"><h4>Carga física total · atleta global</h4>
+      return multi.length ? `<section class="coachOsPhysical"><h4>Carga física total · atleta da equipa activa em vários escalões</h4>
         <p>Minutos somam entre equipas porque o corpo é um. Rendimento continua separado por equipa/escalão; isto não é score nem diagnóstico.</p>
         ${multi.map(r => `<div class="coachOsRow"><span><b>${r.numero != null ? escHtml(r.numero) + " " : ""}${escHtml(r.nome)}</b>
           <em>${Object.values(r.byTeam).map(b => escHtml(b.teamEntityName) + " " + b.totalMinutes + "'").join(" · ")}</em></span>

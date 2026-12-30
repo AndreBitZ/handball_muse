@@ -1,12 +1,11 @@
-// handball_muse dominio definicoes: 08g-navegacao.mjs (etapa 4, extraido de 08b-consulta-abas.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.151.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.151.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.151.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.151.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.151.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.151.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.151.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.152.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.152.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.152.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.152.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.152.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.152.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.152.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -36,8 +35,6 @@ const scoreOf = (...args) => callModule("scoreOf", ...args);
 const setWakeLock = (...args) => callModule("setWakeLock", ...args);
 const treinoVisual = (...args) => callModule("treinoVisual", ...args);
 const vsBarHtml = (...args) => callModule("vsBarHtml", ...args);
-// Como no Hoje: logo vive no lazy de relatorios; Jogos usa fallback local
-// no FAP adoptado e iniciais, nunca crasha por lazy ainda nao carregado.
 const logoEquipaUrl = (name, escalao) => {
   const esc = normalizeEscalao(escalao);
   const fromLazy = tryCallModule("logoEquipaUrl", null, name, esc);
@@ -52,12 +49,9 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.151.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.152.0";
 // __HM_BODY__
 
-// Redesign etapa 1: uma so navegacao, barra lateral recolhivel em
-// landscape largo (iPad/Mac) e barra inferior em portrait/telemovel.
-// Icones SVG de traco, sem emoji; Mais so existe na barra inferior.
 const NAV_ICONS={
  inicio:'<path d="M4 11 12 4l8 7v9h-5v-6H9v6H4z"/>',
  calendario:'<rect x="4" y="6" width="16" height="14" rx="2"/><path d="M8 3v5M16 3v5M4 10h16"/>',
@@ -74,8 +68,6 @@ const NAV_ICONS={
  coach:'<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 15v-3M12 15V8M16 15v-5"/>',
  campeonatos:'<circle cx="12" cy="14" r="5"/><path d="M8.5 10 6 3h4l2 4 2-4h4l-2.5 7"/>'
 };
-// Menu exacto: Principal / Sistema Treinador / Ferramentas (fundo).
-// Portrait: Hoje Ao vivo Jogos Clubes Mais; resto vive no Mais agrupado.
 const NAV_PRIMARY=[["inicio","Hoje"],["calendario","Calendário","wide"],["live","Ao vivo"],
  ["jogos","Jogos"],["equipas","Clubes"],["campeonatos","Campeonatos","wide"],
  ["video","Vídeo","wide"],["relatorios","Relatórios","wide"],["mais","Mais","narrow"]];
@@ -336,8 +328,6 @@ export function renderVideoTab(){
 }
 
 export function renderMaisTab(){
-  // Mais agrupado como a sidebar, sem duplicar Hoje/Ao vivo/Jogos/Clubes
-  // que ja vivem na barra inferior portrait.
   const group=(title,items)=>`<h3 class="maisGroupLabel">${title}</h3><div class="maisGrid">${items.map(([tab,label,sub])=>
     `<button class="hm-btn maisBtn" data-mais-tab="${tab}">${label}<small>${sub}</small></button>`).join("")}</div>`;
   $("panel-mais").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Mais</span>
@@ -396,9 +386,6 @@ export function activeUnfinishedGame(){
   return (ctx.store.games||[]).find(g=>g.id===ctx.store.activeGameId&&!g.finished)||null;
 }
 export function normalizeLiveState(){
-  // Mac Pos-jogo nunca fica preso no Ao vivo, mesmo que um jogo por
-  // terminar tenha vindo por sincronizacao/restauro: fica guardado e
-  // retoma-se no iPad.
   if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame") {
     if(ctx.store.activeGameId!==null||ctx.store.uiTab==="live")
       ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
@@ -417,8 +404,6 @@ export function normalizeLiveState(){
       },{snapshotKeys:["current","uiTab"]});
     ctx.currentTab="live";return active;
   }
-  // Jogo terminado/ausente nunca e activo, mesmo que activeGameId/uiTab
-  // antigos tenham sobrevivido a actualizacao, sync ou restauro.
   const nextTab=ctx.currentTab==="live"||ctx.store.uiTab==="live"
     ? (TABS.includes(ctx.store.uiTab)&&ctx.store.uiTab!=="live"
       ? ctx.store.uiTab:"inicio")
@@ -433,7 +418,6 @@ export function normalizeLiveState(){
   return null;
 }
 export function isLiveLocked(){
-  // Mac Pos-jogo nunca fica bloqueado no Ao vivo (ver normalizeLiveState).
   if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame")return false;
   return !!activeUnfinishedGame();
 }
@@ -446,7 +430,6 @@ export function redrawPreserving(tab, draw){
   draw();
   if(panel&&state){
     restoreFormState(panel,state);
-    // Reaplicar estado derivado sem apagar o que o utilizador escreveu.
     if(tab==="inicio")["createSeason","createEscalao","createHome","createAway"].forEach(id=>{
       const el=document.getElementById(id);
       if(el&&state.fields[id])el.dispatchEvent(new Event("change",{bubbles:true}));});
@@ -467,17 +450,12 @@ export function setTab(tab){
   if(isLiveLocked()&&tab!=="live") tab="live";
   if(tab==="live"&&!isLiveLocked()) tab="inicio";
   const sameTab=ctx.currentTab===tab;
-  // Etapa 3: navegacao muda por accao nomeada no estado central;
-  // uiTab na store e so a copia persistida dessa mesma verdade.
   ctx.dispatch({type:ctx.centralActionTypes.TAB_CHANGED,payload:{tab}});
   if(ctx.store.uiTab!==tab)
     ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
       store.uiTab=tab;
     },{snapshotKeys:["uiTab"]});
   renderTabs();
-  // Diferidos: render ja com o nucleo; quando FAP/treinos adoptarem,
-  // redesenhar a mesma aba preservando formulario/pesquisa/filtros.
-  // Falha nao entra em loop nem marca carregado: erro visivel + retry.
   if(tab!=="live"&&typeof ctx.loadDeferredData==="function"&&!ctx._deferredLoaded&&ctx._coreAdopted){
     ctx.loadDeferredData().then(ok=>{
       if(ctx.currentTab!==tab)return;
@@ -491,16 +469,12 @@ export function setTab(tab){
     pending.then(()=>{ if(ctx.currentTab===tab)setTab(tab); })
       .catch(e=>{
         if(ctx.currentTab!==tab)return;
-        // Clubes/Treino tem leitura local util sem o lazy: mostrar essa
-        // parte e o erro/retry, em vez de ecra vazio ou crash.
         try{ if(tab==="treino")redrawPreserving(tab,renderTreinoTab); }
         catch(renderErr){ showRenderError(tab,renderErr,()=>setTab(requestedTab)); return; }
         showLazyError(tab,e,()=>setTab(requestedTab));
       });
     return;
   }
-  // Etapa 3: so a aba visivel constroi; as outras ficam sujas no
-  // scheduler e constroem uma vez quando forem abertas.
   const draw=()=>{ ctx.requestRender(tab); };
   try{
     if(sameTab)redrawPreserving(tab,draw); else draw();
@@ -543,7 +517,6 @@ export function renderTabs(){
   ["clockBtn","partBtn","endBtn","undoBtn","exportBtn","jsonBtn"].forEach(id=>{
     if($(id))$(id).disabled=ctx.currentTab!=="live";
   });
-  // Controlos do jogo só existem visualmente na aba Ao vivo.
   const liveHeader=[document.querySelector(".score"),$("clock"),$("partLabel"),
     $("clockBtn"),$("partBtn"),$("endBtn"),$("undoBtn"),$("exportBtn"),$("jsonBtn"),$("xgChip"),$("liveViewNav")];
   liveHeader.forEach(el=>{ if(el)el.style.display=ctx.currentTab==="live"?(el.id==="liveViewNav"?"grid":""):"none"; }); if($("liveViewNav"))$("liveViewNav").hidden=ctx.currentTab!=="live";
@@ -557,8 +530,6 @@ export function setupTabs(){
     },{snapshotKeys:["equipas"]});
   const active=normalizeLiveState();
   if(!active&&!TABS.includes(ctx.currentTab))ctx.currentTab="inicio";
-  // Separadores primeiro: se render do Hoje falhar, Ao vivo terminado
-  // continua escondido e bloqueado em vez de ficar como HTML inicial.
   buildNavigation();
   renderTabs();
   document.querySelectorAll(".hm-tab-nav").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.tab));
@@ -588,7 +559,6 @@ export function setupTabs(){
     showLazyError(ctx.currentTab,e,()=>setTab(ctx.currentTab));
   }); else { try{drawInitial();}catch(e){showRenderError(ctx.currentTab,e,()=>setTab(ctx.currentTab));} }
 }
-// Etapa 3: registo dos renderers por vista no scheduler central.
 ctx.registerViewRenderer("inicio",renderCreateTab);
 ctx.registerViewRenderer("calendario",renderCalendarTab);
 ctx.registerViewRenderer("video",renderVideoTab);

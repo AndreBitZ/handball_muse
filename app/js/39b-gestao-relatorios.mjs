@@ -1,14 +1,14 @@
-import{normalizeEscalao}from"./00f-ecra-escalao.mjs?v=v8.151.0";
-import { createGestaoCsv, createGestaoCobertura } from "./39c-gestao-csv.mjs?v=v8.151.0";
+import{normalizeEscalao}from"./00f-ecra-escalao.mjs?v=v8.152.0";
+import { createGestaoCsv, createGestaoCobertura } from "./39c-gestao-csv.mjs?v=v8.152.0";
 export function createGestaoRelatorios(deps){
 const {isObj, clone, text, stamp, dateOnly, keyText, stampOrDate, numOrNull, pctOf, seasonOfDate, gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey,
-normalizeGestao, normalizeGestaoEvent, normalizeGestaoRecord, gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, myTeamsForSeason, gestaoRecordInSelection, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit}=deps;
+normalizeGestao, normalizeGestaoEvent, normalizeGestaoRecord, gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, myTeamsForSeason, activeTeamsForSeason, gestaoRecordInSelection, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit}=deps;
 const gestaoOf=x=>normalizeGestao(x?.gestao||x);
 const selectedSeasonOf=store=>{const saved=String(
 gestaoOf(store)?.settings?.myTeamsSeason||"");
 return /^\d{4}-\d{2}$/.test(saved)?saved:
 seasonOfDate(new Date().toISOString().slice(0,10));};
-const selectedTeamsOf=store=>myTeamsForSeason(gestaoOf(store),
+const selectedTeamsOf=store=>activeTeamsForSeason(gestaoOf(store),
 selectedSeasonOf(store));
 const selectedEscaloesOf=store=>[...new Set(
 selectedTeamsOf(store).map(t=>t.escalao).filter(Boolean))];
@@ -535,7 +535,7 @@ const g=gestaoOf(store),start=dateOnly(from),
 if(!start)return {escalao:escalao||"",from:"",to:"",rows:[],sessions:0,
   plannedLoad:0,actualLoad:0,totalLoad:0,plannedDurationMin:0,
   actualDurationMin:0,durationMin:0,knownLoadSessions:0,byDate:{},byWeek:{}};
-const sessions=g.sessions.filter(r=>!r.archived&&escalaoEq(r.escalao,escalao)&&
+const sessions=g.sessions.filter(r=>!r.archived&&inSel(store,r)&&escalaoEq(r.escalao,escalao)&&
   recordDate(r)>=start&&recordDate(r)<=end&&r.kind!=="microciclo");
 const rows=sessions.map(r=>{const load=gestaoSessionLoad(r);
   return {id:r.id,date:recordDate(r),title:r.title,escalao:r.escalao,
@@ -717,7 +717,7 @@ if(opts.template&&!opts._templateApplied){
 if(type==="plano-semanal"){
   const monday=gestaoWeekMonday(today),sunday=gestaoAddDays(monday,6);
   const rows=gestaoOccurrences(store,monday,sunday,{includeFap:true})
-    .filter(o=>escalaoEq(o.escalao,escalao));
+    .filter(o=>escalaoEq(o.escalao,escalao)&&inSel(store,o));
   const groups=escalao?[escalao]:[...new Set(rows.map(o=>o.escalao))];
   const lines=[`PLANO SEMANAL — ${monday} a ${sunday}`];
   if(!groups.length)lines.push("Sem eventos nesta semana.");
@@ -874,7 +874,7 @@ const add=(alert)=>alerts.push({ref:alert.refTab,
 selectedEscaloesOf(store).forEach(escalao=>{
   const monday=gestaoWeekMonday(when),sunday=gestaoAddDays(monday,6);
   gestaoOccurrences(store,monday,sunday,{includeFap:true})
-    .filter(o=>escalaoEq(o.escalao,escalao)&&o.status!=="cancelado")
+    .filter(o=>escalaoEq(o.escalao,escalao)&&inSel(store,o)&&o.status!=="cancelado")
     .forEach(o=>{const c=o.counts||gestaoCounts(o.participants);
       const n=c.intencao["nao-respondeu"]||0;
       if(n)add({escalao,kind:"nao-respondidas",title:"Não responderam",
@@ -996,7 +996,7 @@ selectedEscaloesOf(store).forEach(escalao=>{
       refTab:"desenvolvimento",refId:r.id,date:recordDate(r),
       cipa:r.cipa,nome:r.nome,numerator:old.length,
       denominator:rows.length,pct,days});});});
-g.conflicts.filter(c=>c.status!=="resolvido").forEach(c=>{
+g.conflicts.filter(c=>c.status!=="resolvido"&&((!c.teamEntityId&&!c.escalao)||inSel(store,c))).forEach(c=>{
   add({escalao:c.escalao||"",kind:"conflito",title:"Conflito de sincronização",
     detail:`${c.collection} · ${c.title||c.recordId} · campo ${c.field}`,
     refTab:"arquivo",refId:c.id,occurrenceId:"",
@@ -1009,7 +1009,7 @@ return alerts.filter(a=>!resolved[keyOf(a)])
 const {gestaoCoverage,gestaoWeeklyReport}=createGestaoCobertura({
 normalizeGestao,normalizeEscalao,escalaoEq,recordDate,keyText,pctOf,
 gestaoAddDays,gestaoWeekMonday,gestaoOccurrences,gestaoWeekSummary,
-gestaoPlannedLoad,gestaoAlerts,availabilityStatusOf,inSel});
+gestaoPlannedLoad,gestaoAlerts,availabilityStatusOf,inSel,selectedTeamsOf});
 const {gestaoCsv,gestaoCsvAll,parseGestaoCsvPreview,parseGestaoCsv}=
   createGestaoCsv({text,keyText,dateOnly,stampOrDate,numOrNull,
     normalizeGestaoRecord,normalizeGestaoEvent,gestaoOf,GESTAO_COLLECTIONS,

@@ -1,7 +1,7 @@
 // handball_muse gestao modulos: biblioteca e quadro tactico.
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API;
 // estado/helpers partilhados em 41a-gestao-modulos-base.mjs.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.151.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.152.0";
 export function libraryRows(){
 const filters={...S.libraryFilters,
   archived:S.libraryFilters.archived?undefined:false,
@@ -201,7 +201,7 @@ ${fieldHtml("title","Título diagrama","text",current?.title||"Jogada")}
 <option value="diagrama-exercicio" ${current?.kind==="diagrama-exercicio"?"selected":""}>Diagrama de exercício</option></select></label>
 ${fieldHtml("notes","Descrição","textarea",current?.notes||"")}
 ${fieldHtml("tags","Etiquetas","text",(current?.tags||[]).join(", "))}
-<label>Equipa seleccionada<select id="gm-teamEntity">${selectedTeams().map(t=>
+<label>Equipa a trabalhar<select id="gm-teamEntity">${selectedTeams().map(t=>
   `<option value="${escHtml(t.teamEntityId)}" ${current?.teamEntityId===t.teamEntityId?"selected":""}>${escHtml(t.teamEntityName||t.teamName)} · ${escHtml(t.escalao)}</option>`).join("")}</select></label>
 ${attachSelectHtml("gm-attachTo",current?.attachTo||"","Ligar Playbook / sessão / pacote de jogo / biblioteca")}
 ${fieldHtml("frames","Molduras (texto: tipo|x|y|etiqueta|x2|y2, separadas por ---)","textarea",

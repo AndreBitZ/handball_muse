@@ -1,12 +1,7 @@
-// handball_muse modulo 01-utils-xg.mjs - utilidades gerais e interface.
-// Arquitectura etapa 2: estatistica/xG/rating vivem no nucleo puro
-// 01a-nucleo-estatistico.mjs. Este modulo reexporta esses nomes apenas
-// por compatibilidade dos ecras existentes; codigo novo de calculo deve
-// importar directamente do nucleo puro.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
-import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.151.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.151.0";
-export { APP_VERSION } from "./00b-versao.mjs?v=v8.151.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
+import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.152.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.152.0";
+export { APP_VERSION } from "./00b-versao.mjs?v=v8.152.0";
 export {
   EMPTY_ROSTERS, RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS,
   pairInfo, pairPoints, pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL,
@@ -19,29 +14,21 @@ export {
   isBlockedShotForTeam, paceTeamOfEvent, isPaceSimpleEvent,
   isPaceCompleteEvent, STATISTICAL_CONVENTIONS_PT, pointsOf,
   HandballStats
-} from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
+} from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};
-// Etapa 3: escaloes sem fugas. FAP recolhido so existe para Senior/Sub18
-// Feminino; outro escalao devolve null (estado vazio honesto), nunca cai
-// para senior em silencio nem herda pelo nome da equipa.
 export const ESCALOES_BASE = ["Sénior","Sub18","Sub16","Sub14","Sub12"];
 export const ESCALOES = ESCALOES_BASE.flatMap(b =>
   ["Feminino","Masculino","Misto"].map(g => b + " " + g));
 export const officialEscalaoKey = escalao => OfficialDataAdapter.escalaoKey(escalao);
 export const slugId = txt => semAcentos(txt||"").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
-// Decimal portugues unico para ecrã/texto: nunca ".replace" literal nem
-// ponto decimal em xG, rating, PACE, posses ou medias.
 export const fmtPt = (value,digits=2) => {
   const n=Number(value);
   return Number.isFinite(n)?n.toFixed(digits).replace(".",","):"—";
 };
 
-// Posses ligadas vivem no modulo encapsulado 12-etapa4-posses.mjs.
 
-// Etapa 6: URLs vindos de Drive/FAP/backup/sessao nunca entram crus em
-// href/src. So http/https; javascript:/data:/vbscript: caem para vazio.
 export const safeHttpUrl = raw => {
   try{ const u=new URL(String(raw||"").trim());
     return ["http:","https:"].includes(u.protocol) ? u.href : ""; }
@@ -51,27 +38,16 @@ export const isCloudVideoUrl = raw => {
   const url=safeHttpUrl(raw); if(!url) return false;
   return CloudFilesAdapter.isVideoHost(url);
 };
-// Invariante: video nunca fica na Drive, em import/merge/restore tambem.
 export const sanitizeVideoUrl = raw => {
   const url=safeHttpUrl(raw);
   return url && !isCloudVideoUrl(url) ? url : "";
 };
 export const isYouthEscalao = escalao => /sub\s*(12|14|16|18)|juvenil|junior/i.test(String(escalao||""));
-// Imagens (fotos/logos) so da FPA por https: um fotoUrl/logoUrl vindo de
-// backup/Drive adulterado nao pode apontar para dominio arbitrario (nem
-// servir de beacon de tracking). Espelha o img-src apertado pedido ao CSP.
 export const safeImageUrl = raw => {
   const url=safeHttpUrl(raw); if(!url) return "";
   return OfficialDataAdapter.safeImageUrl(url);
 };
-// Epoca da coleccao FAP recolhida: o bloco nao traz epoca no escalao, por
-// isso infere-se da data de recolha/jogos. Sem isto, a coleccao corrente
-// era apresentada como se fosse de uma epoca antiga pedida no relatorio.
 export const officialCollectionSeason = (fap,esc) => OfficialDataAdapter.collectionSeason(fap,esc);
-// Cache de fotos FPA (Cache Storage "fotos-fpa", servida pelo service
-// worker): limite de entradas + expiracao por idade (cabecalho Date da
-// resposta guardada), limpeza por URL ao apagar atleta/desligar jovens.
-// Tudo best-effort e assincrono: nunca bloqueia render nem lanca.
 export const PHOTO_CACHE_NAME="fotos-fpa";
 export const PHOTO_CACHE_MAX_ENTRIES=320;
 export const PHOTO_CACHE_MAX_AGE_DAYS=30;
@@ -134,9 +110,6 @@ export function prunePhotoCache(force){
   return photoPrunePromise;
 }
 
-// Feedback nao bloqueante: mensagens e confirmacoes dentro da app, texto
-// sempre via textContent (sem innerHTML de dados importados). Confirmacoes
-// destrutivas continuam duplas onde ja eram; so muda a superficie.
 let feedbackQueue=[], feedbackShowing=false, feedbackTimer=null;
 function feedbackHost(){
   if(typeof document==="undefined") return null;

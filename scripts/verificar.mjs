@@ -883,7 +883,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/js/22d-posjogo-ambito.mjs", '"gestao"'],
       ["app/js/08g-navegacao.mjs", '["gestao","Gestão"]'],
       ["teste-contratos.mjs", "gestao etapa1"],
-      ["teste-app.js", "gestao Semana Ferramentas"]]) {
+      ["teste-app.js", "gestao Semana so equipa activa"]]) {
     const text = fs.readFileSync(path.join(root, file), "utf8");
     if (!text.includes(needle)) throw new Error(`${file} sem gestao etapa1 ${needle}`);
   }

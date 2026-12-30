@@ -1,9 +1,5 @@
-// handball_muse 17-pacote-prioritario.mjs - nucleo puro do pacote
-// prioritario: reconciliacao oficial, foco numa jogadora, tiles Hoje,
-// avaliacao defensiva pos-jogo e offsets de video por parte.
-// Sem DOM, sem dados embebidos, sem inventar tempos/7m oficiais.
-import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.151.0";
+import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.152.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -167,10 +163,6 @@ export function reconcileGame(game, fap) {
     const officialDesq = boletim.filter(p => String(p.desqualificacao || "").trim()).length;
     const seven = officialSeven(boletim, fg, side.officialSide);
     const times = officialTimes(fg, side.officialSide);
-    // P0 dados: eventos Sheets sem jogadora/numero/CIPA nao sustentam
-    // leitura individual. Sem identidade fiavel nesse campo (ou sem
-    // boletim), so se compara a equipa; nunca se propoe adicionar/anular
-    // golos a uma jogadora concreta a partir de eventos anonimos.
     const identityFields = [["golos", "Golo"], ["exclusoes", "Exclusão 2'"],
       ["desqualificacoes", "Desqualificação"]];
     const anonymous = {};
@@ -179,9 +171,6 @@ export function reconcileGame(game, fap) {
         e.resultado === resultado && !eventHasIdentity(e)).length;
     });
     const boletimMissing = !boletim.length;
-    // Import Sheets e registo de equipa sem jogadoras: mesmo um campo
-    // sem eventos anonimos (ex.: exclusoes nao importadas) nao prova
-    // identidade individual. Idem lado sem nenhum evento identificado.
     const sideEvents = (game.events || []).filter(e => e.equipa === side.app);
     const sheetsSide = game.origem === "sheets" || (sideEvents.length > 0 &&
       sideEvents.filter(e => e.origem === "sheets").length / sideEvents.length >= 0.5);
@@ -237,8 +226,6 @@ export function reconcileGame(game, fap) {
       const offG = p ? num(p.golos) || 0 : 0;
       const offX = p ? num(p.exclusoes) || 0 : 0;
       const offD = p && String(p.desqualificacao || "").trim() ? 1 : 0;
-      // Linha anonima agregada nao e uma jogadora: nao entra na tabela
-      // individual (a divergencia de equipa ja esta nas notas).
       if (!p && row.appEvents.length && row.appEvents.every(e => !eventHasIdentity(e))) return;
       const rec = { key, equipa: side.app, team: side.team,
         numero: p ? p.numero : first && first.numero,
@@ -293,8 +280,6 @@ export function applyReconciliation(game, proposal, opts = {}) {
   if (proposal.identidadeFiavel === false ||
       (!proposal.cipa && (proposal.numero == null || !String(proposal.nome || "").trim())))
     throw new Error("Proposta individual sem identidade fiavel bloqueada. Nada foi alterado.");
-  // Validar ANTES de tocar em dados: excesso sem candidatos suficientes
-  // nao pode anular parte dos eventos e depois falhar sem auditoria.
   let excessTargets = null;
   if (proposal.kind === "excess") {
     const ids = opts.eventIds && opts.eventIds.length ? opts.eventIds : proposal.candidates;
@@ -363,16 +348,6 @@ export function undoReconciliation(game, decisionId) {
 }
 
 
-// ---- P0 dados: migracao de identidade invertida ----
-// Caso real que a motivou (sem nomes no codigo): jogo terminado criado
-// com a equipa adversaria como "minha equipa" e a equipa do treinador
-// como adversaria, plantéis/eventos/minutos coerentes com essa troca e
-// resultado total certo. So migra com prova convergente: jogo FAP por
-// ID ou data+jornada, casa/fora FAP = adversaria/minha da app, equipa
-// principal (definicao ou consenso dos outros jogos) na adversaria,
-// resultado exacto trocado e plantéis CIPA a bater com os lados do
-// boletim. Sem prova completa nao toca em nada. A troca e uma
-// involucao auditada (before guardado): desfazer restaura o original.
 const flipTeamKey = t => t === "MinhaEquipa" ? "Adversário" :
   t === "Adversário" ? "MinhaEquipa" : t;
 function goalsBySide(game) {
@@ -459,7 +434,6 @@ export function swapGameSides(game) {
   const minutes = g.minutesByCourt || {};
   g.minutesByCourt = { MinhaEquipa: minutes["Adversário"] || {},
     "Adversário": minutes.MinhaEquipa || {} };
-  // minutesByCipa e por CIPA: identidade da atleta nao muda com o lado.
   (g.lineupStints || []).forEach(s => { if (s) s.equipa = flipTeamKey(s.equipa); });
   (g.events || []).forEach(e => {
     if (!e) return;
@@ -470,15 +444,12 @@ export function swapGameSides(game) {
       e.lineups = { MinhaEquipa: e.lineups["Adversário"] || [],
         "Adversário": e.lineups.MinhaEquipa || [] };
     (e.avaliacoesDefensivas || []).forEach(r => { if (r) r.equipa = flipTeamKey(r.equipa); });
-    // situacao e relativa a equipa do evento: nao muda com a troca.
   });
   if (g.reconciliacao && typeof g.reconciliacao === "object") {
     (g.reconciliacao.decisoes || []).forEach(d => { if (d) d.equipa = flipTeamKey(d.equipa); });
     if (g.reconciliacao.original && Array.isArray(g.reconciliacao.original.score))
       g.reconciliacao.original.score = [...g.reconciliacao.original.score].reverse();
   }
-  // Alvos/snapshot pre-jogo eram da equipa errada: saem da leitura e
-  // ficam preservados no before da auditoria.
   g.targets = {}; g.preGameSnapshot = null;
   return before;
 }
@@ -558,9 +529,6 @@ export function undoInvertedGameIdentity(game) {
   game.updatedAt = new Date().toISOString();
   return true;
 }
-// Fusao com aparelho antigo: se uma versao ja migrou, a copia invertida
-// do mesmo jogo e virada antes de fundir eventos/setes, para nao
-// ressuscitar lados trocados nem duplicar lineupStints espelhados.
 export function normalizeInvertedVersions(versions) {
   const list = Array.isArray(versions) ? versions : [];
   const migrated = list.find(g => g && g.migracaoIdentidade);

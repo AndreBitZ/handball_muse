@@ -2,15 +2,15 @@
 // dominios 41 (sessoes/disponibilidade/desenvolvimento), 41b
 // (biblioteca/quadro) e 41c (operacao/comunicacao/relatorios/arquivo).
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.151.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.151.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.152.0";
 import { HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport,
 gestaoCsv, parseGestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday,
-gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.151.0";
+gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.152.0";
 // Helpers novos do domínio (outro agente): namespace + fallback defensivo
 // local enquanto não existirem; quando existirem, o resultado do domínio
 // (validado por forma) manda.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.151.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.152.0";
 export const domainFn=(name,...args)=>{
 try{const fn=GestaoDomain[name]||GestaoDomain.HandballGestao?.[name];
   if(typeof fn==="function")return fn(...args);}catch{}
@@ -29,8 +29,22 @@ export const ESCALOES=["Sénior","Sub18","Sub16","Sub14","Sub12"]
 export function selectedSeason(){
 const saved=String(ctx.store.gestao?.settings?.myTeamsSeason||"");
 return /^\d{4}-\d{2}$/.test(saved)?saved:seasonOf(todayIso());}
-export function selectedTeams(){return HandballGestao.myTeamsForSeason(
+export function configuredTeams(){return HandballGestao.myTeamsForSeason(
   ctx.store.gestao,selectedSeason());}
+export function selectedTeams(){const rows=HandballGestao.activeTeamsForSeason(
+  ctx.store.gestao,selectedSeason());syncActiveState(rows[0]?.teamEntityId||"");return rows;}
+function syncActiveState(id){
+if(S.activeTeamId===id)return;const first=S.activeTeamId==null;S.activeTeamId=id;
+if(first)return;
+S.editingModule=null;S.sessionBlocks=null;S.devAttempts=null;
+S.checklistItems=null;S.sessionParticipants=null;S.focusProvenance=null;
+S.boardId=null;S.boardFrame=0;S.boardSelected=-1;
+S.libraryFilters={...S.libraryFilters,escalao:"",season:""};
+S.devView={athlete:"",indicator:"",escalao:"",position:""};
+S.commView={kind:"plano-semanal",escalao:"",group:"",text:"",
+  occurrenceId:"",templateId:"",recordId:"",channel:"WhatsApp"};
+S.reportAthlete="";S.highlightRecord=null;S.moduleFilter=null;
+S.duplicateWeekEscalao="";S.availabilityFilters={escalao:"",status:"",q:"",history:false};}
 export function selectedEscaloes(){const teams=selectedTeams();
   const primary=teams.find(t=>t.primary)||teams[0];
   return [...new Set([primary?.escalao,...teams.map(t=>t.escalao)].filter(Boolean))];}
@@ -79,7 +93,7 @@ showArchived:{desenvolvimento:false,biblioteca:false,quadro:false},
 commView:{kind:"plano-semanal",escalao:"",group:"",text:"",occurrenceId:"",templateId:"",recordId:"",channel:"WhatsApp"},
 reportAthlete:"",archiveView:{collection:"development",season:"",preview:null,csvText:""},
 devCsvPreview:null,highlightRecord:null,moduleFilter:null,
-sessionParticipants:null,focusProvenance:null,duplicateWeekEscalao:"",
+sessionParticipants:null,focusProvenance:null,duplicateWeekEscalao:"",activeTeamId:null,
 availabilityFilters:{escalao:"",status:"",q:"",history:false}};
 export { ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, parseGestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText };
 export function book(){return /** @type {any} */ (HandballGestao.normalizeGestao(ctx.store.gestao));}
@@ -115,8 +129,16 @@ const add=p=>{if(!p?.nome)return;const k=athleteKeyOf(p);
     escalao:p.escalao||"",teamName:p.teamName||"",
     teamEntityId:p.teamEntityId||"",escaloes:p.escalao?[p.escalao]:[]});
   else if(p.escalao&&!prev.escaloes.includes(p.escalao))prev.escaloes.push(p.escalao);};
-Object.values(ctx.store.atletas||{}).forEach(a=>add({cipa:a.cipa,numero:a.numero,
-  nome:a.nomeCurto||a.nome,posicao:a.posicao,escalao:a.escalao,teamName:a.teamName}));
+Object.values(ctx.store.atletas||{}).forEach(a=>{
+  const insc=(a.inscricoes||[]).find(i=>inSelection({season:i.epoca||i.season,
+    teamEntityId:i.teamEntityId,teamName:i.equipa||i.teamName,escalao:i.escalao}));
+  const legacy=!(a.inscricoes||[]).length&&inSelection({season:selectedSeason(),
+    teamName:a.teamName,escalao:a.escalao});
+  if(!insc&&!legacy)return;
+  add({cipa:a.cipa,numero:insc?.numero??a.numero,nome:a.nomeCurto||a.nome,
+    posicao:insc?.posicao||a.posicao,escalao:selectedTeams()[0]?.escalao||a.escalao,
+    teamName:selectedTeams()[0]?.clubName||a.teamName,
+    teamEntityId:selectedTeams()[0]?.teamEntityId||""});});
 selectedTeams().forEach(team=>{
   try{(rosterForTeam(team.clubName||team.teamName,selectedSeason(),team.escalao)||[])
     .forEach(p=>add({cipa:p[2],numero:p[0],nome:p[1],escalao:team.escalao,
@@ -462,7 +484,9 @@ return Number(record?.version)||Number(tag?.slice(1))||1;}
 export const cipaOfAthleteKey=key=>String(key||"").startsWith("cipa:")?String(key).slice(5):"";
 export function individualReportText(athlete,escalao){
 const cipa=cipaOfAthleteKey(athlete);
-const r=cipa?domainFn("gestaoIndividualReport",ctx.store,cipa,escalao,todayIso()):null;
+const team=selectedTeams()[0];
+const r=cipa?domainFn("gestaoIndividualReport",ctx.store,cipa,escalao,todayIso(),
+  {season:selectedSeason(),teamEntityId:team?.teamEntityId||""}):null;
 return r?.text||"RELATÓRIO INDIVIDUAL — sem CIPA ligado; escolhe atleta do plantel.";}
 export function csvPreviewLocal(textValue,collection){
 const rows=parseGestaoCsv(textValue,collection);
@@ -477,7 +501,7 @@ rows.forEach((r,i)=>{if(!r.title)errors.push("Linha "+(i+2)+": título em falta.
   else if(!selectedTeams().some(t=>t.escalao===r.escalao&&
     (!r.teamName||semAcentos(t.clubName||t.teamName).toLowerCase()===
       semAcentos(r.teamName).toLowerCase())))
-    errors.push("Linha "+(i+2)+": equipa/escalão fora de As minhas equipas "+selectedSeason()+".");
+    errors.push("Linha "+(i+2)+": equipa/escalão fora da Equipa a trabalhar "+selectedSeason()+".");
   if(r.date&&!/^\d{4}-\d{2}-\d{2}$/.test(r.date))errors.push("Linha "+(i+2)+": data inválida.");});
 if(lines.length>1&&!rows.length)errors.push("Nenhuma linha válida para importar.");
 return {rows,errors,valid:!errors.length};}
@@ -509,13 +533,21 @@ ${preview.rows.length?`<button type="button" class="hm-btn hm-btn-primary" ${con
 export function consumeOpenRecord(){
 try{const mf=sessionStorage.getItem("gestaoModuleFilter");
   if(mf){sessionStorage.removeItem("gestaoModuleFilter");
-    S.moduleFilter=JSON.parse(mf);}}catch{}
+    S.moduleFilter=JSON.parse(mf);
+    if(S.moduleFilter?.teamEntityId&&configuredTeams()
+      .some(t=>t.teamEntityId===S.moduleFilter.teamEntityId)){
+      HandballGestao.setActiveTeamForSeason(selectedSeason(),
+        S.moduleFilter.teamEntityId);S.activeTeamId=S.moduleFilter.teamEntityId;}}}catch{}
 try{const raw=sessionStorage.getItem("gestaoOpenRecord");
   if(!raw)return;sessionStorage.removeItem("gestaoOpenRecord");
   const req=JSON.parse(raw);
   if(req?.collection&&req?.id){S.highlightRecord={collection:req.collection,id:req.id};
     const tab=Object.entries(CONFIG).find(([,c])=>c.collection===req.collection)?.[0];
     if(tab){const record=book()[req.collection].find(r=>r.id===req.id);
+      if(record?.teamEntityId&&configuredTeams()
+        .some(t=>t.teamEntityId===record.teamEntityId)){
+        HandballGestao.setActiveTeamForSeason(selectedSeason(),record.teamEntityId);
+        S.activeTeamId=record.teamEntityId;}
       if(record)startEdit(tab,record);}}
 }catch{}}
 export function startEdit(tab,record){

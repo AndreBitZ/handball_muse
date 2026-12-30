@@ -1,8 +1,8 @@
 // @ts-check
-import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
-import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.151.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.151.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
+import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
+import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.152.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.152.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
 
 export const COACH_OS_PREFS_VERSION = 1;
 export const COACH_OS_ACCENTS = Object.freeze([
@@ -47,7 +47,9 @@ const keyText = v => semAcentos(text(v)).toLowerCase();
 const isTest = g => !!(g && (g.teste || g.isTest));
 export function selectedCoachTeams(store, today) {
   const season = HandballGestao.gestaoSeasonFor(store || {}, today);
-  const teams = HandballGestao.myTeamsForSeason(store?.gestao, season).map(r => ({
+  const configured = HandballGestao.myTeamsForSeason(store?.gestao, season);
+  const activeId = HandballGestao.activeTeamForSeason(store?.gestao, season)?.teamEntityId || "";
+  const mapTeam = r => ({
     key: r.teamEntityId, label: normalizeEscalao(r.escalao),
     short: r.escalaoBase || escalaoBase(r.escalao), season,
     officialKey: officialKeyForEscalao(r.escalao),
@@ -57,8 +59,10 @@ export function selectedCoachTeams(store, today) {
     teamEntityId: r.teamEntityId, teamEntityName: r.teamEntityName || r.teamName,
     teamName: r.teamName || r.clubName || "", countryId: r.countryId || "",
     countryName: r.countryName || "", role: r.role || "", primary: !!r.primary,
-    startDate: r.startDate || "", endDate: r.endDate || "" }));
-  return { season, teams };
+    startDate: r.startDate || "", endDate: r.endDate || "" });
+  const configuredTeams = configured.map(mapTeam);
+  const teams = configuredTeams.filter(t => t.teamEntityId === activeId);
+  return { season, teams, configuredTeams, activeTeam: teams[0] || null };
 }
 const prefsHasContent = e => !!(e && (e.objetivo || e.meta || e.referencia ||
   e.habitos?.length || e.jogoDestaqueId || e.updatedAt));
@@ -319,22 +323,26 @@ export function coachCoverage(store, connections = {}, now = new Date()) {
   const clips = clipRows(store);
   const clipState = state => clips.filter(r =>
     String(r.clip?.state || r.clip?.estado || "proposto") === state).length;
+  const sum0 = key => escaloes.reduce((n, e) => n + e[key], 0);
   const totals = {
-    games: games.length,
-    realGames: games.filter(g => !isTest(g)).length,
-    testGames: games.filter(isTest).length,
-    finished: games.filter(g => g.finished && !isTest(g)).length,
-    events: games.reduce((n, g) => n + (g.events || []).length, 0),
-    athletes: Object.keys(store?.atletas || {}).length,
-    trainings: (store?.treinos || []).length,
-    recovery: (store?.recuperacao?.records || []).length,
-    clips: clips.length, clipsConfirmed: clipState("confirmado"),
-    clipsRejected: clipState("rejeitado"),
-    playbook: (store?.playbook?.plays || []).length,
-    fapCalendar: escaloes.reduce((n, e) => n + e.fapCalendar, 0),
-    fapFuture: escaloes.reduce((n, e) => n + e.fapFuture, 0)
+    games: sum0("games"), realGames: sum0("realGames"),
+    testGames: sum0("testGames"), finished: sum0("finished"),
+    events: sum0("events"), athletes: sum0("athletes"),
+    trainings: sum0("trainings"), recovery: sum0("recovery"),
+    clips: sum0("clips"), clipsConfirmed: sum0("clipsConfirmed"),
+    clipsRejected: sum0("clipsRejected"), playbook: sum0("playbook"),
+    fapCalendar: sum0("fapCalendar"), fapFuture: sum0("fapFuture")
   };
   totals.clipsReview = totals.clips - totals.clipsConfirmed - totals.clipsRejected;
+  const baseTotals = { games: games.length,
+    events: games.reduce((n, g) => n + (g.events || []).length, 0),
+    recovery: (store?.recuperacao?.records || []).length,
+    realGames: games.filter(g => !isTest(g)).length,
+    testGames: games.filter(isTest).length, clips: clips.length,
+    clipsConfirmed: clipState("confirmado"),
+    clipsRejected: clipState("rejeitado") };
+  baseTotals.clipsReview = baseTotals.clips - baseTotals.clipsConfirmed -
+    baseTotals.clipsRejected;
   const otherGames = games.filter(g => !selected.teams.some(esc =>
     rowForTeam(esc, g))).length;
   const otherEvents = games.filter(g => !selected.teams.some(esc =>
@@ -344,29 +352,29 @@ export function coachCoverage(store, connections = {}, now = new Date()) {
     !selected.teams.some(esc => rowForTeam(esc, r, "team"))).length;
   const sum = key => escaloes.reduce((n, e) => n + e[key], 0);
   const checks = [
-    { label: "jogos equipas seleccionadas+outros = total",
-      ok: sum("games") + otherGames === totals.games,
-      detail: `${sum("games")}+${otherGames} = ${totals.games}` },
-    { label: "eventos equipas seleccionadas+outros = total",
-      ok: sum("events") + otherEvents === totals.events,
-      detail: `${sum("events")}+${otherEvents} = ${totals.events}` },
-    { label: "reais+TESTE = jogos",
+    { label: "jogos equipa activa+preservados = base",
+      ok: sum("games") + otherGames === baseTotals.games,
+      detail: `${sum("games")}+${otherGames} = ${baseTotals.games}` },
+    { label: "eventos equipa activa+preservados = base",
+      ok: sum("events") + otherEvents === baseTotals.events,
+      detail: `${sum("events")}+${otherEvents} = ${baseTotals.events}` },
+    { label: "reais+TESTE = jogos da equipa activa",
       ok: totals.realGames + totals.testGames === totals.games,
       detail: `${totals.realGames}+${totals.testGames} = ${totals.games}` },
-    { label: "cortes confirmados+por rever+rejeitados = cortes",
+    { label: "cortes confirmados+por rever+rejeitados = cortes da equipa activa",
       ok: totals.clipsConfirmed + totals.clipsReview + totals.clipsRejected === totals.clips,
       detail: `${totals.clipsConfirmed}+${totals.clipsReview}+${totals.clipsRejected} = ${totals.clips}` },
-    { label: "recuperação equipas seleccionadas+outros = registos",
-      ok: sum("recovery") + otherRecovery === totals.recovery,
-      detail: `${sum("recovery")}+${otherRecovery} = ${totals.recovery}` },
-    { label: "calendário FAP equipas seleccionadas = total Coach OS",
+    { label: "recuperação equipa activa+preservados = base",
+      ok: sum("recovery") + otherRecovery === baseTotals.recovery,
+      detail: `${sum("recovery")}+${otherRecovery} = ${baseTotals.recovery}` },
+    { label: "calendário FAP equipa activa = total Coach OS",
       ok: sum("fapCalendar") === totals.fapCalendar,
       detail: `${escaloes.map(e => e.fapCalendar).join("+") || "0"} = ${totals.fapCalendar}` }
   ];
   const interview = coachOsInterviewState(store?.coachOs, selected.teams);
   const missing = [];
   if (!selected.teams.length) missing.push(
-    `Sem equipas treinadas seleccionadas para ${selected.season}: escolhe em Gestão · As minhas equipas. Sugestões não são assumidas.`);
+    `Sem equipa a trabalhar para ${selected.season}: configura em Gestão · As minhas equipas. Sugestões não são assumidas.`);
   if (!connections.driveConfigured) missing.push("Drive por configurar neste aparelho.");
   if (connections.driveConfigured && !connections.folderChosen)
     missing.push("Pasta Drive por escolher/confirmar.");
@@ -387,7 +395,7 @@ export function coachCoverage(store, connections = {}, now = new Date()) {
     missing.push(`Entrevista Coach OS incompleta: ${interview.filled}/${interview.total} campos.`);
   checks.filter(c => !c.ok).forEach(c =>
     missing.push("Total não confere: " + c.label + " (" + c.detail + ")."));
-  return { today, season: selected.season, selectedTeams: selected.teams, escaloes, totals, checks, missing, interview,
+  return { today, season: selected.season, selectedTeams: selected.teams, configuredTeams: selected.configuredTeams, activeTeam: selected.activeTeam, escaloes, totals, checks, missing, interview,
     connections: { ...connections } };
 }
 const fmtDay = d => d ? new Date(d + "T12:00:00")
@@ -403,7 +411,7 @@ function connectionRows(report) {
         ? `${c.folderChosen ? "pasta escolhida" : "pasta por escolher"} · última sincronização ${c.lastSync || "não confirmada"}${c.pending ? " · alterações por enviar" : ""}${c.revision ? " · revisão vista " + c.revision : ""}`
         : "por configurar neste aparelho; dados locais continuam visíveis"),
     row("FAP", t.fapCalendar ? "ok" : "missing",
-      `${t.fapCalendar} jogo(s) das equipas seleccionadas · ${t.fapFuture} futuro(s) · equipas separadas`),
+      `${t.fapCalendar} jogo(s) da equipa activa · ${t.fapFuture} futuro(s)`),
     row("Calendário", t.fapFuture ? "ok" : "warn",
       report.escaloes.map(e => `${e.teamEntityName || e.short}: ${e.fapFuture} futuro(s)` +
         (e.nextCalendarDate ? ", próximo " + fmtDay(e.nextCalendarDate) : "")).join(" · ")),
@@ -485,7 +493,7 @@ export function coachCoverageHtml(store, connections = {}, now = new Date()) {
       <div class="interviewCols">${report.selectedTeams.length ?
         report.selectedTeams.map(esc =>
         interviewEscalaoHtml(store, esc, prefs, report.today)).join("") :
-        `<p class="emptyState">Sem equipas seleccionadas para ${escHtml(report.season)}. Escolhe em Gestão · As minhas equipas; nada é assumido.</p>`}</div>
+        `<p class="emptyState">Sem equipa a trabalhar para ${escHtml(report.season)}. Configura em Gestão · As minhas equipas; nada é assumido.</p>`}</div>
       <button type="button" class="hm-btn hm-btn-primary" data-coach-interview-save>
         Guardar entrevista Coach OS</button>
       <small>Guardado na base e sincronizado em fragmento próprio. Sem fonte de saúde externa; recuperação continua manual.</small>

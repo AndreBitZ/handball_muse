@@ -1,11 +1,5 @@
-// handball_muse contexto.mjs - interface explicita partilhada entre modulos.
-// Arquitectura etapa 3: dominio/navegacao/sessao vivem no estado central
-// (00c-estado-central.mjs) e mudam por accoes nomeadas. Os acessores
-// ctx.store/game/currentTab/liveView/... sao compatibilidade para os
-// modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
-// Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.151.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.151.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.152.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.152.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -26,10 +20,6 @@ export function flushVisibleRender(...args) {
   return renderScheduler.flushVisible(...args);
 }
 
-// Etapas A/B: transaccao unica para mutacoes internas do jogo/store. O mutator
-// trabalha no objecto vivo (identidade preservada para store/ecra), mas
-// qualquer erro de contrato repõe o snapshot no mesmo objecto e nenhuma
-// accao e despachada. Avisos nao bloqueiam o registo ao vivo; erros sim.
 const cloneDomainValue = value => {
   if (value == null) return value;
   if (typeof structuredClone === "function") return structuredClone(value);
@@ -91,10 +81,6 @@ export function mutateGame(type, mutator, options = {}) {
     throw error;
   }
 }
-// Etapa B: transaccao unica para mutacoes da store (relogio/ciclo via
-// jogo, atletas, sync/migracao/reconciliacao/importacao e pos-jogo).
-// Snapshot completo ou por chaves; rollback no mesmo objecto para a
-// identidade store/jogo/ecra nao mudar. Erros de contrato pre-existentes
 // nao bloqueiam uma mutacao alheia: so erros NOVOS recusam e repõem.
 function storeMutationReport(store, options) {
   const focus = typeof options.focus === "function"
@@ -145,9 +131,6 @@ export function mutateStore(type, mutator, options = {}) {
       if (snapshot) restoreObjectInPlace(store, snapshot, keys);
       return false;
     }
-    // Store vindo de sync/fusao entra sempre pela migracao canonica antes
-    // de validar: legado externo (ex. clockElapsed total 3600) nao pode
-    // ser recusado como erro novo nem reintroduzido por enforce de ambito.
     if (type === ACTIONS.STORE_SYNC_MERGED)
       HandballContracts.migrateStore(store);
     const report = storeMutationReport(store, options);
@@ -174,10 +157,6 @@ export function mutateStore(type, mutator, options = {}) {
     throw error;
   }
 }
-// Substituicao inteira da store (adopcao/importacao/restauro): valida a
-// candidata antes de a tornar fonte de verdade e despacha a accao B.
-// Erros legados nao novos em relacao a store actual nao bloqueiam, para
-// nao mudar o comportamento de restauros ja validados a montante.
 export function replaceStore(type, nextStore, options = {}) {
   if (!nextStore || typeof nextStore !== "object")
     throw new Error("Substituicao central sem store");
@@ -208,7 +187,6 @@ export const domainActions = ACTIONS;
 /** @type {any} */
 export const ctx = {
   modules: {},
-  // Etapa 4: APIs vivem em dominios congelados, nao copiadas para ctx.
   domains: { "ao-vivo": {}, equipas: {}, perfil: {}, video: {}, drive: {}, definicoes: {}, nucleo: {} },
   lazyLoaded: {},
   contractReport: null,
@@ -235,8 +213,6 @@ export const ctx = {
   renderScheduler
 };
 
-// Acessor de compatibilidade: escrita = accao nomeada (sem accao quando
-// o valor nao muda, para renders repetidos nao encherem o historico).
 function centralAccessor(slice, key, type, payloadKey) {
   return {
     enumerable: true,
@@ -261,7 +237,6 @@ Object.defineProperties(ctx, {
   tlFilter: centralAccessor("session", "tlFilter", ACTIONS.TIMELINE_FILTER_CHANGED, "value"),
   trainingDraft: centralAccessor("session", "trainingDraft", ACTIONS.TRAINING_DRAFT_CHANGED, "value"),
   voicePending: centralAccessor("session", "voicePending", ACTIONS.VOICE_PENDING_CHANGED, "value"),
-  // Compatibilidade: _liveRenderDirty e a marca "live suja" do scheduler.
   _liveRenderDirty: {
     enumerable: true,
     configurable: true,
@@ -272,11 +247,6 @@ Object.defineProperties(ctx, {
     }
   }
 });
-// Etapa 4: modulos de dominio pequenos (Ao vivo, Equipas, Perfil, Video,
-// Drive, Definicoes). Cada API fica congelada em ctx.domains[dominio][modulo];
-// callModule resolve pelo indice explicito. ctx.<funcao> e apenas um acessor
-// de compatibilidade que le do registo (nunca uma copia/global cruzado) e
-// cuja escrita regista override explicito (seam de testes).
 const MODULE_DOMAINS = {
   "02-store-migracao.mjs": "nucleo", "03-live-core.mjs": "ao-vivo",
   "05-relatorios-fap.mjs": "equipas", "06-live-render.mjs": "ao-vivo",
@@ -332,9 +302,6 @@ export function tryCallModule(name, fallback, ...args) {
     return typeof fn === "function" ? fn(...args) : fallback;
   } catch (e) { return fallback; }
 }
-// Bloco C: entrada historica pequena. Os submodulos ja registaram as suas
-// APIs; a entrada so confirma e regista o subconjunto historico, na ordem
-// historica, sem repetir implementacao nem listas de import/export.
 export function registerEntry(name, domain, apis, names) {
   const all = Object.assign({}, ...apis);
   const api = {};

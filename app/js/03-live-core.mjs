@@ -1,16 +1,11 @@
-// handball_muse modulo 03-live-core.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.151.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.151.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.151.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.151.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.152.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.152.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.152.0";
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
 const guidedLiveScroll = (...args) => { try{return callModule("guidedLiveScroll",...args);}catch(e){return false;} };
-// handball_muse modulo 03-live-core.js - Relogio, xG por remate, pontos, situacao numerica e registo de eventos.
-// Script classico: partilha globais, ordem de carregamento deterministica em index.html.
-// Tecto duro da parte: 30:00. O relogio nunca regista 30:01+ numa parte,
-// mesmo com a app suspensa ou o temporizador visual atrasado.
 const PART_MAX_SEC = 1800;
 const partSec = () => Math.min(PART_MAX_SEC, Math.max(0,
   (Number(ctx.game.clockElapsed)||0) + (ctx.game.clockStart ? (Date.now()-ctx.game.clockStart)/1000 : 0)));
@@ -19,8 +14,6 @@ const fmtClock = s => s==null||!isFinite(Number(s)) ? "--:--" : String(Math.floo
 const oppLabel = () => ctx.game.oppName || "Adversário";
 const homeLabel = () => ctx.game.homeName || "MinhaEquipa";
 
-// pointsOf vive no nucleo puro 01a (fonte unica Ao vivo/agregados).
-// Exclusões activas ao tempo de jogo actual (2 min de tempo de jogo)
 function activeExclusions(){
   const now = clockSec();
   return ctx.game.events.filter(e => e.resultado==="Exclusão 2'" && e.t!=null && now - e.t >= 0 && now - e.t < 120)
@@ -41,10 +34,6 @@ function autoSituacao(){
     },{snapshot:false});
 }
 
-// --- Wizard 7m: validade estrita, sem contaminar registos seguintes ---
-// Um wizard so vive no mesmo jogo/parte, com prazo curto renovado em cada
-// passo. Expirado, de outro jogo/parte ou interrompido por outro evento,
-// cai sem aplicar Superioridade nem bloquear a troca de equipa.
 const WIZARD_TTL_MS = 120000;
 function resetWizardUi(mensagem){
   try{
@@ -91,8 +80,6 @@ function addEvent(tipo, zona, extra){
       (!ctx.game.player[2] || !pl[2] || String(pl[2])===String(ctx.game.player[2])));
     if(!pertence){ mostrarMensagem("A jogadora escolhida não está no plantel da equipa seleccionada. Escolhe outra vez equipa e jogadora; nada foi gravado."); return false; }
   }
-  // Wizard: so o evento esperado de cada passo o mantem. Qualquer outro
-  // registo interrompe a sequencia e nasce normal, sem Superioridade herdada.
   const wiz=wizardValido();
   let situacaoOverride=(extra&&extra.situacao)||null;
   let wizardExpected=false, wizardCompletes=false;
@@ -101,8 +88,6 @@ function addEvent(tipo, zona, extra){
     if(tokenOk && wiz.step<3 && extra.wizardStep===wiz.step) wizardExpected=true;
     else if(wiz.step===3 && tipo==="7m" && ctx.game.team===wiz.team &&
       ["Golo","Defesa","Fora / Poste"].includes(ctx.pendingResult)){
-      // O remate final pode vir do mapa/zona da baliza sem token; a equipa
-      // e o tipo 7m sao a validacao. Sem token, a situacao e forcada aqui.
       wizardExpected=true; wizardCompletes=true; situacaoOverride="Superioridade";
     }
     if(!wizardExpected){
@@ -110,11 +95,8 @@ function addEvent(tipo, zona, extra){
       situacaoOverride=null;
     }
   }else if(extra&&extra.wizardToken){
-    // Zona da baliza escolhida depois de o wizard expirar: nao herdar.
     situacaoOverride=null;
   }
-  // Relogio parado: aviso forte e confirmacao sincrona ANTES de gravar.
-  // Cancelar nao grava, nao limpa resultado/jogadora e permite retomar.
   if(!ctx.game.clockStart){
     const tempo=fmtClock(partSec());
     const ok=confirm("⚠ RELÓGIO PARADO\n\nO relógio está parado em "+tempo+" da "+ctx.game.part+".ª parte.\n" +
@@ -154,11 +136,7 @@ function addEvent(tipo, zona, extra){
   }
   const wasTimeout = ctx.pendingResult==="Time-out";
   const ev = novoEvento;
-  // Par bloco/roubo: evento ja gravado; identificacao da contraparte e
-  // passo seguinte opcional e nunca bloqueia nem perde o registo.
   ctx.pairPrompt = PAIR_RESULTS.includes(ev.resultado) ? {eventId:ev.id,gameId:ctx.game.id} : null;
-  // A posse muda quase sempre nestes eventos: pré-seleccionar a outra equipa.
-  // Durante o wizard esperado nao troca: wizardAdvance manda na equipa.
   if(ctx.game.focusPlayer){
     try{callModule("applyFocusSelection");}catch(e){}
   }else if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito"].includes(ev.resultado) && !wizardExpected){
@@ -174,9 +152,6 @@ function addEvent(tipo, zona, extra){
     (ev.tipo ? " · "+ev.tipo+(ev.zona?" "+ev.zona:"") : "");
   le.style.display="flex"; clearTimeout(le._t); le._t=setTimeout(()=>le.style.display="none",3500);
   if(wasTimeout && ctx.game.clockStart) $("clockBtn").click();
-  // Passo seguinte: identificar contraparte bloco/roubo, ou voltar aos
-  // planteis para o proximo evento. No 7m guiado, os passos intermédios
-  // tambem voltam aos planteis para identificar a jogadora seguinte.
   guidedLiveScroll(ctx.pairPrompt ? "#pairPicker" : "#liveRostersCard");
   return true;
 }

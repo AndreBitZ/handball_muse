@@ -1,8 +1,8 @@
 // handball_muse gestao modulos: operacao, comunicacao, relatorios
 // e arquivo. Extraido de 41-gestao-modulos-ui.mjs sem mudar
 // comportamento/API; estado/helpers em 41a, pacote de jogo em 41b.
-import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.151.0";
-import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.151.0";
+import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, visibleRows, inSelection } from "./41a-gestao-modulos-base.mjs?v=v8.152.0";
+import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.152.0";
 function communicationText(kind,escalao){
 const domainKind=kind==="alteracao"?"alteracao-horario":kind;
 const template=visibleRows(book().communications).find(r=>r.id===S.commView.templateId);
@@ -140,7 +140,7 @@ return `<article class="gestaoAgendaRow"><div><b>${escHtml(a.escalao)}</b><span>
 :'<p class="emptyState">Sem alertas de gestão.</p>'}</div>`:""}
 ${show("revisao")?`<form class="gestaoForm" data-review-form><h4>Revisão de microciclo</h4>
 <div class="filters">${fieldHtml("title","Título revisão","text","Revisão "+today)}
-<label>Equipa seleccionada<select id="gm-teamEntity">${selectedTeams().map(t=>`<option value="${escHtml(t.teamEntityId)}">${escHtml(t.teamEntityName||t.teamName)} · ${escHtml(t.escalao)}</option>`).join("")}</select></label>
+<label>Equipa a trabalhar<select id="gm-teamEntity">${selectedTeams().map(t=>`<option value="${escHtml(t.teamEntityId)}">${escHtml(t.teamEntityName||t.teamName)} · ${escHtml(t.escalao)}</option>`).join("")}</select></label>
 ${fieldHtml("reviewObjective","Objectivo do microciclo","text","")}
 ${fieldHtml("phase","Fase (MD-4…MD+2)","text","")}
 ${fieldHtml("reviewFocus","Foco do jogo","text","")}
@@ -156,7 +156,9 @@ ${fieldHtml("review","Sessões feitas, presenças, carga, disponibilidade e nota
 function csvAll(){return domainFn("gestaoCsvAll",book())||"";}
 function conflictsHtml(){
 const raw=ctx.store.gestao||{},g=book(),rows=[];
-(g.conflicts||[]).filter(c=>c.status!=="resolvido").forEach(c=>
+(g.conflicts||[]).filter(c=>{if(c.status==="resolvido")return false;
+  const rec=c.collection?(g[c.collection]||[]).find(r=>r.id===c.recordId):null;
+  return !rec||inSelection(rec);}).forEach(c=>
   rows.push(`<span>Conflito ${escHtml(c.collection)} · ${escHtml(c.title||c.recordId||"")} · campo ${escHtml(c.field||"")} · local ${escHtml(JSON.stringify(c.localValue??null))} · remoto ${escHtml(JSON.stringify(c.remoteValue??null))} · escolhido ${escHtml(JSON.stringify(c.chosenValue??null))}</span>
     <span class="row"><button class="hm-btn" data-conflict-resolve="${escHtml(c.id)}:local">Manter local</button>
     <button class="hm-btn" data-conflict-resolve="${escHtml(c.id)}:remote">Usar remoto</button>
@@ -171,7 +173,7 @@ Object.entries(rawCounts).forEach(([name,count])=>{
   const kept=name==="events"?g.events.length:(g[name]||[]).length;
   if(count!==kept)rows.push("Conflito/duplicado resolvido em "+name+
     ": "+count+" bruto(s) → "+kept+" após normalização (merge por id/updatedAt).");});
-(g.events||[]).forEach(e=>Object.entries(e.exceptions||{}).forEach(([date,ex])=>{
+visibleRows(g.events||[]).forEach(e=>Object.entries(e.exceptions||{}).forEach(([date,ex])=>{
   if(ex.cancelled)rows.push("Ocorrência cancelada visível: "+e.title+" · "+date);}));
 return rows.length?`<ul class="gestaoWarning">${rows.slice(0,60).map(r=>`<li>${r.startsWith("<")?r:escHtml(r)}</li>`).join("")}</ul>
 ${rows.length>60?`<p class="hint">A mostrar 60 de ${rows.length} conflitos/tombstones.</p>`:""}`:
@@ -183,13 +185,13 @@ const seasons=[...new Set([...(g.events||[]).map(e=>e.season),
   .filter(Boolean))].sort();
 if(!S.archiveView.season)S.archiveView.season=seasonOf(todayIso());
 return `<section class="gestaoModule"><h3>Arquivo, importação e endurecimento</h3>
-<p>Gestão total: ${bytes} bytes · eventos ${g.events.length} · sessões ${g.sessions.length} · biblioteca ${g.library.length} · operação ${g.operation.length}. UI lazy; Ao vivo não carrega módulos de gestão.</p>
+<p>Backup/arquivo completo (todas as equipas preservadas): ${bytes} bytes · eventos ${g.events.length} · sessões ${g.sessions.length} · biblioteca ${g.library.length} · operação ${g.operation.length}. Listas, contagens e relatórios acima usam só a Equipa a trabalhar; backup completo não apaga nem esconde dados da outra equipa.</p>
 <ul class="gestaoContextList">${HandballGestao.gestaoFragmentSizes(g).map(f=>
 `<li>${escHtml(f.kind)}: ${f.bytes} bytes (${f.pct}% do limite ${f.limit})${f.over?" — ACIMA DO LIMITE, arquivar época/exportar":""}</li>`).join("")}</ul>
 <p>Apagar atleta remove participantes e registos de gestão com esse CIPA; histórico estatístico agregado fica. Sem contas, auditoria é por aparelho/data, não por pessoa.</p>
 <div class="row"><button class="hm-btn" data-archive-json>Backup JSON gestão</button>
-<button class="hm-btn" data-archive-csv>Exportar CSV todas as colecções e eventos</button></div>
-<fieldset class="gestaoArchiveImport"><legend>Exportar CSV por módulo</legend>
+<button class="hm-btn" data-archive-csv>Exportar CSV completo (backup, todas as equipas)</button></div>
+<fieldset class="gestaoArchiveImport"><legend>Exportar CSV por módulo · só Equipa a trabalhar</legend>
 <div class="filters"><label>Módulo<select id="archive-export-collection">
 ${["events",...HandballGestao.GESTAO_COLLECTIONS].map(n=>`<option>${n}</option>`).join("")}
 </select></label></div>
@@ -219,7 +221,7 @@ ${csvPreviewHtml(S.archiveView.preview,'data-archive-import-csv="1"')}
 <p class="hint">Fundir usa merge por id/updatedAt/tombstones. Restaurar substitui só a gestão após confirmação e fica auditado; estatística de jogo não é tocada.</p>
 </fieldset>
 <h4>Conflitos e tombstones visíveis</h4>${conflictsHtml()}
-<h4>Registo local de alterações</h4><div class="gestaoList">${g.audit.slice(-30).reverse().map(r=>
+<h4>Registo local de alterações · Equipa a trabalhar</h4><div class="gestaoList">${g.audit.filter(r=>!r.teamEntityId||inSelection(r)).slice(-30).reverse().map(r=>
 `<p><b>${escHtml(String(r.updatedAt||r.date).slice(0,16).replace("T"," "))}</b> ${escHtml(r.title)} · ${escHtml(r.notes||"")}</p>`).join("")||'<p class="emptyState">Sem alterações registadas.</p>'}</div></section>`;}
 export function bindOperacaoComunicacao(panel){
 // operação
@@ -399,8 +401,8 @@ panel.querySelectorAll("[data-archive-json]").forEach(b=>b.onclick=()=>
 panel.querySelectorAll("[data-archive-csv-module]").forEach(b=>b.onclick=()=>{
   const col=panel.querySelector("#archive-export-collection")?.value||"events";
   const g=book();
-  const rows=col==="events"?g.events.map(e=>({collection:"events",...e,kind:e.type})):
-    g[col].map(r=>({collection:col,...r}));
+  const rows=col==="events"?visibleRows(g.events).map(e=>({collection:"events",...e,kind:e.type})):
+    visibleRows(g[col]).map(r=>({collection:col,...r}));
   download("gestao-"+col+".csv",gestaoCsv(rows),"text/csv;charset=utf-8");});
 panel.querySelectorAll("[data-archive-csv]").forEach(b=>b.onclick=()=>
   download("gestao-todas-coleccoes.csv",csvAll(),"text/csv;charset=utf-8"));

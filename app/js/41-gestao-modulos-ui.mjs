@@ -3,12 +3,12 @@
 // GESTAO_MODULE_TABS/gestaoModuleHtml/bindGestaoModules. Biblioteca/
 // quadro em 41b, operacao/comunicacao/relatorios/arquivo em 41c,
 // estado/helpers partilhados em 41a. Sem mudar comportamento/API.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, todayIso, uid, ESCALOES, CONFIG, book, persist, download, copyText, athleteKeyOf, athleteOptions, parseBlocks, serializeBlocks, sessionLoad, availabilityStatus, serializeAttempts, parseChecklist, serializeChecklist, fieldHtml, formExtrasHtml, versionOf, cipaOfAthleteKey, individualReportText, csvPreview, csvPreviewHtml, consumeOpenRecord, startEdit, syncBlocksFromDom, syncAttemptsFromDom, syncChecklistFromDom, syncSessionParticipantsFromDom, ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAddDays, gestaoWeekMonday, GESTAO_MODULE_TABS, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, inSelection, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.151.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, todayIso, uid, ESCALOES, CONFIG, book, persist, download, copyText, athleteKeyOf, athleteOptions, parseBlocks, serializeBlocks, sessionLoad, availabilityStatus, serializeAttempts, parseChecklist, serializeChecklist, fieldHtml, formExtrasHtml, versionOf, cipaOfAthleteKey, individualReportText, csvPreview, csvPreviewHtml, consumeOpenRecord, startEdit, syncBlocksFromDom, syncAttemptsFromDom, syncChecklistFromDom, syncSessionParticipantsFromDom, ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAddDays, gestaoWeekMonday, GESTAO_MODULE_TABS, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, inSelection, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.152.0";
 import { libraryRows, libraryPanelHtml, boardHtml, bindBiblioteca,
-bindQuadro } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.151.0";
+bindQuadro } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.152.0";
 import { communicationPanelHtml, reportsHtml, archiveHtml,
 bindOperacaoComunicacao, bindRelatoriosArquivo }
-from "./41c-gestao-operacao-relatorios.mjs?v=v8.151.0";
+from "./41c-gestao-operacao-relatorios.mjs?v=v8.152.0";
 export { GESTAO_MODULE_TABS };
 function sessionsPanelHtml(){S.duplicateWeekEscalao=ensureSelectedEscalao(S.duplicateWeekEscalao);
 const templates=visibleRows(book().templates).filter(r=>!r.archived);
@@ -232,7 +232,7 @@ ${e?`<form class="gestaoForm" data-gm-form="${tab}"><h4>${e.id?"Editar":"Novo"} 
 <div class="filters">
 <label>Tipo<select id="gm-kind">${cfg.kinds.map(k=>`<option ${e.kind===k?"selected":""}>${k}</option>`).join("")}</select></label>
 ${fieldHtml("title","Título","text",e.title)}
-<label>Equipa seleccionada<select id="gm-teamEntity">${selectedTeams().map(t=>
+<label>Equipa a trabalhar<select id="gm-teamEntity">${selectedTeams().map(t=>
   `<option value="${escHtml(t.teamEntityId)}" ${e.teamEntityId===t.teamEntityId?"selected":""}>${escHtml(t.teamEntityName||t.teamName)} · ${escHtml(t.escalao)} · ${escHtml(selectedSeason())}</option>`).join("")}</select></label>
 ${fieldHtml("date","Data","date",e.date||todayIso())}
 <label>Estado<select id="gm-status">${["activo","em-curso","atingido","planeado","fechado","limitada","indisponivel","em-retorno","disponivel","entregue","devolvido","arquivado"].map(x=>`<option ${e.status===x?"selected":""}>${x}</option>`).join("")}</select></label>

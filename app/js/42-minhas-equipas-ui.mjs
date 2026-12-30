@@ -1,11 +1,12 @@
 // As minhas equipas por epoca: seccao Gestao (lazy). Escolhe equipas ja
 // criadas; nao cria nem duplica equipa/plantel. Sugestoes nunca sao
 // assumidas: so entram com toque explicito do Andre.
-import { ctx, registerModule } from "./contexto.mjs?v=v8.151.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
 import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp }
-  from "./01-utils-xg.mjs?v=v8.151.0";
-import { GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.151.0";
-import { HandballGestao, GESTAO_ROLES } from "./39-gestao.mjs?v=v8.151.0";
+  from "./01-utils-xg.mjs?v=v8.152.0";
+import { GENEROS, generoLabel, normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.152.0";
+import { HandballGestao, GESTAO_ROLES } from "./39-gestao.mjs?v=v8.152.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
 
 let filter = { q: "", country: "", genero: "", escalaoBase: "" };
 const todayIso = () => { const d = new Date();
@@ -24,6 +25,19 @@ function seasonOptions(selected) {
   (ctx.store.games || []).forEach(g => g.season && rows.add(g.season));
   return [...rows].filter(Boolean).sort().reverse();
 }
+function catalogOptions(season) {
+  const rows = [], seen = new Set();
+  const add = (name, rowSeason, escalao, extra = {}) => { if (!name) return;
+    escalao = normalizeEscalao(escalao, escalao);
+    rowSeason = rowSeason || seasonOf(todayIso());
+    const ent = HandballOrganization.teamEntityFor(name, escalao, extra);
+    const key = [ent.teamEntityId, rowSeason, escalao].join("|");
+    if (seen.has(key)) return; seen.add(key);
+    rows.push({ name, season: rowSeason, escalao, ...ent }); };
+  try { callModule("teamCatalog").forEach(t => add(t.name, t.season, t.escalao, t)); } catch {}
+  (ctx.store.gestao?.events || []).forEach(e => add(e.teamName, e.season, e.escalao, e));
+  return rows.filter(t => t.season === season);
+}
 function allTeams(season, teamOptionsAll) {
   const byId = new Map();
   const add = t => { if (!t?.teamEntityId) return;
@@ -35,6 +49,7 @@ function allTeams(season, teamOptionsAll) {
       clubName: t.clubName, teamEntityId: t.id, teamEntityName: t.name,
       countryId: t.countryId, countryName: t.countryName, variant: t.variant });
   });
+  catalogOptions(season).forEach(add);
   (teamOptionsAll || []).filter(t => !t.season || t.season === season).forEach(add);
   return [...byId.values()].sort((a, b) =>
     String(a.countryName || "").localeCompare(String(b.countryName || ""), "pt") ||
@@ -44,6 +59,7 @@ function allTeams(season, teamOptionsAll) {
 const roleLabel = key => GESTAO_ROLES.find(r => r.key === key)?.label || key;
 export function myTeamsHtml(season, teamOptionsAll) {
   const selected = HandballGestao.myTeamsForSeason(ctx.store.gestao, season);
+  const active = HandballGestao.activeTeamForSeason(ctx.store.gestao, season);
   const selectedIds = new Set(selected.map(r => r.teamEntityId));
   const outside = HandballGestao.gestaoOutsideSelection(ctx.store.gestao, season);
   const suggestions = HandballGestao.suggestedMyTeams(ctx.store, season);
@@ -66,7 +82,7 @@ export function myTeamsHtml(season, teamOptionsAll) {
       ${seasonOptions(season).map(x => `<option value="${escHtml(x)}"
         ${x === season ? "selected" : ""}>${escHtml(x)}</option>`).join("")}
     </select></label></div>
-  <p class="hint">Gestão, Coach OS e Hoje usam só estas equipas em ${escHtml(season)}.
+  <p class="hint">Configura aqui várias equipas treinadas. Gestão e Coach OS trabalham só com a <b>Equipa a trabalhar</b> escolhida no selector destacado; Hoje usa as equipas configuradas em ${escHtml(season)}.
     Análise continua com todas as equipas, países, épocas, clubes, géneros,
     escalões e campeonatos. Calendário alterna As minhas equipas / Todas.
     Escolher aqui não cria nem duplica equipa.</p>
@@ -77,7 +93,8 @@ export function myTeamsHtml(season, teamOptionsAll) {
   ${selected.length ? `<div class="teamCards">${selected.map(r => `
     <article class="hm-card dashCard" data-my-team="${escHtml(r.id)}">
       <h3>${escHtml(r.teamEntityName || r.teamName)}${r.primary ?
-        ' <span class="teamIdentityBadges"><span>Principal</span></span>' : ""}</h3>
+        ' <span class="teamIdentityBadges"><span>Principal</span></span>' : ""}${active?.teamEntityId === r.teamEntityId ?
+        ' <span class="teamIdentityBadges"><span>A trabalhar</span></span>' : ""}</h3>
       <p class="teamClubLine">${escHtml(r.countryName || "Portugal")} ·
         ${escHtml(r.clubName || "")} · ${escHtml(r.escalaoBase || "")} ·
         ${escHtml(generoLabel(r.genero, r.escalao))} · ${escHtml(r.season)}</p>
@@ -90,6 +107,7 @@ export function myTeamsHtml(season, teamOptionsAll) {
           Equipa principal da época</label>
       </div>
       <div class="row gestaoActions">
+        <button type="button" class="hm-btn" data-active-team="${escHtml(r.teamEntityId)}" aria-pressed="${active?.teamEntityId === r.teamEntityId}">Trabalhar com esta</button>
         <button type="button" class="hm-btn hm-btn-primary" data-my-save="${escHtml(r.id)}">Guardar</button>
         <button type="button" class="hm-btn" data-my-remove="${escHtml(r.id)}">Remover da selecção</button>
       </div>

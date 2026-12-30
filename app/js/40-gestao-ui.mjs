@@ -1,22 +1,21 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.151.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.151.0";
-import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.151.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.151.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.152.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.152.0";
+import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.152.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.152.0";
 import { HandballGestao, GESTAO_TYPES, GESTAO_INTENTIONS, GESTAO_PRESENCES, GESTAO_MOTIVO_TIPOS,
 gestaoOccurrences, gestaoWeekSummary, gestaoConvocatoriaText,
-gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.151.0";
+gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.152.0";
 // funcionar com fallback defensivo enquanto ainda não existirem.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.151.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.152.0";
 const domainFn=(name,...args)=>{try{const fn=GestaoDomain[name]||
   GestaoDomain.HandballGestao?.[name];
   return typeof fn==="function"?fn(...args):undefined;}catch{return undefined;}};
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.151.0";
-import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.151.0";
-import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.151.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.152.0";
+import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.152.0";
+import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.152.0";
 const $=(...a)=>callModule("$",...a);
 const save=(...a)=>callModule("save",...a);
 const rosterForTeam=(...a)=>callModule("rosterForTeam",...a);
-const teamCatalog=(...a)=>callModule("teamCatalog",...a);
 const setTab=(...a)=>callModule("setTab",...a);
 const todayIso=()=>{const d=new Date();d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
 return d.toISOString().slice(0,10);};
@@ -28,37 +27,22 @@ let agendaView="lista",agendaAnchor=todayIso();
 let filters={from:gestaoAddDays(todayIso(),-14),to:gestaoAddDays(todayIso(),60),
 escalao:"",genero:"",team:"",type:"",q:""};
 let formParticipants=[];
-function allTeamOptions(){
-const rows=[],seen=new Set();
-const add=(name,season,escalao,extra={})=>{if(!name)return;
-  escalao=normalizeEscalao(escalao,escalao);season=season||seasonOf(todayIso());
-  const ent=HandballOrganization.teamEntityFor(name,escalao,extra);
-  const key=[ent.teamEntityId,season,escalao].join("|");if(seen.has(key))return;seen.add(key);
-  rows.push({name,season,escalao,...ent});};
-(ctx.store.organizacao?.teams||[]).forEach(t=>{
-  const seasons=t.seasons?.length?t.seasons:[gestaoSeason()];
-  seasons.forEach(season=>add(t.clubName||t.name,season,t.escalao,t));});
-try{teamCatalog().forEach(t=>add(t.name,t.season,t.escalao,t));}catch{}
-
-(ctx.store.gestao?.events||[]).forEach(e=>add(e.teamName,e.season,e.escalao,e));
-return rows.sort((a,b)=>String(a.countryName||"").localeCompare(String(b.countryName||""),"pt")||
-  a.clubName.localeCompare(b.clubName,"pt")||
-  a.escalao.localeCompare(b.escalao,"pt")||
-  a.teamEntityName.localeCompare(b.teamEntityName,"pt"));
-}
-function selectedTeams(){return HandballGestao.myTeamsForSeason(
+function configuredTeams(){return HandballGestao.myTeamsForSeason(
   ctx.store.gestao,gestaoSeason());}
-function teamOptions(){
-const season=gestaoSeason(),selected=selectedTeams();
-const all=allTeamOptions();
-return selected.map(r=>{
-  const found=all.find(t=>t.teamEntityId===r.teamEntityId&&t.season===season);
-  return found||{name:r.clubName||r.teamName,season,escalao:r.escalao,
-    escalaoBase:r.escalaoBase,genero:r.genero,clubId:r.clubId,
-    clubName:r.clubName,teamEntityId:r.teamEntityId,
-    teamEntityName:r.teamEntityName,countryId:r.countryId,
-    countryName:r.countryName};
-});}
+function selectedTeams(){return HandballGestao.activeTeamsForSeason(
+  ctx.store.gestao,gestaoSeason());}
+function activateTeam(teamEntityId){
+if(!configuredTeams().some(t=>t.teamEntityId===teamEntityId))return false;
+HandballGestao.setActiveTeamForSeason(gestaoSeason(),teamEntityId);
+filters={...filters,escalao:"",genero:"",team:""};
+selectedOccurrenceId="";editing=null;formParticipants=[];return true;}
+/** @returns {any[]} */
+function teamOptions(){const season=gestaoSeason();
+return selectedTeams().map(r=>({name:r.clubName||r.teamName,season,
+  escalao:r.escalao,escalaoBase:r.escalaoBase,genero:r.genero,
+  clubId:r.clubId,clubName:r.clubName,teamEntityId:r.teamEntityId,
+  teamEntityName:r.teamEntityName,countryId:r.countryId,
+  countryName:r.countryName}));}
 function inSelection(row){
 return HandballGestao.gestaoRecordInSelection(row,selectedTeams());}
 function rosterParticipants(team,season,escalao,existing=[]){
@@ -72,13 +56,22 @@ roster.forEach(p=>{const base={cipa:p[2]||"",numero:p[0],nome:p[1],
 return [...byKey.values()].sort((a,b)=>(a.numero??999)-(b.numero??999)||a.nome.localeCompare(b.nome,"pt"));
 }
 function allAthleteOptions(){
-const byKey=new Map();
-Object.values(ctx.store.atletas||{}).forEach(a=>{const p={cipa:a.cipa||"",
-  numero:a.numero??null,nome:a.nomeCurto||a.nome||""};
+const byKey=new Map(),active=selectedTeams()[0];
+if(!active)return [];
+Object.values(ctx.store.atletas||{}).forEach(a=>{
+  const insc=(a.inscricoes||[]).find(i=>inSelection({season:i.epoca||i.season,
+    teamEntityId:i.teamEntityId,teamName:i.equipa||i.teamName,escalao:i.escalao}));
+  if(!insc)return;
+  const p={cipa:a.cipa||"",numero:insc.numero??a.numero??null,
+    nome:a.nomeCurto||a.nome||"",sourceTeamName:active.clubName||active.teamName,
+    sourceEscalao:active.escalao};
   if(p.nome)byKey.set(gestaoAthleteKey(p),p);});
 Object.entries(ctx.store.fap?.escaloes||{}).forEach(([key,esc])=>{
   const escalao=normalizeEscalao(esc?.label||esc?.escalao,key);
-  (esc?.equipas||[]).forEach(t=>(t.plantel||[]).forEach(pl=>{
+  if(escalao!==normalizeEscalao(active.escalao,active.escalao))return;
+  (esc?.equipas||[]).filter(t=>semAcentos(t.nome||"").toLowerCase()===
+    semAcentos(active.clubName||active.teamName||"").toLowerCase())
+  .forEach(t=>(t.plantel||[]).forEach(pl=>{
     const p={cipa:pl.cipa||"",numero:pl.numero,nome:pl.nomeCurto||pl.nome||"",
       sourceTeamName:t.nome,sourceEscalao:escalao};
     if(p.nome&&!byKey.has(gestaoAthleteKey(p)))byKey.set(gestaoAthleteKey(p),p);}));});
@@ -100,6 +93,10 @@ return occurrences(gestaoAddDays(todayIso(),-60),gestaoAddDays(todayIso(),180))
   .find(o=>o.occurrenceId===id)||null;
 }
 export function openGestaoOccurrence(id){
+const date=String(id||"").match(/(\d{4}-\d{2}-\d{2})/)?.[1]||todayIso();
+const any=gestaoOccurrences(ctx.store,gestaoAddDays(date,-7),gestaoAddDays(date,7),
+  {includeFap:true}).find(o=>o.occurrenceId===id);
+if(any?.teamEntityId)activateTeam(any.teamEntityId);
 selectedOccurrenceId=id;gestaoTab="agenda";editing=null;
 const occ=findOccurrence(id);
 if(occ){filters.from=gestaoAddDays(occ.date,-7);filters.to=gestaoAddDays(occ.date,30);
@@ -110,6 +107,7 @@ function consumeOpenRequest(){
 try{const hm=sessionStorage.getItem("hmGestaoOpen");
   if(hm){sessionStorage.removeItem("hmGestaoOpen");sessionStorage.setItem("hmGestaoLastOpen",hm);const req=JSON.parse(hm);
     if(req.tab)gestaoTab=req.tab;
+    if(req.teamEntityId)activateTeam(req.teamEntityId);
     if(req.escalao)filters.escalao=req.escalao;
     if(req.teamEntityId)filters.team=req.teamEntityId;
     try{sessionStorage.setItem("gestaoModuleFilter",JSON.stringify({
@@ -120,14 +118,15 @@ try{const hm=sessionStorage.getItem("hmGestaoOpen");
       const occ=findOccurrence(req.occurrence);
       if(occ){agendaAnchor=occ.date;agendaView="dia";filters.from=gestaoAddDays(occ.date,-7);filters.to=gestaoAddDays(occ.date,30);}}
     if(req.record){const [collection,id]=String(req.record).includes(":")?String(req.record).split(/:(.+)/).filter(Boolean):["",req.record];
+      const rec=collection?(HandballGestao.normalizeGestao(ctx.store.gestao)[collection]||[])
+        .find(r=>r.id===id):null;
+      if(rec?.teamEntityId)activateTeam(rec.teamEntityId);
       try{sessionStorage.setItem("gestaoOpenRecord",JSON.stringify({collection,id}));}catch{}}
     if(req.tab||req.occurrence||req.record)return;}
   const raw=sessionStorage.getItem("gestaoOpenOccurrence");
   if(!raw)return;sessionStorage.removeItem("gestaoOpenOccurrence");
   const req=JSON.parse(raw),id=typeof req==="string"?req:req?.occurrenceId||req?.id;
-  if(id){selectedOccurrenceId=id;gestaoTab="agenda";editing=null;
-    const occ=findOccurrence(id);
-    if(occ){agendaAnchor=occ.date;agendaView="dia";}}}catch{}}
+  if(id)openGestaoOccurrence(id);}catch{}}
 function countsHtml(o){const c=o.counts,den=c.intencaoDenominador??c.convocadas;
 return `<span class="gestaoCounts">
 <b>${c.convocadas}</b> convocadas · confirmaram <b>${c.intencao.confirmou}/${den}</b> ·
@@ -165,7 +164,7 @@ const sunday=gestaoAddDays(monday,6),rows=occurrences(monday,sunday);
 const section=team=>{
   const mine=rows.filter(o=>o.teamEntityId===team.teamEntityId);
   const summary=gestaoWeekSummary(ctx.store,team.escalao,
-    weekOffset===0?todayIso():monday);
+    weekOffset===0?todayIso():monday,selectedTeams());
   return `<section class="gestaoWeekTeam"><header><h3>${escHtml(team.teamEntityName||team.teamName)} · ${escHtml(team.escalao)}</h3>
     <span>${mine.length} evento(s) · não responderam ${summary.naoRespondidas}/${summary.convocadas} · faltas recentes ${summary.faltasRecentes}/${summary.denominadorRecente}</span></header>
     <div class="gestaoWeekGrid">${Array.from({length:7},(_,i)=>{
@@ -178,7 +177,7 @@ return `<div class="gestaoWeekHead"><button class="hm-btn" data-gestao-week="-1"
   <button class="hm-btn" data-gestao-week="today">Esta semana</button>
   <button class="hm-btn" data-gestao-week="1">Semana seguinte ›</button></div>
   ${selectedTeams().length?selectedTeams().map(section).join(""):
-    '<p class="emptyState">Sem equipas seleccionadas para '+escHtml(gestaoSeason())+'. Abre As minhas equipas e escolhe; nada foi assumido.</p>'}`;
+     '<p class="emptyState">Sem equipa a trabalhar em '+escHtml(gestaoSeason())+'. Abre As minhas equipas e escolhe; nada foi assumido.</p>'}`;
 }
 function agendaRange(){
 if(agendaView==="dia")return[agendaAnchor,agendaAnchor];
@@ -252,16 +251,16 @@ return `<div class="row gestaoAgendaModes" role="group" aria-label="Vista da age
   <div class="filters gestaoFilters">
   <label>De<input type="date" id="gestaoFrom" value="${escHtml(filters.from)}"></label>
   <label>Até<input type="date" id="gestaoTo" value="${escHtml(filters.to)}"></label>
-  <label>Género<select id="gestaoGeneroFilter"><option value="">Todos os géneros</option>
+  <label>Género<select id="gestaoGeneroFilter"><option value="">Género da equipa activa</option>
     ${GENEROS.map(x=>`<option value="${x.key}" ${filters.genero===x.key?"selected":""}>${x.label}</option>`).join("")}</select></label>
-  <label>Escalão<select id="gestaoEscalaoFilter"><option value="">Todos os escalões seleccionados</option>
+  <label>Escalão<select id="gestaoEscalaoFilter"><option value="">Escalão da equipa activa</option>
     ${[...new Set(teams.map(t=>t.escalao))].map(x=>`<option ${filters.escalao===x?"selected":""}>${x}</option>`).join("")}</select></label>
-  <label>Equipa<select id="gestaoTeamFilter"><option value="">Todas as equipas</option>
+  <label>Equipa<select id="gestaoTeamFilter"><option value="">Equipa activa</option>
     ${teams.map(t=>`<option value="${escHtml(t.teamEntityId)}" ${filters.team===t.teamEntityId?"selected":""}>${escHtml(t.teamEntityName)} · ${escHtml(t.escalao)}</option>`).join("")}</select></label>
   <label>Tipo<select id="gestaoTypeFilter"><option value="">Todos os tipos</option>
     ${GESTAO_TYPES.map(t=>`<option value="${t.key}" ${filters.type===t.key?"selected":""}>${t.label}</option>`).join("")}</select></label>
   <label>Procurar<input id="gestaoSearch" value="${escHtml(filters.q)}" placeholder="Título, local ou nota"></label></div>
-  <p class="hint">${rows.length} evento(s) no filtro (De ${escHtml(filters.from)} até ${escHtml(filters.to)} aplicado em todas as vistas; equipas seleccionadas em secções separadas). Jogos FAP e treinos existentes aparecem uma vez, ligados à convocatória. Eventos cancelados ficam visíveis como CANCELADO.</p>
+  <p class="hint">${rows.length} evento(s) no filtro (De ${escHtml(filters.from)} até ${escHtml(filters.to)} aplicado em todas as vistas; só a equipa a trabalhar). Jogos FAP e treinos existentes aparecem uma vez, ligados à convocatória. Eventos cancelados ficam visíveis como CANCELADO.</p>
   ${agendaRowsHtml(rows)}`;
 }
 function touchGroupHtml(label,options,current,attr,key){
@@ -421,8 +420,8 @@ return `<section class="hm-card hm-card-pad gestaoForm" aria-label="Editar event
       <label class="gestaoReasonInline">RPE<input type="number" min="1" max="10" step="0.5" data-gestao-form-rpe="${i}" value="${escHtml(p.rpe??"")}"></label>
       <label class="gestaoReasonInline">Motivo<input data-gestao-form-reason="${i}" value="${escHtml(p.motivo)}" placeholder="Nota curta"></label>
     </article>`).join("")||'<p class="emptyState">Sem plantel carregado.</p>'}</div>
-  <div class="row"><select id="gestaoOtherAthlete" aria-label="Adicionar atleta de outra equipa">
-    <option value="">Adicionar atleta de outra equipa/escalão</option>
+  <div class="row"><select id="gestaoOtherAthlete" aria-label="Adicionar atleta da equipa activa">
+    <option value="">Adicionar atleta da equipa activa</option>
     ${athletes.map((a,i)=>`<option value="${i}">${a.numero??"—"} ${escHtml(a.nome)}${a.sourceTeamName?" · "+escHtml(a.sourceTeamName):""}${a.sourceEscalao?" · "+escHtml(a.sourceEscalao):""}</option>`).join("")}</select>
     <button type="button" class="hm-btn" id="gestaoAddAthlete">Adicionar</button></div>
   <div class="row gestaoActions"><button class="hm-btn hm-btn-primary" id="gestaoSave">Guardar evento</button>
@@ -432,18 +431,25 @@ return `<section class="hm-card hm-card-pad gestaoForm" aria-label="Editar event
 export function renderGestaoTab(){
 const panel=$("panel-gestao");if(!panel)return;
 consumeOpenRequest();
-const season=gestaoSeason(),selected=selectedTeams();
+const season=gestaoSeason(),selected=selectedTeams(),configured=configuredTeams(),active=selected[0]||null;
+if(filters.team&&filters.team!==active?.teamEntityId)filters.team="";
+if(filters.escalao&&filters.escalao!==active?.escalao)filters.escalao="";
+if(filters.genero&&filters.genero!==active?.genero)filters.genero="";
 const outside=HandballGestao.gestaoOutsideSelection(ctx.store.gestao,season);
 const weekRows=occurrences(gestaoWeekMonday(todayIso()),
   gestaoAddDays(gestaoWeekMonday(todayIso()),6));
+const bookForConflicts=HandballGestao.normalizeGestao(ctx.store.gestao);
 const conflicts=(ctx.store.gestao?.conflicts||[])
-  .filter(c=>c.status!=="resolvido").length;
+  .filter(c=>{if(c.status==="resolvido")return false;
+    const rec=c.collection?(bookForConflicts[c.collection]||[])
+      .find(r=>r.id===c.recordId):null;
+    return !rec||inSelection(rec);}).length;
 const pendingFragments=(ctx.driveConfig?.pendingFragments||[]).length;
 const syncPending=!!ctx.store.pendingDriveSync||pendingFragments>0;
 const book=HandballGestao.normalizeGestao(ctx.store.gestao);
 const vis=rows=>(rows||[]).filter(r=>r.season===season&&inSelection(r)&&!r.archived);
 const noReply=weekRows.filter(o=>o.date>=todayIso()).reduce((n,o)=>n+(o.counts?.intencao?.["nao-respondeu"]||0),0);
-const counts={minhas:selected.length,semana:weekRows.length,agenda:weekRows.length,
+const counts={minhas:configured.length,semana:weekRows.length,agenda:weekRows.length,
 sessoes:vis(book.sessions).length,disponibilidade:vis(book.availability).filter(r=>r.status!=="fechado").length,
 desenvolvimento:vis(book.development).length,biblioteca:vis(book.library).length,
 quadro:vis(book.boards).length,operacao:vis(book.operation).length,
@@ -466,17 +472,18 @@ ${menuGroup("Saída",["relatorios","arquivo"])}
 <button type="button" class="hm-btn" data-action="base-dados" data-type="teams">Base de dados</button></div></nav>`;
 panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero">
   <span class="screenEyebrow">Sistema Treinador · Gestão</span><h2>Agenda, convocatórias e presenças</h2>
-  <p>Quem vem, quem falta e o que acontece esta semana nas equipas que treinas em ${escHtml(season)}. Intenção registada manualmente, sem contas.</p>
-  <div class="heroStats"><div class="heroStat"><b>${selected.length}</b><span>equipa(s) seleccionada(s) · ${escHtml(season)}</span></div>
-  <div class="heroStat"><b>${weekRows.length}</b><span>eventos das minhas equipas esta semana</span></div>
+  <p>Quem vem, quem falta e o que acontece esta semana na equipa a trabalhar em ${escHtml(season)}. Intenção registada manualmente, sem contas.</p>
+  <div class="heroStats"><div class="heroStat"><b>${configured.length}</b><span>equipa(s) configurada(s) · ${escHtml(season)}</span></div>
+  <div class="heroStat"><b>${weekRows.length}</b><span>eventos da equipa activa esta semana</span></div>
   <div class="heroStat"><b>${outside.total}</b><span>registo(s) fora da selecção, preservados e ocultos</span></div>
   <div class="heroStat"><b>${syncPending?"Por enviar":"Em dia"}</b><span>fila Drive${pendingFragments?` · ${pendingFragments} fragmento(s) pendente(s)`:""}</span></div>
   <div class="heroStat"><b>${conflicts}</b><span>conflito(s) de sincronização por resolver</span></div></div>
   ${syncPending||conflicts?`<p class="gestaoWarning" role="status">${syncPending?"⚠ Alterações de gestão neste aparelho por enviar para a Drive (fila visível, nada apagado).":""}${conflicts?` ⚠ ${conflicts} conflito(s) por resolver — <button type="button" class="hm-btn" data-gestao-tab="arquivo">Abrir Arquivo/conflitos</button>`:""}</p>`:`<p class="hint">Sincronização: sem fila pendente nem conflitos de gestão conhecidos neste aparelho.</p>`}
   </div>
+  ${HandballGestao.activeTeamSelectorHtml(ctx.store.gestao,season)}
   <div class="gestaoLayout">${gestaoMenu}<div class="gestaoContent">
   ${formHtml()}${detailHtml()}
-  ${gestaoTab==="minhas"?myTeamsHtml(season,allTeamOptions()):
+  ${gestaoTab==="minhas"?myTeamsHtml(season):
     gestaoTab==="semana"?weekHtml():gestaoTab==="agenda"?agendaHtml():
     gestaoModuleHtml(gestaoTab)}
   </div></div>
@@ -487,7 +494,7 @@ if(gestaoTab==="minhas")bindMyTeams(panel,{season,
     book.settings={...(book.settings||{}),myTeamsSeason:value,
       updatedAt:new Date().toISOString()};
     saveGestao(book);renderGestaoTab();},
-  saveGestao,render:renderGestaoTab,teamOptionsAll:allTeamOptions()});
+  saveGestao,render:renderGestaoTab});
 }
 function syncFormParticipants(panel){
 const pressed=(attr,i)=>panel.querySelector(
@@ -667,6 +674,8 @@ push(`xref\n0 ${objects.length+1}\n0000000000 65535 f \n`+
 return new Blob(chunks,{type:"application/pdf"});
 }
 function bindGestao(panel){
+panel.querySelectorAll("[data-active-team]").forEach(b=>b.onclick=()=>{
+  if(activateTeam(b.dataset.activeTeam))renderGestaoTab();});
 panel.querySelectorAll("[data-gestao-tab]").forEach(b=>b.onclick=()=>{
   gestaoTab=b.dataset.gestaoTab;renderGestaoTab();});
 panel.querySelectorAll("[data-gestao-week]").forEach(b=>b.onclick=()=>{

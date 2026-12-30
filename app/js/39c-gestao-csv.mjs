@@ -184,7 +184,7 @@ return {gestaoCsv,gestaoCsvAll,parseGestaoCsvPreview,parseGestaoCsv};}
 export function createGestaoCobertura(deps){
 const {normalizeGestao,normalizeEscalao,escalaoEq,recordDate,keyText,pctOf,
 gestaoAddDays,gestaoWeekMonday,gestaoOccurrences,gestaoWeekSummary,
-gestaoPlannedLoad,gestaoAlerts,availabilityStatusOf,inSel}=deps;
+gestaoPlannedLoad,gestaoAlerts,availabilityStatusOf,inSel,selectedTeamsOf}=deps;
 function gestaoCoverage(store,escalao,today){
 const monday=gestaoWeekMonday(today),sunday=gestaoAddDays(monday,6);
 const occ=gestaoOccurrences(store,monday,sunday)
@@ -236,7 +236,7 @@ return {eventos:occ.length,sessoesPlaneadas:sessions.length,
   sessoesCargaConhecida:planned.knownLoadSessions,
   disponibilidade:avail,proximoJogo:nextGame};}
 function gestaoWeeklyReport(store,escalao,today){
-const week=gestaoWeekSummary(store,escalao,today),cov=gestaoCoverage(store,escalao,today);
+const week=gestaoWeekSummary(store,escalao,today,selectedTeamsOf?selectedTeamsOf(store):undefined),cov=gestaoCoverage(store,escalao,today);
 const alerts=gestaoAlerts(store,today).filter(a=>a.escalao===escalao);
 const g=normalizeGestao(store?.gestao);
 const threshold=Number(g.settings?.cargaLimiarSemanal??
