@@ -1,12 +1,11 @@
-// handball_muse dominio drive: 09d-drive-inspeccao.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.149.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.149.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.149.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.149.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.149.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.149.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.149.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.149.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.150.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.150.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.150.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.150.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.150.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.150.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.150.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.150.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -54,12 +53,11 @@ const assertNoLocalCredentials = (...args) => callModule("assertNoLocalCredentia
 const assertNoLocalCredentialsInText = (...args) => callModule("assertNoLocalCredentialsInText", ...args);
 const renderDeviceSecurity = (...args) => callModule("renderDeviceSecurity", ...args);
 const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...args);
-// handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.149.0";
-import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.149.0";
-import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.149.0";
+import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.150.0";
+import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.150.0";
+import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.150.0";
 // __HM_BODY__
 export function currentWriter(revision){
   return HandballDeviceSafety.makeWriter({
@@ -93,11 +91,7 @@ export function recordKnownBase(summary,writer){
   saveCloudConfig();
   if(document.getElementById("deviceSecurityStatus"))renderDeviceSecurity();
 }
-// Inspeccao SO LEITURA da base da Drive: nao cria pastas, nao funde, nao
-// grava nada na Drive. Mostra pasta/base/jogos/eventos/revisao/escritor e
-// guarda a impressao (pasta+revisao+checksum+contagens) para confirmacao.
 export async function inspectCloudBaseReadOnly(){
-  // Trava so-leitura: nem derivados pendentes nem sync automatica podem
   // gravar na Drive enquanto se inspecciona.
   ctx._readOnlyInspection=true;
   try{ return await inspectCloudBaseReadOnlyInner(); }
@@ -235,8 +229,6 @@ export async function confirmInspectedBase(opts){
       "). Ainda nada foi gravado. Agora carrega Sincronizar agora; a app volta a verificar revisão/checksum e faz backup antes de gravar."));
   return true;
 }
-// Avaliacao antes de fundir/gravar. Bloqueios param sempre; confirmacoes
-// fortes so manuais e duplas; automatica nunca confirma sozinha.
 export function assertSyncSafety(remote,manual,ancestryState){
   const summary=remote?HandballDeviceSafety.databaseSummary(remote):null;
   const fc=ctx.driveConfig.firstConnection||{};
@@ -253,10 +245,8 @@ export function assertSyncSafety(remote,manual,ancestryState){
   if(provenAncestry){
     const kept=[];
     assessment.strongConfirmations.forEach(msg=>{
-      if(/Conflito visível|regrediu|ficou mais pequena/.test(msg))
-        assessment.warnings.push("Ascendência provada ("+ancestryState.label+
-          "): "+msg+" A decisão é por revisão-pai/registos, com backup e readback; o relógio não decide.");
-      else kept.push(msg);
+      // Ascendência provada explica: sem aviso falso.
+      if(!/Conflito visível|regrediu|ficou mais pequena/.test(msg)) kept.push(msg);
     });
     assessment.strongConfirmations=kept;
     if(assessment.conflict&&ancestryState.relation!=="conflito")
@@ -267,9 +257,7 @@ export function assertSyncSafety(remote,manual,ancestryState){
     if(shrink.total){
       const msg="Apagamentos locais encolheriam a base da Drive: "+
         shrinkText(shrink)+" marcados apagados neste aparelho.";
-      if(provenAncestry)assessment.warnings.push(msg+
-        " Tombstones entram na decisão por ascendência/registos, com backup antes de gravar.");
-      else assessment.strongConfirmations.push(msg+
+      if(!provenAncestry)assessment.strongConfirmations.push(msg+
         " Substituir maior por menor só com confirmação forte e backup antes de gravar.");
     }
     assessment.shrink=shrink;

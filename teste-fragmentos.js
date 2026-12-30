@@ -353,7 +353,7 @@ const setFragmented = (dev, on) => {
   const alertsBefore = dev.alerts.length;
   await dev.ctx.syncCloudDatabase(true);
   check("checksum adulterado: fallback para a central antiga, sync conclui",
-    dev.d.body.textContent.includes("usada a base central antiga") &&
+    dev.d.body.textContent.includes("central válida usada") &&
     dev.ctx.store.games.find(g => g.id === "g1").events.length === 2);
   check("checksum adulterado: reparacao registada na fila pendentes",
     (savedConfig(dev).pendingFragments || []).some(p => p.key === "jogo:g1"));

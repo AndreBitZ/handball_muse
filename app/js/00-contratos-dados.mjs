@@ -6,7 +6,7 @@
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
 //
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.149.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.150.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";

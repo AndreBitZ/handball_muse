@@ -1,16 +1,15 @@
-// handball_muse dominio drive: 09g-drive-fragmentos.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.149.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.149.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.149.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.149.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.149.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.149.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.149.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.149.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.149.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.149.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.149.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.149.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.150.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.150.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.150.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.150.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.150.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.150.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.150.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.150.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.150.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.150.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.150.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.150.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -58,15 +57,14 @@ const assertNoLocalCredentials = (...args) => callModule("assertNoLocalCredentia
 const assertNoLocalCredentialsInText = (...args) => callModule("assertNoLocalCredentialsInText", ...args);
 const renderDeviceSecurity = (...args) => callModule("renderDeviceSecurity", ...args);
 const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...args);
-// handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.149.0";
-import { assertCompleteDatabase, canonicalizeDatabaseDomains, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.149.0";
-// Leitura por caminho sem criar pastas: ler nunca escreve na Drive.
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.150.0";
+import { assertCompleteDatabase, canonicalizeDatabaseDomains, sha256Hex, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.150.0";
 export async function findCloudPathFile(parts,opts){
   const cacheKey="path/"+parts.join("/");
   ctx.driveConfig.fileIds=ctx.driveConfig.fileIds||{};
+  ctx.driveConfig.folderIds=ctx.driveConfig.folderIds||{};
   if(ctx.driveConfig.fileIds[cacheKey]){
     const cachedId=ctx.driveConfig.fileIds[cacheKey];
     if(!(opts&&opts.validate)) return {id:cachedId,name:parts[parts.length-1]};
@@ -74,17 +72,27 @@ export async function findCloudPathFile(parts,opts){
     if(meta&&!meta.trashed) return {id:cachedId,name:parts[parts.length-1]};
     delete ctx.driveConfig.fileIds[cacheKey]; saveCloudConfig();
   }
-  let parentId = ctx.driveConfig.folderId; if(!parentId) return null;
-  const walked=[];
-  for(let i=0;i<parts.length-1;i++){
-    walked.push(parts[i]);
-    const cached = ctx.driveConfig.folderIds[walked.join("/")];
-    const folder = cached ? {id:cached}
-      : await findCloudChild(parts[i],parentId,CloudFilesAdapter.folderMimeType);
-    if(!folder) return null;
-    parentId = folder.id;
+  const walk=async useCache=>{
+    let parentId = ctx.driveConfig.folderId; if(!parentId) return null;
+    const walked=[];
+    for(let i=0;i<parts.length-1;i++){
+      walked.push(parts[i]);
+      const cached = useCache&&ctx.driveConfig.folderIds[walked.join("/")];
+      const folder = cached ? {id:cached}
+        : await findCloudChild(parts[i],parentId,CloudFilesAdapter.folderMimeType);
+      if(!folder) return null;
+      if(!cached){ctx.driveConfig.folderIds[walked.join("/")]=folder.id;saveCloudConfig();}
+      parentId = folder.id;
+    }
+    return (await findCloudFile(parts[parts.length-1],parentId)) || null;
+  };
+  let found=await walk(true);
+  if(!found){
+    const walked=[];
+    for(let i=0;i<parts.length-1;i++){walked.push(parts[i]);delete ctx.driveConfig.folderIds[walked.join("/")];}
+    delete ctx.driveConfig.fileIds[cacheKey]; saveCloudConfig();
+    found=await walk(false);
   }
-  const found=(await findCloudFile(parts[parts.length-1],parentId)) || null;
   if(found){ ctx.driveConfig.fileIds[cacheKey]=found.id; saveCloudConfig(); }
   return found;
 }
@@ -189,7 +197,6 @@ export function fragCachePut(checksum,frag){
     }
     try{ localStorage.setItem(FRAG_CACHE_KEY,txt); }
     catch(e){
-      // cache com aviso, nunca falhar a sincronizacao por causa dela.
       const keys=Object.keys(c);
       keys.slice(0,Math.ceil(keys.length/2)).forEach(k=>delete c[k]);
       try{ localStorage.setItem(FRAG_CACHE_KEY,JSON.stringify(c)); }
@@ -236,10 +243,11 @@ export async function readFragmentedRemote(databaseFolderId,existingCentral,pref
       throw e;
     }
     await verifyDatabaseChecksum(assembled,"base montada dos fragmentos");
-    if(existingCentral && !Number.isFinite(hint)){
+    if(existingCentral && (!Number.isFinite(hint)||
+        (hint<manifest.revision&&String(existingCentral.modifiedTime||"")>String(manifestFile.modifiedTime||"")))){
       const central=await cloudFetch(CloudFilesAdapter.mediaUrl(existingCentral.id));
-      await verifyDatabaseChecksum(central,"base lida da Drive");
       if((Number(central.revision)||0) > manifest.revision){
+        await verifyDatabaseChecksum(central,"base lida da Drive");
         await resolveRemoteOfficial(central,databaseFolderId,{lazy:true});
         return {remote:central,manifest,manifestFile,source:"central"};
       }
@@ -248,7 +256,6 @@ export async function readFragmentedRemote(databaseFolderId,existingCentral,pref
     return {remote:assembled,manifest,manifestFile,source:"fragmentos",cacheHits};
   }catch(e){ e.manifestFile=manifestFile; e.manifest=manifest; throw e; }
 }
-// Nunca apaga nem sobrescreve fragmento antigo. Em falha, o erro leva
 export async function planFragmentedCloud(revision,previousManifest,repairKeys,reuseEntries){
   ctx.store.games.forEach(classifyGame);
   const built=await HandballFragments.buildFragments(syncStoreView(),revision,
@@ -261,7 +268,6 @@ export async function planFragmentedCloud(revision,previousManifest,repairKeys,r
 }
 export async function writeFragmentedCloud(revision,previousManifest,manifestFile,databaseFolderId,repairKeys,plan,assertBeforeManifest,ancestry){
   let built,diff,toWrite,repair;
-  // Defesa em profundidade: mesmo com plano errado, o Mac nunca grava
   if(deviceRole()==="postgame"&&plan&&plan.toWrite&&
      plan.toWrite.some(f=>!HandballPostgameSync.POSTGAME_WRITABLE_KINDS.includes(f.kind)))
     throw new Error("Âmbito de escrita do Mac: plano fragmentado com fragmentos proibidos ("+
@@ -298,7 +304,6 @@ export async function writeFragmentedCloud(revision,previousManifest,manifestFil
       if(calc!==f.checksum||back.checksum!==f.checksum)
         throw new Error("Leitura de volta: checksum não bate no fragmento "+f.key+". Manifesto antigo continua válido.");
     });
-    // Reutilizados têm de existir: manifesto nunca aponta para o vazio.
     const reused=built.fragments.filter(f=>f.reused||!toWrite.includes(f));
     await HandballFragments.mapLimit(reused,3,async f=>{
       const file=await findCloudPathFile(f.path,{validate:true});

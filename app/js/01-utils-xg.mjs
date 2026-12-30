@@ -3,10 +3,10 @@
 // 01a-nucleo-estatistico.mjs. Este modulo reexporta esses nomes apenas
 // por compatibilidade dos ecras existentes; codigo novo de calculo deve
 // importar directamente do nucleo puro.
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.149.0";
-import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.149.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.149.0";
-export { APP_VERSION } from "./00b-versao.mjs?v=v8.149.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.150.0";
+import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.150.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.150.0";
+export { APP_VERSION } from "./00b-versao.mjs?v=v8.150.0";
 export {
   EMPTY_ROSTERS, RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS,
   pairInfo, pairPoints, pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL,
@@ -19,7 +19,7 @@ export {
   isBlockedShotForTeam, paceTeamOfEvent, isPaceSimpleEvent,
   isPaceCompleteEvent, STATISTICAL_CONVENTIONS_PT, pointsOf,
   HandballStats
-} from "./01a-nucleo-estatistico.mjs?v=v8.149.0";
+} from "./01a-nucleo-estatistico.mjs?v=v8.150.0";
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};
@@ -154,13 +154,20 @@ function showNextFeedback(){
   const close=document.createElement("button"); close.type="button"; close.className=UI_CLASSES.button; close.textContent="Fechar";
   close.setAttribute("aria-label","Fechar mensagem");
   const done=()=>{clearTimeout(feedbackTimer);box.remove();feedbackShowing=false;showNextFeedback();};
-  close.onclick=done; box.append(txt,close); h.replaceChildren(box);
-  feedbackTimer=setTimeout(done,Math.min(12000,Math.max(3500,String(item.message||"").length*45)));
+  close.onclick=done; box.append(txt);
+  if(item.detail){
+    const details=document.createElement("details");
+    const summary=document.createElement("summary"); summary.textContent="Detalhe técnico";
+    const detail=document.createElement("div"); detail.textContent=String(item.detail);
+    details.append(summary,detail); box.append(details);
+  }
+  box.append(close); h.replaceChildren(box);
+  feedbackTimer=setTimeout(done,item.detail?30000:8000);
 }
-export function mostrarMensagem(message,kind){
+export function mostrarMensagem(message,kind,detail){
   const text=String(message??"");
   if(typeof document==="undefined") return text;
-  feedbackQueue=[{message:text,kind:kind||(/erro|falh|inv[aá]lid|não foi|nao foi/i.test(text)?"erro":"info")}];
+  feedbackQueue=[{message:text,detail:detail||null,kind:kind||(/erro|falh|inv[aá]lid|não foi|nao foi/i.test(text)?"erro":"info")}];
   feedbackShowing=false; clearTimeout(feedbackTimer); showNextFeedback(); return text;
 }
 export function confirmarNaApp(message,confirmLabel){

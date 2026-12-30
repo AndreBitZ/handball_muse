@@ -965,3 +965,23 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (!text.includes(needle)) throw new Error(`${file} sem modulo partido ${needle}`);
   }
 }
+
+// v8.150 sync curto/cache/central.
+{
+  const sync = fs.readFileSync(path.join(root, "app/js/09h-drive-sync.mjs"), "utf8");
+  const frag = fs.readFileSync(path.join(root, "app/js/09g-drive-fragmentos.mjs"), "utf8");
+  const utils = fs.readFileSync(path.join(root, "app/js/01-utils-xg.mjs"), "utf8");
+  const safety = fs.readFileSync(path.join(root, "app/js/09d-drive-inspeccao.mjs"), "utf8");
+  for (const needle of ["✓ Sincronizado · Igual", "Fragmentos: ", "escritos · ",
+      "deve escrever 0 fragmentos", "fragmentNote.trim()"])
+    if (!sync.includes(needle)) throw new Error("relatorio sync curto sem " + needle);
+  if (sync.includes('syncGames().length+" jogo(s) na base de dados."+fragmentNote'))
+    throw new Error("relatorio sync voltou a parede tecnica");
+  for (const needle of ["Detalhe técnico", "document.createElement(\"details\")"])
+    if (!utils.includes(needle)) throw new Error("feedback sem detalhe recolhido " + needle);
+  for (const needle of ["found=await walk(false)",
+      "hint<manifest.revision"])
+    if (!frag.includes(needle)) throw new Error("fragmentos sem reparacao " + needle);
+  if (safety.includes('assessment.warnings.push("Ascendência provada'))
+    throw new Error("aviso falso ascendencia provada voltou");
+}

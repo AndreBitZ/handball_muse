@@ -185,7 +185,7 @@ conflito real agrupado. Jogos/eventos adoptam a Drive, metadados locais e
 registos so locais preservam-se, tombstones nao ressuscitam, shell Garrett
 republicado nao e conflito. Segunda sincronizacao igual: 0 fragmentos.
 
-## v8.149.0 — relogio legado canonicalizado na fusao
+## v8.150.0 — relogio legado canonicalizado na fusao
 
 A rev51 trazia `clockElapsed=3600` nos nove jogos Sheets terminados e
 1883,215 no Sub18 Monte. `clockElapsed` e o relogio da parte (0-1800),
