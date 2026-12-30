@@ -1,6 +1,6 @@
 import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero,
-  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.156.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.156.0";
+  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.157.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.157.0";
 const cloneManual = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const slugManual = v => HandballIdentity.normalizeIdentityText(v).replace(/\s+/g, "-") || "por-definir";
 export const ORGANIZATION_MANUAL_KEYS = Object.freeze(["countries", "seasons",
@@ -60,7 +60,7 @@ export function organizationIdentityKeys(type, row = {}) {
   (row.identityKeys || []).forEach(k => keys.add(String(k)));
   return [...keys];
 }
-function tombstoneFor(deleted, type, row, manualRow) {
+export function organizationTombstone(deleted, type, row, manualRow) {
   const rows = deleted?.[type] && typeof deleted[type] === "object" ? deleted[type] : {};
   const keys = new Set(organizationIdentityKeys(type, row));
   const hit = Object.values(rows).find(t => t && (
@@ -69,6 +69,22 @@ function tombstoneFor(deleted, type, row, manualRow) {
   if (manualRow?.updatedAt && hit.deletedAt && manualRow.updatedAt > hit.deletedAt)
     return null;
   return hit;
+}
+
+// Tombstone equipa/clube -> alvo fundido vivo, ou null se apagada sem alvo.
+export function organizationTombstoneTarget(deleted, rows, cand, manual, attach) {
+  const find = (type, id) => (manual?.[type] || [])
+    .find(row => String(row.id) === String(id));
+  const tomb = organizationTombstone(deleted, "teams",
+    { id: cand.teamEntityId, ...cand }, find("teams", cand.teamEntityId)) ||
+    organizationTombstone(deleted, "clubs",
+      { id: cand.clubId, name: cand.clubName, countryId: cand.countryId },
+      find("clubs", cand.clubId));
+  if (!tomb) return undefined;
+  const target = tomb.mergedInto && rows.find(row =>
+    row.teamEntityId === tomb.mergedInto || row.clubId === tomb.mergedInto);
+  if (target && attach) attach(target);
+  return target || null;
 }
 
 export function applyManualOrganization({ collections, fapTeams, prev, store, counts }) {
@@ -140,7 +156,7 @@ export function applyManualOrganization({ collections, fapTeams, prev, store, co
   const applyTombstones = type => {
     const rows = collections[type], byId = manualById(type);
     collections[type] = rows.filter(row => {
-      const tomb = tombstoneFor(deleted, type, row, byId.get(row.id));
+      const tomb = organizationTombstone(deleted, type, row, byId.get(row.id));
       if (!tomb) return true;
       if (tomb.mergedInto && tomb.mergedInto !== row.id) {
         const target = rows.find(r => r.id === tomb.mergedInto) ||
@@ -190,7 +206,7 @@ export function applyManualOrganization({ collections, fapTeams, prev, store, co
     else escalaoRows.push(cloneManual(m));
   });
   const deadEscaloes = escalaoRows.filter(r =>
-    tombstoneFor(deleted, "escaloes", r, (manual.escaloes || []).find(m => m.id === r.id)));
+    organizationTombstone(deleted, "escaloes", r, (manual.escaloes || []).find(m => m.id === r.id)));
   const deadEscalaoLabels = new Set(deadEscaloes.map(r => normalizeEscalao(r.label)));
   const escaloes = escalaoRows.filter(r => !deadEscaloes.includes(r))
     .sort((a, b) => a.label.localeCompare(b.label, "pt"));

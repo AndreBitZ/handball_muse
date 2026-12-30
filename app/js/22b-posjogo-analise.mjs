@@ -1,6 +1,5 @@
 // handball_muse dominio pos-jogo: 22b-posjogo-analise.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
-// Analise local, POC Nvidia e tracking anonimo: normalizacao/fusao puras.
-import { cleanSecond, cleanTeam, cleanText, cleanToken, isObj, iso, mergeUnknown, numOrNull, withUnknown } from "./22a-posjogo-base.mjs?v=v8.156.0";
+import { cleanSecond, cleanTeam, cleanText, cleanToken, isObj, iso, mergeUnknown, numOrNull, withUnknown } from "./22a-posjogo-base.mjs?v=v8.157.0";
 
 const cleanRatio = v => {
   const n = numOrNull(v);
@@ -50,9 +49,6 @@ function normalizeAnalysisMeasurement(raw) {
     });
   out.toleranceSeconds = Math.max(0, Math.min(10,
     Math.round(numOrNull(raw.toleranceSeconds) ?? 1)));
-  // Prioridade 8: a medicao declara exactamente os cortes medidos; sem
-  // isto nao ha prova de que Nvidia e local foram comparados no mesmo
-  // conjunto. IDs de corte nao sao dados pessoais.
   out.clipIds = [...new Set((Array.isArray(raw.clipIds) ? raw.clipIds : [])
     .map(id => cleanText(id, 100)).filter(Boolean))].sort().slice(0, 500);
   return withUnknown(raw, out);
@@ -104,8 +100,6 @@ export function normalizeLocalAnalysisRun(raw) {
     processingSeconds: cleanSigned(raw.processingSeconds, 86400) === null
       ? null : Math.abs(cleanSigned(raw.processingSeconds, 86400)),
     measurement: normalizeAnalysisMeasurement(raw.measurement),
-    // Avaliacoes (so janelas por corte) permitem recomputar a medicao
-    // local exactamente no conjunto comparado com a Nvidia.
     evaluations: normalizeAnalysisEvaluations(raw.evaluations),
     warnings: [...new Set((Array.isArray(raw.warnings) ? raw.warnings : [])
       .map(w => cleanText(w, 220)).filter(Boolean))].slice(0, 20),
@@ -204,9 +198,6 @@ export function mergeLocalAnalysis(local, remote) {
   });
 }
 
-// Etapa 9: POC Nvidia. Guardam-se definicoes (modelo,
-// limites, preco opcional), execucoes e sugestoes como metadados. A
-// chave/frames/MP4 nunca sincronizam.
 export function normalizeAiPocSettings(raw) {
   const src = isObj(raw) ? raw : {};
   const model = cleanText(src.model, 120);
@@ -243,8 +234,6 @@ export function normalizeAiPocRun(raw) {
     failures: cleanSecond(raw.failures) || 0,
     processingSeconds: cleanSigned(raw.processingSeconds, 86400) === null
       ? null : Math.abs(cleanSigned(raw.processingSeconds, 86400)),
-    // Prioridade 8: tempo total = extraccao local + API (a espera pela
-    // confirmacao do utilizador nao e processamento e fica fora).
     extractionSeconds: cleanSigned(raw.extractionSeconds, 86400) === null
       ? null : Math.abs(cleanSigned(raw.extractionSeconds, 86400)),
     apiSeconds: cleanSigned(raw.apiSeconds, 86400) === null
@@ -317,12 +306,6 @@ export function mergeAiPoc(local, remote) {
 }
 
 
-// Etapa 10: POC tracking anonimo no Mac. Sincronizam-se apenas
-// definicoes, execucoes curtas, trilhos anonimos em coordenadas da IMAGEM,
-// metricas, zonas nao observadas e identidade atribuida MANUALMENTE depois.
-// Frames, MP4, caminho local, blob e coordenadas completas do campo nunca
-// entram aqui: a camara segue a bola com pan/zoom e nao ha calibracao que
-// permita prometer posicoes completas.
 export const TRACKING_COURT_ZONES = Object.freeze([
   { key: "Z1", label: "Z1 ponta esquerda" },
   { key: "Z2", label: "Z2 penetração/6m esquerda" },
@@ -345,7 +328,6 @@ export function normalizeTrackingPocSettings(raw) {
   const interval = numOrNull(src.sampleIntervalSeconds);
   return withUnknown(src, {
     startSeconds: start === null ? 0 : Math.max(0, Math.round(start)),
-    // POC curto e explicito: nunca um jogo inteiro disfarcado de teste.
     durationSeconds: duration === null ? 30
       : Math.max(5, Math.min(60, Math.round(duration))),
     sampleIntervalSeconds: interval === null ? 0.5 : Math.max(0.05, Math.min(60, interval)),
@@ -355,8 +337,6 @@ export function normalizeTrackingPocSettings(raw) {
     updatedAt: iso(src.updatedAt)
   });
 }
-// Prioridade 9: CIPA nunca entra nos metadados sincronizados do tracking,
-// nem como campo conhecido nem escondido em campos desconhecidos/futuros.
 function withoutTrackingCipa(value) {
   if (Array.isArray(value)) return value.map(withoutTrackingCipa);
   if (!isObj(value)) return value;
@@ -468,7 +448,6 @@ function normalizeTrackingMetrics(raw) {
     fragmentedTracks: count("fragmentedTracks"),
     fragmentationPerMinute: decimal("fragmentationPerMinute"),
     suspectedIdentitySwaps: count("suspectedIdentitySwaps"),
-    // Sem extrapolacao de segundos para 10 minutos (prioridade 9).
     suspectedSwapsPer10Minutes: null,
     usableTracks: count("usableTracks"),
     shortTracks: count("shortTracks"),
@@ -495,9 +474,6 @@ function normalizeTrackingMetrics(raw) {
     colorGroupConfidence: cleanRatio(raw.colorGroupConfidence)
   }));
 }
-// Verdade manual do tracking: precisao/recall so existem com revisao do
-// Andre e contagem esperada de trilhos reais. Duplicar a mesma atleta em
-// varios trilhos nao inflaciona verdadeiros positivos.
 export function trackingManualTruth(tracks, groundTruth) {
   const list = Array.isArray(tracks) ? tracks : [];
   const expected = isObj(groundTruth)

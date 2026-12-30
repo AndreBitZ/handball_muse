@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.156.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.156.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.156.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.156.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.156.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.156.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.156.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.157.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.157.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.157.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.157.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.157.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.157.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.157.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -48,7 +48,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.156.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.157.0";
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
   const detail = String((err && err.message) || err || "erro desconhecido");
@@ -219,7 +219,7 @@ export function renderTeamsTab(){
         season:officialCollectionSeason(ctx.store.fap,esc)}))
       .filter(x=>matchesEscalaoGenero(x.escalao,"feminino",f)&&
         (!f.season||!x.season||x.season===f.season));
-    const entities=[];
+    const entities=[], org=ctx.store.organizacao||{};
     const ensure=(name,season,escalao,extra={})=>{
       const clean=String(name||"").trim(); if(!clean)return null;
       const epoca=season||f.season||"";
@@ -229,6 +229,15 @@ export function renderTeamsTab(){
         genero:ent.genero,variant:ent.variant,
         countryId:extra.countryId||ent.countryId||"pais:pt",
         teamEntityId:extra.teamEntityId||ent.teamEntityId,cipas:extra.cipas||[]};
+      const tombTarget=HandballOrganization.organizationTombstoneTarget(
+        org.deleted,entities,{...cand,clubId:extra.clubId||ent.clubId,
+          clubName:extra.clubName||ent.clubName,clubKey:ent.clubKey,
+          escalao:esc},org.manual,target=>{
+          if(clean!==target.name&&!target.aliases.includes(clean))
+            target.aliases.push(clean);
+          target.cipas=[...new Set([...(target.cipas||[]),
+            ...(extra.cipas||[])].map(String))];});
+      if(tombTarget!==undefined)return tombTarget;
       const found=HandballIdentity.resolveTeamCandidate(entities,cand);
       let e=found.row;
       if(!e){e={name:clean,season:epoca,aliases:[...(extra.aliases||[])],cipas:[],
@@ -246,7 +255,6 @@ export function renderTeamsTab(){
       e.cipas=[...new Set([...(e.cipas||[]),...(extra.cipas||[])].map(String))];
       return e;
     };
-    const org=ctx.store.organizacao||{};
     (org.teams||[]).filter(t=>matchesEscalaoGenero(t.escalao,t.genero,f)&&
       (!f.country||t.countryId===f.country))
       .forEach(t=>(f.season?[f.season]:(t.seasons?.length?t.seasons:[""]))

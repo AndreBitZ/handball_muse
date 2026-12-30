@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.156.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.156.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.156.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.156.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.156.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.156.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.156.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.156.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.157.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.157.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.157.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.157.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.157.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.157.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.157.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.157.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -54,12 +54,12 @@ const assertNoLocalCredentialsInText = (...args) => callModule("assertNoLocalCre
 const renderDeviceSecurity = (...args) => callModule("renderDeviceSecurity", ...args);
 const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...args);
 
-import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.156.0";
-import { assertCompleteDatabase, cloudDatabasePayload, mergeCloudDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.156.0";
-import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.156.0";
-import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalOfficialComplete, officialCalendarCount, fetchDeferredOfficial, localOfficialNeedsRemote, planFragmentedCloud, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterOfficialAdoption, resolveRemoteOfficial, restrictPostgamePlan, rotateBackups, scheduleDeferredOfficial, writeFragmentedCloud } from "./09g-drive-fragmentos.mjs?v=v8.156.0";
-import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.156.0";
-import { HandballSmartSyncConflicts } from "./46b-sync-conflitos.mjs?v=v8.156.0";
+import { assertPostMergeNoUnexpectedShrink, assertRoleWriteScope, assertSyncSafety, currentWriter, enforcePostgameScope, finalDatabaseSummary, recordKnownBase, summaryReadBackMatches, verifyCentralReadBack } from "./09d-drive-inspeccao.mjs?v=v8.157.0";
+import { assertCompleteDatabase, cloudDatabasePayload, mergeCloudDatabase, syncGames, validateDatabaseObject, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.157.0";
+import { queueDerivedGames, recordDerivedPath, resumeDerivedGames, scheduleDerivedGames, shellSyncBlock, verifyUploadedText } from "./09f-drive-derivados.mjs?v=v8.157.0";
+import { assertRemoteUnchanged, canonicalSnapshot, completeRemoteForBackup, ensureLocalOfficialComplete, officialCalendarCount, fetchDeferredOfficial, localOfficialNeedsRemote, planFragmentedCloud, postgameUnchangedVsRemote, readFragmentedRemote, recordSyncDiagnostic, rerenderAfterOfficialAdoption, resolveRemoteOfficial, restrictPostgamePlan, rotateBackups, scheduleDeferredOfficial, writeFragmentedCloud } from "./09g-drive-fragmentos.mjs?v=v8.157.0";
+import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.157.0";
+import { HandballSmartSyncConflicts } from "./46b-sync-conflitos.mjs?v=v8.157.0";
 const SYNC_BASE_KEY="sync_base_v1";
 const SYNC_BASE_LS="muse_andebol_sync_base_v1";
 const SYNC_ARCHIVE_LS="muse_andebol_sync_conflicts_v1";
@@ -306,16 +306,24 @@ export async function syncCloudDatabase(manual,opts){
       const externalParent=HandballSmartSync.externalLegacyParent(remoteHead);
       const adoptRemoteExternal=!!externalParent&&
         (!localHead||localHead.revision<remoteHead.revision);
-      const proofBase=adoptRemoteExternal&&
-        !(syncBase?.head?.revision>=externalParent)?null:baseRecords;
+      // Mac pos-jogo: Drive descendente provada da revisao local manda em
+      // jogos/atletas/organizacao mesmo sem base comum guardada; so os
+      // dominios gravaveis do Mac fundem. Sem isto, base comum em falta
+      const adoptRemoteDescendant=deviceRole()==="postgame"&&!!localHead&&
+        !!remoteHead&&localHead.revisionId!==remoteHead.revisionId&&
+        HandballSmartSync.isAncestorId(localHead.revisionId,remoteHead);
+      const adoptRemote=adoptRemoteExternal||adoptRemoteDescendant;
+      const proofBase=adoptRemote&&!(syncBase?.head&&
+        HandballSmartSync.isAncestorId(syncBase.head.revisionId,remoteHead))
+        ?null:baseRecords;
       recordAnalysis=HandballSmartSync.analyseRecordChanges({
         base:proofBase,local:localRecords,remote:remoteRecords,
-        adoptRemoteExternal,
-        localWritableKinds:[...HandballPostgameSync.POSTGAME_WRITABLE_KINDS,
-          "organizacao"],
+        adoptRemoteExternal:adoptRemote,
+        localWritableKinds:HandballPostgameSync.POSTGAME_WRITABLE_KINDS,
         localFragmentChanged:fragFn(localKinds),
         remoteFragmentChanged:fragFn(remoteKinds)});
-      recordAnalysis.adoptRemoteExternal=adoptRemoteExternal;
+      recordAnalysis.adoptRemoteExternal=adoptRemote;
+      recordAnalysis.adoptRemoteDescendant=adoptRemoteDescendant;
       if(recordAnalysis.adoptRemoteExternal||baseRecords)
         localDirty=recordAnalysis.localDirty;
       else if(localHead&&remoteHead&&localHead.revisionId===remoteHead.revisionId)
@@ -335,9 +343,11 @@ export async function syncCloudDatabase(manual,opts){
       ancestryState={...ancestryState,externalDescendant:true,proven:true,
         relation:localDirty?"divergente":"tras",
         label:localDirty?"Divergente":"Atrás",
-        reason:"Drive descendente externo provado de legado-r"+
-          HandballSmartSync.externalLegacyParent(remoteHead)+
-          "; adoptar jogos/eventos da Drive e fundir registos/metadados locais sem conflitos evento a evento."};
+        reason:(recordAnalysis.adoptRemoteDescendant
+          ?"Drive descendente provada da revisao deste Mac"
+          :"Drive descendente externo provado de legado-r"+
+            HandballSmartSync.externalLegacyParent(remoteHead))+
+          "; adoptar jogos/eventos/organizacao da Drive e fundir so metadados gravaveis locais, sem conflitos inventados por base comum em falta."};
     if(recordAnalysis?.conflicts?.length&&ancestryState.relation==="divergente"&&
        !ancestryState.legacyBootstrap){
       ancestryState={...ancestryState,relation:"conflito",label:"Conflito",
@@ -365,7 +375,7 @@ export async function syncCloudDatabase(manual,opts){
       ?null:await assertRoleWriteScope(remote,previousManifest,reusedFapEntry,
         {adoptRemoteExternal:!!recordAnalysis?.adoptRemoteExternal});
     if(recordAnalysis?.adoptRemoteExternal)
-      fragmentNote+=" Descendente externo adoptado: jogos/eventos/atletas/FAP/organizacao da Drive rev"+(Number(remote.revision)||0)+
+      fragmentNote+=" Descendente adoptado: jogos/eventos/atletas/FAP/organizacao da Drive rev"+(Number(remote.revision)||0)+
         ", metadados locais (pos-jogo/Playbook/recuperacao/Coach OS/Gestao/preferencias) fundidos sem conflitos evento a evento.";
     if(roleAssessment)(roleAssessment.warnings||[]).forEach(w=>{fragmentNote+=" ⚠ "+w;});
     const postgameUnchanged=deviceRole()==="postgame"&&remote

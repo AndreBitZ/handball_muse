@@ -1,17 +1,6 @@
 // @ts-check
-// handball_muse modulo 00h-contratos-gestao.mjs (extraido de
-// 00-contratos-dados.mjs sem mudar comportamento/API; modulo acima de
-// 60 KB). Validacao estrutural da gestao (etapas 1-10). Fabrica com
-// dependencias do nucleo (00) para nao criar ciclo de imports nem
-// exportar helpers privados; 00 instancia uma vez e expoe via
-// HandballContracts.validateGestao/validateGestaoMutation.
 export function createGestaoContracts(deps){
 const {isObj,isNum,report,finish,mergeReport}=deps;
-  // Gestao (etapas 1-10): validacao estrutural de TODAS as coleccoes,
-  // conflicts/settings, tipos dos campos estruturados, duplicados e
-  // tombstones. Aditiva: campos desconhecidos/futuros sao preservados
-  // (warning quando o schema e futuro), nunca apagados nem rejeitados
-  // so por existirem. Formas antigas (blocks/frames/attempts em texto)
   // e estruturadas (listas de objectos) sao ambas aceites.
   var GESTAO_COLLECTIONS=["myTeams","sessions","templates","availability","development",
     "library","boards","operation","communications","audit"];

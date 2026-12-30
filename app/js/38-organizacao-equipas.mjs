@@ -1,11 +1,13 @@
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.156.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.156.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.157.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.157.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
-  organizationIdentityKeys, applyManualOrganization, manualOf, deletedOf,
-  auditOf } from "./38b-organizacao-manual.mjs?v=v8.156.0";
+  organizationIdentityKeys, organizationTombstone,
+  organizationTombstoneTarget, applyManualOrganization,
+  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.157.0";
 export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
-  organizationIdentityKeys };
+  organizationIdentityKeys, organizationTombstone,
+  organizationTombstoneTarget };
 
 export const ORGANIZATION_VERSION = 4;
 export const DEFAULT_COUNTRY = Object.freeze({ id: "pais:pt", code: "PT", name: "Portugal" });
@@ -626,6 +628,21 @@ export function applyOrganization(store) {
     t.participationId = org.participations.find(row =>
       row.teamEntityId === t.teamEntityId && row.phaseId === parsed.phaseId)?.id || "";
   });
+  // Legacy equipas[] nao manda sobre organizacao/tombstones: fusao antiga
+  // (ex. rev56 local + rev57 Drive) nao ressuscita desconhecidas/duplicadas.
+  if (Array.isArray(store.equipas)) {
+    const live = new Set(org.teams.map(t => t.id)), byKey = new Map();
+    store.equipas.filter(t => t && live.has(t.teamEntityId)).forEach(t => {
+      const key = t.teamEntityId + "|" + (t.season || ""), old = byKey.get(key);
+      const score = r => Object.keys(r).length + (r.logoUrl || r.logo ? 5 : 0) +
+        (r.competition ? 2 : 0) + (r.aliases?.length || 0) + (r.cipas?.length || 0);
+      if (!old || score(t) > score(old)) byKey.set(key, t);
+    });
+    store.equipas = [...byKey.values()].sort((a, b) =>
+      String(a.clubName || a.name).localeCompare(String(b.clubName || b.name), "pt") ||
+      String(a.escalao).localeCompare(String(b.escalao), "pt") ||
+      String(a.season || "").localeCompare(String(b.season || "")));
+  }
   Object.entries(store.atletas || {}).forEach(([cipa, a]) => {
     if (!a || typeof a !== "object") return;
     const rows = org.memberships.filter(m => String(m.cipa) === String(cipa));
@@ -941,7 +958,9 @@ export function canonicalOrganization(org) {
 export const HandballOrganization = Object.freeze({ ORGANIZATION_VERSION,
   ORGANIZATION_MANUAL_KEYS, DEFAULT_COUNTRY, countryFor, parseCompetition,
   competitionLabel, emptyOrganization, emptyManualOrganization,
-  organizationIdentityKeys, teamEntityFor, deriveOrganization, normalizeOrganization,
+  organizationIdentityKeys, organizationTombstone,
+  organizationTombstoneTarget, teamEntityFor,
+  deriveOrganization, normalizeOrganization,
   applyOrganization, mergeOrganization, membershipsForAthlete, teamsForClub,
   participationsForTeam, competitionForGame, gamesForTeam, physicalLoad,
   cloudGamePathParts, cloudOpponentPathParts, validateOrganization,

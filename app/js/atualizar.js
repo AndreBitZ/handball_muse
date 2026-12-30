@@ -1,11 +1,6 @@
 // Vigilante de actualizacao (script classico, fora do grafo de modulos).
-// Defeito que corrige: HTML novo com modulos JS antigos servidos da cache
-// HTTP (imports sem versao) ou pagina retomada no iOS sem verificar o SW,
-// deixando o rodape preso na versao anterior. Nunca toca em dados locais,
-// SW ou caches: no maximo um reload controlado por alvo, com backoff
-// persistente entre reloads (localStorage/IndexedDB/jogos intactos).
 (function () {
-  var TARGET = "v8.156.0";
+  var TARGET = "v8.157.0";
   var STATE = "hm-update-state-v1";
   var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
   function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }
@@ -32,9 +27,6 @@
     return ready(g.rosters.MinhaEquipa) && ready(g.rosters["Adversário"]);
   }
   function recordingGame(g) {
-    // Registo iniciado ou jogo preparado (ambos planteis >=7, 0 eventos,
-    // relogio a zero) dispensa onboarding. Para update, qualquer jogo
-    // activo por terminar bloqueia, mesmo casca/preparacao incompleta.
     return !!(g && !g.finished &&
       ((Array.isArray(g.events) && g.events.length > 0) ||
        g.clockStart || Number(g.clockElapsed) > 0 || preparedGame(g)));
@@ -60,14 +52,11 @@
         if (!unfinishedGame(em.activeGame)) return false;
         var settings = em.settings || {};
         if (settings.deletedGames && settings.deletedGames[em.activeGame.id]) return false;
-        // Snapshot mais recente sem activo: stale nao bloqueia.
         if (em.schema === "handball_muse_emergency" &&
             Number(settings.localRevision || 0) > Number(em.localRevision || 0) &&
             settings.activeGameId !== em.activeGame.id) return false;
         return true;
       }
-      // Emergencia sem activeGame: no momento da gravacao nao havia jogo
-      // activo por terminar; settings.activeGameId pode estar obsoleto.
       if (em && em.schema === "handball_muse_emergency") return false;
       var activeId = em && ((em.settings && em.settings.activeGameId) || em.activeGameId);
       if (!activeId || !em || !Array.isArray(em.games)) return false;
@@ -84,9 +73,6 @@
     var el = document.getElementById("appVersion");
     return !!(el && /\(JS\)/.test(el.textContent || ""));
   }
-  // Onboarding exacto sem PIN/login local: aparelho novo pede Google e
-  // sincroniza; configurado abre directamente. Limpar estado PIN antigo
-  // sem tocar jogos, configuracao Google, papel ou Drive.
   function cloudComplete() {
     try {
       var c = JSON.parse(localStorage.getItem("muse_andebol_drive_v1") || "{}");
@@ -191,7 +177,6 @@
     if (activeGame()) { deferForActiveGame(target); return; }
     cleanNavigate(target);
   }
-  // 1) HTML/JS desencontrados nesta pagina: o JS carregado nao e o TARGET.
   function checkMismatch() {
     if (footerIsJs() && footerVersion() === TARGET) {
       var st = state();
@@ -208,17 +193,8 @@
       if (manual) maybeUpdate(TARGET); else notifyUpdate(TARGET);
     }
   }
-  // 2) Sondagem persistente do marcador minusculo versao.txt: no maximo
-  // uma por minuto, mesmo com reload/focus/visibility/online.
-  // NUNCA sondar index.html: o SW antigo serve-o cache-first e a sonda
-  // lia a propria cache (defeito 25 Dez: aparelho preso em v8.119.0 com
-  // v8.156.0 publicada). versao.txt nao entra no precache e o SW novo
-  // serve-o so da rede. 429/403/503 ou falha de rede entra em cooldown
-  // exponencial; nunca repetir pedidos em loop.
   var probing = false;
   function triggerSwUpdate(target) {
-    // André, 28 Dez: detectar nao instala nem recarrega sozinho.
-    // Mostra notificacao visivel; so o botao Actualizar agora forca.
     notifyUpdate(target);
   }
   function probe() {

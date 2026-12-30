@@ -256,6 +256,43 @@ check("rev50 local + metadados vs rev51 migracao externa adopta sem conflitos", 
   assert.equal(proven.conflicts[0].domain, "evento");
 });
 
+check("Mac descendente provado sem base adopta organizacao Drive e mantem Gestao", () => {
+  const writable = ["posjogo", "playbook", "recuperacao", "coachos", "meta",
+    "gestao-eventos", "gestao-sessoes", "gestao-disponibilidade",
+    "gestao-desenvolvimento", "gestao-biblioteca", "gestao-operacao",
+    "gestao-meta"];
+  const local = store();
+  local.games[0].phaseLabel = "Zona 2";
+  local.gestao = { events: [{ id: "ge-mac", date: "2026-12-30",
+    season: "2026-27", escalao: "Senior Feminino", teamName: "Equipa A",
+    title: "Gestao Mac", participants: [], exceptions: {},
+    updatedAt: "2026-12-30T19:00:00.000Z" }] };
+  local.organizacao = { manual: { teams: [{ id: "equipa:b:desconhecido",
+    name: "Equipa B Escalao desconhecido",
+    updatedAt: "2026-12-30T15:00:00.000Z" }] }, deleted: {}, audit: [] };
+  const remote = store();
+  remote.games[0].phaseLabel = "Fase 1 · Zona 2";
+  remote.organizacao = { manual: {}, audit: [], deleted: { teams: {
+    "equipa:b:desconhecido": { id: "equipa:b:desconhecido", type: "teams",
+      label: "Equipa B Escalao desconhecido",
+      keys: ["id:equipa:b:desconhecido"],
+      mergedInto: "equipa:b:senior-feminino",
+      deletedAt: "2026-12-30T16:18:45.000Z" } } } };
+  const a = HandballSmartSync.analyseRecordChanges({ base: null,
+    local: HandballSmartSync.extractRecords(local),
+    remote: HandballSmartSync.extractRecords(remote),
+    adoptRemoteExternal: true, localWritableKinds: writable });
+  assert.equal(a.conflicts.length, 0);
+  const applied = HandballSmartSyncConflicts.applyRecordDecisions({
+    localStore: local, remoteStore: remote, decisions: a.decisions,
+    conflicts: [] });
+  assert.equal(applied.localStore.games[0].phaseLabel, "Fase 1 · Zona 2");
+  assert.equal(applied.localStore.gestao.events[0].title, "Gestao Mac");
+  assert.ok(applied.localStore.organizacao.deleted.teams[
+    "equipa:b:desconhecido"]);
+  assert.equal((applied.localStore.organizacao.manual.teams || []).length, 0);
+});
+
 check("conflitos reais agrupam por jogo com resumo curto", () => {
   const conflicts = Array.from({ length: 184 }, (_, i) => ({
     id: "c" + i, key: "evento:g6|e" + i, domain: "evento",

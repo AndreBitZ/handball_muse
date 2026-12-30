@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.156.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.156.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.156.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.156.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.156.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.156.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.156.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.157.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.157.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.157.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.157.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.157.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.157.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.157.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -46,11 +46,8 @@ ctx.selectedGameId= null;
 export const TABS = ["inicio","calendario","live","jogos","equipas","campeonatos","video","playbook","relatorios","definicoes","mais","jogadoras","treino","coach","gestao"];
 export function teamCatalog(){
   const org=ctx.store.organizacao||{}, deleted=org.deleted||{}, manual=org.manual||{};
-  const tombstoned=(type,id)=>{
-    const tomb=(deleted[type]||{})[id]; if(!tomb) return false;
-    const row=(manual[type]||[]).find(r=>String(r.id)===String(id));
-    return !row || String(row.updatedAt||"")<=String(tomb.deletedAt||"");
-  };
+  const tombstone=(type,row)=>HandballOrganization.organizationTombstone(
+    deleted,type,row,(manual[type]||[]).find(r=>String(r.id)===String(row.id)));
   const rows=[];
   const add=(name,season,escalao,competition,extra={})=>{
     if(!name) return null;
@@ -60,14 +57,23 @@ export function teamCatalog(){
       genero:ent.genero,variant:ent.variant,countryId:extra.countryId||ent.countryId||"pais:pt",
       countryName:extra.countryName||ent.countryName||"Portugal",
       teamEntityId:extra.teamEntityId||ent.teamEntityId,cipas:extra.cipas||[]};
+    const tombTarget=HandballOrganization.organizationTombstoneTarget(
+      deleted,rows,{...cand,clubId:extra.clubId||ent.clubId,
+        clubName:extra.clubName||ent.clubName,clubKey:ent.clubKey},
+      manual,target=>{
+        if(name!==target.name&&!target.aliases.includes(name))
+          target.aliases.push(name);
+        target.cipas=[...new Set([...(target.cipas||[]),
+          ...(extra.cipas||[])].map(String))];});
+    if(tombTarget!==undefined)return tombTarget;
+    if(tombstone("escaloes",{id:"escalao:"+slugId(ent.escalao),
+      label:ent.escalao}))return null;
     const found=HandballIdentity.resolveTeamCandidate(rows,cand);
     if(found.row){const e=found.row;
       if(!e.season&&season)e.season=season;
       if(name!==e.name&&!e.aliases.includes(name))e.aliases.push(name);
       e.cipas=[...new Set([...(e.cipas||[]),...(extra.cipas||[])].map(String))];
       return e;}
-    if(tombstoned("teams",cand.teamEntityId)||tombstoned("clubs",extra.clubId||ent.clubId)||
-      tombstoned("escaloes","escalao:"+slugId(ent.escalao))) return null;
     const row={id:slugId(name),name,season:season||"",escalao:escalao||"",
       escalaoBase:ent.escalaoBase,genero:ent.genero,variant:ent.variant,
       countryId:cand.countryId,countryName:cand.countryName,aliases:[...(extra.aliases||[])],
