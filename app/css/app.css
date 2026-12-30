@@ -2957,7 +2957,7 @@ header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
 .gestaoActions .hm-btn,.gestaoActions a.hm-btn{flex:1 1 42%;min-height:44px;text-align:center}}
 @media(orientation:landscape) and (max-height:600px){.gestaoModule .filters{grid-template-columns:repeat(auto-fit,minmax(150px,1fr))}}
 
-/* v8.148.0 plantel/perfil visual. */
+/* v8.149.0 plantel/perfil visual. */
 .teamRosterTools{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}
 .teamRosterTools .hm-btn{min-height:44px}
 .teamCollective .teamRosterGrid{grid-template-columns:repeat(auto-fill,minmax(min(190px,100%),1fr));gap:14px}

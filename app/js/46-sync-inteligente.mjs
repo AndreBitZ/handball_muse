@@ -1,11 +1,11 @@
 // @ts-check
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.148.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.148.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.148.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.148.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.148.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.148.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.148.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.149.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.149.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.149.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.149.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.149.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.149.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.149.0";
 
 export const ANCESTRY_VERSION = 1;
 export const SYNC_RELATIONS = Object.freeze({

@@ -1135,7 +1135,12 @@ const setFragmented = (dev, on) => {
     migrated.games[0].events[0].fonteFolha = "Nunalves x Lusi";
     delete migrated.games[0].events[0].situacao;
     migrated.games[1].oppName = "CJ A. GARRETT"; // shell Garrett corrigido
+    // Relogios legados reais rev51: total Sheets 3600 e 1883,215 Sub18.
+    migrated.games[0].part = 2; migrated.games[0].clockElapsed = 3600;
+    migrated.games[0].minutesByCipa = { "111111": 3600 };
+    migrated.games[1].part = 2; migrated.games[1].clockElapsed = 1883.215;
     migrated.games.push(game("g-taca", "Sénior Feminino", "16 avos", "Batalha AC"));
+    migrated.games[2].part = 2; migrated.games[2].clockElapsed = 3600;
     const legacyPosjogo = { version: 1, games: { g1: {
         videoUrl: "", videoOffsets: { 1: 0, 2: 0 },
         clips: { c1: { id: "c1", gameId: "g1", status: "proposto",
@@ -1192,6 +1197,8 @@ const setFragmented = (dev, on) => {
       devX.ctx.store.games.find(g => g.id === "g1").oppName === "SC Nun Alvares" &&
       devX.ctx.store.games.find(g => g.id === "g2").oppName === "CJ A. GARRETT" &&
       devX.ctx.store.gestao.events.some(e => e.title === "Sessao local") &&
+      devX.ctx.store.games.every(g => g.part === 2 && g.clockElapsed === 1800) &&
+      devX.ctx.store.games.find(g => g.id === "g1").minutesByCipa["111111"] === 3600 &&
       devX.ctx.store.photosYouth === true &&
       devX.d.body.textContent.includes("Descendente externo adoptado") &&
       devX.errors.length === 0);

@@ -184,3 +184,15 @@ posterior prova-a e o mesmo registo editado dos dois lados continua
 conflito real agrupado. Jogos/eventos adoptam a Drive, metadados locais e
 registos so locais preservam-se, tombstones nao ressuscitam, shell Garrett
 republicado nao e conflito. Segunda sincronizacao igual: 0 fragmentos.
+
+## v8.149.0 — relogio legado canonicalizado na fusao
+
+A rev51 trazia `clockElapsed=3600` nos nove jogos Sheets terminados e
+1883,215 no Sub18 Monte. `clockElapsed` e o relogio da parte (0-1800),
+nunca o total: a migracao de contratos canonicaliza jogos terminados para
+parte 2 / 1800 e a transaccao `store-sync-merged` migra o store fundido
+antes de validar, incluindo quando o ambito do Mac repoe jogos da Drive.
+Eventos, minutos e duracao total derivada de jogo terminado nao mudam.
+Auditoria ao store real rev51 + local antigo: mutacao e store completos
+com 0 erros, 13 jogos / 2486 eventos / 44 atletas; duplicados antigos de
+plantel adversario ficam assinalados, sem correccao de identidade inventada.

@@ -6,7 +6,7 @@
 // valida estruturalmente store/base, sync (manifesto/fragmento) e video
 // (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
 //
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.148.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.149.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -805,6 +805,20 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.148.0";
   function migrateGame(g){
     if(!isObj(g)||future(g))return g;
     if(g.schemaVersion===undefined)g.schemaVersion=SCHEMA_VERSION;
+    // clockElapsed e sempre o relogio DA PARTE (0-1800), nunca o total.
+    // Importacoes legadas gravavam 3600 em jogos terminados e o registo
+    // ao vivo pode passar ligeiramente dos 30:00 da 2.a parte; ambos
+    // canonicalizam para 1800 na parte 2. A duracao total de um jogo
+    // terminado deriva de finished/part e os minutos/eventos nao mudam.
+    if(g.part!==undefined&&[1,2].indexOf(Number(g.part))<0)
+      g.part=Number(g.part)>1?2:1;
+    if(g.finished){g.part=2;g.clockStart=null;}
+    if(g.clockElapsed!==undefined&&g.clockElapsed!==null)
+      g.clockElapsed=Math.max(0,Math.min(1800,Number(g.clockElapsed)||0));
+    ["clockStart","clockHeartbeatAt"].forEach(function(k){
+      if(g[k]!==undefined&&g[k]!==null&&(!isNum(Number(g[k]))||Number(g[k])<0))
+        g[k]=null;
+    });
     if(!Array.isArray(g.events))g.events=[];
     g.events.forEach(migrateEvent);
     if(!g.origem)g.origem=g.teste?"teste":(g.events.some(function(e){return e.origem==="sheets";})?"sheets":"app");

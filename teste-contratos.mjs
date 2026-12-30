@@ -3,17 +3,17 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.148.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.148.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.148.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.148.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.148.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.148.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.148.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.148.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.148.0";
-import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.148.0";
-import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.148.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.149.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.149.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.149.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.149.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.149.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.149.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.149.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.149.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.149.0";
+import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.149.0";
+import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.149.0";
 
 
 const myTeam=(season,team,escalao,extra={})=>{const e=ORG.teamEntityFor(team,escalao,extra);
@@ -93,6 +93,27 @@ ok("contratos bloco B relogio ciclo reconciliacao atleta posjogo store", () => {
     finished:true,clockStart:null}).ok,true);
   assert.equal(C.validateClockLifecycle({part:3,clockElapsed:1801,
     finished:true,clockStart:10}).ok,false);
+  // Legado rev51: Sheets gravou total 3600 e Sub18 1883,215 na 2.a parte.
+  // Migracao canonicaliza relogio da parte sem tocar eventos/minutos.
+  const legado={games:[
+    {id:"sheets",events:[{id:"e1",t:3570,parte:2}],part:2,finished:true,
+      clockElapsed:3600,clockStart:123,minutesByCipa:{A7:3600}},
+    {id:"sub18",events:[{id:"e2",t:3580,parte:2}],part:2,finished:true,
+      clockElapsed:1883.215,clockStart:null,minutesByCipa:{A7:1883.215}}],
+    current:"sheets",atletas:{},treinos:[],posjogo:{games:{}}};
+  assert.equal(C.validateStoreMutation(legado).ok,false);
+  C.migrateStore(legado);
+  assert.deepEqual(legado.games.map(g=>[g.part,g.clockElapsed,g.clockStart]),
+    [[2,1800,null],[2,1800,null]]);
+  assert.equal(legado.games[0].events[0].t,3570);
+  assert.equal(legado.games[0].minutesByCipa.A7,3600);
+  assert.equal(C.validateStoreMutation(legado).ok,true);
+  ctx.store={games:[],current:null,atletas:{},treinos:[],posjogo:{games:{}}};
+  ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,s=>{
+    s.games=[{id:"sheets",events:[],part:2,finished:true,clockElapsed:3600}];
+    s.current="sheets";
+  });
+  assert.equal(ctx.store.games[0].clockElapsed,1800);
   assert.equal(C.validateReconciliationState({reconciliacao:{decisoes:[
     {id:"d1",addedEventIds:[]},{id:"d1"}]}}).ok,false);
   const store={games:[{id:"g1",events:[],part:1,clockElapsed:0},

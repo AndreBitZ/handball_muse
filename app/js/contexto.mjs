@@ -4,8 +4,8 @@
 // ctx.store/game/currentTab/liveView/... sao compatibilidade para os
 // modulos existentes: leem e escrevem na fonte unica, nunca numa copia.
 // Infra-estrutura (tokens, handles, promessas) fica fora do estado central.
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.148.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.148.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.149.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.149.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -145,6 +145,11 @@ export function mutateStore(type, mutator, options = {}) {
       if (snapshot) restoreObjectInPlace(store, snapshot, keys);
       return false;
     }
+    // Store vindo de sync/fusao entra sempre pela migracao canonica antes
+    // de validar: legado externo (ex. clockElapsed total 3600) nao pode
+    // ser recusado como erro novo nem reintroduzido por enforce de ambito.
+    if (type === ACTIONS.STORE_SYNC_MERGED)
+      HandballContracts.migrateStore(store);
     const report = storeMutationReport(store, options);
     const newErrors = report.errors.filter(e => !errorsBefore.has(e));
     if (newErrors.length) {
@@ -179,6 +184,7 @@ export function replaceStore(type, nextStore, options = {}) {
   const current = centralState.getState().domain.store;
   const errorsBefore = current && typeof current === "object"
     ? new Set(storeMutationReport(current, options).errors) : new Set();
+  HandballContracts.migrateStore(nextStore);
   const report = storeMutationReport(nextStore, options);
   const newErrors = report.errors.filter(e => !errorsBefore.has(e));
   if (newErrors.length && options.allowNewErrors !== true) {
