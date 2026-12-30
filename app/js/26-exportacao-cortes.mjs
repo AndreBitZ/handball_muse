@@ -1,10 +1,6 @@
-// handball_muse modulo 26-exportacao-cortes.mjs - timestamps YouTube.
-// Modulo PURO: ambito/categoria, plano de cortes, manifesto JSON/CSV e
-// nomes de ficheiro de timestamps sem acentos. Exportacao MP4 arquivada
-// a 28 Dez 2026; original completo no arquivo do repositorio.
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.153.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.153.0";
-import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.153.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.154.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.154.0";
+import { HandballClipConsultation } from "./27-consulta-cortes.mjs?v=v8.154.0";
 
 export const EXPORT_SCOPES = Object.freeze([
   { key: "confirmados", label: "Só confirmados" },
@@ -44,8 +40,6 @@ export function timestampsFileName(game, ext) {
   return "timestamps_" + gameSlug(game) + "." + (ext === "csv" ? "csv" : "json");
 }
 
-// Plano de timestamps: deduplica, ordena e recusa janelas invalidas,
-// sem inventar tempos nem depender de ficheiro local.
 export function buildExportPlan(game, metadata, options = {}) {
   const scope = EXPORT_SCOPES.some(s => s.key === options.scope)
     ? options.scope : "confirmados";
@@ -122,6 +116,10 @@ export function timestampsManifest(game, metadata, plan, options = {}) {
         startSeconds: item.startSeconds,
         endSeconds: item.endSeconds,
         durationSeconds: item.durationSeconds,
+        ...Object.fromEntries(["gameStartSeconds","gameEndSeconds",
+          "eventGameSecond","eventRealSecond","realStartSeconds",
+          "realEndSeconds","realDurationSeconds","mapMode",
+          "mapConfidence"].map(k => [k, c[k] ?? null])),
         youtubeUrl: meta.videoUrl
           ? HandballPostgameSync.hostedVideoTimestampUrl(meta.videoUrl, item.startSeconds)
           : null,
@@ -154,13 +152,17 @@ const csvField = value => {
 };
 export function timestampsCsv(manifest) {
   const head = "ordem,corte_id,estado,categorias,parte,inicio_s,fim_s," +
-    "duracao_s,inicio_video,fim_video,youtube,equipa,defende,numero,jogadora," +
+    "duracao_s,inicio_video,fim_video,jogo_inicio_s,jogo_fim_s,real_inicio_s,real_fim_s,real_duracao_s,mapeamento,confianca_mapeamento,youtube,equipa,defende,numero,jogadora," +
     "resultado,desfecho,tipo,zona,situacao,sistema,jogada_id,jogada_variante_id," +
     "jogada,jogada_fase,jogada_sistema,jogada_equipa,xg,xg_remates,confianca\n";
   const body = (manifest.clips || []).map(c => [
     c.order, c.clipId, c.status, (c.categories || []).join("|"),
     c.part ?? "", c.startSeconds, c.endSeconds, c.durationSeconds,
-    exportClock(c.startSeconds), exportClock(c.endSeconds), c.youtubeUrl || "",
+    exportClock(c.startSeconds), exportClock(c.endSeconds),
+    c.gameStartSeconds ?? "", c.gameEndSeconds ?? "",
+    c.realStartSeconds ?? "", c.realEndSeconds ?? "",
+    c.realDurationSeconds ?? "", c.mapMode || "",
+    c.mapConfidence || "", c.youtubeUrl || "",
     c.teamName, c.defendingTeamName, c.athlete?.numero ?? "",
     c.athlete?.nome || "", c.result, c.outcome, c.type, c.zone,
     c.situation, c.system, c.playId || "", c.playVariantId || "",

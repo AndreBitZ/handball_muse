@@ -1,7 +1,7 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.153.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.153.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.153.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.154.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.154.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.154.0";
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
@@ -10,6 +10,19 @@ const PART_MAX_SEC = 1800;
 const partSec = () => Math.min(PART_MAX_SEC, Math.max(0,
   (Number(ctx.game.clockElapsed)||0) + (ctx.game.clockStart ? (Date.now()-ctx.game.clockStart)/1000 : 0)));
 const clockSec = () => (ctx.game.part-1)*1800 + partSec();
+const realElapsedSec=(g,now=Date.now())=>g?.realStartedAt?
+ Math.max(0,Math.round(((g.realEndedAt||now)-g.realStartedAt)/1000)):null;
+const realStamp=(g,now=Date.now())=>({recordedAt:new Date(now).toISOString(),
+ realElapsed:realElapsedSec(g,now)});
+function markReal(g,kind,now=Date.now()){
+ if(kind==="inicio"&&!g.realStartedAt)g.realStartedAt=now;
+ if(kind==="fim-jogo")g.realEndedAt=now;
+ const run=g.clockStart&&kind!=="pausa"&&kind!=="time-out"?(now-g.clockStart)/1000:0;
+ const gameSecond=Math.round(((Number(g.part)||1)-1)*1800+
+  Math.min(1800,Math.max(0,(Number(g.clockElapsed)||0)+run)));
+ g.realTimeline=[...(Array.isArray(g.realTimeline)?g.realTimeline:[]),
+  {kind,part:Number(g.part)||1,gameSecond,...realStamp(g,now)}].slice(-200);
+ return g.realTimeline[g.realTimeline.length-1];}
 const fmtClock = s => s==null||!isFinite(Number(s)) ? "--:--" : String(Math.floor(s/60)).padStart(2,"0")+":"+String(Math.floor(s%60)).padStart(2,"0");
 const oppLabel = () => ctx.game.oppName || "Adversário";
 const homeLabel = () => ctx.game.homeName || "MinhaEquipa";
@@ -112,7 +125,7 @@ function addEvent(tipo, zona, extra){
   if(key===ctx.lastAddKey && nowMs-ctx.lastAddAt<600) return false; // anti-duplo-toque
   ctx.lastAddKey = key; ctx.lastAddAt = nowMs;
   const novoEvento={id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
-    t:Math.round(clockSec()), equipa:ctx.game.team,
+    t:Math.round(clockSec()), ...realStamp(ctx.game,nowMs), equipa:ctx.game.team,
     numero:ctx.game.player?ctx.game.player[0]:null, jogadora:ctx.game.player?semAcentos(ctx.game.player[1]):null,
     cipa:ctx.game.player&&ctx.game.player[2]?String(ctx.game.player[2]):null,
     resultado:ctx.pendingResult, tipo:tipo||null, zona:zona||null,
@@ -155,5 +168,5 @@ function addEvent(tipo, zona, extra){
   guidedLiveScroll(ctx.pairPrompt ? "#pairPicker" : "#liveRostersCard");
   return true;
 }
-export const api = registerModule("03-live-core.mjs", { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC });
-export { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC };
+export const api = registerModule("03-live-core.mjs", { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC, realElapsedSec, realStamp, markReal });
+export { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC, realElapsedSec, realStamp, markReal };

@@ -1,13 +1,14 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.153.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.153.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.154.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.154.0";
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
 const idbMirror = (...args) => callModule("idbMirror", ...args);
 const idbBoot = (...args) => callModule("idbBoot", ...args);
 const partSec = (...args) => callModule("partSec", ...args);
+const realElapsedSec = (...args) => callModule("realElapsedSec", ...args);
 const render = (...args) => callModule("render", ...args);
 const renderTimers = (...args) => callModule("renderTimers", ...args);
 const save = (...args) => callModule("save", ...args);
@@ -50,6 +51,9 @@ setInterval(() => {
   // So agora, depois de ler e fundir na store adoptada; base parcial nao adoptada.
 if(!ctx._coreAdopted)return; // nao mexer/gravar sobre store preliminar
   $("clock").textContent = fmtClock(partSec()); renderTimers();
+  const rc=$("realClock"),real=ctx.game?realElapsedSec(ctx.game):null;
+  if(rc)rc.textContent=real==null?"Real --:--":"Real "+fmtClock(real)+
+   " · paragens "+fmtClock(Math.max(0,real-clockSec()));
   const now=Date.now(),delta=(now-ctx.lastMinuteTick)/1000;ctx.lastMinuteTick=now;
   if(ctx.game&&ctx.game.clockStart&&!ctx.game.finished){
     ctx.mutateGame(ctx.domainActions.CLOCK_CHANGED,g=>{g.clockHeartbeatAt=now;},
@@ -339,7 +343,7 @@ function bootLockUi(locked){
   if(locked){
     const live=document.getElementById("panel-live");
     if(live)live.hidden=true;
-    [document.querySelector(".score"),$("clock"),$("partLabel"),$("clockBtn"),
+    [document.querySelector(".score"),$("clock"),$("realClock"),$("partLabel"),$("clockBtn"),
      $("partBtn"),$("endBtn"),$("undoBtn"),$("exportBtn"),$("jsonBtn"),$("xgChip"),$("liveViewNav")]
       .forEach(el=>{if(el)el.style.display="none";});
   }

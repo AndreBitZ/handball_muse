@@ -1,7 +1,7 @@
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.153.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.153.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.153.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.153.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.154.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.154.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.154.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.154.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -264,7 +264,14 @@ function confidenceFor(events, sevenCoverage, terminal = true, calibration = nul
     level = capConfidence(level, override);
     reasons.push("ressalto/desfecho incerto");
   }
-  if (calibration) {
+  if (calibration?.mode === "real") {
+    if (calibration.anchors < 2) level = capConfidence(level, "media");
+    reasons.push("tempo real calibrado (" + calibration.anchors + " anchor(s))");
+  } else if (calibration?.mode === "jogo-interpolado") {
+    level = capConfidence(level, calibration.maxErrorSeconds > 5 ? "baixa" : "media");
+    reasons.push("sem tempo real: interpolação de jogo, confiança menor" +
+      (calibration.maxErrorSeconds > 5 ? ", erro máx. " + calibration.maxErrorSeconds + "s" : ""));
+  } else if (calibration) {
     if (!calibration.points) {
       if (!calibration.offsetDefined && !calibration.offsetSeconds) {
         level = capConfidence(level, "baixa");
@@ -311,7 +318,8 @@ function baseClip(game, metadata, rosters, spec) {
   const defendingTeam = spec.defendingTeam === undefined
     ? otherTeam(attackingTeam) : spec.defendingTeam;
   const seven = sevenContext(game, rosters, attackingTeam, Number(main.t), main.situacao);
-  const calibration = calibrationFor(metadata, partOf(main));
+  const calibration = { ...calibrationFor(metadata, partOf(main)),
+    mode: mainWindow.mapMode, anchors: mainWindow.anchors };
   const confidence = confidenceFor(spec.events, seven.sevenCoverage,
     spec.terminal === true, calibration, spec.confidence || null, main,
     seven.sevenIssues);
@@ -337,6 +345,14 @@ function baseClip(game, metadata, rosters, spec) {
     gameStartSeconds: Math.round(Number(first.t)),
     gameEndSeconds: Math.round(Number(last.t)),
     eventGameSecond: Math.round(Number(main.t)),
+    eventRealSecond: mainWindow.realSecond,
+    realStartSeconds: firstWindow.realStartSeconds,
+    realEndSeconds: lastWindow.realEndSeconds,
+    realDurationSeconds: firstWindow.realStartSeconds != null &&
+      lastWindow.realEndSeconds != null
+      ? Math.max(0, lastWindow.realEndSeconds - firstWindow.realStartSeconds) : null,
+    mapMode: mainWindow.mapMode,
+    mapConfidence: mainWindow.mapConfidence,
     videoEventSecond: mainWindow.eventSecond,
     startSeconds: firstWindow.startSeconds,
     endSeconds: Math.max(firstWindow.startSeconds, lastWindow.endSeconds),
@@ -387,6 +403,10 @@ function baseClip(game, metadata, rosters, spec) {
     eventGameSecond: clip.eventGameSecond,
     gameStartSeconds: clip.gameStartSeconds,
     gameEndSeconds: clip.gameEndSeconds,
+    eventRealSecond: clip.eventRealSecond,
+    realStartSeconds: clip.realStartSeconds,
+    realEndSeconds: clip.realEndSeconds,
+    mapMode: clip.mapMode,
     offsetSeconds: calibration.offsetSeconds,
     eventIds: clip.eventIds, team: clip.team,
     defendingTeam: clip.defendingTeam, athlete: clip.athlete,

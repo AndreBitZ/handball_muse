@@ -1,17 +1,17 @@
 // So agora, depois de ler e fundir na store adoptada; base parcial nao adoptada.
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
-import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.153.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.153.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.153.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.153.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.153.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.153.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.153.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.153.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.153.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.153.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.153.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
+import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.154.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.154.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.154.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.154.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.154.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.154.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.154.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.154.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.154.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.154.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.154.0";
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
 const setupTabs = (...args) => callModule("setupTabs", ...args);
@@ -213,7 +213,7 @@ function newGame(name){
     teamName:mine||"A minha equipa", competition:"Campeonato",
     jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, onCourt:[], onCourtByTeam:{MinhaEquipa:[],"Adversário":[]}, lineupStints:[], minutesByCipa:{}, minutesByCourt:{MinhaEquipa:{},"Adversário":{}}, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
-    schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
+    schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, realStartedAt:null, realEndedAt:null, realTimeline:[], part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
 const _rawStore = localStorage.getItem("muse_andebol_v2");
 let _parsedLocal=null; try{ _parsedLocal=JSON.parse(_rawStore||"null"); }catch(e){}

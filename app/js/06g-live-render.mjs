@@ -1,13 +1,13 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.153.0";
-import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.153.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.153.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.153.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.153.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.153.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.153.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.153.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.153.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.154.0";
+import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.154.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.154.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.154.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.154.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.154.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.154.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.154.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.154.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -45,11 +45,13 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.153.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.153.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.153.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.153.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.154.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.154.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.154.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.154.0";
 // __HM_BODY__
+const markReal=(...a)=>callModule("markReal",...a);
+const realStamp=(...a)=>callModule("realStamp",...a);
 // Prioridade 4: cada vista Ao vivo constroi-se so quando esta visivel.
 // Contentores dinamicos das vistas escondidas sao limpos para nao manter
 // milhares de nos mortos no DOM; a estrutura/botoes estaticos ficam.
@@ -428,11 +430,12 @@ export function registarTimeOut(equipa){
     const elapsed=partSec();
     ctx.mutateGame(ctx.domainActions.CLOCK_CHANGED,g=>{
       g.clockElapsed=elapsed; g.clockStart=null; g.clockHeartbeatAt=null;
+      markReal(g,"time-out");
     },{validate:"lifecycle"});
     clearTimeout(ctx._clockCapTimer); setWakeLock(false);
   }
   const novoTimeout={id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
-    t, equipa, numero:null, jogadora:null, cipa:null, resultado:"Time-out",
+    t, ...realStamp(ctx.game), equipa, numero:null, jogadora:null, cipa:null, resultado:"Time-out",
     tipo:null, zona:null, zonaBaliza:null, jogada:null, situacao:ctx.game.situacao,
     gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
     lineups:HandballPlusMinus.lineupSnapshot(ctx.game),
@@ -472,6 +475,7 @@ $("clockBtn").onclick = () => {
     const elapsed=partSec();
     ctx.mutateGame(ctx.domainActions.CLOCK_CHANGED,g=>{
       g.clockElapsed=elapsed; g.clockStart=null; g.clockHeartbeatAt=null;
+      markReal(g,"pausa");
     },{validate:"lifecycle"});
     clearTimeout(ctx._clockCapTimer); setWakeLock(false);
   }else{
@@ -480,9 +484,13 @@ $("clockBtn").onclick = () => {
       renderClockPartButtons(); return;
     }
     const startedAt=Date.now();
+    const kind=!ctx.game.realStartedAt?"inicio":
+      (ctx.game.part===2&&!(Number(ctx.game.clockElapsed)>0)&&
+       !(ctx.game.realTimeline||[]).some(x=>x.kind==="inicio-parte2"))
+       ?"inicio-parte2":"retoma";
     ctx.mutateGame(ctx.domainActions.CLOCK_CHANGED,g=>{
       g._clockStarted=true; g.clockStart=startedAt; g.clockHeartbeatAt=startedAt;
-      g.clockRecoveredPaused=false;
+      g.clockRecoveredPaused=false; markReal(g,kind,startedAt);
     },{validate:"lifecycle"});
     setWakeLock(true); scheduleClockCap();
   }
@@ -497,6 +505,7 @@ $("partBtn").onclick = () => {
   clearTimeout(ctx._clockCapTimer);
   ctx.mutateGame(ctx.domainActions.GAME_LIFECYCLE_CHANGED,g=>{
     HandballPlusMinus.closeLineupStints(g,1800);
+    markReal(g,"fim-parte");
     g.part=2; g._clockStarted=false; g.clockElapsed=0; g.clockStart=null;
     g.clockHeartbeatAt=null; g.courtFlip=false;
   },{validate:"lifecycle"});
@@ -512,6 +521,7 @@ $("endBtn").onclick = () => {
   const elapsed=partSec(), finishedGameId=ctx.game.id;
   ctx.mutateGame(ctx.domainActions.GAME_LIFECYCLE_CHANGED,g=>{
     g.clockElapsed=elapsed; g.clockStart=null; g.clockHeartbeatAt=null;
+    markReal(g,"fim-jogo");
     HandballPlusMinus.closeLineupStints(g,(g.part-1)*1800+elapsed);
     g.finished=true;
   },{validate:"lifecycle"});

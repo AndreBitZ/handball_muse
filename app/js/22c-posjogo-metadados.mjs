@@ -1,22 +1,34 @@
-// handball_muse dominio pos-jogo: 22c-posjogo-metadados.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
 // Metadados por jogo, fusao por campo, tombstones, scrub e resumo.
-import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.153.0";
-import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.153.0";
+import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.154.0";
+import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.154.0";
 
-export function eventVideoWindow(metadata, event) {
-  const at = eventPartAndSecond(event);
-  if (!at) return null;
-  const meta = normalizeGameMeta(metadata);
-  const margin = videoMarginForEvent(meta, event);
-  const eventSecond = Math.max(0, Math.round(meta.videoOffsets[at.part] + at.eventSecond));
-  return {
-    part: at.part, category: margin.category,
-    before: margin.before, after: margin.after,
-    eventSecond,
-    startSeconds: Math.max(0, eventSecond - margin.before),
-    endSeconds: eventSecond + margin.after
-  };
-}
+const interpOff=(a,x)=>{const p=[...a].sort((u,v)=>u.x-v.x);
+ if(x<=p[0].x)return p[0].off;if(x>=p[p.length-1].x)return p[p.length-1].off;
+ for(let i=1;i<p.length;i++)if(x<=p[i].x){const u=p[i-1],v=p[i];
+  return u.off+(v.off-u.off)*(v.x===u.x?0:(x-u.x)/(v.x-u.x));}};
+export function eventVideoWindow(metadata,event){
+ const at=eventPartAndSecond(event);if(!at)return null;
+ const meta=normalizeGameMeta(metadata),margin=videoMarginForEvent(meta,event);
+ const pts=meta.calibrationPoints.filter(p=>p.part===at.part);
+ const real=event?.realElapsed!=null&&isFinite(Number(event.realElapsed))?
+  Number(event.realElapsed):null;
+ const ra=pts.filter(p=>p.realSecond!=null)
+  .map(p=>({x:p.realSecond,off:p.videoSecond-p.realSecond}));
+ let sec,mode,conf,anchors;
+ if(real!==null&&ra.length){sec=real+interpOff(ra,real);mode="real";
+  anchors=ra.length;conf=anchors>=2?"alta":"media";}
+ else if(pts.length){sec=at.eventSecond+interpOff(
+  pts.map(p=>({x:p.eventSecond,off:p.impliedOffset})),at.eventSecond);
+  mode="jogo-interpolado";anchors=pts.length;conf="baixa";}
+ else{sec=meta.videoOffsets[at.part]+at.eventSecond;mode="offset";
+  anchors=0;conf="baixa";}
+ sec=Math.max(0,Math.round(sec));
+ return{part:at.part,category:margin.category,before:margin.before,
+  after:margin.after,gameSecond:at.gameSecond,realSecond:real,
+  mapMode:mode,mapConfidence:conf,anchors,eventSecond:sec,
+  startSeconds:Math.max(0,sec-margin.before),endSeconds:sec+margin.after,
+  realStartSeconds:real===null?null:Math.max(0,Math.round(real-margin.before)),
+  realEndSeconds:real===null?null:Math.round(real+margin.after)};}
 
 function normalizeGameMeta(raw) {
   const g = isObj(raw) ? raw : {};

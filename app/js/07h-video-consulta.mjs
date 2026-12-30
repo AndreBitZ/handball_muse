@@ -1,11 +1,8 @@
-// handball_muse dominio video: 07h-video-consulta.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.153.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.153.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.153.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.153.0";
-// Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
-// de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.154.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.154.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.154.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.154.0";
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
@@ -26,12 +23,11 @@ const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
-// handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.153.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.153.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.153.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.153.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.153.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.154.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.154.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.154.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.154.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.154.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
@@ -193,7 +189,7 @@ export function consultationCardRows(g,clips,myIds,groupsByRepId){
       <span><b>${escHtml(clip.label)}</b> ${clipStatusBadge(clip)}${clipHealthBadge(health[clip.id])}${group&&group.duplicateIds.length?` <span class="clipStatusBadge">${group.duplicateIds.length+1} representações · 1 lance</span>`:""}
       <small>${escHtml(context)}</small></span></div>
       <div class="automaticClipTags">${chips.map(chip=>`<i>${escHtml(chip)}</i>`).join("")}</div>
-      <small class="clipConsultWindow">YouTube ${windowLabel} · ${Math.max(0,clip.endSeconds-clip.startSeconds)}s · ${escHtml(clipConfidenceText(clip))}</small>
+      <small class="clipConsultWindow">Jogo ${fmtClock(clip.gameStartSeconds??clip.eventGameSecond)}–${fmtClock(clip.gameEndSeconds??clip.eventGameSecond)}${clip.realStartSeconds!=null?" · Real "+fmtClock(clip.realStartSeconds)+"–"+fmtClock(clip.realEndSeconds):" · sem real"} · Vídeo ${windowLabel} · ${Math.max(0,clip.endSeconds-clip.startSeconds)}s · ${escHtml(clip.mapMode||"offset")} · ${escHtml(clipConfidenceText(clip))}</small>
       <div class="clipConsultItemActions">
         <button class="hm-btn" type="button" data-consult-play="${escHtml(clip.id)}" ${meta.videoId&&clip.status!=="rejeitado"?"":"disabled"}>${clip.status==="rejeitado"?"Rejeitado":"▶ Ver corte"}</button>
         ${youtube?`<a href="${escHtml(youtube)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube ${fmtClock(clip.startSeconds)}</a>`:""}

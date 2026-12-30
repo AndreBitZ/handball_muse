@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.153.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.153.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.153.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.153.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.153.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.153.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.153.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.154.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.154.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.154.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.154.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.154.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.154.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.154.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);

@@ -1,16 +1,10 @@
-import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.153.0";
-// handball_muse dominio pos-jogo: 22a-posjogo-base.mjs (bloco C, extraido de 22-posjogo-sync.mjs sem mudar comportamento).
-// Base pura: URL/margens/calibracao/MP4/cortes/exportacao/seleccoes.
-// Modulo PURO: contrato de metadados pos-jogo (YouTube nao listado,
-//   de cortes por ID. O video nunca vai para a Drive; MP4 local fica no
-//   aparelho (referencia local nunca sincroniza).
+import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.154.0";
 
 export const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 export const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 export const iso = v => (typeof v === "string" && v ? v : null);
 export const numOrNull = v => (v === null || v === undefined || v === "" || !Number.isFinite(Number(v)) ? null : Number(v));
 
-// mas nunca servem de contrabando para credenciais, frames/audio, blob,
 export const POSTGAME_SCHEMA_VERSION = 1;
 const UNKNOWN_DROP_KEY = /^(?:__proto__|constructor|prototype)$|api[-_]?key|client[-_]?secret|access[-_]?token|refresh[-_]?token|token$|password|passwd|secret|credential|authorization|cookie|session[-_]?token|blob|object[-_]?url|local[-_]?path|file[-_]?path|path$|local[-_]?file|frame(?:s|data)?$|audio(?:data|samples?)?$|base64|data[-_]?url/i;
 const UNKNOWN_DROP_VALUE = /(?:^|[\s"'(])(?:blob:|file:|data:(?:image|audio|video|application)\/[^\s]*;base64,|\/(?:Users|home|private|var|tmp|Volumes)\/|[A-Za-z]:\\Users\\)/i;
@@ -150,12 +144,14 @@ function normalizeCalibrationPoint(raw) {
   const part = Number(raw.part) === 2 ? 2 : 1;
   const eventSecond = numOrNull(raw.eventSecond);
   const videoSecond = numOrNull(raw.videoSecond);
+  const realSecond = numOrNull(raw.realSecond);
   if (eventSecond === null || videoSecond === null || eventSecond < 0 || videoSecond < 0) return null;
   return withUnknown(raw, {
     id: String(raw.id).slice(0, 80),
     eventId: raw.eventId ? String(raw.eventId).slice(0, 80) : null,
     part,
     eventSecond: Math.round(eventSecond),
+    realSecond: realSecond === null || realSecond < 0 ? null : Math.round(realSecond),
     videoSecond: Math.round(videoSecond),
     impliedOffset: Math.round(videoSecond - eventSecond),
     label: String(raw.label || "").slice(0, 140),
@@ -188,7 +184,8 @@ export function calibrationSummary(rawPoints) {
     const offset = median(partPoints.map(p => p.impliedOffset));
     const errors = offset === null ? [] : partPoints.map(p => Math.abs(p.impliedOffset - offset));
     byPart[part] = {
-      part, points: partPoints.length, offset,
+      part, points: partPoints.length,
+      realPoints: partPoints.filter(p => p.realSecond != null).length, offset,
       maxErrorSeconds: errors.length ? Math.max(...errors) : null,
       meanErrorSeconds: errors.length
         ? Math.round((errors.reduce((n, v) => n + v, 0) / errors.length) * 10) / 10 : null
@@ -392,6 +389,12 @@ export function normalizeClip(raw, gameId) {
     gameStartSeconds: cleanSecond(raw.gameStartSeconds),
     gameEndSeconds: cleanSecond(raw.gameEndSeconds),
     eventGameSecond: cleanSecond(raw.eventGameSecond),
+    eventRealSecond: cleanSecond(raw.eventRealSecond),
+    realStartSeconds: cleanSecond(raw.realStartSeconds),
+    realEndSeconds: cleanSecond(raw.realEndSeconds),
+    realDurationSeconds: cleanSecond(raw.realDurationSeconds),
+    mapMode: cleanToken(raw.mapMode),
+    mapConfidence: cleanToken(raw.mapConfidence),
     videoEventSecond: cleanSecond(raw.videoEventSecond),
     startSeconds: start,
     endSeconds: end === null ? null : Math.max(start || 0, end),

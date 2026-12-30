@@ -1,9 +1,9 @@
 // handball_muse dominio video: 07c-video-base-cortes.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.153.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.153.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.153.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.153.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.154.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.154.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.154.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.154.0";
 // Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -27,10 +27,10 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.153.0";
-import { exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.153.0";
-import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.153.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.153.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.154.0";
+import { exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.154.0";
+import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.154.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.154.0";
 // __HM_BODY__
 // Video activo so YouTube nao listado, pos-jogo e nunca na Drive.
 // Metadados antigos MP4/analise/POC/tracking continuam preservados e
@@ -203,7 +203,7 @@ export function videoSectionHtml(g){
   const calibrationRows=summary.points.map(point=>{
     const partSummary=summary.byPart[point.part];
     const error=partSummary.offset==null?null:point.impliedOffset-partSummary.offset;
-    return `<div class="videoCalibrationRow"><span><b>${point.part}.ª parte</b> · ${escHtml(point.label||"evento conhecido")}<small>evento ${fmtClock(point.eventSecond)} na parte · vídeo ${fmtClock(point.videoSecond)} · offset implícito ${fmtClock(Math.max(0,point.impliedOffset))}${error==null?"":" · desvio "+(error>0?"+":"")+error+"s"}</small></span>${canEdit?`<button class="hm-btn" type="button" data-calibration-remove="${escHtml(point.id)}">Remover</button>`:""}</div>`;
+    return `<div class="videoCalibrationRow"><span><b>${point.part}.ª parte</b> · ${escHtml(point.label||"evento conhecido")}<small>jogo ${fmtClock(point.eventSecond)} na parte${point.realSecond==null?" · sem tempo real":" · real "+fmtClock(point.realSecond)} · vídeo ${fmtClock(point.videoSecond)} · offset implícito ${fmtClock(Math.max(0,point.impliedOffset))}${error==null?"":" · desvio "+(error>0?"+":"")+error+"s"}</small></span>${canEdit?`<button class="hm-btn" type="button" data-calibration-remove="${escHtml(point.id)}">Remover</button>`:""}</div>`;
   }).join("");
   const marginRows=HandballPostgameSync.VIDEO_MARGIN_CATEGORIES.map(cat=>{
     const margin=meta.margins[cat.key];
@@ -259,7 +259,7 @@ export function videoSectionHtml(g){
   ${sanitizeVideoUrl(meta.videoUrl)?`<a href="${escHtml(sanitizeVideoUrl(meta.videoUrl))}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button class="hm-btn" id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
 
   <details class="hm-card videoCard"><summary>Calibração por lances conhecidos (opcional)</summary>
-  <p class="hint">Só se os tempos estiverem desalinhados: marca 2–3 lances conhecidos em cada parte.</p>
+  <p class="hint">Lances conhecidos: com tempo real, vídeo = anchor + (real − real do anchor). Sem real, interpola tempo de jogo, confiança menor.</p>
   <div class="videoCalibrationSummary">
     <span><b>1.ª parte</b> ${summary.byPart[1].points} ponto(s)${summary.byPart[1].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[1].offset))+" · erro máx. "+summary.byPart[1].maxErrorSeconds+"s"}</span>
     <span><b>2.ª parte</b> ${summary.byPart[2].points} ponto(s)${summary.byPart[2].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[2].offset))+" · erro máx. "+summary.byPart[2].maxErrorSeconds+"s"}</span>

@@ -1,11 +1,11 @@
 // handball_muse dominio ao-vivo: 06e-live-eventos.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.153.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.153.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.153.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.153.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.153.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.153.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.153.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.154.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.154.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.154.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.154.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.154.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.154.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.154.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -43,8 +43,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.153.0";
-import { render } from "./06g-live-render.mjs?v=v8.153.0";
+import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.154.0";
+import { render } from "./06g-live-render.mjs?v=v8.154.0";
 // __HM_BODY__
 // Etapa 1: edicao geral de evento registado. Mesmo id (merge/tombstones
 // intactos), confirmacao com resumo e auditoria antes/depois no evento.
@@ -103,7 +103,7 @@ export function openEventEditor(index,opts={}){
       ${EDIT_SHOTS.map(z=>`<option ${z===shotVal?"selected":""}>${z}</option>`).join("")}</select></label>
     <label>Situação <select id="editSituacao"><option value="" ${!ev.situacao?"selected":""}>Situação desconhecida</option>${SITUACOES.map(x=>`<option ${x===ev.situacao?"selected":""}>${x}</option>`).join("")}</select></label>
     <label>Tempo total mm:ss <input id="editTempo" value="${semTempo?"":fmtClock(ev.t)}" placeholder="${semTempo?"tempo desconhecido":""}" inputmode="numeric" style="width:150px"></label>
-    <p class="hint">${semTempo
+    <p class="hint">${ev.realElapsed!=null?"Real "+fmtClock(ev.realElapsed)+" (edição não reescreve). ":"Sem tempo real. "}${semTempo
       ? "Este evento veio sem tempo (reconciliação): deixar vazio mantém tempo/parte desconhecidos, sem inventar. Só preencher se souberes o tempo real."
       : "A parte deriva do tempo total: antes de 30:00 é 1.ª parte, depois é 2.ª. Apagar o tempo marca-o como desconhecido."} Marcador e agregados recalculam ao gravar.</p>
     <p class="row"><button class="hm-btn hm-btn-primary" id="editSave" style="flex:1;padding:14px">Gravar edição</button>
@@ -161,7 +161,7 @@ export function openEventEditor(index,opts={}){
       contraparteJogadora:ev.contraparteJogadora||null,contraparteCipa:ev.contraparteCipa||null,
       contrapartePapel:ev.contrapartePapel||null,
       resultado:ev.resultado,tipo:ev.tipo||null,zona:ev.zona||null,situacao:ev.situacao||null,
-      t:ev.t??null,parte:ev.parte??null,tempoDesconhecido:!!ev.tempoDesconhecido||ev.t==null};
+      t:ev.t??null,parte:ev.parte??null,tempoDesconhecido:!!ev.tempoDesconhecido||ev.t==null,recordedAt:ev.recordedAt||null,realElapsed:ev.realElapsed??null};
     if(!confirm("Gravar edição?\n\nAntes: "+eventSummary(ev,game)+"\nDepois: "+eventSummary(Object.assign({},ev,depois),game)))return;
     try{
       ctx.mutateGame(ctx.domainActions.EVENT_UPDATED,g=>{

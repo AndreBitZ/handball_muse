@@ -269,4 +269,19 @@ check("conflitos reais agrupam por jogo com resumo curto", () => {
   assert.ok(summary.length < 220, summary);
 });
 
+
+check("tempo real jogo evento sobrevive extractRecords sync", () => {
+  const s = store();
+  s.games[0].realStartedAt = 1700000000000;
+  s.games[0].realEndedAt = 1700005400000;
+  s.games[0].realTimeline = [{ kind: "inicio", part: 1, gameSecond: 0,
+    realElapsed: 0, recordedAt: "2026-12-30T10:00:00.000Z" }];
+  s.games[0].events[0].recordedAt = "2026-12-30T10:10:00.000Z";
+  s.games[0].events[0].realElapsed = 600;
+  const recs = HandballSmartSync.extractRecords(s);
+  const text = JSON.stringify(recs instanceof Map ? [...recs.values()] : recs);
+  assert.ok(text.includes("realStartedAt") && text.includes("realTimeline") &&
+    text.includes('"realElapsed":600') && text.includes("2026-12-30T10:10"));
+});
+
 console.log(n + "/" + n + " testes sync inteligente OK");

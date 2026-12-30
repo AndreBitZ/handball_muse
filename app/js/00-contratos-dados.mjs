@@ -1,12 +1,5 @@
 // @ts-check
-// handball_muse modulo 00-contratos-dados.mjs
-// unica, incluindo mutacoes em tempo real (evento, plantel, campo,
-// minutos, relogio/ciclo, store, atletas, sync/migracao/reconciliacao/
-// importacao e pos-jogo).
-// valida estruturalmente store/base, sync (manifesto/fragmento) e video
-// (pos-jogo/cortes) de forma aditiva e nao destrutiva. Nunca apaga campos
-//
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.153.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.154.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -51,6 +44,8 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.153.0";
     if(e.situacao!==undefined&&e.situacao!==""&&SITUACOES.indexOf(e.situacao)<0)
       r.warnings.push("evento: situacao nao catalogada '"+e.situacao+"'");
     if(e.t!==undefined&&(!isNum(e.t)||e.t<0))r.errors.push("evento: tempo invalido");
+    if(e.realElapsed!=null&&Number(e.realElapsed)<0)r.errors.push("evento: realElapsed invalido");
+    if(e.recordedAt!=null&&!/^\d{4}-\d{2}-\d{2}T/.test(e.recordedAt))r.errors.push("evento: recordedAt invalido");
     if(e.parte!==undefined&&[1,2].indexOf(e.parte)<0)r.warnings.push("evento: parte fora de 1-2");
     if(e.numero!==undefined&&e.numero!==null&&(!isNum(Number(e.numero))||Number(e.numero)<0))
       r.errors.push("evento: numero invalido");
@@ -181,10 +176,17 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.153.0";
     if(g.clockElapsed!==undefined&&g.clockElapsed!==null&&
        (!isNum(Number(g.clockElapsed))||Number(g.clockElapsed)<0||Number(g.clockElapsed)>1800))
       r.errors.push("relogio: clockElapsed fora de 0-1800");
-    ["clockStart","clockHeartbeatAt"].forEach(function(k){
+    ["clockStart","clockHeartbeatAt","realStartedAt","realEndedAt"].forEach(function(k){
       if(g[k]!==undefined&&g[k]!==null&&(!isNum(Number(g[k]))||Number(g[k])<0))
         r.errors.push("relogio: "+k+" invalido");
     });
+    if(g.realStartedAt&&g.realEndedAt&&Number(g.realEndedAt)<Number(g.realStartedAt))
+      r.errors.push("relogio: realEndedAt anterior a realStartedAt");
+    if(g.realTimeline!==undefined&&(!Array.isArray(g.realTimeline)||
+       g.realTimeline.some(function(x){return !isObj(x)||
+        ["inicio","pausa","retoma","time-out","fim-parte","inicio-parte2",
+         "fim-jogo"].indexOf(x.kind)<0||Number(x.realElapsed)<0;})))
+      r.errors.push("relogio: realTimeline invalida");
     if(g.clockStart&&g.clockHeartbeatAt&&Number(g.clockHeartbeatAt)<Number(g.clockStart))
       r.warnings.push("relogio: batimento anterior ao arranque");
     if(g.finished&&g.clockStart)
@@ -329,8 +331,6 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.153.0";
     source.errors.forEach(function(m){target.errors.push(prefix?prefix+" "+m:m);});
     source.warnings.forEach(function(m){target.warnings.push(prefix?prefix+" "+m:m);});
   }
-  // Validacao da gestao vive em 00h (fabrica injectada, sem ciclo);
-  // re-exportada abaixo via HandballContracts, API inalterada.
   const {validateGestao,validateGestaoMutation}=createGestaoContracts(
     {isObj,isNum,report,finish,mergeReport});
   function validateVideoClip(clip,label){
@@ -798,6 +798,8 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.153.0";
     if(e.schemaVersion===undefined)e.schemaVersion=SCHEMA_VERSION;
     if(!e.origem)e.origem=e.fonte==="Sheets"?"sheets":(e.fonte==="FAP"?"fap":"app");
     e.origem=origemValida(e.origem);
+    if(e.realElapsed!=null)e.realElapsed=Number(e.realElapsed)>=0?Math.round(e.realElapsed):null;
+    if(e.recordedAt!=null&&!/^\d{4}-\d{2}-\d{2}T/.test(e.recordedAt))e.recordedAt=null;
     if(!isNum(e.confiancaScore))e.confiancaScore=eventConfidence(e);
     e.confianca=nivel(e.confiancaScore);
     return e;
@@ -806,19 +808,16 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.153.0";
     if(!isObj(g)||future(g))return g;
     if(g.schemaVersion===undefined)g.schemaVersion=SCHEMA_VERSION;
     // clockElapsed e sempre o relogio DA PARTE (0-1800), nunca o total.
-    // Importacoes legadas gravavam 3600 em jogos terminados e o registo
-    // ao vivo pode passar ligeiramente dos 30:00 da 2.a parte; ambos
-    // canonicalizam para 1800 na parte 2. A duracao total de um jogo
-    // terminado deriva de finished/part e os minutos/eventos nao mudam.
     if(g.part!==undefined&&[1,2].indexOf(Number(g.part))<0)
       g.part=Number(g.part)>1?2:1;
     if(g.finished){g.part=2;g.clockStart=null;}
     if(g.clockElapsed!==undefined&&g.clockElapsed!==null)
       g.clockElapsed=Math.max(0,Math.min(1800,Number(g.clockElapsed)||0));
-    ["clockStart","clockHeartbeatAt"].forEach(function(k){
+    ["clockStart","clockHeartbeatAt","realStartedAt","realEndedAt"].forEach(function(k){
       if(g[k]!==undefined&&g[k]!==null&&(!isNum(Number(g[k]))||Number(g[k])<0))
         g[k]=null;
     });
+    if(g.realTimeline!==undefined&&!Array.isArray(g.realTimeline))g.realTimeline=[];
     if(!Array.isArray(g.events))g.events=[];
     g.events.forEach(migrateEvent);
     if(!g.origem)g.origem=g.teste?"teste":(g.events.some(function(e){return e.origem==="sheets";})?"sheets":"app");
@@ -897,8 +896,6 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.153.0";
     r.schemaVersion=SCHEMA_VERSION;
     return finish(r);
   }
-  // Projecao por entidades para IndexedDB. Jogos sem eventos embutidos;
-  // eventos com chaves de indice desnormalizadas. Nao altera o store.
   function projectEntities(store){
     var s=clone(store||{}); migrateStore(s);
     var games=[],events=[],athletes=[],trainings=[];
