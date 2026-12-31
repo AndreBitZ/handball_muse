@@ -5,10 +5,10 @@
 // o que falta fica em bucket "sem registo" com denominador visivel.
 // Amostra manda na linguagem: tendencia so e destacada com n suficiente.
 import { escHtml, semAcentos, xgOf, isAnnulledEvent, isShotEvent,
-  isLossEventForTeam, zoneOfEvent } from "./01a-nucleo-estatistico.mjs?v=v8.160.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
-import { playbookGameStats } from "./33-playbook-eficacia.mjs?v=v8.160.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.160.0";
+  isLossEventForTeam, zoneOfEvent } from "./01a-nucleo-estatistico.mjs?v=v8.161.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
+import { playbookGameStats } from "./33-playbook-eficacia.mjs?v=v8.161.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.161.0";
 
 const fold = v => semAcentos(String(v || "")).toLowerCase().trim();
 const f2 = v => v == null || !Number.isFinite(v) ? "—" : v.toFixed(2).replace(".", ",");
@@ -342,8 +342,7 @@ function dimensionHtml(title, dim, note) {
   if (!dim.rows.length)
     return `<h4>${escHtml(title)}</h4><p class="relEmpty">Sem remates registados nesta leitura.</p>`;
   const max = Math.max(...dim.rows.map(r => r.remates), 1);
-  return `<h4>${escHtml(title)}</h4><p class="hint">${escHtml(note)}
-    Cobertura ${dim.rematesConhecidos}/${dim.denominadorRemates} remates (${pct(dim.rematesConhecidos, dim.denominadorRemates)}).</p>` +
+  return `<h4>${escHtml(title)}</h4><p class="hint">Cobertura ${dim.rematesConhecidos}/${dim.denominadorRemates} remates (${pct(dim.rematesConhecidos, dim.denominadorRemates)}).</p>` +
     dim.rows.slice(0, 8).map(r => `<div class="gameRow"><span>
       <b>${escHtml(r.label)}</b> · ${r.remates}/${dim.denominadorRemates} remates (${pct(r.remates, dim.denominadorRemates)})
       · amostra ${escHtml(r.amostra)} · ${r.jogos} jogo(s)
@@ -357,13 +356,13 @@ export function opponentTendenciesHtml(games, team, options = {}) {
   const st = opponentTendencies(games, team, options);
   const t = st.totals;
   if (!t.jogos)
-    return `<p class="relEmpty">Sem jogos terminados reais desta adversária no recorte. Tendências não são inventadas a partir da FAP.</p>`;
+    return `<p class="relEmpty">Sem jogos terminados reais desta adversária no recorte.</p>`;
   const plays = st.jogadas.length ? st.jogadas.slice(0, 8).map(r =>
     `<div class="gameRow"><span><b>${escHtml(r.label)}</b>${r.phase ? " · " + escHtml(r.phase) : ""}${r.system ? " · " + escHtml(r.system) : ""}${r.legacy ? " · legado sem ID" : ""}
     <br><small>${r.posses} posses ligadas (amostra ${escHtml(r.amostra)}; ${r.jogos} jogo(s)) · ${r.golos} golos (${f2(r.golosPorPosse)}/posse)
     · xG total ${f2(r.xg)} (n=${r.xgShots}; ${f2(r.xgPorPosse)}/posse) · perdas ${r.perdas} (${f2(r.perdasPorPosse)}/posse)
     · 7m ganhos ${r.seteGanhos} · cortes ${r.cortes} (${r.cortesConfirmados} confirmados)</small></span></div>`).join("")
-    : `<p class="relEmpty">Sem posses ligadas a jogadas dela. Activa a jogada nomeada e regista-a no Ao vivo; sem registo não há atribuição.</p>`;
+    : `<p class="relEmpty">Sem posses ligadas a jogadas dela.</p>`;
   const playlists = st.playlists.length ? st.playlists.slice(0, 12).map(p =>
     `<div class="gameRow"><span><b>${escHtml(p.label)}</b>
     <br><small>${p.total} lance(s) único(s) · ${p.confirmados} confirmado(s), ${p.propostos} por rever · ${p.jogos} jogo(s) · ${clock(p.duracaoSegundos)}</small>
@@ -371,14 +370,14 @@ export function opponentTendenciesHtml(games, team, options = {}) {
       ? `<a href="${escHtml(c.youtubeUrl)}" target="_blank" rel="noopener noreferrer">${escHtml(c.date || c.gameId)} ${clock(c.startSeconds)}</a>`
       : escHtml((c.date || c.gameId) + " " + clock(c.startSeconds) + " (sem YouTube ligado)"))
       .join(" · ")}${p.clips.length > 12 ? " · +" + (p.clips.length - 12) + " na consulta de vídeo" : ""}</small></span></div>`).join("")
-    : `<p class="relEmpty">Sem cortes guardados para playlists. Gera cortes automáticos no pós-jogo; a playlist nasce dos cortes, não de vídeo inventado.</p>`;
+    : `<p class="relEmpty">Sem cortes guardados para playlists.</p>`;
   return `<p class="hint"><b>${t.jogos} jogo(s)</b> · ${t.remates} remates dela (${t.golos} golos, xG total ${f2(t.xg)} n=${t.xgShots})
     · ${t.posses} posses dela · ${t.perdas} perdas · amostra global ${escHtml(st.amostra)}.
     Contra ela: ${t.rematesSofridos} remates sofridos por ela (${t.golosSofridos} golos, xG total ${f2(t.xgSofrido)} n=${t.xgSofridoShots}).
-    Destaque só com denominador ≥${TENDENCY_SAMPLE.highlightShots} remates e linha ≥${TENDENCY_SAMPLE.highlightRowShots}; abaixo disso é leitura, não sentença.</p>
+    Destaque: denominador ≥${TENDENCY_SAMPLE.highlightShots}, linha ≥${TENDENCY_SAMPLE.highlightRowShots}.</p>
     ${st.highlights.length ? `<div class="relFocusGrid">${st.highlights.map(h =>
       `<article class="hm-card relFocusCard"><h4>${escHtml(h.title)}</h4><p>${escHtml(h.text)}</p></article>`).join("")}</div>`
-      : `<p class="relEmpty">Sem destaque com amostra suficiente. As tabelas abaixo mostram os denominadores para não transformar ruído em plano.</p>`}
+      : `<p class="relEmpty">Sem destaque com amostra suficiente.</p>`}
     ${dimensionHtml("Sistema — ataque dela contra o nosso sistema", st.dimensions.sistemaAtaque,
       "Sistema defensivo registado no remate dela.")}
     ${dimensionHtml("Sistema defensivo dela", st.dimensions.sistemaDefesa,
@@ -392,7 +391,6 @@ export function opponentTendenciesHtml(games, team, options = {}) {
     ${dimensionHtml("Momento — bloco de 5 minutos", st.dimensions.bloco, "Tempo de jogo registado; sem tempo fica fora do conhecido, dentro do denominador.")}
     ${dimensionHtml("Momento — situação numérica", st.dimensions.situacao, "Situação registada; nunca assumida Igualdade.")}
     <h4>Playlists de vídeo por jogada e tendência</h4>
-    <p class="hint">Lances únicos; rejeitados fora. Confirmado e por rever separados. Sem YouTube ligado, fica o timestamp para abrir no Mac.</p>
     ${playlists}`;
 }
 

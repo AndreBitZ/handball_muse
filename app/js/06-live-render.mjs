@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.161.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.161.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);
@@ -254,7 +254,7 @@ function renderPlayers(){
     const subBanner=pendHere?`<div class="liveSubBanner" role="status">
         <div><strong>Substituição ${escHtml(courtLabel(team))}</strong>
         <span>Entra nº${escHtml(pendHere.player[0])} ${escHtml(nomeCurto(pendHere.player[1]))}${pendHere.asGr?" como GR":""} — toca em quem sai das sete em campo.</span>
-        <small>GR: para entrar como GR, toca GR no cartão de quem entra antes de escolher quem sai. Se sair a GR sem isso, a GR fica por escolher.</small></div>
+</div>
         <button class="hm-btn" type="button" data-sub-cancel="${team}">Cancelar</button>
       </div>`:"";
     return `<section class="liveRoster ${team==="MinhaEquipa"?"liveRosterHome":"liveRosterAway"} ${ctx.game.team===team?"teamSel":""}" data-roster-team="${team}">
@@ -376,11 +376,9 @@ function renderPlayers(){
     ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
       g.situacaoManual=false;
     },{validate:"court"}); autoSituacao(); save(); renderPlayers(); });
-  $("minutesHint").textContent=ctx.game.fastMode
-    ? "Registo rápido activo nas Definições: minutos/substituições escondidos; os dois plantéis continuam visíveis para seleccionar o evento."
-    : ["Adversário","MinhaEquipa"].map(team=>
-      courtLabel(team)+": "+ctx.game.onCourtByTeam[team].length+"/7 em campo").join(" · ")+
-      ". Minutos por atleta no perfil e no jogo.";
+  $("minutesHint").textContent=ctx.game.fastMode?"Registo rápido activo.":
+    ["Adversário","MinhaEquipa"].map(team=>
+      courtLabel(team)+": "+ctx.game.onCourtByTeam[team].length+"/7 em campo").join(" · ");
   renderPlayPicker();
   renderFocusPanel();
   const pairEl=$("pairPicker");
@@ -466,10 +464,10 @@ function renderPlayPicker(){
   const selected=o=>current
     ? current.playId===o.playId&&current.variantId===o.variantId&&current.label===o.label
     : ctx.game.currentPlay===o.label;
-  el.innerHTML=`<p class="hint" style="margin:12px 0 4px">Jogada nomeada do Playbook (opcional, fica registada nos eventos até mudares)</p>
+  el.innerHTML=`<p class="hint" style="margin:12px 0 4px">Jogada nomeada</p>
     <div class="row"><button class="hm-btn sit ${!ctx.game.currentPlay?"sel":""}" data-play="">Sem jogada</button>
     ${all.map((o,i)=>`<button class="hm-btn sit ${selected(o)?"sel":""}" data-play-index="${i}" title="${escHtml([o.team,o.phase,o.system].filter(Boolean).join(" · "))}">${escHtml(o.label)}${o.phase?` <small>${o.phase==="ofensiva"?"Of":"Def"} · ${escHtml(o.system)}</small>`:""}</button>`).join("")}</div>
-    ${all.length?"":'<p class="hint">Sem jogadas do Playbook para este âmbito. Cria em Definições → Playbook com equipa, época e escalão deste jogo.</p>'}`;
+    ${all.length?"":'<p class="hint">Sem jogadas do Playbook para este âmbito.</p>'}`;
   el.querySelector("[data-play]").onclick=()=>{
     ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{g.currentPlay=null;g.currentPlayRef=null;},{validate:"court"});
     save();renderPlayPicker();};
@@ -516,11 +514,10 @@ function finishShot(tipo,zona,voiceDest){
     :`<span class="goalToggleIcon" aria-hidden="true">✕</span><span>Defesa</span><small>toca para Golo</small>`;
   picker.innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>4 · Destino na baliza</b> —
       ${escHtml(ps.team==="MinhaEquipa"?homeLabel():oppLabel())} nº${escHtml(ps.numero)} ${escHtml(nomeCurto(ps.jogadora||""))}
-      · ${escHtml(zonaLabel)}. Toca 1–9, na moldura (Poste) ou à volta (Fora).</p>
+      · ${escHtml(zonaLabel)}.</p>
     <button type="button" id="goalOutcomeToggle" class="hm-btn goalToggle ${ps.outcome==="Golo"?"golo":"defesa"}"
       aria-pressed="${ps.outcome==="Defesa"}" aria-label="Resultado do remate enquadrado: ${ps.outcome}. Tocar alterna Golo e Defesa">${toggleHtml()}</button>
     ${HandballCourt.goalDestinoSvg()}
-    <p class="hint">Baliza 3 m × 2 m, numerada 7 8 9 / 4 5 6 / 1 2 3. Faixa da moldura alargada para o toque no pavilhão.</p>
     <div class="goalFallbackRow">
       <button type="button" class="hm-btn goalPosteBtn" id="goalPosteBtn">Poste</button>
       <button type="button" class="hm-btn goalForaBtn" id="goalForaBtn">Fora</button>
@@ -546,8 +543,7 @@ function finishShot(tipo,zona,voiceDest){
       const ev=ctx.game.events[ctx.game.events.length-1];
       picker.innerHTML=`<div class="goalConfirm" data-goal-confirm="${escHtml(HandballCourt.outcomeKindOf(ev))}">
         <p class="hint"><b>${escHtml(resultLabel(ev.resultado))}</b> · ${escHtml(zonaLabel)} → ${escHtml(HandballCourt.destinoLabel(ev)||"sem destino registado")}
-        · trajectória ${HandballCourt.outcomeKindOf(ev)==="golo"?"verde":HandballCourt.outcomeKindOf(ev)==="defesa"?"vermelha":HandballCourt.outcomeKindOf(ev)==="poste"?"âmbar":"cinzenta"}.
-        Desfazer e Editar (Time Line) continuam a funcionar. Próximo remate volta a Golo.</p>
+</p>
         ${HandballCourt.trajectoriaSvg(ev)}</div>`;
     }
     return ok;
@@ -588,13 +584,11 @@ function renderResults(){
     ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" :
     ["Exclusão 2'","Desqualificação"].includes(r) ? "raro" : "";
   $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito"&&r!=="Time-out").map(r =>
-    `<button class="hm-btn res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" title="${r==="Bloco Sofrido"||r==="Roubo Sofrido"?"A jogadora seleccionada sofreu; a adversária seguinte fez":""}">${resultLabel(r)}</button>`).join("");
+    `<button class="hm-btn res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" >${resultLabel(r)}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     ctx.pendingResult = b.dataset.r;
     if(SHOT_RESULTS.includes(ctx.pendingResult)){ renderResults();
-      $("flowHint").innerHTML = '<span class="warn">Agora toca na zona de campo onde foi o remate'+
-        (HandballCourt.goalZoneModeOf(ctx.store)!=="desligado"&&ctx.pendingResult!=="Fora / Poste"
-          ?"; a seguir o destino na baliza (● Golo predefinido, ✕ Defesa ao tocar).":".")+'</span>';
+      $("flowHint").innerHTML = '<span class="warn">Agora toca na zona de campo.</span>';
       guidedLiveScroll("#courtCard");
     } else addEvent(null,null);
   });

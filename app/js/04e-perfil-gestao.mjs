@@ -1,9 +1,9 @@
 // handball_muse dominio perfil: 04e-perfil-gestao.mjs (extraido de
 // 04b-perfil-atleta.mjs sem mudar comportamento; modulo acima de 60 KB).
 // Seccao Gestao do perfil da atleta, importada por 04b.
-import { ctx } from "./contexto.mjs?v=v8.160.0";
-import { escHtml, semAcentos, fmtPt } from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
+import { ctx } from "./contexto.mjs?v=v8.161.0";
+import { escHtml, semAcentos, fmtPt } from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.161.0";
 // --- Gestão no perfil: presenças/disponibilidade/desenvolvimento/
 // documentos-operação. Só gestão (sem duplicar estatística de jogo),
 // denominadores sempre, CIPA nunca no ecrã nem nos atributos.
@@ -90,7 +90,7 @@ const topKpis=[
 const radar=(()=>{
   const rows=visual.evaluations;
   if(rows.length<3)return `<div class="athleteRadarEmpty">
-    <b>Radar de avaliações</b><p class="hint">Só aparece com pelo menos 3 áreas avaliadas reais. Agora: ${rows.length} área(s)${rows.length?" ("+escHtml(rows.map(r=>r.area).join(", "))+")":""}. Nada inventado.</p></div>`;
+    <b>Radar de avaliações</b><p class="hint">${rows.length}/3 área(s) avaliadas${rows.length?" ("+escHtml(rows.map(r=>r.area).join(", "))+")":""}</p></div>`;
   const cx=150,cy=132,r=82;
   const point=(i,value)=>{const angle=-Math.PI/2+2*Math.PI*i/rows.length;
     return [cx+Math.cos(angle)*r*value,cy+Math.sin(angle)*r*value];};
@@ -103,7 +103,7 @@ const radar=(()=>{
         <text x="${lx}" y="${ly}" text-anchor="middle">${escHtml(row.area)} ${escHtml(fmtPt(row.value,1))}</text>`;}).join("")}
     ${rows.some(r=>r.previous)?`<polygon points="${polygon(rows.map(r=>r.previous?r.previous.normalized:r.normalized))}" class="athleteRadarPrevious"/>`:""}
     <polygon points="${polygon(rows.map(r=>r.normalized))}" class="athleteRadarCurrent"/>
-  </svg><p class="hint">Avaliações reais mais recentes por área${rows.some(r=>r.previous)?"; tracejado é avaliação anterior quando existe":""}. Escalas normalizadas só para desenho; valores e datas ficam no detalhe Gestão.</p></div>`;
+  </svg>${rows.some(r=>r.previous)?'<p class="hint">Tracejado: avaliação anterior.</p>':""}</div>`;
 })();
 const maxLoad=Math.max(1,...visual.loadWeeks.map(w=>w.totalMinutes));
 const loadHtml=`<div class="athleteLoadWeeks" role="img"
@@ -112,8 +112,7 @@ const loadHtml=`<div class="athleteLoadWeeks" role="img"
     <span>${escHtml(w.from.slice(5))}</span>
     <div class="athleteLoadTrack"><i style="width:${Math.round(100*w.totalMinutes/maxLoad)}%"></i></div>
     <b>${w.totalMinutes}'</b><small>RPE×min ${w.rpeLoad} · ${w.rpeKnown}/${w.rpeDenominator}</small>
-  </div>`).join("")}</div>
-  <p class="hint">Carga soma equipas/escalões porque o corpo é um. Detalhe 28 dias na secção Gestão; rendimento continua separado por equipa.</p>`;
+  </div>`).join("")}</div>`;
 const noteKey=seasonSel+"|"+escSel;
 const savedNotes=(a.perfilNotas&&a.perfilNotas[noteKey])||{};
 const evalTrend=visual.evaluations.filter(r=>r.previous)
@@ -136,7 +135,6 @@ const notesHtml=`<section class="athleteSection athleteNotes" data-athlete-notes
   <div class="athleteSectionHead"><div><span>Leitura do treinador · editável</span>
   <h3>O que mudou · O que rever · Próximo passo</h3></div>
   <button type="button" class="hm-btn" id="athleteNotesSave">Guardar notas</button></div>
-  <p class="hint">Texto inicial vem só de dados/amostra registados. Edita antes de guardar; fica nesta época/escalão e sincroniza com a atleta.</p>
   <div class="athleteNotesGrid">
     ${[["mudou","O que mudou"],["rever","O que rever"],["proximo","Próximo passo"]]
       .map(([key,label])=>`<label><span>${label}</span>
@@ -265,7 +263,7 @@ export function gestaoAthleteHtml(cipa,a,escSel,seasonSel,teamName,numero){
       :'<p class="hint">Sem convocatórias futuras registadas — denominador 0.</p>'}
     <h4>Disponibilidade</h4>
     <p><b>${escHtml(derived)}</b></p>
-    ${activeAvail?recordLine(activeAvail):'<p class="hint">Sem registo activo de lesão/doença/limitação. Sem diagnóstico na app.</p>'}
+    ${activeAvail?recordLine(activeAvail):'<p class="hint">Sem registo activo de lesão/doença/limitação.</p>'}
     ${availHistory.length?`<div class="athleteGestaoHistory"><small>Histórico de episódios (todos os escalões, corpo único): ${
       availHistory.slice(0,5).map(r=>escHtml(r.escalao)+" · "+escHtml(r.status)+
         " · "+escHtml(r.start||r.date||"sem data")+
@@ -276,8 +274,7 @@ export function gestaoAthleteHtml(cipa,a,escSel,seasonSel,teamName,numero){
     <h4>Carga física somada (28 dias)</h4>
     ${carga?`<p><b>${carga.total.totalMinutes}' total</b> · treino ${carga.total.trainMinutes}' + jogo ${carga.total.gameMinutes}' + sessão ${carga.total.sessionMinutes}' · RPE×min ${carga.total.rpeLoad} (${carga.total.rpeKnown}/${carga.total.rpeDenominator} RPE registados) · presente ${carga.total.present}/${carga.total.convocadas}</p>
     ${carga.byEscalao.map(b=>`<div class="gameRow"><span><b>${escHtml(b.escalao)} · ${escHtml(b.teamName||"equipa")}</b></span>
-      <span class="hint">${b.totalMinutes}' (treino ${b.trainMinutes}' + jogo ${b.gameMinutes}' + sessão ${b.sessionMinutes}') · RPE×min ${b.rpeLoad} (${b.rpeKnown}/${b.rpeDenominator}) · presente ${b.present}/${b.convocadas}</span></div>`).join("")}
-    <p class="hint">Carga soma entre escalões porque o corpo é um; rendimento continua separado acima. Sem RPE registado não se inventa carga.</p>`
+      <span class="hint">${b.totalMinutes}' (treino ${b.trainMinutes}' + jogo ${b.gameMinutes}' + sessão ${b.sessionMinutes}') · RPE×min ${b.rpeLoad} (${b.rpeKnown}/${b.rpeDenominator}) · presente ${b.present}/${b.convocadas}</span></div>`).join("")}`
     :'<p class="hint">Sem carga registada.</p>'}
     <h4>Desenvolvimento</h4>
     <p class="hint">Objectivos activos ${objectives.length}/4 (intervalo 2–4) · avaliações/formulários ${avaliacoes.length} registo(s).</p>
@@ -297,6 +294,5 @@ export function gestaoAthleteHtml(cipa,a,escSel,seasonSel,teamName,numero){
     <p class="row">${openBtn("operacao","Abrir operação",
       operation[0]?"operation:"+operation[0].id:"")}
     ${openBtn("agenda","Abrir agenda")}</p>
-    <p class="hint">Gestão não duplica estatística de jogo: golos/xG/rating ficam nas secções de rendimento acima.</p>
-  </section>`;
+    </section>`;
 }

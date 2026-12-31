@@ -1,8 +1,8 @@
 // handball_muse gestao modulos: operacao, comunicacao, relatorios
 // e arquivo. Extraido de 41-gestao-modulos-ui.mjs sem mudar
 // comportamento/API; estado/helpers em 41a, pacote de jogo em 41b.
-import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, visibleRows, inSelection } from "./41a-gestao-modulos-base.mjs?v=v8.160.0";
-import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.160.0";
+import { domainFn, renderGestaoTab, gestaoPdfBlob, openGestaoOccurrence, todayIso, uid, ESCALOES, CONFIG, book, persist, persistSettings, readSettings, download, copyText, athleteKeyOf, athleteOptions, eventOptions, sessionLoad, parseChecklist, serializeChecklist, fieldHtml, individualReportText, csvPreview, csvPreviewHtml, startEdit, syncChecklistFromDom, ctx, escHtml, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport, gestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday, gestaoWeekSummary, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, visibleRows, inSelection } from "./41a-gestao-modulos-base.mjs?v=v8.161.0";
+import { gamePackageText } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.161.0";
 function communicationText(kind,escalao){
 const domainKind=kind==="alteracao"?"alteracao-horario":kind;
 const template=visibleRows(book().communications).find(r=>r.id===S.commView.templateId);
@@ -39,7 +39,6 @@ ${drafts.map(r=>`<option value="${escHtml(r.id)}" ${S.commView.recordId===r.id?"
 <label>Grupo<input id="comm-group" value="${escHtml(S.commView.group)}" placeholder="Grupo WhatsApp / equipa / staff"></label>
 <label>Data de envio<input type="date" id="comm-sent-date" value="${todayIso()}"></label>
 </div>
-<p class="hint">Modelos editáveis em Comunicação → Novo registo (tipo modelo); marcadores entre chavetas: data, hora, local, titulo, equipa, escalao, chegada, transporte, texto.</p>
 <label>Texto gerado (editável)<textarea id="comm-text" rows="10">${escHtml(textValue)}</textarea></label>
 <div class="row gestaoActions">
 <button class="hm-btn hm-btn-primary" data-comm-share>Partilhar (sistema)</button>
@@ -50,7 +49,6 @@ ${drafts.map(r=>`<option value="${escHtml(r.id)}" ${S.commView.recordId===r.id?"
 <button class="hm-btn" data-comm-txt>Descarregar texto</button>
 <button class="hm-btn" data-comm-register>Registar envio</button>
 </div>
-<p class="hint">Sem contas nem chat interno: partilha externa e registo manual de envio (quando/grupo/canal), sem confirmação de leitura.</p>
 </fieldset>`;}
 // ---- relatórios / Coach OS de gestão ----
 const REPORT_WIDGETS=[["semana","Relatório semanal por escalão"],
@@ -146,7 +144,7 @@ ${fieldHtml("phase","Fase (MD-4…MD+2)","text","")}
 ${fieldHtml("reviewFocus","Foco do jogo","text","")}
 ${fieldHtml("reviewDecision","Decisão seguinte","text","")}
 ${fieldHtml("review","Sessões feitas, presenças, carga, disponibilidade e notas (denominadores)","textarea","")}
-</div><p class="hint">Resumo automático da semana entra no relatório semanal; aqui fica a decisão. Widgets fixos escolhíveis, sem AI.</p>
+</div>
 <button class="hm-btn hm-btn-primary" type="submit">Guardar revisão</button></form>
 <div class="gestaoList">${visibleRows(book().communications).filter(r=>!r.archived&&r.kind==="revisao-microciclo")
   .sort((a,b)=>String(b.date).localeCompare(String(a.date))).slice(0,6)
@@ -202,7 +200,7 @@ ${["events",...HandballGestao.GESTAO_COLLECTIONS].map(n=>`<option>${n}</option>`
 ${[...new Set([seasonOf(todayIso()),...seasons])].map(s=>`<option ${S.archiveView.season===s?"selected":""}>${escHtml(s)}</option>`).join("")}
 </select></label></div>
 <button class="hm-btn" data-archive-season>Arquivar época escolhida (eventos e registos)</button>
-<p class="hint">Arquivar não apaga: registos ficam archived e eventos da época ficam marcados; tombstones continuam a proteger a sincronização.</p>
+<p class="hint">Arquivar não apaga.</p>
 </fieldset>
 <fieldset class="gestaoArchiveImport"><legend>Importar CSV com pré-visualização</legend>
 <div class="filters"><label>Colecção<select id="archive-collection">
@@ -218,7 +216,7 @@ ${csvPreviewHtml(S.archiveView.preview,'data-archive-import-csv="1"')}
 <label>Ou colar JSON<textarea id="gm-import-json" rows="5"></textarea></label>
 <div class="row"><button class="hm-btn" data-import-json>Importar e fundir (merge)</button>
 <button class="hm-btn" data-restore-json>Restaurar backup (substituir gestão)</button></div>
-<p class="hint">Fundir usa merge por id/updatedAt/tombstones. Restaurar substitui só a gestão após confirmação e fica auditado; estatística de jogo não é tocada.</p>
+<p class="hint">⚠ Restaurar substitui só a gestão, após confirmação.</p>
 </fieldset>
 <h4>Conflitos e tombstones visíveis</h4>${conflictsHtml()}
 <h4>Registo local de alterações · Equipa a trabalhar</h4><div class="gestaoList">${g.audit.filter(r=>!r.teamEntityId||inSelection(r)).slice(-30).reverse().map(r=>

@@ -1,9 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.161.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
@@ -99,7 +99,7 @@ export function renderCampeonatosTab() {
   if (!list.length) {
     panel.innerHTML = `<section class="hm-card hm-card-pad"><div class="screenHero">
       <span class="screenEyebrow">Campeonatos</span><h2>Sem campeonatos neste aparelho</h2>
-      <p>Sincroniza com a Drive em Definições, regista um jogo ou cria o campeonato na Base de dados. Nada é inventado.</p>
+      <p>Sincroniza com a Drive em Definições, regista um jogo ou cria o campeonato na Base de dados.</p>
       <p class="row"><button type="button" class="hm-btn hm-btn-primary" data-action="base-dados" data-type="competitions">Gerir campeonatos</button></p></div></section>`;
     return;
   }
@@ -129,7 +129,6 @@ export function renderCampeonatosTab() {
     };
     panel.innerHTML = `<section class="hm-card hm-card-pad"><div class="screenHero">
       <span class="screenEyebrow">Campeonatos</span><h2>Campeonatos criados</h2>
-      <p>Um card por âmbito. Toca para classificação e acumuladas.</p>
       <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button></p></div>
       <div class="filters">${opts("countryId", "País")}${opts("season", "Época")}
       ${opts("genero", "Género")}${opts("escalaoBase", "Escalão")}</div>
@@ -212,7 +211,7 @@ export function renderCampeonatosTab() {
       <td>${num(a.perGame.perdasSemRemate)}</td><td>${num(a.perGame.paceSimples)}</td>
       <td>${a.seteWon}/${a.seteConceded}</td><td>${a.excl}</td>
       <td>${pct(a.saves, enf)} (${a.saves}/${enf})</td></tr>`; }).join("")}</tbody></table></div>
-    <p class="hint">Confronto só dentro deste campeonato/fase. PACE simples = remates + perdas sem remate + blocos sofridos. xG total por jogo com n de remates com xG conhecido.</p>`;
+`;
 
   const ratingPool = players.filter(p => p.minutes >= SAMPLE_RULES.rankingMinutes);
   const rankCard = (title, rows, note) => `<article class="hm-card relFocusCard"><h4>${title}</h4>
@@ -225,7 +224,7 @@ export function renderCampeonatosTab() {
       : [], `Ranking sério exige ≥${SAMPLE_RULES.rankingMinutes} min e ≥${SAMPLE_RULES.rankingPoolMin} atletas elegíveis; elegíveis agora: ${ratingPool.length}. Sem minutos não há rating inventado.`)}
     ${rankCard("Marcadoras (bruto)", [...players].sort((a, b) => b.goals - a.goals || a.shots - b.shots)
       .slice(0, 5).map(p => `${pLine(p)} — ${p.goals}/${p.shots} remates · ${p.gamesCount} jogo(s) · xG total ${num(p.xg, 2)} (n=${p.xgShots})`),
-      "Bruto com denominador: golos sem remates/jogos enganam.")}
+      "")}
     ${rankCard("Finalização (≥20 remates)", players.filter(p => p.shots >= SAMPLE_RULES.finishingShots)
       .sort((a, b) => (b.efficacy || 0) - (a.efficacy || 0)).slice(0, 5)
       .map(p => `${pLine(p)} — ${p.goals}/${p.shots} · ${pct(p.goals, p.shots)} · xG/remate ${num(p.xgPerShot, 2)}`),
@@ -242,7 +241,7 @@ export function renderCampeonatosTab() {
       <td>${p.goals}/${p.shots}</td><td>${pct(p.goals, p.shots)}</td>
       <td>${num(p.xg, 2)} (n=${p.xgShots})</td><td>${p.perdas}</td>
       <td>${p.minutes ? num(p.rating, 1) : "6,5 neutro"}</td><td>${p.confidencePct}%</td></tr>`).join("")}
-    </tbody></table></div><p class="hint">${players.length} atleta(s) com eventos neste campeonato; tabela mostra 30 por rating/confiança. Amostra manda: minutos e denominadores sempre visíveis.</p>`
+    </tbody></table></div><p class="hint">${players.length} atleta(s); tabela mostra 30.</p>`
     : `<p class="emptyState">Sem atletas com eventos obtidos neste campeonato.</p>`;
 
   const mapTeams = teamRows.filter(t => t.agg);
@@ -272,9 +271,8 @@ export function renderCampeonatosTab() {
       ${HandballCourt.shotZoneMapSvg(mapCells(atkZones, false),{interactive:true})}</article>
     <article class="hm-card relFocusCard"><h4>Defesa/GR — defesas/remates enquadrados por zona</h4>
       ${HandballCourt.shotZoneMapSvg(mapCells(defZones, true),{interactive:true})}</article></div>
-    <p class="hint">Toca numa zona de campo para filtrar o destino na baliza dessa zona.</p>
     <div id="champGoalConsult"></div>
-    <p class="hint">Campo sempre normal, nunca espelhado. Cor encolhida pela amostra; 1/1 não parece 18/20.${unknownShots ? ` ${unknownShots} remate(s) sem tipo/zona ficam fora do mapa, dentro do denominador das tabelas.` : ""}</p>`
+    ${unknownShots ? `<p class="hint">${unknownShots} remate(s) sem tipo/zona fora do mapa.</p>` : ""}`
     : `<p class="emptyState">Sem jogos obtidos para mapa neste campeonato.</p>`;
 
   if (!sel.trendTeam || !mapTeams.some(t => t.name === sel.trendTeam))
@@ -287,7 +285,7 @@ export function renderCampeonatosTab() {
         <b>${escHtml(r.label)}</b><small>quota ${pct(r.remates, rows.reduce((n, x) => n + x.remates, 0))} (${r.remates} remates) · ${r.golos}/${r.remates} golos · xG total ${num(r.xg, 2)} (n=${r.xgShots}) · perdas ${r.perdas} · 7m ganhos ${r.seteGanhos} · ${r.jogos} jogo(s) · amostra ${escHtml(r.amostra)}</small></div></div>`).join("")}</div>` : "";
     trends = `<label>Equipa das tendências <select id="champTrendTeam">
         ${mapTeams.map(t => `<option${t.name === sel.trendTeam ? " selected" : ""}>${escHtml(t.name)}</option>`).join("")}</select></label>
-      <p class="hint"><b>${escHtml(sel.trendTeam)}</b>: ${st.totals.jogos} jogo(s) obtidos · ${st.totals.remates} remates (${st.totals.golos} golos, xG total ${num(st.totals.xg, 2)} n=${st.totals.xgShots}) · ${st.totals.perdas} perdas · amostra ${escHtml(st.amostra)}. Destaque só com denominador suficiente; abaixo disso é leitura, não sentença.</p>
+      <p class="hint"><b>${escHtml(sel.trendTeam)}</b>: ${st.totals.jogos} jogo(s) obtidos · ${st.totals.remates} remates (${st.totals.golos} golos, xG total ${num(st.totals.xg, 2)} n=${st.totals.xgShots}) · ${st.totals.perdas} perdas · amostra ${escHtml(st.amostra)}.</p>
       ${st.highlights.length ? `<div class="relFocusGrid">${st.highlights.map(h =>
         `<article class="hm-card relFocusCard"><h4>${escHtml(h.title)}</h4><p>${escHtml(h.text)}</p></article>`).join("")}</div>` : ""}
       ${dim("Zona / tipo de remate", st.dimensions.zona)}
@@ -304,7 +302,7 @@ export function renderCampeonatosTab() {
       <small>${g.finished ? "terminado" : "por terminar"} · ${(g.events || []).length} eventos obtidos</small></div>
       <span class="row"><strong class="calendarScore">${a}–${b}</strong>
       ${g.finished ? `<button class="hm-btn" data-action="abrir-jogo" data-id="${escHtml(g.id)}">Abrir</button>` : ""}</span></article>`;
-  }).join("")}</div>` : `<p class="emptyState">Sem jogos obtidos neste campeonato. A análise obtida nasce do registo na app, não da FAP.</p>`;
+  }).join("")}</div>` : `<p class="emptyState">Sem jogos obtidos neste campeonato.</p>`;
 
   const fapSection = fapOk ? `<div class="tableWrap"><table>
       <thead><tr><th>#</th><th>Equipa</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GM</th><th>GS</th><th>Dif</th><th>Pts</th></tr></thead>
@@ -315,7 +313,7 @@ export function renderCampeonatosTab() {
         <td>${escHtml(c.golosSofridos ?? "—")}</td>
         <td>${c.golosMarcados != null && c.golosSofridos != null ? c.golosMarcados - c.golosSofridos : "—"}</td>
         <td>${escHtml(c.pontos ?? "—")}</td></tr>`).join("")}</tbody></table></div>
-      <p class="hint">${(fapOk.equipas || []).length} equipa(s) · ${(fapOk.equipas || []).reduce((n, t) => n + (t.plantel || []).length, 0)} atleta(s) em plantéis acumulados dos boletins (não plantéis inscritos completos) · ${fapGames.length} jogo(s) no calendário oficial.</p>
+      <p class="hint">${(fapOk.equipas || []).length} equipa(s) · ${(fapOk.equipas || []).reduce((n, t) => n + (t.plantel || []).length, 0)} atleta(s) · ${fapGames.length} jogo(s) no calendário oficial.</p>
       <h4>Jogos e calendário FAP</h4>
       ${fapGames.length ? `<div class="calendarList">${fapGames.map(j => `<article class="calendarRow">
         <div class="calendarWhen"><b>${escHtml(j.data || "")}</b><span>${escHtml(j.hora || "")} ${escHtml(j.jornada || "")}</span></div>
@@ -323,12 +321,12 @@ export function renderCampeonatosTab() {
         <small>${escHtml(j.recinto || "")}</small></div>
         <strong class="calendarScore">${j.golosCasa != null && j.golosFora != null ? escHtml(j.golosCasa) + "–" + escHtml(j.golosFora) : "por jogar"}</strong></article>`).join("")}</div>`
         : `<p class="emptyState">Sem calendário FAP recolhido para este campeonato.</p>`}`
-    : `<p class="emptyState">Sem Dados FAP recolhidos para este país/época/género/escalão/competição/fase. Não se usa FAP de outro campeonato, género ou escalão.</p>`;
+    : `<p class="emptyState">Sem Dados FAP recolhidos neste âmbito.</p>`;
 
   panel.innerHTML = `<section class="hm-card hm-card-pad">
     <div class="screenHero"><span class="screenEyebrow">Campeonatos · análise individual</span>
     <h2>${escHtml(scope.competitionName || "Campeonato")}${scope.phaseLabel ? " · " + escHtml(scope.phaseLabel) : ""}</h2>
-    <p>${escHtml(scope.countryName)} → ${escHtml(scope.season)} → ${escHtml(generoLabel(scope.genero, scope.escalao))} → ${escHtml(scope.escalaoBase)} → ${escHtml(scope.competitionName)} → ${escHtml(scope.phaseLabel || "Fase por definir")}. Um campeonato de cada vez, sem limitar às minhas equipas e sem misturar campeonatos, géneros ou escalões.</p>
+    <p>${escHtml(scope.countryName)} → ${escHtml(scope.season)} → ${escHtml(generoLabel(scope.genero, scope.escalao))} → ${escHtml(scope.escalaoBase)} → ${escHtml(scope.competitionName)} → ${escHtml(scope.phaseLabel || "Fase por definir")}.</p>
     <div class="heroStats">
       <div class="heroStat"><b>${finished.length}</b><span>jogos obtidos terminados (${events} eventos)</span></div>
       <div class="heroStat"><b>${teamRows.length}</b><span>equipas no âmbito</span></div>
@@ -338,20 +336,20 @@ export function renderCampeonatosTab() {
     <button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button></p></div>
     ${testeCount ? `<p class="hint">${testeCount} jogo(s) TESTE neste âmbito ficam fora de todas as estatísticas.</p>` : ""}
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
-      <h3>Classificação obtida</h3><p>Só jogos registados na app neste campeonato.</p></div>${obtainedStandings}</section>
+      <h3>Classificação obtida</h3></div>${obtainedStandings}</section>
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
-      <h3>Acumuladas colectivas em confronto</h3><p>Todas as equipas do campeonato, não só as treinadas.</p></div>${collective}</section>
+      <h3>Acumuladas colectivas em confronto</h3></div>${collective}</section>
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
-      <h3>Atletas e rankings com amostra</h3><p>Denominadores e minutos sempre visíveis; ranking sério só com amostra.</p></div>
+      <h3>Atletas e rankings com amostra</h3></div>
       ${rankings}${athletes}</section>
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
-      <h3>Mapas</h3><p>Zonas de remate do campeonato ou de uma equipa.</p></div>${maps}</section>
+      <h3>Mapas</h3></div>${maps}</section>
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
-      <h3>Tendências</h3><p>Por equipa, só jogos terminados reais deste campeonato.</p></div>${trends}</section>
+      <h3>Tendências</h3></div>${trends}</section>
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
-      <h3>Jogos obtidos</h3><p>Registo da app; abrir mostra o jogo terminado.</p></div>${obtainedGames}</section>
+      <h3>Jogos obtidos</h3></div>${obtainedGames}</section>
     <section class="relSection relSectionFap"><div class="relSectionHead"><span>Dados FAP · oficial</span>
-      <h3>Classificação e calendário oficiais</h3><p>Separados dos dados obtidos; nunca somados nem usados para inventar leitura da app.</p></div>
+      <h3>Classificação e calendário oficiais</h3></div>
       ${fapSection}</section>
   </section>`;
   const back = $("champBack");

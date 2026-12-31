@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06c-live-resumo.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.160.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.161.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.161.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.161.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -176,7 +176,7 @@ export function renderEfficacy(){
     dim("Tipo de remate",e=>e.tipo,["Penetração","Ponta","Pivot","6m","9m","7m","CA 1ª","CA 2ª","CA 3ª","BA"],"Tipo não registado") +
     dim("Zona do remate",e=>e.zona,["Esq","Centro","Dir"],"Sem zona registada (CA/7m/BA ou não registado)") +
     dim("Situação numérica",e=>e.situacao,SITUACOES,"Situação desconhecida") +
-    `<p class="hint">Perdas sem remate (${perdas}) têm tipo nulo e não entram neste mapa de remates: ausência aqui não é zero perdas; perdas estão no confronto e no PACE simples.</p>`;
+    `<p class="hint">Perdas sem remate: ${perdas} (fora deste mapa).</p>`;
 }
 export function renderBlocks(){
   const blocks = {};
@@ -194,7 +194,7 @@ export function renderBlocks(){
     if(paceSimples) blocks[b][paceTeam==="MinhaEquipa"?"pL":"pA"]++;
   });
   const keys = Object.keys(blocks).map(Number).sort((a,b)=>a-b);
-  const nota=(semTempo||anulados)?`<p class="hint">${semTempo?semTempo+" evento(s) sem tempo fora dos blocos (contam no marcador, posses assinaladas e PACE simples/PACE completo; tempo desconhecido, não 00:00). ":""}${anulados?anulados+" evento(s) anulado(s) fora dos blocos, das posses e de PACE simples/PACE completo.":""}</p>`:"";
+  const nota=(semTempo||anulados)?`<p class="hint">${semTempo?semTempo+" evento(s) sem tempo fora dos blocos. ":""}${anulados?anulados+" evento(s) anulado(s) fora dos blocos.":""}</p>`:"";
   if(!keys.length){$("blocks").innerHTML='<div class="liveEmptyVisual"><b>Sem blocos ainda</b><span>Sem eventos com tempo registado.</span></div>'+nota;return;}
   const maxGoals=Math.max(1,...keys.flatMap(b=>[blocks[b].gL,blocks[b].gA]));
   const maxPace=Math.max(1,...keys.flatMap(b=>[blocks[b].pL,blocks[b].pA]));
@@ -333,7 +333,7 @@ export function renderGrGeneral(){
   }).join("");
   $("grGeneral").innerHTML=
     `<div class="liveGrGrid">${["MinhaEquipa","Adversário"].map(team=>grVisualCard(team,undefined,true)).join("")}</div>`+
-    '<p class="hint">Golo do atacante conta como golo sofrido da GR adversária seleccionada; remate defendido conta como defesa dessa GR. Remates fora/poste não entram na eficácia da GR.</p>'+
+
     liveExact("Ver GR geral exacta",`<div class="tableWrap"><table><tr><th>Equipa / GR</th><th>Enfrentados</th><th>Defesas</th><th>Golos sofridos</th><th>Eficácia</th><th>xG enfrentado</th><th>Pontos GR</th><th>Rating GR</th><th>Contrib./60</th><th>Confiança</th></tr>${rows}</table></div>${zones}`);
 }
 export function grIndividual(){
@@ -347,7 +347,7 @@ export function grIndividual(){
     });
     const values=[...byIdentity.values()];
     if(!values.length||(values.length===1&&!values[0]&&!faced.length)){
-      blocks.push(`<p><b>${escHtml(grTeamLabel(team))}</b> — GR por escolher. Selecciona a GR no plantel da recolha para os remates enquadrados lhe serem atribuídos.</p>`);
+      blocks.push(`<p><b>${escHtml(grTeamLabel(team))}</b> — GR por escolher.</p>`);
       return;
     }
     values.forEach(value=>{

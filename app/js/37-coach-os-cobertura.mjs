@@ -1,8 +1,8 @@
 // @ts-check
-import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.160.0";
-import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
+import { escHtml, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.161.0";
+import { normalizeEscalao, officialKeyForEscalao, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
 
 export const COACH_OS_PREFS_VERSION = 1;
 export const COACH_OS_ACCENTS = Object.freeze([
@@ -467,7 +467,7 @@ export function coachCoverageHtml(store, connections = {}, now = new Date()) {
   return `<section id="coach-cobertura" class="hm-card hm-card-pad coachCoverage" aria-label="Cobertura e entrevista Coach OS"
       style="--coach-accent:${accent.color}">
     <div class="coverageHead"><div><p class="sectionLead">Coach OS · Cobertura e entrevista</p>
-      <p class="sectionQuestion">Ligações, cobertura e faltas antes de decidir.</p></div>
+</div>
       <span>${report.totals.games} jogo(s) · ${report.totals.events} evento(s) · entrevista ${report.interview.filled}/${report.interview.total}</span></div>
     <div class="coverageConnections">${connectionRows(report)}</div>
     <div class="coverageCols">${report.escaloes.map(coverageEscalaoHtml).join("")}</div>
@@ -478,8 +478,7 @@ export function coachCoverageHtml(store, connections = {}, now = new Date()) {
       <ul>${report.missing.map(m => `<li>${escHtml(m)}</li>`).join("")}</ul></div>`
       : `<p class="coverageComplete">Sem faltas de cobertura detectadas com os dados guardados.</p>`}
     <details id="coach-entrevista" class="interviewBox" ${report.interview.filled < report.interview.total ? "open" : ""}>
-      <summary>Entrevista Coach OS · só o que os dados não sabem</summary>
-      <p>Objectivo, meta, referência, hábitos, jogo em destaque, cor e secções. “Saltar” é válido: campo vazio fica vazio, nada é inventado.</p>
+      <summary>Entrevista Coach OS</summary>
       <div class="interviewGlobal">
         <label>Cor de destaque<select id="coach-interview-accent">
           ${COACH_OS_ACCENTS.map(a => `<option value="${a.key}"${prefs.accent === a.key ? " selected" : ""}>${escHtml(a.label)}</option>`).join("")}
@@ -493,10 +492,9 @@ export function coachCoverageHtml(store, connections = {}, now = new Date()) {
       <div class="interviewCols">${report.selectedTeams.length ?
         report.selectedTeams.map(esc =>
         interviewEscalaoHtml(store, esc, prefs, report.today)).join("") :
-        `<p class="emptyState">Sem equipa a trabalhar para ${escHtml(report.season)}. Configura em Gestão · As minhas equipas; nada é assumido.</p>`}</div>
+        `<p class="emptyState">Sem equipa a trabalhar para ${escHtml(report.season)}. Configura em Gestão · As minhas equipas.</p>`}</div>
       <button type="button" class="hm-btn hm-btn-primary" data-coach-interview-save>
         Guardar entrevista Coach OS</button>
-      <small>Guardado na base e sincronizado em fragmento próprio. Sem fonte de saúde externa; recuperação continua manual.</small>
     </details>
   </section>`;
 }

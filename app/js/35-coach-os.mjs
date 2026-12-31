@@ -1,13 +1,13 @@
 // @ts-check
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.160.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.160.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.160.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.161.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.161.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.161.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
 import { gestaoWeekSummary, gestaoAlerts, gestaoCoverage, GESTAO_TYPES,
-  HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
+  HandballGestao } from "./39-gestao.mjs?v=v8.161.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -296,7 +296,7 @@ function recoveryHtml(e, today, editingId) {
   const id = "recovery-" + String(e.key).replace(/[^a-zA-Z0-9_-]/g, "-");
   return `<section class="coachOsRecovery" data-coach-section="recuperacao" aria-label="Recuperação manual ${escHtml(e.short)}">
     <div class="recoveryHead"><div><h4>Recuperação manual · ${escHtml(e.short)}</h4>
-      <span>Sono, dor, disponibilidade e prontidão declarados. Sem score mágico nem diagnóstico.</span></div>
+</div>
       <b>${r.athletes}</b><span>atleta(s) · últimos 7 dias</span></div>
     <div class="recoveryKpis">
       <span><b>${r.availability.disponivel}</b> disponíveis</span>
@@ -307,7 +307,7 @@ function recoveryHtml(e, today, editingId) {
       <span><b>${r.readiness["nao-pronta"]}</b> não prontas</span>
       <span><b>${r.sleepAverage == null ? "—" : String(r.sleepAverage).replace(".", ",") + " h"}</b> sono médio (n=${r.sleepN})</span>
       <span><b>${r.flagged.length}</b> com sinal visível</span></div>
-    ${rows || `<p class="recoveryEmpty">Sem registos nos últimos 7 dias nesta equipa. Regista abaixo; equipas nunca se misturam no rendimento.</p>`}
+    ${rows || `<p class="recoveryEmpty">Sem registos nos últimos 7 dias nesta equipa.</p>`}
     <div class="recoveryForm" data-recovery-form="${escHtml(e.key)}">
       <input type="hidden" id="${id}-id" value="${escHtml(editing?.id || "")}">
       <label>Atleta<select id="${id}-athlete"><option value="">Escolher atleta</option>
@@ -323,8 +323,7 @@ function recoveryHtml(e, today, editingId) {
       <div class="recoverySave"><button type="button" class="hm-btn hm-btn-primary" data-recovery-save="${escHtml(e.key)}">${editing ? "Guardar alterações" : "Registar recuperação"}</button>
       ${editing ? `<button type="button" class="hm-btn" data-recovery-cancel="${escHtml(e.key)}">Cancelar edição</button>` : ""}</div>
     </div>
-    ${athletes.length ? "" : `<p class="recoveryEmpty">Sem atletas conhecidas nesta equipa na base. Sincroniza plantéis/jogos ou regista treino; a app não inventa plantel.</p>`}
-    <small>Sinais descritivos: sono &lt;${HandballRecovery.RECOVERY_LIMITS.sleepHours} h, qualidade ≤${HandballRecovery.RECOVERY_LIMITS.sleepQuality}/5, dor ≥${HandballRecovery.RECOVERY_LIMITS.pain}/10, disponibilidade limitada/indisponível ou prontidão cautela/não pronta. Não combinam num score.</small>
+    ${athletes.length ? "" : `<p class="recoveryEmpty">Sem atletas conhecidas nesta equipa na base.</p>`}
   </section>`;
 }
 export function coachOsExportText(store, key, today) {
@@ -436,12 +435,11 @@ export function coachOsHtml(store, now = new Date(), crest = null, options = {})
       <span>Época ${escHtml(os.season)} · só a Equipa a trabalhar · rendimento separado</span></div>
     <div class="coachOsCols">${os.escaloes.length ? os.escaloes.map(e => escalaoHtml(e, crest, os.today, options.recoveryEditing?.[e.key], prefs, store)).join("") :
       `<section class="hm-card coachEmpty"><b>Sem equipa a trabalhar para ${escHtml(os.season)}.</b>
-       <span>Configura em Gestão · As minhas equipas. ${os.suggestions.length ? "Há " + os.suggestions.length + " sugestão(ões), mas nenhuma foi assumida." : "Nenhuma equipa foi assumida."} A análise continua com todas as equipas.</span></section>`}</div>
+       <span>Configura em Gestão · As minhas equipas.${os.suggestions.length ? " " + os.suggestions.length + " sugestão(ões) por confirmar." : ""}</span></section>`}</div>
     ${(() => { const multi = os.physicalLoad.rows.filter(r =>
         Object.keys(r.byTeam || {}).length > 1).slice(0, 6);
       return multi.length ? `<section class="coachOsPhysical"><h4>Carga física total · atleta da equipa activa em vários escalões</h4>
-        <p>Minutos somam entre equipas porque o corpo é um. Rendimento continua separado por equipa/escalão; isto não é score nem diagnóstico.</p>
-        ${multi.map(r => `<div class="coachOsRow"><span><b>${r.numero != null ? escHtml(r.numero) + " " : ""}${escHtml(r.nome)}</b>
+              ${multi.map(r => `<div class="coachOsRow"><span><b>${r.numero != null ? escHtml(r.numero) + " " : ""}${escHtml(r.nome)}</b>
           <em>${Object.values(r.byTeam).map(b => escHtml(b.teamEntityName) + " " + b.totalMinutes + "'").join(" · ")}</em></span>
           <span class="coachOsNums">${r.gameMinutes}' jogo · ${r.trainMinutes}' treino · <b>${r.totalMinutes}' total</b></span></div>`).join("")}
         </section>` : ""; })()}

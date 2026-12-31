@@ -3,7 +3,7 @@
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
 // 7m ganho+exclusao+remate 7m e uma posse, Bloco Feito/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01a-nucleo-estatistico.mjs?v=v8.160.0";
+import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01a-nucleo-estatistico.mjs?v=v8.161.0";
   var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido","Bloco Sofrido":"Bloco sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
@@ -229,7 +229,7 @@ import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamO
       (o.duracaoMedia==null?"— (sem posses com tempo)":Math.round(o.duracaoMedia)+"s")+
       ", PACE simples "+o.paceSimples+", PACE completo "+o.paceCompleto;};
     return (g.teamName||"A minha equipa")+": "+fmt(a)+" · "+(g.oppName||"Adversário")+": "+fmt(b)+
-      " (posses derivadas; início real não registado). "+st.reconciliacao+" "+coverageText(st.coverage);
+      ". "+coverageText(st.coverage);
   }
   function possessionHtml(g){
     var st=possessionStats(g),a=st.MinhaEquipa,b=st["Adversário"],c=st.coverage;
@@ -258,7 +258,7 @@ import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamO
       (p.adminEvents?" · "+p.adminEvents+" administrativo(s) na sequência":"")+
       (p.ressaltoDesconhecido?" · ressalto desconhecido":"")+"</span></div>";}).join("");
     return "<section class=\"possSection\" aria-label=\"Posses, PACE simples e PACE completo\">"+
-      "<div class=\"possHead\"><div><h3>Posses e ritmo</h3><p>Eficiência por posse · confronto directo</p></div>"+
+      "<div class=\"possHead\"><div><h3>Posses e ritmo</h3></div>"+
       "<span class=\"possCoverageChip\">Cobertura "+escHtml(c.nivel)+" · "+c.percentagem+"%</span></div>"+
       "<div class=\"possTeams\"><span class=\"possNameL\">"+escHtml(teamName(g,"MinhaEquipa"))+"</span><span class=\"possVs\">vs</span><span class=\"possNameA\">"+escHtml(teamName(g,"Adversário"))+"</span></div>"+
       "<div class=\"possMetrics\">"+
@@ -275,10 +275,7 @@ import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamO
       "<div class=\"possChips\">"+checks+
       "<span class=\"possChip\">administrativos fora <b>"+c.administrativosExcluidos+"</b></span>"+
       "<span class=\"possChip\">transições defensivas <b>"+c.transicoes+"</b></span></div></div>"+
-      "<details class=\"possDetails\"><summary>Como ler posses, PACE simples e PACE completo</summary>"+
-      "<p>Posses ligadas são ataques derivados dos eventos. Exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse. Bloco Feito/Roubo Feito fecham a posse adversária como transição e Bloco/Roubo Sofrido fecham a própria; Falta Sofrida continua o ataque. A recuperação real da bola não é registada.</p>"+
-      "<p>"+escHtml(st.reconciliacao)+"</p>"+
-      "<p>"+escHtml(coverageText(c))+" Denominadores: "+escHtml(c.denominadores.golosPorPosse)+"; "+escHtml(c.denominadores.xgPorPosse)+".</p></details>"+
+      "<p class=\"hint\">"+escHtml(coverageText(c))+" Denominadores: "+escHtml(c.denominadores.golosPorPosse)+"; "+escHtml(c.denominadores.xgPorPosse)+".</p>"+
       "<details class=\"possDetails\"><summary>Ver posses ligadas uma a uma ("+st.possessions.length+")</summary>"+(list||"<p class=\"hint\">Sem posses deriváveis.</p>")+"</details></section>";
   }
 export const HandballPossessions=Object.freeze({stats:possessionStats,text:possessionText,html:possessionHtml,coverageText:coverageText,buildPossessions:buildPossessions,isAnnulled:isAnnulled});

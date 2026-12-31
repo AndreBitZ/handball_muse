@@ -1,11 +1,11 @@
 // handball_muse dominio ao-vivo: 06f-live-mapas-plusminus.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.160.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.161.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.161.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -43,8 +43,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, grDisplay, grField, liveBarPct, liveExact } from "./06c-live-resumo.mjs?v=v8.160.0";
-import { playerStats } from "./06d-live-individual.mjs?v=v8.160.0";
+import { fmt1, fmt2, grDisplay, grField, liveBarPct, liveExact } from "./06c-live-resumo.mjs?v=v8.161.0";
+import { playerStats } from "./06d-live-individual.mjs?v=v8.161.0";
 // __HM_BODY__
 // Mapas ao vivo (v8.45.0): mesma leitura dos relatorios de jogo, sobre o
 // jogo em curso. Campo sempre normal (Esq esquerda, Dir direita), nas
@@ -176,7 +176,7 @@ export function renderLiveMaps(){
       <div><small>${escHtml(homeLabel())}</small><b>${sides.MinhaEquipa.goals}/${sides.MinhaEquipa.shots}</b>
         <span>xG total ${fmt2(sides.MinhaEquipa.xg)} (n=${sides.MinhaEquipa.xgShots})</span></div>
       <div class="liveMapsHeroMid"><strong>${escHtml(selected.label)}</strong><span>${selected.n} remate(s) na fatia</span>
-        <small>Campo normal: Esq à esquerda · Dir à direita</small></div>
+        </div>
       <div><small>${escHtml(oppLabel())}</small><b>${sides["Adversário"].goals}/${sides["Adversário"].shots}</b>
         <span>xG total ${fmt2(sides["Adversário"].xg)} (n=${sides["Adversário"].xgShots})</span></div>
     </div>
@@ -189,16 +189,14 @@ export function renderLiveMaps(){
         class="hm-btn ${o.key===selected.key?"sel":""} ${o.n?"":" empty"}" aria-pressed="${o.key===selected.key}">
         ${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}
     </div>
-    ${selected.n?"":'<p class="hint">Sem remates registados nesta fatia. Não ler como zero de desempenho.</p>'}
-    <p class="hint">Cor das zonas encolhida pela amostra: cor pálida = amostra pequena; valor é golos/remates bruto.</p>
-    <div class="liveMapsGrid">${teamCard("MinhaEquipa",homeLabel(),"home")}
+    ${selected.n?"":'<p class="hint">Sem remates registados nesta fatia (sem cobertura).</p>'}
+      <div class="liveMapsGrid">${teamCard("MinhaEquipa",homeLabel(),"home")}
       ${teamCard("Adversário",oppLabel(),"away")}</div>
     ${liveExact("Ver zonas exactas — "+selected.label,
       `<div class="tableWrap"><table><tr><th>Zona</th><th>${escHtml(homeLabel())} golos/remates</th><th>xG (n)</th>
        <th>${escHtml(oppLabel())} golos/remates</th><th>xG (n)</th></tr>${exactRows||
        '<tr><td colspan="5">Sem remates nesta fatia.</td></tr>'}</table></div>`)}
-    <p class="hint">Toca numa zona de campo acima para filtrar o destino na baliza dessa zona.</p>
-    <div id="liveGoalConsult"></div>`;
+      <div id="liveGoalConsult"></div>`;
   box.querySelectorAll("[data-live-map-dim]").forEach(btn=>btn.onclick=()=>{
     ctx.liveMapDim=btn.dataset.liveMapDim;renderLiveMaps();
   });
@@ -231,14 +229,13 @@ export function renderLiveMaps(){
         <span><b>${fmt2(side.xg)}</b><small>xG enfrentado (n=${side.xgShots})</small></span></div>
       <div class="hm-map liveMapCourt">${liveMapCourt(side,true)}</div>
       ${unknown?`<p class="hint">Tipo/zona não registado: <b>${unknown}</b> remate(s) enquadrado(s) fora do campo.</p>`:""}
-      <p class="hint">Células: defesas/enfrentados · cor = eficácia da GR encolhida pela amostra (1/1 não parece 18/20). Golo do atacante é golo sofrido; remate defendido é defesa. Fora/poste não entra.</p>
-    </article>`;
+        </article>`;
   };
   const consultOpts={title:"Destino na baliza — "+selected.label,
     teamLabels:{MinhaEquipa:homeLabel(),"Adversário":oppLabel()}};
   const consultBox=box.querySelector("#liveGoalConsult");
   HandballCourt.mountGoalConsult(consultBox,"live",slice,consultOpts,box);
-  grBox.innerHTML=`<p class="hint">Mesma fatia dos mapas acima: <b>${escHtml(selected.label)}</b>. Se a GR mudou, o mapa junta as GR usadas nessa fatia; a ficha individual separa cada GR.</p>
+  grBox.innerHTML=`<p class="hint"><b>${escHtml(selected.label)}</b></p>
     <div class="liveMapsGrid">${grCard("MinhaEquipa",homeLabel(),"home")}
     ${grCard("Adversário",oppLabel(),"away")}</div>`;
   HandballCourt.mountGoalConsult(consultBox,"live",slice,consultOpts,grBox);
@@ -313,7 +310,7 @@ export function plusMinusHtml(game,opts={}){
       `<button type="button" role="tab" data-pm-tab="${k}" aria-selected="${tab===k}" class="hm-btn hm-tab ${tab===k?"sel":""}">${label}</button>`).join("")}</div>`;
   const hero=`<section class="hm-card hm-card-pad pmHero"><div><span class="pmEyebrow">Impacto em campo</span>
     <h2>Plus / Minus</h2><p>${escHtml(st.coverage.note)}</p>
-    <p><b>Como ler:</b> golos e xG da equipa menos golos e xG sofridos enquanto o sete/atleta está em campo. Não prova causalidade: colegas, adversário, GR e situação numérica também contam.</p></div>
+</div>
     <div class="pmHeroStats"><span><b>${st.coverage.exactSevenStints}</b><small>períodos de sete exacto</small></span>
     <span><b>${st.coverage.minRankMinutes}' + ${st.coverage.minRankPossessions}</b><small>minutos + posses: amostra mínima dos destaques</small></span>
     <span><b>${st.coverage.partial?"Parcial":"Completa"}</b><small>cobertura do histórico</small></span></div></section>`;
@@ -414,15 +411,7 @@ export function plusMinusHtml(game,opts={}){
         ${liveExact("Ver Plus/Minus individual exacto",exact)}</section>`;
     }).join("");
   }
-  return hero+tabs+body+
-    `<section class="hm-card hm-card-pad pmMethod"><h2>Como a decisão é classificada</h2>
-      <div class="pmMethodGrid">
-        <span><b>Vantagem repetida</b> positivo em golos e xG, pelo menos 5 minutos e 2 períodos.</span>
-        <span><b>Sofre sem criar</b> negativo em golos e xG, criação por 60 abaixo do concedido.</span>
-        <span><b>Confirma / contradiz</b> cruza Plus/Minus e xG por 60 com rating, contribuição/60 e confiança.</span>
-        <span><b>Amostra curta</b> menos de 5 minutos ou 10 posses não decide rotação.</span>
-      </div>
-      <p class="hint">Confiança Plus/Minus combina minutos e posses. Situação numérica fora da igualdade é assinalada quando domina a amostra. Isto ordena perguntas de rotação; não prova causalidade — colegas, adversário, GR, exclusões e marcador continuam dentro do número.</p></section>`;
+  return hero+tabs+body;
 }
 export function renderPlusMinus(){
   const box=$("livePlusMinus");if(!box||!ctx.game)return;

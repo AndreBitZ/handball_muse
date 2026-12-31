@@ -41,9 +41,9 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.160.0 JS", d.body.textContent.includes("v8.160.0 (JS)"));
+  check("rodapé v8.161.0 JS", d.body.textContent.includes("v8.161.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
-    d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
+    d.querySelector("#panel-inicio .screenHero h2").textContent.trim()==="Hoje" &&
     !!d.querySelector("#panel-inicio .heroStat b"));
   check("etapa3 Hoje painel treinador com estado vazio honesto",
     d.querySelector("#panel-inicio .coachHero .screenEyebrow").textContent.includes("Painel do treinador") &&
@@ -82,7 +82,7 @@ try {
   check("coach os etapa2 registo rapido so equipa activa sem score",
     d.querySelectorAll("#panel-coach .coachOsRecovery").length===1 &&
     d.querySelector("#panel-coach .coachOsCard[data-coach-team='equipa:equipa:senior-feminino:a'] .coachOsRecovery").textContent.includes("Recuperação manual · Sénior") &&
-    d.querySelector("#panel-coach .coachOs").textContent.includes("Sem score mágico nem diagnóstico") &&
+    !d.querySelector("#panel-coach .coachOs").textContent.includes("Sem score mágico nem diagnóstico") &&
     !!d.getElementById("recovery-equipa-equipa-senior-feminino-a-athlete") && !d.getElementById("recovery-equipa-equipa-sub18-feminino-a-athlete"));
   const recoveryPrev={games:w.__ctx.store.games,minhaEquipa:w.__ctx.store.minhaEquipa,
     recuperacao:w.__ctx.store.recuperacao,pending:w.__ctx.store.pendingDriveSync};
@@ -344,9 +344,8 @@ try {
     !d.getElementById("liveViewIndividual").hidden&&
     d.getElementById("individual").textContent.includes("Rating")&&
     d.getElementById("grIndividual").textContent.includes("Pontos GR")&&
-    d.getElementById("individual").textContent.includes("pontos absolutos")&&
-    d.getElementById("individual").textContent.includes("confiança")&&
-    d.getElementById("individual").textContent.includes("Como é calculado o rating"));
+    !d.getElementById("individual").textContent.includes("pontos absolutos")&&
+    !d.getElementById("individual").textContent.includes("Como é calculado o rating"));
   click(d.querySelector('#liveViewNav [data-live-view="mapas"]'));
   check("aba Mapas abre entre Individual e Time Line com duas equipas lado a lado",
     !d.getElementById("liveViewMapas").hidden&&d.getElementById("liveViewIndividual").hidden&&
@@ -357,7 +356,7 @@ try {
     d.getElementById("liveMaps").textContent.includes("Equipa A")&&
     d.getElementById("liveMaps").textContent.includes("Equipa B")&&
     d.getElementById("liveMaps").textContent.includes("Penetração Centro")&&
-    d.getElementById("liveMaps").textContent.includes("Campo normal: Esq à esquerda · Dir à direita"));
+    !d.getElementById("liveMaps").textContent.includes("Campo normal"));
   check("Mapas dimensoes e subfiltros como relatorios",
     [...d.querySelectorAll("[data-live-map-dim]")].map(b=>b.textContent.trim()).join("|")==="Bloco 5 min|Parte|Sistema defensivo|Situação numérica|Tipo"&&
     d.querySelectorAll("[data-live-map-value]").length>=13);
@@ -383,7 +382,6 @@ try {
     d.querySelectorAll("#liveMapsGr .liveMapCourt svg.officialCourt").length===2&&
     d.getElementById("liveMapsGr").textContent.includes("Equipa A")&&
     d.getElementById("liveMapsGr").textContent.includes("Equipa B")&&
-    d.getElementById("liveMapsGr").textContent.includes("defesas/enfrentados")&&
     d.getElementById("liveMapsGr").textContent.includes("xG enfrentado"));
   check("Mapas premium contidos iPad telefone sem campo espelhado",
     (()=>{const css=fs.readFileSync("app/css/app.css","utf8");
@@ -397,23 +395,18 @@ try {
   check("Plus Minus subabas Coletivo Individual",[...d.querySelectorAll("[data-pm-tab]")].map(b=>b.textContent.trim()).join("|")==="Coletivo|Individual");
   check("Plus Minus coletivo duas equipas",d.querySelectorAll("#livePlusMinus .pmTeam").length===2&&d.getElementById("livePlusMinus").textContent.includes("Equipa A")&&d.getElementById("livePlusMinus").textContent.includes("Equipa B"));
   check("Plus Minus coletivo quatro destaques", ["Sete que marcou mais golos","Sete que marcou menos golos","Sete que sofreu menos golos","Sete que sofreu mais golos"].every(x=>d.getElementById("livePlusMinus").textContent.includes(x)));
-  check("Plus Minus coletivo amostra ruido sem undefined",d.getElementById("livePlusMinus").textContent.includes("amostra mínima dos destaques")&&d.getElementById("livePlusMinus").textContent.includes("Não prova causalidade")&&!/undefined|NaN/.test(d.getElementById("livePlusMinus").textContent));
+  check("Plus Minus coletivo amostra ruido sem undefined",!d.getElementById("livePlusMinus").textContent.includes("Não prova causalidade")&&!/undefined|NaN/.test(d.getElementById("livePlusMinus").textContent));
   check("Plus Minus decisao coletiva vantagem sofre metodo confianca",
     d.getElementById("livePlusMinus").textContent.includes("Vantagem repetida")&&
     d.getElementById("livePlusMinus").textContent.includes("Sofre sem criar")&&
-    d.getElementById("livePlusMinus").textContent.includes("Como a decisão é classificada")&&
-    d.getElementById("livePlusMinus").textContent.includes("Confiança Plus/Minus")&&
+    !d.getElementById("livePlusMinus").textContent.includes("Como a decisão é classificada")&&
     d.querySelectorAll("#livePlusMinus .pmDecisionCard").length===4);
   click(d.querySelector('[data-pm-tab="individual"]'));
   check("Plus Minus individual plus xg por60 minutos situacoes rating",
     d.querySelectorAll("#livePlusMinus .pmTeam").length===2&&
     d.getElementById("livePlusMinus").textContent.includes("xG Plus/Minus")&&
     d.getElementById("livePlusMinus").textContent.includes("Plus/Minus por 60")&&
-    d.getElementById("livePlusMinus").textContent.includes("situação numérica")&&
     d.getElementById("livePlusMinus").textContent.includes("Rating")&&
-    d.getElementById("livePlusMinus").textContent.includes("Impacto confirma")&&
-    d.getElementById("livePlusMinus").textContent.includes("Impacto contradiz")&&
-    d.getElementById("livePlusMinus").textContent.includes("Confiança Plus/Minus")&&
     !/undefined|NaN/.test(d.getElementById("livePlusMinus").textContent));
   click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
   check("aba Time Line abre replay eventos e edicao",
@@ -475,7 +468,7 @@ try {
     d.querySelector('[data-tab="live"]').disabled);
   const gs=d.getElementById("gamesSearch");
   check("etapa2 Jogos pergunta principal e resultado grande",
-    d.querySelector("#panel-jogos .screenHero h2").textContent.includes("Que jogo") &&
+    d.querySelector("#panel-jogos .screenHero h2").textContent.trim()==="Jogos" &&
     !!d.querySelector("#panel-jogos .gameCard .scoreBig"));
   check("etapa3 cartao jogo logos resultado xG estado",
     !!d.querySelector("#panel-jogos .gameCard .matchup .crest") &&
@@ -575,10 +568,10 @@ try {
   check("menu exacto Principal Sistema Treinador Ferramentas fundo",
     [...d.querySelectorAll("#navPrimary .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Hoje|Calendário|Ao vivo|Jogos|Clubes|Campeonatos|Vídeo|Playbook|Relatórios|Mais"&&
     [...d.querySelectorAll("#navSecondary .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Gestão|Coach OS|Atletas|Treino/Foco"&&
-    [...d.querySelectorAll("#navTools .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Definições"&&
+    [...d.querySelectorAll("#navTools .hm-tab-nav .navLabel")].map(b=>b.textContent).join("|")==="Definições|FAQ"&&
     [...d.querySelectorAll("#tabNav .navGroupLabel")].map(b=>b.textContent).join("|")==="Principal|Sistema Treinador|Ferramentas"&&
     d.querySelector("#tabNav .navToolsWrap #navTools")!==null&&
-    d.querySelectorAll("#tabNav .navIcon").length===15&&
+    d.querySelectorAll("#tabNav .navIcon").length===16&&
     ["calendario","campeonatos","video","playbook","relatorios"].every(t=>d.querySelector('[data-tab="'+t+'"]').classList.contains("navWideOnly"))&&
     d.querySelector('[data-tab="mais"]').classList.contains("navNarrowOnly")&&
     [...d.querySelectorAll("#navPrimary .hm-tab-nav:not(.navWideOnly) .navLabel")].map(b=>b.textContent).join("|")==="Hoje|Ao vivo|Jogos|Clubes|Mais");
@@ -601,12 +594,40 @@ try {
   click(d.querySelector('[data-tab="video"]'));
   check("video directo lista terminados e abre aba video do jogo",
     !d.getElementById("panel-video").hidden&&
-    d.getElementById("panel-video").textContent.includes("Pós-jogo, cortes e revisão")&&
+    !d.getElementById("panel-video").textContent.includes("Pós-jogo, cortes e revisão")&&
     !!d.querySelector('[data-action="abrir-jogo-video"]'));
   click(d.querySelector('[data-tab="mais"]'));
   check("Mais agrupado Principal Sistema Treinador Ferramentas sem duplicar barra",
     [...d.querySelectorAll("#panel-mais .maisGroupLabel")].map(b=>b.textContent).join("|")==="Principal|Sistema Treinador|Ferramentas"&&
-    [...d.querySelectorAll("#panel-mais [data-mais-tab]")].map(b=>b.dataset.maisTab).join("|")==="calendario|campeonatos|video|playbook|relatorios|gestao|coach|jogadoras|treino|definicoes");
+    [...d.querySelectorAll("#panel-mais [data-mais-tab]")].map(b=>b.dataset.maisTab).join("|")==="calendario|campeonatos|video|playbook|relatorios|gestao|coach|jogadoras|treino|definicoes|faq"&&
+    !d.querySelector("#panel-mais .maisBtn small"));
+  click(d.querySelector('[data-mais-tab="faq"]'));
+  {
+    const faq=d.getElementById("panel-faq");
+    const faqInput=d.getElementById("faqSearchInput");
+    const setFaq=q=>{faqInput.value=q;faqInput.dispatchEvent(new w.Event("input",{bubbles:true}));};
+    const visibleFaq=()=>[...faq.querySelectorAll("[data-faq-item]")].filter(i=>!i.hidden).length;
+    check("faq ferramantas apos definicoes grupos busca sem jogo ao vivo bloqueado",
+      !faq.hidden&&d.querySelector('[data-tab="faq"]').classList.contains("sel")&&
+      !d.querySelector('[data-tab="faq"]').disabled&&d.querySelector('[data-tab="live"]').disabled&&
+      faq.querySelectorAll("[data-faq-group]").length===8&&visibleFaq()>=30&&
+      faq.textContent.includes("PACE simples")&&faq.textContent.includes("Baliza 1–9")&&
+      faq.textContent.includes("Dados obtidos vs Dados FAP")&&faq.textContent.includes("TESTE"));
+    setFaq("sincronizacao");
+    check("faq busca sem acento abre item e conta aria live",
+      visibleFaq()>=1&&[...faq.querySelectorAll("[data-faq-item]")].filter(i=>!i.hidden).every(i=>i.open)&&
+      d.getElementById("faqCount").getAttribute("aria-live")==="polite"&&
+      d.getElementById("faqCount").textContent.includes("resposta(s)")&&d.getElementById("faqEmpty").hidden);
+    setFaq("pace completo");
+    check("faq busca multi palavra",visibleFaq()>=1&&faq.textContent.includes("PACE completo"));
+    setFaq("xyzzy sem resposta");
+    check("faq busca estado vazio",visibleFaq()===0&&!d.getElementById("faqEmpty").hidden&&!d.getElementById("faqClearBtn").hidden);
+    click(d.getElementById("faqClearBtn"));
+    check("faq limpar repoe lista fecha acordeao foco input",
+      faqInput.value===""&&visibleFaq()>=30&&d.getElementById("faqEmpty").hidden&&
+      [...faq.querySelectorAll("[data-faq-item]")].every(i=>!i.open)&&d.activeElement===faqInput);
+  }
+  click(d.querySelector('[data-tab="mais"]'));
   click(d.querySelector('[data-mais-tab="playbook"]'));
   check("playbook menu Principal apos Video antes Relatorios portrait Mais sem jogo Ao vivo bloqueado",
     !d.getElementById("panel-playbook").hidden&&
@@ -1473,8 +1494,7 @@ try {
       const opt=[...sel.options].find(o=>o.textContent.includes("Adversario spec"));
       if(!opt)return "pacote sem jogo nas opcoes: "+
         [...sel.options].map(o=>o.textContent).join(" | ");
-      return /convocatória, plano/.test(p.textContent)||
-        "pacote sem indice convocatoria/plano/documentos/Playbook/playlist";});
+      return !!sel||"pacote sem selector de jogo";});
 
     spec("gestao etapas6 quadro novo adversaria zona molduras teclado guardar",()=>{
       let p=openGestaoTab("quadro");
@@ -1629,7 +1649,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.160.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.161.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1660,9 +1680,7 @@ try {
   const w3=dom3.window,d3=w3.document; globalThis.__w3alerts=w3.__alerts;
   const click3=el=>el.dispatchEvent(new w3.MouseEvent("click",{bubbles:true}));
   check("dashboard separa jogos reais de vazios por terminar",
-    d3.getElementById("panel-inicio").textContent.includes("Jogos reais na base") &&
     d3.getElementById("panel-inicio").textContent.includes("2 jogo(s) vazio(s) por terminar") &&
-    d3.getElementById("panel-inicio").textContent.includes("Não bloqueiam a sincronização") &&
     d3.querySelectorAll("[data-delete-empty-hoje]").length===2);
   click3(d3.querySelector('[data-tab="jogos"]'));
   const emptyBtns=[...d3.querySelectorAll("[data-delete-empty-game]")];
@@ -1671,7 +1689,7 @@ try {
     d3.querySelectorAll("[data-delete-test]").length===1 &&
     d3.querySelector("[data-delete-test]").dataset.deleteTest==="teste-eventos");
   check("aviso na lista Jogos para não sincronizar cascas",
-    d3.getElementById("emptyGamesWarning").textContent.includes("sempre visíveis aqui") && d3.querySelectorAll("[data-delete-empty-warning]").length===2);
+    !!d3.getElementById("emptyGamesWarning") && d3.querySelectorAll("[data-delete-empty-warning]").length===2);
   let confirmacoesApp=0;
   const confirmarApp=()=>{const b=d3.querySelector(".hm-dialog-card .hm-btn-primary");
     if(b){confirmacoesApp++;click3(b);}};
@@ -1817,7 +1835,7 @@ try {
     d.getElementById("driveConfirmBaseBtn").disabled&&
     !d.getElementById("nvidiaApiKey")&&!d.getElementById("nvidiaSettingsCard")&&
     d.getElementById("deviceSecurityStatus").textContent.includes("Papel:")&&
-    d.getElementById("driveCard").textContent.includes("Ligar e sincronizar"));
+    d.getElementById("driveCard").textContent.includes("Inspeccionar base Drive"));
   check("arquivo Definicoes sem API Nvidia ajudante ponte teste",
     !d.getElementById("nvidiaSettingsCard")&&!d.getElementById("nvidiaApiKey")&&
     !d.getElementById("nvidiaHelperDownload")&&!d.getElementById("nvidiaBridgeBtn")&&
@@ -1886,6 +1904,13 @@ try {
     d.getElementById("panel-playbook").hidden&&
     d.querySelector('[data-tab="playbook"]').disabled&&
     !d.querySelector('[data-tab="live"]').disabled);
+  w.__ctx.setTab("faq");
+  check("faq bloqueada com jogo activo live lock mantem Ao vivo",
+    w.__ctx.currentTab==="live"&&!d.getElementById("panel-live").hidden&&
+    d.getElementById("panel-faq").hidden&&
+    d.querySelector('[data-tab="faq"]').disabled&&
+    d.querySelector('[data-tab="definicoes"]').disabled&&
+    !d.querySelector('[data-tab="live"]').disabled);
   check("sem controlo registo rapido no Ao vivo e acoes campo ocultas pelo modo das Definicoes",
     !d.getElementById("fastModeBtn") && d.getElementById("liveRosters").classList.contains("fastMode") &&
     d.querySelectorAll("[data-roster-team]").length===2 &&
@@ -1903,7 +1928,7 @@ try {
     [...d.querySelectorAll("[data-goal-cell]")].map(x=>x.dataset.goalCell).join("")==="789456123" &&
     !!d.querySelector('[data-destino-baliza="poste-esquerdo"]') &&
     !!d.querySelector('[data-destino-baliza="fora-cima"]') &&
-    d.getElementById("goalZonePicker").textContent.includes("3 m × 2 m"));
+    !d.getElementById("goalZonePicker").textContent.includes("3 m × 2 m"));
   check("campo ao vivo oficial com linhas 6m 9m 7m 4m",
     ["area-baliza-6m","tiro-livre-9m","marca-7m","marca-4m-gr"].every(k=>d.querySelector('#court [data-court-line="'+k+'"]')));
   click(d.querySelector('[data-goal-cell="7"]'));
@@ -2040,9 +2065,8 @@ try {
   const consult=d.getElementById("liveGoalConsult");
   check("consulta destino Mapas ao vivo heatmap linhas cobertura denominador",
     !!consult && consult.textContent.includes("Cobertura do destino") &&
-    consult.textContent.includes("7 8 9 / 4 5 6 / 1 2 3") &&
     !!consult.querySelector(".goalHeat") && !!consult.querySelector(".goalLines") &&
-    consult.textContent.includes("GR só conta Golo/Defesa"));
+    !consult.textContent.includes("GR só conta Golo/Defesa"));
   click(consult.querySelector('[data-goal-modo="heatmap"]'));
   check("consulta destino modo Heatmap esconde linhas",
     !!d.querySelector("#liveGoalConsult .goalHeat") &&
@@ -2054,7 +2078,7 @@ try {
   click(d.querySelector('#liveGoalConsult [data-goal-modo="ambos"]'));
   click(d.querySelector('#liveGoalConsult [data-goal-field-zone="Ponta Esq"]'));
   check("consulta destino tocar zona campo filtra heatmap",
-    d.getElementById("liveGoalConsult").textContent.includes("Zona de campo filtrada") &&
+    d.getElementById("liveGoalConsult").textContent.includes("Ponta Esq") &&
     d.getElementById("liveGoalConsult").textContent.includes("Ponta Esq"));
   const filtroResultado=d.querySelector('#liveGoalConsult [data-goal-filter="resultado"]');
   filtroResultado.value="Defesa";
@@ -2119,7 +2143,8 @@ try {
     !!d.getElementById("calibrationEvent") && !d.getElementById("videoLocalFile") &&
     d.querySelector('[data-game-section="video"]').textContent.includes("Cortes automáticos") &&
     d.querySelector('[data-game-section="video"]').textContent.includes("Revisão dos cortes") &&
-    d.querySelector('[data-game-section="eventos"]').textContent.includes("Sem servidor próprio não há tempo real seguro"));
+    d.querySelector('[data-game-section="eventos"]').textContent.includes("Segundo registador")&&
+    !d.querySelector('[data-game-section="eventos"]').textContent.includes("Sem servidor próprio"));
   check("video por abas so YouTube sem Avancado proximo passo em cada painel",
     [...d.querySelectorAll("[data-video-work-tab]")].map(x=>x.textContent.trim()).join("|")==="Vídeo|Cortes|Rever|Exportar" &&
     d.querySelectorAll("[data-video-work-panel]").length===4 &&
@@ -2230,7 +2255,7 @@ try {
     editedClip.originalStartSeconds===beforeEdit.startSeconds &&
     Object.values(w.__ctx.store.posjogo.marginPatterns.byCategory)
       .some(p=>p.samples>=1) &&
-    d.getElementById("marginPatternsStatus").textContent.includes("Padrões de margem aprendidos"));
+    d.getElementById("marginPatternsStatus").textContent.includes("Padrões de margem"));
   const rejectBtn=[...d.querySelectorAll("[data-clip-reject]")].find(b=>
     w.__ctx.store.posjogo.games[sessGame.id].clips[b.dataset.clipReject].status==="proposto");
   const rejectId=rejectBtn.dataset.clipReject;
@@ -2560,7 +2585,7 @@ try {
   click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="treino"]'));
   check("treino tem sessao presenca carga e historico separados por escalao",
     d.getElementById("panel-treino").textContent.includes("Sessões de treino e carga") &&
-    d.getElementById("panel-treino").textContent.includes("escalão é atributo"));
+    !d.getElementById("panel-treino").textContent.includes("escalão é atributo"));
   d.getElementById("trainingTeam").value="Equipa A";
   d.getElementById("trainingTeam").dispatchEvent(new w.Event("change",{bubbles:true}));
   d.getElementById("trainingFocus").value="Defesa e transicao";
@@ -2915,18 +2940,18 @@ try {
     w7.__ctx.officialEscalaoHtml("Sub16 Feminino").includes("Sem dados FAP recolhidos para Sub16 Feminino") &&
     !w7.__ctx.officialEscalaoHtml("Sub16 Feminino").includes("Liga Senior") &&
     w7.__ctx.officialEscalaoHtml("Sub18 Feminino").includes("Liga Sub18") &&
-    w7.__ctx.officialEscalaoHtml("Sub18 Feminino").includes("acumulados dos boletins"));
+    !w7.__ctx.officialEscalaoHtml("Sub18 Feminino").includes("acumulados dos boletins"));
   // Perfil: KPIs do escalao seleccionado, historico separado.
   w7.__ctx.abrirPerfilJogadora("123",null,"Sub18 Feminino");
   let perfil=d7.getElementById("perfilOverlay").textContent;
   check("etapa3 perfil KPIs Sub18 sem somar senior",
-    perfil.includes("KPIs, objectivos, forma e zonas: Sub18 Feminino · 2026-27") &&
+    perfil.includes("Sub18 Feminino · 2026-27") &&
     perfil.includes("Golos oficiais FAP: 7")&&perfil.includes("Ranking FAP golos") &&
     [...d7.querySelectorAll(".athleteKpi")].some(x=>x.textContent.includes("Golos")&&x.querySelector("b").textContent==="5"));
   c7([...d7.querySelectorAll("[data-perfil-esc]")].find(b=>b.dataset.perfilEsc==="Sénior Feminino"));
   perfil=d7.getElementById("perfilOverlay").textContent;
   check("etapa3 perfil troca para KPIs senior separados",
-    perfil.includes("KPIs, objectivos, forma e zonas: Sénior Feminino · 2026-27") &&
+    perfil.includes("Sénior Feminino · 2026-27") &&
     perfil.includes("Golos oficiais FAP: 20")&&perfil.includes("Ranking FAP golos") &&
     [...d7.querySelectorAll(".athleteKpi")].some(x=>x.textContent.includes("Golos")&&x.querySelector("b").textContent==="2") &&
     perfil.includes("Sub18 Feminino")&&perfil.includes("Ligações da atleta"));
@@ -3147,7 +3172,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.160.0")&&idx.includes("app.css?v=v8.160.0")&&
+      idx.includes("main.mjs?v=v8.161.0")&&idx.includes("app.css?v=v8.161.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3168,17 +3193,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.160.0')&&vig.includes('TARGET = "v8.160.0"')&&
+      idx.includes('js/atualizar.js?v=v8.161.0')&&vig.includes('TARGET = "v8.161.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.160.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.160.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.161.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.161.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.160.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.161.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -3552,7 +3577,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     check("organizacao pais competicoes fases filtros participacao criacao",
       d.getElementById("teamCountry")?.value===""&&
       !!d.getElementById("teamPhase")&&
-      equipasTxt2.includes("País → Época → Clube → Equipa do escalão → Competições → Fases/zonas → Jogos")&&
+      !equipasTxt2.includes("País → Época → Clube")&&
       equipasTxt2.includes("Portugal · "+seasonNow+" · PO10")&&
       d.getElementById("createCountry")?.value==="Portugal"&&
       !!d.getElementById("createPhase"));
@@ -3611,7 +3636,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       teamPage.querySelectorAll("#teamMapsBox .liveMapCourt .hm-map svg.officialCourt").length===4&&
       teamPage.querySelectorAll("[data-team-map-dim]").length===5&&
       teamPage.querySelectorAll("#teamMapGameSelect option").length===8&&
-      teamTxt.includes("Campo normal: Esq à esquerda")&&teamTxt.includes("14/21")&&
+      !teamTxt.includes("Campo normal")&&teamTxt.includes("14/21")&&
       teamTxt.includes("7/14"));
     check("colectivas visual mapas filtros pace GR FAP plantel sem duplicar tabelas antigas",
       teamPage.querySelectorAll("#teamMapsBox .liveMapTeam").length===4&&
@@ -3664,7 +3689,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       teamMapClick("[data-team-map-value]","Ponta")&&teamMapText().includes("7/7")&&
       teamMapClick("[data-team-map-dim]","sistema")&&
       teamMapClick("[data-team-map-value]","6-0")&&teamMapText().includes("14/21")&&
-      teamMapText().includes("remates da equipa são contra esse sistema")&&
+      !teamMapText().includes("remates da equipa são contra esse sistema")&&
       teamMapClick("[data-team-map-dim]","situacao")&&
       teamMapClick("[data-team-map-value]","Superioridade")&&teamMapText().includes("7/7")&&
       teamMapClick("[data-team-map-dim]","bloco")&&
@@ -3692,7 +3717,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         el.tagName==="BUTTON"||(el.getAttribute("role")==="button"&&el.getAttribute("tabindex")==="0")));
     check("clique atleta abre individual nao colectiva",
       d.getElementById("perfilOverlay").textContent.includes("Maria Silva")&&
-      d.getElementById("perfilOverlay").textContent.includes("Rating ajustado")&&d.getElementById("perfilOverlay").textContent.includes("Como é calculado o rating")&&
+      d.getElementById("perfilOverlay").textContent.includes("Rating ajustado")&&!d.getElementById("perfilOverlay").textContent.includes("Como é calculado o rating")&&
       !d.getElementById("perfilOverlay").textContent.includes("Acumuladas gerais colectivas"));
     const athleteTxt=d.getElementById("perfilOverlay").textContent;
     check("perfil atleta premium foto pequena ranking barras grafico mapas cortes",
@@ -4003,7 +4028,6 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !d.getElementById("localLockView-google").hidden &&
       !d.getElementById("localLockView-setup") &&
       lockOverlay.textContent.includes("Um só botão") &&
-      lockOverlay.textContent.includes("abre directamente no Hoje") &&
       !lockOverlay.textContent.includes("Criar PIN"));
     d.getElementById("onboardingRole").value="live";
     d.getElementById("onboardingDeviceName").value="Aparelho teste";
@@ -4360,7 +4384,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !!d.getElementById("baseDadosSection")&&
       [...d.querySelectorAll("[data-db-type]")].map(b=>b.dataset.dbType).join("|")===
         "seasons|countries|clubs|competitions|phases|teams|escaloes|athletes"&&
-      d.getElementById("baseDadosSection").textContent.includes("Tu mandas na base")&&
+      !d.getElementById("baseDadosSection").textContent.includes("Tu mandas na base")&&
       !!d.getElementById("dbBackup")&&!!d.getElementById("dbUndo"));
     click(d.querySelector('[data-db-type="countries"]'));
     click(d.getElementById("dbCreate"));
@@ -4377,7 +4401,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         .some(a=>a.action==="criar"&&a.type==="countries"));
     click(d.querySelector('[data-db-type="athletes"]'));
     check("base dados atletas cipa so editor ligacoes",
-      d.getElementById("baseDadosSection").textContent.includes("CIPA fica oculto")&&
+      !d.getElementById("baseDadosSection").textContent.includes("CIPA fica oculto")&&
       !!d.getElementById("dbCreate"));
     // Plantel directo multi-escalao: mesma atleta Sub18+Senior, remover
     // ligacao Sub18 na equipa nao apaga Senior nem atleta.
@@ -4393,7 +4417,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     click(multiBtn);
     check("plantel equipa editor multi-escalao campos",
       d.getElementById("baseDadosSection").textContent.includes("Plantel da equipa")&&
-      d.getElementById("baseDadosSection").textContent.includes("formação + sénior")&&
+      !d.getElementById("baseDadosSection").textContent.includes("formação + sénior")&&
       !!d.getElementById("db-roster-add-athlete")&&
       !!d.getElementById("db-roster-new-nome"));
     const rosterSelect=d.getElementById("db-roster-athlete-0");

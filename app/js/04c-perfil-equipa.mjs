@@ -1,13 +1,13 @@
 // handball_muse dominio equipas: 04c-perfil-equipa.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.161.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.161.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -38,8 +38,8 @@ const bindReconciliation = (...args) => callModule("bindReconciliation", ...args
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.160.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.160.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.161.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.161.0";
 // __HM_BODY__
 // --- Atalhos Gestão desta equipa: agenda/sessões/disponibilidade/
 // operação filtrados por equipa+escalão (época quando registada).
@@ -79,8 +79,7 @@ function gestaoTeamHtml(teamName,season,escalao,teamEnt,teamEntityName){
       ${btn("disponibilidade","Disponibilidade",availability.length+" limitação(ões) activa(s)")}
       ${btn("operacao","Operação",operation.length+" documento(s)/tarefa(s) em aberto")}
     </div>
-    <p class="hint">Atalhos abrem a Gestão já filtrada para ${escHtml(teamEntityName)} · escalão ${escHtml(escalao)}${season?" · "+escHtml(season):""}; sénior e Sub18 nunca se misturam.</p>
-  </section>`;
+    </section>`;
 }
 export function abrirPerfilEquipa(teamName,season,escalao,competition){
   const same=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
@@ -474,7 +473,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
           <span>xG total ${fmtPt(ownSide.xg)} (n=${ownSide.xgShots})</span></div>
         <div class="liveMapsHeroMid"><strong>${escHtml(selected.label)}</strong>
           <span>${escHtml(scopeLabel)}</span><span>${selected.n} remate(s) na fatia</span>
-          <small>Campo normal: Esq à esquerda · Dir à direita</small></div>
+          </div>
         <div><small>${escHtml(oppName)}</small><b>${oppSide.goals}/${oppSide.shots}</b>
           <span>xG total ${fmtPt(oppSide.xg)} (n=${oppSide.xgShots})</span></div>
       </div>
@@ -487,10 +486,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
           class="hm-btn ${o.key===selected.key?"sel":""} ${o.n?"":" empty"}" aria-pressed="${o.key===selected.key}">
           ${escHtml(o.label)}<small>n=${o.n}</small></button>`).join("")}
       </div>
-      <p class="hint tcNote">${dim==="sistema"
-        ?"Sistema defensivo registado no evento: remates da equipa são contra esse sistema; remates adversários são sofridos com o sistema usado registado."
-        :"Uma fatia de cada vez. Denominadores são remates da fatia; xG total mostra n=remates. Cor pálida = amostra pequena; valor é bruto. Sem remates não é zero de desempenho."}</p>
-      ${selected.n?"":'<p class="hint">Sem remates registados nesta fatia. Não ler como zero de desempenho.</p>'}
+      ${selected.n?"":'<p class="hint">Sem remates registados nesta fatia (sem cobertura).</p>'}
       <div class="liveMapsGrid">
         ${attackCard(ownSide,teamName,"Equipa seleccionada · ataque","home")}
         ${attackCard(oppSide,oppName,scopeGame?"Adversária deste jogo · ataque":"Adversárias acumuladas · ataque","away")}
@@ -498,8 +494,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       <div class="tcSectionHead teamMapGrHead"><div><span class="tcEyebrow">Última linha</span>
         <h3>Guarda-redes — colectivo · zonas enfrentadas</h3></div>
         <span class="tcSectionTotal"><b>${ownGr.shots}</b><small>enquadrados sofridos</small></span></div>
-      <p class="hint tcNote">Golo do atacante é golo sofrido da GR; remate defendido é defesa. Só Golo/Defesa entram no denominador GR; fora/poste não conta como enfrentado.</p>
-      <div class="liveMapsGrid">
+        <div class="liveMapsGrid">
         ${grCard(ownGr,teamName,"GR da equipa seleccionada","home")}
         ${grCard(oppGr,oppName,scopeGame?"GR adversária deste jogo":"GR adversárias acumuladas","away")}
       </div>
@@ -511,8 +506,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
           <th>GR ${escHtml(oppName)} defesas/enfrentados</th></tr>
           ${exactRows||'<tr><td colspan="7">Sem remates nesta fatia.</td></tr>'}
         </table></div></details>
-      <p class="hint tcNote">Toca numa zona de campo acima para filtrar o destino na baliza dessa zona.</p>
-      <div id="teamGoalConsult"></div>`;
+        <div id="teamGoalConsult"></div>`;
     HandballCourt.mountGoalConsult(box.querySelector("#teamGoalConsult"),"team",
       [...ownSlice.map(e=>({...e,_equipaLabel:teamName})),
        ...oppSlice.map(e=>({...e,_equipaLabel:oppName}))],
@@ -589,8 +583,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       <div class="tcSectionHead"><div><span class="tcEyebrow">Dados obtidos · filtros</span>
       <h3>Mapas — acumuladas e por jogo</h3></div>
       <span class="tcSectionTotal"><b>${games.length}</b><small>jogos</small></span></div>
-      <p class="hint tcNote">Todas as estatísticas acumuladas da equipa ou de um jogo específico, filtradas por bloco, parte, sistema, situação e tipo. Equipa seleccionada contra adversárias, ataque e GR por zonas, sem duplicar as tabelas antigas.</p>
-      <div id="teamMapsBox" aria-live="polite"></div>
+        <div id="teamMapsBox" aria-live="polite"></div>
     </section>
     <section class="teamCollectiveSection tcVisualSection">
       <div class="tcSectionHead"><div><span class="tcEyebrow">Ataques derivados</span>
@@ -606,11 +599,11 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       </div>
       <div class="tcPaceGrid">
         <article class="hm-card tcPaceCard"><span>PACE simples</span><b>${poss.paceSimples}</b>
-          <small>${avg(poss.paceSimples)}/jogo · remates + perdas sem remate + blocos sofridos</small>
+          <small>${avg(poss.paceSimples)}/jogo</small>
           <div class="tcPaceTrack"><i style="width:${poss.paceCompleto?Math.max(4,Math.round(100*poss.paceSimples/poss.paceCompleto)):0}%"></i></div>
         </article>
         <article class="hm-card tcPaceCard tcPaceComplete"><span>PACE completo</span><b>${poss.paceCompleto}</b>
-          <small>${avg(poss.paceCompleto)}/jogo · registos excepto Time-out, exclusões e desqualificação</small>
+          <small>${avg(poss.paceCompleto)}/jogo</small>
           <div class="tcPaceTrack"><i style="width:100%"></i></div>
         </article>
       </div>
@@ -621,7 +614,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
         </div><div class="tcOutcomeLegend">${outcomeRows.map(([k,v],i)=>
           `<span><i class="tcOutcome-${i%6}"></i>${escHtml(k)} <b>${v}</b> · ${Math.round(100*v/outcomeTotal)}%</span>`).join("")}</div>`
         :'<p class="hint">Sem posses deriváveis.</p>'}
-        <p class="hint">Posses são derivadas; ${poss.semTempo} sem tempo e janela média ${poss.possesComTempo?Math.round(poss.duracao/poss.possesComTempo)+"s em "+poss.possesComTempo+" posses com tempo":"sem posses com tempo"}.</p>
+        <p class="hint">${poss.semTempo} posses sem tempo · janela média ${poss.possesComTempo?Math.round(poss.duracao/poss.possesComTempo)+"s ("+poss.possesComTempo+" com tempo)":"—"}.</p>
       </div>
     </section>
     <section class="teamCollectiveSection teamFap tcVisualSection tcFapSection">
@@ -649,8 +642,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       <h3>Plantel único</h3></div>
       <span class="tcSectionTotal"><b>${roster.length}</b><small>atletas</small></span></div>
       <div class="teamRosterTools">
-        <p class="hint tcNote">Toca num card para o perfil individual. Editar/remover ligação só aparece em modo editar; outra equipa/escalão da mesma atleta fica.</p>
-        <button type="button" class="hm-btn" id="teamRosterEditToggle" aria-pressed="false">Editar plantel</button>
+            <button type="button" class="hm-btn" id="teamRosterEditToggle" aria-pressed="false">Editar plantel</button>
       </div>
       <div class="tcDepthGrid">${["GR","Ponta Esq","Ponta Dir","Lateral Esq","Lateral Dir","Central","Pivot","Universal"].map(pos=>{
         const n=roster.filter(i=>HandballIdentity.effectivePosition(i.a,{posicaoFap:i.posicaoFap}).posicao===pos).length;
@@ -717,7 +709,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       if(!await confirmarNaApp(`Remover ${btn.dataset.rosterName} só desta equipa/época? A atleta e outras ligações/escalões ficam.`,"Remover ligação"))return;
       try{
         const pending=ensureLazy(["baseDados"]);if(pending)await pending;
-        const {HandballDatabase}=await import("./44-base-dados.mjs?v=v8.160.0");
+        const {HandballDatabase}=await import("./44-base-dados.mjs?v=v8.161.0");
         const athlete=ctx.store.atletas[athleteId];
         if(!athlete)throw new Error("Atleta já não existe na base.");
         const remaining=(ctx.store.organizacao?.memberships||[])

@@ -3,8 +3,8 @@
 // Eficacia por POSSE ligada (nunca por evento solto a inflar amostra),
 // confronto das duas equipas, amostras/denominadores sempre visiveis.
 // Sem jogada registada nao se inventa atribuicao: fica cobertura.
-import { escHtml, xgOf, isAnnulledEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.160.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
+import { escHtml, xgOf, isAnnulledEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.161.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -225,8 +225,7 @@ export function playbookStatsHtml(game, clips = []) {
   const st = playbookGameStats(game, clips);
   const a = st.totals.MinhaEquipa, b = st.totals["Adversário"];
   const head = `<h3>Playbook — eficácia por jogada</h3>
-    <p class="hint">Posse ligada à jogada registada nos eventos; sem jogada não há atribuição inventada.
-    Cobertura: ${escHtml(a.teamName)} ${a.possesLigadas} posses ligadas (${pct(a.possesLigadas,
+    <p class="hint">Cobertura: ${escHtml(a.teamName)} ${a.possesLigadas} posses ligadas (${pct(a.possesLigadas,
       (st.rows.some(r => r.side === "MinhaEquipa" && r.phase !== "defensiva") ? a.possesEquipa : 0) +
       (st.rows.some(r => r.side === "MinhaEquipa" && r.phase === "defensiva") ? a.possesEnfrentadas : 0))} do âmbito) ·
     ${escHtml(b.teamName)} ${b.possesLigadas} (${pct(b.possesLigadas,
@@ -238,8 +237,7 @@ export function playbookStatsHtml(game, clips = []) {
     xG total ${f2(st.confronto.xg)}, perdas ${st.confronto.perdas >= 0 ? "+" : ""}${st.confronto.perdas},
     7m ganhos ${st.confronto.seteGanhos >= 0 ? "+" : ""}${st.confronto.seteGanhos}.</p>`;
   if (!st.rows.length)
-    return head + `<p class="hint">Sem posses ligadas a jogadas neste jogo (${st.possesTotal} posses derivadas).
-      Activa a jogada nomeada em Definições e escolhe-a no Ao vivo; jogos antigos sem jogada ficam sem leitura, não estimados.</p>`;
+    return head + `<p class="hint">Sem posses ligadas a jogadas neste jogo (${st.possesTotal} posses derivadas).</p>`;
   const sitText = r => SITUATIONS.filter(s => r.situacoes[s])
     .map(s => s + " " + r.situacoes[s] + "/" + r.possesComSituacao).join(" · ") ||
     "situação sem registo 0/" + r.posses;

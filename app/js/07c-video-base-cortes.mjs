@@ -1,9 +1,9 @@
 // handball_muse dominio video: 07c-video-base-cortes.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.160.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.160.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.161.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.161.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.161.0";
 // Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -27,10 +27,10 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.160.0";
-import { exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.160.0";
-import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.160.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.160.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.161.0";
+import { exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.161.0";
+import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.161.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.161.0";
 // __HM_BODY__
 // Video activo so YouTube nao listado, pos-jogo e nunca na Drive.
 // Metadados antigos MP4/analise/POC/tracking continuam preservados e
@@ -182,7 +182,7 @@ export function marginPatternsHtml(){
     ctx.store.posjogo&&ctx.store.posjogo.marginPatterns);
   const entries=Object.entries(patterns.byCategory);
   if(!entries.length)
-    return '<p class="hint" id="marginPatternsStatus">Padrões de margem: ainda sem amostras. Corrige início e/ou fim de cortes e confirma; a app aprende só o lado corrigido, na categoria desse lado.</p>';
+    return '<p class="hint" id="marginPatternsStatus">Padrões de margem: sem amostras.</p>';
   const chips=entries.map(([key,pattern])=>{
     const cat=HandballPostgameSync.VIDEO_MARGIN_CATEGORIES.find(c=>c.key===key);
     const side=(label,value,delta,n)=>n?
@@ -190,7 +190,7 @@ export function marginPatternsHtml(){
       label+" sem amostras";
     return `<span class="automaticClipCount"><b>${escHtml(cat?cat.label:key)}</b> ${side("antes",pattern.before,pattern.beforeDelta,pattern.beforeSamples)} · ${side("depois",pattern.after,pattern.afterDelta,pattern.afterSamples)}</span>`;
   }).join("");
-  return `<p class="hint" id="marginPatternsStatus">Padrões de margem aprendidos das tuas correcções confirmadas (mediana, todos os jogos):</p>
+  return `<p class="hint" id="marginPatternsStatus">Padrões de margem:</p>
   <div class="automaticClipCounts">${chips}</div>`;
 }
 export function videoSectionHtml(g){
@@ -236,7 +236,7 @@ export function videoSectionHtml(g){
     HandballVideoTabs.videoNextBannerHtml(nextByTab[key]);
   return `<section class="videoPostgame" aria-label="Vídeo pós-jogo">
   <div class="videoHero"><div><h3>Vídeo do jogo</h3>
-  <p>${canEdit?"Liga o vídeo, cria os cortes, revê e exporta.":"Vê os cortes e monta a tua selecção."} <b>O vídeo nunca fica na Drive.</b></p></div>
+</div>
   <span class="videoRoleBadge">${canEdit?"Mac":"iPad · consultar"}</span></div>
   ${HandballVideoTabs.videoWorkTabsHtml(activeTab)}
   <div class="videoKpis">
@@ -246,10 +246,8 @@ export function videoSectionHtml(g){
     <span><b>${reviewSummary.proposed}</b><small>por rever</small></span>
   </div>
   ${isYouthEscalao(g.escalao)?'<p class="warn">Escalão jovem/Sub18: confirma privacidade reforçada antes de guardar o link. Não listado não é segredo: quem recebe o link pode reencaminhá-lo. Não partilhes o link sem autorização.</p>':""}
-  ${canEdit?"":'<p class="hint">Neste aparelho só vês cortes. Ligar vídeo, criar e rever faz-se no Mac.</p>'}
   ${panel("video","Vídeo")}
   <div class="hm-card videoCard" id="videoStepFonte"><h4 tabindex="-1">Vídeo YouTube — para ver no iPad</h4>
-  <p class="hint">Cola o link não listado e indica onde começa cada parte. Depois carrega em Guardar.</p>
   <p class="row"><input id="videoUrlInput" type="url" inputmode="url" placeholder="${HostedVideoAdapter.placeholder}" value="${escHtml(meta.videoUrl||"")}" ${canEdit?"":"disabled"} style="flex:2;font-size:16px;padding:12px"></p>
   ${canEdit?`<label class="videoConfirm"><input id="videoPrivacyConfirm" type="checkbox" ${meta.privacyConfirmedAt?"checked":""}> Confirmo que este vídeo/playlist está <b>não listado</b> (não público nem privado).</label>`:
     `<p class="hint">${meta.privacyConfirmedAt?"Privacidade não listada confirmada no Mac.":"Privacidade ainda por confirmar no Mac."}</p>`}
@@ -259,12 +257,11 @@ export function videoSectionHtml(g){
   ${sanitizeVideoUrl(meta.videoUrl)?`<a href="${escHtml(sanitizeVideoUrl(meta.videoUrl))}" target="_blank" rel="noopener noreferrer" class="videoOpenLink">▶ Abrir YouTube</a>${canEdit?'<button class="hm-btn" id="videoRemoveBtn" style="flex:1;padding:12px">Remover link</button>':""}`:""}</p></div>
 
   <details class="hm-card videoCard"><summary>Calibração por lances conhecidos (opcional)</summary>
-  <p class="hint">Lances conhecidos: com tempo real, vídeo = anchor + (real − real do anchor). Sem real, interpola tempo de jogo, confiança menor.</p>
   <div class="videoCalibrationSummary">
     <span><b>1.ª parte</b> ${summary.byPart[1].points} ponto(s)${summary.byPart[1].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[1].offset))+" · erro máx. "+summary.byPart[1].maxErrorSeconds+"s"}</span>
     <span><b>2.ª parte</b> ${summary.byPart[2].points} ponto(s)${summary.byPart[2].offset==null?"":" · offset "+fmtClock(Math.max(0,summary.byPart[2].offset))+" · erro máx. "+summary.byPart[2].maxErrorSeconds+"s"}</span>
   </div>
-  ${calibrationRows||'<p class="hint">Sem pontos de calibração. Os offsets manuais acima continuam válidos.</p>'}
+  ${calibrationRows||'<p class="hint">Sem pontos de calibração.</p>'}
   ${canEdit?`<div class="row"><select id="calibrationEvent" style="flex:2;min-width:0">${knownEvents.map((e,i)=>`<option value="${i}">${escHtml(videoEventLabel(g,e))}</option>`).join("")}</select>
   <input id="calibrationVideoSecond" placeholder="Vídeo mm:ss" style="flex:1;min-width:110px;font-size:16px;padding:12px"></div>
   <p class="row"><button class="hm-btn" id="calibrationAddBtn" style="flex:1;padding:12px">Adicionar ponto conhecido</button>
@@ -272,14 +269,12 @@ export function videoSectionHtml(g){
   </details>
 
   <details class="hm-card videoCard"><summary>Margens dos cortes (opcional)</summary>
-  <p class="hint">Segundos antes e depois de cada lance. Guardam-se com o botão Guardar vídeo e tempos.</p>
   <div class="videoMargins">${marginRows}</div></details>
 
   </div>
 
   ${panel("cortes","Cortes")}
   <div class="hm-card videoCard" id="videoStepCortes"><h4 tabindex="-1">Cortes automáticos</h4>
-  <p class="hint">Um toque cria cortes de todos os lances registados. Depois revês e confirmas.</p>
   <div class="automaticClipCounts">${categoryChips}</div>
   <p class="hint" id="automaticClipsStatus">${savedClips.length?
     savedClips.length+" corte(s): "+reviewSummary.proposed+" por rever, "+reviewSummary.confirmed+" confirmado(s), "+reviewSummary.rejected+" rejeitado(s)."+(clipsStale?" Algo mudou: regenera para actualizar os por rever; os revistos ficam intactos.":"")
@@ -291,10 +286,7 @@ export function videoSectionHtml(g){
 
   ${panel("rever","Rever")}
   <div class="hm-card videoCard" id="videoStepRever"><h4 tabindex="-1">Revisão dos cortes${reviewSummary.proposed?" — "+reviewSummary.proposed+" por rever":""}</h4>
-  <p class="hint" id="clipReviewStatus">${canEdit?
-    "Confirma os certos. Corrige ou rejeita os errados."
-    :"Estados vindos do Mac: por rever, confirmado ou rejeitado."}
-  Revisão: ${reviewSummary.reviewed}/${reviewSummary.total} (${reviewSummary.reviewedPercent}%) · ${reviewSummary.corrected} corrigido(s) à mão.</p>
+  <p class="hint" id="clipReviewStatus">Revisão: ${reviewSummary.reviewed}/${reviewSummary.total} (${reviewSummary.reviewedPercent}%) · ${reviewSummary.corrected} corrigido(s) à mão.</p>
   ${healthSummary.stale||healthSummary.orphan?`<p class="warn" id="clipHealthStatus">${healthSummary.stale} obsoleto(s) e ${healthSummary.orphan} órfão(s): vê o motivo em cada cartão (filtros Obsoletos/Órfãos). Regenerar não os apaga.</p>`:'<p class="hint" id="clipHealthStatus">Cortes alinhados com os lances e tempos actuais.</p>'}
   ${marginPatternsHtml()}
   ${canEdit?`<p class="row"><button class="hm-btn" id="marginPatternsApplyBtn" style="flex:1;padding:12px">Aplicar padrões às margens deste jogo</button></p>

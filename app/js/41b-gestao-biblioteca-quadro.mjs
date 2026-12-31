@@ -1,7 +1,7 @@
 // handball_muse gestao modulos: biblioteca e quadro tactico.
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API;
 // estado/helpers partilhados em 41a-gestao-modulos-base.mjs.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.160.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.161.0";
 export function libraryRows(){
 const filters={...S.libraryFilters,
   archived:S.libraryFilters.archived?undefined:false,
@@ -27,8 +27,7 @@ ${selectedEscaloes().map(e=>`<option ${S.libraryFilters.escalao===e?"selected":"
 <label class="gestaoCalled"><input type="checkbox" id="lib-archived" ${S.libraryFilters.archived?"checked":""}> Mostrar arquivados</label>
 <button type="button" class="hm-btn" data-lib-search>Pesquisar</button>
 </div>
-<p class="hint">Metadados (título/categoria/objectivo/etiquetas/ligações) abrem offline; ficheiro Drive, imagem e YouTube só abrem online.</p>
-<p class="hint">Categorias iniciais: ${LIBRARY_CATEGORIES.map(escHtml).join(" · ")}. Toca numa categoria vazia para criar o primeiro registo nela.</p>
+<p class="hint">Categorias: ${LIBRARY_CATEGORIES.map(escHtml).join(" · ")}</p>
 <div class="row">${LIBRARY_CATEGORIES.map(c=>{const n=visibleRows(book().library).filter(r=>!r.archived&&r.category===c).length;
   return `<button type="button" class="hm-btn" data-lib-category-new="${escHtml(c)}">${escHtml(c)} (${n})</button>`;}).join("")}</div>
 <fieldset class="gestaoGamePackage"><legend>Pacote de jogo</legend>
@@ -37,7 +36,6 @@ ${games.map(o=>`<option value="${escHtml(o.occurrenceId)}">${escHtml(o.date)} ·
 <div class="row"><button class="hm-btn" data-lib-package="copy">Gerar pacote (copiar)</button>
 <button class="hm-btn" data-lib-package="pdf">Pacote PDF</button>
 <button class="hm-btn" data-lib-package="share">Partilhar pacote</button></div>
-<p class="hint">Índice exportável: convocatória, plano, documentos/biblioteca anexados a este jogo, quadros anexados, Playbook ligado e playlist YouTube. Nada de outro escalão/jogo entra por omissão.</p>
 </fieldset>`;}
 export function gamePackageText(occurrenceId){
 const occ=eventOptions().find(o=>o.occurrenceId===occurrenceId);
@@ -144,7 +142,6 @@ S.boardFrame=Math.min(S.boardFrame,Math.max(0,frames.length-1));
 const items=frames[S.boardFrame]||[];
 const selected=items[S.boardSelected];
 return `<section class="gestaoModule"><h3>Quadro táctico</h3>
-<p class="hint">Campo sempre normal. Toca/arrasta itens no campo (pointer), adiciona jogador/bola/cone/setas/texto/zona e ordena molduras. Sem tracking.</p>
 <div class="filters">
 <label>Diagrama<select id="board-select"><option value="">Novo diagrama</option>
 ${boards.map(r=>`<option value="${escHtml(r.id)}" ${current?.id===r.id?"selected":""}>${escHtml(r.title)} · ${escHtml(r.escalao)} · ${parseFrames(r.frames).length} moldura(s)</option>`).join("")}

@@ -1,12 +1,12 @@
 // As minhas equipas por epoca: seccao Gestao (lazy). Escolhe equipas ja
 // criadas; nao cria nem duplica equipa/plantel. Sugestoes nunca sao
 // assumidas: so entram com toque explicito do Andre.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
 import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp }
-  from "./01-utils-xg.mjs?v=v8.160.0";
-import { GENEROS, generoLabel, normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import { HandballGestao, GESTAO_ROLES } from "./39-gestao.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
+  from "./01-utils-xg.mjs?v=v8.161.0";
+import { GENEROS, generoLabel, normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import { HandballGestao, GESTAO_ROLES } from "./39-gestao.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
 
 let filter = { q: "", country: "", genero: "", escalaoBase: "" };
 const todayIso = () => { const d = new Date();
@@ -84,10 +84,6 @@ export function myTeamsHtml(season, teamOptionsAll) {
       ${seasonOptions(season).map(x => `<option value="${escHtml(x)}"
         ${x === season ? "selected" : ""}>${escHtml(x)}</option>`).join("")}
     </select></label></div>
-  <p class="hint">Configura aqui várias equipas treinadas. Gestão e Coach OS trabalham só com a <b>Equipa a trabalhar</b>, sincronizada automaticamente com esta lista: só equipas actuais (início até hoje, fim hoje ou depois; vazio = aberto) entram no selector, escolhes manualmente entre elas, e se a activa sair passa à principal/primeira restante. Abrir jogo, equipa, atleta ou calendário não muda a activa; Hoje usa as equipas configuradas em ${escHtml(season)}.
-    Análise continua com todas as equipas, países, épocas, clubes, géneros,
-    escalões e campeonatos. Calendário alterna As minhas equipas / Todas.
-    Escolher aqui não cria nem duplica equipa.</p>
   ${outside.total ? `<p class="gestaoWarning" role="status">⚠ ${outside.total}
     registo(s) de gestão de ${escHtml(season)} estão fora desta selecção
     (eventos ${outside.events}). Ficam preservados e ocultos na Gestão;

@@ -1,7 +1,7 @@
 // handball_muse 01b-campo-oficial.mjs - desenhos oficiais de andebol.
 // Geometria em metros: campo 40x20, area de baliza 6m, tiro livre 9m,
 // marcas 7m/4m, baliza 3x2m com postes quadrados de 8cm. Sem dados.
-import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.160.0";
+import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.161.0";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 export const COURT = Object.freeze({
   lengthM: 40, widthM: 20, goalAreaM: 6, freeThrowM: 9,
@@ -419,7 +419,7 @@ function linesSvg(events){
     ${frameStripes(478,48,156,10,false)}
     <text class="goalHeatOut" x="556" y="252">baliza 7 8 9 / 4 5 6 / 1 2 3 · moldura = poste/trave · fora à volta</text>
     <text class="goalHeatOut" x="356" y="330">verde golo · vermelho defesa · âmbar poste · cinzento fora · espessura = quantidade</text>
-  </svg>${rows.length?"":'<p class="hint">Sem destinos registados nesta fatia para desenhar linhas (não é zero: é sem cobertura).</p>'}`;
+  </svg>${rows.length?"":'<p class="hint">Sem destinos registados nesta fatia (sem cobertura).</p>'}`;
 }
 export function goalConsultHtml(id,events,opts={}){
   const st=goalConsultState(id);
@@ -453,9 +453,7 @@ export function goalConsultHtml(id,events,opts={}){
     <p class="hint">Cobertura do destino: <b>${stats.comDestino}/${stats.remates} remates</b>
       ${stats.coberturaPct==null?"":"("+stats.coberturaPct+"%)"}
       ${stats.semDestino?"· "+stats.semDestino+" sem destino (dados antigos ou saltado, não inventado)":""}
-      ${stats.foraPosteSemDetalhe?"· Fora/Poste sem detalhe: "+stats.foraPosteSemDetalhe+" (não repartido entre poste e fora)":""}.
-      Células: golos/defesas e eficácia com denominador n. Postes na moldura, foras à volta.
-      GR só conta Golo/Defesa; poste/fora não entra no denominador da GR.</p>
+      ${stats.foraPosteSemDetalhe?"· Fora/Poste sem detalhe: "+stats.foraPosteSemDetalhe:""}.</p>
     <div class="goalConsultFilters">
       ${select("equipa","Equipa",uniq(e=>teamLabelOf(e,opts)))}
       ${select("atleta","Atleta",uniq(athleteLabelOf))}
@@ -469,14 +467,13 @@ export function goalConsultHtml(id,events,opts={}){
       <button type="button" class="hm-btn goalZoneChip${!st.zona?" sel":""}"
         data-goal-field-zone="" aria-pressed="${!st.zona}">Todas as zonas</button>
       ${zoneChips}</div>
-    ${st.zona?`<p class="hint">Zona de campo filtrada: <b>${esc(st.zona)}</b> — heatmap e linhas só desta zona.</p>`:""}
+    ${st.zona?`<p class="hint">Zona de campo: <b>${esc(st.zona)}</b></p>`:""}
     <div class="goalConsultGrid">
       ${st.modo!=="linhas"?`<div class="goalConsultPanel">${heatSvg(stats)}</div>`:""}
       ${st.modo!=="heatmap"?`<div class="goalConsultPanel">${linesSvg(filtered)}</div>`:""}
     </div>
     <p class="hint">Postes ${stats.postes.total} (esq ${stats.postes["poste-esquerdo"]} · dir ${stats.postes["poste-direito"]} · trave ${stats.postes.trave}${stats.postes.poste?" · lado por registar "+stats.postes.poste:""})
-      · Foras ${stats.foras.total} (esq ${stats.foras["fora-esquerda"]} · dir ${stats.foras["fora-direita"]} · cima ${stats.foras["fora-cima"]}${stats.foras.fora?" · lado por registar "+stats.foras.fora:""}).
-      Amostra pequena lê-se com o denominador, nunca como sentença.</p>
+      · Foras ${stats.foras.total} (esq ${stats.foras["fora-esquerda"]} · dir ${stats.foras["fora-direita"]} · cima ${stats.foras["fora-cima"]}${stats.foras.fora?" · lado por registar "+stats.foras.fora:""}).</p>
   </section>`;
 }
 export function bindGoalConsult(container,id,events,opts={}){

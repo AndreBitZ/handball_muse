@@ -3,12 +3,12 @@
 // GESTAO_MODULE_TABS/gestaoModuleHtml/bindGestaoModules. Biblioteca/
 // quadro em 41b, operacao/comunicacao/relatorios/arquivo em 41c,
 // estado/helpers partilhados em 41a. Sem mudar comportamento/API.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, todayIso, uid, ESCALOES, CONFIG, book, persist, download, copyText, athleteKeyOf, athleteOptions, parseBlocks, serializeBlocks, sessionLoad, availabilityStatus, serializeAttempts, parseChecklist, serializeChecklist, fieldHtml, formExtrasHtml, versionOf, cipaOfAthleteKey, individualReportText, csvPreview, csvPreviewHtml, consumeOpenRecord, startEdit, syncBlocksFromDom, syncAttemptsFromDom, syncChecklistFromDom, syncSessionParticipantsFromDom, ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAddDays, gestaoWeekMonday, GESTAO_MODULE_TABS, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, inSelection, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.160.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, todayIso, uid, ESCALOES, CONFIG, book, persist, download, copyText, athleteKeyOf, athleteOptions, parseBlocks, serializeBlocks, sessionLoad, availabilityStatus, serializeAttempts, parseChecklist, serializeChecklist, fieldHtml, formExtrasHtml, versionOf, cipaOfAthleteKey, individualReportText, csvPreview, csvPreviewHtml, consumeOpenRecord, startEdit, syncBlocksFromDom, syncAttemptsFromDom, syncChecklistFromDom, syncSessionParticipantsFromDom, ctx, registerModule, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoAddDays, gestaoWeekMonday, GESTAO_MODULE_TABS, S, selectedTeams, selectedEscaloes, selectedSeason, ensureSelectedEscalao, inSelection, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.161.0";
 import { libraryRows, libraryPanelHtml, boardHtml, bindBiblioteca,
-bindQuadro } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.160.0";
+bindQuadro } from "./41b-gestao-biblioteca-quadro.mjs?v=v8.161.0";
 import { communicationPanelHtml, reportsHtml, archiveHtml,
 bindOperacaoComunicacao, bindRelatoriosArquivo }
-from "./41c-gestao-operacao-relatorios.mjs?v=v8.160.0";
+from "./41c-gestao-operacao-relatorios.mjs?v=v8.161.0";
 export { GESTAO_MODULE_TABS };
 function sessionsPanelHtml(){S.duplicateWeekEscalao=ensureSelectedEscalao(S.duplicateWeekEscalao);
 const templates=visibleRows(book().templates).filter(r=>!r.archived);
@@ -19,8 +19,7 @@ const templateRows=rows=>rows.map(r=>`
 <span class="row"><button class="hm-btn" data-gm-use-template="${escHtml(r.id)}">Usar modelo ${r.kind==="modelo-microciclo"?"esta semana":"hoje"}</button>
 <button class="hm-btn" data-gm-delete="templates:${escHtml(r.id)}">Apagar modelo</button></span>
 </div></article>`).join("");
-return `<p class="hint">Session Builder: blocos estruturados (arrastar ⠿), ligação a evento/treino, presenças/minutos/RPE e previsto vs realizado por bloco. Modelo/duplicar nunca copia realizado e repetir o clique não duplica.</p>
-<div class="row"><label>Escalão duplicar semana<select id="gm-dup-week-escalao">
+return `<div class="row"><label>Escalão duplicar semana<select id="gm-dup-week-escalao">
 ${selectedEscaloes().map(e=>`<option ${S.duplicateWeekEscalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
 <button class="hm-btn" data-gm-duplicate-week>Duplicar semana +7 dias (só este escalão)</button>
 <button class="hm-btn" data-gm-microcycle-template>Guardar semana como modelo microciclo</button></div>
@@ -121,11 +120,11 @@ ${positions.map(x=>`<option ${S.devView.position===x?"selected":""}>${escHtml(x)
 ${warnings.length?`<p class="gestaoWarning">⚠ Fora do intervalo 2–4 objectivos neste escalão: ${warnings.map(escHtml).join("; ")}.</p>`:""}
 <h4>Evolução ${S.devView.indicator?"· "+escHtml(S.devView.indicator):""}${athleteName?" · "+escHtml(athleteName):""} (n=${points.length})</h4>
 ${S.devView.athlete?seriesChartHtml(points):
-  '<p class="hint">Escolhe uma atleta para o gráfico de evolução; sem atleta não se mistura a série de várias atletas numa linha.</p>'}
+  '<p class="hint">Escolhe uma atleta.</p>'}
 ${points.length?`<ul class="gestaoContextList">${points.map(pt=>
   `<li>${escHtml(pt.date)} · <b>${escHtml(pt.value)} ${escHtml(pt.unit)}</b>${pt.position?" · "+escHtml(pt.position):""}${pt.protocol?" · protocolo: "+escHtml(pt.protocol):""}${pt.conditions?" · condições: "+escHtml(pt.conditions):""}</li>`).join("")}</ul>`:""}
 ${comparisonHtml(S.devView.escalao,S.devView.indicator,S.devView.athlete)}
-<p class="hint">Comparação só dentro do escalão${S.devView.position?" e da posição":""}, último valor de cada atleta, sempre com amostra. Ligações a exercícios/Playbook/YouTube/estatística são contexto, sem causalidade.</p>
+<p class="hint">Comparação: escalão${S.devView.position?" e posição":""} · último valor · com amostra.</p>
 <div class="row"><button class="hm-btn" data-dev-report ${S.devView.athlete?"":"disabled"}>Relatório individual 1 página (copiar)</button>
 <button class="hm-btn" data-dev-report-pdf ${S.devView.athlete?"":"disabled"}>Relatório individual PDF (1 página)</button></div>
 <label>Importar CSV (separador ; ou ,; cabeçalhos PT mapeados: titulo;escalao;equipa;data;atleta;indicador;valor;unidade;protocolo;posicao;tipo_teste;direccao)
@@ -218,7 +217,7 @@ return `<section class="gestaoModule"><div class="gestaoRosterHead"><h3>${cfg.ti
 <button class="hm-btn" data-gm-new="${tab}">Novo registo</button></div>
 ${tab==="sessoes"?sessionsPanelHtml():""}
 ${mf&&(mf.escalao||mf.teamName)?`<p class="gestaoWarning">Filtro do atalho: ${escHtml(mf.teamName||"equipa")} · ${escHtml(mf.escalao||"")} ${escHtml(mf.season||"")} — ${rows.length} registo(s). <button type="button" class="hm-btn" data-gm-clear-filter>Limpar filtro</button></p>`:""}
-${tab==="disponibilidade"?`<p class="hint">Sem diagnóstico, tratamento, medicação ou documentos clínicos. Episódio vale em todos os escalões; convocatória e sessão avisam, incluir continua decisão tua. Exportação omite zona/restrição/nota.</p>
+${tab==="disponibilidade"?`<p class="hint">⚠ Sem diagnóstico, tratamento, medicação ou documentos clínicos.</p>
 <div class="filters"><label>Escalão<select id="disp-escalao"><option value="">Equipas seleccionadas separadas</option>
 ${selectedEscaloes().map(e=>`<option ${S.availabilityFilters.escalao===e?"selected":""}>${e}</option>`).join("")}</select></label>
 <label>Estado<select id="disp-status"><option value="">Todos</option>

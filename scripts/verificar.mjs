@@ -444,15 +444,17 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   const nav=fs.readFileSync(path.join(root,"app/js/08g-navegacao.mjs"),"utf8");
   const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
   const tabs=fs.readFileSync(path.join(root,"app/js/08a-equipas-catalogo.mjs"),"utf8");
-  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="navSecondary"','id="navTools"','id="panel-calendario"','id="panel-video"','id="panel-playbook"','id="panel-campeonatos"','>Principal<','>Sistema Treinador<','>Ferramentas<','navToolsWrap'])
+  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="navSecondary"','id="navTools"','id="panel-calendario"','id="panel-video"','id="panel-playbook"','id="panel-campeonatos"','id="panel-definicoes"','id="panel-faq"','>Principal<','>Sistema Treinador<','>Ferramentas<','navToolsWrap'])
     if(!index.includes(needle))throw new Error("shell redesign sem "+needle);
   if(!(index.indexOf('id="panel-video"')<index.indexOf('id="panel-playbook"')&&
       index.indexOf('id="panel-playbook"')<index.indexOf('id="panel-relatorios"')))
     throw new Error("panel-playbook fora da ordem Video>Playbook>Relatorios");
+  if(!(index.indexOf('id="panel-definicoes"')<index.indexOf('id="panel-faq"')))
+    throw new Error("panel-faq fora da ordem Definicoes>FAQ");
   for(const needle of ['"calendario","Calendário"','"campeonatos","Campeonatos"','"video","Vídeo"','"playbook","Playbook","wide"','"relatorios","Relatórios"',
       '"definicoes","Definições"','"treino","Treino/Foco"','hm_sidebar_collapsed','renderCalendarTab','renderVideoTab',
       'btn.disabled=locked?tab!=="live":tab==="live"','TABS.forEach(t=>{const p=$("panel-"+t)','renderCampeonatosTab',
-      '["playbook","Playbook","Jogadas nomeadas e variantes"]'])
+      '["definicoes","Definições"],["faq","FAQ"]','renderFaqTab','id="faqSearchInput"'])
     if(!nav.includes(needle))throw new Error("navegacao redesign sem "+needle);
   if(!(nav.indexOf('["video","Vídeo","wide"]')<nav.indexOf('["playbook","Playbook","wide"]')&&
       nav.indexOf('["playbook","Playbook","wide"]')<nav.indexOf('["relatorios","Relatórios","wide"]')))
@@ -726,7 +728,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/js/main.mjs", "36-recuperacao.mjs"],
       ["app/sw.js", "36-recuperacao.mjs"],
       ["app/js/35-coach-os.mjs", "Recuperação manual"],
-      ["app/js/35-coach-os.mjs", "Sem score mágico nem diagnóstico"],
+      ["app/js/08g-navegacao.mjs", "sem score mágico nem diagnóstico"],
       ["app/js/08e-criar-hoje.mjs", "data-recovery-save"],
       ["app/js/08e-criar-hoje.mjs", "RECOVERY_UPDATED"],
       ["app/js/13-fragmentos-drive.mjs", 'kind: "recuperacao"'],
@@ -749,7 +751,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   for (const needle of ["emptyCoachOsPrefs", "normalizeCoachOsPrefs",
       "mergeCoachOsPrefs", "updateCoachOsPrefs", "toggleCoachHabit",
       "coachCoverage", "coachCoverageHtml", "Validação de totais",
-      "Faltas visíveis", "Sem fonte de saúde externa"])
+      "Faltas visíveis", "Entrevista Coach OS"])
     if (!coverage.includes(needle)) throw new Error("coach os cobertura sem " + needle);
   if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(coverage))
     throw new Error("37-coach-os-cobertura atravessou fronteira pura");

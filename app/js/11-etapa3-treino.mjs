@@ -1,9 +1,9 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
-import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
+import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.161.0";
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const ensureTrainingStore = (...args) => callModule("ensureTrainingStore", ...args);
@@ -138,7 +138,6 @@ function renderTrainingSessions(){
   const athleteTotal=history.reduce((n,s)=>n+(s.presencas||[]).length,0);
   const loadTotal=history.reduce((n,s)=>n+(s.presencas||[]).reduce((m,p)=>m+trainingLoadOf(p),0),0);
   host.innerHTML=`<section class="hm-card hm-card-pad"><h2>Sessões de treino e carga</h2>
-    <p class="hint">Sessão por clube e equipa; escalão é atributo e rendimento continua separado. Presença, duração e carga percebida (RPE 1–10) por atleta global; carga física total soma entre equipas. Sincroniza na Drive com a base.</p>
     <div class="filters">
       <input id="trainingSeason" value="${escHtml(ctx.trainingDraft.season)}" placeholder="Época" aria-label="Época do treino">
       <label>Escalão<select id="trainingEscalaoBase">${escaloes.map(x=>`<option ${x===(ctx.trainingDraft.escalaoBase||escalaoBase(ctx.trainingDraft.escalao))?"selected":""}>${x}</option>`).join("")}</select></label>
@@ -148,7 +147,7 @@ function renderTrainingSessions(){
       <input id="trainingDate" type="date" value="${escHtml(ctx.trainingDraft.date)}" aria-label="Data do treino">
       <input id="trainingDuration" type="number" min="1" max="300" value="${ctx.trainingDraft.durationMin}" aria-label="Duração da sessão em minutos">
     </div>
-    <p class="hint">Foco da sessão (podes usar o foco da semana do último jogo deste escalão/equipa)</p>
+    <p class="hint">Foco da sessão</p>
     <div class="row"><input id="trainingFocus" value="${escHtml(ctx.trainingDraft.focus)}" placeholder="Ex.: defesa 6-0 e transição" style="flex:2;font-size:16px;padding:12px">
     <button class="hm-btn" id="trainingFocusBtn" style="flex:1">Usar foco da semana</button></div>
     <h3>Presença e carga por atleta</h3>
@@ -163,7 +162,7 @@ function renderTrainingSessions(){
         <td><input type="number" min="0" max="300" value="${row.duracaoMin}" data-training-min="${escHtml(key)}" style="width:82px;font-size:16px;padding:8px"></td>
         <td data-training-load="${escHtml(key)}">${row.presente?Math.round(row.carga*row.duracaoMin):0}</td></tr>`;
       }).join("")}</table></div>`
-      :'<p class="hint">Sem plantel nesta época/escalão/equipa. Sincroniza a Drive ou confirma equipa, época e escalão. A sessão pode ficar guardada sem atletas, mas sem presenças nem carga individual.</p>'}
+      :'<p class="hint">Sem plantel nesta época/escalão/equipa.</p>'}
     <p class="row"><button class="hm-btn hm-btn-primary" id="trainingSaveBtn" style="flex:1;padding:16px">Guardar sessão de treino</button></p>
     <h3>Histórico — ${escHtml(HandballOrganization.teamEntityFor(ctx.trainingDraft.teamName,ctx.trainingDraft.escalao).teamEntityName)} · escalão ${escHtml(ctx.trainingDraft.escalao)}</h3>
     <p class="hint">${history.length} sessão(ões) · presenças ${presentTotal}/${athleteTotal} · carga total acumulada ${loadTotal}</p>

@@ -2,15 +2,15 @@
 // dominios 41 (sessoes/disponibilidade/desenvolvimento), 41b
 // (biblioteca/quadro) e 41c (operacao/comunicacao/relatorios/arquivo).
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.161.0";
 import { HandballGestao, gestaoAlerts, gestaoCoverage, gestaoWeeklyReport,
 gestaoCsv, parseGestaoCsv, gestaoAddDays, gestaoOccurrences, gestaoWeekMonday,
-gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.160.0";
+gestaoWeekSummary, gestaoConvocatoriaText } from "./39-gestao.mjs?v=v8.161.0";
 // Helpers novos do domínio (outro agente): namespace + fallback defensivo
 // local enquanto não existirem; quando existirem, o resultado do domínio
 // (validado por forma) manda.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.160.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.161.0";
 export const domainFn=(name,...args)=>{
 try{const fn=GestaoDomain[name]||GestaoDomain.HandballGestao?.[name];
   if(typeof fn==="function")return fn(...args);}catch{}
@@ -190,7 +190,7 @@ return `<label>Atleta (plantel / FAP)<select id="${id}">
   ${options.map(a=>`<option value="${escHtml(athleteKeyOf(a))}" ${athleteKeyOf(a)===current?"selected":""}>
     ${a.numero??"—"} ${escHtml(a.nome)}${a.escalao?" · "+escHtml(a.escalao):""}${a.teamName?" · "+escHtml(a.teamName):""}</option>`).join("")}
   </select></label>
-  <p class="hint">Selector a partir de atletas guardadas, plantéis FAP e plantel da equipa${escalao?" ("+escHtml(escalao)+")":""}. CIPA fica oculto.</p>`;}
+  `;}
 // ---- blocos de sessão estruturados (texto pipe, compatível com o domínio) ----
 // tipo|exercicio|min|series|grupos|material|intensidade|criterio|playbook|estado|minReal|intensidadeReal|ref
 export function parseBlocks(textValue){
@@ -268,7 +268,6 @@ const blocks=S.sessionBlocks||[];
 const library=visibleRows(book().library).filter(r=>!r.archived);
 const plays=playbookPlays();
 return `<fieldset class="gestaoBlocks"><legend>Blocos da sessão (Session Builder)</legend>
-<p class="hint">Adicionar, remover, arrastar (⠿) ou reordenar com ↑ ↓. Cada bloco liga a Biblioteca ou Playbook e regista previsto vs realizado.</p>
 <div class="gestaoBlockList">${blocks.map((b,i)=>`
 <article class="gestaoBlock" data-block-row="${i}" draggable="true">
   <header><b><span class="gestaoDragHandle" data-block-drag="${i}" title="Arrastar bloco" aria-label="Arrastar bloco ${i+1}">⠿</span> Bloco ${i+1}</b><span class="row">
@@ -364,7 +363,7 @@ const occ=ref.startsWith("evento:")?eventOptions().find(o=>o.occurrenceId===ref.
   record?.eventId?eventOptions().find(o=>o.eventId===record.eventId):null;
 const rows=S.sessionParticipants||record?.participants||occ?.participants||[];
 if(!occ&&!rows.length)return `<fieldset class="gestaoLinkedEvent"><legend>Presenças, minutos e RPE da sessão</legend>
-<p class="hint">Liga a sessão a um evento para fechar presenças/minutos/RPE por toque aqui; sem ligação, guarda participantes na sessão ao editar evento ligado.</p></fieldset>`;
+<p class="hint">Sem evento ligado.</p></fieldset>`;
 return `<fieldset class="gestaoLinkedEvent"><legend>Presenças, minutos e RPE ${occ?"do evento ligado":"da sessão"}</legend>
 ${occ?`<p>${escHtml(occ.date)} · ${escHtml(occ.title)} · ${escHtml(occ.escalao)}</p>`:""}
 <div class="gestaoList">${rows.map((p,i)=>`<article class="gestaoAgendaRow">
@@ -433,7 +432,7 @@ if(tab==="sessoes")return focusSuggestionHtml(e.escalao)+
 if(tab==="disponibilidade")return athleteSelectHtml("gm-athlete",athleteKeyOf(e),e.escalao)+
   `<label>Início do episódio<input type="date" id="gm-start" value="${escHtml(e.start||e.date||todayIso())}"></label>
   <label>Fecho / fim do episódio<input type="date" id="gm-end" value="${escHtml(e.end||"")}"></label>
-  <p class="hint">Estado derivado hoje: <b>${escHtml(availabilityStatus(e,todayIso()))}</b>. Episódio vale em todos os escalões da atleta; fecho com data fica no histórico. Sem diagnóstico.</p>`;
+  <p class="hint">Estado hoje: <b>${escHtml(availabilityStatus(e,todayIso()))}</b></p>`;
 if(tab==="desenvolvimento")return athleteSelectHtml("gm-athlete",athleteKeyOf(e),e.escalao)+
   objectivesWarningHtml(e)+
   `<label>Posição<select id="gm-position"><option value="">Por definir</option>
@@ -453,7 +452,7 @@ if(tab==="desenvolvimento")return athleteSelectHtml("gm-athlete",athleteKeyOf(e)
   <label>Estatística ligada (referência, sem causalidade)<input id="gm-statRef" value="${escHtml(e.statRef||"")}" placeholder="ex.: jogo 2026-12-19 · eficácia remate 7/10"></label>
   <label>Formulário interno — perguntas/respostas recolhidas fora da app (uma por linha: pergunta = resposta)
     <textarea id="gm-formData" rows="4">${escHtml((Array.isArray(e.formData)?e.formData:[]).map(q=>typeof q==="object"?(q.question||q.pergunta||"")+" = "+(q.answer||q.resposta||""):String(q)).join("\n"))}</textarea></label>
-  <p class="hint">Objectivo: prazo + indicador + revisão. Avaliação: área + posição + escala + comentário. Teste: tipo + unidade + protocolo + condições + todas as tentativas (inválidas marcadas). Ligações são contexto, sem causalidade.</p>`+
+`+
   attemptsEditorHtml()+
   attachSelectHtml("gm-attachTo",e.attachTo||"","Ligar a exercício (Biblioteca) / Playbook / sessão / jogo");
 if(tab==="biblioteca")return `<label>Categoria<select id="gm-category">
@@ -464,12 +463,12 @@ if(tab==="biblioteca")return `<label>Categoria<select id="gm-category">
   <label>Época<input id="gm-season" value="${escHtml(e.season||seasonOf(e.date||todayIso()))}" placeholder="2026-27"></label>
   <label>Imagem (URL HTTPS)<input id="gm-imageUrl" value="${escHtml(e.imageUrl||"")}"></label>
   <label>Vídeo YouTube (URL HTTPS)<input id="gm-videoUrl" value="${escHtml(e.videoUrl||"")}"></label>
-  <p class="hint">Metadados ficam na base e abrem offline; ficheiro Drive/YouTube/imagem só abre online. Categorias iniciais são só nomes, sem conteúdo XPS.</p>`+
+`+
   attachSelectHtml("gm-attachTo",e.attachTo||"","Anexar a sessão / evento / atleta / equipa / jogo");
 if(tab==="operacao"){
   const athletes=athleteOptions();
   return athleteSelectHtml("gm-athlete",athleteKeyOf(e),e.escalao)+
-  `<p class="hint">Documento/equipamento: atleta obrigatória, validade/estado/alerta sem guardar número de documento. Contacto de emergência não é recolhido sem decisão expressa. Logística liga a evento com transporte/refeição/alojamento/material/chegada.</p>`+
+  `<p class="hint">⚠ Sem número de documento. Contacto de emergência não recolhido.</p>`+
   attachSelectHtml("gm-attachTo",e.attachTo||"","Logística ligada a evento / jogo / sessão")+
   `<label>Responsável (plantel)<select id="gm-responsible-athlete">
     <option value="">Escolher do plantel</option>

@@ -1,12 +1,12 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.160.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.160.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.160.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.161.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.161.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.161.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.161.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -74,7 +74,7 @@ function playbookListHtml(){
     return semAcentos([play.name,play.team,play.season,play.escalao,play.phase,
       play.system,...play.variants.map(v=>v.name)].join(" ")).toLowerCase().includes(q);
   });
-  if(!plays.length)return '<p class="hint">Sem jogadas neste filtro. Cria a primeira acima; nada vem pré-carregado.</p>';
+  if(!plays.length)return '<p class="hint">Sem jogadas neste filtro.</p>';
   return plays.map(play=>`<div class="hm-card" style="padding:12px;margin:8px 0">
     <div class="row" style="justify-content:space-between;align-items:center">
       <b>${escHtml(play.name)}</b>
@@ -95,7 +95,7 @@ function playbookHtml(){
   const team=editing?editing.team:(ctx.store.minhaEquipa||playbookTeams()[0]||"");
   const season=editing?editing.season:seasonOf();
   const escalao=editing?editing.escalao:ESCALOES[0];
-  return `<p class="hint">Biblioteca por equipa, época e escalão: fase, sistema e variantes. Nasce vazia, guarda neste aparelho e sincroniza na Drive. Para escolher no Ao vivo, activa <b>Jogada nomeada</b> em Definições.</p>
+  return `
     <input type="hidden" id="playbookId" value="${escHtml(editing?editing.id:"")}">
     <p class="hint"><label>Nome da jogada<input id="playbookName" value="${escHtml(editing?editing.name:"")}" placeholder="Nome teu da jogada"></label></p>
     <div class="row">
@@ -207,7 +207,7 @@ export function renderPlaybookTab(){
   const panel=$("panel-playbook");if(!panel)return;
   const plays=playbookBook().plays;
   panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Principal · Playbook</span>
-    <h2>Jogadas nomeadas</h2><p>Biblioteca única: criar, editar e activar aqui. Em Definições fica só o interruptor do Ao vivo.</p>
+    <h2>Jogadas nomeadas</h2>
     <div class="heroStats"><div class="heroStat"><b>${plays.length}</b><span>jogada(s) na biblioteca</span></div>
     <div class="heroStat"><b>${plays.filter(p=>p.active).length}</b><span>activa(s) para o Ao vivo</span></div></div></div>
     ${playbookHtml()}</section>`;
@@ -218,50 +218,43 @@ export function renderSettingsTab(){
   const preserved=captureFormState($("panel-definicoes"));
   const card=$("driveCard");
   $("panel-definicoes").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Definições</span>
-    <h2>Está tudo seguro e ligado?</h2><p>Drive primeiro. O resto fica recolhido até precisares.</p>
+    <h2>Definições</h2>
     <div class="heroStats"><div class="heroStat"><b>${realGames().length}</b><span>jogos reais</span></div>
     <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos guardados</span></div>
     <div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas na base</span></div></div></div>
     <div id="settingsDriveSlot"></div>
     ${tryCallModule("baseDadosHtml", `<section aria-label="Base de dados"><h3>Base de dados</h3>
-      <p class="hint">Tu mandas na base: criar, editar e apagar épocas, países, clubes, campeonatos/fases, equipas, escalões e atletas.</p>
       <p class="row"><button type="button" class="hm-btn hm-btn-primary" data-action="base-dados" data-type="teams">Abrir Base de dados</button></p></section>`)}
     <h3>Registo ao vivo</h3>
     <p class="hint"><label><input type="checkbox" id="focusModeEnabled" ${ctx.store.focusModeEnabled?"checked":""}>
-    Modo uma jogadora (scouting focado) activo. Só se activa/desactiva aqui nas Definições; no Ao vivo escolhes apenas a atleta focada.</label></p>
+    Modo uma jogadora (scouting focado)</label></p>
     <p class="hint"><label><input type="checkbox" id="fastModeDefault" ${ctx.store.fastModeDefault?"checked":""}>
-    Modo registo rápido activo (sem minutos/substituições). Só se activa/desactiva aqui nas Definições e aplica-se ao jogo activo e aos jogos novos.</label></p>
-    <p class="hint"><label>Destino na baliza (7 8 9 / 4 5 6 / 1 2 3, postes/trave e fora)
+    Modo registo rápido (sem minutos/substituições)</label></p>
+    <p class="hint"><label>Destino na baliza
     <select id="goalZoneMode" aria-label="Destino na baliza: desligado, opcional ou obrigatório">
-      ${[["desligado","Desligado — resultado e zona de campo gravam logo"],
-         ["opcional","Opcional (predefinido) — atleta → zona de campo → destino, com Saltar"],
-         ["obrigatorio","Obrigatório — sem Saltar; destino sempre tocado"]]
+      ${[["desligado","Desligado"],["opcional","Opcional (predefinido)"],["obrigatorio","Obrigatório"]]
         .map(([v,l])=>`<option value="${v}"${HandballCourt.goalZoneModeOf(ctx.store)===v?" selected":""}>${l}</option>`).join("")}
-    </select></label><br>
-    Bola verde Golo predefinida; tocar alterna para X vermelho Defesa e volta a Golo após cada remate.
-    Tocar 1–9 grava Golo/Defesa, moldura grava Poste, à volta grava Fora. Saltar (só no opcional)
-    grava o Golo/Defesa do interruptor sem destino, sem atrasar.</label></p>
+    </select></label></p>
     <p class="hint"><label><input type="checkbox" id="playEnabled" ${ctx.store.playEnabled?"checked":""}>
-    Jogada nomeada do Playbook (opcional, desligada por defeito): escolher no Ao vivo, fica nos eventos até mudar. Nunca obrigatória.</label></p>
+    Jogada nomeada do Playbook no Ao vivo</label></p>
     <p class="row"><button class="hm-btn" id="playbookOpenBtn">Abrir Playbook — biblioteca de jogadas</button></p>
     <details class="detailBox"><summary>Jogadas simples antigas</summary>
-    <p class="hint">Lista antiga sem âmbito, mantida por compatibilidade. A biblioteca nova é o Playbook, no menu Principal.</p>
     <textarea id="playsList" rows="4" placeholder="Jogada 1&#10;Jogada 2">${escHtml((ctx.store.plays||[]).join("\n"))}</textarea>
     <p class="row"><button class="hm-btn" id="playsSaveBtn">Guardar jogadas simples</button></p></details>
     <p class="hint"><label><input type="checkbox" id="voiceEnabled" ${ctx.store.voiceEnabled===true?"checked":""}>
-    Voz opcional no Ao vivo (pt-PT, só com confirmação visual; nunca substitui o toque). No iOS/Safari pode ficar indisponível.</label></p>
+    Voz opcional no Ao vivo (pt-PT)</label></p>
     <h3>Privacidade e fotos</h3>
     <p class="hint"><label><input type="checkbox" id="photosSenior" ${ctx.store.photosSenior!==false?"checked":""}>
     Fotos de atletas sénior (FPA) visíveis na app</label></p>
     <p class="hint"><label><input type="checkbox" id="photosYouth" ${ctx.store.photosYouth?"checked":""}>
-    Fotos de atletas jovens/Sub18 visíveis (desligado por defeito; só ligar com autorização e necessidade)</label></p>
-    <details class="detailBox"><summary>Privacidade Sub18 — detalhe</summary><p class="hint">Sub18: sem partilha nova a partir da app. Vídeo YouTube tem privacidade não verificada pela app; não partilhes o link não listado sem autorização.</p></details>
+    Fotos de atletas jovens/Sub18 visíveis</label></p>
+    <p class="hint">⚠ Sub18: não partilhes link YouTube não listado sem autorização.</p>
     <details class="detailBox"><summary>Snapshot e diagnóstico</summary><h3>Snapshot antes de migração</h3>
     <p class="hint" id="snapshotInfo"></p>
     <p class="row"><button class="hm-btn" id="snapshotDownloadBtn">Descarregar snapshot pré-migração</button>
     <button class="hm-btn" id="snapshotRestoreBtn">Restaurar snapshot pré-migração</button></p>
     <h3>Diagnóstico</h3>
-    <p class="hint">Versão ${APP_VERSION} · ${realGames().length} jogo(s) real(is) · ${emptyUnfinishedGames().length} vazio(s) por terminar · ${ctx.store.games.length} no total · ${ctx.store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(ctx.store.atletas||{}).length} atletas · contratos de dados v1 (jogo/evento/atleta/treino, origem e confiança) · armazenamento: IndexedDB por entidades como fonte principal, gravação incremental, localStorage só definições/emergência do jogo activo, rollback antigo intacto e Drive como base canónica.</p></details>
+    <p class="hint">Versão ${APP_VERSION} · ${realGames().length} jogo(s) real(is) · ${emptyUnfinishedGames().length} vazio(s) por terminar · ${ctx.store.games.length} no total · ${ctx.store.games.reduce((n,g)=>n+g.events.length,0)} eventos · ${Object.keys(ctx.store.atletas||{}).length} atletas.</p></details>
     </section>`;
   if(card)$("settingsDriveSlot").appendChild(card);
   const snapRaw=localStorage.getItem("muse_andebol_snapshot_antes_migracao");

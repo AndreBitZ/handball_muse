@@ -51,13 +51,13 @@
 //   Aplicacao de decisoes/conflitos na UI (46b/09*) e Drive real ficam
 //   fora: aqui prova-se a logica pura, nao o aparelho nem a rede.
 import assert from "node:assert/strict";
-import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.160.0";
-import { HandballSmartSync } from "./app/js/46-sync-inteligente.mjs?v=v8.160.0";
-import { HandballOrganization } from "./app/js/38-organizacao-equipas.mjs?v=v8.160.0";
-import { HandballPlaybook } from "./app/js/32-playbook.mjs?v=v8.160.0";
-import { HandballRecovery } from "./app/js/36-recuperacao.mjs?v=v8.160.0";
-import { HandballCoachCoverage } from "./app/js/37-coach-os-cobertura.mjs?v=v8.160.0";
-import { HandballGestao } from "./app/js/39-gestao.mjs?v=v8.160.0";
+import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.161.0";
+import { HandballSmartSync } from "./app/js/46-sync-inteligente.mjs?v=v8.161.0";
+import { HandballOrganization } from "./app/js/38-organizacao-equipas.mjs?v=v8.161.0";
+import { HandballPlaybook } from "./app/js/32-playbook.mjs?v=v8.161.0";
+import { HandballRecovery } from "./app/js/36-recuperacao.mjs?v=v8.161.0";
+import { HandballCoachCoverage } from "./app/js/37-coach-os-cobertura.mjs?v=v8.161.0";
+import { HandballGestao } from "./app/js/39-gestao.mjs?v=v8.161.0";
 
 const SEED = 0x5eed1580;
 const BASE_MS = Date.UTC(2027, 0, 1, 10, 0, 0);

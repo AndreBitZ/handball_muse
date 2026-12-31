@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video activo so YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.161.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -82,7 +82,7 @@ function dashboardHtml() {
   }).join("");
   return `<div class="dashGrid">${cards}</div>
     <details style="margin-top:10px"><summary style="font-weight:800;padding:10px 0">Escolher e ordenar tiles do Hoje</summary>
-    <p class="hint">A escolha fica guardada e sincroniza com as preferencias da Drive.</p>${editor}</details>`;
+    ${editor}</details>`;
 }
 function bindDashboard() {
   document.querySelectorAll("[data-dashboard-tile]").forEach(box => box.onchange = () => {
@@ -150,7 +150,7 @@ function renderFocusPanel() {
   const opts = focusOptions();
   const current = f ? [f.equipa, f.numero, f.cipa || ""].join("|") : "";
   const s = f ? HandballPriority.focusSummary(ctx.game, f) : null;
-  host.innerHTML = `<p class="hint" style="margin:12px 0 4px"><b>Jogadora focada (scouting)</b> — modo activo nas Definições. Escolhe a atleta; regista só as acções dela sem sair do jogo principal.</p>
+  host.innerHTML = `<p class="hint" style="margin:12px 0 4px"><b>Jogadora focada (scouting)</b></p>
     <div class="row"><select id="focusPlayerSel" style="flex:2;font-size:16px;padding:12px">
       <option value="">Sem jogadora focada — registo normal das duas equipas</option>
       ${opts.map(o => `<option value="${escHtml(o.value)}" ${o.value === current ? "selected" : ""}>${escHtml(o.label)}</option>`).join("")}
@@ -194,7 +194,7 @@ function reconciliationHtml(g) {
       }).join("") : ""}
       <button class="hm-btn hm-btn-primary" data-rec-apply="${i}" style="padding:12px">Aplicar correccao</button></span></div>`).join("");
   return `<h3>Reconciliacao oficial pos-jogo — app vs boletim FAP</h3>
-    <p class="hint">Jogo FAP correspondente por ${escHtml(r.reason)}: ${escHtml(r.fapGame.casa)} x ${escHtml(r.fapGame.fora)} · ${escHtml(r.fapGame.jornada || "")} · ${escHtml(r.fapGame.data || "")}. Dados obtidos e Dados FAP continuam separados; correccao so com confirmacao e auditoria, original nunca apagado.</p>
+    <p class="hint">Jogo FAP correspondente por ${escHtml(r.reason)}: ${escHtml(r.fapGame.casa)} x ${escHtml(r.fapGame.fora)} · ${escHtml(r.fapGame.jornada || "")} · ${escHtml(r.fapGame.data || "")}. ⚠ Correcção só com confirmação e auditoria.</p>
     <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos app/FAP</th><th>Excl. app/FAP</th><th>Desq. app/FAP</th><th>7m golos/tent. app/FAP</th></tr>${teamRows}</table></div>
     ${playerRows ? `<h4>Diferencas por jogadora</h4><div class="tableWrap"><table><tr><th>Equipa</th><th>Jogadora</th><th>Golos</th><th>Excl.</th><th>Desq.</th></tr>${playerRows}</table></div>` :
       '<p class="hint">Sem diferencas por jogadora fiaveis em golos, exclusoes ou desqualificacoes.</p>'}
@@ -245,8 +245,7 @@ function defensiveReviewHtml(g) {
   const reviews = [];
   (g.events || []).forEach(e => (e.avaliacoesDefensivas || []).forEach(r => reviews.push({ e, r })));
   return `<h3>Avaliacao defensiva pos-jogo por video</h3>
-    <p class="hint">Fora do registo ao vivo. Escolhe o evento/clip e a defensora; gradua ajuda, recuo, duelo e bloco de -2 a +2. Nao avalia quem nao foi observada.</p>
-    <div class="row"><select id="defReviewEvent" style="flex:2;padding:12px">
+      <div class="row"><select id="defReviewEvent" style="flex:2;padding:12px">
       ${events.map(({ e, i }) => `<option value="${i}">${e.parte ? e.parte + ".ª parte" : "parte desconhecida"} · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · nº${e.numero ?? ""} ${escHtml(e.jogadora || "")} · ${escHtml(resultLabel(e.resultado))}${e.tipo ? " · " + escHtml(e.tipo) : ""}</option>`).join("")}
     </select><button class="hm-btn" id="defReviewClip" style="flex:1;padding:12px">▶ Clip do evento</button></div>
     <p class="row"><select id="defReviewPlayer" style="flex:1;padding:12px">${rosterOpts("MinhaEquipa")}${rosterOpts("Adversário")}</select></p>

@@ -7,17 +7,16 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.160.0">
-<link rel="icon" href="icon.svg?v=v8.160.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.161.0">
+<link rel="icon" href="icon.svg?v=v8.161.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.160.0">
+<link rel="stylesheet" href="css/app.css?v=v8.161.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
   <section class="hm-card localLockCard">
     <p class="localLockEyebrow">handball_muse · primeiro acesso</p>
     <h1 id="localLockTitle">Configurar Google</h1>
-    <p id="localLockIntro" class="localLockIntro">Liga uma vez e a app trata do resto em segurança. Depois de sincronizar, abre directamente no Hoje.</p>
     <p id="localLockMessage" class="localLockMessage" role="alert" aria-live="polite"></p>
     <div id="localLockView-google">
       <p class="hint"><b>Um só botão:</b> a app liga a conta, encontra a pasta handballmuse existente, inspecciona em só leitura, mostra jogos/eventos/revisão e sincroniza. Se houver risco, pára e pede a tua confirmação; nunca cria pasta paralela.</p>
@@ -43,7 +42,7 @@
         <label>API key Google
           <input id="onboardingApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key (valor oculto)">
         </label>
-        <p class="hint">Só colas isto uma vez neste aparelho. Fica guardado localmente, mascarado e nunca é mostrado outra vez. Não envies na conversa nem em fotografia. Campo vazio mantém o valor já guardado.</p>
+        <p class="hint">⚠ Não envies na conversa nem em fotografia. Campo vazio mantém o valor já guardado.</p>
       </details>
       <button id="onboardingStartBtn" class="hm-btn hm-btn-primary localLockMainBtn hm-btn" type="button">Ligar e sincronizar</button>
       <div id="onboardingInspectResult" class="hint"></div>
@@ -52,11 +51,11 @@
       <button id="onboardingCancelPickerBtn" class="hm-btn localLockStepBtn" type="button" hidden>Cancelar selector Google e desbloquear</button>
       <div id="onboardingShellWarning" class="hint" hidden></div>
       <button id="onboardingDeleteShellsBtn" class="hm-btn localLockStepBtn" type="button" hidden>Apagar jogos vazios deste aparelho</button>
-      <p class="hint">A inspecção não grava nada. Base vazia, paralela, conflito ou encolhimento param o fluxo. Depois da sincronização, a app abre directamente no Hoje.</p>
+      <p class="hint">⚠ Base vazia, paralela, conflito ou encolhimento param o fluxo.</p>
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.160.0"></script>
+<script src="js/atualizar.js?v=v8.161.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
@@ -102,6 +101,7 @@
 <section class="hm-tab-panel" id="panel-playbook" aria-label="Playbook" hidden></section>
 <section class="hm-tab-panel" id="panel-relatorios" aria-label="Relatórios" hidden></section>
 <section class="hm-tab-panel" id="panel-definicoes" aria-label="Definições" hidden></section>
+<section class="hm-tab-panel pagePro" id="panel-faq" aria-label="FAQ" hidden></section>
 <section class="hm-tab-panel pagePro" id="panel-jogos" aria-label="Jogos" hidden></section>
 <section class="hm-tab-panel pagePro" id="panel-equipas" aria-label="Clubes" hidden></section>
 <section class="hm-tab-panel pagePro" id="panel-campeonatos" aria-label="Campeonatos" hidden></section>
@@ -134,7 +134,6 @@
 
   <section class="hm-card hm-card-pad liveRostersCard" id="liveRostersCard">
     <h2>1 · Plantéis — toca na jogadora para o evento</h2>
-    <p class="hint">Os dois plantéis estão sempre visíveis, lado a lado. Tocar no cartão selecciona equipa e jogadora para registar; <b>Entrar/Sair</b> mexe só no campo e <b>GR</b> escolhe a guarda-redes em campo.</p>
     <div id="liveRosters" class="liveRosters" aria-label="Plantéis das duas equipas"></div>
     <p class="hint" id="minutesHint"></p>
   </section>
@@ -145,7 +144,7 @@
     <h2>Contexto do evento</h2>
     <div id="focusPanel"></div>
     <div class="row" id="situacao"></div>
-    <p class="hint" style="margin:12px 0 4px">Sistema defensivo em campo (muda só quando o sistema muda; fica registado em cada evento)</p>
+    <p class="hint" style="margin:12px 0 4px">Sistema defensivo em campo</p>
     <div class="row" id="defLusRow"></div>
     <div class="row" id="defAdvRow" style="margin-top:6px"></div>
   </section>
@@ -156,11 +155,11 @@
     <div class="row" id="results"></div>
     <p><button id="seteGuiado" class="hm-btn hm-btn-primary hm-btn" style="width:100%;padding:16px">7m + exclusão (guiado, 3 linhas)</button></p>
     <p class="hint" id="wizardHint"></p>
-    <p class="hint" id="flowHint">Evento sem remate grava logo. Remate: atleta → zona de campo → destino na baliza (● Golo predefinido).</p>
+    <p class="hint" id="flowHint"></p>
     <div id="pairPicker" aria-live="polite"></div>
     <div id="voicePanel" style="border:2px dashed var(--border);border-radius:14px;padding:12px;margin-top:12px">
       <p class="row"><button class="hm-btn" id="voiceBtn" style="flex:1;padding:16px;font-weight:900">🎙 Dizer evento (opcional)</button></p>
-      <p class="hint" id="voiceStatus">Voz alternativa em pt-PT. Nunca substitui o toque e nunca grava sem confirmação visual. Ex.: “onze golo penetração centro”.</p>
+      <p class="hint" id="voiceStatus">Ex.: “onze golo penetração centro”.</p>
       <div class="row"><input id="voiceTextInput" placeholder="Ou escreve o comando para interpretar" style="flex:2;font-size:16px;padding:12px">
       <button class="hm-btn" id="voiceTextBtn" style="flex:1">Interpretar</button></div>
       <div id="voicePreview" hidden style="margin-top:10px">
@@ -189,7 +188,6 @@
       <p class="hint" id="cloudStatus">A verificar ligação…</p>
       <div id="driveChecklist" class="hint"></div>
       <h3 style="margin:14px 0 6px">Segurança deste aparelho — iPad Ao vivo / Mac Pós-jogo</h3>
-      <p class="hint">Papel deste aparelho (fica só aqui, nunca sincroniza): <b>iPad = Ao vivo</b> regista; <b>Mac = Pós-jogo</b> consulta, sincroniza e produz pós-jogo, sem criar nem retomar jogos ao vivo. Num aparelho novo, a primeira ligação é <b>só leitura</b>: inspecciona a base da Drive, confirma jogos/eventos/revisão e só depois sincroniza. Base vazia ou paralela fica bloqueada.</p>
       <div class="row">
         <select id="deviceRoleSelect" style="flex:1;font-size:16px;padding:10px" aria-label="Papel deste aparelho">
           <option value="">Papel por escolher</option>
@@ -205,9 +203,7 @@
         <button id="driveConfirmBaseBtn" class="hm-btn hm-btn-primary hm-btn" disabled>Confirmar base inspeccionada</button>
       </p>
       <div id="driveInspectResult" class="hint"></div>
-      <p class="hint"><b>Aparelho novo:</b> um só botão, <b>Ligar e sincronizar</b>; a app liga a conta, encontra a pasta existente, inspecciona em só leitura, mostra a segurança e sincroniza, parando se houver risco. Esta secção é só para rever/substituir configuração ou recuperar um erro; valores guardados nunca são mostrados.</p>
       <h3 style="margin:14px 0 6px">A minha equipa</h3>
-      <p class="hint">Define a tua equipa actual; os dados antigos ficam guardados e úteis a longo prazo, separados por equipa, época e escalão.</p>
       <p class="row"><input id="minhaEquipaInput" placeholder="Nome da tua equipa" style="flex:2;font-size:16px;padding:10px">
       <button id="minhaEquipaBtn" class="hm-btn hm-btn-primary hm-btn">Guardar a minha equipa</button></p>
       <h3 style="margin:14px 0 6px">Pré-configuração e primeira sincronização</h3>
@@ -226,13 +222,13 @@
         <button class="hm-btn" id="importDatabaseBtn">Importar base/backup</button>
         <input type="file" id="importDatabaseFile" accept=".json" hidden>
       </p>
-      <p class="hint">Configuração única neste aparelho. Client ID e API key ficam guardados só aqui e <b>nunca são mostrados outra vez</b>: os campos nascem vazios, só vês se estão configurados. Para substituir, cola o valor novo e guarda. Não fotografes esta secção com valores colados.</p>
+      <p class="hint">⚠ Não fotografes esta secção com valores colados.</p>
       <p class="hint" id="driveClientIdState">Google OAuth Client ID: por verificar</p>
       <input id="driveClientId" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar Client ID novo (só para substituir)">
       <p class="hint" id="driveApiKeyState">Google API key: por verificar</p>
       <input id="driveApiKey" type="password" autocomplete="new-password" autocapitalize="none" spellcheck="false" placeholder="Colar API key nova (só para substituir)">
       <p class="row"><button class="hm-btn" id="driveClearClientIdBtn">Apagar Client ID guardado</button><button class="hm-btn" id="driveClearApiKeyBtn">Apagar API key guardada</button></p>
-      <p class="hint">Credenciais Google ficam só neste aparelho, mascaradas, e nunca entram na Drive, em backups, exports ou fotografias. Não coles chaves na conversa.</p>
+      <p class="hint">⚠ Não coles chaves na conversa nem em fotografias.</p>
       <p class="row">
         <button class="hm-btn" id="driveSaveConfigBtn">Guardar configuração</button>
         <button class="hm-btn" id="driveConnectBtn">Ligar conta Google</button>
@@ -242,7 +238,7 @@
       <p class="hint" id="driveFragmentStatus">Fragmentada ligada por defeito: so fragmentos alterados + manifesto; espelho central diario/manual/recuperacao.</p>
       <p><label style="font-weight:800"><input type="checkbox" id="driveCentralMirrorDaily" style="width:auto"> Espelho central só diário/manual (sincronização rápida)</label></p>
       <p class="hint" id="driveSyncTimings"></p>
-      <p class="hint">Com a fragmentada ligada, a sincronização normal grava só os fragmentos alterados (atletas, FAP, treinos, meta e um por jogo) e depois o manifesto; sem alterações, não reescreve nada. A base central completa fica como espelho diário, manual ou de recuperação se a fragmentada falhar. Desmarcar a opção acima volta ao espelho em cada sincronização. Nunca apaga nada na Drive. ⚠ Actualiza e sincroniza todos os aparelhos que usam esta base: não mistures aparelhos com a fragmentada ligada e desligada. Desligar aqui é uma preferência explícita deste aparelho.</p>
+      <p class="hint">⚠ Não mistures aparelhos com a fragmentada ligada e desligada.</p>
       <p class="row">
         <button id="driveFindFolderBtn" class="hm-btn hm-btn-primary hm-btn">Procurar pasta existente autorizada</button>
         <button class="hm-btn" id="driveFolderBtn">Escolher pasta manualmente</button>
@@ -252,14 +248,12 @@
         <button class="hm-btn" id="driveUploadBtn">Guardar CSV + JSON do jogo</button>
         <button class="hm-btn" id="driveMirrorBtn">Gravar espelho central agora</button>
       </p>
-      <p class="hint">Estrutura: <b>handballmuse / época / escalão / equipa / campeonato / Jogos / jogo</b>. A base central fica em <b>00 - Base de Dados</b>. CIPA, nome completo e data de nascimento ficam só na base privada; na app vês número, primeiro e último nome.</p>
     </details>
   </section>
 
   <section class="hm-card hm-card-pad">
     <details>
       <summary>Plantéis e adversário (editar antes do jogo)</summary>
-      <p class="hint">Classificação na Drive — época · escalão · equipa · campeonato · jogo</p>
       <div class="row">
         <input id="season" list="seasonCatalog" placeholder="Época" style="flex:1"><datalist id="seasonCatalog"></datalist>
         <select id="escalao" style="flex:1">
@@ -281,9 +275,9 @@
       <input id="homeName" placeholder="Ex.: nome curto da equipa">
       <p class="hint">Nome do adversário</p>
       <input id="oppName" placeholder="Nome do adversário">
-      <p class="hint">Plantel da tua equipa — na app só número, primeiro e último nome. Importação FPA opcional por linha: número nome | CIPA | nome completo | AAAA-MM-DD</p>
+      <p class="hint">Plantel da tua equipa — por linha: número nome | CIPA | nome completo | AAAA-MM-DD</p>
       <textarea id="rosterLus" rows="10"></textarea>
-      <p class="hint">Plantel adversário — mesmo formato; CIPA/nascimento ficam ocultos na app</p>
+      <p class="hint">Plantel adversário — mesmo formato</p>
       <textarea id="rosterAdv" rows="10"></textarea>
       <p><button id="saveRosters" class="hm-btn hm-btn-primary hm-btn">Guardar plantéis</button>
          <button class="hm-btn" id="importBtn">Importar JSON / sessão 2.º registador</button>
@@ -312,7 +306,6 @@
   <section class="hm-card hm-card-pad liveStatCard liveScorersCard"><h2>Marcadoras · disciplina</h2><div id="scorers"></div></section>
   <section class="hm-card hm-card-pad liveStatCard liveIndexCard"><h2>Índice de pontos — 5 melhores</h2><div id="indexTable"></div></section>
   <section class="hm-card hm-card-pad liveStatCard liveIndividualCard"><h2>Estatística individual completa</h2>
-    <p class="hint">Geral ou separada por equipa. Toca numa jogadora para ver a ficha por tipo, zona e situação.</p>
     <div id="individual"></div><div id="individualDetail"></div></section>
   <section class="hm-card hm-card-pad liveStatCard liveGrCard"><h2>Guarda-redes — individual</h2><div id="grIndividual"></div></section>
   </div>
@@ -346,8 +339,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.160.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.161.0</span> · dados guardados neste aparelho até apagares
   <br><button class="hm-btn" id="updateBtn" style="margin-top:8px">Actualizar app (mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.160.0"></script>
+<script type="module" src="js/main.mjs?v=v8.161.0"></script>
 </body>
 </html>

@@ -1,18 +1,18 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.160.0";
-import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.161.0";
+import { normalizeEscalao, GENEROS, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
 import { HandballGestao, GESTAO_TYPES, GESTAO_INTENTIONS, GESTAO_PRESENCES, GESTAO_MOTIVO_TIPOS,
 gestaoOccurrences, gestaoWeekSummary, gestaoConvocatoriaText,
-gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.160.0";
+gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey } from "./39-gestao.mjs?v=v8.161.0";
 // funcionar com fallback defensivo enquanto ainda não existirem.
-import * as GestaoDomain from "./39-gestao.mjs?v=v8.160.0";
+import * as GestaoDomain from "./39-gestao.mjs?v=v8.161.0";
 const domainFn=(name,...args)=>{try{const fn=GestaoDomain[name]||
   GestaoDomain.HandballGestao?.[name];
   return typeof fn==="function"?fn(...args):undefined;}catch{return undefined;}};
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.160.0";
-import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.160.0";
-import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.160.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.161.0";
+import { GESTAO_MODULE_TABS, gestaoModuleHtml, bindGestaoModules } from "./41-gestao-modulos-ui.mjs?v=v8.161.0";
+import { gestaoSeason, myTeamsHtml, bindMyTeams } from "./42-minhas-equipas-ui.mjs?v=v8.161.0";
 const $=(...a)=>callModule("$",...a);
 const save=(...a)=>callModule("save",...a);
 const rosterForTeam=(...a)=>callModule("rosterForTeam",...a);
@@ -263,7 +263,7 @@ return `<div class="row gestaoAgendaModes" role="group" aria-label="Vista da age
   <label>Tipo<select id="gestaoTypeFilter"><option value="">Todos os tipos</option>
     ${GESTAO_TYPES.map(t=>`<option value="${t.key}" ${filters.type===t.key?"selected":""}>${t.label}</option>`).join("")}</select></label>
   <label>Procurar<input id="gestaoSearch" value="${escHtml(filters.q)}" placeholder="Título, local ou nota"></label></div>
-  <p class="hint">${rows.length} evento(s) no filtro (De ${escHtml(filters.from)} até ${escHtml(filters.to)} aplicado em todas as vistas; só a equipa a trabalhar). Jogos FAP e treinos existentes aparecem uma vez, ligados à convocatória. Eventos cancelados ficam visíveis como CANCELADO.</p>
+  <p class="hint">${rows.length} evento(s) · ${escHtml(filters.from)} a ${escHtml(filters.to)}</p>
   ${agendaRowsHtml(rows)}`;
 }
 function touchGroupHtml(label,options,current,attr,key){
@@ -394,12 +394,11 @@ return `<section class="hm-card hm-card-pad gestaoForm" aria-label="Editar event
   <div id="gestaoFapWrap" ${e.type==="jogo"?"":"hidden"}>
     <label>Jogo FAP existente<select id="gestaoOfficialRef">
       <option value="">Escolher jogo FAP</option>${officialOptions(e.fapRef,e.teamName,e.escalao)}</select></label>
-    <p class="hint">O jogo continua a ser o da FAP; aqui guardas só convocatória, chegada, transporte, notas e anexos.</p></div>
+    </div>
   <label>Notas<textarea id="gestaoNotes" rows="3">${escHtml(e.notes)}</textarea></label>
   <label>Etiquetas (separadas por vírgula)<input id="gestaoTags" value="${escHtml((e.tags||[]).join(", "))}"></label>
   <label>Anexos — uma linha por anexo: nome | URL Drive/HTTPS | tipo | DriveID | nota
     <textarea id="gestaoAttachments" rows="3" placeholder="Plano de jogo | URL HTTPS | documento | DriveID | nota curta">${escHtml((e.attachments||[]).map(a=>[a.name,a.url||"",a.kind||"",attachmentCloudId(a),attachmentNote(a)].join(" | ")).join("\n"))}</textarea></label>
-  <p class="hint">Com DriveID e sem URL, o botão Abrir constrói a ligação Drive. A nota fica visível no detalhe.</p>
   ${editing.scope!=="occurrence"&&!e.trainingId&&!e.fapRef?`<fieldset class="gestaoRecurrence">
     <legend>Recorrência semanal</legend>
     <label><input type="checkbox" id="gestaoRepeat" ${e.recurrence?"checked":""}> Repetir semanalmente</label>
@@ -475,13 +474,12 @@ ${menuGroup("Saída",["relatorios","arquivo"])}
 <button type="button" class="hm-btn" data-action="base-dados" data-type="teams">Base de dados</button></div></nav>`;
 panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero">
   <span class="screenEyebrow">Sistema Treinador · Gestão</span><h2>Agenda, convocatórias e presenças</h2>
-  <p>Quem vem, quem falta e o que acontece esta semana na equipa a trabalhar em ${escHtml(season)}. Intenção registada manualmente, sem contas.</p>
   <div class="heroStats"><div class="heroStat"><b>${configured.length}</b><span>equipa(s) configurada(s) · ${escHtml(season)}</span></div>
   <div class="heroStat"><b>${weekRows.length}</b><span>eventos da equipa activa esta semana</span></div>
   <div class="heroStat"><b>${outside.total}</b><span>registo(s) fora da selecção, preservados e ocultos</span></div>
   <div class="heroStat"><b>${syncPending?"Por enviar":"Em dia"}</b><span>fila Drive${pendingFragments?` · ${pendingFragments} fragmento(s) pendente(s)`:""}</span></div>
   <div class="heroStat"><b>${conflicts}</b><span>conflito(s) de sincronização por resolver</span></div></div>
-  ${syncPending||conflicts?`<p class="gestaoWarning" role="status">${syncPending?"⚠ Alterações de gestão neste aparelho por enviar para a Drive (fila visível, nada apagado).":""}${conflicts?` ⚠ ${conflicts} conflito(s) por resolver — <button type="button" class="hm-btn" data-gestao-tab="arquivo">Abrir Arquivo/conflitos</button>`:""}</p>`:`<p class="hint">Sincronização: sem fila pendente nem conflitos de gestão conhecidos neste aparelho.</p>`}
+  ${syncPending||conflicts?`<p class="gestaoWarning" role="status">${syncPending?"⚠ Alterações de gestão neste aparelho por enviar para a Drive (fila visível, nada apagado).":""}${conflicts?` ⚠ ${conflicts} conflito(s) por resolver — <button type="button" class="hm-btn" data-gestao-tab="arquivo">Abrir Arquivo/conflitos</button>`:""}</p>`:""}
   </div>
   ${HandballGestao.activeTeamSelectorHtml(ctx.store.gestao,season)}
   <div class="gestaoLayout">${gestaoMenu}<div class="gestaoContent">

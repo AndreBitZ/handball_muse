@@ -1,8 +1,8 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.160.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.160.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.161.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.161.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.161.0";
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
@@ -23,11 +23,11 @@ const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.160.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.160.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.160.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.160.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.160.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.161.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.161.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.161.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.161.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.161.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
@@ -95,10 +95,7 @@ export function consultationSectionHtml(g,meta,canEdit){
   }).join("");
   return `<div class="hm-card videoCard clipConsultCard"><div class="clipConsultHead">
   <div><h4>Ver cortes — Consulta iPad, timestamps e sequências</h4>
-  <p class="hint">${canEdit?
-    "A mesma consulta do iPad, para conferir listas e selecções sincronizadas no YouTube."
-    :"Abre cada corte no timestamp YouTube ou reproduz a lista filtrada em sequência. Junta cortes à Minha selecção e guarda listas; sincronizam para o Mac como metadados."}
-  ${meta.videoId?"":"Liga primeiro o YouTube não listado no Mac e sincroniza; os filtros e selecções ficam guardados na mesma."}</p></div>
+  ${meta.videoId?"":'<p class="hint">⚠ YouTube por ligar no Mac.</p>'}</div>
   <span class="clipConsultBadge">${canEdit?"Mac · sincronizado":"iPad · YouTube"}</span></div>
   <div class="clipConsultKpis">
     <span><b id="clipConsultFilteredCount">${summary.uniqueTotal}/${options.uniqueTotal}</b><small>lances únicos filtrados</small></span>
@@ -111,7 +108,7 @@ export function consultationSectionHtml(g,meta,canEdit){
       referrerpolicy="strict-origin-when-cross-origin"
       allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen hidden></iframe>
     <div id="clipConsultPlayerEmpty" class="clipConsultPlayerEmpty">
-      <b>Sequência YouTube</b><span>Escolhe uma lista e toca Reproduzir. Cada corte abre no início da janela e avança sozinho no fim.</span>
+      <b>Sequência YouTube</b>
     </div>
   </div>
   <p class="hint" id="clipConsultStatus" role="status" aria-live="polite">Sequência parada.</p>
@@ -146,12 +143,10 @@ export function consultationSectionHtml(g,meta,canEdit){
     <button class="hm-btn" type="button" id="clipConsultClearFilters">Limpar filtros</button>
   </div>
   <div class="clipSelectionSave"><h5>Playlists por jogada e tendência da adversária</h5>
-    <p class="hint">Geradas dos cortes deste jogo: jogada Playbook, sistema, zona, atleta e momento. Lances únicos, rejeitados fora; guardar cria lista sincronizável nos metadados posjogo.</p>
-    ${tendencyRows||'<p class="hint">Sem cortes activos da adversária para playlists. Gera cortes automáticos primeiro.</p>'}</div>
+    ${tendencyRows||'<p class="hint">Sem cortes activos da adversária para playlists.</p>'}</div>
   <div id="clipConsultList" class="clipConsultList"></div>
   <div class="clipSelectionSave">
     <h5>Listas guardadas</h5>
-    <p class="hint">Guarda a Minha selecção ou os cortes filtrados com um nome. A lista guarda IDs, ordem e filtros nos metadados <b>posjogo</b>; aparece no outro aparelho depois de sincronizar. O vídeo continua no YouTube.</p>
     <div class="row"><input id="clipSelectionName" type="text" maxlength="80"
       placeholder="Nome da lista, ex.: Ataques 6-0" style="flex:2;font-size:16px;padding:12px">
     <button class="hm-btn" type="button" id="clipSelectionSaveMine" style="flex:1;padding:12px">Guardar Minha selecção</button>
@@ -558,7 +553,7 @@ export function bindConsultationSection(g,rerender){
 
 export function sessionSectionHtml(g){
   return `<h3>Segundo registador</h3>
-  <p class="hint">Sem servidor próprio não há tempo real seguro: cada aparelho tem a sua autorização Drive e sincronizar a base inteira durante o jogo arrisca conflitos. O caminho seguro é por ficheiro de sessão: 1) exporta a sessão deste jogo e envia o ficheiro ao segundo registador antes do apito; 2) ele importa em Mais/plantéis → Importar JSON/sessão e regista no mesmo jogo; 3) no fim exporta a sessão dele; 4) importas aqui e os eventos fundem por identidade, sem duplicar. Código da sessão: <b>${escHtml(sessionCode(g))}</b></p>
+  <p class="hint">Código da sessão: <b>${escHtml(sessionCode(g))}</b></p>
   <p class="row"><button class="hm-btn" id="sessionExportBtn" style="flex:1;padding:12px;font-weight:800">Exportar sessão (2.º registador)</button></p>`;
 }
 export function selectedClipIds(){

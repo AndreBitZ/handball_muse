@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.160.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.160.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.161.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.161.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -43,7 +43,7 @@ const localIsoDate = (d = new Date()) => {
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 ctx.currentTab= "inicio";
 ctx.selectedGameId= null;
-export const TABS = ["inicio","calendario","live","jogos","equipas","campeonatos","video","playbook","relatorios","definicoes","mais","jogadoras","treino","coach","gestao"];
+export const TABS = ["inicio","calendario","live","jogos","equipas","campeonatos","video","playbook","relatorios","definicoes","faq","mais","jogadoras","treino","coach","gestao"];
 export function teamCatalog(){
   const org=ctx.store.organizacao||{}, deleted=org.deleted||{}, manual=org.manual||{};
   const tombstone=(type,row)=>HandballOrganization.organizationTombstone(

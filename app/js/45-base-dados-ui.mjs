@@ -1,9 +1,9 @@
 // @ts-check
 // Definições · Base de dados: André cria/edita/apaga; Muse/FAP contribuem.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.160.0";
-import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.161.0";
+import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.161.0";
 const $ = id => document.getElementById(id);
 const save = (...a) => callModule("save", ...a);
 const download = (...a) => callModule("download", ...a);
@@ -49,8 +49,7 @@ function formHtml(row) {
       field("seasons", "Épocas", (r.seasons || []).join(", "), 'placeholder="2026-27, 2027-28"') +
       field("name", "Nome da equipa", r.name || "", 'placeholder="Vazio = clube + escalão"') +
       (row ? `<div style="flex:2;min-width:320px"><b>Plantel da equipa</b>
-        <p class="hint">Atleta de formação pode estar em dois escalões de formação ou formação + sénior na mesma época. Cada linha é só esta ligação: número/posição são desta equipa; remover aqui não apaga a atleta nem outra ligação.</p>
-        ${roster.length ? roster.map((m, i) => `<div class="row" style="flex-wrap:wrap">
+              ${roster.length ? roster.map((m, i) => `<div class="row" style="flex-wrap:wrap">
           <label style="flex:2;min-width:170px">Atleta<select id="db-roster-athlete-${i}">${athleteOptions(m.cipa)}</select></label>
           ${field("roster-season-" + i, "Época", m.season || "")}
           ${field("roster-numero-" + i, "Número", m.numero ?? "", 'inputmode="numeric"')}
@@ -79,12 +78,12 @@ function formHtml(row) {
     field("escalaoBase", "Escalão base", r.escalaoBase || "") +
     selectField("genero", "Género", generoOptions(r.genero)) +
     (row ? `<div style="flex:2;min-width:300px"><b>Participações</b>
-      <p class="hint">${(r.participations || []).length} equipa(s) neste campeonato. Acrescenta uma participação escolhendo equipa e fase; participações vindas de jogos/FAP mantêm-se.</p>
+      <p class="hint">${(r.participations || []).length} equipa(s) neste campeonato.</p>
       <ul>${(r.participations || []).map(part => `<li>${escHtml(part.teamEntityName || part.teamEntityId)} · ${escHtml(part.phaseLabel || "Fase por definir")}</li>`).join("")}</ul>
       <div class="row" style="flex-wrap:wrap">
         <label style="flex:1;min-width:170px">Equipa participante<select id="db-participation-team">${options("teams", "", "Não acrescentar")}</select></label>
         <label style="flex:1;min-width:170px">Fase<select id="db-participation-phase">${rowsOf("phases").filter(ph => ph.competitionId === r.id).map(ph => `<option value="${escHtml(ph.id)}">${escHtml(label("phases", ph))}</option>`).join("")}</select></label>
-      </div></div>` : `<p class="hint">Ao criar, nasce uma fase editável; depois edita o campeonato para acrescentar participações.</p>`);
+      </div></div>` : ``);
   else if (t === "phases") fields =
     selectField("competitionId", "Campeonato", options("competitions", r.competitionId, "Escolhe campeonato")) +
     field("name", "Fase", r.name || "", 'placeholder="Fase 1, Eliminatórias…"') +
@@ -101,8 +100,7 @@ function formHtml(row) {
       selectField("genero", "Género", `<option value="">Por definir</option>` + generoOptions(r.genero)) +
       field("posicao", "Posição manual", r.posicao || "") +
       `<div style="flex:2;min-width:300px"><b>Ligações a equipas/épocas</b>
-      <p class="hint">Cada linha é uma ligação: equipa, época, número e posição. Pode ter Sub16 + Sub18 ou Sub18 + Sénior na mesma época. Remover uma linha não apaga as outras; usa a última linha para acrescentar.</p>
-      ${memberships.map((m, i) => `<div class="row" style="flex-wrap:wrap">
+          ${memberships.map((m, i) => `<div class="row" style="flex-wrap:wrap">
         <label style="flex:2;min-width:170px">Equipa<select id="db-membership-team-${i}">${options("teams", m.teamEntityId, "Remover ligação")}</select></label>
         ${field("membership-season-" + i, "Época", m.season || "")}
         ${field("membership-numero-" + i, "Número", m.numero ?? "", 'inputmode="numeric"')}
@@ -120,8 +118,7 @@ function formHtml(row) {
     <div class="row" style="align-items:end;flex-wrap:wrap">${fields}</div>
     <p class="row"><button type="submit" class="hm-btn hm-btn-primary" id="dbSave">${row ? "Guardar alterações" : "Criar"}</button>
     <button type="button" class="hm-btn" id="dbCancel">Cancelar</button></p>
-    <p class="hint">IDs estáveis: renomear não parte histórico. Duplicados são bloqueados; para juntar registos usa Apagar → Reatribuir/fundir.</p>
-  </form>`;
+    </form>`;
 }
 function impactHtml(row) {
   if (!row) return "";
@@ -145,7 +142,7 @@ function impactHtml(row) {
       </select></label>
       <button type="button" class="hm-btn" id="dbDelete">Apagar</button>
     </div>
-    <p class="hint">Fusão e cascata pedem dupla confirmação. Antes de gravar fica backup/undo local; tombstone sincroniza e FAP não recria contra a tua vontade.</p>
+    <p class="hint">⚠ Fusão e cascata: dupla confirmação, backup/undo local.</p>
   </section>`;
 }
 export function baseDadosHtml() {
@@ -157,7 +154,6 @@ export function baseDadosHtml() {
   const undo = state.undoAvailable;
   return `<section id="baseDadosSection" aria-label="Base de dados">
     <h3>Base de dados</h3>
-    <p class="hint">Tu mandas na base. Muse e FAP são contribuintes: complementam, não recriam o que apagaste nem substituem o que editaste.</p>
     <div class="row" role="tablist" aria-label="Entidades da base" style="flex-wrap:wrap">
       ${Object.entries(DB.DATABASE_TYPES).map(([k, v]) =>
         `<button type="button" class="hm-btn${state.type === k ? " hm-btn-primary" : ""}" data-db-type="${k}">${v}</button>`).join("")}
@@ -168,13 +164,13 @@ export function baseDadosHtml() {
       <button type="button" class="hm-btn" id="dbBackup">Descarregar backup</button>
       <button type="button" class="hm-btn" id="dbUndo" ${undo ? "" : "disabled"}>Desfazer última alteração</button>
     </div>
-    <p class="hint">${all.length} registo(s) em ${escHtml(typeLabel(state.type))}. CIPA fica oculto nas vistas normais; só aparece neste editor.</p>
+    <p class="hint">${all.length} registo(s) em ${escHtml(typeLabel(state.type))}.</p>
     <div class="row" style="align-items:start;flex-wrap:wrap">
       <div style="flex:1;min-width:240px;max-height:420px;overflow:auto">
         ${rows.length ? rows.map(r => `<p style="margin:4px 0"><button type="button" class="hm-btn${String(r.id) === String(state.id) ? " hm-btn-primary" : ""}" data-db-id="${escHtml(r.id)}" style="width:100%;text-align:left">${escHtml(label(state.type, r))}</button></p>`).join("")
           : `<p class="emptyState">Sem registos neste filtro.</p>`}
       </div>
-      <div style="flex:2;min-width:280px">${state.creating || row ? formHtml(row) : `<p class="hint">Escolhe um registo para editar/apagar, ou cria um novo.</p>`}
+      <div style="flex:2;min-width:280px">${state.creating || row ? formHtml(row) : ""}
       ${row ? impactHtml(row) : ""}</div>
     </div>
     <details class="detailBox"><summary>Auditoria da base (${audit.length} recentes)</summary>

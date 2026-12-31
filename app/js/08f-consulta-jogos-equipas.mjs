@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.160.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.161.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.161.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -48,7 +48,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.160.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.161.0";
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
   const detail = String((err && err.message) || err || "erro desconhecido");
@@ -100,19 +100,18 @@ export function showLazyError(tab, err, retry) {
 export function renderGamesTab(){
   const preserved=captureFormState($("panel-jogos"));
   $("panel-jogos").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Jogos</span>
-    <h2>Que jogo queres rever?</h2><p>Resultado grande primeiro. Filtra só se precisares.</p>
+    <h2>Jogos</h2>
     <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>!g.teste).length}</b><span>jogos na base</span></div>
     <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>terminados</span></div>
     <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos</span></div></div></div>
-    <details class="detailBox"><summary>Estado da base</summary><p class="hint">Consulta da base sincronizada da Drive. Última sincronização: ${escHtml(ctx.driveConfig.lastSync||"ainda não confirmada")}${ctx.store.pendingDriveSync?" · alterações por enviar":""}.</p></details>
+    <details class="detailBox"><summary>Estado da base</summary><p class="hint">Última sincronização: ${escHtml(ctx.driveConfig.lastSync||"ainda não confirmada")}${ctx.store.pendingDriveSync?" · alterações por enviar":""}.</p></details>
     <div id="emptyGamesWarning"></div>
     ${filterHtml("games")}
     <div class="filters"><input id="gamesSearch" type="search" placeholder="Pesquisar por clube, equipa, jornada ou data (ex.: J07, 2026-12)" style="flex:1;font-size:16px;padding:12px"></div>
     <div id="gamesSearchNotice"></div><div id="gamesList"></div><div id="gameDetail"></div></section>`;
   const draw=()=>{
     const vazios=emptyUnfinishedGames();
-    $("emptyGamesWarning").innerHTML=vazios.length?`<div class="hm-card warnCard"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar neste aparelho (0 eventos).</b><br>
-    Ficam sempre visíveis aqui, mesmo fora dos filtros. Não bloqueiam sincronização se já houver jogos reais; ficam fora da base/fragmentos. Apaga cada casca aqui:
+    $("emptyGamesWarning").innerHTML=vazios.length?`<div class="hm-card warnCard"><b>⚠ ${vazios.length} jogo(s) vazio(s) por terminar (0 eventos).</b>
     ${vazios.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button class="hm-btn" data-delete-empty-warning="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}</div>`:"";
     document.querySelectorAll("[data-delete-empty-warning]").forEach(btn=>btn.onclick=async ev=>{
       ev.stopPropagation(); if(await deleteEmptyGame(btn.dataset.deleteEmptyWarning))draw();});
@@ -123,7 +122,7 @@ export function renderGamesTab(){
       : filteredGames("games",false);
     const notice=$("gamesSearchNotice");
     if(notice)notice.innerHTML=q
-      ? `<p class="hint" role="status">Pesquisa em <b>todos os países, épocas, escalões, competições e fases</b> (${filtered.length} resultado(s)); os filtros acima estão ignorados enquanto pesquisares. Apaga a pesquisa para voltar aos filtros.</p>`
+      ? `<p class="hint" role="status">${filtered.length} resultado(s) em todos os âmbitos; filtros ignorados.</p>`
       : "";
     const games=[...vazios,...filtered.filter(g=>!vazios.some(v=>v.id===g.id))];
     const crest=(name,escalao)=>{const url=safeImageUrl(logoEquipaUrl(name,escalao));
@@ -336,7 +335,6 @@ export function renderTeamsTab(){
         <section class="teamSourceSection"><h4>Dados FAP</h4><p>${fapInfo}</p></section></article>`};    }).filter(Boolean);
     const cards=cardRows.length?`<div class="teamCards">${cardRows.map(r=>r.html).join("")}</div>`:"";
     panel.innerHTML=`<div class="pageHead"><span class="screenEyebrow">Clubes</span><h2>Clubes</h2>
-      <p>Só cards de equipas. Organização País → Época → Clube → Equipa do escalão → Competições → Fases/zonas → Jogos. Toca numa equipa para ver acumuladas colectivas e plantel.</p>
       <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="teams">Gerir equipas/clubes na Base de dados</button></p></div>${filterHtml("team",f,entities.map(e=>({id:e.clubId,name:e.clubName})))}
       ${cards||'<p class="hint">Sem equipas neste filtro.</p>'}`;
     ["teamCountry","teamSeason","teamClub","teamGenero","teamEscalao","teamCompetition","teamPhase"].forEach(id=>{const el=$(id);if(el)el.onchange=draw;});
@@ -346,7 +344,7 @@ export function renderTeamsTab(){
 export function renderPlayersTab(){
   const preserved=captureFormState($("panel-jogadoras"));
   $("panel-jogadoras").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Atletas</span>
-    <h2>Quem está a render mais?</h2><p>Comparação primeiro. Tabela completa recolhida.</p>
+    <h2>Atletas</h2>
     <div class="heroStats"><div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas com CIPA</span></div>
     <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>jogos terminados</span></div></div></div>
     <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="athletes">Gerir atletas na Base de dados</button></p>

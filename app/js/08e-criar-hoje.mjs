@@ -1,16 +1,16 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.160.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.160.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.160.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.160.0";
-import { coachOs, coachOsHtml, coachOsExportText } from "./35-coach-os.mjs?v=v8.160.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.160.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.160.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.160.0";
-import { showLazyError } from "./08f-consulta-jogos-equipas.mjs?v=v8.160.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.161.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.161.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.161.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.161.0";
+import { coachOs, coachOsHtml, coachOsExportText } from "./35-coach-os.mjs?v=v8.161.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.161.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.161.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.161.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.161.0";
+import { showLazyError } from "./08f-consulta-jogos-equipas.mjs?v=v8.161.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -47,8 +47,8 @@ const localIsoDate = (d = new Date()) => {
   return x.toISOString().slice(0, 10);
 };
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
-import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.160.0";
-import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.160.0";
+import { TABS, aggregateEvents, aplicarEquipasAoJogo, criarJogoComEquipas, officialCompletoDisponivel, filterHtml, filterValues, filteredGames, garantirOfficialCompleto, knownGoalkeeper, rosterForTeam, scoreOf, teamCatalog, uniqueRoster } from "./08a-equipas-catalogo.mjs?v=v8.161.0";
+import { renderSettingsTab, weekendCacheRead, weekendCacheWrite } from "./08c-definicoes.mjs?v=v8.161.0";
 // __HM_BODY__
 const recoveryEditing = {};
 let recoveryForceDefaults = false;
@@ -115,10 +115,10 @@ export function renderCreateTab(){
       ${j.realizado?"":`<button class="hm-btn hm-btn-primary" data-weekend-prepare="${i}">Preparar jogo</button>
       <button class="hm-btn testBtn" data-weekend-test="${i}" style="margin-top:6px">Criar TESTE com estas equipas</button>`}</div>
       <div class="coachTeam">${crest(j.fora,j.escalao,j.foraLogo)}<b>${escHtml(HandballOrganization.teamEntityFor(j.fora,j.escalao).teamEntityName)}</b></div></article>`).join("")
-      :`<div class="coachEmpty"><b>${!selectedTeams.length?"Sem equipas treinadas seleccionadas para "+escHtml(selectedSeason)+".":weekendDiag.semCalendario?"Calendário oficial futuro ainda não está neste aparelho.":"Sem jogos das equipas seleccionadas neste fim de semana."}</b><span>${!selectedTeams.length?"Escolhe em Gestão · As minhas equipas. "+(weekendSuggestions.length?"Há "+weekendSuggestions.length+" sugestão(ões), mas nenhuma foi assumida.":"Nenhuma equipa foi assumida.")+" A análise e o Calendário em Todas continuam com todas as equipas, países e campeonatos.":"À segunda-feira esta secção passa automaticamente para o fim de semana seguinte."}</span>${!selectedTeams.length?`<button class="hm-btn hm-btn-primary" id="weekendMyTeamsBtn">Escolher As minhas equipas</button>`:`<button class="hm-btn hm-btn-primary" id="weekendSyncBtn">Sincronizar agora com a Drive</button>`}</div>`}
-    ${!fapTemCalendario&&!fimSemana.jogos.length&&!ctx._deferredLoaded&&!ctx._deferredError?`<p class="hint">A carregar calendário FAP em segundo plano… os jogos do fim de semana aparecem aqui sem bloquear o Hoje.</p>`:""}
-    ${ctx._deferredError&&!ctx._deferredLoaded?`<p class="hint">⚠ FAP/treinos ainda não carregaram do IndexedDB (demorou/bloqueado). O núcleo está visível, nada foi apagado nem tratado como vazio. <button class="hm-btn" id="deferredRetryHoje">Tentar outra vez</button></p>`:""}
-    <details class="diagBox"><summary>Diagnóstico da base e sincronização</summary><p>Diagnóstico neste aparelho: calendário FAP ${weekendDiag.totalCalendario||0} jogo(s), ${weekendDiag.calendarioNaJanela||0} nesta janela (${escHtml(fimSemana.janela.sabado)} a ${escHtml(fimSemana.janela.domingo)}), ${weekendDiag.futuros||0} futuro(s)${weekendDiag.equipaUsada?", equipa casada: "+escHtml(weekendDiag.equipaUsada):""}. Última sincronização confirmada: ${escHtml(ctx.driveConfig.lastSync||"ainda não confirmada")}${ctx.store.pendingDriveSync?" · alterações locais por enviar":""}${ctx.driveConfig.lastSyncAttempt?". Última tentativa: "+escHtml(ctx.driveConfig.lastSyncAttempt):""}${ctx.driveConfig.lastRemoteRevision?"; revisão Drive vista: "+escHtml(ctx.driveConfig.lastRemoteRevision)+", calendário remoto: "+escHtml(ctx.driveConfig.lastRemoteCalendarCount??"?")+" jogo(s)":""}${ctx.driveConfig.lastSyncError?". ⚠ Última tentativa parou: "+escHtml(ctx.driveConfig.lastSyncError):""}. Fonte: calendário guardado na Drive, só equipas treinadas seleccionadas. À segunda-feira muda automaticamente para o próximo fim de semana.</p></details></section>`;
+      :`<div class="coachEmpty"><b>${!selectedTeams.length?"Sem equipas treinadas seleccionadas para "+escHtml(selectedSeason)+".":weekendDiag.semCalendario?"Calendário oficial futuro ainda não está neste aparelho.":"Sem jogos das equipas seleccionadas neste fim de semana."}</b><span>${!selectedTeams.length?"Escolhe em Gestão · As minhas equipas."+(weekendSuggestions.length?" "+weekendSuggestions.length+" sugestão(ões) por assumir.":""):""}</span>${!selectedTeams.length?`<button class="hm-btn hm-btn-primary" id="weekendMyTeamsBtn">Escolher As minhas equipas</button>`:`<button class="hm-btn hm-btn-primary" id="weekendSyncBtn">Sincronizar agora com a Drive</button>`}</div>`}
+    ${!fapTemCalendario&&!fimSemana.jogos.length&&!ctx._deferredLoaded&&!ctx._deferredError?`<p class="hint">A carregar calendário FAP…</p>`:""}
+    ${ctx._deferredError&&!ctx._deferredLoaded?`<p class="hint">⚠ FAP/treinos ainda não carregaram. Nada foi apagado. <button class="hm-btn" id="deferredRetryHoje">Tentar outra vez</button></p>`:""}
+    <details class="diagBox"><summary>Diagnóstico da base e sincronização</summary><p>Diagnóstico neste aparelho: calendário FAP ${weekendDiag.totalCalendario||0} jogo(s), ${weekendDiag.calendarioNaJanela||0} nesta janela (${escHtml(fimSemana.janela.sabado)} a ${escHtml(fimSemana.janela.domingo)}), ${weekendDiag.futuros||0} futuro(s)${weekendDiag.equipaUsada?", equipa casada: "+escHtml(weekendDiag.equipaUsada):""}. Última sincronização confirmada: ${escHtml(ctx.driveConfig.lastSync||"ainda não confirmada")}${ctx.store.pendingDriveSync?" · alterações locais por enviar":""}${ctx.driveConfig.lastSyncAttempt?". Última tentativa: "+escHtml(ctx.driveConfig.lastSyncAttempt):""}${ctx.driveConfig.lastRemoteRevision?"; revisão Drive vista: "+escHtml(ctx.driveConfig.lastRemoteRevision)+", calendário remoto: "+escHtml(ctx.driveConfig.lastRemoteCalendarCount??"?")+" jogo(s)":""}${ctx.driveConfig.lastSyncError?". ⚠ Última tentativa parou: "+escHtml(ctx.driveConfig.lastSyncError):""}.</p></details></section>`;
   const coachPanel=last?`<div class="coachLast">
       <div class="coachTeam">${crest(last.teamName,last.escalao)}<b>${escHtml(last.teamEntityName||last.teamName)}</b></div>
       <div class="coachScore"><b>${scoreOf(last)[0]}–${scoreOf(last)[1]}</b>
@@ -132,25 +132,23 @@ export function renderCreateTab(){
     :`<div class="coachEmpty"><b>Sem jogo terminado ainda.</b><span>Sincroniza a Drive ou cria o primeiro jogo abaixo.</span></div>`;
   $("panel-inicio").innerHTML=`
   ${vaziosPorTerminar.length?`<section class="hm-card hm-card-pad warnCard"><h2>⚠ ${vaziosPorTerminar.length} jogo(s) vazio(s) por terminar</h2>
-    <p>Cascas com 0 eventos, listadas aqui mesmo para não ficarem escondidas por filtros. ${jogosReais.length?"Não bloqueiam a sincronização neste aparelho e ficam fora da base/fragmentos até serem apagadas.":"Numa primeira sincronização sem jogos reais, apaga-as antes de sincronizar."} Jogos com eventos e jogos TESTE apagados não contam aqui.</p>
+    <p>⚠ ${jogosReais.length?"Fora da base/fragmentos até serem apagadas.":"Apaga-as antes da primeira sincronização."}</p>
     ${vaziosPorTerminar.map(g=>`<p class="row"><span style="flex:1">${escHtml(g.date||"")} · ${escHtml(g.escalao||"")} · ${escHtml(g.teamName||"A minha equipa")} x ${escHtml(g.oppName||"Adversário")}</span><button class="hm-btn" data-delete-empty-hoje="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button></p>`).join("")}
     <p class="row"><button class="hm-btn hm-btn-primary" id="emptyGamesBtn" style="flex:1;padding:14px">Ir a Jogos</button></p>
   </section>`:""}
   ${baseVazia?`<section class="hm-card hm-card-pad warnCard"><h2>Base vazia neste aparelho</h2>
-    <p><b>Sincroniza com a Drive antes de criar o jogo</b> para carregar equipas, plantéis e dados FAP,
-    ou escreve as equipas e os plantéis à mão ao criar o jogo. A app não traz dados de equipa nenhuma embutidos:
-    só tem o que estiver neste aparelho ou vier da Drive.</p>
+    <p><b>Sincroniza com a Drive antes de criar o jogo</b> ou escreve equipas e plantéis à mão.</p>
     <p class="row"><button class="hm-btn hm-btn-primary" id="emptySyncBtn" style="flex:1;padding:14px">Ir sincronizar com a Drive</button></p>
   </section>`:""}
   <section class="hm-card hm-card-pad coachCard"><div class="screenHero coachHero"><span class="screenEyebrow">Hoje · Painel do treinador</span>
-    <h2>O que decide o próximo passo?</h2><p>Último jogo, forma e estado da base numa leitura. Depois, criar o jogo.</p>
+    <h2>Hoje</h2>
     ${coachPanel}
     <div class="heroStats"><div class="heroStat"><b>${finished.length}</b><span>jogos terminados</span></div>
     <div class="heroStat"><b>${jogosReais.length}</b><span>jogos reais na base</span></div>
     <div class="heroStat"><b>${ctx.store.pendingDriveSync?"Por enviar":"Em dia"}</b><span>sincronização Drive</span></div></div></div>
     ${dashboardHtml()}</section>
   ${weekendHtml}
-  <section class="hm-card hm-card-pad"><p class="sectionLead">Próximo jogo</p><p class="sectionQuestion">Quem joga, em que escalão e jornada?</p>
+  <section class="hm-card hm-card-pad"><p class="sectionLead">Próximo jogo</p>
     <div class="filters">
       <input id="createCountry" value="${escHtml(primaryTeam?.countryName||"Portugal")}" placeholder="País" aria-label="País">
       <input id="createSeason" value="${escHtml(primaryTeam?.season||seasonOf(localIsoDate()))}" placeholder="Época">
@@ -315,7 +313,6 @@ export function renderCoachTab(){
   }
   panel.innerHTML=`<section class="hm-card hm-card-pad coachCard"><div class="screenHero coachHero">
     <span class="screenEyebrow">Sistema Treinador · Coach OS</span><h2>Coach OS</h2>
-    <p>Semana, carga, prioridades, recuperação, cobertura e entrevista só da Equipa a trabalhar; rendimento separado por equipa, sem score mágico nem diagnóstico.</p>
     ${HandballGestao.activeTeamSelectorHtml(ctx.store.gestao,HandballGestao.gestaoSeasonFor(ctx.store,localIsoDate()))}
     <nav class="coachAnchors" aria-label="Âncoras Coach OS">${[["semana","Semana"],["carga","Carga"],["prioridades","Prioridades"],["recuperacao","Recuperação"],["cobertura","Cobertura"],["entrevista","Entrevista"]].map(([k,l])=>`<button type="button" class="hm-btn" data-coach-anchor="${k}">${l}</button>`).join("")}</nav></div></section>
   ${coachOsHtml(ctx.store,new Date(),crestHtml,{recoveryEditing})}

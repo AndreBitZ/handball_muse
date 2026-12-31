@@ -2,11 +2,11 @@
 // replay por eventos e playlists de clips na pagina do jogo. Calculo em
 // worker quando possivel; fallback diferido fora do Ao vivo. Video so
 // pos-jogo, com o link/offset ja guardados no jogo.
-import { registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.160.0";
-import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.160.0";
-import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.160.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.161.0";
+import { escHtml, resultLabel, ZONES, zoneRateStyle } from "./01-utils-xg.mjs?v=v8.161.0";
+import { HandballFase4, ZONE_LABELS } from "./14-fase4-core.mjs?v=v8.161.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
 const $ = (...a) => callModule("$", ...a);
 const fmtClock = (...a) => callModule("fmtClock", ...a);
 const videoUrlAt = (...a) => callModule("videoUrlAt", ...a);
@@ -50,7 +50,7 @@ function zoneGrid(side) {
 function temporalSliceHtml(g, gr) {
   if (!gr) return '<p class="hint">Sem dados registados para esta dimensão (não inventado).</p>';
   const side = (name, s) => `<div><p class="hint"><b>${escHtml(name)}</b> · ${s.goals}/${s.shots} golos/remates · xG total ${fmt2(s.xg)} (n=${s.xgShots}) · ${s.perdas} perdas</p>${zoneGrid(s)}</div>`;
-  return `<h4>${escHtml(gr.label)} · n=${gr.n} remate(s)</h4><p class="hint">Cor encolhida pela amostra: cor pálida = amostra pequena; valor é golos/remates bruto.</p>
+  return `<h4>${escHtml(gr.label)} · n=${gr.n} remate(s)</h4>
     ${gr.n ? "" : '<p class="hint">Sem remates registados nesta fatia (não inventado).</p>'}
     <div class="mapsGrid">${side(g.teamName, gr.MinhaEquipa)}${side(g.oppName, gr["Adversário"])}</div>`;
 }
@@ -83,8 +83,7 @@ function replayHtml(g, frames) {
     </div>
     <input id="replayRange" type="range" min="0" max="${frames.length - 1}" value="0" style="width:100%">
     <div id="replayFrame"></div>
-    <p class="hint">Marcador na zona registada do remate, sem coordenada inventada. Momentum = diferença de golos; xG mostrado como total acumulado das duas equipas, sem diferença com sinal.</p>
-  </div>`;
+    </div>`;
 }
 function frameHtml(g, f, total) {
   // Posicoes esquematicas da zona registada, em metros no meio campo oficial.
@@ -107,8 +106,7 @@ function frameHtml(g, f, total) {
 function playlistsHtml(g, lists) {
   if (!lists.length) return "";
   return `<h3>Playlists de clips por tema</h3>
-    <p class="hint">${g.videoUrl ? "Cada clip abre o YouTube na janela da margem do tipo de evento. Toca nos clips pela ordem para ver a playlist."
-      : "Guarda o link YouTube na aba Vídeo para abrir os clips; as listas já estão contadas."}</p>
+    ${g.videoUrl ? "" : '<p class="hint">⚠ YouTube por ligar na aba Vídeo.</p>'}
     ${lists.map((p,pi) => `<details style="margin:6px 0"><summary style="font-weight:800;padding:10px 0">${escHtml(p.label)} · ${p.events.length} clip(s)</summary>
       ${p.events.map(e => { const url = videoUrlAt(g, e);
         return `<div class="gameRow"><span>${e.parte}.ª parte · ${fmtClock(e.t)} · ${escHtml(e.equipa === "MinhaEquipa" ? g.teamName : g.oppName)} · ${e.numero} ${escHtml(e.jogadora)} · <b>${escHtml(resultLabel(e.resultado))}</b>${e.tipo ? " · " + escHtml(e.tipo + (e.zona ? " " + e.zona : "")) : ""}</span>
@@ -131,7 +129,7 @@ export async function bindFase4(g) {
   const { reading, via } = await gameReading(g);
   if (!$("fase4Box") || !document.contains(box)) return; // pagina fechada entretanto
   const dims = TEMPORAL_DIMS;
-  box.innerHTML = `<p class="hint">Cálculo ${via === "worker" ? "em worker (fora da thread principal)" : "diferido (worker indisponível neste aparelho)"} · hash ${escHtml(reading.hash)}</p>
+  box.innerHTML = `
     <div class="row">${dims.map(([d, l], i) => `<button data-temporal="${d}" class="hm-btn ${i ? "" : "hm-btn-primary"}" style="flex:1;padding:12px">${l}</button>`).join("")}</div>
     <div id="temporalFilters"></div>
     <div id="temporalBox"></div>
