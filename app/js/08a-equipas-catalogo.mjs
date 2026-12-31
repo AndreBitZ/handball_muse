@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.163.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.163.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.163.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.163.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.163.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.163.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.163.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.164.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.164.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.164.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.164.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.164.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.164.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.164.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -239,17 +239,28 @@ export function aplicarEquipasAoJogo(g,opts){
         game.updatedAt=new Date().toISOString();classifyGame(game);
     },{game:g});
   }catch(e){
-    mostrarMensagem("Equipas/plantéis recusados pelo contrato e nada foi alterado: "+e.message);
+    ctx.lastCreateGameError="Equipas/plantéis recusados pelo contrato e nada foi alterado: "+e.message;
+    mostrarMensagem(ctx.lastCreateGameError);
     return null;
   }
   return {rosterHome,rosterAway,grHome,grAway};
 }
 export function criarJogoComEquipas(opts,teste){
+  ctx.lastCreateGameError="";
   const roleNow=ctx.driveConfig&&ctx.driveConfig.deviceRole;
-  if(roleNow==="postgame"||(!roleNow&&!(ctx.driveConfig&&ctx.driveConfig.lastSync))){
-    mostrarMensagem(roleNow==="postgame"
-      ? "Este aparelho está em modo Pós-jogo (Mac): não cria nem regista jogos ao vivo. Regista no iPad (Ao vivo) e sincroniza; aqui consultas e produzes o pós-jogo."
-      : "Escolhe primeiro o papel deste aparelho em Definições: Ao vivo (iPad) regista; Pós-jogo (Mac) não cria jogos. Aparelho novo nasce em só leitura.");
+  // TESTE é local, não conta para estatísticas nem sincroniza: pode ser
+  // criado também no Mac Pós-jogo para provar upgrades. Jogo real continua
+  // reservado ao aparelho Ao vivo.
+  if(!teste&&(roleNow==="postgame"||(!roleNow&&!(ctx.driveConfig&&ctx.driveConfig.lastSync)))){
+    ctx.lastCreateGameError=roleNow==="postgame"
+      ? "Este aparelho está em modo Pós-jogo (Mac): não cria nem regista jogos reais ao vivo. Regista no iPad (Ao vivo) e sincroniza; aqui consultas, produzes o pós-jogo e podes criar TESTE local."
+      : "Escolhe primeiro o papel deste aparelho em Definições: Ao vivo (iPad) regista jogos reais; Pós-jogo (Mac) só cria TESTE local. Aparelho novo nasce em só leitura.";
+    mostrarMensagem(ctx.lastCreateGameError);
+    return null;
+  }
+  if(teste&&!roleNow&&!(ctx.driveConfig&&ctx.driveConfig.lastSync)){
+    ctx.lastCreateGameError="Escolhe primeiro o papel deste aparelho em Definições ou sincroniza a base: sem base assumida, o TESTE nasceria sem plantéis reais.";
+    mostrarMensagem(ctx.lastCreateGameError);
     return null;
   }
   const jornada=String(opts.jornada||"").match(/\d+/);

@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.163.0 JS", d.body.textContent.includes("v8.163.0 (JS)"));
+  check("rodapé v8.164.0 JS", d.body.textContent.includes("v8.164.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.trim()==="Hoje" &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -1667,7 +1667,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.163.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.164.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -3210,7 +3210,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.163.0")&&idx.includes("app.css?v=v8.163.0")&&
+      idx.includes("main.mjs?v=v8.164.0")&&idx.includes("app.css?v=v8.164.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3231,17 +3231,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.163.0')&&vig.includes('TARGET = "v8.163.0"')&&
+      idx.includes('js/atualizar.js?v=v8.164.0')&&vig.includes('TARGET = "v8.164.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.163.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.163.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.164.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.164.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.163.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.164.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -4549,6 +4549,71 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     w.__ctx.store.activeGameId=p4Prev.active;w.__ctx.store.current=p4Prev.current;
     w.__ctx.currentTab=p4Prev.tab;w.__ctx.liveView=p4Prev.view;w.__ctx._liveViewGameId=null;
   }catch(e){ fail.push("excepção prioridade4: "+(e.stack||e.message)); }
+  // Defeito foto Mac v8.164.0: Pós-jogo bloqueava também TESTE e a
+  // mensagem genérica escondia a causa. Cenário exacto Lusitano FC x
+  // AD SANJOANENSE, 18+18, campos competição/fase/jornada vazios.
+  try{
+    const macPrev={role:w.__ctx.driveConfig.deviceRole,lastSync:w.__ctx.driveConfig.lastSync,
+      atletas:w.__ctx.store.atletas,fap:w.__ctx.store.fap,games:w.__ctx.store.games,
+      active:w.__ctx.store.activeGameId,current:w.__ctx.store.current,game:w.__ctx.game,
+      tab:w.__ctx.currentTab};
+    const macAthletes={};
+    for(let i=1;i<=18;i++){
+      macAthletes["810"+String(i).padStart(2,"0")]={cipa:"810"+String(i).padStart(2,"0"),
+        nomeCurto:"Lusitano Jogadora "+i,inscricoes:[{equipa:"Lusitano FC",
+          escalao:"Sénior Feminino",epoca:"2026-27",numero:i}]};
+      macAthletes["820"+String(i).padStart(2,"0")]={cipa:"820"+String(i).padStart(2,"0"),
+        nomeCurto:"Sanjoanense Jogadora "+i,inscricoes:[{equipa:"AD SANJOANENSE",
+          escalao:"Sénior Feminino",epoca:"2026-27",numero:i}]};
+    }
+    w.__ctx.driveConfig.deviceRole="postgame";
+    w.__ctx.driveConfig.lastSync="2026-12-31T16:48:00.000Z";
+    w.__ctx.store.atletas=macAthletes;w.__ctx.store.fap={escaloes:{}};
+    w.__ctx.store.games=[];w.__ctx.store.activeGameId=null;w.__ctx.store.current=null;
+    w.__ctx.currentTab="inicio";w.__ctx.renderCreateTab();
+    d.getElementById("createCountry").value="Portugal";
+    d.getElementById("createSeason").value="2026-27";
+    d.getElementById("createEscalaoBase").value="Sénior";
+    d.getElementById("createGenero").value="feminino";
+    d.getElementById("createCompetition").value="";
+    d.getElementById("createPhase").value="";
+    d.getElementById("createJornada").value="";
+    d.getElementById("createDate").value="2026-12-31";
+    d.getElementById("createHome").value="Lusitano FC";
+    d.getElementById("createAway").value="AD SANJOANENSE";
+    d.getElementById("createAway").dispatchEvent(new w.Event("change",{bubbles:true}));
+    check("Mac TESTE preview exacto 18 atletas cada",
+      d.getElementById("createRosterPreview").textContent.includes("Lusitano FC: 18 atleta(s)")&&
+      d.getElementById("createRosterPreview").textContent.includes("AD SANJOANENSE: 18 atleta(s)"));
+    click(d.getElementById("createTestGameBtn"));
+    await waitFor(()=>w.__ctx.game&&w.__ctx.game.teste&&
+      d.querySelectorAll("[data-roster-team] .livePlayerCard").length===36);
+    check("Mac Pos-jogo cria TESTE Lusitano Sanjoanense abre Ao vivo 18 mais 18",
+      w.__ctx.game.teste===true&&w.__ctx.game.teamName==="Lusitano FC"&&
+      w.__ctx.game.oppName==="AD SANJOANENSE"&&
+      w.__ctx.game.rosters.MinhaEquipa.length===18&&
+      w.__ctx.game.rosters["Adversário"].length===18&&
+      w.__ctx.store.activeGameId===w.__ctx.game.id&&
+      !d.getElementById("panel-live").hidden&&
+      d.querySelectorAll('[data-roster-team="MinhaEquipa"] .livePlayerCard').length===18&&
+      d.querySelectorAll('[data-roster-team="Adversário"] .livePlayerCard').length===18);
+    const macGamesBefore=w.__ctx.store.games.length;
+    w.__ctx.store.activeGameId=null;w.__ctx.currentTab="inicio";w.__ctx.renderCreateTab();
+    d.getElementById("createHome").value="Lusitano FC";
+    d.getElementById("createAway").value="AD SANJOANENSE";
+    click(d.getElementById("createGameBtn"));
+    await new Promise(r=>setTimeout(r,30));
+    check("Mac Pos-jogo jogo real bloqueado erro especifico sem criar",
+      w.__ctx.store.games.length===macGamesBefore&&
+      d.body.textContent.includes("não cria nem regista jogos reais ao vivo")&&
+      d.body.textContent.includes("podes criar TESTE local"));
+    w.__ctx.driveConfig.deviceRole=macPrev.role;
+    w.__ctx.driveConfig.lastSync=macPrev.lastSync;
+    w.__ctx.store.atletas=macPrev.atletas;w.__ctx.store.fap=macPrev.fap;
+    w.__ctx.store.games=macPrev.games;w.__ctx.store.activeGameId=macPrev.active;
+    w.__ctx.store.current=macPrev.current;w.__ctx.game=macPrev.game;
+    w.__ctx.currentTab=macPrev.tab;
+  }catch(e){ fail.push("excepção Mac TESTE: "+(e.stack||e.message)); }
 clearTimeout(testWatchdog);
 const shownOk=testFilter?ok.filter(x=>x.toLowerCase().includes(testFilter)):ok;
 const shownFail=testFilter?fail.filter(x=>x.toLowerCase().includes(testFilter)):fail;

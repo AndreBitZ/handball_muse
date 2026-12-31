@@ -1,10 +1,10 @@
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.163.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.163.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.164.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.164.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget, applyManualOrganization,
-  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.163.0";
+  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.164.0";
 export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget };
@@ -342,7 +342,7 @@ export function deriveOrganization(store, previous) {
       phaseName: t?.phaseName, zone: t?.zone, phaseLabel: t?.phaseLabel,
       source: "catalogo" });
   });
-  (store?.games || []).forEach(g => {
+  (store?.games || []).filter(g => !g?.teste).forEach(g => {
     const meta = { season: g?.season, competition: g?.competition, source: "jogo",
       countryId: g?.countryId, countryCode: g?.countryCode, countryName: g?.countryName,
       phaseName: g?.phaseName, zone: g?.zone, phaseLabel: g?.phaseLabel,

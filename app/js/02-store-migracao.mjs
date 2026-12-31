@@ -1,18 +1,18 @@
 // So agora, depois de ler e fundir na store adoptada; base parcial nao adoptada.
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.163.0";
-import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.163.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.163.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.163.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.163.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.163.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.163.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.163.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.163.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.163.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.163.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.163.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.163.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.164.0";
+import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.164.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.164.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.164.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.164.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.164.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.164.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.164.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.164.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.164.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.164.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.164.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.164.0";
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
 const setupTabs = (...args) => callModule("setupTabs", ...args);
@@ -807,12 +807,13 @@ function emptyUnfinishedGames(){
 function realGames(){ return ctx.store.games.filter(g=>!g.teste && !isEmptyGame(g)); }
 function deleteGameWithTombstone(id){
   const deletedAt=new Date().toISOString();
+  const deletingTest=!!(ctx.store.games||[]).find(g=>g.id===id&&g.teste);
   ctx.mutateStore(ctx.domainActions.GAME_REMOVED,store=>{
     if(!store.deletedGames) store.deletedGames={};
-    store.deletedGames[id]=deletedAt; // tombstone: não volta no sync
+    if(!deletingTest)store.deletedGames[id]=deletedAt; // tombstone: não volta no sync
     store.posjogo=HandballPostgameSync.applyPostgameDeletions(store.posjogo,{
       deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
-    store.posjogo.deletedGames[id]=deletedAt;
+    if(!deletingTest)store.posjogo.deletedGames[id]=deletedAt;
     delete store.posjogo.games[id];
     store.games=store.games.filter(g=>g.id!==id);
     if(store.activeGameId===id) store.activeGameId=null;

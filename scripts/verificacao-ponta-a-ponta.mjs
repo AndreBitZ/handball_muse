@@ -102,8 +102,10 @@ const built = await timed("fragmentos -> manifesto -> reconstrucao sintetica",
       { schema: FRAGMENT_SCHEMA, version: FRAGMENT_VERSION, kind: f.kind,
         key: f.key, revision: f.revision, checksum: f.checksum, data: f.data }]));
     const assembled = await assembleFragments(manifest, byKey);
+    // TESTE é local (também no Mac Pós-jogo): não entra fragmentos/Drive.
     assert.deepEqual(assembled.games.map(g => g.id).sort(),
-      ["jogo-sintetico", "jogo-teste-sintetico"]);
+      ["jogo-sintetico"]);
+    assert.ok(!first.fragments.some(f => f.key === "jogo:jogo-teste-sintetico"));
     assert.equal(assembled.games.find(g => g.id === "jogo-sintetico")
       .events[0].resultado, "Golo");
     return { first, manifest };

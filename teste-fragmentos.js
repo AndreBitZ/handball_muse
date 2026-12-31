@@ -1076,9 +1076,14 @@ const setFragmented = (dev, on) => {
     mark = driveS.calls.length;
     let autoErr = "";
     try { await devB.ctx.syncCloudDatabase(false); } catch (e) { autoErr = String(e.message || e); }
+    const autoUploads = driveS.uploadsSince(mark);
+    const autoRelation = savedConfig(devB).syncAncestryState?.relation;
+    if (!(autoErr.includes("Conflito") && autoUploads.length === 0 &&
+        autoRelation === "conflito"))
+      console.log("DIAG smart conflito", { autoErr, autoUploads, autoRelation });
     check("smart conflito automatica para sem gravar",
-      autoErr.includes("Conflito") && driveS.uploadsSince(mark).length === 0 &&
-      savedConfig(devB).syncAncestryState.relation === "conflito");
+      autoErr.includes("Conflito") && autoUploads.length === 0 &&
+      autoRelation === "conflito");
     const manualPromise = devB.ctx.syncCloudDatabase(true);
     await new Promise(r => setTimeout(r, 80));
     const keepBtn = [...devB.d.querySelectorAll("button")]
