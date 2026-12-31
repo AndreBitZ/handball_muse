@@ -61,7 +61,7 @@ const dom = new JSDOM(html, {
       apiKey: "AIzaTeste12345678901234567890",
       folderId: "pasta-raiz-teste",
       folderName: "handballmuse", folderChosen: true, database: true,
-      deviceRole: "live", deviceName: "iPad Ao vivo", localDeviceId: "ipad-drive-teste"
+      deviceRole: "principal", deviceName: "Mac Principal", localDeviceId: "mac-drive-teste"
     }));
   }
 });

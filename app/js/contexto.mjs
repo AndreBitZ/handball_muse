@@ -1,5 +1,5 @@
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.165.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.165.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.166.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.166.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
@@ -159,7 +159,11 @@ function restoreObjectInPlace(target, snapshot, keys) {
   for (const key of Object.keys(target)) delete target[key];
   Object.assign(target, snapshot);
 }
+const LIVE_FORBIDDEN_ACTIONS=new Set([ACTIONS.DATABASE_UPDATED,ACTIONS.GESTAO_UPDATED,ACTIONS.PLAYBOOK_UPDATED,ACTIONS.RECOVERY_UPDATED,ACTIONS.COACH_OS_UPDATED,ACTIONS.TRAINING_UPDATED,ACTIONS.TRAINING_REMOVED,ACTIONS.TEAM_UPDATED,ACTIONS.ATHLETE_REMOVED,ACTIONS.POSTGAME_UPDATED]);
 export function mutateStore(type, mutator, options = {}) {
+  const role=String(ctx.driveConfig?.deviceRole||"").toLowerCase();
+  if(role==="live"&&LIVE_FORBIDDEN_ACTIONS.has(type))
+    throw new Error("iPad Ao vivo/consulta: gestão, base de dados e pós-jogo fazem-se no Mac Principal. Nada foi alterado.");
   const store = options.store || centralState.getState().domain.store;
   if (!store || typeof store !== "object")
     throw new Error("Mutacao central sem store");

@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.165.0">
-<link rel="icon" href="icon.svg?v=v8.165.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.166.0">
+<link rel="icon" href="icon.svg?v=v8.166.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.165.0">
+<link rel="stylesheet" href="css/app.css?v=v8.166.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -25,8 +25,8 @@
       <label>Papel deste aparelho
         <select id="onboardingRole">
           <option value="">Escolher papel</option>
-          <option value="live">Ao vivo (iPad)</option>
-          <option value="postgame">Pós-jogo (Mac)</option>
+          <option value="principal">Principal (Mac)</option>
+          <option value="live">Ao vivo/consulta (iPad)</option>
         </select>
       </label>
       <label>Nome deste aparelho
@@ -55,7 +55,7 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.165.0"></script>
+<script src="js/atualizar.js?v=v8.166.0"></script>
 <div id="flash"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
 <header>
@@ -188,12 +188,12 @@
       <summary>Google Drive — base de dados handballmuse</summary>
       <p class="hint" id="cloudStatus">A verificar ligação…</p>
       <div id="driveChecklist" class="hint"></div>
-      <h3 style="margin:14px 0 6px">Segurança deste aparelho — iPad Ao vivo / Mac Pós-jogo</h3>
+      <h3 style="margin:14px 0 6px">Papel deste aparelho — Mac Principal / iPad Ao vivo e consulta</h3>
       <div class="row">
         <select id="deviceRoleSelect" style="flex:1;font-size:16px;padding:10px" aria-label="Papel deste aparelho">
           <option value="">Papel por escolher</option>
-          <option value="live">Ao vivo (iPad)</option>
-          <option value="postgame">Pós-jogo (Mac)</option>
+          <option value="principal">Principal (Mac)</option>
+          <option value="live">Ao vivo/consulta (iPad)</option>
         </select>
         <input id="deviceNameInput" placeholder="Nome deste aparelho (ex.: Mac M3 Pro)" style="flex:1;font-size:16px;padding:10px">
         <button id="deviceRoleSaveBtn" class="hm-btn hm-btn-primary hm-btn">Guardar papel</button>
@@ -340,8 +340,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.165.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.166.0</span> · dados guardados neste aparelho até apagares
   <br><button class="hm-btn" id="updateBtn" style="margin-top:8px">Actualizar app (mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.165.0"></script>
+<script type="module" src="js/main.mjs?v=v8.166.0"></script>
 </body>
 </html>

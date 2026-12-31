@@ -1,5 +1,8 @@
 # Etapa 1 pós-jogo — segurança iPad/Mac (v8.46.0)
 
+
+> **Actualização v8.166.0 (31 Dec 2026):** Mac é **Principal** (gestão, base de dados, análise, pós-jogo, TESTE local e sincronização completa estrutural); iPad é **Ao vivo/consulta** (jogos reais/eventos e consulta, sem gestão estrutural, base de dados destrutiva ou edição pós-jogo). Papel antigo `postgame` migra para `principal` sem perder dados. Actualizar Mac e iPad antes de sincronizar qualquer um; prova Mac primeiro, iPad depois. O texto histórico abaixo fica como registo das etapas.
+
 Objectivo: iPad regista ao vivo, Mac produz pós-jogo, sem base paralela,
 sem substituir uma base maior por uma menor em silêncio e sem credenciais
 fora do aparelho. Cortes automáticos ainda não entram nesta etapa.
@@ -8,8 +11,8 @@ fora do aparelho. Cortes automáticos ainda não entram nesta etapa.
 
 Em Definições → Google Drive → Segurança deste aparelho:
 
-- **Ao vivo (iPad)**: cria/prepara/retoma e regista jogos.
-- **Pós-jogo (Mac)**: consulta, sincroniza e produz pós-jogo; não cria nem
+- **Ao vivo/consulta (iPad)**: cria/prepara/retoma e regista jogos.
+- **Principal (Mac)**: consulta, sincroniza e produz pós-jogo; não cria nem
   retoma registo ao vivo nem TESTE.
 - Papel, nome do aparelho, identidade local e confirmação da primeira
   ligação ficam só neste aparelho. Nunca sincronizam para a Drive.
@@ -22,7 +25,7 @@ Em Definições → Google Drive → Segurança deste aparelho:
 A app abre directamente no assistente Google (sem PIN/login local):
 
 1. Colar Client ID e API key só nos campos mascarados, escolher papel
-   Ao vivo (iPad) ou Pós-jogo (Mac), escrever o nome do aparelho e guardar.
+   Ao vivo/consulta (iPad) ou Principal (Mac), escrever o nome do aparelho e guardar.
    Nunca credenciais na conversa nem em fotografia.
 2. **Ligar conta Google**.
 3. **Escolher pasta handballmuse**: a pasta existente. Nunca criar outra.

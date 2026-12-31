@@ -31,7 +31,7 @@ const baseHead = HandballSmartSync.makeAncestry({ revision: 10, parents: [],
   deviceId: "ipad", deviceName: "iPad", role: "live",
   contentChecksum: "a".repeat(64), counts: { realGames: 1, realEvents: 1, atletas: 1 } });
 const childHead = HandballSmartSync.makeAncestry({ revision: 11, parents: [baseHead],
-  deviceId: "mac", deviceName: "Mac", role: "postgame",
+  deviceId: "mac", deviceName: "Mac", role: "principal",
   contentChecksum: "b".repeat(64), counts: { realGames: 1, realEvents: 1, atletas: 1 } });
 
 check("relacao igual/frente/tras/divergente por ascendencia", () => {
@@ -141,7 +141,7 @@ const fragments = ["meta", "atletas", "treinos", "fap"].map(kind => ({
   checksum: "c".repeat(64), bytes: 10 }));
 const manifest = await HandballFragments.buildManifest(fragments, 11, null,
   "2026-12-16T10:00:00.000Z",
-  { deviceId: "mac", deviceName: "Mac", role: "postgame", appVersion: "v8.151.0" },
+  { deviceId: "mac", deviceName: "Mac", role: "principal", appVersion: "v8.151.0" },
   childHead);
 assert.equal(manifest.ancestry.revisionId, childHead.revisionId);
 assert.deepEqual(manifest.ancestry.parents, [baseHead.revisionId]);
@@ -180,7 +180,7 @@ check("rev50 local + metadados vs rev51 migracao externa adopta sem conflitos", 
     "gestao", "gestao-eventos", "gestao-sessoes", "gestao-disponibilidade",
     "gestao-desenvolvimento", "gestao-biblioteca", "gestao-operacao",
     "gestao-meta", "organizacao"];
-  for (const role of ["postgame", "live"]) {
+  for (const role of ["principal", "live"]) {
     const local = store();
     local.games[0].teamName = "Equipa A"; local.games[0].oppName = "Nunalves";
     local.gestao = { events: [{ id: "ge1", date: "2026-12-30", season: "2026-27",

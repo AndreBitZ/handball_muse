@@ -1,12 +1,12 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.165.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.165.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.165.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.165.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.166.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.166.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.166.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.166.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.166.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -56,9 +56,9 @@ const renderDeviceSecurity = (...args) => callModule("renderDeviceSecurity", ...
 const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...args);
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.165.0";
-import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.165.0";
-import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.165.0";
+import { isShellGame, syncGames, syncStoreView, verifyDatabaseChecksum } from "./09e-drive-merge.mjs?v=v8.166.0";
+import { readFragmentedRemote } from "./09g-drive-fragmentos.mjs?v=v8.166.0";
+import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.166.0";
 // __HM_BODY__
 export function currentWriter(revision){
   return HandballDeviceSafety.makeWriter({
@@ -203,7 +203,7 @@ export async function confirmInspectedBase(opts){
     throw new Error("Base inspeccionada com bloqueios de segurança; não pode ser confirmada:\n\n"+
       pending.blockers.join("\n\n"));
   if(!deviceRole())
-    throw new Error("Escolhe primeiro o papel deste aparelho: Ao vivo (iPad) ou Pós-jogo (Mac).");
+    throw new Error("Escolhe primeiro o papel deste aparelho: Principal (Mac) ou Ao vivo/consulta (iPad).");
   if(pending.context&&JSON.stringify(pending.context)!==JSON.stringify(inspectionContextNow()))
     throw new Error("Papel, aparelho ou credenciais mudaram depois da inspecção. Inspecciona outra vez em só leitura. Nada foi gravado.");
   const summary=pending.summary;
@@ -302,7 +302,7 @@ export function assertSyncSafety(remote,manual,ancestryState){
 // aparelho (so local, em driveConfig). Sem baseline valido usa-se a
 // heuristica de edicoes locais mais recentes que a copia da Drive.
 export async function assertRoleWriteScope(remote,previousManifest,reusedFapEntry,opts){
-  if(deviceRole()!=="postgame"||!remote) return null;
+  if(deviceRole()!=="live"||!remote) return null;
   const known=ctx.driveConfig.knownFragmentChecksums||null;
   // Baseline sobrevive a upgrade da app: o que a invalida e mudar o
   // formato dos fragmentos ou a revisao conhecida, nao a versao do
@@ -321,7 +321,7 @@ export async function assertRoleWriteScope(remote,previousManifest,reusedFapEntr
     localFragments=built.fragments;
   }catch(e){ localFragments=null; }
   const assessment=HandballPostgameSync.assessRoleWrite({
-    role:"postgame",baseline:localFragments?baseline:null,localFragments,
+    role:"live",baseline:localFragments?baseline:null,localFragments,
     localStore:ctx.store,remoteStore:remote,
     // Descendente externo adoptado: sem baseline, diferencas de jogos sao
     // a migracao da Drive sobre a revisao conhecida, nao edicoes do Mac.
@@ -330,43 +330,32 @@ export async function assertRoleWriteScope(remote,previousManifest,reusedFapEntr
   if(assessment.blockers.length) throw new Error(assessment.blockers.join("\n\n"));
   return assessment;
 }
-// Depois da fusao, o Mac fica com a copia da Drive em tudo o que nao e
+// Depois da fusao, o iPad fica com a copia da Drive em tudo o que nao e
 // pos-jogo/preferencias: mesmo que a fusao tenha trazido lacunas locais,
 // nada disso volta a ser gravado pelo Mac.
 export function enforcePostgameScope(remote){
-  if(deviceRole()!=="postgame"||!remote) return;
+  if(deviceRole()!=="live"||!remote) return;
   const clone=v=>JSON.parse(JSON.stringify(v??null));
-  const shells=(ctx.store.games||[]).filter(g=>(isShellGame(g)||g.teste)&&
-    !(remote.games||[]).some(r=>r.id===g.id));
   ctx.mutateStore(ctx.domainActions.STORE_SYNC_MERGED,store=>{
-  store.games=[...clone((remote.games||[]).filter(g=>!g.teste)),...clone(shells)];
-  store.atletas=clone(remote.atletas||{});
-  store.treinos=clone(remote.treinos||[]);
-  store.equipas=clone(remote.equipas||[]);
-  store.deletedGames=clone(remote.deletedGames||{});
-  store.deletedTreinos=clone(remote.deletedTreinos||{});
-  store.deletedAtletas=clone(remote.deletedAtletas||{});
-  store.minhaEquipa=remote.minhaEquipa||"";
-  delete store.posicoesZerozero;
-  // FAP e do iPad/recolha: copia local mais rica nao volta pelo Mac.
-  // So se mantem o FAP local completo quando a Drive so tem a referencia
-  // lazy desse mesmo bloco (checksum igual), para o espelho nao sair
-  // incompleto.
-  if(remote.fap&&remote.fap.escaloes)store.fap=clone(remote.fap);
-  else if(!(remote.fap&&remote.fap.ref&&store.fap&&store.fap.escaloes))
-    store.fap=clone(remote.fap||null);
-  store.posjogo=HandballPostgameSync.applyPostgameDeletions(
-    HandballPostgameSync.seedPostgameFromGames(store.posjogo,store.games),{
-      deletedGames:store.deletedGames,deletedAtletas:store.deletedAtletas});
-  store.games.forEach(g=>{
-    const meta=store.posjogo.games[g.id];
-    if(meta){ g.videoUrl=meta.videoUrl; g.videoOffsets={...meta.videoOffsets};
-      g.videoOffsetSeconds=meta.videoOffsets[1]||0;
-      if(meta.localMp4)g.videoLocal={...meta.localMp4}; else delete g.videoLocal; }
-    else { g.videoUrl=""; g.videoOffsets={1:0,2:0}; g.videoOffsetSeconds=0; delete g.videoLocal; }
+    // iPad publica só jogos/eventos, atletas de plantel e preferências.
+    // Domínios estruturais/gestão ficam exactamente como a Drive (Mac).
+    store.treinos=clone(remote.treinos||[]);
+    store.equipas=clone(remote.equipas||[]);
+    store.deletedGames=clone(remote.deletedGames||{});
+    store.deletedTreinos=clone(remote.deletedTreinos||{});
+    store.deletedAtletas=clone(remote.deletedAtletas||{});
+    store.minhaEquipa=remote.minhaEquipa||"";
+    store.organizacao=clone(remote.organizacao||store.organizacao);
+    store.playbook=clone(remote.playbook||store.playbook);
+    store.recuperacao=clone(remote.recuperacao||store.recuperacao);
+    store.coachOs=clone(remote.coachOs||store.coachOs);
+    store.gestao=clone(remote.gestao||store.gestao);
+    store.posjogo=clone(remote.posjogo||store.posjogo);
+    delete store.posicoesZerozero;
+    if(remote.fap&&remote.fap.escaloes)store.fap=clone(remote.fap);
+    else if(!(remote.fap&&remote.fap.ref&&store.fap&&store.fap.escaloes))
+      store.fap=clone(remote.fap||null);
   });
-  });
-  HandballOrganization.applyOrganization(ctx.store);
   ctx.game=ctx.store.games.find(g=>g.id===ctx.store.current)||ctx.store.games[0]||ctx.game;
 }
 export const SUMMARY_COUNT_KEYS=["games","realGames","testGames","events","realEvents","atletas",

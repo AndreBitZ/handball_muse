@@ -1,9 +1,9 @@
 // @ts-check
 // Definições · Base de dados: André cria/edita/apaga; Muse/FAP contribuem.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.165.0";
-import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.165.0";
-import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.166.0";
+import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.166.0";
+import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.166.0";
 const $ = id => document.getElementById(id);
 const save = (...a) => callModule("save", ...a);
 const download = (...a) => callModule("download", ...a);
@@ -146,6 +146,7 @@ function impactHtml(row) {
   </section>`;
 }
 export function baseDadosHtml() {
+  const canManage = ["principal","postgame"].includes(ctx.driveConfig?.deviceRole);
   const all = rowsOf(state.type);
   const q = state.q.toLowerCase();
   const rows = all.filter(r => !q || label(state.type, r).toLowerCase().includes(q));
@@ -160,7 +161,7 @@ export function baseDadosHtml() {
     </div>
     <div class="row" style="margin:10px 0;flex-wrap:wrap">
       <input id="dbSearch" value="${escHtml(state.q)}" placeholder="Procurar em ${escHtml(typeLabel(state.type))}" aria-label="Procurar na base" style="flex:2;min-width:180px">
-      <button type="button" class="hm-btn hm-btn-primary" id="dbCreate">Criar ${escHtml(typeLabel(state.type).toLowerCase())}</button>
+      ${canManage?`<button type="button" class="hm-btn hm-btn-primary" id="dbCreate">Criar ${escHtml(typeLabel(state.type).toLowerCase())}</button>`:"<span class=\"hint\">Consulta no iPad · editar no Mac Principal</span>"}
       <button type="button" class="hm-btn" id="dbBackup">Descarregar backup</button>
       <button type="button" class="hm-btn" id="dbUndo" ${undo ? "" : "disabled"}>Desfazer última alteração</button>
     </div>
@@ -170,8 +171,8 @@ export function baseDadosHtml() {
         ${rows.length ? rows.map(r => `<p style="margin:4px 0"><button type="button" class="hm-btn${String(r.id) === String(state.id) ? " hm-btn-primary" : ""}" data-db-id="${escHtml(r.id)}" style="width:100%;text-align:left">${escHtml(label(state.type, r))}</button></p>`).join("")
           : `<p class="emptyState">Sem registos neste filtro.</p>`}
       </div>
-      <div style="flex:2;min-width:280px">${state.creating || row ? formHtml(row) : ""}
-      ${row ? impactHtml(row) : ""}</div>
+      <div style="flex:2;min-width:280px">${canManage&&(state.creating || row) ? formHtml(row) : ""}
+      ${canManage&&row ? impactHtml(row) : ""}</div>
     </div>
     <details class="detailBox"><summary>Auditoria da base (${audit.length} recentes)</summary>
       ${audit.length ? `<ul>${audit.map(a => `<li>${escHtml(String(a.at || "").slice(0, 16).replace("T", " "))} · ${escHtml(a.action)} · ${escHtml(typeLabel(a.type))} · ${escHtml(a.label)}${a.mode ? " · " + escHtml(a.mode) : ""}</li>`).join("")}</ul>` : `<p class="hint">Ainda sem alterações manuais registadas.</p>`}

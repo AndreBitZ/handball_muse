@@ -1,14 +1,17 @@
 # Etapa 2 pós-jogo — sincronização limpa iPad/Mac (v8.48.0, correcção v8.60.0)
 
+
+> **Actualização v8.166.0 (31 Dec 2026):** Mac é **Principal** (gestão, base de dados, análise, pós-jogo, TESTE local e sincronização completa estrutural); iPad é **Ao vivo/consulta** (jogos reais/eventos e consulta, sem gestão estrutural, base de dados destrutiva ou edição pós-jogo). Papel antigo `postgame` migra para `principal` sem perder dados. Actualizar Mac e iPad antes de sincronizar qualquer um; prova Mac primeiro, iPad depois. O texto histórico abaixo fica como registo das etapas.
+
 Sem cortes ainda. Esta etapa separa quem escreve o quê entre os dois
 aparelhos, para a etapa seguinte (cortes automáticos) não misturar eventos
 com metadados de vídeo.
 
 ## Âmbito de escrita por papel
 
-- **Ao vivo (iPad):** escreve jogos, eventos, atletas, treinos, meta,
+- **Ao vivo/consulta (iPad):** escreve jogos, eventos, atletas, treinos, meta,
   FAP e metadados pós-jogo.
-- **Pós-jogo (Mac):** só devolve metadados pós-jogo (fragmento `posjogo`)
+- **Principal (Mac):** só devolve metadados pós-jogo (fragmento `posjogo`)
   e preferências (fragmento `meta`). Jogos, eventos, atletas, treinos,
   FAP, apagamentos (tombstones) e "a minha equipa" escritos no Mac
   bloqueiam a sincronização antes de gravar, com mensagem a dizer o que

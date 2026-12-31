@@ -1,8 +1,8 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.165.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.166.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
@@ -23,11 +23,11 @@ const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.165.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.165.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.165.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.165.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.165.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.166.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.166.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.166.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.166.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.166.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem
@@ -188,7 +188,7 @@ export function consultationCardRows(g,clips,myIds,groupsByRepId){
       <div class="clipConsultItemActions">
         <button class="hm-btn" type="button" data-consult-play="${escHtml(clip.id)}" ${meta.videoId&&clip.status!=="rejeitado"?"":"disabled"}>${clip.status==="rejeitado"?"Rejeitado":"▶ Ver corte"}</button>
         ${youtube?`<a href="${escHtml(youtube)}" target="_blank" rel="noopener noreferrer">Abrir no YouTube ${fmtClock(clip.startSeconds)}</a>`:""}
-        <button class="hm-btn" type="button" data-consult-toggle="${escHtml(clip.id)}" aria-pressed="${inMine}">${inMine?"★ Na Minha selecção":"☆ Minha selecção"}</button>
+        ${deviceRole()==="principal"?`<button class="hm-btn" type="button" data-consult-toggle="${escHtml(clip.id)}" aria-pressed="${inMine}">${inMine?"★ Na Minha selecção":"☆ Minha selecção"}</button>`:""}
       </div></article>`;
   }).join("");
 }
@@ -268,7 +268,7 @@ export function upsertClipSelection(g,selection){
   return HandballPostgameSync.normalizeClipSelection(next);
 }
 export function toggleMySelectionForGame(g,clipId){
-  if(!deviceRole())return null;
+  if(deviceRole()!=="principal")return null;
   const meta=postgameMeta(g);
   const mine=myClipSelection(meta);
   const group=HandballClipConsultation.uniqueConsultationClips(
@@ -282,7 +282,7 @@ export function toggleMySelectionForGame(g,clipId){
   return {selection,inSelection:!wasIn};
 }
 export function saveNamedSelectionForGame(g,name,clipIds,filters){
-  if(!deviceRole())return null;
+  if(deviceRole()!=="principal")return null;
   const cleanName=String(name||"").trim().slice(0,80);
   const ids=[...new Set((clipIds||[]).map(String).filter(Boolean))];
   if(!cleanName||!ids.length)return null;
@@ -290,7 +290,7 @@ export function saveNamedSelectionForGame(g,name,clipIds,filters){
   return upsertClipSelection(g,{id,name:cleanName,clipIds:ids,filters:filters||{}});
 }
 export function deleteNamedSelectionForGame(g,selectionId){
-  if(!deviceRole()||selectionId===HandballPostgameSync.MY_CLIP_SELECTION_ID)return false;
+  if(deviceRole()!=="principal"||selectionId===HandballPostgameSync.MY_CLIP_SELECTION_ID)return false;
   const meta=postgameMeta(g);
   if(!(meta.selections||[]).some(s=>s.id===selectionId))return false;
   writeClipSelections(g,(meta.selections||[]).filter(s=>s.id!==selectionId),
@@ -595,7 +595,7 @@ export function renderClipList(g){
   if(moreBtn)moreBtn.onclick=()=>{clipReviewShared.renderState.limit+=60;renderClipList(g);};
   el.querySelectorAll("[data-clip-select]").forEach(box=>box.onchange=updateClipSelectedCount);
   updateClipSelectedCount();
-  if(deviceRole()!=="postgame")return;
+  if(deviceRole()!=="principal")return;
   const rerender=clipReviewShared.rerender||(()=>renderClipList(g));
   el.querySelectorAll("[data-clip-confirm]").forEach(b=>b.onclick=()=>
     reviewClipsAction(g,"confirmar",[b.dataset.clipConfirm],rerender));

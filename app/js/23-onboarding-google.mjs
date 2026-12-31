@@ -4,9 +4,9 @@
 // confirma automaticamente apenas sem bloqueios/confirmacoes fortes e
 // sincroniza. Risco para e pede confirmacao explicita no mesmo ecra;
 // pasta manual so aparece se a procura autorizada falhar. Sem PIN.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.165.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.166.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.166.0";
 
 const el = id => document.getElementById(id);
 const call = (name, ...args) => callModule(name, ...args);
@@ -138,9 +138,9 @@ function clearCredentialInputs() {
 }
 function saveCredentialsAndRole() {
   const role = HandballDeviceSafety.normalizeDeviceRole(el("onboardingRole") && el("onboardingRole").value);
-  if (!role) throw new Error("Escolhe o papel deste aparelho: Ao vivo (iPad) ou Pós-jogo (Mac). Depois carrega Ligar e sincronizar.");
-  if (role === "postgame" && ctx.store && ctx.store.activeGameId && ctx.game && !ctx.game.finished)
-    throw new Error("Há um jogo ao vivo por terminar neste aparelho. Termina-o primeiro; Pós-jogo (Mac) não regista ao vivo.");
+  if (!role) throw new Error("Escolhe o papel deste aparelho: Principal (Mac) ou Ao vivo/consulta (iPad). Depois carrega Ligar e sincronizar.");
+  if (role === "principal" && ctx.store && ctx.store.activeGameId && ctx.game && !ctx.game.finished)
+    throw new Error("Há um jogo ao vivo por terminar neste aparelho. Termina-o primeiro; Principal (Mac) não regista jogos reais ao vivo.");
   const clientId = el("onboardingClientId").value.trim();
   const apiKey = el("onboardingApiKey").value.trim();
   const candidateClientId = clientId || ctx.driveConfig.clientId || "";

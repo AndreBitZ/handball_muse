@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.165.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.165.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.165.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.165.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.165.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.166.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.166.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.166.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.166.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.166.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.166.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -48,7 +48,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.165.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.166.0";
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
   const detail = String((err && err.message) || err || "erro desconhecido");
@@ -159,8 +159,8 @@ export function renderGamesTab(){
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{ctx.selectedGameId=btn.dataset.openGame;drawDetail();});
     document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
       const resumeGame=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame);
-      if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame"&&!(resumeGame&&resumeGame.teste)){
-        mostrarMensagem("Este aparelho está em modo Pós-jogo (Mac): não retoma registo real ao vivo. Retoma no iPad (Ao vivo); aqui consultas, produzes o pós-jogo e podes retomar TESTE local.");return;}
+      if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="principal"&&!(resumeGame&&resumeGame.teste)){
+        mostrarMensagem("Mac Principal não retoma registo real ao vivo. Retoma no iPad Ao vivo/consulta; aqui geres, analisas, produzes pós-jogo e retomas TESTE local.");return;}
       ctx.game=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame);
       ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
         store.current=ctx.game.id;store.activeGameId=ctx.game.id;

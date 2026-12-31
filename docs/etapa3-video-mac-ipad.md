@@ -6,7 +6,7 @@ os cortes automáticos da etapa seguinte.
 
 ## Papéis
 
-- **Mac Pós-jogo:** configura YouTube, offsets, calibração, margens e
+- **Mac Principal:** configura YouTube, offsets, calibração, margens e
   MP4 local na aba **Vídeo** do jogo terminado.
 - **iPad Ao vivo:** consulta a mesma aba em modo de leitura e abre cada
   evento no timestamp YouTube calculado. Não altera a configuração.

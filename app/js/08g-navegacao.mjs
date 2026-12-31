@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.165.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.165.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.165.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.165.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.165.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.165.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.166.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.166.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.166.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.166.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.166.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.166.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.166.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.165.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.166.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -344,7 +344,7 @@ export function renderVideoTab(){
 }
 
 
-// FAQ v8.165.0: unico local das explicacoes. As vistas ficam com
+// FAQ v8.166.0: unico local das explicacoes. As vistas ficam com
 // labels, valores, denominadores e avisos accionaveis. Conteudo vem
 // dos textos/regras que ja existiam nas vistas e no nucleo (formula
 // do rating e convencoes estatisticas sao as constantes do nucleo,
@@ -365,7 +365,7 @@ const FAQ_GROUPS=[
   ["Cartões amarelo, 2' e vermelho","Na Recolha, com a atleta seleccionada: cartão amarelo grava Advertência, cartão escuro 2' grava Exclusão 2' e cartão vermelho grava Desqualificação (pede confirmação). Cada cartão mostra contadores da atleta e da equipa e avisa na segunda advertência, na terceira exclusão e na desqualificação — o aviso não grava nada sozinho. Advertência, exclusão e desqualificação ficam fora do PACE completo e das posses; a situação numérica deriva das exclusões activas. Pontos no rating: advertência −2, exclusões −3/−4/−6, desqualificação −12. Desfazer e editar o evento corrigem qualquer cartão."],
   ["Registo rápido, uma jogadora e voz","Registo rápido e modo uma jogadora (scouting focado) só se activam/desactivam em Definições. A voz é opcional em pt-PT, nunca substitui o toque e nunca grava sem confirmação visual."],
   ["Segundo registador","Sem tempo real seguro entre aparelhos: exporta a sessão deste jogo e envia o ficheiro ao segundo registador antes do apito; ele importa (Importar JSON/sessão) e regista no mesmo jogo; no fim exporta a sessão dele e importas aqui — os eventos fundem por identidade, sem duplicar."],
-  ["O que é o TESTE?","Jogo de teste local com equipas/plantéis reais, também no Mac Pós-jogo, com selo TESTE e apagar num toque. Não sincroniza para a Drive e fica fora de estatísticas, relatórios, perfis, scouting, foco, resumos e snapshots; só aparece em Jogos. Jogo real continua no aparelho Ao vivo."]]],
+  ["Mac Principal e iPad Ao vivo/consulta?","Mac Principal: gestão, base de dados, análise, pós-jogo, TESTE local e sincronização completa estrutural. iPad Ao vivo/consulta: regista jogos reais/eventos e consulta, sem gestão estrutural, base de dados destrutiva ou edição pós-jogo. Papel antigo Pós-jogo migra para Principal sem perder dados; muda em Definições com confirmação."],["O que é o TESTE?","Jogo de teste local com equipas/plantéis reais, também no Mac Principal, com selo TESTE e apagar num toque. Não sincroniza para a Drive e fica fora de estatísticas, relatórios, perfis, scouting, foco, resumos e snapshots; só aparece em Jogos. Jogo real continua no iPad Ao vivo/consulta."]]],
  ["Baliza, mapas e destino do remate",[
   ["Baliza 1–9: como se regista?","Depois da zona de campo, a baliza grande 3×3 está numerada 7 8 9 / 4 5 6 / 1 2 3. A bola verde Golo vem predefinida; tocar alterna para o X vermelho Defesa, a palavra está sempre visível e volta a Golo após cada remate. Tocar 1–9 grava o interruptor; tocar na moldura grava Poste; tocar fora esquerda/direita/cima grava Fora. Botões explícitos Poste/Fora são o recurso."],
   ["Desligado, opcional ou obrigatório?","Em Definições: desligado grava resultado e zona de campo logo; opcional (predefinido) mostra o destino com Saltar — Saltar grava o Golo/Defesa do interruptor sem destino, sem atrasar; obrigatório não tem Saltar."],
@@ -488,7 +488,7 @@ export function activeUnfinishedGame(){
 }
 export function normalizeLiveState(){
   const activePostgame=activeUnfinishedGame();
-  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame"&&
+  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="principal"&&
       !(activePostgame&&activePostgame.teste)) {
     if(ctx.store.activeGameId!==null||ctx.store.uiTab==="live")
       ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
@@ -522,7 +522,7 @@ export function normalizeLiveState(){
 }
 export function isLiveLocked(){
   const active=activeUnfinishedGame();
-  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="postgame")
+  if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="principal")
     return !!(active&&active.teste);
   return !!active;
 }

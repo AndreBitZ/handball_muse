@@ -1,11 +1,11 @@
 // handball_muse dominio definicoes: 09i-drive-definicoes.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.165.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.165.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.166.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.166.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.166.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -56,8 +56,8 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { confirmInspectedBase, inspectCloudBaseReadOnly } from "./09d-drive-inspeccao.mjs?v=v8.165.0";
-import { cloudAction, syncCloudDatabase, uploadGameToCloud } from "./09h-drive-sync.mjs?v=v8.165.0";
+import { confirmInspectedBase, inspectCloudBaseReadOnly } from "./09d-drive-inspeccao.mjs?v=v8.166.0";
+import { cloudAction, syncCloudDatabase, uploadGameToCloud } from "./09h-drive-sync.mjs?v=v8.166.0";
 // __HM_BODY__
 export const clearCred=(field,label)=>{ if(!ctx.driveConfig[field]){mostrarMensagem(label+" ja nao esta configurado neste aparelho.");return;}
   if(!confirm("Apagar "+label+" guardado neste aparelho?\n\nA sincronizacao Drive deixa de funcionar ate colares um valor novo. Jogos e dados nao sao apagados."))return;
@@ -72,11 +72,12 @@ export const clearKeyBtn=$("driveClearApiKeyBtn"); if(clearKeyBtn)clearKeyBtn.on
 export const roleSaveBtn=$("deviceRoleSaveBtn");
 if(roleSaveBtn)roleSaveBtn.onclick=()=>{
   const role=HandballDeviceSafety.normalizeDeviceRole($("deviceRoleSelect").value);
-  if(!role){mostrarMensagem("Escolhe o papel deste aparelho: Ao vivo (iPad) ou Pós-jogo (Mac).");return;}
+  if(!role){mostrarMensagem("Escolhe o papel deste aparelho: Principal (Mac) ou Ao vivo/consulta (iPad).");return;}
   const activeRoleGame=(ctx.store.games||[]).find(g=>g.id===ctx.store.activeGameId&&!g.finished);
-  if(role==="postgame"&&activeRoleGame&&!activeRoleGame.teste){
-    mostrarMensagem("Há um jogo real ao vivo por terminar neste aparelho. Termina-o primeiro; o modo Pós-jogo (Mac) não regista jogos reais.");return;}
+  if(role==="principal"&&activeRoleGame&&!activeRoleGame.teste){
+    mostrarMensagem("Há um jogo real ao vivo por terminar neste aparelho. Termina-o primeiro; o Mac Principal não regista jogos reais.");return;}
   const roleChanged=role!==ctx.driveConfig.deviceRole;
+  if(roleChanged&&!confirm("Mudar papel deste aparelho para "+HandballDeviceSafety.roleLabel(role)+"?\n\nPrincipal (Mac): gestão, base de dados, análise, pós-jogo, TESTE e sincronização completa.\nAo vivo/consulta (iPad): jogos reais/eventos e consulta, sem gestão estrutural.\n\nDados não são apagados; sincroniza depois para confirmar."))return;
   if(roleChanged&&typeof ctx.invalidateCloudTrust==="function")
     ctx.invalidateCloudTrust("papel-mudou");
   ctx.driveConfig.deviceRole=role;

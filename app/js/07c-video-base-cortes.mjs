@@ -1,9 +1,9 @@
 // handball_muse dominio video: 07c-video-base-cortes.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.165.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.166.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
 // Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -27,10 +27,10 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.165.0";
-import { exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.165.0";
-import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.165.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.165.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.166.0";
+import { exportSectionHtml } from "./07d-video-exportacao.mjs?v=v8.166.0";
+import { consultationSectionHtml } from "./07h-video-consulta.mjs?v=v8.166.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.166.0";
 // __HM_BODY__
 // Video activo so YouTube nao listado, pos-jogo e nunca na Drive.
 // Metadados antigos MP4/analise/POC/tracking continuam preservados e
@@ -147,7 +147,7 @@ export function clipConfidenceText(clip){
 export function automaticClipRows(g,clips){
   const meta=postgameMeta(g);
   const health=clipHealthFor(g,meta).byId;
-  const canEdit=deviceRole()==="postgame";
+  const canEdit=deviceRole()==="principal";
   return clips.map(clip=>{
     const windowLabel=fmtClock(clip.startSeconds)+"–"+fmtClock(clip.endSeconds);
     const youtube=meta.videoUrl?HandballPostgameSync.hostedVideoTimestampUrl(meta.videoUrl,clip.startSeconds):"";
@@ -196,7 +196,7 @@ export function marginPatternsHtml(){
 export function videoSectionHtml(g){
   const meta=postgameMeta(g);
   const role=deviceRole();
-  const canEdit=role==="postgame";
+  const canEdit=role==="principal";
   const summary=HandballPostgameSync.calibrationSummary(meta.calibrationPoints);
   const opt=(v,label)=>`<option value="${escHtml(v)}">${escHtml(label||v)}</option>`;
   const knownEvents=clipEvents(g,{});

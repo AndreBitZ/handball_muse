@@ -1,11 +1,11 @@
 // @ts-check
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.165.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.165.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.165.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.165.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.165.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.166.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.166.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.166.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.166.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.166.0";
 
 export const ANCESTRY_VERSION = 1;
 export const SYNC_RELATIONS = Object.freeze({
@@ -48,7 +48,7 @@ export function sanitizeAncestry(input) {
     ancestors: ids(input.ancestors).slice(-1000),
     revision: Math.max(0, Math.floor(Number(input.revision) || 0)),
     deviceId: text(input.deviceId, 80), deviceName: text(input.deviceName, 60),
-    role: ["live", "postgame"].includes(input.role) ? input.role : null,
+    role: input.role==="postgame" ? "principal" : ["live", "principal"].includes(input.role) ? input.role : null,
     appVersion: text(input.appVersion, 20) || null,
     at: stamp(input.at) || null,
     contentChecksum: /^[0-9a-f]{64}$/.test(String(input.contentChecksum || ""))

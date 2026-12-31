@@ -5,18 +5,18 @@
 //   conflito visivel, nunca fusao silenciosa automatica.
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.165.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.166.0";
 
-export const DEVICE_ROLES = Object.freeze(["live", "postgame"]);
+export const DEVICE_ROLES = Object.freeze(["principal", "live"]);
 export const ROLE_LABELS = Object.freeze({
-  live: "Ao vivo (iPad)",
-  postgame: "Pós-jogo (Mac)"
+  principal: "Principal (Mac)",
+  live: "Ao vivo/consulta (iPad)"
 });
 
 export function normalizeDeviceRole(value) {
   const v = String(value || "").trim().toLowerCase();
   if (v === "live" || v === "ao-vivo" || v === "aovivo") return "live";
-  if (v === "postgame" || v === "pos-jogo" || v === "posjogo" || v === "pós-jogo") return "postgame";
+  if (["principal","main","postgame","pos-jogo","posjogo","pós-jogo"].includes(v)) return "principal"; // migração: Mac Pós-jogo passa a Principal
   return null;
 }
 export function roleLabel(role) {
@@ -24,6 +24,9 @@ export function roleLabel(role) {
 }
 export function canRegisterLive(role) {
   return normalizeDeviceRole(role) === "live";
+}
+export function canManage(role) {
+  return normalizeDeviceRole(role) === "principal";
 }
 
 export function cloudAccountOnboardingState(config) {
@@ -219,7 +222,7 @@ export function assessSyncSafety(input) {
   let conflict = null;
 
   if (!role)
-    blockers.push("Papel deste aparelho por escolher. Em Definições → Google Drive escolhe Ao vivo (iPad) ou Pós-jogo (Mac) antes de sincronizar.");
+    blockers.push("Papel deste aparelho por escolher. Em Definições → Google Drive escolhe Principal (Mac) ou Ao vivo/consulta (iPad) antes de sincronizar.");
 
   const firstConnection = !o.everSynced;
   if (firstConnection && !o.confirmationMatches)
@@ -228,8 +231,8 @@ export function assessSyncSafety(input) {
   if (!remote) {
     if (knownRevision > 0)
       blockers.push("A pasta escolhida não tem a base conhecida (revisão " + knownRevision + "). Isto cheira a pasta paralela ou conta errada: sincronização bloqueada, nada foi gravado. Escolhe a pasta handballmuse existente.");
-    else if (role === "postgame")
-      blockers.push("Base não encontrada na pasta escolhida. No Mac (Pós-jogo) a app nunca cria uma base nova: sincroniza primeiro no iPad e escolhe aqui a mesma pasta handballmuse existente. Nada foi gravado.");
+    else if (role === "live")
+      blockers.push("Base não encontrada na pasta escolhida. No iPad Ao vivo/consulta a app nunca cria uma base nova: sincroniza primeiro no Mac Principal e escolhe aqui a mesma pasta handballmuse existente. Nada foi gravado.");
     else if (local.realGames === 0)
       blockers.push("Base não encontrada e este aparelho não tem jogos reais. Criar uma base vazia/paralela está bloqueado: escolhe a pasta handballmuse existente ou regista/importa jogos reais primeiro. Nada foi gravado.");
     else
@@ -240,8 +243,8 @@ export function assessSyncSafety(input) {
   const remoteEmpty = remote.realGames === 0 && remote.realEvents === 0;
   if (remoteEmpty && (knownRevision > 0 || (known && (known.realGames > 0 || known.realEvents > 0))))
     blockers.push("A base da Drive está vazia (" + summaryText(remote) + ") mas este aparelho conhece uma base com dados (revisão " + knownRevision + "). Base vazia/paralela bloqueada: nada foi gravado nem apagado. Escolhe a pasta handballmuse certa.");
-  else if (remoteEmpty && role === "postgame")
-    blockers.push("A base da Drive está vazia (" + summaryText(remote) + "). No Mac (Pós-jogo) isto é pasta/conta errada até prova em contrário: bloqueado, nada foi gravado. Sincroniza no iPad e escolhe a mesma pasta.");
+  else if (remoteEmpty && role === "live")
+    blockers.push("A base da Drive está vazia (" + summaryText(remote) + "). No iPad Ao vivo/consulta isto é pasta/conta errada até prova em contrário: bloqueado, nada foi gravado. Sincroniza no Mac Principal e escolhe a mesma pasta.");
   else if (remoteEmpty && local.realGames > 0)
     strong.push("A base da Drive está vazia (" + summaryText(remote) + ") e este aparelho tem " + local.realGames + " jogo(s) real(is). Gravar por cima de uma base vazia só com confirmação forte: confirma que não é uma pasta paralela.");
   else if (remoteEmpty && local.realGames === 0)
@@ -500,7 +503,7 @@ export function assertNoCredentialsInText(text, secrets, label) {
 }
 
 export const HandballDeviceSafety = Object.freeze({
-  DEVICE_ROLES, ROLE_LABELS, normalizeDeviceRole, roleLabel, canRegisterLive,
+  DEVICE_ROLES, ROLE_LABELS, normalizeDeviceRole, roleLabel, canRegisterLive, canManage,
   cloudAccountOnboardingState, cloudAccountOnboardingComplete, isTestGame,
   databaseSummary, summaryText, writerText, sanitizeWriter, makeWriter,
   inspectionFingerprint, confirmationMatches, credentialFingerprint, inspectionContext, assessSyncSafety,

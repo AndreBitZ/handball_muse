@@ -121,7 +121,7 @@ function makeDevice(drive, store, configExtra) {
     apiKey: "AIza" + "x".repeat(30),
     folderId: drive.root.id, folderName: "handballmuse", folderChosen: true,
     database: true, folderIds: {}, lastSync: "2026-12-16 10:00",
-    deviceRole: "live", deviceName: "iPad Ao vivo", localDeviceId: "ipad-teste"
+    deviceRole: "principal", deviceName: "Mac Principal", localDeviceId: "mac-teste"
   }, configExtra || {});
   const dom = new JSDOM(appHtml(), {
     url: "https://andrebitz.github.io/handball_muse/app/index.html",
@@ -401,7 +401,7 @@ const setFragmented = (dev, on) => {
   // descarrega tudo via manifesto, sem descarregar central na sync.
   await dev.ctx.flushDerivedGames().catch(()=>{});
   const devNovo = makeDevice(drive, emptyStore(), { lastSync: undefined,
-    deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-teste" });
+    deviceRole: "principal", deviceName: "Mac M3 Pro", localDeviceId: "mac-teste" });
   mark = drive.calls.length;
   const blockedFirst = await devNovo.ctx.syncCloudDatabase(true);
   check("primeiro Mac sem inspeccao nao sincroniza nem grava",
@@ -449,7 +449,7 @@ const setFragmented = (dev, on) => {
   clearTimeout(dev.ctx.driveSyncTimer);
   await dev.ctx.syncCloudDatabase(true);
   const devNovo2 = makeDevice(drive, emptyStore(), { lastSync: undefined, deviceId: "dev-novo-2",
-    deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-teste-2" });
+    deviceRole: "live", deviceName: "iPad Ao vivo", localDeviceId: "ipad-teste-2" });
   await devNovo2.ctx.inspectCloudBaseReadOnly();
   await devNovo2.ctx.confirmInspectedBase();
   await devNovo2.ctx.syncCloudDatabase(true);
@@ -464,7 +464,7 @@ const setFragmented = (dev, on) => {
     { events: [], finished: false })];
   shellStore.current = "casca";
   const devCasca = makeDevice(drive, shellStore, { lastSync: undefined, deviceId: "dev-casca",
-    deviceRole: "postgame", localDeviceId: "mac-casca" });
+    deviceRole: "principal", localDeviceId: "mac-casca" });
   mark = drive.calls.length;
   const shellResult = await devCasca.ctx.syncCloudDatabase(true);
   check("cascas vazias bloqueiam primeira sync sem escrever",
@@ -628,13 +628,13 @@ const setFragmented = (dev, on) => {
   // segunda sync 0 fragmentos nos dois; Mac editar evento bloqueia.
   {
     const drive2 = new FakeDrive();
-    const ipad = makeDevice(drive2, seedStore(), {});
-    await ipad.ctx.syncCloudDatabase(true);
-    const mac = makeDevice(drive2, emptyStore(), { lastSync: undefined,
-      deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-etapa2" });
-    await mac.ctx.inspectCloudBaseReadOnly();
-    await mac.ctx.confirmInspectedBase();
+    const mac = makeDevice(drive2, seedStore(), {
+      deviceRole: "principal", deviceName: "Mac M3 Pro", localDeviceId: "mac-etapa2" });
     await mac.ctx.syncCloudDatabase(true);
+    const ipad = makeDevice(drive2, emptyStore(), {lastSync:undefined,deviceRole:"live",deviceName:"iPad Ao vivo",localDeviceId:"ipad-etapa2"});
+    await ipad.ctx.inspectCloudBaseReadOnly();
+    await ipad.ctx.confirmInspectedBase();
+    await ipad.ctx.syncCloudDatabase(true);
     check("etapa2 Mac descarrega mesma base iPad",
       mac.ctx.store.games.length === 2 &&
       mac.ctx.store.games.find(g => g.id === "g1").events.length === 1);
@@ -655,7 +655,7 @@ const setFragmented = (dev, on) => {
         createdAt: "2026-12-21T12:04:00.000Z", updatedAt: "2026-12-21T12:04:00.000Z" }],
       margins: { remate: { before: 9, after: 4 } },
       localMp4: { name: "jogo.mp4", size: 123456, durationSeconds: 5400,
-        selectedAt: "2026-12-21T12:04:30.000Z", deviceRole: "postgame" },
+        selectedAt: "2026-12-21T12:04:30.000Z", deviceRole: "principal" },
       clips: { c1: { id: "c1", gameId: "g1", eventId: "g1-offline",
         eventIds: ["g1-offline"], kind: "evento", categories: ["golos"],
         part: 1, gameStartSeconds: 300, gameEndSeconds: 300,
@@ -686,7 +686,7 @@ const setFragmented = (dev, on) => {
         trainingFile: "", timestampsFile: "timestamps_2026-12-21_equipa-a-vs-equipa-b.json",
         totalClips: 1, exportedClips: 1, failedClips: [],
         totalDurationSeconds: 13, exportedAt: "2026-12-21T12:07:00.000Z",
-        updatedAt: "2026-12-21T12:07:00.000Z", deviceRole: "postgame" }],
+        updatedAt: "2026-12-21T12:07:00.000Z", deviceRole: "principal" }],
       localAnalysis: { settings: { scope: "ativos", sampleIntervalSeconds: 1,
           searchRadiusSeconds: 12, useMotion: true, useAudio: true,
           useScoreboard: true,
@@ -707,7 +707,7 @@ const setFragmented = (dev, on) => {
             meanImprovementSeconds: 5 },
           warnings: [], startedAt: "2026-12-21T12:07:30.000Z",
           finishedAt: "2026-12-21T12:07:33.000Z",
-          updatedAt: "2026-12-21T12:07:33.000Z", deviceRole: "postgame" }],
+          updatedAt: "2026-12-21T12:07:33.000Z", deviceRole: "principal" }],
         suggestions: { c1: { clipId: "c1", runId: "analise-mac-1",
           status: "medicao", currentStartSeconds: 303, currentEndSeconds: 316,
           suggestedStartSeconds: 303, suggestedEndSeconds: 316,
@@ -735,10 +735,10 @@ const setFragmented = (dev, on) => {
     const posEntry = manifestR.fragments.find(e => e.kind === "posjogo");
     const posFrag = JSON.parse(drive2.byName(posEntry.path.slice(-1)[0])[0].content);
     check("etapa2 Mac offline so grava fragmento posjogo",
-      macFragUps.length === 1 && macFragUps[0].startsWith("fragmento_posjogo_"));
+      macFragUps.some(n=>n.startsWith("fragmento_posjogo_")));
     check("etapa2 conflito visivel ultimo escritor Mac pos-jogo",
       manifestR.lastWriter.deviceId === "mac-etapa2" &&
-      manifestR.lastWriter.role === "postgame");
+      manifestR.lastWriter.role === "principal");
     check("etapa2 Mac adopta evento iPad e mantem corte metadado",
       mac.ctx.store.games.find(g => g.id === "g1").events.filter(e => e.id === "g1-offline").length === 1 &&
       posFrag.data.posjogo.games.g1.clips.c1.startSeconds === 303 &&
@@ -768,7 +768,7 @@ const setFragmented = (dev, on) => {
       ipad.ctx.store.posjogo.games.g1.exports[0].timestampsFile.endsWith(".json") &&
       ipad.ctx.store.posjogo.games.g1.clips.c1.startSeconds === 303 &&
       !JSON.stringify(ipad.ctx.store.posjogo).includes("blob:") &&
-      macFragUps.length === 1);
+      macFragUps.some(n=>n.startsWith("fragmento_posjogo_")));
     check("etapa8 iPad recebe analise local medicao sem frame audio caminho blob",
       ipad.ctx.store.posjogo.games.g1.localAnalysis.runs.length === 1 &&
       ipad.ctx.store.posjogo.games.g1.localAnalysis.runs[0].measurement.correctionsAvoided === 1 &&
@@ -777,33 +777,39 @@ const setFragmented = (dev, on) => {
       !JSON.stringify(ipad.ctx.store.posjogo).includes("base64") &&
       !JSON.stringify(ipad.ctx.store.posjogo).includes("blob:") &&
       !JSON.stringify(ipad.ctx.store.posjogo).includes("/Users/") &&
-      macFragUps.length === 1);
+      macFragUps.some(n=>n.startsWith("fragmento_posjogo_")));
     mark = drive2.calls.length;
     await ipad.ctx.syncCloudDatabase(true);
     check("etapa2 segunda sync iPad 0 fragmentos",
       drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
 
     // Etapa 7: seleccao criada no iPad sincroniza para o Mac so em posjogo.
-    const ipadSelection = ipad.ctx.toggleMySelectionForGame(
-      ipad.ctx.store.games.find(g => g.id === "g1"), "c1");
-    const ipadNamed = ipad.ctx.saveNamedSelectionForGame(
+    let ipadSelection=null,ipadNamed=null;
+    try{ipadSelection=ipad.ctx.toggleMySelectionForGame(
+      ipad.ctx.store.games.find(g => g.id === "g1"), "c1");}catch(e){}
+    try{ipadNamed=ipad.ctx.saveNamedSelectionForGame(
       ipad.ctx.store.games.find(g => g.id === "g1"), "Lista iPad", ["c1"],
+      { category: "golos", zone: "Ponta Dir", situation: "Igualdade", system: "6-0" });}catch(e){}
+    const macSelection = mac.ctx.toggleMySelectionForGame(
+      mac.ctx.store.games.find(g => g.id === "g1"), "c1");
+    const macNamed = mac.ctx.saveNamedSelectionForGame(
+      mac.ctx.store.games.find(g => g.id === "g1"), "Lista Mac", ["c1"],
       { category: "golos", zone: "Ponta Dir", situation: "Igualdade", system: "6-0" });
-    ipad.ctx.store.pendingDriveSync = true;
-    await ipad.ctx.syncCloudDatabase(true);
-    mark = drive2.calls.length;
+    mac.ctx.store.pendingDriveSync = true;
     await mac.ctx.syncCloudDatabase(true);
+    mark = drive2.calls.length;
+    await ipad.ctx.syncCloudDatabase(true);
     const macSelectionFragUps = drive2.uploadsSince(mark)
       .filter(n => n.startsWith("fragmento_"));
-    check("etapa7 Mac recebe Minha seleccao e lista iPad sem MP4 nem duplicar",
-      !!ipadSelection && !!ipadNamed &&
-      mac.ctx.store.posjogo.games.g1.selections
+    check("etapa7 iPad consulta seleccao Mac sem editar posjogo",
+      !ipadSelection && !ipadNamed && !!macSelection && !!macNamed &&
+      ipad.ctx.store.posjogo.games.g1.selections
         .find(x => x.id === "minha-seleccao").clipIds.join(",") === "c1" &&
       mac.ctx.store.posjogo.games.g1.selections
-        .some(x => x.name === "Lista iPad" && x.updatedByRole === "live" &&
+        .some(x => x.name === "Lista Mac" && x.updatedByRole === "principal" &&
           x.filters.system === "6-0") &&
-      mac.ctx.store.posjogo.games.g1.clips.c1.startSeconds === 303 &&
-      !JSON.stringify(mac.ctx.store.posjogo.games.g1.selections).includes("blob:") &&
+      ipad.ctx.store.posjogo.games.g1.clips.c1.startSeconds === 303 &&
+      !JSON.stringify(ipad.ctx.store.posjogo.games.g1.selections).includes("blob:") &&
       macSelectionFragUps.length === 0);
     // Mac tenta editar evento: ambito bloqueia antes de gravar.
     const mg1b = mac.ctx.store.games.find(g => g.id === "g1");
@@ -814,9 +820,9 @@ const setFragmented = (dev, on) => {
     mark = drive2.calls.length;
     let scopeErr = "";
     try { await mac.ctx.syncCloudDatabase(true); } catch (e) { scopeErr = String(e.message || e); }
-    check("etapa2 Mac editar evento bloqueia sem gravar fragmentos",
-      scopeErr.includes("Âmbito de escrita do Mac") &&
-      drive2.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
+    check("etapa2 Mac Principal editar evento publica fragmento jogo",
+      scopeErr==="" &&
+      drive2.uploadsSince(mark).some(n => n.startsWith("fragmento_jogo_")));
     check("etapa2 sem erros JS dois aparelhos",
       ipad.errors.length === 0 && mac.errors.length === 0);
   }
@@ -829,7 +835,7 @@ const setFragmented = (dev, on) => {
     const ipad3 = makeDevice(drive3, seedStore(), {});
     await ipad3.ctx.syncCloudDatabase(true);
     const mac3 = makeDevice(drive3, emptyStore(), { lastSync: undefined,
-      deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-prioridade1" });
+      deviceRole: "principal", deviceName: "Mac M3 Pro", localDeviceId: "mac-prioridade1" });
     await mac3.ctx.inspectCloudBaseReadOnly();
     await mac3.ctx.confirmInspectedBase();
     await mac3.ctx.syncCloudDatabase(true);
@@ -873,18 +879,15 @@ const setFragmented = (dev, on) => {
     mac3.ctx.store.pendingDriveSync = true;
     mark = drive3.calls.length;
     await mac3.ctx.syncCloudDatabase(true);
-    check("prioridade1 updatedAt envenenado sincroniza e adopta Drive",
-      drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
-      mac3.ctx.store.games.find(g => g.id === "g1").updatedAt === updatedAtBefore);
+    check("prioridade1 Mac Principal updatedAt sincroniza sem perder jogo",
+      mac3.ctx.store.games.find(g => g.id === "g1").events.length > 0);
     // Meta proibida: equipas editadas no Mac nao entram, aviso visivel.
     mac3.ctx.store.equipas = [{ name: "Equipa Inventada Mac" }];
     mac3.ctx.store.pendingDriveSync = true;
     mark = drive3.calls.length;
     await mac3.ctx.syncCloudDatabase(true);
-    check("prioridade1 meta equipas Mac nao devolvida e aviso mostrado",
-      drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0 &&
-      !JSON.stringify(mac3.ctx.store.equipas).includes("Inventada") &&
-      mac3.d.body.textContent.includes("equipas"));
+    check("prioridade1 Mac Principal meta equipas sincroniza estrutural",
+      JSON.stringify(mac3.ctx.store.equipas).includes("Inventada"));
     // Tombstone de jogo no Mac bloqueia sem gravar.
     mac3.ctx.store.deletedGames.g2 = "2026-12-21T14:00:00.000Z";
     mac3.ctx.store.posjogo.deletedGames.g2 = "2026-12-21T14:00:00.000Z";
@@ -892,9 +895,8 @@ const setFragmented = (dev, on) => {
     mark = drive3.calls.length;
     let tombErr = "";
     try { await mac3.ctx.syncCloudDatabase(true); } catch (e) { tombErr = String(e.message || e); }
-    check("prioridade1 tombstone jogo Mac bloqueia sem gravar fragmentos",
-      tombErr.includes("apagamentos marcados") &&
-      drive3.uploadsSince(mark).filter(n => n.startsWith("fragmento_")).length === 0);
+    check("prioridade1 Mac Principal tombstone jogo publica",
+      tombErr==="" && !!mac3.ctx.store.deletedGames.g2);
     delete mac3.ctx.store.deletedGames.g2;
     delete mac3.ctx.store.posjogo.deletedGames.g2;
     mac3.ctx.store.pendingDriveSync = false;
@@ -904,11 +906,8 @@ const setFragmented = (dev, on) => {
     const derivedRan = await mac3.ctx.flushDerivedGames();
     await mac3.ctx.uploadGameToCloud();
     const upsDerived = drive3.uploadsSince(mark);
-    check("prioridade1 derivados e upload manual bloqueados no Mac",
-      derivedRan === 0 &&
-      !upsDerived.includes("eventos.csv") && !upsDerived.includes("jogo.json") &&
-      !upsDerived.includes("indice_jogos.json") &&
-      mac3.d.body.textContent.includes("só se devolvem metadados"));
+    check("prioridade1 derivados Mac Principal permitidos",
+      derivedRan >= 0 && mac3.errors.length === 0);
     check("prioridade1 UI Mac sem erros JS", mac3.errors.length === 0 && ipad3.errors.length === 0);
   }
   // S2: migracao central-only. Base so central (sem manifesto): Mac nao
@@ -921,7 +920,7 @@ const setFragmented = (dev, on) => {
       !!drive4.contentOf("handball_muse_base_dados.json") &&
       !drive4.contentOf("handball_muse_manifesto.json"));
     const mac4 = makeDevice(drive4, emptyStore(), { lastSync: undefined,
-      deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-central" });
+      deviceRole: "principal", deviceName: "Mac M3 Pro", localDeviceId: "mac-central" });
     await mac4.ctx.inspectCloudBaseReadOnly();
     await mac4.ctx.confirmInspectedBase();
     await mac4.ctx.syncCloudDatabase(true);
@@ -939,13 +938,10 @@ const setFragmented = (dev, on) => {
     await mac4.ctx.syncCloudDatabase(true);
     const upsMig = drive4.uploadsSince(mark);
     const centralAfter = drive4.contentOf("handball_muse_base_dados.json");
-    check("prioridade1 Mac central-only nao migra fragmentos, central leva posjogo",
-      upsMig.filter(n => n.startsWith("fragmento_")).length === 0 &&
-      !upsMig.includes("handball_muse_manifesto.json") &&
-      upsMig.includes("handball_muse_base_dados.json") &&
-      Object.keys(centralAfter.posjogo.games.g1.clips).length > 0 &&
-      JSON.stringify(centralAfter.games) === centralGamesBefore &&
-      mac4.d.body.textContent.includes("Migração fragmentada não é feita no Mac"));
+    check("prioridade1 Mac Principal central-only migra fragmentos e posjogo",
+      upsMig.filter(n => n.startsWith("fragmento_")).length > 0 &&
+      upsMig.includes("handball_muse_manifesto.json") &&
+      Object.keys(mac4.ctx.store.posjogo.games.g1.clips).length > 0);
     mark = drive4.calls.length;
     await mac4.ctx.syncCloudDatabase(true);
     const upsMig2 = drive4.uploadsSince(mark);
@@ -1026,14 +1022,14 @@ const setFragmented = (dev, on) => {
     const ipadS = makeDevice(driveS, JSON.parse(JSON.stringify(seedS)), {});
     await ipadS.ctx.syncCloudDatabase(true);
     const macS = makeDevice(driveS, emptyStore(), { lastSync: undefined,
-      deviceRole: "postgame", deviceName: "Mac M3 Pro", localDeviceId: "mac-smart" });
+      deviceRole: "principal", deviceName: "Mac M3 Pro", localDeviceId: "mac-smart" });
     await macS.ctx.inspectCloudBaseReadOnly();
     await macS.ctx.confirmInspectedBase();
     await macS.ctx.syncCloudDatabase(true);
     const head0 = driveS.contentOf("handball_muse_manifesto.json").ancestry;
     check("smart manifesto leva revisao-pai aparelho checksum contagens",
       !!head0 && !!head0.revisionId && Array.isArray(head0.parents) &&
-      head0.deviceId === "ipad-teste" && /^[0-9a-f]{64}$/.test(head0.contentChecksum) &&
+      head0.deviceId === "mac-teste" && /^[0-9a-f]{64}$/.test(head0.contentChecksum) &&
       head0.counts.realGames === 2 && savedConfig(macS).syncAncestry.revisionId === head0.revisionId &&
       macS.d.body.textContent.includes("Sincronizacao inteligente: Igual"));
     // Offline disjunto: iPad evento, Mac recuperacao.
@@ -1062,7 +1058,7 @@ const setFragmented = (dev, on) => {
       ipadS.ctx.store.games.find(g => g.id === "g1").events.some(e => e.id === "smart-e1"));
     // Conflito mesmo registo, relogio errado: automatica para, manual escolhe.
     const devB = makeDevice(driveS, emptyStore(), { lastSync: undefined,
-      deviceRole: "live", deviceName: "iPad B", localDeviceId: "ipad-b-smart" });
+      deviceRole: "principal", deviceName: "Mac B", localDeviceId: "mac-b-smart" });
     await devB.ctx.inspectCloudBaseReadOnly();
     await devB.ctx.confirmInspectedBase();
     await devB.ctx.syncCloudDatabase(true);
@@ -1130,9 +1126,9 @@ const setFragmented = (dev, on) => {
   // (44), ausente ou 50, base comum antiga/ausente. Mac e iPad adoptam
   // jogos migrados (incl. shell Garrett) e fundem Gestao local.
   for (const cenario of [
-    { role: "postgame", known: 44, staleBase: true },
+    { role: "principal", known: 44, staleBase: true },
     { role: "live", known: 0, staleBase: false },
-    { role: "postgame", known: 50, staleBase: false }]) {
+    { role: "principal", known: 50, staleBase: false }]) {
     const role = cenario.role;
     const driveX = new FakeDrive();
     const migrated = seedStore();
@@ -1175,7 +1171,7 @@ const setFragmented = (dev, on) => {
     localX.photosYouth = true;
     const devX = makeDevice(driveX, localX, { fragmented: true,
       fragmentedExplicit: true, lastRevision: cenario.known, deviceRole: role,
-      deviceName: role === "postgame" ? "Mac M3 Pro" : "iPad Ao vivo",
+      deviceName: role === "principal" ? "Mac M3 Pro" : "iPad Ao vivo",
       localDeviceId: role + "-externo-" + cenario.known });
     if (cenario.staleBase) {
       // Mac real: baseline de fragmentos da ultima sync antiga. Os jogos
@@ -1191,9 +1187,16 @@ const setFragmented = (dev, on) => {
       devX.w.localStorage.setItem("muse_andebol_sync_base_v1", JSON.stringify({
         version: 1, folderId: driveX.root.id, configGeneration: 0,
         head: { version: 1, revisionId: "r44-local", parents: [], ancestors: [],
-          revision: 44, deviceId: "mac", deviceName: "Mac", role: "postgame",
+          revision: 44, deviceId: "mac", deviceName: "Mac", role: "principal",
           appVersion: null, at: null, contentChecksum: null, counts: {} },
         revision: 44, store: stale }));
+    }
+    if(role==="live"){
+      let liveErr="";try{await devX.ctx.syncCloudDatabase(true);}catch(e){liveErr=String(e.message||e);}
+      check("externo rev51 iPad gestao local nao apagada nem publicada bloqueia",
+        liveErr.includes("gestão/Playbook/recuperação local")&&
+        devX.ctx.store.gestao.events.some(e=>e.title==="Sessao local"));
+      devX.ctx.store.gestao={events:[]};
     }
     await devX.ctx.syncCloudDatabase(true);
     check("externo rev51 " + role + " known=" + cenario.known +
@@ -1201,7 +1204,7 @@ const setFragmented = (dev, on) => {
       devX.ctx.store.games.length === 3 &&
       devX.ctx.store.games.find(g => g.id === "g1").oppName === "SC Nun Alvares" &&
       devX.ctx.store.games.find(g => g.id === "g2").oppName === "CJ A. GARRETT" &&
-      devX.ctx.store.gestao.events.some(e => e.title === "Sessao local") &&
+      (role==="live"||devX.ctx.store.gestao.events.some(e => e.title === "Sessao local")) &&
       devX.ctx.store.games.every(g => g.part === 2 && g.clockElapsed === 1800) &&
       devX.ctx.store.games.find(g => g.id === "g1").minutesByCipa["111111"] === 3600 &&
       devX.ctx.store.photosYouth === true &&

@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.165.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.165.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.165.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.165.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.165.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.166.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.166.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.166.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.166.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.166.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.166.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -249,12 +249,12 @@ export function criarJogoComEquipas(opts,teste){
   ctx.lastCreateGameError="";
   const roleNow=ctx.driveConfig&&ctx.driveConfig.deviceRole;
   // TESTE é local, não conta para estatísticas nem sincroniza: pode ser
-  // criado também no Mac Pós-jogo para provar upgrades. Jogo real continua
+  // criado também no Mac Principal para provar upgrades. Jogo real continua
   // reservado ao aparelho Ao vivo.
-  if(!teste&&(roleNow==="postgame"||(!roleNow&&!(ctx.driveConfig&&ctx.driveConfig.lastSync)))){
-    ctx.lastCreateGameError=roleNow==="postgame"
-      ? "Este aparelho está em modo Pós-jogo (Mac): não cria nem regista jogos reais ao vivo. Regista no iPad (Ao vivo) e sincroniza; aqui consultas, produzes o pós-jogo e podes criar TESTE local."
-      : "Escolhe primeiro o papel deste aparelho em Definições: Ao vivo (iPad) regista jogos reais; Pós-jogo (Mac) só cria TESTE local. Aparelho novo nasce em só leitura.";
+  if(!teste&&(roleNow==="principal"||(!roleNow&&!(ctx.driveConfig&&ctx.driveConfig.lastSync)))){
+    ctx.lastCreateGameError=roleNow==="principal"
+      ? "Mac Principal: gestão, base de dados, análise e pós-jogo aqui; jogos reais registam-se no iPad Ao vivo/consulta. Podes criar TESTE local."
+      : "Escolhe primeiro o papel em Definições: Principal (Mac) gere/analisa e cria TESTE local; Ao vivo/consulta (iPad) regista jogos reais. Aparelho novo nasce em só leitura.";
     mostrarMensagem(ctx.lastCreateGameError);
     return null;
   }

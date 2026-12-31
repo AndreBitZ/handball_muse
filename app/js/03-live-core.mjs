@@ -1,8 +1,8 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.165.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.165.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.166.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.166.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.166.0";
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);

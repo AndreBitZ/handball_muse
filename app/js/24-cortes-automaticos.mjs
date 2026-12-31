@@ -1,7 +1,7 @@
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.165.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.165.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.166.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.166.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -395,7 +395,7 @@ function baseClip(game, metadata, rosters, spec) {
     status: "proposto",
     generatedAt: spec.generatedAt,
     updatedAt: spec.generatedAt,
-    updatedByRole: "postgame"
+    updatedByRole: "principal"
   };
   clip.sourceSnapshot = {
     startSeconds: clip.startSeconds, endSeconds: clip.endSeconds,

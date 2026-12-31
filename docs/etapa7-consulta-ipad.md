@@ -42,7 +42,7 @@ atleta/sete mostradas não levam CIPA.
 
 - **iPad Ao vivo:** consulta, filtra, reproduz sequências YouTube e cria
   selecções. Sem botões MP4 nesta consulta; o ficheiro fica no Mac.
-- **Mac Pós-jogo:** a mesma consulta para conferir listas sincronizadas;
+- **Mac Principal:** a mesma consulta para conferir listas sincronizadas;
   gerar/rever/exportar continua a ser só no Mac.
 - YouTube não listado não é segredo: quem recebe o link pode
   reencaminhá-lo. Precisão do timestamp continua a depender dos

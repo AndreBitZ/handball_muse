@@ -1,5 +1,5 @@
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
 
 export const CLIP_REVIEW_STATUSES = Object.freeze([
   { key: "proposto", label: "Por rever" },
@@ -63,8 +63,8 @@ function setClipStatus(clips, ids, status, options = {}) {
     out[clip.id] = {
       ...clone(clip), status,
       reviewedAt: status === "proposto" ? null : at,
-      reviewedByRole: status === "proposto" ? null : "postgame",
-      updatedAt: at, updatedByRole: "postgame"
+      reviewedByRole: status === "proposto" ? null : "principal",
+      updatedAt: at, updatedByRole: "principal"
     };
     changed++;
   });
@@ -189,8 +189,8 @@ export function correctClip(clip, patch = {}, options = {}) {
       (rawMarginBefore < 0 || rawMarginBefore > 60),
     marginClampedAfter: rawMarginAfter !== null &&
       (rawMarginAfter < 0 || rawMarginAfter > 60),
-    reviewedAt: at, reviewedByRole: "postgame",
-    updatedAt: at, updatedByRole: "postgame"
+    reviewedAt: at, reviewedByRole: "principal",
+    updatedAt: at, updatedByRole: "principal"
   };
   return { ok: true, clip: HandballPostgameSync.normalizeAutomaticClip(corrected, clip.gameId) };
 }

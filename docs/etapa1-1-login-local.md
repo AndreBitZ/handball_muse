@@ -3,7 +3,7 @@
 Decisão do André, 21 dez 2026: **remover o PIN para já**.
 
 - Aparelho novo: assistente inicial pede Client ID, API key e papel
-  Ao vivo (iPad) / Pós-jogo (Mac), liga a conta, escolhe a pasta
+  Ao vivo/consulta (iPad) / Principal (Mac), liga a conta, escolhe a pasta
   handballmuse existente, inspecciona em só leitura, confirma a base e
   sincroniza. Depois abre directamente no **Hoje**.
 - Aparelho já configurado e sincronizado abre directamente, sem PIN,

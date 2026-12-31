@@ -1,9 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.165.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.166.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.166.0";
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
@@ -58,7 +58,7 @@ if(ctx.driveConfig.lastSync && ctx.driveConfig.firstConnection.status!=="confirm
 export function deviceRole(){ return HandballDeviceSafety.normalizeDeviceRole(ctx.driveConfig.deviceRole); }
 export function deviceDisplayName(){
   return String(ctx.driveConfig.deviceName||"").trim() ||
-    (deviceRole()==="postgame" ? "Mac Pós-jogo" : deviceRole()==="live" ? "iPad Ao vivo" : "Este aparelho");
+    (deviceRole()==="principal" ? "Mac Principal" : deviceRole()==="live" ? "iPad Ao vivo/consulta" : "Este aparelho");
 }
 export function firstConnectionConfirmed(){
   const fc=ctx.driveConfig.firstConnection||{};

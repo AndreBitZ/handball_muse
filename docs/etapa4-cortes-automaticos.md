@@ -6,7 +6,7 @@ definiu; ele só revê e identifica manualmente depois, na etapa seguinte.
 
 ## Papéis
 
-- **Mac Pós-jogo:** na aba **Vídeo** do jogo terminado, depois de ligar
+- **Mac Principal:** na aba **Vídeo** do jogo terminado, depois de ligar
   YouTube não listado/MP4 local, offsets/calibração e margens, toca
   **Gerar cortes automáticos**. Só o Mac gera e grava metadados.
 - **iPad Ao vivo:** consulta os cortes sincronizados e abre cada um no

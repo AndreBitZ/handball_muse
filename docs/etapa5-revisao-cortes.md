@@ -6,7 +6,7 @@ no iPad.
 
 ## Papéis
 
-- **Mac Pós-jogo:** na aba **Vídeo** do jogo terminado, secção
+- **Mac Principal:** na aba **Vídeo** do jogo terminado, secção
   **6 · Revisão dos cortes**. É o único aparelho que confirma, corrige ou
   rejeita, e só escreve o fragmento `posjogo`.
 - **iPad Ao vivo:** consulta os estados sincronizados (por rever,

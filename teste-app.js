@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.165.0 JS", d.body.textContent.includes("v8.165.0 (JS)"));
+  check("rodapé v8.166.0 JS", d.body.textContent.includes("v8.166.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.trim()==="Hoje" &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -630,7 +630,7 @@ try {
       !d.querySelector('[data-tab="faq"]').disabled&&d.querySelector('[data-tab="live"]').disabled&&
       faq.querySelectorAll("[data-faq-group]").length===8&&visibleFaq()>=30&&
       faq.textContent.includes("PACE simples")&&faq.textContent.includes("Baliza 1–9")&&
-      faq.textContent.includes("Dados obtidos vs Dados FAP")&&faq.textContent.includes("TESTE"));
+      faq.textContent.includes("Dados obtidos vs Dados FAP")&&faq.textContent.includes("TESTE")&&faq.textContent.includes("Mac Principal e iPad Ao vivo/consulta"));
     setFaq("sincronizacao");
     check("faq busca sem acento abre item e conta aria live",
       visibleFaq()>=1&&[...faq.querySelectorAll("[data-faq-item]")].filter(i=>!i.hidden).every(i=>i.open)&&
@@ -714,6 +714,7 @@ try {
     if(w.__ctx.HandballOrganization)w.__ctx.HandballOrganization.applyOrganization(w.__ctx.store);
   }
 
+  w.__ctx.driveConfig.deviceRole="principal";
   // Gestão etapa1 renderizada: Semana/Agenda separados, detalhe,
   // intenção/presença, formulário, Calendário e Coach OS.
   {
@@ -1667,7 +1668,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.165.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.166.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1881,6 +1882,7 @@ try {
   check("playbook Definicoes so toggle e atalho sem biblioteca duplicada",
     !!d.getElementById("playEnabled")&&!!d.getElementById("playbookOpenBtn")&&
     !d.getElementById("panel-definicoes").querySelector("#playbookName,#playbookList,#playbookSaveBtn"));
+  w.__ctx.driveConfig.deviceRole="principal";
   click(d.getElementById("playbookOpenBtn"));
   check("playbook atalho Definicoes abre vista propria Principal",
     !d.getElementById("panel-playbook").hidden&&d.getElementById("panel-definicoes").hidden&&
@@ -1910,6 +1912,7 @@ try {
   click(d.querySelector('[data-playbook-toggle="'+copyId+'"]'));
   check("playbook CRUD desactiva copia fora do Ao vivo",
     w.__ctx.store.playbook.plays.find(p=>p.id===copyId).active===false);
+  w.__ctx.driveConfig.deviceRole="live";
   click(d.querySelector('[data-tab="inicio"]'));
   d.getElementById("createHome").value="Equipa A"; d.getElementById("createAway").value="Equipa B";
   d.getElementById("createEscalaoBase").value="Sénior"; d.getElementById("createGenero").value="feminino";
@@ -2152,7 +2155,7 @@ try {
   check("fusao sessao adiciona novo e nao duplica ao repetir",
     mergeRes.added===1 && mergeRes2.added===0 &&
     w.__ctx.store.games.find(g=>g.id===sessGame.id).events.length>=beforeMerge);
-  w.__ctx.driveConfig.deviceRole="postgame";
+  w.__ctx.driveConfig.deviceRole="principal";
   const updatedAtBeforeVideo=sessGame.updatedAt;
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="video"]'));
@@ -2350,13 +2353,11 @@ try {
     !!d.querySelector("[data-tendency-load]") &&
     !!d.querySelector("[data-tendency-save]"));
   click(d.getElementById("clipConsultClearFilters"));
-  const consultToggle=d.querySelector("[data-consult-toggle]");
-  const consultToggleId=consultToggle.dataset.consultToggle;
-  click(consultToggle);
-  check("etapa7 iPad junta corte Minha seleccao metadados posjogo",
-    w.__ctx.store.posjogo.games[sessGame.id].selections
-      .find(x=>x.id==="minha-seleccao").clipIds.includes(consultToggleId) &&
-    d.querySelector('[data-consult-toggle="'+consultToggleId+'"]').getAttribute("aria-pressed")==="true" &&
+  const consultToggleId=d.querySelector("[data-consult-card]").dataset.consultCard;
+  w.__ctx.store.posjogo.games[sessGame.id].selections=[{id:"minha-seleccao",name:"Minha selecção",clipIds:[consultToggleId],updatedByRole:"principal"}];
+  w.__ctx.abrirJogo(sessGame.id);click(d.querySelector('[data-game-tab="video"]'));
+  check("etapa7 iPad consulta Minha seleccao Mac sem editar",
+    !d.querySelector("[data-consult-toggle]") &&
     d.getElementById("clipConsultMyCount").textContent==="1");
   d.getElementById("clipConsultOnlySelection").checked=true;
   d.getElementById("clipConsultOnlySelection").dispatchEvent(new w.Event("change",{bubbles:true}));
@@ -2417,12 +2418,12 @@ try {
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="video"]'));
   click(d.getElementById("clipConsultStop"));
-  d.getElementById("clipSelectionName").value="Lista iPad etapa7";
+  w.__ctx.driveConfig.deviceRole="principal";w.__ctx.abrirJogo(sessGame.id);click(d.querySelector('[data-game-tab="video"]'));d.getElementById("clipSelectionName").value="Lista Mac etapa7";
   click(d.getElementById("clipSelectionSaveMine"));
-  check("etapa7 lista guardada iPad sincronizavel aparece para Mac",
+  check("etapa7 lista guardada Mac Principal sincronizavel consulta iPad",
     w.__ctx.store.posjogo.games[sessGame.id].selections
-      .some(x=>x.name==="Lista iPad etapa7"&&x.updatedByRole==="live") &&
-    d.getElementById("clipSavedSelections").textContent.includes("Lista iPad etapa7") &&
+      .some(x=>x.name==="Lista Mac etapa7"&&x.updatedByRole==="principal") &&
+    d.getElementById("clipSavedSelections").textContent.includes("Lista Mac etapa7") &&
     d.getElementById("clipSavedSelections").textContent.includes("sincroniza como metadados"));
   const exportPlan=w.__ctx.currentExportPlan(sessGame);
   const exportManifest=w.__ctx.timestampsManifestForGame(sessGame,exportPlan);
@@ -2434,7 +2435,7 @@ try {
     exportPlan.timestampsCsvName.endsWith(".csv") &&
     exportManifest.clips.every(c=>c.youtubeUrl.includes("t="+c.startSeconds)) &&
     !JSON.stringify(exportManifest).includes('"cipa"'));
-  w.__ctx.driveConfig.deviceRole="postgame";
+  w.__ctx.driveConfig.deviceRole="principal";
   w.__ctx.abrirJogo(sessGame.id);
   click(d.querySelector('[data-game-tab="video"]'));
   const archivedMeta=w.__ctx.store.posjogo.games[sessGame.id];
@@ -2600,7 +2601,7 @@ try {
   focusGame.gr=null; focusGame.grAdv=null;
   focusGame.onCourtByTeam={MinhaEquipa:[],"Adversário":[]}; focusGame.onCourt=[];
   click(d.getElementById("endBtn"));
-  click(d.querySelector('[data-tab="mais"]')); click(d.querySelector('[data-mais-tab="treino"]'));
+  click(d.querySelector('[data-tab="mais"]')); w.__ctx.driveConfig.deviceRole="principal";click(d.querySelector('[data-mais-tab="treino"]'));
   check("treino tem sessao presenca carga e historico separados por escalao",
     d.getElementById("panel-treino").textContent.includes("Sessões de treino e carga") &&
     !d.getElementById("panel-treino").textContent.includes("escalão é atributo"));
@@ -3210,7 +3211,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.165.0")&&idx.includes("app.css?v=v8.165.0")&&
+      idx.includes("main.mjs?v=v8.166.0")&&idx.includes("app.css?v=v8.166.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3231,17 +3232,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.165.0')&&vig.includes('TARGET = "v8.165.0"')&&
+      idx.includes('js/atualizar.js?v=v8.166.0')&&vig.includes('TARGET = "v8.166.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.165.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.165.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.166.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.166.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.165.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.166.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -4012,7 +4013,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         if(lock)window.localStorage.setItem("muse_andebol_lock_v1",JSON.stringify(lock));
       }});
     const googleCfg={clientId:"123-abc.apps.googleusercontent.com",apiKey:"chave-google-teste-123456",
-      deviceRole:"postgame",deviceName:"Mac teste",folderChosen:true,folderId:"pasta1",folderName:"handballmuse"};
+      deviceRole:"principal",deviceName:"Mac teste",folderChosen:true,folderId:"pasta1",folderName:"handballmuse"};
     const domOnboardingPartial=seedOnboarding({...googleCfg,
       pendingInspection:{folderId:"pasta1",fingerprint:"f0",blockers:["base vazia"]}},null);
     const dp=domOnboardingPartial.window.document;
@@ -4398,7 +4399,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const archivePrev={role:w.__ctx.driveConfig.deviceRole,active:w.__ctx.store.activeGameId,fetch:w.fetch};
     let archiveFetchCalls=0;
     w.__ctx.store.activeGameId=null;
-    w.__ctx.driveConfig.deviceRole="postgame";
+    w.__ctx.driveConfig.deviceRole="principal";
     w.fetch=async()=>{archiveFetchCalls++;throw new Error("nao devia chamar");};
     w.__ctx.setTab("definicoes");
     check("arquivo Definicoes Mais sem Nvidia ajudante ponte teste fetch",
@@ -4415,6 +4416,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
 
   // Base de dados sob controlo de Andre: Definições CRUD + atalhos.
   try{
+    w.__ctx.driveConfig.deviceRole="principal";
     const dbPrev={active:w.__ctx.store.activeGameId};
     w.__ctx.store.activeGameId=null;
     w.__ctx.setTab("definicoes");
@@ -4424,6 +4426,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         "seasons|countries|clubs|competitions|phases|teams|escaloes|athletes"&&
       !d.getElementById("baseDadosSection").textContent.includes("Tu mandas na base")&&
       !!d.getElementById("dbBackup")&&!!d.getElementById("dbUndo"));
+    const roleSelect=d.getElementById("deviceRoleSelect");
+    roleSelect.value="live";w.confirm=()=>false;click(d.getElementById("deviceRoleSaveBtn"));
+    const roleCancelOk=w.__ctx.driveConfig.deviceRole==="principal";
+    w.confirm=()=>true;click(d.getElementById("deviceRoleSaveBtn"));
+    w.__ctx.setTab("definicoes");
+    check("papeis Definicoes confirmacao iPad consulta base sem criar",
+      roleCancelOk&&w.__ctx.driveConfig.deviceRole==="live"&&
+      !d.getElementById("dbCreate")&&
+      d.getElementById("baseDadosSection").textContent.includes("editar no Mac Principal"));
+    d.getElementById("deviceRoleSelect").value="principal";
+    click(d.getElementById("deviceRoleSaveBtn"));w.__ctx.setTab("definicoes");
     click(d.querySelector('[data-db-type="countries"]'));
     click(d.getElementById("dbCreate"));
     d.getElementById("db-name").value="Espanha Teste";
@@ -4478,6 +4491,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
   // Prioridade 4: render so da vista visivel, nos/tempo sinteticos,
   // teclado no campo, foco preservado e listas longas com tecto.
   try{
+    w.__ctx.driveConfig.deviceRole="live";
     const p4Prev={game:w.__ctx.game,games:w.__ctx.store.games,active:w.__ctx.store.activeGameId,
       current:w.__ctx.store.current,tab:w.__ctx.currentTab,view:w.__ctx.liveView};
     const p4Roster=prefix=>Array.from({length:16},(_,i)=>[i+1,prefix+" Jogadora "+(i+1)]);
@@ -4566,7 +4580,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
         nomeCurto:"Sanjoanense Jogadora "+i,inscricoes:[{equipa:"AD SANJOANENSE",
           escalao:"Sénior Feminino",epoca:"2026-27",numero:i}]};
     }
-    w.__ctx.driveConfig.deviceRole="postgame";
+    w.__ctx.driveConfig.deviceRole="principal";
     w.__ctx.driveConfig.lastSync="2026-12-31T16:48:00.000Z";
     w.__ctx.store.atletas=macAthletes;w.__ctx.store.fap={escaloes:{}};
     w.__ctx.store.games=[];w.__ctx.store.activeGameId=null;w.__ctx.store.current=null;
@@ -4588,7 +4602,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     click(d.getElementById("createTestGameBtn"));
     await waitFor(()=>w.__ctx.game&&w.__ctx.game.teste&&
       d.querySelectorAll("[data-roster-team] .livePlayerCard").length===36);
-    check("Mac Pos-jogo cria TESTE Lusitano Sanjoanense abre Ao vivo 18 mais 18",
+    check("Mac Principal cria TESTE Lusitano Sanjoanense abre Ao vivo 18 mais 18",
       w.__ctx.game.teste===true&&w.__ctx.game.teamName==="Lusitano FC"&&
       w.__ctx.game.oppName==="AD SANJOANENSE"&&
       w.__ctx.game.rosters.MinhaEquipa.length===18&&
@@ -4603,10 +4617,10 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     d.getElementById("createAway").value="AD SANJOANENSE";
     click(d.getElementById("createGameBtn"));
     await new Promise(r=>setTimeout(r,30));
-    check("Mac Pos-jogo jogo real bloqueado erro especifico sem criar",
+    check("Mac Principal jogo real bloqueado erro especifico sem criar",
       w.__ctx.store.games.length===macGamesBefore&&
-      d.body.textContent.includes("não cria nem regista jogos reais ao vivo")&&
-      d.body.textContent.includes("podes criar TESTE local"));
+      (w.__ctx.lastCreateGameError||"").includes("jogos reais registam-se no iPad")&&
+      (w.__ctx.lastCreateGameError||"").includes("Podes criar TESTE local"));
     // André: erro dava com várias equipas. Causa geral (papel Pós-jogo),
     // prova em combinações equipas/escalões/géneros, campeonato vazio.
     const macCombos=[
@@ -4648,7 +4662,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       const comboOk=await waitFor(()=>w.__ctx.game&&w.__ctx.game.teste&&
         w.__ctx.game.teamName===combo.home&&w.__ctx.game.oppName===combo.away&&
         d.querySelectorAll("[data-roster-team] .livePlayerCard").length===combo.nHome+combo.nAway);
-      check("Mac Pos-jogo TESTE combinacao "+combo.esc+" "+combo.home+" x "+combo.away+" campeonato vazio",
+      check("Mac Principal TESTE combinacao "+combo.esc+" "+combo.home+" x "+combo.away+" campeonato vazio",
         comboOk&&w.__ctx.game.rosters.MinhaEquipa.length===combo.nHome&&
         w.__ctx.game.rosters["Adversário"].length===combo.nAway&&
         !d.getElementById("panel-live").hidden);

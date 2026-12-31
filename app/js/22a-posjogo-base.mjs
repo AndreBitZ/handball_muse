@@ -1,4 +1,4 @@
-import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.165.0";
+import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.166.0";
 
 export const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 export const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -478,7 +478,7 @@ export function normalizeClip(raw, gameId) {
     reviewedByRole: cleanToken(raw.reviewedByRole) || null,
     generatedAt: iso(raw.generatedAt),
     updatedAt: iso(raw.updatedAt),
-    updatedByRole: raw.updatedByRole === "postgame" ? "postgame"
+    updatedByRole: ["postgame","principal"].includes(raw.updatedByRole) ? "principal"
       : raw.updatedByRole === "live" ? "live" : null
   });
 }
@@ -602,7 +602,7 @@ export function normalizeClipSelection(raw) {
     filters: normalizeSelectionFilters(raw.filters),
     createdAt: iso(raw.createdAt),
     updatedAt,
-    updatedByRole: raw.updatedByRole === "postgame" ? "postgame"
+    updatedByRole: ["postgame","principal"].includes(raw.updatedByRole) ? "principal"
       : raw.updatedByRole === "live" ? "live" : null
   });
 }

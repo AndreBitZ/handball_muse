@@ -1,9 +1,9 @@
 // handball_muse dominio video: 07i-video-revisao-bind.mjs (etapa 4, extraido de 07-export-drive-config.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.165.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.165.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.165.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.165.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.166.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.166.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.166.0";
 // Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
@@ -27,11 +27,11 @@ const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
 // handball_muse modulo 07-export-drive-config.js - Exportacao CSV/JSON e configuracao Drive guardada no aparelho.
-import { download } from "./07a-exportacao.mjs?v=v8.165.0";
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.165.0";
-import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, parseVideoOffset, postgameMeta, videoEventLabel } from "./07c-video-base-cortes.mjs?v=v8.165.0";
-import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.165.0";
-import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.165.0";
+import { download } from "./07a-exportacao.mjs?v=v8.166.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.166.0";
+import { automaticClipsPreview, clipEvents, clipPersonText, clipReviewShared, parseVideoOffset, postgameMeta, videoEventLabel } from "./07c-video-base-cortes.mjs?v=v8.166.0";
+import { bindExportSection } from "./07d-video-exportacao.mjs?v=v8.166.0";
+import { bindConsultationSection, renderClipList, selectedClipIds, updateClipSelectedCount } from "./07h-video-consulta.mjs?v=v8.166.0";
 // __HM_BODY__
 // Etapa 5: toda a revisao grava so no fragmento posjogo (clips + padroes
 // de margem aprendidos). Jogos/eventos nunca mudam ao rever.
@@ -46,7 +46,7 @@ export function writeClipReview(g,clips){
   return patterns;
 }
 export function reviewClipsForGame(g,action,ids,options){
-  if(deviceRole()!=="postgame")return null;
+  if(deviceRole()!=="principal")return null;
   const meta=postgameMeta(g);
   const fn=action==="confirmar"?HandballClipReview.confirmClips
     :action==="rejeitar"?HandballClipReview.rejectClips
@@ -57,7 +57,7 @@ export function reviewClipsForGame(g,action,ids,options){
 }
 export function reviewClipsAction(g,action,ids,rerender,options){
   const result=reviewClipsForGame(g,action,ids,options);
-  if(!result){mostrarMensagem("A revisão dos cortes só se faz no Mac em Pós-jogo.");return;}
+  if(!result){mostrarMensagem("A revisão dos cortes só se faz no Mac Principal.");return;}
   if(!result.changed){
     mostrarMensagem(action==="confirmar"?"Nenhum corte por rever seleccionado para confirmar."
       :"Nenhum corte seleccionado para esta acção.");return;}
@@ -67,14 +67,14 @@ export function reviewClipsAction(g,action,ids,rerender,options){
     ". Sincroniza para o iPad ver os estados.");
 }
 export function correctAutomaticClip(g,clipId,patch){
-  if(deviceRole()!=="postgame")return null;
+  if(deviceRole()!=="principal")return null;
   const meta=postgameMeta(g);
   const result=HandballClipReview.correctClipInMap(meta.clips||{},clipId,patch);
   if(result.ok)writeClipReview(g,result.clips);
   return result;
 }
 export function applyMarginPatternsForGame(g){
-  if(deviceRole()!=="postgame")return null;
+  if(deviceRole()!=="principal")return null;
   const meta=postgameMeta(g);
   const patterns=ctx.store.posjogo&&ctx.store.posjogo.marginPatterns;
   const result=HandballClipReview.applyMarginPatterns(meta.margins,patterns);
@@ -157,14 +157,14 @@ export function saveClipEditor(g,rerender){
   const result=correctAutomaticClip(g,clipId,{
     startSeconds:start,endSeconds:end,athlete,athleteTeam,
     type:$("clipEditType").value,categories});
-  if(!result){mostrarMensagem("A correcção dos cortes só se faz no Mac em Pós-jogo.");return;}
+  if(!result){mostrarMensagem("A correcção dos cortes só se faz no Mac Principal.");return;}
   if(!result.ok){mostrarMensagem(result.error);return;}
   clipReviewShared.editingId=null;
   save({touchGame:false}); rerender();
   mostrarMensagem("Corte corrigido e confirmado. Padrões de margem actualizados; sincroniza para o iPad ver o estado.");
 }
 export function generateAutomaticClipsForGame(g){
-  if(deviceRole()!=="postgame")return null;
+  if(deviceRole()!=="principal")return null;
   const meta=postgameMeta(g);
   const generated=automaticClipsPreview(g,meta);
   const merged=HandballAutomaticClips.mergeGeneratedClips(
@@ -234,7 +234,7 @@ export function bindVideoSection(g,rerender){
   renderClipList(g);
   bindExportSection(g,rerender);
   bindConsultationSection(g,rerender);
-  if(deviceRole()!=="postgame")return;
+  if(deviceRole()!=="principal")return;
   const selectVisibleBtn=$("clipSelectVisibleBtn");
   if(selectVisibleBtn)selectVisibleBtn.onclick=()=>{
     document.querySelectorAll("[data-clip-select]").forEach(box=>{box.checked=true;});
@@ -251,7 +251,7 @@ export function bindVideoSection(g,rerender){
   const patternsBtn=$("marginPatternsApplyBtn");
   if(patternsBtn)patternsBtn.onclick=()=>{
     const result=applyMarginPatternsForGame(g);
-    if(!result){mostrarMensagem("Os padrões de margem só se aplicam no Mac em Pós-jogo.");return;}
+    if(!result){mostrarMensagem("Os padrões de margem só se aplicam no Mac Principal.");return;}
     if(!result.applied.length){
       mostrarMensagem("Sem padrões novos para aplicar: corrige início/fim de cortes primeiro, ou as margens já estão nos valores aprendidos.");return;}
     save({touchGame:false}); rerender();
@@ -266,7 +266,7 @@ export function bindVideoSection(g,rerender){
   const generateBtn=$("automaticClipsGenerateBtn");
   if(generateBtn)generateBtn.onclick=()=>{
     const result=generateAutomaticClipsForGame(g);
-    if(!result){mostrarMensagem("Os cortes automáticos só se geram no Mac em Pós-jogo.");return;}
+    if(!result){mostrarMensagem("Os cortes automáticos só se geram no Mac Principal.");return;}
     save({touchGame:false}); rerender();
     mostrarMensagem(result.summary.total+" corte(s) automático(s) guardado(s): "+
       result.merge.added+" novo(s), "+result.merge.updated+" actualizado(s), "+

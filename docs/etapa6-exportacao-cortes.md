@@ -8,7 +8,7 @@ A app gera os cortes automáticos (etapa 4), o André confirma/corrige
 
 ## Papéis
 
-- **Mac Pós-jogo:** na aba **Vídeo** do jogo terminado, secção
+- **Mac Principal:** na aba **Vídeo** do jogo terminado, secção
   **7 · Exportação dos cortes**. Exporta a partir do MP4 local
   seleccionado nessa sessão (passo 4). É o único aparelho que exporta
   MP4 e só escreve o fragmento `posjogo`.

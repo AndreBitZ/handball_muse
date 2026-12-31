@@ -1,13 +1,17 @@
 
-export const POSTGAME_WRITABLE_KINDS = Object.freeze(["posjogo", "meta", "playbook", "recuperacao", "coachos", "gestao",
-  "gestao-eventos", "gestao-sessoes", "gestao-disponibilidade",
-  "gestao-desenvolvimento", "gestao-biblioteca", "gestao-operacao",
-  "gestao-meta"]);
+export const PRINCIPAL_WRITABLE_KINDS = Object.freeze(["jogo","atletas","treinos","fap","meta","posjogo","playbook","recuperacao","coachos","gestao","gestao-eventos","gestao-sessoes","gestao-disponibilidade","gestao-desenvolvimento","gestao-biblioteca","gestao-operacao","gestao-meta","organizacao"]);
+export const LIVE_WRITABLE_KINDS = Object.freeze(["jogo", "atletas", "meta"]);
+// Alias histórico: âmbito restrito agora é do iPad Ao vivo/consulta.
+export const POSTGAME_WRITABLE_KINDS = LIVE_WRITABLE_KINDS;
+export function writableKindsForRole(role) {
+  return role === "principal" || role === "postgame" ? PRINCIPAL_WRITABLE_KINDS :
+    role === "live" ? LIVE_WRITABLE_KINDS : Object.freeze([]);
+}
 export function roleWriteScopeText(role) {
-  if (role === "postgame")
-    return "Este aparelho (Mac) só devolve metadados pós-jogo YouTube: link, offsets, calibração, margens, padrões de margem, timestamps, estados de revisão e selecções de consulta, além da biblioteca Playbook, recuperação manual Coach OS, cobertura/entrevista e Gestão (agenda, convocatórias e presenças). Metadados antigos arquivados são preservados sem acesso; jogos, eventos, atletas e treinos são escritos no iPad.";
+  if (role === "principal" || role === "postgame")
+    return "Principal (Mac): gestão, base de dados, análise, pós-jogo, TESTE local e sincronização completa estrutural. Jogos reais registam-se no iPad.";
   if (role === "live")
-    return "Este aparelho (iPad) escreve jogos, eventos, atletas, treinos e metadados pós-jogo.";
+    return "Ao vivo/consulta (iPad): regista jogos reais/eventos e consulta; gestão estrutural, base de dados e pós-jogo fazem-se no Mac Principal.";
   return "Papel por escolher: sem âmbito de escrita definido.";
 }
 
@@ -107,49 +111,58 @@ export function metaForbiddenDiffs(localStore, remoteStore) {
 
 export function assessRoleWrite(input) {
   const o = input || {};
-  const role = o.role === "postgame" ? "postgame" : o.role === "live" ? "live" : null;
+  const role = ["principal","postgame"].includes(o.role) ? "principal" : o.role === "live" ? "live" : null;
   const blockers = [], warnings = [];
   if (!role) {
     blockers.push("Papel deste aparelho por escolher: sem âmbito de escrita, nada é gravado.");
     return { ok: false, blockers, warnings, changed: [] };
   }
-  if (role === "live") return { ok: true, blockers, warnings, changed: [] };
+  if (role === "principal") return { ok: true, blockers, warnings, changed: [] };
+  const writable = writableKindsForRole(role);
   const changed = changedFragmentKeys(o.baseline, o.localFragments);
   if (o.payloadFragments) {
     const remote = new Map((o.remoteFragments || []).map(f => [f.key, f.checksum]));
     const bad = o.payloadFragments.filter(f =>
-      !POSTGAME_WRITABLE_KINDS.includes(f.kind) && remote.get(f.key) !== f.checksum);
-    if (bad.length) blockers.push("Âmbito de escrita do Mac: payload fora do âmbito (" +
+      !writable.includes(f.kind) && remote.get(f.key) !== f.checksum);
+    if (bad.length) blockers.push("Âmbito de escrita do iPad: payload fora do âmbito (" +
       bad.map(f => f.key).join(", ") + "). Nada foi gravado.");
     return { ok: !blockers.length, blockers, warnings, changed: changed || [] };
   }
+  const structuralLocal=[];
+  const absentIds=(localRows,remoteRows,label)=>{const remoteIds=new Set((remoteRows||[]).map(r=>r&&r.id));
+    (localRows||[]).forEach(r=>{if(r&&r.id&&!remoteIds.has(r.id))structuralLocal.push(label+":"+r.id);});};
+  ["events","sessions","availability","development","library","boards","operation","communications"].forEach(k=>
+    absentIds(o.localStore?.gestao?.[k],o.remoteStore?.gestao?.[k],"gestao-"+k));
+  absentIds(o.localStore?.playbook?.plays,o.remoteStore?.playbook?.plays,"playbook");
+  absentIds(o.localStore?.recuperacao?.records,o.remoteStore?.recuperacao?.records,"recuperacao");
+  if(structuralLocal.length)blockers.push("Âmbito de escrita do iPad: gestão/Playbook/recuperação local por publicar ("+structuralLocal.join(", ")+") não é apagada nem publicada pelo Ao vivo/consulta. Publica uma vez como Principal ou exporta antes de sincronizar; nada foi gravado.");
   if (o.adoptRemoteExternal)
-    return { ok: true, blockers, warnings, changed: changed || [], deferredToPayload: true };
+    return { ok: blockers.length===0, blockers, warnings, changed: changed || [], deferredToPayload: true };
   if (changed) {
     const forbidden = changed.filter(f =>
-      !POSTGAME_WRITABLE_KINDS.includes(f.kind) &&
+      !writable.includes(f.kind) &&
       !fragmentEquivalentToRemote(f, o.remoteStore));
     if (forbidden.length) {
       const kinds = [...new Set(forbidden.map(f => KIND_LABELS[f.kind] || f.kind))].join(", ");
-      blockers.push("Âmbito de escrita do Mac: alteraste " + kinds +
+      blockers.push("Âmbito de escrita do iPad: alteraste " + kinds +
         " neste aparelho (" + forbidden.map(f => f.key).join(", ") +
-        "). No Pós-jogo só se devolvem metadados de vídeo/cortes; jogos, eventos, atletas e treinos escrevem-se no iPad (Ao vivo). Nada foi gravado. Sincroniza no iPad ou desfaz a alteração aqui.");
+        "). Gestão, base de dados, Playbook, Coach OS, treinos, FAP e pós-jogo fazem-se no Mac Principal. Nada foi gravado.");
     }
   } else if (o.pendingLocal) {
-    const edits = localEditsBeyondRemote(o.localStore, o.remoteStore);
+    const edits = localEditsBeyondRemote(o.localStore, o.remoteStore).filter(e=>e.startsWith("treinos:")||e==="fap");
     if (edits.length)
-      blockers.push("Âmbito de escrita do Mac: edições de jogos/atletas/treinos/FAP neste aparelho que a Drive não tem (" +
-        edits.join(", ") + "). No Pós-jogo só se devolvem metadados de vídeo/cortes; escreve jogos e eventos no iPad (Ao vivo). Nada foi gravado.");
+      blockers.push("Âmbito de escrita do iPad: edições estruturais/gestão neste aparelho que a Drive não tem (" +
+        edits.join(", ") + "). Faz essas alterações no Mac Principal. Nada foi gravado.");
   }
   const tombs = newTombstones(o.localStore, o.remoteStore);
   if (tombs.length)
-    blockers.push("Âmbito de escrita do Mac: apagamentos marcados neste aparelho (" +
-      tombs.join(", ") + ") não são devolvidos pelo Pós-jogo. Apaga no iPad (Ao vivo). Nada foi gravado.");
+    blockers.push("Âmbito de escrita do iPad: apagamentos marcados neste aparelho (" +
+      tombs.join(", ") + ") não são devolvidos pelo Ao vivo/consulta. Apaga no Mac Principal. Nada foi gravado.");
   const metaDiffs = metaForbiddenDiffs(o.localStore, o.remoteStore)
     .filter(field => !field.startsWith("deleted"));
   if (metaDiffs.length && o.pendingLocal)
-    warnings.push("Âmbito de escrita do Mac: " + metaDiffs.join(", ") +
-      " neste aparelho difere da Drive e não é devolvido pelo Pós-jogo; fica o valor da Drive. Muda no iPad (Ao vivo) se for intencional.");
+    warnings.push("Âmbito de escrita do iPad: " + metaDiffs.join(", ") +
+      " neste aparelho difere da Drive e não é devolvido pelo Ao vivo/consulta; fica o valor da Drive. Muda no Mac Principal se for intencional.");
   return { ok: blockers.length === 0, blockers, warnings, changed: changed || [] };
 }
 
