@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.162.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.162.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.162.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.162.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.162.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.162.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.162.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.163.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.163.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.163.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.163.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.163.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.163.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.163.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -48,7 +48,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.162.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.163.0";
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
   const detail = String((err && err.message) || err || "erro desconhecido");
@@ -150,6 +150,7 @@ export function renderGamesTab(){
         <span class="xgVs">·</span><b>${sB.xg.toFixed(2).replace(".",",")} <small>(n=${sB.xgShots} com xG)</small></b></div>
         ${vsBarHtml("Remates",sA.shots,sB.shots)}${vsBarHtml("xG",Math.round(sA.xg*100)/100,Math.round(sB.xg*100)/100)}
         <div class="gameFoot"><span>${g.events.length} eventos</span><span>${g.finished?"Toca para abrir →":"Retoma para continuar"}</span></div>
+        ${g.finished&&!g.teste?`<button class="hm-btn hm-btn-primary" data-action="abrir-jogo-video" data-id="${escHtml(g.id)}">${ctx.store.posjogo?.games?.[g.id]?.videoUrl?"Analisar vídeo":"Ligar vídeo"}</button>`:""}
         ${g.finished?"":`<button class="hm-btn hm-btn-primary" data-resume-game="${escHtml(g.id)}">Retomar Ao vivo</button>`}
         ${isEmptyGame(g)?`<button class="hm-btn" data-delete-empty-game="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
         ${g.teste&&!isEmptyGame(g)?`<button class="hm-btn" data-delete-test="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}

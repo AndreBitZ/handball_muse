@@ -3039,7 +3039,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 @media(prefers-reduced-motion:reduce){.teamCards>*,.gamesGrid>*,#panel-inicio .gameCard{animation:none!important}.hm-btn-primary::after,.activeTeamOption.isActive::after,.gestaoMenuItem.isActive::after,#tabNav .hm-tab-nav.sel::after{display:none}body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:none}}
 @media print{:is(#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard)::before,.hm-btn-primary::after{display:none!important}}
 
-/* FAQ v8.162.0: glass legivel, sem animacao propria. */
+/* FAQ v8.163.0: glass legivel, sem animacao propria. */
 .faqSearch{display:flex;flex-wrap:wrap;gap:10px;align-items:end;margin:14px 0 4px}
 .faqSearch label{flex:1 1 240px;font-weight:800;color:var(--hm-text)}
 .faqSearch input{display:block;width:100%;margin-top:6px;padding:14px 16px;font-size:17px;border-radius:14px;border:1px solid var(--hm-border);background:var(--hm-surface);color:var(--hm-text);box-sizing:border-box}

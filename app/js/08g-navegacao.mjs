@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.162.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.162.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.162.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.162.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.162.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.162.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.162.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.162.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.163.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.163.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.163.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.163.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.163.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.163.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.163.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.163.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.162.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.163.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -105,6 +105,19 @@ const isoFixtureDate=value=>{
   const m=raw.match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})/);
   return m?`${m[3]}-${m[2].padStart(2,"0")}-${m[1].padStart(2,"0")}`:"";
 };
+const finishedGameForFixture=j=>{
+  const refs=[j.jogoNum,j.id].filter(Boolean).map(String);
+  const same=(a,b)=>HandballIdentity.sameTeamIdentity(a||"",b||"");
+  const candidates=(ctx.store.games||[]).filter(g=>g.finished&&!g.teste&&
+    normalizeEscalao(g.escalao)===normalizeEscalao(j.escalao)&&
+    (!g.season||!j.season||g.season===j.season)&&
+    ((same(g.teamName,j.casa)&&same(g.oppName,j.fora))||
+     (same(g.teamName,j.fora)&&same(g.oppName,j.casa))));
+  return candidates.find(g=>refs.length&&refs.some(r=>String(g.fpaGame||"").includes(r)))||
+    candidates.find(g=>g.date===j.data)||
+    (candidates.length===1?candidates[0]:null);
+};
+const videoActionHtml=g=>g?`<button class="hm-btn hm-btn-primary" data-action="abrir-jogo-video" data-id="${escHtml(g.id)}">${ctx.store.posjogo?.games?.[g.id]?.videoUrl?"Analisar vídeo":"Ligar vídeo"}</button>`:"";
 export function renderCalendarTab(){
   const panel=$("panel-calendario");if(!panel)return;
   const selected=($("calendarTeam")&&$("calendarTeam").value)||($("calendarEscalao")&&$("calendarEscalao").value)||"";
@@ -217,7 +230,7 @@ export function renderCalendarTab(){
     return `<article class="calendarRow agendaDetailRow"><div class="calendarWhen"><b>${escHtml(j.hora||"hora por confirmar")}</b><span>${escHtml(j.escalao)}</span></div>
     <div class="calendarMatch"><b>${escHtml(j.casaTeamEntityName||j.casa||"?")} <span>x</span> ${escHtml(j.foraTeamEntityName||j.fora||"?")}</b>
     <small>${escHtml(j.casaClubName||"")} · ${escHtml(j.foraClubName||"")}${j.jornada?" · "+escHtml(j.jornada):""}${j.competitionName?" · "+escHtml(j.competitionName):""}${j.phaseLabel?" · "+escHtml(j.phaseLabel):""}${j.recinto?" · "+escHtml(j.recinto):""}${c?" · convocadas "+c.convocadas+" · não responderam "+c.intencao["nao-respondeu"]+"/"+(c.intencaoDenominador??c.convocadas):""}</small></div>
-    <span class="row">${played?`<strong class="calendarScore">${escHtml(j.golosCasa)}–${escHtml(j.golosFora)}</strong>`
+    <span class="row">${played?`<strong class="calendarScore">${escHtml(j.golosCasa)}–${escHtml(j.golosFora)}</strong>${videoActionHtml(finishedGameForFixture(j))}`
       :`<button class="hm-btn" data-calendar-prepare="${i}">Preparar</button>`}
     ${j.gestao?`<button class="hm-btn" data-calendar-gestao="${escHtml(j.gestao.occurrenceId)}">Convocatória</button>`:""}</span></article>`;};
   const [my,mm]=calendarMonth.split("-").map(Number);
@@ -325,13 +338,13 @@ export function renderVideoTab(){
       return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(g.date||"")}</b><span>${escHtml(normalizeEscalao(g.escalao))}</span></div>
       <div class="calendarMatch"><b>${escHtml(g.teamName)} x ${escHtml(g.oppName)}</b>
       <small>${m.videoUrl?"YouTube ligado":"Sem YouTube ligado"} · ${clips.length} corte(s) · ${confirmed} confirmado(s) · ${proposed} por rever</small></div>
-      <button class="hm-btn hm-btn-primary" data-action="abrir-jogo-video" data-id="${escHtml(g.id)}">Abrir vídeo</button></article>`;}).join("")}</div>`
+      ${videoActionHtml(g)}</article>`;}).join("")}</div>`
     :"<p class=\"emptyState\">Sem jogos terminados.</p>"}
     </section>`;
 }
 
 
-// FAQ v8.162.0: unico local das explicacoes. As vistas ficam com
+// FAQ v8.163.0: unico local das explicacoes. As vistas ficam com
 // labels, valores, denominadores e avisos accionaveis. Conteudo vem
 // dos textos/regras que ja existiam nas vistas e no nucleo (formula
 // do rating e convencoes estatisticas sao as constantes do nucleo,
@@ -370,7 +383,7 @@ const FAQ_GROUPS=[
   ["Posições: manual ou FAP?","Posição manual manda sempre, incluindo manual vazia; sem manual, só a FAP preenche quando tem posição. Sem posição registada fica posição por definir — nada é inventado."],
   ["Campeonatos e Relatórios","Campeonatos começa em cards, um âmbito de cada vez: classificação e acumuladas só desse campeonato/fase, sem limitar às minhas equipas. A classificação obtida usa só jogos registados na app (pontos 3/2/1) e não é a oficial. Relatórios: ficha de jogo, ficha de adversário/scouting, resumo e foco da semana, sempre com as duas equipas confrontadas e Dados obtidos separados dos Dados FAP."]]],
  ["Vídeo e Playbook",[
-  ["Vídeo: o que faz e onde fica?","Só pós-jogo e só YouTube (link não listado): os cortes automáticos nascem dos eventos, usando tempo de jogo e tempo real contínuo (paragens incluídas), e são revistos depois. O vídeo nunca vai para a Drive; sincronizam só metadados (cortes, listas, calibração). Sem tempo real antigo, usam-se âncoras com confiança menor, sem inventar paragens. Filmagem parcial: zona não filmada é não observada, nunca zero."],
+  ["Vídeo: o que faz e onde fica?","Só pós-jogo e só YouTube (link não listado): os cortes automáticos nascem dos eventos, usando tempo de jogo e tempo real contínuo (paragens incluídas), e são revistos depois. O vídeo nunca vai para a Drive; sincronizam só metadados (cortes, listas, calibração). Sem tempo real antigo, usam-se âncoras com confiança menor, sem inventar paragens. Filmagem parcial: zona não filmada é não observada, nunca zero. Na agenda de jogos realizados e em Jogos, Analisar vídeo abre directamente esse jogo terminado na aba Vídeo/Cortes quando o YouTube está ligado; sem ligação, Ligar vídeo abre a mesma aba para colar o link."],
   ["Playbook e jogada nomeada","Biblioteca única por equipa, época e escalão (fase, sistema, variantes), nasce vazia e sincroniza na Drive. Criar/editar/activar é no Playbook; em Definições fica só o interruptor Jogada nomeada do Ao vivo. Sem jogada registada nos eventos não há atribuição inventada."]]],
  ["Gestão, Coach OS, Atletas e Treino/Foco",[
   ["As minhas equipas e Equipa a trabalhar","A análise é de analista (todas as equipas, países, géneros, escalões e campeonatos). Gestão, Coach OS e Hoje usam só As minhas equipas seleccionadas por época, com função, início/fim, principal e género explícito separado do escalão. Gestão e Coach OS trabalham uma Equipa a trabalhar de cada vez, seguindo as equipas actuais de treinador e as datas — não é onde clicas."],
