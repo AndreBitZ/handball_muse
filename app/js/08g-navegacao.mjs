@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.164.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.164.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.164.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.164.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.164.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.164.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.164.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.164.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.165.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.165.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.165.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.165.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.165.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.165.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.165.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.165.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.164.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.165.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -344,7 +344,7 @@ export function renderVideoTab(){
 }
 
 
-// FAQ v8.164.0: unico local das explicacoes. As vistas ficam com
+// FAQ v8.165.0: unico local das explicacoes. As vistas ficam com
 // labels, valores, denominadores e avisos accionaveis. Conteudo vem
 // dos textos/regras que ja existiam nas vistas e no nucleo (formula
 // do rating e convencoes estatisticas sao as constantes do nucleo,

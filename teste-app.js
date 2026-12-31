@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.164.0 JS", d.body.textContent.includes("v8.164.0 (JS)"));
+  check("rodapé v8.165.0 JS", d.body.textContent.includes("v8.165.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.trim()==="Hoje" &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -1667,7 +1667,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.164.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.165.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -3210,7 +3210,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.164.0")&&idx.includes("app.css?v=v8.164.0")&&
+      idx.includes("main.mjs?v=v8.165.0")&&idx.includes("app.css?v=v8.165.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3231,17 +3231,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.164.0')&&vig.includes('TARGET = "v8.164.0"')&&
+      idx.includes('js/atualizar.js?v=v8.165.0')&&vig.includes('TARGET = "v8.165.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.164.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.164.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.165.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.165.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.164.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.165.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -4607,6 +4607,62 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       w.__ctx.store.games.length===macGamesBefore&&
       d.body.textContent.includes("não cria nem regista jogos reais ao vivo")&&
       d.body.textContent.includes("podes criar TESTE local"));
+    // André: erro dava com várias equipas. Causa geral (papel Pós-jogo),
+    // prova em combinações equipas/escalões/géneros, campeonato vazio.
+    const macCombos=[
+      {base:"Sub18",genero:"feminino",esc:"Sub18 Feminino",
+        home:"Lusitano FC",away:"Monte",nHome:14,nAway:16,comp:""},
+      {base:"Sénior",genero:"masculino",esc:"Sénior Masculino",
+        home:"Clube Norte",away:"Clube Sul",nHome:16,nAway:15,comp:""},
+      {base:"Sub18",genero:"masculino",esc:"Sub18 Masculino",
+        home:"Clube Este",away:"Clube Oeste",nHome:13,nAway:13,comp:""},
+      {base:"Sénior",genero:"feminino",esc:"Sénior Feminino",
+        home:"CA S. Félix Marinha",away:"SC Nun Alvares",nHome:12,nAway:12,comp:""},
+      {base:"Sub16",genero:"feminino",esc:"Sub16 Feminino",
+        home:"Clube Centro",away:"Clube Litoral",nHome:11,nAway:10,comp:""}];
+    for(const [ci,combo] of macCombos.entries()){
+      const comboAthletes={};
+      for(let i=1;i<=combo.nHome;i++)
+        comboAthletes["9"+ci+"1"+String(i).padStart(2,"0")]={cipa:"9"+ci+"1"+String(i).padStart(2,"0"),
+          nomeCurto:combo.home+" Atleta "+i,inscricoes:[{equipa:combo.home,
+            escalao:combo.esc,epoca:"2026-27",numero:i}]};
+      for(let i=1;i<=combo.nAway;i++)
+        comboAthletes["9"+ci+"2"+String(i).padStart(2,"0")]={cipa:"9"+ci+"2"+String(i).padStart(2,"0"),
+          nomeCurto:combo.away+" Atleta "+i,inscricoes:[{equipa:combo.away,
+            escalao:combo.esc,epoca:"2026-27",numero:i}]};
+      w.__ctx.store.atletas=comboAthletes;
+      w.__ctx.store.games=[];w.__ctx.store.activeGameId=null;w.__ctx.store.current=null;
+      w.__ctx.currentTab="inicio";w.__ctx.renderCreateTab();
+      d.getElementById("createCountry").value="Portugal";
+      d.getElementById("createSeason").value="2026-27";
+      d.getElementById("createEscalaoBase").value=combo.base;
+      d.getElementById("createGenero").value=combo.genero;
+      d.getElementById("createCompetition").value=combo.comp;
+      d.getElementById("createPhase").value="";
+      d.getElementById("createJornada").value="";
+      d.getElementById("createDate").value="2026-12-31";
+      d.getElementById("createHome").value=combo.home;
+      d.getElementById("createAway").value=combo.away;
+      d.getElementById("createAway").dispatchEvent(new w.Event("change",{bubbles:true}));
+      click(d.getElementById("createTestGameBtn"));
+      const comboOk=await waitFor(()=>w.__ctx.game&&w.__ctx.game.teste&&
+        w.__ctx.game.teamName===combo.home&&w.__ctx.game.oppName===combo.away&&
+        d.querySelectorAll("[data-roster-team] .livePlayerCard").length===combo.nHome+combo.nAway);
+      check("Mac Pos-jogo TESTE combinacao "+combo.esc+" "+combo.home+" x "+combo.away+" campeonato vazio",
+        comboOk&&w.__ctx.game.rosters.MinhaEquipa.length===combo.nHome&&
+        w.__ctx.game.rosters["Adversário"].length===combo.nAway&&
+        !d.getElementById("panel-live").hidden);
+    }
+    // Inválido continua específico, não genérico: mesma equipa dos dois lados.
+    w.__ctx.store.games=[];w.__ctx.store.activeGameId=null;w.__ctx.currentTab="inicio";
+    w.__ctx.renderCreateTab();
+    d.getElementById("createHome").value="Lusitano FC";
+    d.getElementById("createAway").value="Lusitano FC";
+    click(d.getElementById("createTestGameBtn"));
+    await new Promise(r=>setTimeout(r,30));
+    check("Mac TESTE invalido mesma equipa erro especifico sem criar",
+      w.__ctx.store.games.length===0&&
+      d.body.textContent.includes("As duas equipas têm de ser diferentes."));
     w.__ctx.driveConfig.deviceRole=macPrev.role;
     w.__ctx.driveConfig.lastSync=macPrev.lastSync;
     w.__ctx.store.atletas=macPrev.atletas;w.__ctx.store.fap=macPrev.fap;
