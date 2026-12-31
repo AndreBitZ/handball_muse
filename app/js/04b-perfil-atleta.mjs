@@ -1,14 +1,14 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.159.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.159.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.159.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.159.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.159.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.159.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.159.0";
-import { gestaoAthleteHtml, athleteVisualDashboardHtml } from "./04e-perfil-gestao.mjs?v=v8.159.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, RATING_FORMULA_PT, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.160.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
+import { gestaoAthleteHtml, athleteVisualDashboardHtml } from "./04e-perfil-gestao.mjs?v=v8.160.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.160.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -21,8 +21,8 @@ const scoreOf = (...args) => callModule("scoreOf", ...args);
 const trainingHistoryHtml = (...args) => callModule("trainingHistoryHtml", ...args);
 const deleteAthleteWithTombstone = (...args) => callModule("deleteAthleteWithTombstone", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.159.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.159.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.160.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.160.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -431,7 +431,7 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
           title:z+": "+made+(grMode?" defesas":" golos")+" em "+row.shots+" remates · "+
             (row.shots?Math.round(100*made/row.shots)+"%":"—")+" · "+style.sample+
             " · cor encolhida pela amostra · xG "+fmtPt(row.xg)+" (n="+row.xgShots+")"}];
-      })));
+      })),{interactive:true});
       renderAthleteMaps=()=>{
         const box=document.getElementById("athleteMapsBox");if(!box)return;
         const scopeGame=mapState.scope==="acumuladas"?null:games.find(g=>String(g.id)===String(mapState.scope))||null;
@@ -486,7 +486,13 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
           <div class="liveMapsGrid athleteMapsGrid">
             ${card(aSide,"Ataque da atleta","Remates registados",false)}
             ${isGr?card(gSide,"GR — zonas enfrentadas","Só Golo/Defesa no denominador",true):""}
-          </div>`;
+          </div>
+          <p class="hint">Toca numa zona de campo acima para filtrar o destino na baliza dessa zona.</p>
+          <div id="athleteGoalConsult"></div>`;
+        HandballCourt.mountGoalConsult(box.querySelector("#athleteGoalConsult"),"athlete",
+          [...attack.map(e=>({...e,_equipaLabel:teamName+" · ataque da atleta"})),
+           ...(isGr?faced.map(e=>({...e,_equipaLabel:"GR · enfrentados (só Golo/Defesa)"})):[])],
+          {title:"Destino na baliza — "+scopeLabel+" · "+selected.label},box);
         box.querySelectorAll("[data-athlete-map-scope]").forEach(btn=>btn.onclick=()=>{mapState.scope="acumuladas";renderAthleteMaps();});
         const select=box.querySelector("#athleteMapGameSelect");
         if(select)select.onchange=()=>{if(select.value)mapState.scope=select.value;renderAthleteMaps();};

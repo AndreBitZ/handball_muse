@@ -1,7 +1,8 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.159.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.159.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.160.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
@@ -120,7 +121,8 @@ function addEvent(tipo, zona, extra){
       return false;
     }
   }
-  const key = [ctx.game.team, ctx.game.player&&ctx.game.player[0], ctx.pendingResult, tipo, zona].join("|");
+  const key = [ctx.game.team, ctx.game.player&&ctx.game.player[0], ctx.pendingResult, tipo, zona,
+    extra&&extra.zonaBaliza, extra&&extra.destinoBaliza].join("|");
   const nowMs = Date.now();
   if(key===ctx.lastAddKey && nowMs-ctx.lastAddAt<600) return false; // anti-duplo-toque
   ctx.lastAddKey = key; ctx.lastAddAt = nowMs;
@@ -130,6 +132,7 @@ function addEvent(tipo, zona, extra){
     cipa:ctx.game.player&&ctx.game.player[2]?String(ctx.game.player[2]):null,
     resultado:ctx.pendingResult, tipo:tipo||null, zona:zona||null,
     zonaBaliza:(extra&&extra.zonaBaliza)||null,
+    destinoBaliza:(extra&&extra.destinoBaliza)||null,
     jogada:(ctx.store.playEnabled&&ctx.game.currentPlay)?ctx.game.currentPlay:null,
     jogadaId:(ctx.store.playEnabled&&ctx.game.currentPlayRef)?ctx.game.currentPlayRef.playId||null:null,
     jogadaVarianteId:(ctx.store.playEnabled&&ctx.game.currentPlayRef)?ctx.game.currentPlayRef.variantId||null:null,
@@ -162,7 +165,11 @@ function addEvent(tipo, zona, extra){
   autoSituacao(); save(); flash(); render();
   const le=$("lastEvent");
   $("lastEventTxt").textContent = `${ev.equipa==="MinhaEquipa"?homeLabel():oppLabel()} nº${ev.numero??""} ${ev.jogadora??""} · ${resultLabel(ev.resultado)}` +
-    (ev.tipo ? " · "+ev.tipo+(ev.zona?" "+ev.zona:"") : "");
+    (ev.tipo ? " · "+ev.tipo+(ev.zona?" "+ev.zona:"") : "") +
+    (HandballCourt.destinoLabel(ev) ? " → "+HandballCourt.destinoLabel(ev) : "");
+  const traj=$("lastTraj");
+  if(traj)traj.innerHTML=["Golo","Defesa","Fora / Poste"].includes(ev.resultado)
+    ? HandballCourt.trajectoriaSvg(ev) : "";
   le.style.display="flex"; clearTimeout(le._t); le._t=setTimeout(()=>le.style.display="none",3500);
   if(wasTimeout && ctx.game.clockStart) $("clockBtn").click();
   guidedLiveScroll(ctx.pairPrompt ? "#pairPicker" : "#liveRostersCard");

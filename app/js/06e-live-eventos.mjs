@@ -1,11 +1,11 @@
 // handball_muse dominio ao-vivo: 06e-live-eventos.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.159.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.159.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.159.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.159.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.159.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.160.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -43,8 +43,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.159.0";
-import { render } from "./06g-live-render.mjs?v=v8.159.0";
+import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.160.0";
+import { render } from "./06g-live-render.mjs?v=v8.160.0";
 // __HM_BODY__
 // Etapa 1: edicao geral de evento registado. Mesmo id (merge/tombstones
 // intactos), confirmacao com resumo e auditoria antes/depois no evento.
@@ -57,7 +57,7 @@ export function nomeEquipaJogo(game,equipa){
     return (game.homeName&&game.homeName!=="MinhaEquipa")?game.homeName:(game.teamName||"A minha equipa");
   return game.oppName||"Adversário";
 }
-export function eventSummary(e,game){const gr=grForShot(e);const pair=pairLabel(e);return `${e.t==null?"tempo desconhecido":fmtClock(e.t)} · ${escHtml(nomeEquipaJogo(game||ctx.game,e.equipa))} · ${e.numero??""} ${escHtml(e.jogadora??"")} · ${escHtml(resultLabel(e.resultado))}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:""}${pair?" · "+escHtml(pair):""}${e.situacao?" · "+escHtml(e.situacao):" · situação desconhecida"}`;}
+export function eventSummary(e,game){const gr=grForShot(e);const pair=pairLabel(e);return `${e.t==null?"tempo desconhecido":fmtClock(e.t)} · ${escHtml(nomeEquipaJogo(game||ctx.game,e.equipa))} · ${e.numero??""} ${escHtml(e.jogadora??"")} · ${escHtml(resultLabel(e.resultado))}${e.tipo?" · "+escHtml(e.tipo)+(e.zona?" "+escHtml(e.zona):""):""}${gr?" · GR adversária "+escHtml(gr.label)+": "+gr.outcome:""}${HandballCourt.destinoLabel(e)?" → "+escHtml(HandballCourt.destinoLabel(e)):""}${pair?" · "+escHtml(pair):""}${e.situacao?" · "+escHtml(e.situacao):" · situação desconhecida"}`;}
 export function openEventEditor(index,opts={}){
   const game=opts.game||ctx.game, ev=game.events[index]; if(!ev)return;
   ctx.editingEventIndex=index;
@@ -101,6 +101,11 @@ export function openEventEditor(index,opts={}){
       <select id="editContraparte" ${pairInfo(ev)?"":"disabled"}>${pairOpts(ev.equipa,ev.resultado,ev.contraparteNumero)}</select></label>
     <label>Tipo / zona <select id="editTipo"><option value="">Sem remate</option>
       ${EDIT_SHOTS.map(z=>`<option ${z===shotVal?"selected":""}>${z}</option>`).join("")}</select></label>
+    <label>Destino na baliza <select id="editDestino">
+      <option value="" ${!HandballCourt.destinoLabel(ev)?"selected":""}>Sem destino registado</option>
+      ${HandballCourt.GOAL_CELLS.map(n=>`<option value="baliza:${n}" ${HandballCourt.goalCellOf(ev)===String(n)?"selected":""}>Baliza ${n}</option>`).join("")}
+      ${HandballCourt.DESTINOS_BALIZA.map(d=>`<option value="${d}" ${HandballCourt.destinoOf(ev)===d?"selected":""}>${escEdit(HandballCourt.DESTINO_LABEL[d])}</option>`).join("")}
+    </select></label>
     <label>Situação <select id="editSituacao"><option value="" ${!ev.situacao?"selected":""}>Situação desconhecida</option>${SITUACOES.map(x=>`<option ${x===ev.situacao?"selected":""}>${x}</option>`).join("")}</select></label>
     <label>Tempo total mm:ss <input id="editTempo" value="${semTempo?"":fmtClock(ev.t)}" placeholder="${semTempo?"tempo desconhecido":""}" inputmode="numeric" style="width:150px"></label>
     <p class="hint">${ev.realElapsed!=null?"Real "+fmtClock(ev.realElapsed)+" (edição não reescreve). ":"Sem tempo real. "}${semTempo
@@ -142,6 +147,13 @@ export function openEventEditor(index,opts={}){
       const m=shot.match(/^(Ponta|Penetração|Pivot|6m|9m) (Esq|Centro|Dir)$/);
       if(m){tipo=m[1];zona=m[2];}else tipo=shot;
     }
+    const destinoSel=$("editDestino").value;
+    const zonaBaliza=destinoSel.startsWith("baliza:")?destinoSel.slice(7):null;
+    const destinoBaliza=destinoSel&&!destinoSel.startsWith("baliza:")?destinoSel:null;
+    if(zonaBaliza&&!["Golo","Defesa"].includes(resultado)){
+      mostrarMensagem("Baliza 1–9 só em Golo/Defesa. Para poste/fora escolhe o destino poste/fora e resultado Fora / Poste.");return;}
+    if(destinoBaliza&&resultado!=="Fora / Poste"){
+      mostrarMensagem("Destino poste/fora só com resultado Fora / Poste.");return;}
     const pairDepois=pairInfo({equipa,resultado});
     const contraSel=pairDepois?$("editContraparte").value:"";
     const contraPl=pairDepois&&contraSel
@@ -155,12 +167,12 @@ export function openEventEditor(index,opts={}){
       contraparteJogadora:contraPl?semAcentos(contraPl[1]):(contraFora?ev.contraparteJogadora:null),
       contraparteCipa:contraPl?(contraPl[2]?String(contraPl[2]):null):(contraFora?(ev.contraparteCipa||null):null),
       contrapartePapel:pairDepois?pairDepois.counterpartRole:null,
-      resultado,tipo,zona,situacao,t,parte,tempoDesconhecido:t==null};
+      resultado,tipo,zona,zonaBaliza,destinoBaliza,situacao,t,parte,tempoDesconhecido:t==null};
     const antes={equipa:ev.equipa,numero:ev.numero,jogadora:ev.jogadora,cipa:ev.cipa||null,
       contraparteEquipa:ev.contraparteEquipa||null,contraparteNumero:ev.contraparteNumero??null,
       contraparteJogadora:ev.contraparteJogadora||null,contraparteCipa:ev.contraparteCipa||null,
       contrapartePapel:ev.contrapartePapel||null,
-      resultado:ev.resultado,tipo:ev.tipo||null,zona:ev.zona||null,situacao:ev.situacao||null,
+      resultado:ev.resultado,tipo:ev.tipo||null,zona:ev.zona||null,zonaBaliza:ev.zonaBaliza||null,destinoBaliza:ev.destinoBaliza||null,situacao:ev.situacao||null,
       t:ev.t??null,parte:ev.parte??null,tempoDesconhecido:!!ev.tempoDesconhecido||ev.t==null,recordedAt:ev.recordedAt||null,realElapsed:ev.realElapsed??null};
     if(!confirm("Gravar edição?\n\nAntes: "+eventSummary(ev,game)+"\nDepois: "+eventSummary(Object.assign({},ev,depois),game)))return;
     try{
@@ -168,7 +180,7 @@ export function openEventEditor(index,opts={}){
         const alvo=g.events.find(e=>e===ev||(ev.id&&String(e.id)===String(ev.id)));
         if(!alvo)throw new Error("evento desapareceu antes de gravar");
         Object.assign(alvo,depois);
-        if(!SHOT_RESULTS.includes(resultado)&&!anulado)alvo.zonaBaliza=null;
+        if(!SHOT_RESULTS.includes(resultado)&&!anulado){alvo.zonaBaliza=null;alvo.destinoBaliza=null;}
         alvo.editadoEm=new Date().toISOString();
         alvo.edicoes=[...(alvo.edicoes||[]),{em:alvo.editadoEm,antes,depois}].slice(-10);
         // Sem tempo fica no fim, na ordem relativa: nunca ordenado como 00:00.

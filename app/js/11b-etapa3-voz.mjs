@@ -1,6 +1,6 @@
 // handball_muse modulo 11b-etapa3-voz.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.159.0";
-import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
+import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.160.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const finishShot = (...args) => callModule("finishShot", ...args);
@@ -84,6 +84,22 @@ function parseVoiceCommand(transcript){
   else if(has("pivot")){tipo="Pivot";zona=side;}
   else if(has("seis metros","6 metros","6m")){tipo="6m";zona=side;}
   else if(has("nove metros","9 metros","9m")){tipo="9m";zona=side;}
+  // Destino na baliza dito: "baliza sete", "poste esquerdo",
+  // "trave", "fora direita/cima" — grava directo, sem picker.
+  let zonaBaliza=null,destinoBaliza=null;
+  const cellWords={um:"1",dois:"2",tres:"3",quatro:"4",cinco:"5",seis:"6",sete:"7",oito:"8",nove:"9"};
+  const cellMatch=text.match(/baliza\s+([1-9]|um|dois|tres|quatro|cinco|seis|sete|oito|nove)\b/);
+  if(cellMatch)zonaBaliza=/^[1-9]$/.test(cellMatch[1])?cellMatch[1]:cellWords[cellMatch[1]];
+  if(has("trave"))destinoBaliza="trave";
+  else if(has("poste esquerdo"))destinoBaliza="poste-esquerdo";
+  else if(has("poste direito"))destinoBaliza="poste-direito";
+  else if(has("fora esquerda","fora esquerdo"))destinoBaliza="fora-esquerda";
+  else if(has("fora direita","fora direito"))destinoBaliza="fora-direita";
+  else if(has("fora cima","fora por cima"))destinoBaliza="fora-cima";
+  else if(has("poste")&&resultado==="Fora / Poste")destinoBaliza="poste";
+  else if(has("fora")&&resultado==="Fora / Poste")destinoBaliza="fora";
+  if(destinoBaliza)resultado="Fora / Poste";
+  if(zonaBaliza&&!["Golo","Defesa"].includes(resultado))resultado="Golo";
   const numero=voiceNumber(text);
   let player=numero===null?null:(ctx.game.rosters[equipa]||[]).find(p=>Number(p[0])===numero)||null;
   if(numero!==null&&!player){
@@ -97,13 +113,14 @@ function parseVoiceCommand(transcript){
   if(resultado!=="Time-out"&&numero!==null&&!player)errors.push("número "+numero+" não está no plantel dessa equipa");
   if(SHOT_RESULTS.includes(resultado)&&(!tipo||(["Ponta","Penetração","Pivot","6m","9m"].includes(tipo)&&!zona)))
     errors.push("tipo/zona do remate em falta — diz, por exemplo, penetração centro ou ponta esquerda");
-  return {transcript:raw,equipa,numero,player,resultado,tipo,zona,errors,valid:!errors.length};
+  return {transcript:raw,equipa,numero,player,resultado,tipo,zona,zonaBaliza,destinoBaliza,errors,valid:!errors.length};
 }
 function voicePreviewText(cmd){
   if(!cmd)return "";
   const team=cmd.equipa==="MinhaEquipa"?(ctx.game.teamName||"A minha equipa"):(ctx.game.oppName||"Adversário");
   return team+(cmd.player?" · nº"+cmd.player[0]+" "+semAcentos(cmd.player[1]):cmd.numero?" · nº"+cmd.numero:"")+
-    " · "+(cmd.resultado||"resultado por reconhecer")+(cmd.tipo?" · "+cmd.tipo+(cmd.zona?" "+cmd.zona:""):"");
+    " · "+(cmd.resultado||"resultado por reconhecer")+(cmd.tipo?" · "+cmd.tipo+(cmd.zona?" "+cmd.zona:""):"")+
+    (cmd.zonaBaliza?" → baliza "+cmd.zonaBaliza:cmd.destinoBaliza?" → "+cmd.destinoBaliza.replace(/-/g," "):"");
 }
 function showVoicePreview(transcript){
   ctx.voicePending=parseVoiceCommand(transcript);
@@ -128,11 +145,14 @@ function confirmVoicePreview(){
   },{validate:"lifecycle",snapshot:false});
   ctx.pendingResult=cmd.resultado;
   if($("voicePreview"))$("voicePreview").hidden=true;
-  const gravou=SHOT_RESULTS.includes(cmd.resultado)?finishShot(cmd.tipo,cmd.zona):addEvent(cmd.tipo,cmd.zona);
+  const gravou=SHOT_RESULTS.includes(cmd.resultado)
+    ? finishShot(cmd.tipo,cmd.zona,(cmd.zonaBaliza||cmd.destinoBaliza)
+        ? {zonaBaliza:cmd.zonaBaliza||null,destinoBaliza:cmd.destinoBaliza||null} : undefined)
+    : addEvent(cmd.tipo,cmd.zona);
   if($("voiceStatus"))$("voiceStatus").textContent=gravou
     ? "Evento gravado após confirmação: "+voicePreviewText(cmd)
     : ctx.pendingShot
-      ? "Falta a zona da baliza (ou Saltar) para gravar: "+voicePreviewText(cmd)
+      ? "Falta o destino na baliza (toca 1–9, moldura, fora ou Saltar) para gravar: "+voicePreviewText(cmd)
       : "Evento NÃO gravado (confirmação recusada ou dados em falta): "+voicePreviewText(cmd);
   return !!gravou;
 }

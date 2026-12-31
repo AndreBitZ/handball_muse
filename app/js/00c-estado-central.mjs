@@ -101,7 +101,7 @@ const FX_GROUPS=[
  [["TRAINING_UPDATED","TRAINING_REMOVED"],
   fx("store.treinos store.organizacao","store.treinos store.deletedTreinos store.organizacao store.games store.equipas store.atletas store.recuperacao store.playbook store.gestao store.coachOs store.pendingDriveSync")],
  [["PREFERENCES_UPDATED"],
-  fx("store.*","store.minhaEquipa store.uiTab store.focusModeEnabled store.fastModeDefault store.goalZoneEnabled store.playEnabled store.voiceEnabled store.voiceExplicit store.photosSenior store.photosYouth store.plays store.dashboardTiles store.prefsUpdatedAt store.games store.current store.activeGameId store.pendingDriveSync")],
+  fx("store.*","store.minhaEquipa store.uiTab store.focusModeEnabled store.fastModeDefault store.goalZoneEnabled store.goalZoneMode store.playEnabled store.voiceEnabled store.voiceExplicit store.photosSenior store.photosYouth store.plays store.dashboardTiles store.prefsUpdatedAt store.games store.current store.activeGameId store.pendingDriveSync")],
  [["PLAYBOOK_UPDATED"],fx("store.playbook","store.playbook store.pendingDriveSync")],
  [["RECOVERY_UPDATED"],fx("store.recuperacao","store.recuperacao store.pendingDriveSync")],
  [["COACH_OS_UPDATED"],fx("store.coachOs","store.coachOs store.pendingDriveSync")],

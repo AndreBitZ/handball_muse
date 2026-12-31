@@ -10,7 +10,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.159.0: +12 KB consciente contratos efeitos Blood
+// Orcamentos v8.160.0: +45 KB consciente destino na baliza completo
+// (picker 3x3/postes/fora + consulta heatmap/linhas partilhada por
+// Ao vivo, terminado, equipa, atleta/GR, relatorios e Campeonatos,
+// num so componente em 01b; sem modulo novo, sem dependencias,
+// sem dados embutidos; margem volta curta).
+// Antes v8.159.0: +12 KB consciente contratos efeitos Blood
 // (declaracao 46 accoes + guarda runtime rollback; sem dependencias).
 // Antes v8.158.0: Clubes/tombstones + adopcao descendente Mac sem
 // subir tectos (helper partilhado + trim comentarios; margem JS curta).
@@ -35,10 +40,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_732_000,       // sync v8.155.0; Playbook v8.158.0 sem subir
-  jsBytes: 2_454_000,        // sync v8.155.0; Playbook v8.158.0 sem subir
-  cssBytes: 238_000,         // glass premium + plantel/perfil
-  precacheBytes: 2_720_000,  // sync v8.155.0; Playbook v8.158.0 sem subir
+  appBytes: 2_778_000,       // destino baliza v8.160.0 +45 KB consciente
+  jsBytes: 2_497_000,        // destino baliza v8.160.0 componente partilhado
+  cssBytes: 245_000,         // glass premium + plantel/perfil + destino
+  precacheBytes: 2_767_000,  // destino baliza v8.160.0
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

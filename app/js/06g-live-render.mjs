@@ -1,13 +1,13 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.159.0";
-import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.159.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.159.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.159.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.159.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.159.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.159.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.160.0";
+import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.160.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.160.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -45,10 +45,10 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.159.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.159.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.159.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.159.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.160.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.160.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.160.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.160.0";
 // __HM_BODY__
 const markReal=(...a)=>callModule("markReal",...a);
 const realStamp=(...a)=>callModule("realStamp",...a);
@@ -181,7 +181,9 @@ export function render(){
   renderTestRepair(); renderClockPartButtons(); renderWizardButton(); renderTimers();
   if(ctx.liveView==="recolha"){
     renderPlayers(); renderSystems(); renderResults(); renderCourt();
-    $("flowHint").textContent = "Evento sem remate grava logo. Remate: escolhe o resultado e toca no mapa.";
+    $("flowHint").textContent = HandballCourt.goalZoneModeOf(ctx.store)==="desligado"
+      ? "Evento sem remate grava logo. Remate: escolhe o resultado e toca na zona de campo."
+      : "Evento sem remate grava logo. Remate: atleta → zona de campo → destino na baliza (● Golo predefinido, ✕ Defesa ao tocar; moldura Poste, à volta Fora).";
   }else{
     renderLivePanel(ctx.liveView);
   }
@@ -360,7 +362,7 @@ export function wizardAdvance(){
       g.team=w.team;g.player=null;
     },{validate:"lifecycle",snapshot:false});
     scheduleWizardExpiry(); save(); render();
-    wizardHint("Passo 3 de 3: escolhe quem executa o 7m, depois Golo, Defesa ou Fora / Poste, e toca em 7m no mapa. Outro registo cancela a sequência.");
+    wizardHint("Passo 3 de 3: escolhe quem executa o 7m, toca em 7m na zona de campo e depois no destino na baliza (● Golo predefinido; moldura Poste, à volta Fora). Outro registo cancela a sequência.");
   }
   return true;
 }
@@ -436,7 +438,7 @@ export function registarTimeOut(equipa){
   }
   const novoTimeout={id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
     t, ...realStamp(ctx.game), equipa, numero:null, jogadora:null, cipa:null, resultado:"Time-out",
-    tipo:null, zona:null, zonaBaliza:null, jogada:null, situacao:ctx.game.situacao,
+    tipo:null, zona:null, zonaBaliza:null, destinoBaliza:null, jogada:null, situacao:ctx.game.situacao,
     gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
     lineups:HandballPlusMinus.lineupSnapshot(ctx.game),
     sistemaDefensivo: equipa==="MinhaEquipa" ? ctx.game.defAdv : ctx.game.defLus,
@@ -543,7 +545,10 @@ const desfazerUltimoEvento=()=>{
 $("undoBtn").onclick = () => { const ev=desfazerUltimoEvento(); if(ctx.pairPrompt&&ev&&ctx.pairPrompt.eventId===ev.id)ctx.pairPrompt=null;
   save(); render(); };
 $("lastUndo").onclick = () => { desfazerUltimoEvento();
-  $("lastEvent").style.display="none"; save(); render(); };
+  $("lastEvent").style.display="none";
+  if($("lastTraj"))$("lastTraj").innerHTML="";
+  if($("goalZonePicker"))$("goalZonePicker").innerHTML="";
+  save(); render(); };
 $("gameSel").onchange = e => { if(isLiveLocked()){renderGames();return;} limparWizard(""); ctx.pendingResult=null; ctx.pendingShot=null;
   ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
     store.current=e.target.value;

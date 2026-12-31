@@ -1,11 +1,11 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.159.0";
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.159.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.159.0";
-import { normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.159.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.159.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.160.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.160.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
+import { normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.160.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -28,7 +28,7 @@ export function hashGame(g) {
   for (const e of (g && g.events) || []) {
     mix(e.id); mix(e.t); mix(e.parte); mix(e.equipa); mix(e.numero); mix(e.jogadora); mix(e.cipa);
     mix(e.resultado); mix(e.tipo); mix(e.zona); mix(e.situacao); mix(e.sistemaDefensivo);
-    mix(e.gr); mix(e.grAdv); mix(e.contraparteEquipa); mix(e.contraparteNumero); mix(e.contraparteJogadora); mix(e.contraparteCipa); mix(e.contrapartePapel); mix(e.zonaBaliza); mix(e.jogada); mix(e.anulado?1:0); mix(e.reconciliacao);
+    mix(e.gr); mix(e.grAdv); mix(e.contraparteEquipa); mix(e.contraparteNumero); mix(e.contraparteJogadora); mix(e.contraparteCipa); mix(e.contrapartePapel); mix(e.zonaBaliza); mix(e.destinoBaliza); mix(e.jogada); mix(e.anulado?1:0); mix(e.reconciliacao);
   }
   for (const [k,v] of Object.entries((g && g.minutesByCipa) || {})) { mix(k); mix(v); }
   for (const team of ["MinhaEquipa","Adversário"]) {

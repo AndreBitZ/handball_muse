@@ -1,9 +1,9 @@
 // handball_muse dominio perfil: 04e-perfil-gestao.mjs (extraido de
 // 04b-perfil-atleta.mjs sem mudar comportamento; modulo acima de 60 KB).
 // Seccao Gestao do perfil da atleta, importada por 04b.
-import { ctx } from "./contexto.mjs?v=v8.159.0";
-import { escHtml, semAcentos, fmtPt } from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.159.0";
+import { ctx } from "./contexto.mjs?v=v8.160.0";
+import { escHtml, semAcentos, fmtPt } from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
 // --- Gestão no perfil: presenças/disponibilidade/desenvolvimento/
 // documentos-operação. Só gestão (sem duplicar estatística de jogo),
 // denominadores sempre, CIPA nunca no ecrã nem nos atributos.

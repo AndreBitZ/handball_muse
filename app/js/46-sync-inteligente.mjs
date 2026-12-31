@@ -1,11 +1,11 @@
 // @ts-check
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.159.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.159.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.159.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.159.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.159.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.159.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.159.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.160.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.160.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.160.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.160.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.160.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.160.0";
 
 export const ANCESTRY_VERSION = 1;
 export const SYNC_RELATIONS = Object.freeze({
@@ -231,7 +231,7 @@ export function syncableStore(input) {
     },
     fastModeDefault: !!src.fastModeDefault,
     focusModeEnabled: src.focusModeEnabled === undefined ? undefined : !!src.focusModeEnabled,
-    goalZoneEnabled: !!src.goalZoneEnabled, playEnabled: !!src.playEnabled,
+    goalZoneEnabled: !!src.goalZoneEnabled, goalZoneMode: src.goalZoneMode || "opcional", playEnabled: !!src.playEnabled,
     plays: clone(src.plays || []), voiceEnabled: src.voiceEnabled === true,
     photosSenior: src.photosSenior !== false, photosYouth: !!src.photosYouth,
     dashboardTiles: clone(Array.isArray(src.dashboardTiles) ? src.dashboardTiles :
@@ -540,7 +540,7 @@ export function extractRecords(input) {
 
   addRecord(map, "minha-equipa", "minhaEquipa", "Minha equipa",
     { value: store.minhaEquipa || "" }, { writableKind: "meta-forbidden" });
-  ["fastModeDefault", "focusModeEnabled", "goalZoneEnabled", "playEnabled",
+  ["fastModeDefault", "focusModeEnabled", "goalZoneEnabled", "goalZoneMode", "playEnabled",
     "plays", "voiceEnabled", "photosSenior", "photosYouth", "dashboardTiles"]
     .forEach(k => addRecord(map, "preferencia", k, "Preferencia · " + k,
       { value: clone(store[k]), prefsUpdatedAt: store.prefsUpdatedAt || null },

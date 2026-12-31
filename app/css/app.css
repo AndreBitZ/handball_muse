@@ -154,6 +154,69 @@
   .goalZoneLabel{font-size:12px;font-weight:700;fill:#111;text-anchor:middle;pointer-events:none}
   .goalZonePick{cursor:pointer}.goalZonePick:active rect{fill:var(--accent)}
   .goalZonePick:focus{outline:none}.goalZonePick:focus rect{stroke:var(--accent);stroke-width:4}
+
+  /* Destino na baliza v8.160.0 — Ao vivo estatico, sem animacao. */
+  .goalDestino,.goalHeat,.goalLines,.goalTraj{width:100%;height:auto;display:block}
+  .goalDestino{max-width:760px;margin:0 auto}
+  .goalNet{fill:var(--hm-surface-3,#e2e8f0);stroke:var(--border)}
+  .goalCellRect{fill:var(--card);fill-opacity:.92;stroke:var(--border);stroke-width:2}
+  .goalCellPick,.goalHitPick,.fieldZonePick{cursor:pointer}
+  .goalCellPick:active .goalCellRect{fill:var(--accent)}
+  .goalCellPick:focus,.goalHitPick:focus,.fieldZonePick:focus{outline:none}
+  .goalCellPick:focus .goalCellRect,.fieldZonePick:focus .shotZoneCell{stroke:var(--accent);stroke-width:4}
+  .goalHitPick:focus .goalHitRect{stroke:var(--accent);stroke-width:4}
+  .goalCellNum{font-size:34px;font-weight:900;fill:var(--text);text-anchor:middle;pointer-events:none}
+  .goalCellName{font-size:13px;font-weight:750;fill:var(--muted);text-anchor:middle;pointer-events:none}
+  .goalHitRect{fill:transparent;stroke:transparent;stroke-width:2}
+  .goalForaPick .goalHitRect{fill:#64748b;fill-opacity:.14;stroke:#64748b;stroke-dasharray:7 5}
+  .goalForaPick:active .goalHitRect{fill:#64748b;fill-opacity:.4}
+  .goalPostePick:active .goalHitRect{fill:#d97706;fill-opacity:.35}
+  .goalHitLabel{font-size:15px;font-weight:900;fill:var(--muted);text-anchor:middle;pointer-events:none;letter-spacing:.08em}
+  .goalPosteLabel{fill:#b45309}
+  .goalToggle{width:100%;min-height:64px;border-radius:16px;font-size:24px;font-weight:900;
+    display:flex;align-items:center;justify-content:center;gap:14px;border:3px solid transparent}
+  .goalToggle.golo{background:#dcfce7;color:#14532d;border-color:#16a34a}
+  .goalToggle.defesa{background:#fee2e2;color:#7f1d1d;border-color:#dc2626}
+  .goalToggle .goalToggleIcon{font-size:32px;line-height:1}
+  .goalToggle small{font-size:13px;font-weight:750;opacity:.85}
+  .goalFallbackRow{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+  .goalFallbackRow .hm-btn{min-height:56px;font-size:18px;font-weight:900}
+  .goalPosteBtn{border:2px solid #d97706!important;color:#92400e}
+  .goalForaBtn{border:2px solid #64748b!important;color:var(--muted)}
+  .goalSkipRow{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px}
+  .goalSkipRow .hm-btn{min-height:52px;font-weight:850}
+  .goalConfirm{margin-top:10px}
+  .goalTrajField{fill:#e8f1e4;stroke:var(--border)}
+  @media (prefers-color-scheme:dark){.goalTrajField{fill:#17301f}}
+  .goalTrajZone{font-size:22px;font-weight:900;fill:var(--text);text-anchor:middle}
+  .goalTrajSub,.goalTrajDest{font-size:14px;font-weight:750;fill:var(--muted);text-anchor:middle}
+  .goalTrajCell{font-size:18px;font-weight:850;fill:var(--text);text-anchor:middle;pointer-events:none}
+  .goalConsult{margin-top:18px;border:1px solid var(--border);border-radius:18px;
+    padding:16px;background:var(--card);min-width:0}
+  .goalConsultHead{display:flex;justify-content:space-between;align-items:flex-start;
+    gap:12px;flex-wrap:wrap}
+  .goalConsultHead h3{margin:2px 0 0}
+  .goalConsultEyebrow{font-size:12px;font-weight:850;letter-spacing:.06em;
+    text-transform:uppercase;color:var(--muted)}
+  .goalConsultModes{display:flex;gap:8px;flex-wrap:wrap}
+  .goalConsultModes .hm-btn.sel,.goalZoneChip.sel{background:var(--accent);color:#111;font-weight:900}
+  .goalConsultFilters{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+  .goalConsultFilter{display:flex;flex-direction:column;gap:4px;font-size:13px;font-weight:750;color:var(--muted)}
+  .goalConsultFilter select{min-height:44px;border-radius:10px;padding:6px 10px;
+    background:var(--card);color:var(--text);border:1px solid var(--border);font-size:16px}
+  .goalZoneChips{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}
+  .goalZoneChip{min-height:44px}
+  .goalZoneChip small{margin-left:6px;opacity:.75}
+  .goalConsultGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,380px),1fr));gap:16px;align-items:start}
+  .goalConsultPanel{min-width:0}
+  .goalHeatNum{font-size:15px;font-weight:900;fill:#334155;pointer-events:none}
+  .goalHeatValue{font-size:21px;font-weight:900;fill:#111;text-anchor:middle;pointer-events:none}
+  .goalHeatEff{font-size:14px;font-weight:800;fill:#334155;text-anchor:middle;pointer-events:none}
+  .goalHeatOut{font-size:14px;font-weight:850;fill:var(--muted);text-anchor:middle}
+  .goalHeatBadge rect{fill:#fef3c7;stroke:#d97706;stroke-width:2}
+  .goalHeatBadge text{font-size:16px;font-weight:900;fill:#92400e;text-anchor:middle}
+  .goalLineZone{font-size:15px;font-weight:800;fill:var(--text);text-anchor:end}
+  .goalLineDot{fill:var(--muted)}
   .courtPlayer{stroke:#fff;stroke-width:.12}
   .courtPlayerText{font-size:.72px;font-weight:650;fill:#fff;text-anchor:middle;pointer-events:none}
 

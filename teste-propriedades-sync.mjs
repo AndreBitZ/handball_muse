@@ -1,4 +1,4 @@
-// Testes de propriedades deterministicos da sincronizacao (v8.159.0).
+// Testes de propriedades deterministicos da sincronizacao (v8.160.0).
 //
 // Seed fixa, gerador proprio (mulberry32) e dados apenas sinteticos
 // ("Clube Sintetico N", "Atleta Sintetica N", ids sint-*): nenhum dado real,
@@ -51,13 +51,13 @@
 //   Aplicacao de decisoes/conflitos na UI (46b/09*) e Drive real ficam
 //   fora: aqui prova-se a logica pura, nao o aparelho nem a rede.
 import assert from "node:assert/strict";
-import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.159.0";
-import { HandballSmartSync } from "./app/js/46-sync-inteligente.mjs?v=v8.159.0";
-import { HandballOrganization } from "./app/js/38-organizacao-equipas.mjs?v=v8.159.0";
-import { HandballPlaybook } from "./app/js/32-playbook.mjs?v=v8.159.0";
-import { HandballRecovery } from "./app/js/36-recuperacao.mjs?v=v8.159.0";
-import { HandballCoachCoverage } from "./app/js/37-coach-os-cobertura.mjs?v=v8.159.0";
-import { HandballGestao } from "./app/js/39-gestao.mjs?v=v8.159.0";
+import { HandballFragments } from "./app/js/13-fragmentos-drive.mjs?v=v8.160.0";
+import { HandballSmartSync } from "./app/js/46-sync-inteligente.mjs?v=v8.160.0";
+import { HandballOrganization } from "./app/js/38-organizacao-equipas.mjs?v=v8.160.0";
+import { HandballPlaybook } from "./app/js/32-playbook.mjs?v=v8.160.0";
+import { HandballRecovery } from "./app/js/36-recuperacao.mjs?v=v8.160.0";
+import { HandballCoachCoverage } from "./app/js/37-coach-os-cobertura.mjs?v=v8.160.0";
+import { HandballGestao } from "./app/js/39-gestao.mjs?v=v8.160.0";
 
 const SEED = 0x5eed1580;
 const BASE_MS = Date.UTC(2027, 0, 1, 10, 0, 0);
@@ -420,6 +420,7 @@ function genOrganizationPair(rng) {
 }
 
 function genFragmentStore(rng) {
+  const goalZoneMode=pick(rng,["desligado","opcional","obrigatorio"]);
   const athleteCount = 1 + int(rng, 6);
   const atletas = {};
   for (let a = 0; a < athleteCount; a++) atletas[`sint-atleta-${a}`] = {
@@ -437,11 +438,14 @@ function genFragmentStore(rng) {
     const eventCount = int(rng, 13);
     for (let e = 0; e < eventCount; e++) {
       const a = int(rng, athleteCount);
+      const resultado=pick(rng, ["Golo", "Defesa", "Fora / Poste", "Perda Bola"]);
       events.push({
         id: `evento-sint-${g}-${e}`, t: 30 + e * 47, parte: e % 2 + 1,
         equipa: e % 3 === 2 ? "Adversário" : "MinhaEquipa",
         numero: a + 1, jogadora: `Atleta Sintetica ${a}`, cipa: `sint-atleta-${a}`,
-        resultado: pick(rng, ["Golo", "Defesa", "Fora", "Perda Bola"]),
+        resultado,
+        zonaBaliza:["Golo","Defesa"].includes(resultado)?pick(rng,["1","3","5","7","9"]):null,
+        destinoBaliza:resultado==="Fora / Poste"?pick(rng,["poste-esquerdo","trave","fora-cima"]):null,
         tipo: pick(rng, ["9m", "Ponta", "Pivot", "7m"]),
         zona: pick(rng, ["Centro", "Esq", "Dir"]), situacao: "Igualdade",
         editadoEm: stamp(8100 + g * 100 + e)
@@ -490,7 +494,7 @@ function genFragmentStore(rng) {
       audit: [{ id: "audit-sint-frag", at: stamp(8502), action: "apagar" }]
     },
     fastModeDefault: rng() < 0.5, focusModeEnabled: rng() < 0.5,
-    goalZoneEnabled: rng() < 0.5, playEnabled: rng() < 0.5, plays: [],
+    goalZoneMode, goalZoneEnabled: goalZoneMode!=="desligado", playEnabled: rng() < 0.5, plays: [],
     voiceEnabled: rng() < 0.5, photosSenior: true, photosYouth: rng() < 0.5,
     dashboardTiles: ["base", "atletas", "ultimo-jogo", "sincronizacao"],
     prefsUpdatedAt: stamp(8600)
@@ -517,7 +521,7 @@ function baseSyncStore() {
     deletedEventIds: [],
     events: [{ id: `evento-sint-base-${g}`, t: 60, parte: 1,
       equipa: "MinhaEquipa", numero: 1, jogadora: "Atleta Sintetica 0",
-      cipa: "sint-atleta-0", resultado: "Golo", tipo: "9m", zona: "Centro",
+      cipa: "sint-atleta-0", resultado: "Golo", tipo: "9m", zona: "Centro", zonaBaliza: "7", destinoBaliza: null,
       situacao: "Igualdade", editadoEm: stamp(9100 + g) }]
   });
   return {

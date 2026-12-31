@@ -1,11 +1,11 @@
 // handball_muse dominio ao-vivo: 06f-live-mapas-plusminus.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.159.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.159.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.159.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.159.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.159.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, RATING_FORMULA_PT, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.160.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -43,8 +43,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, grDisplay, grField, liveBarPct, liveExact } from "./06c-live-resumo.mjs?v=v8.159.0";
-import { playerStats } from "./06d-live-individual.mjs?v=v8.159.0";
+import { fmt1, fmt2, grDisplay, grField, liveBarPct, liveExact } from "./06c-live-resumo.mjs?v=v8.160.0";
+import { playerStats } from "./06d-live-individual.mjs?v=v8.160.0";
 // __HM_BODY__
 // Mapas ao vivo (v8.45.0): mesma leitura dos relatorios de jogo, sobre o
 // jogo em curso. Campo sempre normal (Esq esquerda, Dir direita), nas
@@ -125,7 +125,7 @@ export function liveMapCourt(side,grMode){
           (row.shots?Math.round(100*eff)+"%":"—")+" · "+style.sample+" · cor encolhida pela amostra · xG enfrentado "+fmt2(row.xg)+" (n="+row.xgShots+")"
         :z+": "+row.goals+" golos em "+row.shots+" remates · "+
           (row.shots?Math.round(100*eff)+"%":"—")+" · "+style.sample+" · cor encolhida pela amostra · xG "+fmt2(row.xg)+" (n="+row.xgShots+")"}];
-  })));
+  })),{interactive:true});
 }
 export function liveMapRanking(side,tone){
   const rows=Object.entries(side.zones).sort((a,b)=>b[1].shots-a[1].shots||b[1].goals-a[1].goals).slice(0,5);
@@ -196,7 +196,9 @@ export function renderLiveMaps(){
     ${liveExact("Ver zonas exactas — "+selected.label,
       `<div class="tableWrap"><table><tr><th>Zona</th><th>${escHtml(homeLabel())} golos/remates</th><th>xG (n)</th>
        <th>${escHtml(oppLabel())} golos/remates</th><th>xG (n)</th></tr>${exactRows||
-       '<tr><td colspan="5">Sem remates nesta fatia.</td></tr>'}</table></div>`)}`;
+       '<tr><td colspan="5">Sem remates nesta fatia.</td></tr>'}</table></div>`)}
+    <p class="hint">Toca numa zona de campo acima para filtrar o destino na baliza dessa zona.</p>
+    <div id="liveGoalConsult"></div>`;
   box.querySelectorAll("[data-live-map-dim]").forEach(btn=>btn.onclick=()=>{
     ctx.liveMapDim=btn.dataset.liveMapDim;renderLiveMaps();
   });
@@ -232,9 +234,14 @@ export function renderLiveMaps(){
       <p class="hint">Células: defesas/enfrentados · cor = eficácia da GR encolhida pela amostra (1/1 não parece 18/20). Golo do atacante é golo sofrido; remate defendido é defesa. Fora/poste não entra.</p>
     </article>`;
   };
+  const consultOpts={title:"Destino na baliza — "+selected.label,
+    teamLabels:{MinhaEquipa:homeLabel(),"Adversário":oppLabel()}};
+  const consultBox=box.querySelector("#liveGoalConsult");
+  HandballCourt.mountGoalConsult(consultBox,"live",slice,consultOpts,box);
   grBox.innerHTML=`<p class="hint">Mesma fatia dos mapas acima: <b>${escHtml(selected.label)}</b>. Se a GR mudou, o mapa junta as GR usadas nessa fatia; a ficha individual separa cada GR.</p>
     <div class="liveMapsGrid">${grCard("MinhaEquipa",homeLabel(),"home")}
     ${grCard("Adversário",oppLabel(),"away")}</div>`;
+  HandballCourt.mountGoalConsult(consultBox,"live",slice,consultOpts,grBox);
 }
 // Plus/Minus (v8.45.0): colectivo por sete exacto e individual, com
 // minutos/xG/posses/taxas por 60. Destaques colectivos exigem amostra

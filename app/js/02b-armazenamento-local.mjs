@@ -3,7 +3,7 @@
 // definicoes/emergencia (jogo activo). Sem dependencias nem dados embebidos.
 const SETTINGS_KEYS=["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas",
   "photosSenior","photosYouth","minhaEquipa","pendingDriveSync","deviceId","equipas","plays",
-  "fastModeDefault","focusModeEnabled","goalZoneEnabled","playEnabled","voiceEnabled","prefsUpdatedAt","uiTab","dashboardTiles",
+  "fastModeDefault","focusModeEnabled","goalZoneEnabled","goalZoneMode","playEnabled","voiceEnabled","prefsUpdatedAt","uiTab","dashboardTiles",
   "localRevision","storageVersion","appVersion","schemaVersion","posjogo","playbook","recuperacao","coachOs","gestao","organizacao"];
 function clone(x){return x==null?x:JSON.parse(JSON.stringify(x));}
 function hashText(s){let h=0x811c9dc5;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0;}

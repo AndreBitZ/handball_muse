@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.159.0 JS", d.body.textContent.includes("v8.159.0 (JS)"));
+  check("rodapé v8.160.0 JS", d.body.textContent.includes("v8.160.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.includes("O que decide") &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -289,8 +289,10 @@ try {
     d.querySelector('[data-roster-team="Adversário"]').textContent.includes("1/7 em campo"));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); click(btn("Golo"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Penetração" && r.dataset.zona === "Centro"));
+  click(d.getElementById("goalZoneSkip"));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); click(btn("Defesa"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Ponta" && r.dataset.zona === "Esq"));
+  click(d.getElementById("goalZoneSkip"));
   click(d.querySelector('#liveViewNav [data-live-view="geral"]'));
   const grGeralTxt=d.getElementById("grGeneral").textContent;
   click(d.querySelector('#liveViewNav [data-live-view="individual"]'));
@@ -306,6 +308,7 @@ try {
   click(d.querySelector('#liveViewNav [data-live-view="recolha"]'));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); click(btn("Golo"));
   click([...d.querySelectorAll("#specialShots button")].find(b => b.dataset.tipo === "CA 1ª" && b.textContent.trim() === "CA1"));
+  click(d.getElementById("goalZoneSkip"));
   check("golo CA conta no marcador", d.getElementById("scoreLus").textContent === "2");
   click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
   check("golo CA na timeline", d.getElementById("timeline").textContent.includes("CA 1ª"));
@@ -324,6 +327,7 @@ try {
   click(d.querySelector('[data-gr-team="Adversário"][data-gr-select="10"]'));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); click(btn("Defesa"));
   click([...d.querySelectorAll("#court rect.zone")].find(r => r.dataset.tipo === "Ponta" && r.dataset.zona === "Dir"));
+  click(d.getElementById("goalZoneSkip"));
   click(d.querySelector('#liveViewNav [data-live-view="individual"]'));
   const grTrocaTxt=d.getElementById("grIndividual").textContent;
   click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
@@ -503,7 +507,7 @@ try {
     d.querySelector('[data-game-section="resumo"]').hidden &&
     d.querySelector('[data-game-section="mapas"]').textContent.includes("Mapa de remates Equipa A") &&
     d.querySelector('[data-game-section="mapas"]').textContent.includes("Mapa de remates Equipa B") &&
-    d.querySelector('[data-game-section="mapas"]').textContent.includes("Sem zona da baliza registada"));
+    d.querySelector('[data-game-section="mapas"]').textContent.includes("Cobertura do destino"));
   check("mapas renderizados em meio campo oficial andebol",
     d.querySelectorAll('[data-game-section="mapas"] .officialCourt').length>=2 &&
     !!d.querySelector('[data-game-section="mapas"] [data-court-line="area-baliza-6m"]') &&
@@ -1625,7 +1629,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.159.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.160.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -1830,10 +1834,10 @@ try {
     emergencyLocal.schema==="handball_muse_emergency"&&!emergencyLocal.games&&!emergencyLocal.fap&&
     !!emergencyLocal.settings);
   check("jogo novo nasce em modo rápido se activo nas Definicoes", w.__ctx.newGame("Teste rápido").fastMode===true);
-  check("zona baliza e jogada desligadas por defeito",
-    d.getElementById("goalZoneEnabled").checked===false && d.getElementById("playEnabled").checked===false);
-  d.getElementById("goalZoneEnabled").checked=true;
-  d.getElementById("goalZoneEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
+  check("destino baliza opcional predefinido e jogada desligada por defeito",
+    d.getElementById("goalZoneMode").value==="opcional" &&
+    w.__ctx.store.goalZoneEnabled===true &&
+    d.getElementById("playEnabled").checked===false);
   d.getElementById("playEnabled").checked=true;
   d.getElementById("playEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
   d.getElementById("playsList").value="Jogada Um\nJogada Dois";
@@ -1892,15 +1896,18 @@ try {
   click([...d.querySelectorAll("[data-play-index]")].find(b=>b.textContent.includes("Variante Um")));
   click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); click(btn("Golo"));
   click([...d.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
-  check("zona baliza pede toque opcional só remate enquadrado", !!d.querySelector('[data-goal-zone="Alto Esq"]') && !!d.getElementById("goalZoneSkip"));
-  check("baliza renderizada oficial 3x2 com postes as riscas",
-    !!d.querySelector('.officialGoal [data-goal-frame="3x2-postes-8cm"]') &&
-    d.querySelectorAll("[data-goal-zone]").length===9 &&
-    d.getElementById("goalZonePicker").textContent.includes("3 m de largura por 2 m"));
+  check("destino pede toque opcional com toggle Golo e Saltar",
+    !!d.querySelector('[data-goal-cell="7"]') && !!d.getElementById("goalZoneSkip") &&
+    d.getElementById("goalOutcomeToggle").textContent.includes("Golo"));
+  check("baliza grande 3x3 numerada 789456123 moldura e fora",
+    [...d.querySelectorAll("[data-goal-cell]")].map(x=>x.dataset.goalCell).join("")==="789456123" &&
+    !!d.querySelector('[data-destino-baliza="poste-esquerdo"]') &&
+    !!d.querySelector('[data-destino-baliza="fora-cima"]') &&
+    d.getElementById("goalZonePicker").textContent.includes("3 m × 2 m"));
   check("campo ao vivo oficial com linhas 6m 9m 7m 4m",
     ["area-baliza-6m","tiro-livre-9m","marca-7m","marca-4m-gr"].every(k=>d.querySelector('#court [data-court-line="'+k+'"]')));
-  click(d.querySelector('[data-goal-zone="Alto Esq"]'));
-  const evExtra=w.__ctx.store.games.flatMap(g=>g.events).find(e=>e.zonaBaliza==="Alto Esq");
+  click(d.querySelector('[data-goal-cell="7"]'));
+  const evExtra=w.__ctx.store.games.flatMap(g=>g.events).find(e=>e.zonaBaliza==="7");
   check("evento guarda zona baliza e jogada playbook com ids",
     !!evExtra && evExtra.jogada==="Jogada Playbook · Variante Um" &&
     !!evExtra.jogadaId && !!evExtra.jogadaVarianteId &&
@@ -1915,8 +1922,8 @@ try {
     voiceCmd.valid && voiceCmd.numero===11 && voiceCmd.resultado==="Golo" &&
     voiceCmd.tipo==="Penetração" && voiceCmd.zona==="Centro");
   const eventsBeforeVoice=w.__ctx.store.games.flatMap(g=>g.events).length;
-  d.getElementById("goalZoneEnabled").checked=false;
-  d.getElementById("goalZoneEnabled").dispatchEvent(new w.Event("change",{bubbles:true}));
+  d.getElementById("goalZoneMode").value="desligado";
+  d.getElementById("goalZoneMode").dispatchEvent(new w.Event("change",{bubbles:true}));
   w.__ctx.showVoicePreview("onze defesa penetração centro");
   check("voz mostra transcricao e nao grava antes de confirmar",
     d.getElementById("voiceTranscript").textContent.includes("onze defesa") &&
@@ -1930,6 +1937,155 @@ try {
     !badVoice.valid && d.getElementById("voiceConfirmBtn").disabled &&
     d.getElementById("voiceParsed").textContent.includes("Não gravei nada"));
   click(d.getElementById("voiceCancelBtn"));
+  // Destino na baliza v8.160.0: fluxo completo renderizado.
+  const setGoalMode=m=>{const sel=d.getElementById("goalZoneMode");
+    sel.value=m;sel.dispatchEvent(new w.Event("change",{bubbles:true}));};
+  const pickPlayer11=()=>click(d.querySelector(
+    '[data-select-team="MinhaEquipa"][data-select-player="11"]'));
+  const pickZone=(tipo,zona)=>click([...d.querySelectorAll("#court rect.zone")]
+    .find(r=>r.dataset.tipo===tipo&&r.dataset.zona===zona));
+  const gameEvents=()=>w.__ctx.game.events;
+  setGoalMode("opcional");
+  pickPlayer11(); pickZone("Ponta","Esq");
+  check("destino atleta-zona sem resultado abre baliza Golo predefinido",
+    d.getElementById("goalOutcomeToggle").textContent.includes("●") &&
+    d.getElementById("goalOutcomeToggle").textContent.includes("Golo") &&
+    [...d.querySelectorAll("[data-goal-cell]")].map(x=>x.dataset.goalCell).join("")==="789456123" &&
+    !!d.querySelector('[data-destino-baliza="poste-esquerdo"]') &&
+    !!d.querySelector('[data-destino-baliza="trave"]') &&
+    !!d.querySelector('[data-destino-baliza="fora-cima"]') &&
+    !!d.getElementById("goalPosteBtn") && !!d.getElementById("goalForaBtn") &&
+    !!d.getElementById("goalZoneSkip"));
+  click(d.getElementById("goalOutcomeToggle"));
+  check("destino toggle alterna para X Defesa com palavra visivel",
+    d.getElementById("goalOutcomeToggle").textContent.includes("✕") &&
+    d.getElementById("goalOutcomeToggle").textContent.includes("Defesa"));
+  click(d.querySelector('[data-goal-cell="3"]'));
+  check("destino celula grava Defesa zonaBaliza 3 canonico e trajectoria vermelha",
+    gameEvents().at(-1).resultado==="Defesa" &&
+    gameEvents().at(-1).zonaBaliza==="3" &&
+    gameEvents().at(-1).destinoBaliza===null &&
+    !!d.querySelector('[data-goal-confirm="defesa"]') &&
+    d.getElementById("lastTraj").innerHTML.includes("#dc2626"));
+  pickPlayer11(); pickZone("Ponta","Dir");
+  check("destino reset Golo apos cada remate",
+    d.getElementById("goalOutcomeToggle").textContent.includes("Golo") &&
+    !d.getElementById("goalOutcomeToggle").textContent.includes("Defesa") ||
+    d.getElementById("goalOutcomeToggle").classList.contains("golo"));
+  click(d.getElementById("goalZoneSkip"));
+  check("destino Saltar grava Golo sem zonaBaliza sem atrasar",
+    gameEvents().at(-1).resultado==="Golo" &&
+    gameEvents().at(-1).zonaBaliza===null &&
+    gameEvents().at(-1).destinoBaliza===null);
+  const destinoCasos=[
+    ["9m","Centro",'[data-destino-baliza="poste-esquerdo"]',"poste-esquerdo"],
+    ["9m","Dir",'[data-destino-baliza="fora-direita"]',"fora-direita"],
+    ["9m","Esq",'[data-destino-baliza="fora-cima"]',"fora-cima"],
+    ["6m","Centro",'[data-destino-baliza="trave"]',"trave"],
+    ["6m","Esq",'[data-destino-baliza="fora-esquerda"]',"fora-esquerda"],
+    ["6m","Dir",'[data-destino-baliza="poste-direito"]',"poste-direito"]];
+  for(const [tipo,zona,sel,destino] of destinoCasos){
+    pickPlayer11(); pickZone(tipo,zona); click(d.querySelector(sel));
+    check("destino moldura/fora automatico "+destino,
+      gameEvents().at(-1).resultado==="Fora / Poste" &&
+      gameEvents().at(-1).destinoBaliza===destino &&
+      gameEvents().at(-1).zonaBaliza===null);
+  }
+  check("destino trajectoria poste ambar e fora cinzenta",
+    d.querySelector('[data-goal-confirm="poste"]')!==null);
+  pickPlayer11(); pickZone("Pivot","Esq"); click(d.getElementById("goalPosteBtn"));
+  check("destino botao Poste fallback generico",
+    gameEvents().at(-1).resultado==="Fora / Poste" &&
+    gameEvents().at(-1).destinoBaliza==="poste");
+  pickPlayer11(); pickZone("Pivot","Dir"); click(d.getElementById("goalForaBtn"));
+  check("destino botao Fora fallback generico trajectoria cinzenta",
+    gameEvents().at(-1).resultado==="Fora / Poste" &&
+    gameEvents().at(-1).destinoBaliza==="fora" &&
+    !!d.querySelector('[data-goal-confirm="fora"]'));
+  setGoalMode("obrigatorio");
+  pickPlayer11(); pickZone("Pivot","Centro");
+  const antesObrigatorio=gameEvents().length;
+  check("destino obrigatorio sem Saltar com cancelar",
+    !d.getElementById("goalZoneSkip") && !!d.getElementById("goalZoneCancel"));
+  click(d.getElementById("goalZoneCancel"));
+  check("destino cancelar nao grava nada", gameEvents().length===antesObrigatorio);
+  pickPlayer11(); pickZone("Pivot","Centro");
+  click(d.querySelector('[data-goal-cell="9"]'));
+  check("destino obrigatorio celula grava Golo baliza 9",
+    gameEvents().at(-1).resultado==="Golo" && gameEvents().at(-1).zonaBaliza==="9");
+  setGoalMode("desligado");
+  pickPlayer11(); click(btn("Golo")); pickZone("Penetração","Esq");
+  check("destino desligado grava logo sem picker",
+    gameEvents().at(-1).resultado==="Golo" &&
+    !d.querySelector("[data-goal-cell]"));
+  setGoalMode("opcional");
+  pickPlayer11(); click(btn("Defesa")); pickZone("Penetração","Dir");
+  check("destino preset Defesa pre-marca toggle Defesa",
+    d.getElementById("goalOutcomeToggle").textContent.includes("Defesa"));
+  click(d.querySelector('[data-goal-cell="1"]'));
+  check("destino preset Defesa celula grava Defesa baliza 1",
+    gameEvents().at(-1).resultado==="Defesa" && gameEvents().at(-1).zonaBaliza==="1");
+  pickPlayer11(); click(btn("Fora / Poste")); pickZone("Penetração","Centro");
+  check("destino preset Fora/Poste grava logo sem detalhe inventado",
+    gameEvents().at(-1).resultado==="Fora / Poste" &&
+    gameEvents().at(-1).destinoBaliza===null &&
+    !d.querySelector("[data-goal-cell]"));
+  pickPlayer11(); pickZone("Ponta","Esq");
+  const antesTrocaAtleta=gameEvents().length;
+  click(d.querySelector('[data-select-team="Adversário"][data-select-player="10"]'));
+  check("destino atleta muda com picker aberto cancela sem gravar",
+    gameEvents().length===antesTrocaAtleta && !d.querySelector("[data-goal-cell]"));
+  // Consulta Mapas ao vivo: heatmap/linhas/ambos, filtros, zona campo.
+  click(d.querySelector('#liveViewNav [data-live-view="mapas"]'));
+  const consult=d.getElementById("liveGoalConsult");
+  check("consulta destino Mapas ao vivo heatmap linhas cobertura denominador",
+    !!consult && consult.textContent.includes("Cobertura do destino") &&
+    consult.textContent.includes("7 8 9 / 4 5 6 / 1 2 3") &&
+    !!consult.querySelector(".goalHeat") && !!consult.querySelector(".goalLines") &&
+    consult.textContent.includes("GR só conta Golo/Defesa"));
+  click(consult.querySelector('[data-goal-modo="heatmap"]'));
+  check("consulta destino modo Heatmap esconde linhas",
+    !!d.querySelector("#liveGoalConsult .goalHeat") &&
+    !d.querySelector("#liveGoalConsult .goalLines"));
+  click(d.querySelector('#liveGoalConsult [data-goal-modo="linhas"]'));
+  check("consulta destino modo Linhas esconde heatmap espessura quantidade",
+    !d.querySelector("#liveGoalConsult .goalHeat") &&
+    !!d.querySelector("#liveGoalConsult .goalLines line[stroke-width]"));
+  click(d.querySelector('#liveGoalConsult [data-goal-modo="ambos"]'));
+  click(d.querySelector('#liveGoalConsult [data-goal-field-zone="Ponta Esq"]'));
+  check("consulta destino tocar zona campo filtra heatmap",
+    d.getElementById("liveGoalConsult").textContent.includes("Zona de campo filtrada") &&
+    d.getElementById("liveGoalConsult").textContent.includes("Ponta Esq"));
+  const filtroResultado=d.querySelector('#liveGoalConsult [data-goal-filter="resultado"]');
+  filtroResultado.value="Defesa";
+  filtroResultado.dispatchEvent(new w.Event("change",{bubbles:true}));
+  check("consulta destino filtro resultado Defesa denominador",
+    d.getElementById("liveGoalConsult").textContent.includes("Cobertura do destino: 1/1"));
+  click(d.querySelector('#liveViewNav [data-live-view="recolha"]'));
+  // Voz com destino dito grava directo.
+  const antesVozDestino=gameEvents().length;
+  w.__ctx.showVoicePreview("onze golo penetração centro baliza sete");
+  click(d.getElementById("voiceConfirmBtn"));
+  check("voz baliza sete grava Golo zonaBaliza 7 sem picker",
+    gameEvents().length===antesVozDestino+1 &&
+    gameEvents().at(-1).resultado==="Golo" &&
+    gameEvents().at(-1).zonaBaliza==="7");
+  w.__ctx.showVoicePreview("onze poste esquerdo penetração direita");
+  click(d.getElementById("voiceConfirmBtn"));
+  check("voz poste esquerdo grava Fora/Poste destino detalhado",
+    gameEvents().at(-1).resultado==="Fora / Poste" &&
+    gameEvents().at(-1).destinoBaliza==="poste-esquerdo");
+  click(d.querySelector('#liveViewNav [data-live-view="timeline"]'));
+  click(d.querySelector("[data-edit-event]"));
+  check("editor evento mostra destino baliza editavel",
+    !!d.getElementById("editDestino") &&
+    d.getElementById("editDestino").value==="poste-esquerdo");
+  d.getElementById("editDestino").value="trave";
+  click(d.getElementById("editSave"));
+  check("editor evento muda destino poste-esquerdo para trave auditado",
+    gameEvents().at(-1).destinoBaliza==="trave" &&
+    gameEvents().at(-1).edicoes.at(-1).antes.destinoBaliza==="poste-esquerdo");
+  click(d.querySelector('#liveViewNav [data-live-view="recolha"]'));
 
   check("video YouTube abre no segundo do evento com desfasamento",
     w.__ctx.videoUrlAt({videoUrl:"https://www.youtube.com/watch?v=abc123",videoOffsetSeconds:750},{t:60},5).includes("t=805"));
@@ -2460,6 +2616,7 @@ try {
   c5(b5("7x6"));
   c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); c5(b5("Golo"));
   c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="BA"));
+  c5(d5.getElementById("goalZoneSkip"));
   c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); c5(b5("Perda Bola"));
   check("7x6 manual persiste em dois eventos seguidos",
     saved5().events.length===2 && saved5().events.every(e=>e.situacao==="7x6") &&
@@ -2472,6 +2629,7 @@ try {
   c5(d5.querySelector('[data-select-team="Adversário"][data-select-player="10"]')); c5(d5.getElementById("seteGuiado"));
   c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="31"]')); c5(b5("Golo"));
   c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="7m"));
+  c5(d5.getElementById("goalZoneSkip"));
   const wiz=saved5().events.slice(-3);
   check("wizard 7m gera Igualdade Igualdade Superioridade na ordem",
     wiz.map(e=>e.resultado).join("|")==="7m|Exclusão 2'|Golo" &&
@@ -2481,6 +2639,7 @@ try {
   // pode ser Superioridade; forcar Igualdade manual e confirmar).
   c5(b5("Igualdade")); c5(d5.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]')); c5(b5("Defesa"));
   c5([...d5.querySelectorAll("#specialShots button")].find(b=>b.textContent.trim()==="7m"));
+  c5(d5.getElementById("goalZoneSkip"));
   check("7m directo sem wizard usa situação corrente, não força Superioridade",
     saved5().events.at(-1).tipo==="7m" && saved5().events.at(-1).situacao==="Igualdade");
   // Edicao geral: primeiro golo BA passa a adversario, Defesa 9m Centro, 42:15.
@@ -2580,6 +2739,7 @@ try {
   check("etapa4 TESTE resultado pendente seleccionado antes do mapa",
     dEtapa4.querySelector("#results .res.sel").dataset.r==="Golo" && testGame.events.length===0);
   cEtapa4([...dEtapa4.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
+  cEtapa4(dEtapa4.getElementById("goalZoneSkip"));
   check("etapa4 TESTE golo mapa conta marcador e evento",
     testGame.events.length===1 && testGame.events[0].resultado==="Golo" &&
     dEtapa4.getElementById("scoreLus").textContent==="1" &&
@@ -2675,6 +2835,7 @@ try {
   const maisEsquerda=zonas2a.reduce((a,r)=>Number(r.getAttribute("x"))<Number(a.getAttribute("x"))?r:a,zonas2a[0]);
   const maisDireita=zonas2a.reduce((a,r)=>Number(r.getAttribute("x"))>Number(a.getAttribute("x"))?r:a,zonas2a[0]);
   cEtapa4(maisEsquerda);
+  cEtapa4(dEtapa4.getElementById("goalZoneSkip"));
   check("2a parte campo normal Esq esquerda Dir direita zona guardada certa",
     maisEsquerda.dataset.zona==="Esq" && maisDireita.dataset.zona==="Dir" &&
     testGame.events[testGame.events.length-1].zona==="Esq" &&
@@ -2986,7 +3147,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.159.0")&&idx.includes("app.css?v=v8.159.0")&&
+      idx.includes("main.mjs?v=v8.160.0")&&idx.includes("app.css?v=v8.160.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3007,17 +3168,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.159.0')&&vig.includes('TARGET = "v8.159.0"')&&
+      idx.includes('js/atualizar.js?v=v8.160.0')&&vig.includes('TARGET = "v8.160.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.159.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.159.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.160.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.160.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.159.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.160.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -3696,10 +3857,11 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       d.getElementById(id).getBoundingClientRect=()=>guidedRect(pos-guidedY,height);
     });
     const guidedLast=()=>guidedScrolls[guidedScrolls.length-1]||{};
-    w.__ctx.store.goalZoneEnabled=true;
+    w.__ctx.store.goalZoneMode="desligado"; w.__ctx.store.goalZoneEnabled=false;
     click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
     check("auto-scroll atleta nao mexe se Resultado ja visivel",
       guidedScrolls.length===0&&guidedY===700);
+    w.__ctx.store.goalZoneMode="opcional"; w.__ctx.store.goalZoneEnabled=true;
     click(btn("Golo"));
     check("auto-scroll resultado remate move suave ao mapa abaixo cabecalho fixo",
       guidedLast().top===1452&&guidedLast().behavior==="smooth"&&
@@ -3711,7 +3873,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     click(d.getElementById("goalZoneSkip"));
     check("auto-scroll concluir evento volta planteis proximo",
       guidedLast().top===152&&guidedLast().behavior==="smooth");
-    w.__ctx.store.goalZoneEnabled=false;
+    w.__ctx.store.goalZoneMode="desligado"; w.__ctx.store.goalZoneEnabled=false;
     click(d.querySelector('[data-select-team="MinhaEquipa"][data-select-player="11"]'));
     check("auto-scroll seleccionar atleta move Resultado",
       guidedLast().top===1004&&guidedLast().behavior==="smooth");
@@ -4304,6 +4466,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const p4EventsBefore=p4Game.events.length;
     p4Zone.focus();
     p4Zone.dispatchEvent(new w.KeyboardEvent("keydown",{key:"Enter",bubbles:true}));
+    if(d.getElementById("goalZoneSkip")) click(d.getElementById("goalZoneSkip"));
     check("P4 campo teclado Enter regista zona focavel",
       p4Zone.getAttribute("role")==="button"&&p4Zone.getAttribute("tabindex")==="0"&&
       p4Zone.getAttribute("aria-label").includes("Penetração Centro")&&

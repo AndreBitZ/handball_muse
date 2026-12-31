@@ -1,7 +1,7 @@
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.159.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.159.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.159.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.159.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.160.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.160.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.160.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.160.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -48,7 +48,7 @@ const attackingTeamOf = e => {
 function eventFingerprint(e) {
   if (e?.id) return slug(e.id);
   const raw = [partOf(e), Math.round(Number(e?.t) || 0), e?.equipa || "",
-    e?.resultado || "", e?.tipo || "", e?.zona || "", e?.zonaBaliza || "",
+    e?.resultado || "", e?.tipo || "", e?.zona || "", e?.zonaBaliza || "", e?.destinoBaliza || "",
     e?.numero ?? "", cleanName(e?.jogadora || ""), e?.cipa || "",
     e?.situacao || "", e?.sistemaDefensivo || "",
     e?.contraparteNumero ?? "", cleanName(e?.contraparteJogadora || ""),
@@ -375,7 +375,7 @@ function baseClip(game, metadata, rosters, spec) {
     outcome: spec.outcome || resultLabel(main.resultado || ""),
     type: main.tipo || "",
     zone: zoneOf(main),
-    goalZone: main.zonaBaliza || "",
+    goalZone: main.zonaBaliza ? "baliza "+main.zonaBaliza : (main.destinoBaliza || ""),
     situation: main.situacao || "",
     system: main.sistemaDefensivo || "",
     playId: playRef?.playId || null, playVariantId: playRef?.variantId || null,

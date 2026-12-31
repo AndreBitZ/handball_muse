@@ -1,11 +1,12 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.159.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.159.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.159.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.159.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.159.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.160.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.160.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.160.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.160.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.160.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.160.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -230,8 +231,16 @@ export function renderSettingsTab(){
     Modo uma jogadora (scouting focado) activo. Só se activa/desactiva aqui nas Definições; no Ao vivo escolhes apenas a atleta focada.</label></p>
     <p class="hint"><label><input type="checkbox" id="fastModeDefault" ${ctx.store.fastModeDefault?"checked":""}>
     Modo registo rápido activo (sem minutos/substituições). Só se activa/desactiva aqui nas Definições e aplica-se ao jogo activo e aos jogos novos.</label></p>
-    <p class="hint"><label><input type="checkbox" id="goalZoneEnabled" ${ctx.store.goalZoneEnabled?"checked":""}>
-    Zona da baliza GR (opcional): toque extra só em remate enquadrado (golo/defesa), com botão Saltar. Desligado por defeito.</label></p>
+    <p class="hint"><label>Destino na baliza (7 8 9 / 4 5 6 / 1 2 3, postes/trave e fora)
+    <select id="goalZoneMode" aria-label="Destino na baliza: desligado, opcional ou obrigatório">
+      ${[["desligado","Desligado — resultado e zona de campo gravam logo"],
+         ["opcional","Opcional (predefinido) — atleta → zona de campo → destino, com Saltar"],
+         ["obrigatorio","Obrigatório — sem Saltar; destino sempre tocado"]]
+        .map(([v,l])=>`<option value="${v}"${HandballCourt.goalZoneModeOf(ctx.store)===v?" selected":""}>${l}</option>`).join("")}
+    </select></label><br>
+    Bola verde Golo predefinida; tocar alterna para X vermelho Defesa e volta a Golo após cada remate.
+    Tocar 1–9 grava Golo/Defesa, moldura grava Poste, à volta grava Fora. Saltar (só no opcional)
+    grava o Golo/Defesa do interruptor sem destino, sem atrasar.</label></p>
     <p class="hint"><label><input type="checkbox" id="playEnabled" ${ctx.store.playEnabled?"checked":""}>
     Jogada nomeada do Playbook (opcional, desligada por defeito): escolher no Ao vivo, fica nos eventos até mudar. Nunca obrigatória.</label></p>
     <p class="row"><button class="hm-btn" id="playbookOpenBtn">Abrir Playbook — biblioteca de jogadas</button></p>
@@ -294,8 +303,12 @@ export function renderSettingsTab(){
     },{snapshotKeys:["fastModeDefault","prefsUpdatedAt","games"]});
     save({touchGame:false});render();
   };
-  const gze=$("goalZoneEnabled");
-  if(gze)gze.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.goalZoneEnabled=!!gze.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["goalZoneEnabled","prefsUpdatedAt"]});save({touchGame:false});render();};
+  const gzm=$("goalZoneMode");
+  if(gzm)gzm.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
+    store.goalZoneMode=["desligado","opcional","obrigatorio"].includes(gzm.value)?gzm.value:"opcional";
+    store.goalZoneEnabled=store.goalZoneMode!=="desligado";
+    store.prefsUpdatedAt=new Date().toISOString();
+  },{snapshotKeys:["goalZoneEnabled","goalZoneMode","prefsUpdatedAt"]});save({touchGame:false});render();};
   const ple=$("playEnabled");
   if(ple)ple.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.playEnabled=!!ple.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["playEnabled","prefsUpdatedAt"]});save({touchGame:false});render();};
   const ven=$("voiceEnabled");

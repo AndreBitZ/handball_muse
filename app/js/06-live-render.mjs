@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.159.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.159.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.159.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.160.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.160.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);
@@ -287,10 +287,16 @@ function renderPlayers(){
     ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
       g.team=team; g.player=pl;
     },{validate:"court",team});
+    if(ctx.pendingShot&&(ctx.pendingShot.team!==team||
+        String(ctx.pendingShot.numero)!==String(pl?pl[0]:""))){
+      ctx.pendingShot=null;ctx.pendingResult=null;
+      const picker=$("goalZonePicker"); if(picker)picker.innerHTML="";
+      mostrarMensagem("Jogadora mudou com o destino aberto: remate cancelado, nada gravado. Repete atleta → zona de campo → destino.");
+    }
     save(); renderPlayers();
     const wiz=wizardValido();
     if(wiz&&(wiz.step===1||wiz.step===2))guidedLiveScroll("#seteGuiado");
-    else if(SHOT_RESULTS.includes(ctx.pendingResult))guidedLiveScroll("#courtCard");
+    else if(SHOT_RESULTS.includes(ctx.pendingResult)||HandballCourt.goalZoneModeOf(ctx.store)!=="desligado")guidedLiveScroll("#courtCard");
     else guidedLiveScroll("#results",{offset:48});
   });
   document.querySelectorAll("[data-court]").forEach(b=>b.onclick=()=>{
@@ -476,27 +482,106 @@ function renderPlayPicker(){
     save();renderPlayPicker();});
 }
 const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","Meio Dir","Baixo Esq","Baixo Centro","Baixo Dir"];
-function finishShot(tipo,zona){
+// Destino na baliza v8.160.0: atleta -> zona de campo -> destino.
+// Bola verde Golo predefinida; tocar alterna X vermelho Defesa; apos
+// cada remate volta a Golo. Celula 1-9 grava o interruptor, moldura
+// grava Poste e a volta grava Fora, sempre resultado canonico
+// Golo/Defesa/"Fora / Poste". Pre-escolher Defesa/Fora nos botoes
+// continua a funcionar (Defesa pre-marca o interruptor; Fora/Poste
+// pre-escolhido grava logo, sem detalhe inventado).
+function finishShot(tipo,zona,voiceDest){
   const wiz=wizardValido();
   const wizardShot = !!(wiz&&wiz.step===3&&tipo==="7m"&&ctx.game.team===wiz.team);
   const shotExtra = wizardShot?{situacao:"Superioridade",wizardToken:wiz.id}:null;
-  if(ctx.store.goalZoneEnabled && ["Golo","Defesa"].includes(ctx.pendingResult)){
-    ctx.pendingShot={tipo,zona,extra:shotExtra};
-    $("goalZonePicker").innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>Zona da baliza (opcional)</b> — onde entrou / foi defendida. Podes saltar.</p>
-      ${HandballCourt.goalSvg({}, {interactive:true})}
-      <p class="hint">Baliza oficial de andebol: 3 m de largura por 2 m de altura, postes e trave de 8 cm às riscas vermelhas e brancas.</p>
-      <p><button class="hm-btn" id="goalZoneSkip" style="width:100%;padding:12px;font-weight:800">Saltar zona da baliza</button></p>`;
-    guidedLiveScroll("#goalZonePicker");
-    $("goalZonePicker").querySelectorAll("[data-goal-zone]").forEach(b=>{
-      const pick=()=>{const ps=ctx.pendingShot;if(!ps)return;
-        if(addEvent(ps.tipo,ps.zona,Object.assign({},ps.extra||{},{zonaBaliza:b.dataset.goalZone}))){
-          ctx.pendingShot=null;$("goalZonePicker").innerHTML="";}};
-      b.onclick=pick; b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};});
-    $("goalZoneSkip").onclick=()=>{const ps=ctx.pendingShot;if(!ps)return;
-      if(addEvent(ps.tipo,ps.zona,ps.extra||undefined)){ctx.pendingShot=null;$("goalZonePicker").innerHTML="";}};
+  const mode=HandballCourt.goalZoneModeOf(ctx.store);
+  if(voiceDest&&(voiceDest.zonaBaliza||voiceDest.destinoBaliza))
+    return addEvent(tipo,zona,Object.assign({},shotExtra||{},voiceDest));
+  if(mode==="desligado"||ctx.pendingResult==="Fora / Poste")
+    return addEvent(tipo,zona,shotExtra||undefined);
+  if(ctx.pendingResult&&!["Golo","Defesa"].includes(ctx.pendingResult)){
+    mostrarMensagem("Resultado sem remate já escolhido. Toca no resultado outra vez ou escolhe Golo/Defesa antes da zona de campo.");
     return false;
   }
-  return addEvent(tipo,zona,shotExtra||undefined);
+  if(!ctx.game.player){mostrarMensagem("Escolhe primeiro a jogadora.");return false;}
+  const ps={tipo,zona,extra:shotExtra,mode,
+    outcome:ctx.pendingResult==="Defesa"?"Defesa":"Golo",
+    team:ctx.game.team,
+    numero:ctx.game.player[0],cipa:ctx.game.player[2]?String(ctx.game.player[2]):null,
+    jogadora:ctx.game.player[1]};
+  ctx.pendingShot=ps;
+  const zonaLabel=tipo+(zona?" "+zona:"");
+  const picker=$("goalZonePicker");
+  const toggleHtml=()=>ps.outcome==="Golo"
+    ?`<span class="goalToggleIcon" aria-hidden="true">●</span><span>Golo</span><small>toca para Defesa</small>`
+    :`<span class="goalToggleIcon" aria-hidden="true">✕</span><span>Defesa</span><small>toca para Golo</small>`;
+  picker.innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>4 · Destino na baliza</b> —
+      ${escHtml(ps.team==="MinhaEquipa"?homeLabel():oppLabel())} nº${escHtml(ps.numero)} ${escHtml(nomeCurto(ps.jogadora||""))}
+      · ${escHtml(zonaLabel)}. Toca 1–9, na moldura (Poste) ou à volta (Fora).</p>
+    <button type="button" id="goalOutcomeToggle" class="hm-btn goalToggle ${ps.outcome==="Golo"?"golo":"defesa"}"
+      aria-pressed="${ps.outcome==="Defesa"}" aria-label="Resultado do remate enquadrado: ${ps.outcome}. Tocar alterna Golo e Defesa">${toggleHtml()}</button>
+    ${HandballCourt.goalDestinoSvg()}
+    <p class="hint">Baliza 3 m × 2 m, numerada 7 8 9 / 4 5 6 / 1 2 3. Faixa da moldura alargada para o toque no pavilhão.</p>
+    <div class="goalFallbackRow">
+      <button type="button" class="hm-btn goalPosteBtn" id="goalPosteBtn">Poste</button>
+      <button type="button" class="hm-btn goalForaBtn" id="goalForaBtn">Fora</button>
+    </div>
+    <div class="goalSkipRow">
+      ${mode==="opcional"?`<button type="button" class="hm-btn" id="goalZoneSkip">Saltar destino — gravar ${ps.outcome} sem zona da baliza</button>`:""}
+      <button type="button" class="hm-btn" id="goalZoneCancel">Cancelar remate</button>
+    </div>`;
+  guidedLiveScroll("#goalZonePicker");
+  const record=(resultado,extraDest)=>{
+    if(ctx.pendingShot!==ps)return false;
+    if(ctx.game.team!==ps.team||!ctx.game.player||
+        String(ctx.game.player[0])!==String(ps.numero)||
+        (ps.cipa&&String(ctx.game.player[2]||"")!==ps.cipa)){
+      ctx.pendingShot=null;ctx.pendingResult=null;picker.innerHTML="";
+      mostrarMensagem("Jogadora mudou com o destino aberto: remate cancelado, nada gravado. Repete atleta → zona de campo → destino.");
+      return false;
+    }
+    ctx.pendingResult=resultado;
+    const ok=addEvent(ps.tipo,ps.zona,Object.assign({},ps.extra||{},extraDest));
+    if(ok){
+      ctx.pendingShot=null;
+      const ev=ctx.game.events[ctx.game.events.length-1];
+      picker.innerHTML=`<div class="goalConfirm" data-goal-confirm="${escHtml(HandballCourt.outcomeKindOf(ev))}">
+        <p class="hint"><b>${escHtml(resultLabel(ev.resultado))}</b> · ${escHtml(zonaLabel)} → ${escHtml(HandballCourt.destinoLabel(ev)||"sem destino registado")}
+        · trajectória ${HandballCourt.outcomeKindOf(ev)==="golo"?"verde":HandballCourt.outcomeKindOf(ev)==="defesa"?"vermelha":HandballCourt.outcomeKindOf(ev)==="poste"?"âmbar":"cinzenta"}.
+        Desfazer e Editar (Time Line) continuam a funcionar. Próximo remate volta a Golo.</p>
+        ${HandballCourt.trajectoriaSvg(ev)}</div>`;
+    }
+    return ok;
+  };
+  const toggle=$("goalOutcomeToggle");
+  toggle.onclick=()=>{
+    ps.outcome=ps.outcome==="Golo"?"Defesa":"Golo";
+    toggle.className="hm-btn goalToggle "+(ps.outcome==="Golo"?"golo":"defesa");
+    toggle.innerHTML=toggleHtml();
+    toggle.setAttribute("aria-pressed",String(ps.outcome==="Defesa"));
+    toggle.setAttribute("aria-label","Resultado do remate enquadrado: "+ps.outcome+". Tocar alterna Golo e Defesa");
+    const skip=$("goalZoneSkip");
+    if(skip)skip.textContent="Saltar destino — gravar "+ps.outcome+" sem zona da baliza";
+  };
+  picker.querySelectorAll("[data-goal-cell]").forEach(b=>{
+    const pick=()=>record(ps.outcome,{zonaBaliza:b.dataset.goalCell,destinoBaliza:null});
+    b.onclick=pick;
+    b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};
+  });
+  picker.querySelectorAll("[data-destino-baliza]").forEach(b=>{
+    const pick=()=>record("Fora / Poste",{zonaBaliza:null,destinoBaliza:b.dataset.destinoBaliza});
+    b.onclick=pick;
+    b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};
+  });
+  $("goalPosteBtn").onclick=()=>record("Fora / Poste",{zonaBaliza:null,destinoBaliza:"poste"});
+  $("goalForaBtn").onclick=()=>record("Fora / Poste",{zonaBaliza:null,destinoBaliza:"fora"});
+  const skip=$("goalZoneSkip");
+  if(skip)skip.onclick=()=>record(ps.outcome,{zonaBaliza:null,destinoBaliza:null});
+  $("goalZoneCancel").onclick=()=>{
+    ctx.pendingShot=null;ctx.pendingResult=null;picker.innerHTML="";
+    mostrarMensagem("Remate cancelado. Nada foi gravado.");
+    guidedLiveScroll("#liveRostersCard");
+  };
+  return false;
 }
 function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
@@ -507,7 +592,9 @@ function renderResults(){
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     ctx.pendingResult = b.dataset.r;
     if(SHOT_RESULTS.includes(ctx.pendingResult)){ renderResults();
-      $("flowHint").innerHTML = '<span class="warn">Agora toca no mapa onde foi o remate.</span>';
+      $("flowHint").innerHTML = '<span class="warn">Agora toca na zona de campo onde foi o remate'+
+        (HandballCourt.goalZoneModeOf(ctx.store)!=="desligado"&&ctx.pendingResult!=="Fora / Poste"
+          ?"; a seguir o destino na baliza (● Golo predefinido, ✕ Defesa ao tocar).":".")+'</span>';
       guidedLiveScroll("#courtCard");
     } else addEvent(null,null);
   });
@@ -521,7 +608,9 @@ function renderCourt(){
     + `<g transform="scale(30)">${HandballCourt.halfCourtLinesSvg()}</g>`;
   document.querySelectorAll(".zone").forEach(r => {
     const pick=() => {
-      if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
+      if(!ctx.pendingResult&&HandballCourt.goalZoneModeOf(ctx.store)==="desligado"){
+        mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
+      if(!ctx.game.player){ mostrarMensagem("Escolhe primeiro a jogadora."); return; }
       finishShot(r.dataset.tipo, r.dataset.zona); };
     r.onclick=pick;
     r.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};
@@ -529,7 +618,9 @@ function renderCourt(){
   const specialLabel={"CA 1ª":"CA1","CA 2ª":"CA2","CA 3ª":"CA3","7m":"7m","BA":"BA"};
   $("specialShots").innerHTML = SPECIAL.map(s => `<button class="hm-btn res" data-tipo="${s}" title="${s}" aria-label="${s}">${specialLabel[s]||s}</button>`).join("");
   document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {
-    if(!ctx.pendingResult){ mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
+    if(!ctx.pendingResult&&HandballCourt.goalZoneModeOf(ctx.store)==="desligado"){
+      mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
+    if(!ctx.game.player){ mostrarMensagem("Escolhe primeiro a jogadora."); return; }
     finishShot(b.dataset.tipo, null); });
 }
 function teamStats(team){

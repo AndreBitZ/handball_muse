@@ -1,9 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.159.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.159.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.159.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.159.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.159.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.159.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.160.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.160.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.160.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.160.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.160.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.160.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
@@ -269,9 +269,11 @@ export function renderCampeonatosTab() {
       <option value="">Todas as equipas do campeonato</option>
       ${mapTeams.map(t => `<option${t.name === sel.mapTeam ? " selected" : ""}>${escHtml(t.name)}</option>`).join("")}</select></label>
     <div class="relFocusGrid"><article class="hm-card relFocusCard"><h4>Ataque — golos/remates por zona</h4>
-      ${HandballCourt.shotZoneMapSvg(mapCells(atkZones, false))}</article>
+      ${HandballCourt.shotZoneMapSvg(mapCells(atkZones, false),{interactive:true})}</article>
     <article class="hm-card relFocusCard"><h4>Defesa/GR — defesas/remates enquadrados por zona</h4>
-      ${HandballCourt.shotZoneMapSvg(mapCells(defZones, true))}</article></div>
+      ${HandballCourt.shotZoneMapSvg(mapCells(defZones, true),{interactive:true})}</article></div>
+    <p class="hint">Toca numa zona de campo para filtrar o destino na baliza dessa zona.</p>
+    <div id="champGoalConsult"></div>
     <p class="hint">Campo sempre normal, nunca espelhado. Cor encolhida pela amostra; 1/1 não parece 18/20.${unknownShots ? ` ${unknownShots} remate(s) sem tipo/zona ficam fora do mapa, dentro do denominador das tabelas.` : ""}</p>`
     : `<p class="emptyState">Sem jogos obtidos para mapa neste campeonato.</p>`;
 
@@ -355,6 +357,11 @@ export function renderCampeonatosTab() {
   const back = $("champBack");
   if (back) back.onclick = () => { view = "cards"; renderCampeonatosTab(); };
   const mt = $("champMapTeam"); if (mt) mt.onchange = () => { sel.mapTeam = mt.value; renderCampeonatosTab(); };
+  HandballCourt.mountGoalConsult($("champGoalConsult"),"campeonato",
+    finished.flatMap(g=>(g.events||[]).map(e=>({...e,
+      _equipaLabel:e.equipa==="MinhaEquipa"?g.teamName:g.oppName})))
+      .filter(e=>!sel.mapTeam||e._equipaLabel===sel.mapTeam),
+    {title:"Destino na baliza — "+(sel.mapTeam||"todas as equipas do campeonato")},panel);
   const tt = $("champTrendTeam"); if (tt) tt.onchange = () => { sel.trendTeam = tt.value; renderCampeonatosTab(); };
 }
 export const api = registerModule("43-campeonatos.mjs", { renderCampeonatosTab }, "campeonatos");

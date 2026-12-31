@@ -123,8 +123,9 @@ for (const name of pureFiles) {
 {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
-  if (cssBytes > 238000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto glass premium/gestao/plantel-perfil 238000; remover CSS morto/duplicado`);
+  // v8.160.0: +7 KB destino na baliza (picker/consulta partilhada).
+  if (cssBytes > 245000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto glass premium/gestao/plantel-perfil/destino 245000; remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -383,7 +384,7 @@ for (const name of pureFiles) {
     throw new Error("app.css sem componente comum estrutural hm-card blocoF");
 }
 
-console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa5 · premium etapa2`);
+console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · módulos dentro do tecto · núcleo puro isolado · estado central etapa 3 · dominios etapa 4 · componentes/CSS etapa 5 · adaptadores etapa 6 · qualidade etapa 7 · mutacoes etapas A/B/C · componentes unicos bloco D · fornecedores/tipos bloco E · tipos app inteira/cartoes bloco F · ponta-a-ponta bloco1 · docs produto/design/seguranca bloco2 · manutencao semanal bloco3 · redesign etapa5 · premium etapa2 · destino baliza`);
 
 // Bloco 1 Boris Cherny: verificacao ponta a ponta segura nao pode sair
 // da rotina. Skill + doc + script sintetico + integracao na qualidade.
@@ -527,6 +528,29 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if(!css.includes(needle))throw new Error("premium etapa2 sem "+needle);
   const gradients=(css.match(/linear-gradient|radial-gradient/g)||[]).length;
   if(gradients>80)throw new Error("gradientes a mais no premium etapa2+glass: "+gradients);
+}
+
+// Destino na baliza v8.160.0: componente partilhado unico propagado a
+// Ao vivo Mapas, terminado, equipa, atleta/GR, relatorios e Campeonatos.
+{
+  const readJs=n=>fs.readFileSync(path.join(root,"app/js",n),"utf8");
+  const court=readJs("01b-campo-oficial.mjs");
+  for(const needle of ["GOAL_CELLS","goalDestinoSvg","destinoStats",
+      "goalConsultHtml","mountGoalConsult","normalizeGoalZonePrefs",
+      "trajectoriaSvg","Cobertura do destino"])
+    if(!court.includes(needle))throw new Error("destino baliza sem "+needle);
+  for(const [file,needle] of [["06f-live-mapas-plusminus.mjs","liveGoalConsult"],
+      ["04d-jogo-terminado.mjs","finishedGoalConsult"],
+      ["04c-perfil-equipa.mjs","teamGoalConsult"],
+      ["04b-perfil-atleta.mjs","athleteGoalConsult"],
+      ["05-relatorios-fap.mjs","scoutGoalConsult"],
+      ["43-campeonatos.mjs","champGoalConsult"],
+      ["06-live-render.mjs","goalOutcomeToggle"],
+      ["07a-exportacao.mjs","destino_baliza"],
+      ["06e-live-eventos.mjs","editDestino"],
+      ["08c-definicoes.mjs","goalZoneMode"]])
+    if(!readJs(file).includes(needle))
+      throw new Error("destino baliza nao propagado: "+file+" sem "+needle);
 }
 
 // Arquitectura etapa 7: qualidade/CI/orcamentos nao podem regredir para

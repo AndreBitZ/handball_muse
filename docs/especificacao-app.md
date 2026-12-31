@@ -6,7 +6,7 @@ Substitui a folha muse_andebol quando estiver provada. Até lá, a folha é a fe
 
 Registar um evento em 3 toques, sem perder informação face à folha:
 
-- **Remate**: número da jogadora → resultado → toque no mapa do campo (dá Tipo + Zona).
+- **Remate**: atleta → zona de campo (Tipo + Zona) → destino na baliza 7 8 9 / 4 5 6 / 1 2 3 (● Golo predefinido, ✕ Defesa ao tocar; moldura Poste, à volta Fora; Saltar no modo opcional). Ver `definicoes.md`.
 - **Evento sem remate**: número da jogadora → resultado. Acabou.
 
 ## Requisitos

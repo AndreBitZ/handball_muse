@@ -8,6 +8,33 @@ Aplicam-se à letra na folha muse_andebol, na web app e em todos os relatórios.
 - **BA** = Baliza Aberta.
 - **Situação numérica**: Igualdade, Superioridade, Inferioridade, 7x6. Depois de uma exclusão, a equipa excluída joga em Inferioridade e a outra em Superioridade até ao regresso da jogadora.
 
+## Destino do remate na baliza (v8.160.0)
+
+- Fluxo: **atleta → zona de campo → destino na baliza grande 3×3**, numerada
+  visualmente **7 8 9 / 4 5 6 / 1 2 3**. Zonas de campo mantêm-se
+  (Ponta/Penetração/Pivot/6m/9m Esq-Centro-Dir, CA, 7m, BA).
+- **● verde Golo predefinido**; tocar alterna para **✕ vermelho Defesa**; a
+  palavra Golo/Defesa está sempre visível e volta a Golo após cada remate.
+  Tocar 1–9 grava o interruptor; tocar na **moldura** (faixa alargada)
+  grava **Poste** automático; tocar **fora esquerda/direita/cima** grava
+  **Fora** automático. Botões explícitos Poste/Fora são o recurso.
+- Definição **desligado / opcional (predefinido) / obrigatório**. No opcional,
+  **Saltar** grava o Golo/Defesa do interruptor sem destino, sem atrasar.
+  Migração: sem modo guardado fica opcional (o desligado antigo era
+  indistinguível do defeito); desligar passa a ser explícito e preservado.
+- Guarda-se `zonaBaliza` "1"–"9" em Golo/Defesa e `destinoBaliza`
+  (poste-esquerdo/direito, trave, poste, fora-esquerda/direita/cima, fora)
+  em Fora/Poste. O **resultado canónico não muda** (Golo/Defesa/Fora-Poste):
+  GR só conta Golo/Defesa, xG/rating/histórico intactos. Zonas antigas
+  ("Alto Esq"…) lêem-se como 7… sem reescrever eventos.
+- Consulta em Mapas (ao vivo, terminado, equipa, atleta/GR, relatórios,
+  Campeonatos): tocar zona de campo filtra; heatmap células
+  golos/defesas/eficácia com denominador, postes na moldura, foras à volta,
+  linhas zona→destino (espessura = quantidade; verde golo, vermelho defesa,
+  âmbar poste, cinzento fora), modos Heatmap/Linhas/Ambos e filtros
+  equipa/atleta/GR/tipo/situação/bloco. Cobertura sempre com denominador;
+  remate antigo/saltado sem destino não é inventado nem repartido.
+
 ## PACE
 
 - Um ataque é o registo de cada linha.
