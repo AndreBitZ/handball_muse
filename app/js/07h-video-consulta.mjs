@@ -1,8 +1,8 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.157.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.157.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.157.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.157.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.157.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.158.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.158.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.158.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.158.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.158.0";
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];
@@ -23,11 +23,11 @@ const normalizeGameKeys = (...args) => callModule("normalizeGameKeys", ...args);
 const save = (...args) => callModule("save", ...args);
 const renderCloud = (...args) => callModule("renderCloud", ...args);
 const setTab = (...args) => callModule("setTab", ...args);
-import { deviceRole } from "./07b-drive-config.mjs?v=v8.157.0";
-import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.157.0";
-import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.157.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.157.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.157.0";
+import { deviceRole } from "./07b-drive-config.mjs?v=v8.158.0";
+import { automaticClipRows, clipCategoryLabel, clipConfidenceText, clipHealthBadge, clipHealthFor, clipPersonText, clipReviewShared, clipStatusBadge, postgameMeta } from "./07c-video-base-cortes.mjs?v=v8.158.0";
+import { openClipEditor, reviewClipsAction, sessionCode, writePostgameVideo } from "./07i-video-revisao-bind.mjs?v=v8.158.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.158.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.158.0";
 // __HM_BODY__
 // Etapa 7: consulta no iPad por timestamps YouTube, sequencia de cortes,
 // filtros premium e Minha seleccao/listas guardadas. As seleccoes vivem

@@ -1,10 +1,4 @@
-// handball_muse 00d-componentes-ui.mjs - componentes de apresentacao.
-// Arquitectura etapa 5 + bloco D: botoes, cartoes, abas, chips, mapas,
-// dialogos e toast nascem aqui com classes hm-* unicas (sem aliases
-// legados card/primary/chip/tabBtn/tabPanel/shotZoneMap/appToast/
-// appConfirm*). Nao conhece dados, estado, Drive nem estatistica;
-// texto/atributos sao escapados. bodyHtml/svgHtml sao HTML interno ja
-// construido/escapado pelo chamador.
+// Componentes hm-*; texto/atributos escapados.
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
@@ -36,8 +30,6 @@ const dataAttrs = (data = {}) => Object.entries(data)
     return ` data-${name}="${esc(value === true ? "" : value)}"`;
   }).join("");
 
-// Atributos genericos escapados (aria-*, title, style, role, tabindex);
-// nomes fora de [a-z0-9-] sao recusados, nunca injectados crus.
 const genericAttrs = (attrs = {}) => Object.entries(attrs)
   .filter(([key, value]) => /^[a-z][a-z0-9-]*$/i.test(key) &&
     value !== undefined && value !== null && value !== false)
@@ -106,8 +98,6 @@ export function uiTabPanel({
     `${title ? `<h3 class="videoPanelTitle">${esc(title)}</h3>` : ""}${bodyHtml}</div>`;
 }
 
-// Variante para templates historicos que acrescentam o corpo e fecham
-// o painel mais abaixo; mesma marcacao/classes de uiTabPanel.
 export function uiTabPanelOpen(options = {}) {
   return uiTabPanel(options).replace(/<\/div>$/, "");
 }
@@ -132,8 +122,6 @@ export function uiMapShell({ svgHtml = "", legendHtml = "", className = "",
     `${genericAttrs(attrs)}>${svgHtml}${legendHtml}</div>`;
 }
 
-// Dialogo por DOM/textContent: a mensagem nunca passa por innerHTML.
-// O chamador fica dono de foco, teclado e resolucao da promessa.
 export function mountConfirmDialog(doc, {
   message = "", confirmLabel = "Confirmar", cancelLabel = "Cancelar"
 } = {}) {
@@ -164,7 +152,35 @@ export function mountConfirmDialog(doc, {
   return { overlay, card, text, row, cancel, ok };
 }
 
+const premiumSeen=new Set();
+/** @param {any} root */
+export function enhancePremium(root=document){
+ if(typeof document==="undefined"||!root?.querySelectorAll)return;
+ const reduced=typeof matchMedia==="function"&&matchMedia("(prefers-reduced-motion: reduce)").matches;
+ if(reduced||typeof requestAnimationFrame!=="function")return;
+ root.querySelectorAll(".heroStat b").forEach(el=>{
+  if(el.closest("#panel-live")||el.dataset.counted)return;
+  const target=Number(String(el.textContent).replace(/[^0-9]/g,""));
+  const key=(el.closest("[id]")?.id||"")+"|"+(el.nextElementSibling?.textContent||"");
+  el.dataset.counted="1"; if(!target||target<2||premiumSeen.has(key))return;
+  premiumSeen.add(key); const start=performance.now();
+  const tick=now=>{const t=Math.min(1,(now-start)/550);
+   el.textContent=Math.round(target*(1-Math.pow(1-t,3))).toLocaleString("pt-PT");
+   if(t<1)requestAnimationFrame(tick)}; requestAnimationFrame(tick);
+ });
+}
+if(typeof document!=="undefined"){
+ let raf=0;
+ document.addEventListener("pointermove",e=>{
+  const card=e.target.closest?.("#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard");
+  if(!card||raf)return; raf=requestAnimationFrame(()=>{raf=0;const r=card.getBoundingClientRect();
+   card.style.setProperty("--mx",((e.clientX-r.left)/r.width*100)+"%");
+   card.style.setProperty("--my",((e.clientY-r.top)/r.height*100)+"%")});
+ },{passive:true});
+ const start=()=>{enhancePremium();new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{const el=/** @type {any} */(n);if(el.nodeType===1&&(el.matches?.(".heroStat")||el.querySelector?.(".heroStat b")))enhancePremium(el)}))).observe(document.body,{childList:true,subtree:true})};
+ document.body?start():document.addEventListener("DOMContentLoaded",start,{once:true});
+}
 export const HandballUI = Object.freeze({
   UI_CLASSES, cx, uiButton, uiCard, uiTabs, uiTabPanel, uiTabPanelOpen, uiChip,
-  uiMapShell, mountConfirmDialog
+  uiMapShell, mountConfirmDialog, enhancePremium
 });

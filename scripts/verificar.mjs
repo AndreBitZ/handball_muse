@@ -576,7 +576,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     throw new Error("README sem ligacao manutencao bloco3");
 }
 
-// Playbook etapa 1 + menu Principal (v8.157.0): biblioteca nomeada por
+// Playbook etapa 1 + menu Principal (v8.158.0): biblioteca nomeada por
 // ambito, CRUD na vista propria (Definicoes so toggle/atalho, sem
 // duplicacao), fragmento Drive proprio e picker ao vivo filtrado. Sem
 // dados embutidos: modulo puro nasce vazio e nao conhece equipas/jogadas.

@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.157.0: Clubes/tombstones + adopcao descendente Mac sem
+// Orcamentos v8.158.0: Clubes/tombstones + adopcao descendente Mac sem
 // subir tectos (helper partilhado + trim comentarios; margem JS curta).
 // Antes v8.155.0: subida consciente ~90 KB sincronizacao inteligente
 // por ascendencia (46/46b registos/conflitos + integracao Drive/UI;
@@ -33,10 +33,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_720_000,       // sync v8.155.0; Playbook v8.157.0 sem subir
-  jsBytes: 2_442_000,        // sync v8.155.0; Playbook v8.157.0 sem subir
+  appBytes: 2_720_000,       // sync v8.155.0; Playbook v8.158.0 sem subir
+  jsBytes: 2_442_000,        // sync v8.155.0; Playbook v8.158.0 sem subir
   cssBytes: 238_000,         // glass premium + plantel/perfil
-  precacheBytes: 2_708_000,  // sync v8.155.0; Playbook v8.157.0 sem subir
+  precacheBytes: 2_708_000,  // sync v8.155.0; Playbook v8.158.0 sem subir
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
