@@ -12,6 +12,7 @@ const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
 const jsFiles = [...walk(path.join(root, "app/js")), path.join(root, "app/sw.js"),
   path.join(root, "teste-core.mjs"), path.join(root, "teste-app.js"),
   path.join(root, "teste-drive.js"), path.join(root, "teste-fragmentos.js"), path.join(root, "teste-nucleo-puro.mjs"), path.join(root, "teste-contratos.mjs"),
+  path.join(root, "teste-propriedades-sync.mjs"),
   path.join(root, "teste-harness.js"), path.join(root, "scripts/verificar.mjs"),
   path.join(root, "scripts/qualidade.mjs"),
   path.join(root, "scripts/verificacao-ponta-a-ponta.mjs")];
@@ -1003,4 +1004,35 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if (!frag.includes(needle)) throw new Error("fragmentos sem reparacao " + needle);
   if (safety.includes('assessment.warnings.push("Ascendência provada'))
     throw new Error("aviso falso ascendencia provada voltou");
+}
+
+// Contratos de efeitos (Blood adaptado): toda a accao declara
+// le/escreve/rede; guarda runtime recusa e repoe escrita fora de ambito.
+{
+  const central=fs.readFileSync(path.join(root,"app/js/00c-estado-central.mjs"),"utf8");
+  const contexto=fs.readFileSync(path.join(root,"app/js/contexto.mjs"),"utf8");
+  const contratos=fs.readFileSync(path.join(root,"teste-contratos.mjs"),"utf8");
+  const actionKeys=[...central.matchAll(/^  ([A-Z_]+): "(?:domain|navigation|session)\//gm)].map(m=>m[1]);
+  const effectKeys=new Set([...central.matchAll(/"([A-Z_]+)"/g)].map(m=>m[1]));
+  for(const key of actionKeys)
+    if(!effectKeys.has(key)) throw new Error("accao sem contrato de efeitos: "+key);
+  for(const needle of ["CENTRAL_ACTION_EFFECTS","le:Object.freeze","escreve:Object.freeze","rede"])
+    if(!central.includes(needle)) throw new Error("contratos efeitos sem "+needle);
+  for(const needle of ["effectGuardStart","effectGuardCheck","escrita fora de ambito","actionEffects: EFFECTS"])
+    if(!contexto.includes(needle)) throw new Error("guarda efeitos sem "+needle);
+  if(!contratos.includes("contratos efeitos accoes le escreve rede"))
+    throw new Error("teste contratos efeitos em falta");
+  const propriedades=fs.readFileSync(path.join(root,"teste-propriedades-sync.mjs"),"utf8");
+  const qualidade=fs.readFileSync(path.join(root,"scripts/qualidade.mjs"),"utf8");
+  for(const needle of ["seed=0x","diffFragments","tombstone","apagar-vs-editar"])
+    if(!propriedades.includes(needle)) throw new Error("propriedades sync sem "+needle);
+  if((qualidade.match(/teste-propriedades-sync\.mjs/g)||[]).length<2)
+    throw new Error("qualidade sem propriedades sync no rapido e completo");
+  // Mutadores nao fazem rede: fetch dentro de callback mutate* e efeito
+  // nao declarado (rede vive nos adaptadores/sync, fora da transaccao).
+  for(const file of walk(path.join(root,"app/js"))){
+    const text=fs.readFileSync(file,"utf8");
+    if(/mutate(?:Game|Store)\([^)]*=>\{[^}]*\bfetch\s*\(/s.test(text))
+      throw new Error(path.relative(root,file)+" faz fetch dentro de mutador sem efeito rede");
+  }
 }

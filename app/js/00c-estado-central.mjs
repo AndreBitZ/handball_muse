@@ -58,6 +58,76 @@ export const CENTRAL_ACTION_TYPES = Object.freeze({
   VOICE_PENDING_CHANGED: "session/voice-pending-changed"
 });
 
+
+// Contratos de efeitos (ideia Blood adaptada, sem mudar linguagem):
+// cada accao declara le/escreve/rede. Escrita e verificada em
+// camada de contexto por dominio de topo; "!" nega, "*" e ambito total
+// declarado (substituicao/migracao/sync), rede nunca implicita.
+const fx=(le,escreve,rede="nenhuma")=>Object.freeze({
+  le:Object.freeze(le.split(" ")),escreve:Object.freeze(escreve.split(" ")),rede});
+const FX_GROUPS=[
+ [["STORE_REPLACED","STORE_MIGRATED"],fx("store.*","store.*","local")],
+ [["STORE_ADOPTED","STORE_IMPORTED","STORE_RESTORED","STORE_SYNC_MERGED"],
+  fx("store.*","store.*","drive")],
+ [["GAME_SELECTED"],"domain.game","domain.game"],
+ [["EVENT_ADDED","EVENT_UPDATED","EVENT_REMOVED","EVENTS_REORDERED"],
+  fx("game.events game.rosters","game.events game.deletedEventIds game.updatedAt")],
+ [["ROSTER_REPLACED"],
+  fx("game.rosters store.atletas store.fap","game.!events game.!clockElapsed game.!clockStart game.!finished game.!part")],
+ [["COURT_CHANGED"],
+  fx("game.rosters game.onCourtByTeam","game.onCourt game.onCourtByTeam game.gr game.grAdv game.situacao game.situacaoManual game.lineupStints game.minutesByCourt game.minutesByCipa game.plusMinusCoverageStart game.courtFlip game.updatedAt")],
+ [["MINUTES_TICKED"],
+  fx("game.onCourtByTeam game.rosters","game.minutesByCourt game.minutesByCipa game.lineupStints game._minSave game.updatedAt")],
+ [["LINEUP_STINTS_CHANGED"],
+  fx("game.onCourtByTeam game.clockElapsed","game.lineupStints game.plusMinusCoverageStart game.courtFlip game.updatedAt")],
+ [["GAME_PATCHED"],
+  fx("game.* store.playbook","game.!events game.!deletedEventIds game.!rosters game.!onCourt game.!onCourtByTeam game.!minutesByCourt game.!minutesByCipa game.!lineupStints")],
+ [["CLOCK_CHANGED"],
+  fx("game.part game.events","game.clockElapsed game.clockStart game.clockHeartbeatAt game.realStartedAt game.realEndedAt game.realTimeline game.lineupStints game.minutesByCourt game.minutesByCipa game._idleWarned game._minSave game._clockStarted game.updatedAt")],
+ [["GAME_LIFECYCLE_CHANGED"],
+  fx("game.events game.rosters","game.finished game.part game.clockElapsed game.clockStart game.clockHeartbeatAt game.realStartedAt game.realEndedAt game.realTimeline game.lineupStints game.minutesByCourt game.minutesByCipa game.preGameSnapshot game.derivedKey game.derivedRevision game._clockStarted game.courtFlip game.updatedAt store.current store.activeGameId store.uiTab")],
+ [["GAME_ADDED","GAME_REMOVED"],
+  fx("store.games store.organizacao","store.games store.deletedGames store.current store.activeGameId store.organizacao store.equipas store.atletas store.treinos store.recuperacao store.playbook store.gestao store.coachOs store.posjogo store.pendingDriveSync")],
+ [["ATHLETE_UPDATED"],
+  fx("store.atletas store.organizacao store.games","store.atletas store.deletedAtletas store.organizacao store.equipas store.games store.pendingDriveSync")],
+ [["ATHLETE_REMOVED"],
+  fx("store.atletas store.games","store.atletas store.deletedAtletas store.games store.equipas store.organizacao store.treinos store.deletedTreinos store.posjogo store.playbook store.recuperacao store.coachOs store.gestao store.pendingDriveSync")],
+ [["RECONCILIATION_APPLIED","RECONCILIATION_UNDONE"],
+  fx("store.games store.fap","store.games store.pendingDriveSync game.events game.reconciliacao game.deletedEventIds game.updatedAt")],
+ [["POSTGAME_UPDATED"],
+  fx("store.posjogo store.games","store.posjogo store.games store.pendingDriveSync")],
+ [["POSTGAME_MERGED"],
+  fx("store.posjogo store.games","store.posjogo store.pendingDriveSync")],
+ [["TRAINING_UPDATED","TRAINING_REMOVED"],
+  fx("store.treinos store.organizacao","store.treinos store.deletedTreinos store.organizacao store.games store.equipas store.atletas store.recuperacao store.playbook store.gestao store.coachOs store.pendingDriveSync")],
+ [["PREFERENCES_UPDATED"],
+  fx("store.*","store.minhaEquipa store.uiTab store.focusModeEnabled store.fastModeDefault store.goalZoneEnabled store.playEnabled store.voiceEnabled store.voiceExplicit store.photosSenior store.photosYouth store.plays store.dashboardTiles store.prefsUpdatedAt store.games store.current store.activeGameId store.pendingDriveSync")],
+ [["PLAYBOOK_UPDATED"],fx("store.playbook","store.playbook store.pendingDriveSync")],
+ [["RECOVERY_UPDATED"],fx("store.recuperacao","store.recuperacao store.pendingDriveSync")],
+ [["COACH_OS_UPDATED"],fx("store.coachOs","store.coachOs store.pendingDriveSync")],
+ [["GESTAO_UPDATED"],
+  fx("store.gestao store.treinos store.games","store.gestao store.treinos store.deletedTreinos store.organizacao store.games store.equipas store.atletas store.recuperacao store.playbook store.gestao store.coachOs store.pendingDriveSync")],
+ [["DATABASE_UPDATED"],
+  fx("store.organizacao store.atletas store.games store.gestao","store.organizacao store.atletas store.deletedAtletas store.equipas store.games store.deletedGames store.gestao store.treinos store.deletedTreinos store.playbook store.recuperacao store.coachOs store.posjogo store.pendingDriveSync")],
+ [["STORE_PERSISTED"],
+  fx("store.*","store.pendingDriveSync store.localRevision store.storageVersion store.revision store._fapChecksum store._fapSeparateSaved","local")],
+ [["TEAM_UPDATED"],
+  fx("store.equipas store.organizacao","store.equipas store.organizacao store.games store.atletas store.treinos store.recuperacao store.playbook store.gestao store.coachOs store.pendingDriveSync")],
+ [["TAB_CHANGED"],"navigation.currentTab","navigation.currentTab"],
+ [["LIVE_VIEW_CHANGED"],"navigation.liveView","navigation.liveView"],
+ [["GAME_OPENED"],"navigation.selectedGameId","navigation.selectedGameId"],
+ [["PENDING_RESULT_CHANGED"],"session.pendingResult","session.pendingResult"],
+ [["WIZARD_CHANGED"],"session.wizard","session.wizard"],
+ [["PENDING_SHOT_CHANGED"],"session.pendingShot","session.pendingShot"],
+ [["INDIVIDUAL_SELECTION_CHANGED"],"session.indSel","session.indSel"],
+ [["TIMELINE_FILTER_CHANGED"],"session.tlFilter","session.tlFilter"],
+ [["TRAINING_DRAFT_CHANGED"],"session.trainingDraft","session.trainingDraft"],
+ [["VOICE_PENDING_CHANGED"],"session.voicePending","session.voicePending"]
+];
+export const CENTRAL_ACTION_EFFECTS=Object.freeze(Object.fromEntries(
+  FX_GROUPS.flatMap(([keys,effect])=>/** @type {string[]} */(keys).map(key=>
+    [CENTRAL_ACTION_TYPES[key],typeof effect==="object"?effect:fx(effect,effect)]))));
+
 const KNOWN_ACTIONS = new Set(Object.values(CENTRAL_ACTION_TYPES));
 const MAX_ACTION_HISTORY = 100;
 
@@ -264,6 +334,7 @@ export function createRenderScheduler({ getVisibleView }) {
 
 export const HandballCentralState = Object.freeze({
   ACTION_TYPES: CENTRAL_ACTION_TYPES,
+  ACTION_EFFECTS: CENTRAL_ACTION_EFFECTS,
   createCentralState,
   createRenderScheduler
 });

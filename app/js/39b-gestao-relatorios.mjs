@@ -1,5 +1,5 @@
-import{normalizeEscalao}from"./00f-ecra-escalao.mjs?v=v8.158.0";
-import { createGestaoCsv, createGestaoCobertura } from "./39c-gestao-csv.mjs?v=v8.158.0";
+import{normalizeEscalao}from"./00f-ecra-escalao.mjs?v=v8.159.0";
+import { createGestaoCsv, createGestaoCobertura } from "./39c-gestao-csv.mjs?v=v8.159.0";
 export function createGestaoRelatorios(deps){
 const {isObj, clone, text, stamp, dateOnly, keyText, stampOrDate, numOrNull, pctOf, seasonOfDate, gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey,
 normalizeGestao, normalizeGestaoEvent, normalizeGestaoRecord, gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, myTeamsForSeason, activeTeamsForSeason, gestaoRecordInSelection, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit}=deps;

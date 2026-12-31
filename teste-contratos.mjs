@@ -3,17 +3,17 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.158.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.158.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.158.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.158.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.158.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.158.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.158.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.158.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.158.0";
-import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.158.0";
-import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.158.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.159.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.159.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.159.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.159.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.159.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.159.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.159.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.159.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.159.0";
+import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.159.0";
+import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.159.0";
 
 
 const myTeam=(season,team,escalao,extra={})=>{const e=ORG.teamEntityFor(team,escalao,extra);
@@ -1825,6 +1825,44 @@ ok("plantel multi-escalao Sub16 Sub18 Senior mesma epoca sem duplicar", () => {
   assert.equal(memberships.length,3);
   assert.equal(memberships.find(m=>m.escalao==="Sub18 Feminino").numero,19);
   assert.equal(C.validateOrganization(store.organizacao).ok,true);
+});
+
+
+ok("contratos efeitos accoes le escreve rede e escrita fora ambito recusada",()=>{
+  const actions=Object.values(ctx.domainActions);
+  assert.equal(Object.keys(ctx.actionEffects).length,actions.length);
+  for(const type of actions){
+    const effect=ctx.actionEffects[type];
+    assert.ok(effect&&effect.le.length&&effect.escreve.length,type);
+    assert.ok(["nenhuma","local","drive"].includes(effect.rede),type);
+  }
+  assert.equal(ctx.actionEffects[ctx.domainActions.EVENT_ADDED].rede,"nenhuma");
+  assert.equal(ctx.actionEffects[ctx.domainActions.STORE_SYNC_MERGED].rede,"drive");
+  ctx.store={games:[{id:"g1",season:"2026-27",escalao:"Sénior Feminino",events:[]}],
+    playbook:{plays:[]},atletas:{},treinos:[]};
+  ctx.mutateStore(ctx.domainActions.PLAYBOOK_UPDATED,store=>{
+    store.pendingDriveSync=true;});
+  assert.equal(ctx.store.pendingDriveSync,true);
+  assert.throws(()=>ctx.mutateStore(ctx.domainActions.PLAYBOOK_UPDATED,store=>{
+    store.games[0].events.push({id:"e1"});
+    store.playbook={plays:[{id:"p1"}]};
+  }),/escrita fora de ambito em games/);
+  assert.equal(ctx.store.games[0].events.length,0);
+  assert.equal(ctx.store.playbook.plays.length,0);
+  ctx.game={id:"g1",season:"2026-27",escalao:"Sénior Feminino",events:[],
+    rosters:{MinhaEquipa:[],"Adversário":[]}};
+  assert.throws(()=>ctx.mutateGame(ctx.domainActions.EVENT_ADDED,game=>{
+    game.events.push({id:"e1",equipa:"MinhaEquipa",numero:7,jogadora:"Atleta A",
+      resultado:"Golo",tipo:"6m",situacao:"Igualdade"});
+    game.rosters.MinhaEquipa.push([7,"Atleta A"]);
+  }),/escrita fora de ambito em rosters/);
+  assert.equal(ctx.game.events.length,0);
+  assert.equal(ctx.game.rosters.MinhaEquipa.length,0);
+  // Snapshot parcial tambem repoe dominio fora de ambito.
+  assert.throws(()=>ctx.mutateStore(ctx.domainActions.PLAYBOOK_UPDATED,store=>{
+    store.atletas.A7={cipa:"A7",nomeCurto:"Atleta A"};
+  },{snapshotKeys:["playbook"]}),/escrita fora de ambito em atletas/);
+  assert.deepEqual(ctx.store.atletas,{});
 });
 
 console.log(n + "/" + n + " testes contratos OK");

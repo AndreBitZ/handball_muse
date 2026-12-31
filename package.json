@@ -21,6 +21,7 @@
     "verificar": "node scripts/verificar.mjs",
     "verificar:ponta-a-ponta": "node scripts/verificacao-ponta-a-ponta.mjs",
     "manutencao": "node scripts/manutencao-semanal.mjs",
-    "manutencao:instaveis": "node scripts/manutencao-semanal.mjs --instaveis"
+    "manutencao:instaveis": "node scripts/manutencao-semanal.mjs --instaveis",
+    "teste:propriedades": "node teste-propriedades-sync.mjs"
   }
 }

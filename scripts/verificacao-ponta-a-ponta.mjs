@@ -33,8 +33,8 @@ export const PERFORMANCE_TARGETS = Object.freeze({
   jsdomLiveHiddenNodes: 150,
   updateProbeMinIntervalMs: 15 * 60 * 1000,
   secondSyncChangedFragments: 0,
-  appBytes: 2_720_000, jsBytes: 2_442_000, cssBytes: 238_000, // sync v8.155.0; Playbook v8.158.0 sem subir
-  precacheBytes: 2_708_000, indexBytes: 29_000,
+  appBytes: 2_732_000, jsBytes: 2_454_000, cssBytes: 238_000, // sync v8.155.0; contratos efeitos v8.159.0 +12 KB consciente
+  precacheBytes: 2_720_000, indexBytes: 29_000,
   syntheticContractsMs: 1000, syntheticFragmentsMs: 2000,
   syntheticPostgameMs: 1000
 });

@@ -10,7 +10,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.158.0: Clubes/tombstones + adopcao descendente Mac sem
+// Orcamentos v8.159.0: +12 KB consciente contratos efeitos Blood
+// (declaracao 46 accoes + guarda runtime rollback; sem dependencias).
+// Antes v8.158.0: Clubes/tombstones + adopcao descendente Mac sem
 // subir tectos (helper partilhado + trim comentarios; margem JS curta).
 // Antes v8.155.0: subida consciente ~90 KB sincronizacao inteligente
 // por ascendencia (46/46b registos/conflitos + integracao Drive/UI;
@@ -33,10 +35,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_720_000,       // sync v8.155.0; Playbook v8.158.0 sem subir
-  jsBytes: 2_442_000,        // sync v8.155.0; Playbook v8.158.0 sem subir
+  appBytes: 2_732_000,       // sync v8.155.0; Playbook v8.158.0 sem subir
+  jsBytes: 2_454_000,        // sync v8.155.0; Playbook v8.158.0 sem subir
   cssBytes: 238_000,         // glass premium + plantel/perfil
-  precacheBytes: 2_708_000,  // sync v8.155.0; Playbook v8.158.0 sem subir
+  precacheBytes: 2_720_000,  // sync v8.155.0; Playbook v8.158.0 sem subir
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
@@ -93,6 +95,7 @@ const SUITES = {
     ["contratos", "teste-contratos.mjs", 60_000],
     ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
     ["sync-inteligente", "teste-sync-inteligente.mjs", 60_000],
+    ["propriedades-sync", "teste-propriedades-sync.mjs", 120_000],
     ["core", "teste-core.mjs", 180_000],
     ["ponta-a-ponta", "scripts/verificacao-ponta-a-ponta.mjs", 60_000]
   ],
@@ -104,6 +107,7 @@ const SUITES = {
     ["core", "teste-core.mjs", 180_000],
     ["render-app", "teste-app.js", 240_000],
     ["sync-inteligente", "teste-sync-inteligente.mjs", 60_000],
+    ["propriedades-sync", "teste-propriedades-sync.mjs", 120_000],
     ["sync-fragmentos", "teste-fragmentos.js", 240_000],
     ["sync-drive", "teste-drive.js", 240_000],
     ["ponta-a-ponta", "scripts/verificacao-ponta-a-ponta.mjs", 60_000],

@@ -1,11 +1,12 @@
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.158.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.158.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.159.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.159.0";
 
 const centralState = HandballCentralState.createCentralState();
 const renderScheduler = HandballCentralState.createRenderScheduler({
   getVisibleView: () => centralState.getState().navigation.currentTab
 });
 const ACTIONS = HandballCentralState.ACTION_TYPES;
+const EFFECTS = HandballCentralState.ACTION_EFFECTS;
 
 export function getCentralState() { return centralState.getState(); }
 export function dispatchCentral(action) { return centralState.dispatch(action); }
@@ -25,6 +26,53 @@ const cloneDomainValue = value => {
   if (typeof structuredClone === "function") return structuredClone(value);
   return JSON.parse(JSON.stringify(value));
 };
+
+// Guarda de efeitos: escrita fora do ambito declarado e recusada e
+// reposta (dominios nao permitidos clonados antes da mutacao).
+function effectGuardStart(target,type,prefix,backup=true){
+  const effect=EFFECTS[type];
+  if(!effect) throw new Error("Accao sem contrato de efeitos: "+type);
+  const scopes=effect.escreve.filter(x=>x.startsWith(prefix+"."))
+    .map(x=>x.slice(prefix.length+1));
+  if(scopes.includes("*")) return null;
+  const denied=new Set(scopes.filter(x=>x.startsWith("!")).map(x=>x.slice(1)));
+  const allowed=new Set(scopes.filter(x=>!x.startsWith("!")));
+  const keys=new Set([...Object.keys(target),...denied]);
+  const guard={allowed,denied,before:new Map(),backup:{}};
+  for(const key of keys){
+    if(denied.size ? !denied.has(key) : allowed.has(key)) continue;
+    const present=Object.prototype.hasOwnProperty.call(target,key);
+    const text=present?JSON.stringify(target[key]):null;
+    guard.before.set(key,text===undefined?"undefined":text);
+    if(backup&&present) guard.backup[key]=text;
+  }
+  return guard;
+}
+function effectGuardCheck(guard,target,type){
+  if(!guard) return;
+  const changed=[];
+  const keys=new Set([...guard.before.keys(),...Object.keys(target)]);
+  for(const key of keys){
+    if(guard.denied.size ? !guard.denied.has(key) : guard.allowed.has(key))
+      continue;
+    const present=Object.prototype.hasOwnProperty.call(target,key);
+    const text=present?JSON.stringify(target[key]):null;
+    if((text===undefined?"undefined":text)!==
+        (guard.before.has(key)?guard.before.get(key):null))
+      changed.push(key);
+  }
+  if(!changed.length) return;
+  for(const key of changed){
+    if(Object.prototype.hasOwnProperty.call(guard.backup,key))
+      target[key]=guard.backup[key]===undefined?undefined:JSON.parse(guard.backup[key]);
+    else if(Object.keys(guard.backup).length||!guard.before.has(key)||guard.before.get(key)===null)
+      delete target[key];
+  }
+  const error=new Error("Contrato de efeitos recusou "+type+
+    ": escrita fora de ambito em "+changed.join(", "));
+  /** @type {any} */(error).effectViolation=changed;
+  throw error;
+}
 export function mutateGame(type, mutator, options = {}) {
   const game = options.game || centralState.getState().domain.game;
   if (!game || typeof game !== "object")
@@ -34,9 +82,11 @@ export function mutateGame(type, mutator, options = {}) {
   const snapshot = options.snapshot === false ? null : cloneDomainValue(game);
   const signatureBefore = typeof options.signature === "function"
     ? options.signature(game) : null;
+  const guard = effectGuardStart(game,type,"game",!snapshot);
   let result;
   try {
     result = mutator(game);
+    effectGuardCheck(guard,game,type);
     if (result === false) {
       if (snapshot) {
         for (const key of Object.keys(game)) delete game[key];
@@ -122,11 +172,13 @@ export function mutateStore(type, mutator, options = {}) {
           Object.prototype.hasOwnProperty.call(store, k))
           .map(k => [k, cloneDomainValue(store[k])]))
       : cloneDomainValue(store);
+  const guard = effectGuardStart(store,type,"store",!!keys);
   const errorsBefore = new Set(
     storeMutationReport(store, options).errors);
   let result;
   try {
     result = mutator(store);
+    effectGuardCheck(guard,store,type);
     if (result === false) {
       if (snapshot) restoreObjectInPlace(store, snapshot, keys);
       return false;
@@ -205,6 +257,7 @@ export const ctx = {
   mutateStore,
   replaceStore,
   domainActions,
+  actionEffects: EFFECTS,
   getCentralState,
   subscribeCentral,
   registerViewRenderer,
