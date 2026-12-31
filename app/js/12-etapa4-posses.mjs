@@ -3,11 +3,11 @@
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
 // 7m ganho+exclusao+remate 7m e uma posse, Bloco Feito/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01a-nucleo-estatistico.mjs?v=v8.161.0";
+import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01a-nucleo-estatistico.mjs?v=v8.162.0";
   var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido","Bloco Sofrido":"Bloco sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
-  var ADMIN = ["Time-out","Exclusão 2'","Desqualificação"];
+  var ADMIN = ["Time-out","Advertência","Exclusão 2'","Desqualificação"];
   var TRANSITION = ["Bloco","Roubo Feito"];
   var TEAMS = ["MinhaEquipa","Adversário"];
   function isNum(x){ return typeof x==="number" && isFinite(x); }

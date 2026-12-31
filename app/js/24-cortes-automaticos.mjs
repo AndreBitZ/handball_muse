@@ -1,12 +1,12 @@
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.161.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.161.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.161.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.162.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.162.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.162.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.162.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
 const LOSSES = ["Perda Bola", "Falha Técnica"];
-const ADMIN = ["Time-out", "Exclusão 2'", "Desqualificação"];
+const ADMIN = ["Time-out", "Advertência", "Exclusão 2'", "Desqualificação"];
 const TERMINAL = ["Golo", "Perda Bola", "Falha Técnica", "Roubo Sofrido", "Bloco Sofrido"];
 const otherTeam = team => team === "MinhaEquipa" ? "Adversário" : "MinhaEquipa";
 const hasTime = e => e && e.t != null && Number.isFinite(Number(e.t));

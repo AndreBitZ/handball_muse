@@ -1,11 +1,11 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.161.0";
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.161.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
-import { normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.161.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.161.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.162.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.162.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.162.0";
+import { normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.162.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.162.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -93,7 +93,7 @@ export function aggregateGames(inputGames, options={}) {
     perdas:0, perdaBola:0, falhaTecnica:0, roubos:0, perdasSemRemate:0,
     blocosFeitos:0, blocosSofridos:0, roubosFeitos:0, roubosSofridos:0,
     faltas:0, faltasCometidas:0, seteWon:0, seteConceded:0, seteShots:0, seteGoals:0,
-    seteShotsAgainst:0, seteGoalsAgainst:0, excl:0, exclusoes:0, desqualificacoes:0, timeouts:0,
+    seteShotsAgainst:0, seteGoalsAgainst:0, excl:0, exclusoes:0, desqualificacoes:0, advertencias:0, timeouts:0,
     paceSimples:0, paceCompleto:0, playerMinutesSec:0,
     coverage:{events:0,withPlayer:0,withSituation:0,withTime:0,shots:0,shotsWithXg:0,annulledExcluded:0},
     attack:dims(), defence:dims(),
@@ -113,7 +113,7 @@ export function aggregateGames(inputGames, options={}) {
     escalaoBase:ent.escalaoBase, genero:ent.genero, scope:scopeOf(g),
     games:[], eventGames:[], minuteGames:[], events:0, goals:0, shots:0, savesAgainst:0, foraPoste:0, xg:0, xgShots:0, xgUnknown:0,
     perdas:0, perdasSemRemate:0, perdaBola:0, falhaTecnica:0, faltas:0, sete:0, seteShots:0, seteGoals:0,
-    excl:0, exclusoes:0, desqualificacoes:0, blocosFeitos:0, blocosSofridos:0,
+    excl:0, exclusoes:0, desqualificacoes:0, advertencias:0, blocosFeitos:0, blocosSofridos:0,
     roubosFeitos:0, roubosSofridos:0, pts:100, ptsDelta:0, minutesSec:0, ...dims() }; };
   const ensurePlayer=(key,cipa,name,team,numero,game)=>{
     const p=players[key]=players[key]||blankPlayer(key,cipa,name,team,numero,game);
@@ -178,6 +178,7 @@ export function aggregateGames(inputGames, options={}) {
       if(e.resultado==="7m"){t.seteWon++; ot.seteConceded++;}
       if(e.resultado==="Exclusão 2'"){t.excl++;t.exclusoes++;}
       if(e.resultado==="Desqualificação"){t.excl++;t.desqualificacoes++;}
+      if(e.resultado==="Advertência")t.advertencias++;
       if(e.resultado==="Time-out")t.timeouts++;
       if(!pair&&(SHOT_RESULTS.includes(e.resultado)||["Perda Bola","Falha Técnica"].includes(e.resultado)))t.paceSimples++;
       if(isPaceCompleteEvent(e)){
@@ -194,6 +195,7 @@ export function aggregateGames(inputGames, options={}) {
         p.ptsDelta+=pointsOf(e,exclByPlayer[exclKey]);
         if(e.resultado==="Exclusão 2'"){exclByPlayer[exclKey]++;p.excl++;p.exclusoes++;}
         if(e.resultado==="Desqualificação"){p.excl++;p.desqualificacoes++;}
+        if(e.resultado==="Advertência")p.advertencias++;
         if(e.resultado!=="Time-out")p.events++;
         if(SHOT_RESULTS.includes(e.resultado)){p.shots++;const x=xgOf(e);
           if(x!=null){p.xg+=x;p.xgShots++;}else p.xgUnknown++;

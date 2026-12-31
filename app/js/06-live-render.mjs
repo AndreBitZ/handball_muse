@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.161.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.161.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.162.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.162.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.162.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.162.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.162.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);
@@ -442,6 +442,7 @@ function renderPlayers(){
   $("selPlayer").textContent = ctx.game.player
     ? "· " + (ctx.game.team==="MinhaEquipa"?homeLabel():oppLabel()) + " nº" + ctx.game.player[0] + " " + nomeCurto(ctx.game.player[1])
     : "· escolhe a jogadora";
+  renderDisciplineCards();
 }
 function renderSystems(){
   const row = (elId, label, current, set) => {
@@ -579,11 +580,72 @@ function finishShot(tipo,zona,voiceDest){
   };
   return false;
 }
+// Cartoes disciplinares v8.162.0, como a app antiga de Andre:
+// amarelo = Advertencia, escuro 2' = Exclusao, vermelho =
+// Desqualificacao. Atleta seleccionada + toque no cartao grava;
+// contadores atleta/equipa e avisos segunda advertencia, terceira
+// exclusao e desqualificacao. Aviso nunca grava nem desqualifica
+// sozinho; vermelho pede confirmacao contra toque acidental.
+const DISC_CARDS=[
+  {resultado:"Advertência",face:"",label:"Advertência",cls:"amarelo"},
+  {resultado:"Exclusão 2'",face:"2'",label:"Exclusão 2'",cls:"exclusao"},
+  {resultado:"Desqualificação",face:"",label:"Desqualificação",cls:"vermelho"}];
+function disciplineCounts(){
+  const evs=(ctx.game.events||[]).filter(e=>!isAnnulledEvent(e));
+  const pl=ctx.game.player;
+  const sameAthlete=e=>!!pl&&e.equipa===ctx.game.team&&
+    String(e.numero)===String(pl[0])&&
+    (!pl[2]||!e.cipa||String(e.cipa)===String(pl[2]));
+  const out={};
+  DISC_CARDS.forEach(c=>{
+    out[c.resultado]={
+      atleta:evs.filter(e=>e.resultado===c.resultado&&sameAthlete(e)).length,
+      equipa:evs.filter(e=>e.resultado===c.resultado&&e.equipa===ctx.game.team).length};
+  });
+  return out;
+}
+function disciplineWarning(resultado,counts){
+  const n=counts[resultado]?counts[resultado].atleta:0;
+  if(resultado==="Advertência"&&n>=2)return "Segunda advertência desta atleta.";
+  if(resultado==="Exclusão 2'"&&n>=3)return "Terceira exclusão desta atleta.";
+  if(resultado==="Desqualificação"&&n>=1)return "Atleta desqualificada.";
+  return "";
+}
+function renderDisciplineCards(){
+  const el=$("disciplineCards"); if(!el)return;
+  const counts=disciplineCounts();
+  const pl=ctx.game.player;
+  el.innerHTML=DISC_CARDS.map(c=>{
+    const n=counts[c.resultado];
+    const warn=pl?(c.resultado==="Advertência"&&n.atleta===1?"2.ª advertência":
+      c.resultado==="Exclusão 2'"&&n.atleta===2?"3.ª exclusão":
+      c.resultado==="Desqualificação"&&n.atleta>=1?"já desqualificada":""):"";
+    return `<button type="button" class="hm-card hm-btn discCard ${c.cls}" data-disc="${c.resultado}"
+      aria-label="Registar ${c.label}${pl?" para a atleta seleccionada":""}">
+      <span class="discFace" aria-hidden="true">${c.face}</span>
+      <span class="discLabel">${c.label}</span>
+      <small class="discCounts">atleta ${pl?n.atleta:"—"} · equipa ${n.equipa}</small>
+      ${warn?`<small class="discWarn">⚠ ${warn}</small>`:""}</button>`;
+  }).join("");
+  el.querySelectorAll("[data-disc]").forEach(b=>b.onclick=async()=>{
+    const resultado=b.dataset.disc;
+    if(!ctx.game.player){mostrarMensagem("Escolhe primeiro a jogadora.");guidedLiveScroll("#liveRostersCard");return;}
+    if(resultado==="Desqualificação"){
+      const ok=await confirmarNaApp("Registar desqualificação (cartão vermelho) para a atleta seleccionada?","Registar desqualificação");
+      if(!ok)return;
+    }
+    ctx.pendingResult=resultado;
+    if(addEvent(null,null)){
+      const warn=disciplineWarning(resultado,disciplineCounts());
+      if(warn)mostrarMensagem("⚠ "+warn);
+    }
+  });
+}
 function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
-    ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" :
-    ["Exclusão 2'","Desqualificação"].includes(r) ? "raro" : "";
-  $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito"&&r!=="Time-out").map(r =>
+    ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" : "";
+  $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito"&&r!=="Time-out"&&
+    !DISC_CARDS.some(c=>c.resultado===r)).map(r =>
     `<button class="hm-btn res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" >${resultLabel(r)}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     ctx.pendingResult = b.dataset.r;
@@ -592,6 +654,7 @@ function renderResults(){
       guidedLiveScroll("#courtCard");
     } else addEvent(null,null);
   });
+  renderDisciplineCards();
 }
 function renderCourt(){
   $("court").innerHTML = `<rect class="courtSurface" x="0" y="0" width="600" height="600"></rect>` + ZONES.map(z => {
@@ -649,5 +712,5 @@ function confrontoTable(rows, L, A){
       const d = (typeof L[k]==="number" && typeof A[k]==="number") ? +(L[k]-A[k]).toFixed(2) : "—";
       return `<tr><td>${label}</td><td>${L[k]}</td><td>${A[k]}</td><td>${d}</td></tr>`; }).join("") + "</table>";
 }
-export const api = registerModule("06-live-render.mjs", { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderCourt, teamStats, confrontoTable, normalizeCourtState, seleccionarGR, courtKey, guidedLiveScroll });
-export { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderCourt, teamStats, confrontoTable, normalizeCourtState, seleccionarGR, courtKey, guidedLiveScroll };
+export const api = registerModule("06-live-render.mjs", { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderDisciplineCards, disciplineCounts, disciplineWarning, renderCourt, teamStats, confrontoTable, normalizeCourtState, seleccionarGR, courtKey, guidedLiveScroll });
+export { renderPlayers, renderSystems, renderPlayPicker, GOAL_ZONES, finishShot, renderResults, renderDisciplineCards, disciplineCounts, disciplineWarning, renderCourt, teamStats, confrontoTable, normalizeCourtState, seleccionarGR, courtKey, guidedLiveScroll };

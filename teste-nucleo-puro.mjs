@@ -7,12 +7,12 @@ import fs from "node:fs";
 import {
   HandballStats, XG, xgOf, ratingBreakdown, goalkeeperRatingBreakdown,
   pointsOf, pairInfo, isPaceSimpleEvent, isPaceCompleteEvent
-} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.161.0";
-import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.161.0";
-import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.161.0";
-import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.161.0";
-import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.161.0";
-import { HandballAdapters, CloudFilesAdapter, OfficialDataAdapter, HostedVideoAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.161.0";
+} from "./app/js/01a-nucleo-estatistico.mjs?v=v8.162.0";
+import { HandballPossessions } from "./app/js/12-etapa4-posses.mjs?v=v8.162.0";
+import { aggregateGames, pointsOf as aggregatePointsOf } from "./app/js/14-fase4-core.mjs?v=v8.162.0";
+import { HandballPlusMinus } from "./app/js/19-plus-minus.mjs?v=v8.162.0";
+import { HandballCentralState } from "./app/js/00c-estado-central.mjs?v=v8.162.0";
+import { HandballAdapters, CloudFilesAdapter, OfficialDataAdapter, HostedVideoAdapter } from "./app/js/00e-adaptadores.mjs?v=v8.162.0";
 
 let n = 0;
 const ok = (name, fn) => { fn(); n++; console.log("ok - " + name); };
@@ -48,6 +48,7 @@ ok("pointsOf é fonte única Ao vivo/agregados", () => {
   assert.equal(pointsOf, aggregatePointsOf);
   assert.ok(close(pointsOf({ resultado: "Golo", tipo: "7m" }), 3.6));
   assert.ok(close(pointsOf({ resultado: "Defesa", tipo: "9m", zona: "Esq" }), -1.14));
+  assert.equal(pointsOf({ resultado: "Advertência" }), -2);
   assert.equal(pointsOf({ resultado: "Exclusão 2'" }), -3);
   assert.equal(pointsOf({ resultado: "Exclusão 2'" }, 9), -6);
   assert.equal(HandballStats.pointsOf, pointsOf);
@@ -64,6 +65,7 @@ ok("pares e PACE puros contam uma vez pela vítima", () => {
   assert.equal(isPaceSimpleEvent(ev), true);
   assert.equal(isPaceCompleteEvent(ev), true);
   assert.equal(isPaceCompleteEvent({ equipa: "MinhaEquipa", resultado: "Time-out" }), false);
+  assert.equal(isPaceCompleteEvent({ equipa: "MinhaEquipa", resultado: "Advertência" }), false);
 });
 
 const game = {

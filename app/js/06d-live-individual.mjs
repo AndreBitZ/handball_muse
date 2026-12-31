@@ -1,11 +1,11 @@
 // handball_muse dominio ao-vivo: 06d-live-individual.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.161.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.161.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.161.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.161.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.161.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.161.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.162.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.162.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.162.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.162.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.162.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.162.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.162.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -43,7 +43,7 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.161.0";
+import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.162.0";
 // __HM_BODY__
 export function renderScorers(){
   const scorerList = team => {
@@ -56,9 +56,10 @@ export function renderScorers(){
   const disc = team => {
     const evs = ctx.game.events.filter(e=>!isAnnulledEvent(e)&&e.equipa===team);
     const excl = evs.filter(e=>["Exclusão 2'","Desqualificação"].includes(e.resultado)).length;
+    const adv = evs.filter(e=>e.resultado==="Advertência").length;
     const seteConc = ctx.game.events.filter(e=>!isAnnulledEvent(e)&&e.equipa!==team && e.resultado==="7m").length;
     const faltasComet = ctx.game.events.filter(e=>!isAnnulledEvent(e)&&e.equipa!==team && e.resultado==="Falta Sofrida").length;
-    return {excl, seteConc, faltasComet};
+    return {excl, adv, seteConc, faltasComet};
   };
   const dL=disc("MinhaEquipa"), dA=disc("Adversário");
   const teamCard=(team,label,tone)=>{
@@ -68,10 +69,11 @@ export function renderScorers(){
         :'<p class="hint">Sem marcadoras registadas.</p>')+`</article>`;
   };
   const exact=`<p><b>Marcadoras ${escHtml(homeLabel())}:</b> ${scorers("MinhaEquipa")}<br><b>Marcadoras ${escHtml(oppLabel())}:</b> ${scorers("Adversário")}</p>` +
-    confrontoTable([["Exclusões + desqualificações","excl"],["7m concedidos","seteConc"],["Faltas cometidas","faltasComet"]], dL, dA);
+    confrontoTable([["Advertências","adv"],["Exclusões + desqualificações","excl"],["7m concedidos","seteConc"],["Faltas cometidas","faltasComet"]], dL, dA);
   $("scorers").innerHTML =
     `<div class="liveScorerGrid">${teamCard("MinhaEquipa",homeLabel(),"home")}${teamCard("Adversário",oppLabel(),"away")}</div>
      <div class="liveCompareList">
+       ${liveCompare("Advertências",dL.adv,dA.adv,dL.adv,dA.adv)}
        ${liveCompare("Exclusões + desqualificações",dL.excl,dA.excl,dL.excl,dA.excl)}
        ${liveCompare("7m concedidos",dL.seteConc,dA.seteConc,dL.seteConc,dA.seteConc)}
        ${liveCompare("Faltas cometidas",dL.faltasComet,dA.faltasComet,dL.faltasComet,dA.faltasComet)}
@@ -129,17 +131,18 @@ export function playerStats(){
     (ctx.game.rosters[team]||[]).forEach(pl=>{
       const key=team+"|"+pl[0]+" "+semAcentos(pl[1]);
       m[key]={equipa:team,numero:pl[0],cipa:pl[2]?String(pl[2]):null,nome:pl[0]+" "+semAcentos(pl[1]),pts:100,excl:0,
-        eventos:0,golos:0,remates:0,xg:0,xgShots:0,perdas:0,faltas:0,sete:0,exclN:0,blocosFeitos:0,blocosSofridos:0,roubosFeitos:0,roubosSofridos:0,tipos:{},zonas:{},sits:{}};
+        eventos:0,golos:0,remates:0,xg:0,xgShots:0,perdas:0,faltas:0,sete:0,exclN:0,advN:0,blocosFeitos:0,blocosSofridos:0,roubosFeitos:0,roubosSofridos:0,tipos:{},zonas:{},sits:{}};
     });
   });
   ctx.game.events.forEach(ev => {
     if(!ev.jogadora || isAnnulledEvent(ev)) return;
     const key = ev.equipa+"|"+ev.numero+" "+ev.jogadora;
     const v = m[key] = m[key] || {equipa:ev.equipa, numero:ev.numero, cipa:ev.cipa||null, nome:ev.numero+" "+ev.jogadora, pts:100, excl:0,
-      eventos:0, golos:0, remates:0, xg:0, xgShots:0, perdas:0, faltas:0, sete:0, exclN:0, blocosFeitos:0, blocosSofridos:0, roubosFeitos:0, roubosSofridos:0, tipos:{}, zonas:{}, sits:{}};
+      eventos:0, golos:0, remates:0, xg:0, xgShots:0, perdas:0, faltas:0, sete:0, exclN:0, advN:0, blocosFeitos:0, blocosSofridos:0, roubosFeitos:0, roubosSofridos:0, tipos:{}, zonas:{}, sits:{}};
     v.pts += pointsOf(ev, v.excl);
     if(ev.resultado==="Exclusão 2'"){ v.excl++; v.exclN++; }
     if(ev.resultado==="Desqualificação") v.exclN++;
+    if(ev.resultado==="Advertência") v.advN++;
     if(ev.resultado!=="Time-out") v.eventos++;
     if(SHOT_RESULTS.includes(ev.resultado)){
       v.remates++; if(ev.resultado==="Golo") v.golos++;
@@ -161,7 +164,7 @@ export function playerStats(){
       if(pair.counterpart.identified){
         const c=pair.counterpart,ck=c.equipa+"|"+c.numero+" "+c.jogadora;
         const cv=m[ck]=m[ck]||{equipa:c.equipa,numero:c.numero,cipa:c.cipa||null,nome:c.numero+" "+c.jogadora,pts:100,excl:0,
-          eventos:0,golos:0,remates:0,xg:0,xgShots:0,perdas:0,faltas:0,sete:0,exclN:0,blocosFeitos:0,blocosSofridos:0,
+          eventos:0,golos:0,remates:0,xg:0,xgShots:0,perdas:0,faltas:0,sete:0,exclN:0,advN:0,blocosFeitos:0,blocosSofridos:0,
           roubosFeitos:0,roubosSofridos:0,tipos:{},zonas:{},sits:{}};
         cv.pts+=pairPoints(pair.kind,pair.counterpartRole);
         cv.eventos++;
@@ -204,11 +207,11 @@ export function renderIndividual(){
     $("individualDetail").innerHTML=""; bindIndividualTabs(); return; }
   if(!rows.length){ $("individual").innerHTML=indTabs+'<div class="liveEmptyVisual"><b>Sem jogadoras nesta equipa</b><span>Sem plantel nem eventos registados.</span></div>';
     $("individualDetail").innerHTML=""; bindIndividualTabs(); return; }
-  const exactTable="<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas</th><th>7m</th><th>Excl.</th><th>Min.</th><th>Rating ajustado</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Confiança</th></tr>" +
+  const exactTable="<table><tr><th>Jogadora</th><th>G</th><th>Rem.</th><th>Efic.</th><th>xG</th><th>Perd.</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas</th><th>7m</th><th>Adv.</th><th>Excl.</th><th>Min.</th><th>Rating ajustado</th><th>Pontos absolutos</th><th>Contrib./60</th><th>Confiança</th></tr>" +
     rows.map(([k,v])=>`<tr data-ind="${escHtml(k)}" style="cursor:pointer${ctx.indSel===k?";font-weight:700":""}">`+
       `<td>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</td><td>${v.golos}</td><td>${v.remates}</td>`+
       `<td>${v.remates?Math.round(100*v.golos/v.remates)+"%":"—"}</td><td>${v.xg.toFixed(2).replace(".",",")} (n=${v.xgShots} com xG)</td>`+
-      `<td>${v.perdas}</td><td>${v.blocosFeitos}/${v.blocosSofridos}</td><td>${v.roubosFeitos}/${v.roubosSofridos}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.exclN}</td><td>${Math.floor(v.minutos||0)}'</td><td>${fmt1(v.rating||6.5)}</td>`+
+      `<td>${v.perdas}</td><td>${v.blocosFeitos}/${v.blocosSofridos}</td><td>${v.roubosFeitos}/${v.roubosSofridos}</td><td>${v.faltas}</td><td>${v.sete}</td><td>${v.advN}</td><td>${v.exclN}</td><td>${Math.floor(v.minutos||0)}'</td><td>${fmt1(v.rating||6.5)}</td>`+
       `<td>${v.ptsAbsolute.toFixed(1).replace(".",",")}</td><td>${v.deltaPer60==null?"—":fmt1(v.deltaPer60)}</td><td>${v.confidencePct}% ${escHtml(v.confidenceLabel)}</td></tr>`).join("") +
     "</table>";
   const cards=rows.map(([k,v],i)=>{
@@ -241,7 +244,7 @@ export function renderIndividual(){
     };
     const exactDetail=`<p style="margin:12px 0 2px"><b>Ficha: ${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</b> — `+
       `${v.golos} golos em ${v.remates} remates, xG total ${v.xg.toFixed(2).replace(".",",")} (n=${v.xgShots} com xG), ${v.perdas} perdas, `+
-      `${v.blocosFeitos} blocos feitos, ${v.blocosSofridos} sofridos, ${v.roubosFeitos} roubos feitos, ${v.roubosSofridos} sofridos, ${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.exclN} exclusões, ${Math.floor(v.minutos||0)} minutos, rating ajustado ${fmt1(v.rating||6.5)}, ${v.ptsAbsolute.toFixed(1).replace(".",",")} pontos absolutos, contribuição/60 ${v.deltaPer60==null?"sem minutos":fmt1(v.deltaPer60)}, confiança ${v.confidencePct}% (${v.confidenceLabel}).</p>`+
+      `${v.blocosFeitos} blocos feitos, ${v.blocosSofridos} sofridos, ${v.roubosFeitos} roubos feitos, ${v.roubosSofridos} sofridos, ${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.advN} advertências, ${v.exclN} exclusões/desqualificações, ${Math.floor(v.minutos||0)} minutos, rating ajustado ${fmt1(v.rating||6.5)}, ${v.ptsAbsolute.toFixed(1).replace(".",",")} pontos absolutos, contribuição/60 ${v.deltaPer60==null?"sem minutos":fmt1(v.deltaPer60)}, confiança ${v.confidencePct}% (${v.confidenceLabel}).</p>`+
       tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
     $("individualDetail").innerHTML=
       `<article class="livePlayerDetail ${v.equipa==="MinhaEquipa"?"home":"away"}">
@@ -251,7 +254,7 @@ export function renderIndividual(){
           ${liveKpi(v.golos+"/"+v.remates,"Golos / remates",(v.remates?Math.round(100*v.golos/v.remates)+"%":"—")+" de eficácia","green")}
           ${liveKpi(fmt2(v.xg),"xG total","n="+v.xgShots+" remates","violet")}
           ${liveKpi(v.perdas,"Perdas",v.faltas+" faltas sofridas","red")}
-          ${liveKpi(Math.floor(v.minutos||0)+"'","Minutos",v.sete+" 7m ganhos · "+v.exclN+" exclusões","blue")}
+          ${liveKpi(Math.floor(v.minutos||0)+"'","Minutos",v.sete+" 7m ganhos · "+v.advN+" advertências · "+v.exclN+" exclusões/desqualificações","blue")}
         </div>
         <div class="liveDimGrid">${visualDim("Por tipo de remate",v.tipos)}${visualDim("Por zona",v.zonas)}${visualDim("Por situação numérica",v.sits)}</div>
       </article>`+liveExact("Ver ficha individual exacta",exactDetail);

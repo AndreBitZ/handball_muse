@@ -1,6 +1,6 @@
 // handball_muse modulo 11b-etapa3-voz.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.161.0";
-import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.161.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.162.0";
+import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.162.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const finishShot = (...args) => callModule("finishShot", ...args);
@@ -59,7 +59,8 @@ function parseVoiceCommand(transcript){
     else if(mine&&text.includes(mine))equipa="MinhaEquipa";
   }
   let resultado=null;
-  if(has("desqualificacao","desqualificada"))resultado="Desqualificação";
+  if(has("desqualificacao","desqualificada","cartao vermelho"))resultado="Desqualificação";
+  else if(has("advertencia","cartao amarelo"))resultado="Advertência";
   else if(has("exclusao","dois minutos","2 minutos"))resultado="Exclusão 2'";
   else if(has("time out","timeout","desconto de tempo"))resultado="Time-out";
   else if(has("roubo feito","roubou a bola","roubou"))resultado="Roubo Feito";

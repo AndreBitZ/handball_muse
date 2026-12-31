@@ -4,7 +4,8 @@
 // este modulo nunca importa interface. Testavel directamente em Node.
 
 export const EMPTY_ROSTERS = () => ({MinhaEquipa:[], "Adversário":[]});
-export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
+export const RESULTS = ["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Advertência","Exclusão 2'","Time-out","Desqualificação"];
+export const DISCIPLINE_RESULTS = ["Advertência","Exclusão 2'","Desqualificação"];
 // Roubo Feito), para eventos antigos nunca serem reinterpretados ao
 export const RESULT_LABELS = {"Bloco Sofrido":"Bloco Sofrido","Bloco":"Bloco Feito",
   "Roubo Sofrido":"Roubo Sofrido","Roubo Feito":"Roubo Feito"};
@@ -200,9 +201,9 @@ export const isPaceSimpleEvent = ev => isStatisticalEvent(ev) &&
   (SHOT_RESULTS.includes(ev.resultado) ||
    ["Perda Bola","Falha Técnica"].includes(ev.resultado) || !!pairInfo(ev));
 export const isPaceCompleteEvent = ev => isStatisticalEvent(ev) &&
-  !["Time-out","Exclusão 2'","Desqualificação"].includes(ev.resultado);
+  !["Time-out","Advertência","Exclusão 2'","Desqualificação"].includes(ev.resultado);
 export const STATISTICAL_CONVENTIONS_PT =
-  "Anulados fora de todas as leituras estatísticas. xG total soma só remates com xG conhecido e o n é esse número; xG/remate divide por remates com xG. Perdas sem remate = Perda Bola + Falha Técnica + Roubo Sofrido canónico. PACE simples = remates + perdas sem remate + blocos sofridos. PACE completo = todos os registos excepto Time-out, exclusão e desqualificação. Bloco/Roubo contam uma vez na equipa que sofreu nos dois PACE.";
+  "Anulados fora de todas as leituras estatísticas. xG total soma só remates com xG conhecido e o n é esse número; xG/remate divide por remates com xG. Perdas sem remate = Perda Bola + Falha Técnica + Roubo Sofrido canónico. PACE simples = remates + perdas sem remate + blocos sofridos. PACE completo = todos os registos excepto Time-out, advertência, exclusão e desqualificação. Bloco/Roubo contam uma vez na equipa que sofreu nos dois PACE.";
 
 
 export function pointsOf(ev, priorExclusions){
@@ -217,6 +218,7 @@ export function pointsOf(ev, priorExclusions){
     case "Roubo Feito": return 6;
     case "Falta Sofrida": return 1;
     case "7m": return 4;
+    case "Advertência": return -2;
     case "Exclusão 2'": return -[3,4,6][Math.min(Math.max(0,Number(priorExclusions)||0),2)];
     case "Desqualificação": return -12;
     default: return 0;
@@ -224,7 +226,7 @@ export function pointsOf(ev, priorExclusions){
 }
 
 export const HandballStats=Object.freeze({
-  RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS, pairInfo, pairPoints,
+  RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS, DISCIPLINE_RESULTS, pairInfo, pairPoints,
   pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL, zoneOfEvent,
   xgCategoryOf, xgOf, ratingOfPoints, RATING_MODEL, ratingBreakdown,
   goalkeeperRatingBreakdown, RATING_FORMULA_PT, SAMPLE_RULES, sampleLabel,

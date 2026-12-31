@@ -1,5 +1,5 @@
 // @ts-check
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.161.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.162.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -11,7 +11,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.161.0";
   var POSTGAME_VERSION=1;
   var SYNC_REQUIRED_KINDS=["atletas","fap","treinos","meta"];
   var HEX64=/^[0-9a-f]{64}$/;
-  var RESULTADOS=["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Exclusão 2'","Time-out","Desqualificação"];
+  var RESULTADOS=["Golo","Defesa","Fora / Poste","Perda Bola","Falha Técnica","Falta Sofrida","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito","7m","Advertência","Exclusão 2'","Time-out","Desqualificação"];
   var SITUACOES=["Igualdade","Superioridade","Inferioridade","7x6"];
   var ORIGENS=["app","drive","fap","sheets","manual","teste","importado","desconhecida"];
   function isObj(x){return !!x&&typeof x==="object"&&!Array.isArray(x);}

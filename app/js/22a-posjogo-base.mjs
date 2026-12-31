@@ -1,4 +1,4 @@
-import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.161.0";
+import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.162.0";
 
 export const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 export const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
@@ -123,7 +123,7 @@ export function videoMarginCategory(event) {
   if (["Perda Bola", "Falha Técnica", "Roubo Sofrido", "Roubo Feito",
     "Bloco Sofrido", "Bloco"].includes(result)) return "perda";
   if (["Falta Sofrida"].includes(result)) return "defesa";
-  if (["Exclusão 2'", "Time-out", "Desqualificação"].includes(result)) return "disciplina";
+  if (["Advertência", "Exclusão 2'", "Time-out", "Desqualificação"].includes(result)) return "disciplina";
   return "outro";
 }
 export function videoMarginForEvent(metadata, event) {
