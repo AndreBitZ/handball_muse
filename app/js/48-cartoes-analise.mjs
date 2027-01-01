@@ -1,11 +1,6 @@
-// Cartoes de analise etapa 3 design (arquitectura Kickoff Lens adaptada):
-// comparacao frente a frente, heat map central com modos, fluxo em
-// degraus, eventos-evidencia e zonas do campo. Pele slate/teal/sage/
-// amber glass premium via tokens; sem paleta clara, sem donut, sem IA.
-// So leitura: Ao vivo/Foco posse nao importam este modulo.
 import { escHtml, fmtPt, xgOf, isAnnulledEvent, zoneRateStyle }
-  from "./01-utils-xg.mjs?v=v8.178.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.178.0";
+  from "./01-utils-xg.mjs?v=v8.179.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.179.0";
 
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
 const modes = new Map();
@@ -20,9 +15,6 @@ const clock = sec => sec == null || !Number.isFinite(Number(sec)) ? "sem tempo"
   : Math.floor(Number(sec) / 60) + "'" +
     String(Math.floor(Number(sec) % 60)).padStart(2, "0");
 
-// Normaliza eventos dos jogos dados em dois lados (0/1). sideOf(g,e)
-// devolve 0, 1 ou null (fora da leitura). TESTE nunca entra: quem chama
-// filtra, e aqui teste/isTest sao excluidos outra vez por seguranca.
 export function analysisSides(games, sideOf) {
   const sides = [0, 1].map(() => ({ events: [], shots: 0, goals: 0,
     mapped: 0, zones: {}, results: {}, xg: 0, xgShots: 0 }));
@@ -65,8 +57,6 @@ const cardShell = (title, note, controls, body) =>
     <h4>${escHtml(title)}</h4>${note ? `<p>${escHtml(note)}</p>` : ""}</div>
     ${controls || ""}</div>${body}</article>`;
 
-// Comparacao frente a frente: barras espelhadas, Count/Share,
-// denominadores e diferenca sempre visiveis.
 export function comparisonCard({ id, labelA, labelB, rows }) {
   const mode = modeOf(id, "cmp", "count");
   const body = (rows || []).map(r => {
@@ -105,8 +95,6 @@ const zoneCells = side => Object.fromEntries(
         " (n=" + r.xgShots + ")" }];
   }));
 
-// Heat map central: modos Heatmap/Zonas/Comparar/Remates e cobertura
-// mapeados/total sempre visivel (localizacoes aproximadas por zona).
 export function heatmapCard({ id, labelA, labelB, sides }) {
   const mode = modeOf(id, "heat", "heatmap");
   const [A, B] = sides;
@@ -143,7 +131,6 @@ export function heatmapCard({ id, labelA, labelB, sides }) {
       ["comparar", "Comparar"], ["remates", "Remates"]], mode), body);
 }
 
-// Grelha de zonas do campo: golos/remates e quota de remates por lado.
 export function pitchZonesGrid(labelA, labelB, sides) {
   const [A, B] = sides;
   const rows = HandballCourt.FIELD_ZONES.map(z => {
@@ -170,8 +157,6 @@ export function pitchZonesCard({ labelA, labelB, sides }) {
     pitchZonesGrid(labelA, labelB, sides));
 }
 
-// Fluxo do jogo em degraus: diferenca de golos (A-B) ao longo do tempo.
-// Varios jogos: media por bloco de 5 min, com n de jogos por bloco.
 export function flowCard({ labelA, labelB, games, sideOf }) {
   const real = (games || []).filter(g => g && !g.teste && !g.isTest);
   const goals = [];
@@ -242,8 +227,6 @@ const eventLabel = (e, label) => {
   return { who: who || label, what };
 };
 
-// Eventos como evidencia clicavel: clip/timestamp quando existe,
-// senao abrir o jogo. Mostra quantos de quantos.
 export function evidenceCard({ labelA, labelB, rows, clipsByGame,
   urlFor, limit = 12 }) {
   const sorted = [...(rows || [])].sort((a, b) =>
@@ -278,7 +261,6 @@ export function evidenceCard({ labelA, labelB, rows, clipsByGame,
     "", items || `<p class="emptyState">Sem eventos registados neste recorte.</p>`);
 }
 
-// Linhas de comparacao a partir dos agregados das duas equipas.
 export function comparisonRows(A = {}, B = {}) {
   const row = (label, a, b, extra = {}) => ({ label, a: a || 0, b: b || 0, ...extra });
   return [
@@ -297,7 +279,6 @@ export function comparisonRows(A = {}, B = {}) {
   ];
 }
 
-// Conjunto completo de cartoes para um recorte de jogos.
 /** @param {any} opts */
 export function analysisCardsHtml({ id, labelA, labelB, games, sideOf,
   aggA, aggB, clipsByGame, urlFor, evidenceLimit }) {

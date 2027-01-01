@@ -234,7 +234,7 @@ nenhum valor foi inventado nem a paleta mudou.
 - **Não provado aqui:** Safari/iPad/Mac reais, screenshot baseline e
   prova no aparelho. Ver `docs/auditoria-design-etapas1-2.md`.
 
-## Etapa 3 — cartões de análise (v8.178.0)
+## Etapa 3 — cartões de análise (v8.179.0)
 
 Arquitectura de cartões do Kickoff Lens adaptada, sem copiar visual:
 comparação frente a frente com barras espelhadas e alternância

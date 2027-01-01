@@ -193,7 +193,6 @@
   .goalForaBtn{border:2px solid var(--hm-muted)!important;color:var(--muted)}
   .goalSkipRow{display:grid;grid-template-columns:2fr 1fr;gap:10px;margin-top:10px}
   .goalSkipRow .hm-btn{min-height:52px;font-weight:850}
-  .goalConfirm{margin-top:10px}
   .goalTrajField{fill:#e8f1e4;stroke:var(--border)}
   @media (prefers-color-scheme:dark){.goalTrajField{fill:#17301f}}
   .goalTrajZone{font-size:22px;font-weight:900;fill:var(--text);text-anchor:middle}
@@ -223,8 +222,6 @@
   .goalHeatBadge rect{fill:#fef3c7;stroke:#d97706;stroke-width:2}
   .goalHeatBadge text{font-size:16px;font-weight:900;fill:#92400e;text-anchor:middle}
   .courtPlayer{stroke:#fff;stroke-width:.12}
-  .courtPlayerText{font-size:.72px;font-weight:650;fill:#fff;text-anchor:middle;pointer-events:none}
-
 
   .possSection{margin-top:18px;min-width:0}
   .possHead{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;flex-wrap:wrap}
@@ -672,7 +669,6 @@
   }
 
 
-
   
   .perfilOverlay{padding:20px}
   .perfilCard,.relVisual{width:min(1040px,100%);max-width:1040px;margin-inline:auto;
@@ -754,7 +750,6 @@
     img{max-width:100%!important}
     a{color:inherit!important;text-decoration:none!important}
   }
-
 
   
   @media (prefers-color-scheme:dark){
@@ -869,7 +864,6 @@
 
 .teamIdentityBadges{display:flex;gap:8px;flex-wrap:wrap}.teamIdentityBadges span{border:1px solid var(--border);border-radius:12px;padding:2px 8px;font-size:11px;font-weight:700}.teamSourceSection{margin-top:12px;padding-top:12px;border-top:1px solid var(--border)}.teamSourceSection h4{margin:0 0 6px}.teamOfficialName{display:block;color:var(--muted);font-size:12px;overflow-wrap:anywhere}
 
-
 #panel-equipas .teamCards{display:grid;grid-template-columns:1fr;gap:16px;align-items:start}
 #panel-equipas .teamCards>.dashCard{min-width:0;width:100%}
 @media (min-width:700px){#panel-equipas .teamCards{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -899,7 +893,6 @@
 .teamCollective .rosterCard b{display:block;font-size:22px;line-height:1.1}
 .teamCollective .rosterName,.teamCollective .rosterPosition{display:block;width:100%;overflow-wrap:break-word}
 .teamCollective .rosterName{font-weight:700;margin-top:4px}.teamCollective .rosterPosition{font-size:13px;color:var(--muted);margin-top:4px}
-
 
 .teamCollective{overflow-x:clip}
 .teamCollective .tcTopActions{display:flex;justify-content:space-between;gap:12px;margin-bottom:12px}
@@ -937,7 +930,6 @@
   border-radius:12px;background:var(--hm-primary-soft);color:var(--hm-primary-strong)}
 .teamCollective .tcSectionTotal b{display:block;font-size:28px;line-height:1;font-variant-numeric:tabular-nums}
 .teamCollective .tcSectionTotal small{display:block;margin-top:3px;font-weight:700}
-.teamCollective .tcNote{margin:8px 0 0}
 .teamCollective .tcKpiGrid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:16px}
 .teamCollective .tcKpi{position:relative;overflow:hidden;min-width:0;padding:16px;border:1px solid var(--hm-border);border-radius:12px;background:var(--hm-surface-2);color:var(--hm-text);
   box-shadow:var(--hm-shadow-sm)}
@@ -1082,7 +1074,6 @@
 }
 
 
-
 .liveRosters{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
 .liveRoster{border:1px solid var(--hm-border-strong);border-radius:var(--hm-radius-lg);padding:8px;background:var(--hm-surface);min-width:0}
 .liveRosterAway{border-top:1px solid var(--hm-away)}
@@ -1127,7 +1118,6 @@
   .liveRosterGrid{grid-template-columns:repeat(auto-fill,minmax(min(96px,100%),1fr))}
 }
 
-
 #panel-live{grid-template-columns:minmax(0,1fr)}
 #panel-live .hm-card-pad{min-width:0}
 .liveTopRow,.liveRestRow{display:grid;gap:12px;min-width:0;align-items:start}
@@ -1169,7 +1159,6 @@
   #liveViewNav button{font-size:14px}
   #timeOutBtn{grid-column:2}
 }
-
 
 #liveViewRecolha #courtCard{text-align:center}
 #liveViewRecolha .shotMapLayout{display:grid;grid-template-columns:minmax(0,520px) 112px;gap:12px;
@@ -1294,9 +1283,7 @@
   padding:16px;border:1px solid var(--hm-border);border-top:1px solid var(--hm-primary);
   border-radius:12px;background:var(--hm-surface);box-shadow:var(--hm-shadow-sm);min-width:0}
 .liveGrVisual.away{border-top-color:var(--hm-away)}
-.liveGrRing,.liveRatingRing{width:132px;aspect-ratio:1;border-radius:50%;display:grid;place-items:center;
   background:conic-gradient(var(--hm-ok) calc(var(--live-gr,0)*1%),var(--hm-surface-3) 0);box-shadow:var(--hm-shadow-md)}
-.liveGrRing>div,.liveRatingRing>div{width:72%;aspect-ratio:1;border-radius:50%;display:grid;place-content:center;
   text-align:center;background:var(--hm-surface);padding:8px}
 .liveGrRing b{font-size:34px;line-height:1;font-variant-numeric:tabular-nums}
 .liveGrRing span{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.05em}
@@ -1343,17 +1330,9 @@
 .livePlayerStatKpis span{min-width:0;text-align:center;padding:8px 3px;border:1px solid var(--hm-border);border-radius:10px;background:var(--hm-surface-2);color:var(--hm-text)}
 .livePlayerStatKpis strong{display:block;color:var(--hm-text);font-size:19px;line-height:1.05;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .livePlayerStatKpis small{display:block;margin-top:3px;color:var(--hm-muted);font-size:11px;font-weight:700;text-transform:uppercase}
-.livePlayerStatMeta,.finishedGrMeta{color:var(--hm-muted);font-size:13px;font-weight:650;line-height:1.35}
+.finishedGrMeta{color:var(--hm-muted);font-size:13px;font-weight:650;line-height:1.35}
 .finishedGrMeta{margin:0}
-.livePlayerDetail{margin-top:16px;padding:16px;border:1px solid var(--hm-border);border-top:1px solid var(--hm-primary);
   border-radius:12px;background:var(--hm-surface)}
-.livePlayerDetail.away{border-top-color:var(--hm-away)}
-.livePlayerDetailHead{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
-.livePlayerDetailHead small{color:var(--hm-muted);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
-.livePlayerDetailHead h3{margin:2px 0;font-size:clamp(24px,4vw,34px);letter-spacing:-.03em;overflow-wrap:anywhere}
-.livePlayerDetailHead p{margin:0;color:var(--hm-muted);font-weight:700}
-.liveRatingRing{width:118px;background:conic-gradient(#7c3aed calc(var(--live-rating,65)*1%),var(--hm-surface-3) 0)}
-.liveRatingRing b{font-size:36px;line-height:1}.liveRatingRing span{font-size:11px;font-weight:700;text-transform:uppercase}
 .liveTargetGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:12px}
 .liveTargetCard{display:grid;gap:8px;padding:16px;border:1px solid var(--hm-border);border-left:1px solid var(--hm-ok);
   border-radius:12px;background:var(--hm-surface)}
@@ -1439,7 +1418,6 @@
   .liveTimelineScore{grid-column:2}
 }
 
-
 .livePlayerMain{min-height:142px}
 .livePlayerPhoto{position:relative;display:block;width:52px;height:52px;margin:0 auto 4px;border-radius:50%;overflow:hidden;background:var(--hm-surface-muted,var(--border));flex:0 0 52px}
 .livePlayerPhoto .livePlayerInitials{position:absolute;inset:0;display:grid;place-items:center;font-size:17px;font-weight:700;color:var(--hm-muted)}
@@ -1457,13 +1435,11 @@
 @media(max-width:700px){.pairPickerHead{flex-direction:column}.pairPickerHead button{width:100%}}
 
 
-
 #liveRostersCard,#liveResultCard,#results,#courtCard,#pairPicker,#goalZonePicker,#seteGuiado{
   scroll-margin-top:170px}
 @media (prefers-reduced-motion:reduce){
   html{scroll-behavior:auto!important}
 }
-
 
 
 .athleteZoneMap{width:min(520px,100%);margin:10px auto 4px}
@@ -1576,10 +1552,6 @@
 .pmDecisionBadge b{display:block;font-size:17px}.pmDecisionBadge span{display:block;line-height:1.35;margin-top:3px}
 .pmDecisionBadge small{display:block;color:var(--hm-muted);margin-top:6px;font-weight:700}
 .pmDecisionBadge .pmContextWarn{color:#b45309}
-.pmMethodGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-.pmMethodGrid span{background:var(--hm-surface-3);border:1px solid var(--hm-border);border-radius:12px;padding:12px;line-height:1.4}
-@media(max-width:979px){.pmDecisionGrid,.pmMethodGrid{grid-template-columns:1fr}}
-
 
 body{font-size:14px;line-height:1.4}
 p{line-height:1.42}
@@ -1651,7 +1623,6 @@ table{font-size:14px}
   .score{font-size:26px}#clock{font-size:22px}
 }
 
-
 .finishedIndividualHero{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(280px,.85fr);
   gap:16px;align-items:center;padding:20px;margin:12px 0;border-radius:12px;color:#fff;
   background:#1b2a4a;box-shadow:var(--hm-shadow-md)}
@@ -1708,7 +1679,6 @@ table{font-size:14px}
   .finishedMinutesBand{grid-template-columns:1fr 1fr}.finishedMinutesBand span:first-child{grid-column:1/-1}
   .finishedPlayerKpis,.finishedRateGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-
 
 
 .teamMapsSection{overflow-x:clip}
@@ -1852,7 +1822,6 @@ body.hm-locked{overflow:hidden}
 
 
 
-
 .athletePremium{overflow-x:clip}
 .athleteHero{display:grid;grid-template-columns:64px minmax(0,1fr) auto;align-items:start}
 .athletePhotoBox{width:64px;height:64px;flex:0 0 64px}
@@ -1913,7 +1882,6 @@ body.hm-locked{overflow:hidden}
   .athleteKpiGrid{grid-template-columns:repeat(3,minmax(0,1fr))}
   .athleteGradeGrid,.athleteRankGrid,.athleteClipGrid{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
-
 
 header{gap:8px;padding:8px 12px}
 header button{min-height:44px;padding:8px 12px}
@@ -2014,7 +1982,6 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 .videoPanelTitle{margin:2px 0 0;font-size:clamp(22px,3vw,30px);line-height:1.1}
 @media(max-width:700px){.videoWorkTabs{grid-template-columns:repeat(3,minmax(0,1fr))}.videoWorkTabs button{font-size:15px}}
 
-
 .hm-btn{min-width:0}
 
 .hm-card{min-width:0}
@@ -2025,7 +1992,6 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 .hm-map{min-width:0}
 .hm-map-legend{margin:6px 0 0}
 .hm-dialog-actions{min-width:0}
-
 
 #tabNav{padding:8px 8px calc(8px + env(safe-area-inset-bottom));box-shadow:none}
 .navBrand,.navGroupLabel,#navSecondary,.navToolsWrap{display:none}
@@ -2071,7 +2037,6 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 }
 @media (prefers-reduced-motion:reduce){body,#tabNav{transition:none}}
 @media print{body{padding-left:0!important}}
-
 
 .screenHero{position:relative;overflow:hidden;border-radius:20px;
 background:linear-gradient(128deg,#0a1f3d 0%,#12335f 58%,#1557a8 100%);
@@ -2330,7 +2295,6 @@ a[href*="youtube"],a[href*="youtu.be"]{display:inline-flex;align-items:center;mi
 @media (prefers-color-scheme:dark){.relSectionFap .relSectionHead span{color:#fcd34d}.teamCollective .tcKpi-blue{color:#93c5fd}.teamCollective .tcKpi-green{color:#86efac}.teamCollective .tcKpi-violet{color:#c4b5fd}.teamCollective .tcKpi-amber{color:#fcd34d}.teamCollective .tcKpi-red{color:#fca5a5}}
 
 .teamCollective .tcHeroRecord small,.teamCollective .tcHeroRecord span{color:var(--hm-muted)}.teamCollective .tcLogoFallback{color:var(--hm-primary)}
-
 
 #panel-relatorios,#panel-video,#panel-definicoes{max-width:1180px;margin-inline:auto;width:100%}
 #panel-live .hm-card-pad{border-radius:18px;box-shadow:var(--hm-shadow-md);border:1px solid var(--hm-border)}
@@ -2743,8 +2707,8 @@ header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
 .agendaWeek,.agendaGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:7px}.agendaWeek span{text-align:center;color:var(--hm-muted);font-weight:850;font-size:12px;text-transform:uppercase}
 .agendaDay{min-height:104px;border:1px solid var(--hm-border);border-radius:15px;background:linear-gradient(145deg,var(--hm-surface),var(--hm-surface-2));color:var(--hm-text);padding:8px;text-align:left;display:flex;flex-direction:column;gap:4px;box-shadow:var(--hm-shadow-sm);min-width:0}
 .agendaDay>b{font-size:16px}.agendaOutside{opacity:.42}.agendaToday{outline:3px solid var(--hm-accent);outline-offset:-3px}.agendaSelected{border-color:var(--hm-primary);box-shadow:0 0 0 2px var(--hm-primary-soft),var(--hm-shadow-md)}
-.agendaChip,.agendaLegend{display:block;border-radius:8px;padding:3px 6px;font-size:10.5px;font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
-.agendaLegend{display:inline-block}.agendaSenior{background:var(--hm-teal)}.agendaSub18{background:var(--hm-violet-fill);border-radius:2px}.agendaOther{background:var(--hm-accent-fill);border-radius:2px 99px 2px 99px}
+.agendaChip{display:block;border-radius:8px;padding:3px 6px;font-size:10.5px;font-weight:800;line-height:1.25;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#fff}
+.agendaSenior{background:var(--hm-teal)}.agendaSub18{background:var(--hm-violet-fill);border-radius:2px}.agendaOther{background:var(--hm-accent-fill);border-radius:2px 99px 2px 99px}
 .agendaDetail{margin-top:16px}.agendaDetail>h3{text-transform:capitalize}
 @media(max-width:700px){.agendaWeek,.agendaGrid{gap:4px}.agendaDay{min-height:74px;padding:5px;border-radius:11px}.agendaChip{font-size:0;padding:0;height:8px;border-radius:99px}.agendaHead h3{font-size:18px}}
 .teamClubLine{margin:2px 0 8px;color:var(--hm-muted);font-weight:650}
@@ -3029,7 +2993,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
   .goalEmergencyRow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Calendario popup dia + selector analise video v8.178.0 */
+/* Calendario popup dia + selector analise video v8.179.0 */
 .calendarDayDialog{width:min(980px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:var(--hm-opaque);color:var(--hm-text)}
 .calendarDayHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
 .calendarDayHead h3{margin:2px 0;font-size:26px}.calendarDayHead p{margin:0;color:var(--hm-muted);font-weight:700}
@@ -3043,7 +3007,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .avFixtureSelected{outline:3px solid var(--hm-focus)}
 @media(max-width:700px){.avFixtureRow{align-items:stretch;flex-direction:column}.avFixtureRow button{width:100%}.calendarDayHead{flex-direction:column}.calendarDayHead button{width:100%}}
 
-/* Cartoes analise etapa 3 design v8.178.0: arquitectura Kickoff Lens
+/* Cartoes analise etapa 3 design v8.179.0: arquitectura Kickoff Lens
    adaptada, pele slate/teal/sage/amber glass premium via tokens.
    Sem paleta clara plana, sem donut. Ao vivo nao usa estas classes. */
 .kickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
@@ -3080,8 +3044,6 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .kickFlowPath{fill:none;stroke:var(--hm-primary);stroke-width:3.5;stroke-linejoin:round;stroke-linecap:round}
 .kickFlowLabel{fill:var(--hm-muted);font-size:12px;font-weight:800}
 .kickEvidenceRow{display:grid;grid-template-columns:74px minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;margin:8px 0;border:1px solid var(--hm-border);border-radius:var(--hm-radius-md);background:var(--hm-surface-2)}
-.kickEvidenceRow.kickSide0{box-shadow:inset 4px 0 var(--hm-primary-fill)}
-.kickEvidenceRow.kickSide1{box-shadow:inset 4px 0 var(--hm-away-fill)}
 .kickEvidenceWhen b{display:block;font-variant-numeric:tabular-nums}
 .kickEvidenceWhen small,.kickEvidenceWhat small{display:block;color:var(--hm-muted);font-weight:650;overflow-wrap:anywhere}
 .kickEvidenceWhat{min-width:0}.kickEvidenceWhat b{overflow-wrap:anywhere}
@@ -3089,14 +3051,12 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 @media(max-width:900px){.kickGrid,.kickHeatCompare,.kickShotResults{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:560px){.kickCard{padding:13px}.kickCmpHead,.kickCmpRow{grid-template-columns:minmax(58px,.6fr) minmax(0,1.8fr) minmax(58px,.6fr);gap:7px}.kickCmpVal{font-size:16px}.kickEvidenceRow{grid-template-columns:58px minmax(0,1fr)}.kickEvidenceBtn{grid-column:1/-1;justify-content:center}}
 @media(prefers-reduced-motion:reduce){.kickCard,.kickToggle .hm-btn{transition:none!important;animation:none!important}}
-@media print{.kickToggle,.kickEvidenceBtn{display:none!important}.kickCard{box-shadow:none;break-inside:avoid}}
 .kickZoneGrid{display:grid;gap:6px}
 .kickZoneRow{display:grid;grid-template-columns:minmax(120px,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(110px,.8fr);gap:10px;align-items:center;padding:9px 12px;border:1px solid var(--hm-border);border-radius:var(--hm-radius-md);background:var(--hm-surface-2);font-variant-numeric:tabular-nums}
 .kickZoneRow small{color:var(--hm-muted);font-weight:700}
 .kickZoneHead{background:transparent;border:0;padding-bottom:2px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 @media(max-width:640px){.kickZoneRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kickZoneRow small{grid-column:1/-1}}
 
-/* Print/PDF A4 dedicado */
 .printFooter{display:none}
 @page{size:A4 portrait;margin:12mm 11mm 15mm;
   @bottom-left{content:"handball_muse · relatório · dados obtidos/FAP separados";font-size:8pt;color:rgb(100,116,139)}
@@ -3147,11 +3107,9 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 @media print{
   .relGameList{display:block}.relGameCard{margin:0 0 8px;flex-wrap:wrap}
   .kickCard:nth-child(2),.kickCard:nth-child(3){break-inside:avoid;page-break-inside:avoid}
-  .relSection:has(.goalConsult){break-before:page;page-break-before:always}
 }
 
 
-/* Print/PDF directo v8.178.0 */
 .printContext{font-weight:750}
 @media print{
   body.printLive #panel-live{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
@@ -3159,7 +3117,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
   body.printLive #panel-live .liveView:not([hidden]):not([data-live-panel="recolha"]){display:block!important}
   body.printLive .liveViewHead{break-after:avoid;page-break-after:avoid;margin:0 0 12px}
   .hm-dialog-overlay,.appFeedback,.perfilOverlay .hm-dialog-overlay{display:none!important}
-  .perfilCard .hm-tabs,.perfilCard .tcTopActions,.perfilCard .tcReportRow,.perfilCard .athleteEdit{display:none!important}
+  .perfilCard .hm-tabs,.perfilCard .tcTopActions,.perfilCard .perfilCard .athleteEdit{display:none!important}
   .perfilTopo,.gameScoreHero,.screenHero{break-inside:avoid;page-break-inside:avoid;overflow:visible!important}
   .perfilTopo h2,.gameScoreHero .teams,.screenHero h2{overflow-wrap:anywhere}
   .athleteKpiGrid,.athleteRankGrid,.tcKpiGrid,.tcMetricGrid,.finishedRateGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
@@ -3186,3 +3144,11 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 }
 
 @media print{*,*::before,*::after{animation:none!important;transition:none!important}header.relHero{display:block!important}}
+
+ .printOnly{display:none!important}@media print{.printOnly{display:block!important}summary,.athleteDeleteHelp,.teamRosterTools,.tcReportRow,.athleteClipCard em,.athleteTopKpis,.liveMapsHero,.teamMapsSection .liveMapKpis,.athleteMapsSection .liveMapKpis,#panel-campeonatos .fapCalendarFull,.goalConsultEmpty .goalConsultGrid,.goalConsultEmpty>p:last-child,.possCoverageChip,.possSection>p.hint,.possDetails{display:none!important}
+.athleteNotes textarea{display:block!important;width:100%;border:0;background:transparent;color:rgb(20,33,61);font:inherit;resize:none}
+.athleteClipGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.tcMetric:is([data-metric="Jogos"],[data-metric="Vitórias-Empates-Derrotas"],[data-metric="Golos marcados"],[data-metric="Golos sofridos"],[data-metric="Diferença de golos"],[data-metric="Remates"],[data-metric="Eficácia"],[data-metric="xG total"],[data-metric="xG/remate"],[data-metric="xG sofrido"],[data-metric="Perdas sem remate"],[data-metric="Posses ligadas"],[data-metric="PACE simples"],[data-metric="PACE completo"]){display:none!important}
+.teamMapsSection .liveMapsGrid,.athleteMapsSection .liveMapsGrid{grid-template-columns:minmax(0,1fr)!important}.teamMapsSection .hm-map,.athleteMapsSection .hm-map{max-width:150mm;margin:0 auto}
+.rosterGrid,.teamRosterGrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}.rosterPhotoWrap,.rosterSilhouette{height:22mm!important;flex-basis:22mm!important}.rosterPhotoWrap img{height:22mm!important}
+.tcFapGames .tcFapGame:nth-child(n+13){display:none!important}details:not([open])>*:not(summary){display:none!important}}

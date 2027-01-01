@@ -1,7 +1,7 @@
 // handball_muse 01b-campo-oficial.mjs - desenhos oficiais de andebol.
 // Geometria em metros: campo 40x20, area de baliza 6m, tiro livre 9m,
 // marcas 7m/4m, baliza 3x2m com postes quadrados de 8cm. Sem dados.
-import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.178.0";
+import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.179.0";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 export const COURT = Object.freeze({
   lengthM: 40, widthM: 20, goalAreaM: 6, freeThrowM: 9,
@@ -396,7 +396,7 @@ export function goalConsultHtml(id,events,opts={}){
   const zoneChips=FIELD_ZONES.filter(z=>zoneCounts[z]||st.zona===z).map(z=>
     `<button type="button" class="hm-btn goalZoneChip${st.zona===z?" sel":""}"
       data-goal-field-zone="${esc(z)}" aria-pressed="${st.zona===z}">${esc(z)}<small>n=${zoneCounts[z]||0}</small></button>`).join("");
-  return `<section class="goalConsult" data-goal-consult="${esc(id)}"
+  return `<section class="goalConsult${stats.comDestino?"":" goalConsultEmpty"}" data-goal-consult="${esc(id)}"
     aria-label="Consulta do destino na baliza">
     <div class="goalConsultHead"><div><span class="goalConsultEyebrow">Destino na baliza · 7 8 9 / 4 5 6 / 1 2 3</span>
       <h3>${esc(opts.title||"Para onde foi o remate?")}</h3></div></div>

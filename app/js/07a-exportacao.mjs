@@ -1,8 +1,8 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.178.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.178.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.178.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.178.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.178.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.179.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.179.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.179.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.179.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.179.0";
 // Prioridade 6: APIs pos-jogo lazy YouTube (24-27/31), resolvidas em ctx so depois
 // de abrir a aba Video. Proxy falha visivelmente se usado antes disso.
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {

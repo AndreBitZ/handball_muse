@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.178.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.178.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.178.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.178.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.178.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.178.0";
-import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.178.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.178.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.179.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.179.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.179.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.179.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.179.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.179.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.179.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.179.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
@@ -17,6 +17,11 @@ const cardFilter = { countryId: "", season: "", genero: "", escalaoBase: "" };
 const pct = (a, b) => b ? Math.round(1000 * a / b) / 10 + "%" : "—";
 const num = (v, d = 1) => v == null || !isFinite(v) ? "—" : fmtPt(v, d);
 const keyOf = s => semAcentos(String(s || "")).toLowerCase().trim();
+const teamKeyOf = s => keyOf(s)
+  .replace(/\b(senior|sub\s?18|sub\s?16|sub\s?14|sub\s?12)\b/g, " ")
+  .replace(/\b(feminino|masculino|misto)\b/g, " ")
+  .replace(/[^a-z0-9]+/g, " ").trim();
+const sameTeamName = (a, b) => !!teamKeyOf(a) && teamKeyOf(a) === teamKeyOf(b);
 const table = (head, rows) => `<div class="tableWrap"><table><thead><tr>${head.map(h => `<th>${h}</th>`).join("")}</tr></thead><tbody>${rows}</tbody></table></div>`;
 const section = (title, sub, body, fap) => `<section class="relSection${fap ? " relSectionFap" : ""}"><div class="relSectionHead"><span>${fap ? "Dados FAP · oficial" : "Dados obtidos · app"}</span><h3>${title}</h3><p>${sub}</p></div>${body}</section>`;
 
@@ -164,9 +169,12 @@ export function renderCampeonatosTab() {
     ? fapEsc : null;
   const teams = new Map();
   const ensureTeam = (name, id) => {
-    const k = id || keyOf(name); if (!k) return null;
-    if (!teams.has(k)) teams.set(k, { name, agg: null, fap: null, clas: null });
-    return teams.get(k);
+    const k = teamKeyOf(name); if (!k) return null;
+    if (!teams.has(k)) teams.set(k, { name, id: id || "", agg: null, fap: null, clas: null });
+    const e = teams.get(k);
+    if (id && !e.id) e.id = id;
+    if (String(name || "").length > String(e.name || "").length) e.name = name;
+    return e;
   };
   (org.participations || []).filter(r => r.phaseId === scope.phaseId)
     .forEach(r => ensureTeam(r.teamEntityName, r.teamEntityId));
@@ -174,13 +182,11 @@ export function renderCampeonatosTab() {
   if (fapOk) {
     (fapOk.equipas || []).forEach(ft => {
       const ent = HandballOrganization.teamEntityFor(ft.nome, scope.escalao);
-      const e = ensureTeam(ent.teamEntityName, ent.teamEntityId) ||
-        [...teams.values()].find(x => keyOf(x.name) === keyOf(ft.nome));
+      const e = ensureTeam(ft.nome, ent.teamEntityId);
       if (e) e.fap = ft;
     });
     (fapOk.classificacao || []).forEach(c => {
-      const e = [...teams.values()].find(x => keyOf(x.name) === keyOf(c.equipa || c.nome)) ||
-        ensureTeam(c.equipa || c.nome);
+      const e = ensureTeam(c.equipa || c.nome);
       if (e) e.clas = c;
     });
   }
@@ -285,7 +291,9 @@ export function renderCampeonatosTab() {
     sel.trendTeam = mapTeams[0]?.name || "";
   let trends = `<p class="emptyState">Sem jogos obtidos para tendências neste campeonato.</p>`;
   if (sel.trendTeam) {
-    const st = opponentTendencies(finished, sel.trendTeam);
+    const trendAlias = finished.flatMap(g => [g.teamName, g.oppName])
+      .find(n => sameTeamName(n, sel.trendTeam)) || sel.trendTeam;
+    const st = opponentTendencies(finished, trendAlias);
     const dim = (title, rows) => rows?.length ? `<h4>${title}</h4><div class="calendarList">
       ${rows.slice(0, 6).map(r => `<div class="calendarRow"><div class="calendarMatch">
         <b>${escHtml(r.label)}</b><small>quota ${pct(r.remates, rows.reduce((n, x) => n + x.remates, 0))} (${r.remates} remates) · ${r.golos}/${r.remates} golos · xG total ${num(r.xg, 2)} (n=${r.xgShots}) · perdas ${r.perdas} · 7m ganhos ${r.seteGanhos} · ${r.jogos} jogo(s) · amostra ${escHtml(r.amostra)}</small></div></div>`).join("")}</div>` : "";
@@ -300,7 +308,6 @@ export function renderCampeonatosTab() {
       ${dim("Atleta", st.dimensions.atleta)}`;
   }
 
-  // Cartoes etapa 3: equipa das tendencias contra resto do campeonato.
   const kickTeam = sel.trendTeam || mapTeams[0]?.name || "";
   const kickAggA = mapTeams.find(t => t.name === kickTeam)?.agg || {};
   const kickAggB = {};
@@ -319,8 +326,8 @@ export function renderCampeonatosTab() {
         labelB: "Resto do campeonato (soma)", games: finished,
         aggA: kickAggA, aggB: kickAggB, clipsByGame: kickClips,
         sideOf: (g, e) => {
-          const aHome = keyOf(g.teamName) === keyOf(kickTeam);
-          const aAway = keyOf(g.oppName) === keyOf(kickTeam);
+          const aHome = sameTeamName(g.teamName, kickTeam);
+          const aAway = sameTeamName(g.oppName, kickTeam);
           if (!aHome && !aAway) return null;
           if (e.equipa === "MinhaEquipa") return aHome ? 0 : 1;
           if (e.equipa === "Adversário") return aAway ? 0 : 1;
@@ -341,6 +348,7 @@ export function renderCampeonatosTab() {
       ${g.finished ? `<button class="hm-btn" data-action="abrir-jogo" data-id="${escHtml(g.id)}">Abrir</button>` : ""}</span></article>`;
   }).join("")}</div>` : `<p class="emptyState">Sem jogos obtidos neste campeonato.</p>`;
 
+  const fapRow = j => `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(j.data || "")}</b><span>${escHtml(j.hora || "")} ${escHtml(j.jornada || "")}</span></div><div class="calendarMatch"><b>${escHtml(j.casa || "?")} x ${escHtml(j.fora || "?")}</b><small>${escHtml(j.recinto || "")}</small></div><strong class="calendarScore">${j.golosCasa != null && j.golosFora != null ? escHtml(j.golosCasa) + "–" + escHtml(j.golosFora) : "por jogar"}</strong></article>`;
   const fapSection = fapOk ? `<div class="tableWrap"><table>
       <thead><tr><th>#</th><th>Equipa</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GM</th><th>GS</th><th>Dif</th><th>Pts</th></tr></thead>
       <tbody>${[...(fapOk.classificacao || [])].sort((a, b) => (a.posicao || 99) - (b.posicao || 99))
@@ -352,11 +360,11 @@ export function renderCampeonatosTab() {
         <td>${escHtml(c.pontos ?? "—")}</td></tr>`).join("")}</tbody></table></div>
       <p class="hint">${(fapOk.equipas || []).length} equipa(s) · ${(fapOk.equipas || []).reduce((n, t) => n + (t.plantel || []).length, 0)} atleta(s) · ${fapGames.length} jogo(s) no calendário oficial.</p>
       <h4>Jogos e calendário FAP</h4>
-      ${fapGames.length ? `<div class="calendarList">${fapGames.map(j => `<article class="calendarRow">
-        <div class="calendarWhen"><b>${escHtml(j.data || "")}</b><span>${escHtml(j.hora || "")} ${escHtml(j.jornada || "")}</span></div>
-        <div class="calendarMatch"><b>${escHtml(j.casa || "?")} x ${escHtml(j.fora || "?")}</b>
-        <small>${escHtml(j.recinto || "")}</small></div>
-        <strong class="calendarScore">${j.golosCasa != null && j.golosFora != null ? escHtml(j.golosCasa) + "–" + escHtml(j.golosFora) : "por jogar"}</strong></article>`).join("")}</div>`
+      ${(() => { const played = fapGames.filter(j => j.golosCasa != null && j.golosFora != null);
+        const next = fapGames.filter(j => j.golosCasa == null || j.golosFora == null).slice(0, 10);
+        const line = j => `<div class="calendarRow"><div class="calendarWhen"><b>${escHtml(j.data || "")}</b><span>${escHtml(j.hora || "")} ${escHtml(j.jornada || "")}</span></div><div class="calendarMatch"><b>${escHtml(j.casa || "?")} x ${escHtml(j.fora || "?")}</b><small>${escHtml(j.recinto || "")}</small></div><strong class="calendarScore">${j.golosCasa != null && j.golosFora != null ? escHtml(j.golosCasa) + "–" + escHtml(j.golosFora) : "por jogar"}</strong></div>`;
+        return `<div class="printOnly fapCalendarSummary"><p class="hint">Resumo FAP para PDF: ${played.length} jogo(s) com resultado · ${fapGames.length - played.length} por jogar · últimos 5 resultados e próximos 10 jogos. Calendário completo continua no ecrã.</p><h4>Últimos resultados FAP</h4><div class="calendarList">${played.slice(-5).map(line).join("") || "<p class=\"hint\">Sem resultados FAP.</p>"}</div><h4>Próximos jogos FAP</h4><div class="calendarList">${next.map(line).join("") || "<p class=\"hint\">Sem próximos jogos FAP.</p>"}</div></div>`; })()}
+      ${fapGames.length ? `<div class="calendarList fapCalendarFull">${fapGames.map(fapRow).join("")}</div>`
         : `<p class="emptyState">Sem calendário FAP recolhido para este campeonato.</p>`}`
     : `<p class="emptyState">Sem Dados FAP recolhidos neste âmbito.</p>`;
 
@@ -399,7 +407,7 @@ export function renderCampeonatosTab() {
   HandballCourt.mountGoalConsult($("champGoalConsult"),"campeonato",
     finished.flatMap(g=>(g.events||[]).map(e=>({...e,
       _equipaLabel:e.equipa==="MinhaEquipa"?g.teamName:g.oppName})))
-      .filter(e=>!sel.mapTeam||e._equipaLabel===sel.mapTeam),
+      .filter(e=>!sel.mapTeam||sameTeamName(e._equipaLabel,sel.mapTeam)),
     {title:"Destino na baliza — "+(sel.mapTeam||"todas as equipas do campeonato")},panel);
   const tt = $("champTrendTeam"); if (tt) tt.onchange = () => { sel.trendTeam = tt.value; renderCampeonatosTab(); };
   HandballAnalysisCards.bindAnalysisCards(panel, renderCampeonatosTab);

@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.178.0: +4 KB consciente print/PDF directo Clube/atleta/campeonato/jogo/Ao vivo
+// Orcamentos v8.179.0: +4 KB consciente print/PDF directo Clube/atleta/campeonato/jogo/Ao vivo
 // Antes v8.177.0: +5 KB consciente print/PDF A4 dedicado
 // (CSS print cartoes empilhados/quebras/rodape + botoes print
 // Campeonatos/Analise video; sem dados/sync/live).
@@ -61,10 +61,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_901_000,       // cartoes analise v8.178.0 +28 KB consciente
+  appBytes: 2_901_000,       // cartoes analise v8.179.0 +28 KB consciente
   jsBytes: 2_611_000,        // modulo partilhado 48 + integracoes
   cssBytes: 259_000,         // classes kick* so tokens etapa1
-  precacheBytes: 2_890_000,  // cartoes analise v8.178.0
+  precacheBytes: 2_890_000,  // cartoes analise v8.179.0
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

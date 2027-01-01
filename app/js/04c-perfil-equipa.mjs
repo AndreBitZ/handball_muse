@@ -1,13 +1,12 @@
-// handball_muse dominio equipas: 04c-perfil-equipa.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.178.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.178.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.178.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.178.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.178.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.178.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.178.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.178.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.178.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.179.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.179.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.179.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.179.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.179.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.179.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.179.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.179.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.179.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -37,12 +36,9 @@ const reconciliationHtml = (...args) => callModule("reconciliationHtml", ...args
 const bindReconciliation = (...args) => callModule("bindReconciliation", ...args);
 const defensiveReviewHtml = (...args) => callModule("defensiveReviewHtml", ...args);
 const bindDefensiveReview = (...args) => callModule("bindDefensiveReview", ...args);
-// handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.178.0";
-import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.178.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.179.0";
+import { abrirOverlayPerfil } from "./04b-perfil-atleta.mjs?v=v8.179.0";
 // __HM_BODY__
-// --- Atalhos Gestão desta equipa: agenda/sessões/disponibilidade/
-// operação filtrados por equipa+escalão (época quando registada).
 function gestaoTeamHtml(teamName,season,escalao,teamEnt,teamEntityName){
   const today=(()=>{const d=new Date();
     d.setMinutes(d.getMinutes()-d.getTimezoneOffset());
@@ -162,7 +158,6 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
     ["Minutos-atleta registados",Math.round((t.playerMinutesSec||0)/60),avg((t.playerMinutesSec||0)/60,0),"soma dos minutos em campo das atletas"],
     ["Cobertura de registo",`${t.coverage?Math.round(100*t.coverage.withPlayer/Math.max(1,t.coverage.events)):0}% jogadora`,`${t.coverage?t.coverage.withSituation:0}/${t.coverage?t.coverage.events:0} situação`,`${t.coverage?t.coverage.withTime:0}/${t.coverage?t.coverage.events:0} com tempo · xG ${t.coverage?t.coverage.shotsWithXg:0}/${t.coverage?t.coverage.shots:0} remates`]
   ]:[];
-  // Plantel unico: inscricoes app + FAP da mesma epoca/escalao, sem duplicar.
   const rosterMap=new Map();
   const addRoster=(numero,athlete,fotoUrl,origin,posicaoFap)=>{
     if(!athlete)return;
@@ -269,7 +264,6 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
   const outcomeRows=Object.entries(poss.desfechos).sort((a,b)=>b[1]-a[1]);
   const outcomeTotal=Math.max(1,outcomeRows.reduce((n,x)=>n+x[1],0));
 
-  // Mapas da equipa (v8.45.0): uma so leitura filtrada substitui as
   // tabelas separadas de zonas/tipos/situacao/sistemas/partes e o mapa
   // GR solto. Ambito acumuladas ou jogo especifico; dimensoes bloco,
   // parte, sistema, situacao e tipo; equipa seleccionada contra
@@ -577,7 +571,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       ${compareBar("Perdas sem remate",ownLosses,oppLosses,"Equipa","Adversários",v=>v,"Menos é melhor dos dois lados.")}
     </div>
     <details class="detailBox tcDetails" open><summary>Todas as métricas colectivas</summary>
-      <div class="tcMetricGrid">${totals.map(r=>`<article class="tcMetric">
+      <div class="tcMetricGrid">${totals.map(r=>`<article class="tcMetric" data-metric="${escHtml(r[0])}">
         <span>${escHtml(r[0])}</span><b>${escHtml(r[1])}</b>
         <small>Média/jogo: ${escHtml(r[2])}</small><small>${escHtml(r[3])}</small>
       </article>`).join("")}</div>
@@ -633,8 +627,8 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
           <span><b>${escHtml(clas.jogos??"—")}</b><small>jogos</small></span>
           <span><b>${escHtml(clas.golosMarcados??"—")}-${escHtml(clas.golosSofridos??"—")}</b><small>golos</small></span>
         </div>`:'<span class="tcFapMissing">Sem classificação recolhida</span>'}</div>
-      <h4 class="tcSubTitle">Resultados/calendário FAP</h4>
-      ${fapGames.length?`<div class="tcFapGames">${fapGames.map(j=>`<article class="tcFapGame">
+      <h4 class="tcSubTitle">Resultados/calendário FAP</h4><p class="hint printOnly">Resumo PDF: últimos 12 jogos FAP desta equipa; calendário completo continua no ecrã.</p>
+      ${fapGames.length?`<div class="tcFapGames fapCalendarFull">${fapGames.map(j=>`<article class="tcFapGame">
         <span class="tcFapDate">${escHtml(j.data||"")} ${escHtml(j.hora||"")}<small>${escHtml(j.jornada||"")}</small></span>
         <span class="tcFapTeams"><b>${escHtml(j.casa)}</b><small>x</small><b>${escHtml(j.fora)}</b>
         ${j.recinto?`<small>${escHtml(j.recinto)}</small>`:""}</span>
@@ -714,7 +708,7 @@ export function abrirPerfilEquipa(teamName,season,escalao,competition){
       if(!await confirmarNaApp(`Remover ${btn.dataset.rosterName} só desta equipa/época? A atleta e outras ligações/escalões ficam.`,"Remover ligação"))return;
       try{
         const pending=ensureLazy(["baseDados"]);if(pending)await pending;
-        const {HandballDatabase}=await import("./44-base-dados.mjs?v=v8.178.0");
+        const {HandballDatabase}=await import("./44-base-dados.mjs?v=v8.179.0");
         const athlete=ctx.store.atletas[athleteId];
         if(!athlete)throw new Error("Atleta já não existe na base.");
         const remaining=(ctx.store.organizacao?.memberships||[])
