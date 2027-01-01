@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.181.0 JS", d.body.textContent.includes("v8.181.0 (JS)"));
+  check("rodapé v8.182.0 JS", d.body.textContent.includes("v8.182.0 (JS)"));
   check("foco posse predefinido aparelho novo sem escolha explicita",
     w.__ctx.store.liveRosterMode==="foco-posse"&&w.__ctx.store.liveRosterModeExplicit===false);
   // Suite legada de dois planteis prova Ambos como escolha explicita.
@@ -1706,7 +1706,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.181.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.182.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -3256,7 +3256,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.181.0")&&idx.includes("app.css?v=v8.181.0")&&
+      idx.includes("main.mjs?v=v8.182.0")&&idx.includes("app.css?v=v8.182.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3277,17 +3277,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.181.0')&&vig.includes('TARGET = "v8.181.0"')&&
+      idx.includes('js/atualizar.js?v=v8.182.0')&&vig.includes('TARGET = "v8.182.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.181.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.181.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.182.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.182.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.181.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.182.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -5087,6 +5087,59 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const rate=d.getElementById("avRate");rate.value="2";
     rate.dispatchEvent(new w.Event("change",{bubbles:true}));
     check("analise video velocidade guardada",avG.analise.velocidade===2);
+    // Duas janelas simuladas: destacar, heartbeat, comandos, regresso,
+    // popup fixo e popup bloqueado sem perder timestamp/registo.
+    const avOriginalOpen=w.open;let avDetachUrl="";
+    const avFakeWin={closed:false,focus(){this.focused=true;}};
+    w.open=(url)=>{avDetachUrl=String(url);return avFakeWin;};
+    click(d.getElementById("avDetach"));
+    const avSession=new URLSearchParams(avDetachUrl.split("?")[1]).get("session");
+    check("analise video destacar janela separada placeholder controlos principal",
+      avDetachUrl.includes("video-destacado.html")&&!!avSession&&
+      !d.getElementById("avDetachedPlaceholder").hidden&&
+      d.getElementById("avPlayer").hidden&&
+      d.getElementById("avWindowStatus").textContent.includes("segundo ecrã")&&
+      !!d.getElementById("avPlay")&&!!d.getElementById("panel-live"));
+    const avBus=(type,payload={})=>w.dispatchEvent(new w.StorageEvent("storage",{
+      key:"hm-av-video-bus-v1",newValue:JSON.stringify({hmAv:1,session:avSession,
+        from:"detached",type,id:avSession+":"+type+":"+Date.now(),...payload})}));
+    avBus("ready");
+    const avInit=JSON.parse(w.localStorage.getItem("hm-av-video-bus-v1"));
+    check("analise video destacada handshake init video tempo velocidade",
+      avInit.type==="init"&&avInit.videoId==="abc123XYZ09"&&avInit.rate===2&&
+      avInit.videoSec>=175);
+    avBus("state",{videoSec:200,playing:false,rate:1.5});
+    check("analise video destacada heartbeat timestamp relogio",
+      d.getElementById("avVideoTime").textContent.includes("3:20")&&
+      Math.abs(avG.clockElapsed-140)<2);
+    click(d.getElementById("avFwd"));
+    const avCmd=JSON.parse(w.localStorage.getItem("hm-av-video-bus-v1"));
+    check("analise video principal comando seek destacada +10",
+      avCmd.type==="command"&&avCmd.func==="seekTo"&&avCmd.args[0]===210);
+    avBus("return",{videoSec:210,playing:false,rate:1.5});
+    check("analise video fechar destacada volta normal mesmo tempo",
+      d.getElementById("avDetachedPlaceholder").hidden&&
+      !d.getElementById("avPlayer").hidden&&
+      d.getElementById("avPlayer").src.includes("youtube-nocookie")&&
+      d.getElementById("avVideoTime").textContent.includes("3:30")&&
+      avG.events.length===1);
+    click(d.getElementById("avPopup"));
+    check("analise video popup fixo sempre visivel voltar normal",
+      d.getElementById("avPlayerShell").classList.contains("avPlayerPopup")&&
+      !d.getElementById("avPlayerBar").hidden&&
+      !d.getElementById("avNormal").hidden&&
+      d.getElementById("avWindowStatus").textContent.includes("Popup fixo"));
+    click(d.getElementById("avNormal"));
+    check("analise video popup volta normal sem perder registo",
+      !d.getElementById("avPlayerShell").classList.contains("avPlayerPopup")&&
+      avG.events.length===1);
+    w.open=()=>null;
+    click(d.getElementById("avDetach"));
+    check("analise video janela bloqueada fallback claro popup fixo",
+      d.getElementById("avWindowStatus").textContent.includes("bloqueada")&&
+      d.getElementById("avWindowStatus").textContent.includes("Popup fixo")&&
+      !d.getElementById("avPlayer").hidden);
+    w.open=avOriginalOpen;
     click(d.getElementById("avFinish"));
     await waitFor(()=>!!d.querySelector(".hm-dialog-actions .hm-btn-primary"));
     click(d.querySelector(".hm-dialog-actions .hm-btn-primary"));

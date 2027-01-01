@@ -1,8 +1,8 @@
 // Modelo de competicoes/etapas: campeonato por Fase/Zona, Taca por
 // eliminatorias. Puro: sem DOM, storage ou rede.
 import { normalizeEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.181.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.182.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.182.0";
 
 export const DEFAULT_COUNTRY = Object.freeze({ id: "pais:pt", code: "PT", name: "Portugal" });
 const cleanStage = v => String(v || "").replace(/\s+/g, " ").trim();

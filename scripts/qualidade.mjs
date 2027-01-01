@@ -61,10 +61,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_965_000,       // Taca eliminatorias/campeonato fase-zona v8.181.0 +51 KB consciente
-  jsBytes: 2_670_000,        // modelo etapas 38a + filtros dinamicos v8.181.0
-  cssBytes: 263_000,         // template PDF premium so rgb slate/teal/amber
-  precacheBytes: 2_955_000,  // Taca eliminatorias v8.181.0 (38a no precache)
+  appBytes: 2_990_000,       // video 2 ecras/popup fixo v8.182.0 +25 KB consciente
+  jsBytes: 2_695_000,        // janela destacada BroadcastChannel/storage v8.182.0
+  cssBytes: 265_000,         // popup video tokens slate/amber v8.182.0
+  precacheBytes: 2_980_000,  // video destacado html/js no precache v8.182.0
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

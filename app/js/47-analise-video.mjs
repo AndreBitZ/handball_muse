@@ -1,15 +1,20 @@
-// Analise de video v8.179.0: YouTube cima, Recolha baixo.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.181.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.181.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.181.0";
-import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.181.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.181.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.181.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.181.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.181.0";
-import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.181.0";
+// Analise de video: YouTube cima/popup/destacado, Recolha baixo.
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.182.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.182.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.182.0";
+import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.182.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.182.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.182.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.182.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.182.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.182.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.182.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.182.0";
+import { createAvWindowController, AV_VIDEO_MODES,
+  clampAvPopupGeometry, avVideoBusMessage, isAvVideoBusMessage }
+  from "./47a-video-janela.mjs?v=v8.182.0";
+export { AV_VIDEO_MODES, clampAvPopupGeometry, avVideoBusMessage,
+  isAvVideoBusMessage };
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
 const render = (...a) => callModule("render", ...a);
@@ -95,9 +100,19 @@ const ambitoLabel = g => analiseOf(g).propria
   : analiseOf(g).equipaTreinada
     ? "equipa treinada · live manda"
     : "scouting · fora das estatísticas próprias, alimenta tendências";
-let S = null; // sessao do player: {gameId,videoSec,playing,rate,lastAt,consult,pausedByRegister,timer,prevPartSec,parte2Auto}
+let S = null; // sessao do player
 let liveHome = null; // pai original do #panel-live para repor sem duplicar
-
+const AVW = createAvWindowController({ $,
+  metaOf, analiseOf, getS: () => S,
+  getGameById: id => (ctx.store.games || []).find(g => g.id === id) || null,
+  syncClock: g => syncClock(g), playerLabels: g => playerLabels(g),
+  mostrarMensagem, bindPlayerLoad: g => bindPlayerLoad(g) });
+const avSend = (...a) => AVW.send(...a);
+const avCloseDetached = (...a) => AVW.closeDetached(...a);
+const avResetWindow = () => AVW.reset();
+const avApplyModeDom = g => AVW.applyModeDom(g);
+const setVideoMode = (mode, g, options) => AVW.setMode(mode, g, options);
+const bindPopupDrag = g => AVW.bindDrag(g);
 function moveLiveInto(slot) {
   const live = $("panel-live"); if (!live || !slot) return;
   if (!liveHome) liveHome = { parent: live.parentNode, next: live.nextSibling };
@@ -111,11 +126,26 @@ function restoreLive() {
   live.hidden = ctx.currentTab !== "live";
 }
 function command(func, args) {
+  if (AVW.isDetached())
+    return avSend("command", { func, args: args || [] });
   const p = $("avPlayer");
   if (!p || !p.contentWindow) return false;
   p.contentWindow.postMessage(HostedVideoAdapter.playerCommand(func, args || []),
     HostedVideoAdapter.playerOrigin);
   return true;
+}
+function bindPlayerLoad(g) {
+  const player = $("avPlayer"); if (!player) return;
+  player.onload = () => {
+    if (AVW.isDetached()) return;
+    if (player.contentWindow)
+      player.contentWindow.postMessage(
+        HostedVideoAdapter.playerListening("avPlayer"),
+        HostedVideoAdapter.playerOrigin);
+    if (S && S.rate !== 1) command("setPlaybackRate", [S.rate]);
+    if (S) command("seekTo", [S.videoSec, true]);
+    if (S && S.playing) command("playVideo");
+  };
 }
 function stopPlayer() {
   if (S && S.timer) clearInterval(S.timer);
@@ -185,6 +215,8 @@ function playerLabels(g) {
   if (resume) resume.hidden = !S.pausedByRegister;
 }
 function startPlayer(g, consult) {
+  if (AVW.gameId() && AVW.gameId() !== g.id) avResetWindow();
+  AVW.setGameId(g.id);
   stopPlayer();
   const a = analiseOf(g);
   S = { gameId: g.id, videoSec: Number(a.ultimoVideoSec) || 0, playing: false,
@@ -207,23 +239,27 @@ function startPlayer(g, consult) {
     if (!S || S.gameId !== g.id) return;
     const now = Date.now(), dt = (now - S.lastAt) / 1000; S.lastAt = now;
     if (S.playing) S.videoSec = Math.max(0, S.videoSec + dt * S.rate);
+    if (AVW.isDetached() && AVW.winClosed()) {
+      setVideoMode("normal", g, { fromDetached: true });
+      mostrarMensagem("Janela destacada fechada: vídeo voltou ao normal no mesmo tempo.");
+    } else if (AVW.isDetached() && Date.now() - AVW.heartbeatAt() > 5000) {
+      const status = $("avWindowStatus");
+      if (status) status.textContent =
+        "Sem heartbeat da janela destacada há mais de 5s. Se a fechaste, toca Voltar ao normal.";
+      avSend("ping");
+    }
     syncClock(g); playerLabels(g);
   }, 250);
-  const player = $("avPlayer");
-  if (player) player.onload = () => {
-    if (player.contentWindow)
-      player.contentWindow.postMessage(
-        HostedVideoAdapter.playerListening("avPlayer"),
-        HostedVideoAdapter.playerOrigin);
-    if (S && S.rate !== 1) command("setPlaybackRate", [S.rate]);
-  };
+  bindPlayerLoad(g);
+  avApplyModeDom(g); bindPopupDrag(g);
   playerLabels(g);
 }
 let messageBound = false;
 function bindPlayerMessages() {
   if (messageBound) return; messageBound = true;
   window.addEventListener("message", event => {
-    if (!S || !HostedVideoAdapter.isPlayerOrigin(event.origin)) return;
+    if (!S || AVW.isDetached() ||
+        !HostedVideoAdapter.isPlayerOrigin(event.origin)) return;
     if (!$("avPlayer")) return;
     let data = event.data;
     if (typeof data === "string") { try { data = JSON.parse(data); } catch (e) { return; } }
@@ -250,9 +286,23 @@ function videoCardHtml(g, consult) {
     <p class="hint">${escHtml(g.date)} · ${escHtml(g.escalao)} · ${escHtml(g.competition || "")}${g.jornada ? " · " + escHtml(g.jornada) : ""}
     · plantéis ${g.rosters.MinhaEquipa.length}+${g.rosters["Adversário"].length} · ${g.events.length} evento(s)
     · ${escHtml(ambitoLabel(g))}</p>
-    <div class="clipConsultPlayerWrap">${src
-      ? `<iframe id="avPlayer" title="Vídeo da análise" src="${escHtml(src)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
-      : `<div class="clipConsultPlayerEmpty"><b>YouTube por ligar</b><span>Liga o link no Mac Principal.</span></div>`}</div>
+    <div class="avPlayerDock" id="avPlayerDock"><div class="avPlayerShell" id="avPlayerShell" data-mode="${AVW.gameId() === g.id ? AVW.mode() : "normal"}">
+      <div class="avPlayerBar" id="avPlayerBar" hidden><span>⠿ Vídeo popup — arrasta</span>
+        <button type="button" class="hm-btn" data-av-window="normal">Voltar ao normal</button></div>
+      <div class="clipConsultPlayerWrap">${src
+        ? `<iframe id="avPlayer" title="Vídeo da análise" src="${AVW.gameId() === g.id && AVW.isDetached() ? "about:blank" : escHtml(src)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen${AVW.gameId() === g.id && AVW.isDetached() ? " hidden" : ""}></iframe>`
+        : `<div class="clipConsultPlayerEmpty"><b>YouTube por ligar</b><span>Liga o link no Mac Principal.</span></div>`}
+        <div class="clipConsultPlayerEmpty" id="avDetachedPlaceholder" ${AVW.gameId() === g.id && AVW.isDetached() ? "" : "hidden"}>
+          <b>Vídeo destacado</b><span>Player na janela separada para o segundo ecrã. Controlos, timestamp e registo continuam aqui; fechar essa janela volta ao normal.</span></div>
+      </div>
+      <button type="button" class="hm-btn avPopupResize" id="avPopupResize" aria-label="Redimensionar popup do vídeo" title="Redimensionar popup"></button>
+    </div></div>
+    <div class="row avWindowControls" style="flex-wrap:wrap;margin-top:10px" role="group" aria-label="Janela do vídeo">
+      <button type="button" class="hm-btn" id="avDetach" data-av-window="detached" aria-pressed="false" style="flex:1;padding:12px" ${src ? "" : "disabled"}>Destacar vídeo · 2 ecrãs</button>
+      <button type="button" class="hm-btn" id="avPopup" data-av-window="popup" aria-pressed="false" style="flex:1;padding:12px" ${src ? "" : "disabled"}>Popup fixo</button>
+      <button type="button" class="hm-btn" id="avNormal" data-av-window="normal" aria-pressed="true" style="flex:1;padding:12px" hidden>Voltar ao normal</button>
+    </div>
+    <p class="hint" id="avWindowStatus" role="status" aria-live="polite">Vídeo normal, por cima da Recolha.</p>
     <div class="row" style="flex-wrap:wrap;margin-top:10px" role="group" aria-label="Controlos do vídeo">
       <button type="button" class="hm-btn hm-btn-primary" id="avPlay" style="flex:1;padding:14px">▶ Play</button>
       <button type="button" class="hm-btn" id="avBack" style="flex:1;padding:14px">−10s</button>
@@ -286,6 +336,8 @@ function videoCardHtml(g, consult) {
 }
 function bindVideoControls(g, consult) {
   bindPlayerMessages(); startPlayer(g, consult);
+  document.querySelectorAll("[data-av-window]").forEach(b =>
+    b.onclick = () => setVideoMode(b.dataset.avWindow, g));
   const seek = sec => {
     if (!S) return;
     S.videoSec = Math.max(0, sec); S.lastAt = Date.now();
@@ -363,7 +415,7 @@ function bindVideoControls(g, consult) {
 }
 function closeAnalysis(g, tab) {
   if (S) { command("pauseVideo"); persistPosition(g); }
-  stopPlayer(); restoreLive(); ctx._avConsultId = null;
+  avResetWindow(); stopPlayer(); restoreLive(); ctx._avConsultId = null;
   ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED, store => {
     store.activeAnalysisId = null;
     const current = (store.games || []).find(x => x.id === store.current &&
@@ -383,7 +435,7 @@ async function finishAnalysis(g) {
       " eventos. Geram-se os cortes automáticos e abre estatísticas/tendências/relatório. Podes reabrir para editar."))
     return;
   if (S) { command("pauseVideo"); persistPosition(g); }
-  stopPlayer(); restoreLive();
+  avResetWindow(); stopPlayer(); restoreLive();
   ctx.mutateGame(ctx.domainActions.GAME_LIFECYCLE_CHANGED, x => {
     HandballPlusMinus.closeLineupStints(x,
       (x.part - 1) * 1800 + (Number(x.clockElapsed) || 0));
@@ -524,10 +576,10 @@ function bindConsult(g) {
     ctx._avConsultId = g.id; renderAnaliseVideoTab(true);
   });
   $("avBackList").onclick = () => {
-    stopPlayer(); ctx._avConsultId = null; renderAnaliseVideoTab(true);
+    avResetWindow(); stopPlayer(); ctx._avConsultId = null; renderAnaliseVideoTab(true);
   };
   $("avOpenCortes").onclick = async () => {
-    stopPlayer(); persistPosition(g);
+    persistPosition(g); avResetWindow(); stopPlayer();
     try { const p = ensureLazy(["leitura", "posjogo"]); if (p) await p; }
     catch (e) { /* fallback abaixo */ }
     if (!tryCallModule("abrirJogo", undefined, g.id, undefined, "video"))
@@ -537,7 +589,7 @@ function bindConsult(g) {
   if (reopen) reopen.onclick = async () => {
     if (!await confirmarNaApp("Reabrir a análise para editar?\n\nVolta a ficar aberta (fora das estatísticas próprias) e os cortes regeneram ao terminar outra vez."))
       return;
-    stopPlayer(); ctx._avConsultId = null;
+    avResetWindow(); stopPlayer(); ctx._avConsultId = null;
     ctx.mutateGame(ctx.domainActions.GAME_LIFECYCLE_CHANGED, x => {
       x.finished = false;
       x.analise = { ...(x.analise || {}), estado: "aberta", terminadaEm: null };
@@ -927,10 +979,12 @@ export function renderAnaliseVideoTab(force) {
     return;
   }
   if (consult && principal() && !consult.finished) { abrirAnaliseVideo(consult.id); return; }
-  stopPlayer(); panel.innerHTML = listHtml(); bindList();
+  avResetWindow(); stopPlayer(); panel.innerHTML = listHtml(); bindList();
 }
 ctx.registerViewRenderer("analise-video", () => renderAnaliseVideoTab(false));
 export const api = registerModule("47-analise-video.mjs",
   { renderAnaliseVideoTab, abrirAnaliseVideo, analisesVideo, isAnaliseVideo,
     analiseClockPartSec, analiseEventVideoSecond,
-    analysisForCalendarFixture, filterCalendarFixtures }, "video");
+    analysisForCalendarFixture, filterCalendarFixtures,
+    clampAvPopupGeometry, avVideoBusMessage, isAvVideoBusMessage,
+    AV_VIDEO_MODES }, "video");

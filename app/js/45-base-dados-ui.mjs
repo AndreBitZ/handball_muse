@@ -1,10 +1,10 @@
 // @ts-check
 // Definições · Base de dados: André cria/edita/apaga; Muse/FAP contribuem.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.181.0";
-import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.181.0";
-import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.181.0";
-import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.181.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.182.0";
+import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.182.0";
+import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.182.0";
+import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.182.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.182.0";
 const $ = id => document.getElementById(id);
 const save = (...a) => callModule("save", ...a);
 const download = (...a) => callModule("download", ...a);

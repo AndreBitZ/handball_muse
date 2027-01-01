@@ -24,8 +24,8 @@ const rel = f => path.relative(root, f);
 // Metas de optimizacao: falhar meta = optimizar medido antes/depois,
 // nunca baixar a meta nem publicar alteracao arriscada sem prova.
 export const OPTIMIZATION_TARGETS = Object.freeze({
-  appBytes: 2_965_000, jsBytes: 2_670_000, cssBytes: 263_000, // v8.181.0 Taca eliminatorias consciente
-  precacheBytes: 2_955_000, indexBytes: 29_000,
+  appBytes: 2_990_000, jsBytes: 2_695_000, cssBytes: 265_000, // v8.182.0 video destacado/popup consciente
+  precacheBytes: 2_980_000, indexBytes: 29_000,
   maxModuleBytes: 60_000,       // nenhum modulo acima disto
   jsHeadroomMinBytes: 0,        // margem reportada; crescer exige remover
   ciCompleteP90Minutes: 5,      // qualidade completa em CI

@@ -14,7 +14,12 @@ lazy — YouTube em cima + Recolha do Ao vivo movida por baixo, âncoras
 das metades/relogio, timestamp por evento, pausar-ao-registar; jogo
 marcado `analiseVideo` fora das estatísticas próprias, dentro do
 scouting/tendências; Mac Principal cria/edita, iPad consulta; sync só
-metadados (jogo+pós-jogo), vídeo nunca na Drive. Cartões de análise
+metadados (jogo+pós-jogo), vídeo nunca na Drive. Janela do vídeo
+(v8.182.0): normal, Popup fixo arrastável/redimensionável e
+Destacar vídeo em `video-destacado.html`/`video-destacado.mjs` para
+segundo ecrã; BroadcastChannel com fallback storage sincroniza
+play/pausa/seek/±10s/velocidade/timestamp/heartbeat, fechar volta ao
+normal no mesmo tempo, popup bloqueado tem fallback claro. Cartões de análise
 etapa 3 design (v8.176.0): `48-cartoes-analise.mjs` partilhado por
 Relatórios/Campeonatos/Análise de vídeo — comparação frente a frente
 Count/Share, heat map central Heat map/Zonas/Comparar/Remates com

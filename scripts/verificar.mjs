@@ -457,7 +457,9 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   if(!(index.indexOf('id="panel-definicoes"')<index.indexOf('id="panel-faq"')))
     throw new Error("panel-faq fora da ordem Definicoes>FAQ");
   const faq=fs.readFileSync(path.join(root,"app/js/08h-faq.mjs"),"utf8");
-  const analise=fs.readFileSync(path.join(root,"app/js/47-analise-video.mjs"),"utf8");
+  const analise=fs.readFileSync(path.join(root,"app/js/47-analise-video.mjs"),"utf8")+
+    fs.readFileSync(path.join(root,"app/js/47a-video-janela.mjs"),"utf8")+
+    fs.readFileSync(path.join(root,"app/js/video-destacado.mjs"),"utf8");
   for(const needle of ['"calendario","Calendário"','"analise-video","Análise de vídeo","wide"','"campeonatos","Campeonatos"','"video","Vídeo"','"playbook","Playbook","wide"','"relatorios","Relatórios"',
       '"definicoes","Definições"','"treino","Treino/Foco"','hm_sidebar_collapsed','renderCalendarTab','renderVideoTab',
       'btn.disabled=liveLocked?tab!=="live":analysisLocked?tab!=="analise-video":tab==="live"',
@@ -468,7 +470,8 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   for(const needle of ['renderFaqTab','id="faqSearchInput"','Análise de vídeo de adversárias ou da tua equipa'])
     if(!faq.includes(needle))throw new Error("FAQ sem "+needle);
   for(const needle of ['renderAnaliseVideoTab','avPlay','avBack','avFwd','avRate',
-      'avPauseRegister','avResume','avFinish','videoSegundo','analiseClockPartSec'])
+      'avPauseRegister','avResume','avFinish','videoSegundo','analiseClockPartSec',
+      'avDetach','avPopup','avNormal','video-destacado.html','BroadcastChannel','hm-av-video-bus-v1','clampAvPopupGeometry'])
     if(!analise.includes(needle))throw new Error("analise video sem "+needle);
   if(!(nav.indexOf('["live","Ao vivo"]')<nav.indexOf('["analise-video","Análise de vídeo","wide"]')&&
       nav.indexOf('["analise-video","Análise de vídeo","wide"]')<nav.indexOf('["jogos","Jogos"]')))
