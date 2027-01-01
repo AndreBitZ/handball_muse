@@ -3,8 +3,8 @@
 // Eficacia por POSSE ligada (nunca por evento solto a inflar amostra),
 // confronto das duas equipas, amostras/denominadores sempre visiveis.
 // Sem jogada registada nao se inventa atribuicao: fica cobertura.
-import { escHtml, xgOf, isAnnulledEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.174.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.174.0";
+import { escHtml, xgOf, isAnnulledEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.175.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.175.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -197,7 +197,7 @@ export function playbookGameStats(game, clips = []) {
 export function playbookAggregateStats(games, clipsByGame = {}) {
   const rows = new Map(); let jogos = 0, posses = 0, ligadas = 0;
   (Array.isArray(games) ? games : [])
-    .filter(g => g && g.finished && !g.teste&&!g.analiseVideo && !g.isTest)
+    .filter(g => g && g.finished && !g.teste&&(!g.analiseVideo||g.analise?.propria) && !g.isTest)
     .forEach(g => {
       jogos++;
       const st = playbookGameStats(g, clipsByGame[g.id] || []);

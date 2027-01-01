@@ -1,22 +1,14 @@
-// handball_muse dominio analise de video (v8.174.0): duas equipas
-// adversarias quaisquer, YouTube em cima e a Recolha completa do Ao vivo
-// por baixo (mesmo DOM/ids, movido sem duplicar). A analise e um jogo
-// marcado analiseVideo: sincroniza so metadados (jogo+posjogo), o video
-// nunca vai para a Drive; fora das estatisticas proprias/equipas
-// treinadas, dentro do scouting/tendencias das adversarias. Mac
-// Principal cria/edita; iPad consulta. Relogio de jogo deriva das
-// ancoras das metades (videoOffsets posjogo), eventos guardam
-// videoSegundo e os cortes automaticos nascem ao terminar.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.174.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.174.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.174.0";
-import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.174.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.174.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.174.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.174.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.174.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.174.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.174.0";
+// Analise de video v8.175.0: YouTube cima, Recolha baixo.
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.175.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.175.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.175.0";
+import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.175.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.175.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.175.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.175.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.175.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.175.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.175.0";
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
 const render = (...a) => callModule("render", ...a);
@@ -92,6 +84,11 @@ const anchorsOf = g => {
            2: def[2] ? Number(m.videoOffsets[2]) || 0 : null };
 };
 const analiseOf = g => (g && g.analise) || {};
+const ambitoLabel = g => analiseOf(g).propria
+  ? "treinada · conta nas próprias"
+  : analiseOf(g).equipaTreinada
+    ? "equipa treinada · live manda"
+    : "scouting · fora das estatísticas próprias, alimenta tendências";
 let S = null; // sessao do player: {gameId,videoSec,playing,rate,lastAt,consult,pausedByRegister,timer,prevPartSec,parte2Auto}
 let liveHome = null; // pai original do #panel-live para repor sem duplicar
 
@@ -246,7 +243,7 @@ function videoCardHtml(g, consult) {
     <span class="statePill ${g.finished ? "stateDone" : "stateOpen"}">Análise de vídeo${g.finished ? " terminada" : ""}</span></h2>
     <p class="hint">${escHtml(g.date)} · ${escHtml(g.escalao)} · ${escHtml(g.competition || "")}${g.jornada ? " · " + escHtml(g.jornada) : ""}
     · plantéis ${g.rosters.MinhaEquipa.length}+${g.rosters["Adversário"].length} · ${g.events.length} evento(s)
-    · fora das estatísticas próprias/equipas treinadas; alimenta scouting/tendências</p>
+    · ${escHtml(ambitoLabel(g))}</p>
     <div class="clipConsultPlayerWrap">${src
       ? `<iframe id="avPlayer" title="Vídeo da análise" src="${escHtml(src)}" referrerpolicy="strict-origin-when-cross-origin" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>`
       : `<div class="clipConsultPlayerEmpty"><b>YouTube por ligar</b><span>Liga o link no Mac Principal.</span></div>`}</div>
@@ -440,7 +437,7 @@ function reportText(g) {
     g.date + " · " + g.escalao + " · " + (g.competition || "") +
       " · âncoras 1.ª " + (anchors[1] == null ? "por definir" : fmtClock(anchors[1])) +
       " / 2.ª " + (anchors[2] == null ? "por definir" : fmtClock(anchors[2])),
-    "Fora das estatísticas próprias/equipas treinadas; alimenta scouting/tendências das duas adversárias.",
+    ambitoLabel(g) + ".",
     line("Golos", A.goals || 0, B.goals || 0),
     line("Remates", A.shots || 0, B.shots || 0),
     line("Eficácia", (A.shots ? Math.round(100 * A.goals / A.shots) + "%" : "—"),
@@ -556,7 +553,7 @@ function listHtml() {
     return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(g.date)}</b>
       <span>${escHtml(g.escalao)}</span></div>
       <div class="calendarMatch"><b>${escHtml(g.teamName)} ${scoreOf(g).join("–")} ${escHtml(g.oppName)}</b>
-      <small>Análise de vídeo ${g.finished ? "terminada" : "por terminar"} · ${g.events.length} evento(s) · ${clips} corte(s)</small></div>
+      <small>Análise de vídeo ${g.finished ? "terminada" : "por terminar"} · ${escHtml(ambitoLabel(g))} · ${g.events.length} evento(s) · ${clips} corte(s)</small></div>
       <button type="button" class="hm-btn hm-btn-primary" data-av-open="${escHtml(g.id)}">
         ${!g.finished && principal() ? "Continuar análise" : "Consultar"}</button>
       ${principal() ? `<button type="button" class="hm-btn" data-av-delete="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar</button>` : ""}
@@ -566,7 +563,7 @@ function listHtml() {
     <span class="screenEyebrow">Principal · Análise de vídeo</span><h2>Análise de vídeo</h2>
     <div class="heroStats"><div class="heroStat"><b>${open.length}</b><span>por terminar</span></div>
     <div class="heroStat"><b>${done.length}</b><span>terminadas</span></div></div>
-    <p class="hint">Fora das estatísticas próprias/equipas treinadas; alimenta scouting/tendências das adversárias. Sync só metadados, vídeo nunca na Drive.</p></div>
+    <p class="hint">Scouting fora das próprias; treinada sem live conta nas próprias, com live não duplica.</p></div>
     ${principal() ? `<div class="avFixtureBox">
       <h3>Jogos do calendário</h3>
       <div class="filters">
@@ -598,8 +595,8 @@ function listHtml() {
       <input id="avJornada" value="${escHtml(sel?.jornada || "")}" placeholder="Jornada" aria-label="Jornada">
     </div>
     <div class="filters" style="margin-top:8px">
-      <input id="avHome" list="avTeamList" value="${escHtml(sel?.casa || "")}" placeholder="Equipa adversária A" aria-label="Equipa adversária A">
-      <input id="avAway" list="avTeamList" value="${escHtml(sel?.fora || "")}" placeholder="Equipa adversária B" aria-label="Equipa adversária B">
+      <input id="avHome" list="avTeamList" value="${escHtml(sel?.casa || "")}" placeholder="Equipa A" aria-label="Equipa A">
+      <input id="avAway" list="avTeamList" value="${escHtml(sel?.fora || "")}" placeholder="Equipa B" aria-label="Equipa B">
       <datalist id="avTeamList">${names.map(n => `<option value="${escHtml(n)}">`).join("")}</datalist>
     </div>
     <div class="filters" style="margin-top:8px">
@@ -645,9 +642,15 @@ function bindList() {
         " atleta(s) na base. Plantel em falta edita-se na Recolha, sem inventar atletas."
       : "";
   };
-  const trainedIds = season => new Set(
-    HandballGestao.myTeamsForSeason(ctx.store.gestao, season)
-      .map(t => t.teamEntityId));
+  const trainedFixture = row => {
+    const teams = HandballGestao.myTeamsForSeason(ctx.store.gestao, row.season);
+    const ids = new Set(teams.map(t => t.teamEntityId));
+    return ids.has(row.casaTeamEntityId) || ids.has(row.foraTeamEntityId) ||
+      teams.some(t => normalizeEscalao(t.escalao) === normalizeEscalao(row.escalao) &&
+        [t.teamName, t.clubName, t.teamEntityName].some(n =>
+          HandballIdentity.sameTeamIdentity(n || "", row.casa) ||
+          HandballIdentity.sameTeamIdentity(n || "", row.fora)));
+  };
   const applyFixture = row => {
     avSelectedFixture = row;
     $("avSeason").value = row.season || "";
@@ -672,9 +675,7 @@ function bindList() {
         ? " · a mostrar 80, refina a pesquisa/filtros" : "");
     listEl.innerHTML = filtered.slice(0, 80).map(row => {
       const existing = analysisForCalendarFixture(ctx.store, row);
-      const ids = trainedIds(row.season);
-      const trained = ids.has(row.casaTeamEntityId) ||
-        ids.has(row.foraTeamEntityId);
+      const trained = trainedFixture(row);
       const esc = row.escalao;
       const rh = rosterForTeam(row.casa, row.season, esc).length;
       const ra = rosterForTeam(row.fora, row.season, esc).length;
@@ -730,7 +731,7 @@ function bindList() {
     const home = $("avHome").value.trim(), away = $("avAway").value.trim();
     const esc = escalaoComGenero($("avEscalaoBase").value, $("avGenero").value);
     const season = $("avSeason").value.trim() || seasonOf($("avDate").value);
-    if (!home || !away) return mostrarMensagem("Escolhe as duas equipas adversárias.");
+    if (!home || !away) return mostrarMensagem("Escolhe as duas equipas.");
     if (semAcentos(home).toLowerCase() === semAcentos(away).toLowerCase())
       return mostrarMensagem("As duas equipas têm de ser diferentes.");
     const fixture = avSelectedFixture || fixtures.find(row =>
@@ -761,6 +762,24 @@ function bindList() {
         "Plantel em falta na base (" + home + ": " + rh.length + " · " +
         away + ": " + ra.length + ").\n\nCriar mesmo assim e editar plantéis na Recolha? Nenhum atleta é inventado."))
       return;
+    const equipaTreinada = fixture
+      ? trainedFixture(fixture)
+      : HandballGestao.myTeamsForSeason(ctx.store.gestao, season).some(t =>
+          normalizeEscalao(t.escalao) === normalizeEscalao(esc) &&
+          [t.teamName, t.clubName, t.teamEntityName].some(n =>
+            HandballIdentity.sameTeamIdentity(n || "", home) ||
+            HandballIdentity.sameTeamIdentity(n || "", away)));
+    const registoAoVivo = fixture ? (ctx.store.games || []).find(g =>
+      !g.analiseVideo && !g.teste &&
+      ((g.fpaGame && [fixture.jogoNum, fixture.id].filter(Boolean)
+        .some(r => String(g.fpaGame).split(/\D+/).includes(String(r)))) ||
+       (g.date === fixture.data &&
+        normalizeEscalao(g.escalao) === normalizeEscalao(fixture.escalao) &&
+        ((HandballIdentity.sameTeamIdentity(g.teamName, fixture.casa) &&
+          HandballIdentity.sameTeamIdentity(g.oppName, fixture.fora)) ||
+         (HandballIdentity.sameTeamIdentity(g.teamName, fixture.fora) &&
+          HandballIdentity.sameTeamIdentity(g.oppName, fixture.casa)))))) : null;
+    const propria = equipaTreinada && !registoAoVivo;
     const created = criarJogoComEquipas({
       season, escalao: esc, escalaoBase: $("avEscalaoBase").value,
       genero: $("avGenero").value, home, away,
@@ -774,6 +793,8 @@ function bindList() {
       fixtureHome: fixture?.casa || home, fixtureAway: fixture?.fora || away,
       fixtureHora: fixture?.hora || "", fixtureRecinto: fixture?.recinto || "",
       analise: { estado: "aberta", criadaEm: new Date().toISOString(),
+        equipaTreinada, propria,
+        duplicadoComRegistoAoVivo: !!registoAoVivo,
         pausarAoRegistar: !!$("avCreatePause").checked,
         velocidade: 1, ultimoVideoSec: a1,
         ...(fixture ? { fixtureKey: fixture.fixtureKey,
@@ -789,7 +810,13 @@ function bindList() {
     avSelectedFixture = null;
     save(); renderAnaliseVideoTab(true); render();
     mostrarMensagem("Análise criada: " + home + " (" + rh.length +
-      ") x " + away + " (" + ra.length + "). YouTube em cima, Recolha completa por baixo.");
+      ") x " + away + " (" + ra.length + "). " +
+      (propria
+        ? "Conta nas próprias. "
+        : equipaTreinada
+          ? "Live manda. "
+          : "Scouting. ") +
+      "YouTube em cima, Recolha completa por baixo.");
   };
 }
 export function renderAnaliseVideoTab(force) {

@@ -3029,7 +3029,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
   .goalEmergencyRow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Calendario popup dia + selector analise video v8.174.0 */
+/* Calendario popup dia + selector analise video v8.175.0 */
 .calendarDayDialog{width:min(980px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:var(--hm-opaque);color:var(--hm-text)}
 .calendarDayHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
 .calendarDayHead h3{margin:2px 0;font-size:26px}.calendarDayHead p{margin:0;color:var(--hm-muted);font-weight:700}

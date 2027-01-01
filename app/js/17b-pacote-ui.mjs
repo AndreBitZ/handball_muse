@@ -1,9 +1,9 @@
 // handball_muse 17b-pacote-ui.mjs - UI do pacote prioritario.
 // Hoje configuravel, foco numa jogadora no Ao vivo, reconciliacao FAP e
 // avaliacao defensiva pos-jogo. Video activo so YouTube, nunca Drive.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.174.0";
-import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.174.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.174.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.175.0";
+import { escHtml, resultLabel, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.175.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.175.0";
 
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
@@ -12,11 +12,11 @@ const fmtClock = s => s == null || !Number.isFinite(Number(s)) ? "tempo desconhe
   String(Math.floor(Number(s) / 60)).padStart(2, "0") + ":" + String(Math.floor(Number(s) % 60)).padStart(2, "0");
 const score = g => ["MinhaEquipa", "Adversário"].map(eq =>
   (g.events || []).filter(e => e.equipa === eq && e.resultado === "Golo").length);
-const finishedReal = () => (ctx.store.games || []).filter(g => g.finished && !g.teste&&!g.analiseVideo)
+const finishedReal = () => (ctx.store.games || []).filter(g => g.finished && !g.teste&&(!g.analiseVideo||g.analise?.propria))
   .sort((a, b) => String(b.date).localeCompare(String(a.date)));
 
 function dashboardTile(id) {
-  const games = (ctx.store.games || []).filter(g => !g.teste&&!g.analiseVideo);
+  const games = (ctx.store.games || []).filter(g => !g.teste&&(!g.analiseVideo||g.analise?.propria));
   const finished = finishedReal(), last = finished[0];
   const empty = games.filter(g => !g.finished && !(g.events || []).length).length;
   if (id === "base") return ["Jogos reais na base", games.filter(g => (g.events || []).length || g.finished).length,

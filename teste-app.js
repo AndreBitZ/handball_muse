@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.174.0 JS", d.body.textContent.includes("v8.174.0 (JS)"));
+  check("rodapé v8.175.0 JS", d.body.textContent.includes("v8.175.0 (JS)"));
   check("foco posse predefinido aparelho novo sem escolha explicita",
     w.__ctx.store.liveRosterMode==="foco-posse"&&w.__ctx.store.liveRosterModeExplicit===false);
   // Suite legada de dois planteis prova Ambos como escolha explicita.
@@ -667,7 +667,7 @@ try {
       d.getElementById("faqCount").getAttribute("aria-live")==="polite"&&
       d.getElementById("faqCount").textContent.includes("resposta(s)")&&d.getElementById("faqEmpty").hidden);
     setFaq("analise de video");
-    check("faq analise video duas adversarias ancoras scouting",visibleFaq()>=2&&faq.textContent.includes("duas adversárias")&&faq.textContent.includes("scouting"));
+    check("faq analise video adversarias tua equipa ancoras scouting",visibleFaq()>=2&&faq.textContent.includes("tua equipa")&&faq.textContent.includes("scouting"));
     setFaq("pace completo");
     check("faq busca multi palavra",visibleFaq()>=1&&faq.textContent.includes("PACE completo"));
     setFaq("xyzzy sem resposta");
@@ -1700,7 +1700,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.174.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.175.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -3250,7 +3250,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.174.0")&&idx.includes("app.css?v=v8.174.0")&&
+      idx.includes("main.mjs?v=v8.175.0")&&idx.includes("app.css?v=v8.175.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3271,17 +3271,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.174.0')&&vig.includes('TARGET = "v8.174.0"')&&
+      idx.includes('js/atualizar.js?v=v8.175.0')&&vig.includes('TARGET = "v8.175.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.174.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.174.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.175.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.175.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.174.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.175.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -4968,7 +4968,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     wP.__ctx.HandballPossessions.recordedHtml(antigoP).includes("Sem posse registada neste jogo"));
   }catch(e){ fail.push("excepção foco posse: "+(e.stack||e.message)); }
 
-  // Analise de video v8.174.0: Mac Principal cria duas adversarias,
+  // Analise de video v8.175.0: Mac Principal cria duas adversarias,
   // YouTube em cima + Recolha por baixo, ancoras/relogio, timestamp,
   // pausar ao registar/retomar, undo, terminar com estatisticas/
   // tendencias/relatorio/cortes; iPad so consulta.
@@ -4980,6 +4980,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     for(let i=1;i<=9;i++){
       avAth["AVB"+i]={cipa:"AVB"+i,nomeCurto:"Beta Atleta "+i,inscricoes:[{equipa:"Equipa Beta",escalao:"Sénior Feminino",epoca:seasonNow,numero:i}]};
       avAth["AVG"+i]={cipa:"AVG"+i,nomeCurto:"Gama Atleta "+i,inscricoes:[{equipa:"Equipa Gama",escalao:"Sénior Feminino",epoca:seasonNow,numero:i}]};
+      avAth["AVA"+i]={cipa:"AVA"+i,nomeCurto:"A Atleta "+i,inscricoes:[{equipa:"Equipa A",escalao:"Sénior Feminino",epoca:seasonNow,numero:i}]};
     }
     w.__ctx.store.atletas=avAth;
     const avTodayDate=new Date();avTodayDate.setMinutes(avTodayDate.getMinutes()-avTodayDate.getTimezoneOffset());
@@ -4991,16 +4992,22 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
          casa:"Equipa Beta",fora:"Equipa Gama",golosCasa:24,golosFora:21,
          recinto:"Pavilhão Beta",faseNome:"Fase 1",zona:"Zona 2"},
         {id:992,data:avToday,hora:"20:00",jornada:"J09",
-         casa:"Equipa Delta",fora:"Equipa Epsilon",recinto:"Pavilhão Delta"}]}}};
+         casa:"Equipa Delta",fora:"Equipa Epsilon",recinto:"Pavilhão Delta"},
+        {id:993,data:avToday,hora:"21:00",jornada:"J09",
+         casa:"Equipa A",fora:"Equipa Beta",recinto:"Pavilhão A"}]}}};
     w.__ctx.renderCalendarTab();
     click(d.querySelector('[data-calendar-month="today"]'));
     click(d.querySelector(`[data-calendar-day="${avToday}"]`));
     const avPopup=d.querySelector(".calendarDayOverlay");
-    check("calendario popup dia todos jogos adversarias analise video logo",
+    check("calendario popup dia todos jogos treinadas e adversarias analise video logo",
       !!avPopup&&avPopup.textContent.includes("Equipa Beta")&&
       avPopup.textContent.includes("Equipa Delta")&&
-      avPopup.querySelectorAll("[data-calendar-analysis]").length===2&&
-      avPopup.textContent.includes("Análise de vídeo"));
+      avPopup.textContent.includes("Pavilhão A")&&
+      avPopup.querySelectorAll("[data-calendar-analysis]").length===3&&
+      [...avPopup.querySelectorAll("article")].some(a=>
+        a.textContent.includes("Pavilhão A")&&a.textContent.includes("equipa treinada")&&
+        !!a.querySelector("[data-calendar-prepare]")&&
+        !!a.querySelector("[data-calendar-analysis]")));
     click([...avPopup.querySelectorAll("[data-calendar-analysis]")]
       .find(b=>b.closest("article").textContent.includes("Equipa Beta")));
     await waitFor(()=>!!d.getElementById("avFixtureSearch"));
@@ -5019,10 +5026,15 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       !d.getElementById("avFixtureList").textContent.includes("Equipa Beta")&&
       !!d.getElementById("avFixtureSeason")&&!!d.getElementById("avFixtureDate")&&
       !!d.getElementById("avFixtureCompetition"));
+    avSearch.value="Equipa A";avSearch.dispatchEvent(new w.Event("input",{bubbles:true}));
+    check("analise video selector inclui equipa treinada",
+      d.getElementById("avFixtureList").textContent.includes("Equipa A")&&
+      d.getElementById("avFixtureList").textContent.includes("equipa treinada")&&
+      !!d.querySelector("[data-av-fixture]"));
     avSearch.value="";avSearch.dispatchEvent(new w.Event("input",{bubbles:true}));
     check("analise video lista criar Mac Principal",
       !d.getElementById("panel-analise-video").hidden&&!!d.getElementById("avCreate")&&
-      d.getElementById("panel-analise-video").textContent.includes("Fora das estatísticas próprias"));
+      d.getElementById("panel-analise-video").textContent.includes("treinada sem live conta nas próprias"));
     d.getElementById("avHome").value="Equipa Beta";
     d.getElementById("avAway").value="Equipa Gama";
     d.getElementById("avYoutube").value="https://www.youtube.com/watch?v=abc123XYZ09";
@@ -5110,6 +5122,23 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       w.__ctx.store.games.filter(g=>g.analiseVideo).length===1);
     click(avPopup2.querySelector("[data-calendar-day-close]"));
     check("calendario popup fecha",!d.querySelector(".calendarDayOverlay"));
+    // Equipa treinada sem live: cria pela lista do calendario e fica
+    // marcada para contar nas estatisticas proprias.
+    w.__ctx.setTab("analise-video");
+    await waitFor(()=>!!d.getElementById("avFixtureSearch"));
+    const avSearch2=d.getElementById("avFixtureSearch");
+    avSearch2.value="Equipa A";avSearch2.dispatchEvent(new w.Event("input",{bubbles:true}));
+    click(d.querySelector("[data-av-fixture]"));
+    d.getElementById("avYoutube").value="https://www.youtube.com/watch?v=def456XYZ09";
+    d.getElementById("avPrivacy").checked=true;
+    d.getElementById("avCreateAnchor1").value="0:30";
+    click(d.getElementById("avCreate"));
+    await waitFor(()=>w.__ctx.store.games.filter(g=>g.analiseVideo).length===2);
+    const avOwn=w.__ctx.store.games.find(g=>g.analiseVideo&&g.teamName==="Equipa A");
+    check("analise equipa treinada marcada conta estatisticas proprias sem live",
+      !!avOwn&&avOwn.analise.equipaTreinada===true&&
+      avOwn.analise.propria===true&&
+      d.getElementById("panel-analise-video").textContent.includes("conta nas próprias"));
   }catch(e){ fail.push("excepção análise de vídeo: "+(e.stack||e.message)); }
 
 clearTimeout(testWatchdog);

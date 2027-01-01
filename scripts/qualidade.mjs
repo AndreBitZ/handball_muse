@@ -10,7 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.174.0: +16 KB consciente selector jogos calendario/
+// Orcamentos v8.175.0: +16 KB consciente selector jogos calendario/
 // popup dia/nao-duplicacao analise video (CSS +2 KB); antes v8.173.0
 // +38 KB consciente analise de video de duas
 // adversarias (modulo lazy 47: criar/abrir, YouTube+controlos, ancoras

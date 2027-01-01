@@ -1,9 +1,9 @@
 // handball_muse modulo 11-etapa3-treino.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.174.0";
-import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.174.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.174.0";
-import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.174.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.174.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.175.0";
+import { escHtml, seasonOf, semAcentos , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.175.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.175.0";
+import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.175.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.175.0";
 const $ = (...args) => callModule("$", ...args);
 const aggregateEvents = (...args) => callModule("aggregateEvents", ...args);
 const ensureTrainingStore = (...args) => callModule("ensureTrainingStore", ...args);
@@ -61,7 +61,7 @@ function trainingHistoryHtml(cipa,nome,escalao){
     ${st.rows.slice(0,8).map(({session:s,presence:p})=>`<div class="gameRow"><span>${escHtml(s.date)} · ${escHtml(s.teamEntityName||s.teamName)} · ${escHtml(s.focus||"sem foco")}</span><span>${p.presente?`presente · ${p.duracaoMin}' · RPE ${p.carga??"sem registo"} · carga ${trainingLoadOf(p)}`:"ausente"}</span></div>`).join("")}`;
 }
 function weeklyFocusSuggestion(escalao,teamName){
-  const last=ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo&&g.escalao===escalao&&
+  const last=ctx.store.games.filter(g=>g.finished&&!g.teste&&(!g.analiseVideo||g.analise?.propria)&&g.escalao===escalao&&
     (!teamName||g.teamName===teamName))
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
   if(!last)return "";

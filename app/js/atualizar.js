@@ -1,6 +1,6 @@
 // Vigilante de actualizacao (script classico, fora do grafo de modulos).
 (function () {
-  var TARGET = "v8.174.0";
+  var TARGET = "v8.175.0";
   var STATE = "hm-update-state-v1";
   var BACKOFF = [600000, 1800000, 7200000, 21600000, 86400000];
   function state() { try { return JSON.parse(localStorage.getItem(STATE) || "{}") || {}; } catch (e) { return {}; } }

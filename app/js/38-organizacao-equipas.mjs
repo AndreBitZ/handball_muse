@@ -1,10 +1,10 @@
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.174.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.174.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.175.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.175.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget, applyManualOrganization,
-  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.174.0";
+  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.175.0";
 export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget };
@@ -817,7 +817,7 @@ export function physicalLoad(store, opts = {}) {
       gameMinutes: 0, trainMinutes: 0, totalMinutes: 0, rpeLoad: 0 };
     return row.byTeam[id];
   };
-  (store?.games || []).filter(g => g?.finished && !g.teste && !g.analiseVideo && !g.isTest &&
+  (store?.games || []).filter(g => g?.finished && !g.teste && (!g.analiseVideo||g.analise?.propria) && !g.isTest &&
     dateOnly(g.date) >= since && dateOnly(g.date) <= today).forEach(g => {
     [["MinhaEquipa", g.teamEntityId, g.teamEntityName || g.teamName],
      ["Adversário", g.oppTeamEntityId, g.oppTeamEntityName || g.oppName]]

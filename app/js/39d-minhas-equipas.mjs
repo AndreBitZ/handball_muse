@@ -1,7 +1,7 @@
 // As minhas equipas por época: relação época x teamEntityId existente.
 // Não cria nem copia equipa/plantel; sugestões nunca são assumidas.
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.174.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.174.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.175.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.175.0";
 export function createMyTeams(deps){
 const {text,keyText,seasonOfDate,shortHash,normalizeGestao,GESTAO_COLLECTIONS}=deps;
 // As minhas equipas: relacao epoca x teamEntityId ja existente. Nao cria
