@@ -10,7 +10,12 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.175.0: +16 KB consciente selector jogos calendario/
+// Orcamentos v8.176.0: +28 KB consciente cartoes analise etapa 3
+// design (modulo partilhado lazy 48 comparacao Count/Share, heat map
+// central modos/cobertura, fluxo degraus, eventos-evidencia, zonas;
+// Relatorios/Campeonatos/Analise video, Ao vivo sem importar; CSS
+// +5 KB so tokens kick*; mapa scouting morto removido; margem curta).
+// Antes v8.175.0: +16 KB consciente selector jogos calendario/
 // popup dia/nao-duplicacao analise video (CSS +2 KB); antes v8.173.0
 // +38 KB consciente analise de video de duas
 // adversarias (modulo lazy 47: criar/abrir, YouTube+controlos, ancoras
@@ -52,10 +57,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_864_000,       // destino baliza v8.160.0 +45 KB consciente
-  jsBytes: 2_583_000,        // destino baliza v8.160.0 componente partilhado
-  cssBytes: 246_000,         // design etapas1+2: tokens consolidados (era 245000)
-  precacheBytes: 2_853_000,  // destino baliza v8.160.0
+  appBytes: 2_892_000,       // cartoes analise v8.176.0 +28 KB consciente
+  jsBytes: 2_607_000,        // modulo partilhado 48 + integracoes
+  cssBytes: 251_000,         // classes kick* so tokens etapa1
+  precacheBytes: 2_881_000,  // cartoes analise v8.176.0
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

@@ -1,14 +1,15 @@
-// Analise de video v8.175.0: YouTube cima, Recolha baixo.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.175.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.175.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.175.0";
-import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.175.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.175.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.175.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.175.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.175.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.175.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.175.0";
+// Analise de video v8.176.0: YouTube cima, Recolha baixo.
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.176.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.176.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.176.0";
+import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.176.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.176.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.176.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.176.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.176.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.176.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.176.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.176.0";
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
 const render = (...a) => callModule("render", ...a);
@@ -477,7 +478,19 @@ function consultHtml(g) {
       <small>vídeo ${fmtClock(c.startSeconds)}–${fmtClock(c.endSeconds)} · ${escHtml(c.status || "proposto")}</small></span>
       ${url ? `<a href="${escHtml(url)}" target="_blank" rel="noopener noreferrer">▶ YouTube ${fmtClock(c.startSeconds)}</a>` : ""}</div>`;
   }).join("");
+  const aggByName = n => Object.values(agg.teams || {})
+    .find(t => t.name === n) || {};
+  const kickCards = HandballAnalysisCards.analysisCardsHtml({
+    id: "analise-video", labelA: g.teamName, labelB: g.oppName,
+    games: [g], aggA: aggByName(g.teamName), aggB: aggByName(g.oppName),
+    clipsByGame: { [g.id]: clips },
+    sideOf: (game, e) => e.equipa === "MinhaEquipa" ? 0
+      : e.equipa === "Adversário" ? 1 : null,
+    urlFor: (game, sec) => sec != null && m.videoUrl
+      ? HostedVideoAdapter.timestampUrl(m.videoUrl, sec) : ""
+  });
   return videoCardHtml(g, true) + `
+  <section class="hm-card hm-card-pad"><h2>Cartões de análise</h2>${kickCards}</section>
   <section class="hm-card hm-card-pad"><h2>Estatísticas da análise</h2>
     <div class="tableWrap"><table><tr><th>Equipa</th><th>Golos</th><th>Rem.</th><th>Efic.</th>
     <th>xG total (n)</th><th>Perdas</th><th>PACE s./c.</th><th>7m</th><th>Excl.</th></tr>${rows}</table></div>
@@ -501,6 +514,9 @@ function consultHtml(g) {
 }
 function bindConsult(g) {
   bindVideoControls(g, true);
+  HandballAnalysisCards.bindAnalysisCards($("panel-analise-video"), () => {
+    ctx._avConsultId = g.id; renderAnaliseVideoTab(true);
+  });
   $("avBackList").onclick = () => {
     stopPlayer(); ctx._avConsultId = null; renderAnaliseVideoTab(true);
   };

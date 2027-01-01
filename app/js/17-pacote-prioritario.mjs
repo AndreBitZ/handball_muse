@@ -1,5 +1,5 @@
-import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.175.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.175.0";
+import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.176.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.176.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")

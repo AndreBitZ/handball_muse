@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.175.0 JS", d.body.textContent.includes("v8.175.0 (JS)"));
+  check("rodapé v8.176.0 JS", d.body.textContent.includes("v8.176.0 (JS)"));
   check("foco posse predefinido aparelho novo sem escolha explicita",
     w.__ctx.store.liveRosterMode==="foco-posse"&&w.__ctx.store.liveRosterModeExplicit===false);
   // Suite legada de dois planteis prova Ambos como escolha explicita.
@@ -1700,7 +1700,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.175.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.176.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -3250,7 +3250,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.175.0")&&idx.includes("app.css?v=v8.175.0")&&
+      idx.includes("main.mjs?v=v8.176.0")&&idx.includes("app.css?v=v8.176.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3271,17 +3271,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.175.0')&&vig.includes('TARGET = "v8.175.0"')&&
+      idx.includes('js/atualizar.js?v=v8.176.0')&&vig.includes('TARGET = "v8.176.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.175.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.175.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.176.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.176.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.175.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.176.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -5093,6 +5093,25 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       d.getElementById("avReport").textContent.includes("Relatório de análise de vídeo")&&
       d.getElementById("avReport").textContent.includes("scouting")&&
       Object.keys(avClips).length>=1&&!d.querySelector('[data-tab="jogos"]').disabled);
+    check("cartoes kickoff analise video comparacao heatmap fluxo evidencia zonas",
+      d.getElementById("panel-analise-video").textContent.includes("Cartões de análise")&&
+      d.getElementById("panel-analise-video").textContent.includes("Comparação frente a frente")&&
+      d.getElementById("panel-analise-video").textContent.includes("Heat map de remates")&&
+      d.getElementById("panel-analise-video").textContent.includes("remates mapeados")&&
+      d.getElementById("panel-analise-video").textContent.includes("Fluxo do jogo")&&
+      d.getElementById("panel-analise-video").textContent.includes("Eventos-evidência")&&
+      d.getElementById("panel-analise-video").textContent.includes("Zonas do campo")&&
+      !!d.querySelector('[data-kick-mode="analise-video:cmp:share"]')&&
+      !!d.querySelector('[data-kick-mode="analise-video:heat:comparar"]'));
+    click(d.querySelector('[data-kick-mode="analise-video:cmp:share"]'));
+    await waitFor(()=>!!d.querySelector('[data-kick-mode="analise-video:heat:comparar"]'));
+    click(d.querySelector('[data-kick-mode="analise-video:heat:comparar"]'));
+    await waitFor(()=>d.getElementById("panel-analise-video").textContent.includes("mapeados"));
+    check("cartoes kickoff toggles share comparar rerender consulta",
+      d.querySelector('[data-kick-mode="analise-video:cmp:share"]').classList.contains("kickSel")&&
+      d.querySelector('[data-kick-mode="analise-video:heat:comparar"]').classList.contains("kickSel")&&
+      d.getElementById("panel-analise-video").textContent.includes("Equipa Beta")&&
+      d.getElementById("panel-analise-video").textContent.includes("Equipa Gama"));
     check("analise video fora agregado proprio dentro scouting",
       Object.keys(w.__ctx.aggregateEvents([avG]).teams||{}).length===0&&
       Object.keys(w.__ctx.aggregateEvents([avG],{allowAnaliseVideo:true}).teams||{}).length===2);

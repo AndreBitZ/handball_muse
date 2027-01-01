@@ -14,7 +14,12 @@ lazy — YouTube em cima + Recolha do Ao vivo movida por baixo, âncoras
 das metades/relogio, timestamp por evento, pausar-ao-registar; jogo
 marcado `analiseVideo` fora das estatísticas próprias, dentro do
 scouting/tendências; Mac Principal cria/edita, iPad consulta; sync só
-metadados (jogo+pós-jogo), vídeo nunca na Drive. Os ficheiros históricos
+metadados (jogo+pós-jogo), vídeo nunca na Drive. Cartões de análise
+etapa 3 design (v8.176.0): `48-cartoes-analise.mjs` partilhado por
+Relatórios/Campeonatos/Análise de vídeo — comparação frente a frente
+Count/Share, heat map central Heat map/Zonas/Comparar/Remates com
+cobertura mapeados/total, fluxo em degraus, eventos-evidência com
+clip/timestamp e zonas do campo; Ao vivo não importa. Os ficheiros históricos
 (`04-jogos-equipas-perfis.mjs`, `06b-live-leitura.mjs`,
 `07-export-drive-config.mjs`, `08-tabs-consulta.mjs`,
 `08b-consulta-abas.mjs`, `09b-drive-merge-sync.mjs`) são só entradas

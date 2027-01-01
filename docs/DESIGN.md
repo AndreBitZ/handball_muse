@@ -233,3 +233,19 @@ nenhum valor foi inventado nem a paleta mudou.
   foco 6,54 — todos ≥4,5:1, calculado no verificador a cada corrida.
 - **Não provado aqui:** Safari/iPad/Mac reais, screenshot baseline e
   prova no aparelho. Ver `docs/auditoria-design-etapas1-2.md`.
+
+## Etapa 3 — cartões de análise (v8.176.0)
+
+Arquitectura de cartões do Kickoff Lens adaptada, sem copiar visual:
+comparação frente a frente com barras espelhadas e alternância
+Count/Share, heat map central com modos Heat map/Zonas/Comparar/
+Remates e cobertura «mapeados de total», fluxo do jogo em degraus,
+eventos-evidência clicáveis (clip/timestamp ou abrir jogo) e zonas do
+campo em grelha. Superfícies: Relatórios (ficha de jogo, adversário e
+scouting), Campeonatos (equipa das tendências contra resto somado) e
+consulta da Análise de vídeo. Pele slate/teal/sage/amber glass premium
+só por tokens (`48-cartoes-analise.mjs` + classes `kick*`); sem paleta
+clara plana, sem donut, sem perguntas ao vídeo com IA. Ao vivo/Foco
+posse intactos e estáticos — o módulo não é importado pelo Ao vivo.
+Denominadores, diferença e amostra sempre visíveis; TESTE fora.
+Não provado: Safari/Mac/iPad reais e leitura premium no aparelho.

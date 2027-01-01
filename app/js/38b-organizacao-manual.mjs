@@ -1,6 +1,6 @@
 import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero,
-  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.175.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.175.0";
+  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.176.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.176.0";
 const cloneManual = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const slugManual = v => HandballIdentity.normalizeIdentityText(v).replace(/\s+/g, "-") || "por-definir";
 export const ORGANIZATION_MANUAL_KEYS = Object.freeze(["countries", "seasons",

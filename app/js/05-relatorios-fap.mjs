@@ -1,15 +1,17 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.175.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.175.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.175.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.175.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.175.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.175.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.175.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.175.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.175.0";
-import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.175.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.175.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.176.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.176.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.176.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.176.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.176.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.176.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.176.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.176.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.176.0";
+import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.176.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.176.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.176.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.176.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 const teamEnt=(name,escalao)=>HandballOrganization.teamEntityFor(name,escalao);
@@ -56,6 +58,28 @@ function clipsByGameForReports(gs){
   const out={}; const metaGames=(ctx.store.posjogo&&ctx.store.posjogo.games)||{};
   (gs||[]).forEach(g=>{const meta=metaGames[g.id]||{};
     out[g.id]={clips:Object.values(meta.clips||{}),videoUrl:meta.videoUrl||""};});
+  return out;
+}
+// Cartoes de analise etapa 3: equipa A contra B nos jogos dados.
+// Lado pela identidade da equipa em cada jogo (casa/fora varia).
+function kickCardsHtml(id,games,labelA,labelB,aggA,aggB){
+  const meta=clipsByGameForReports(games);
+  const clipsByGame={};Object.entries(meta).forEach(([gid,m])=>clipsByGame[gid]=m.clips);
+  return HandballAnalysisCards.analysisCardsHtml({id,labelA,labelB,games,aggA,aggB,
+    clipsByGame,
+    sideOf:(g,e)=>{
+      const aHome=sameTeam(g.teamName,labelA),aAway=sameTeam(g.oppName,labelA);
+      const bHome=sameTeam(g.teamName,labelB),bAway=sameTeam(g.oppName,labelB);
+      if(e.equipa==="MinhaEquipa")return aHome?0:bHome?1:(aAway?1:null);
+      if(e.equipa==="Adversário")return aAway?0:bAway?1:(aHome?1:null);
+      return null;},
+    urlFor:(g,sec)=>sec!=null&&meta[g.id]&&meta[g.id].videoUrl?
+      HostedVideoAdapter.timestampUrl(meta[g.id].videoUrl,sec):""});
+}
+function sumAggTeams(agg,keep){
+  const out={};Object.values(agg.teams||{}).filter(keep).forEach(t=>{
+    ["goals","shots","xg","xgShots","perdas","roubos","seteWon","blocosFeitos",
+     "roubosFeitos","excl","paceSimples"].forEach(k=>out[k]=(out[k]||0)+(t[k]||0));});
   return out;
 }
 // Destino na baliza nos relatorios: eventos da equipa com rotulo,
@@ -460,10 +484,6 @@ function scoutingVisual(){
   const analises=games.filter(g=>g.analiseVideo).length;
   const threats=playersForTeamGames(games,team).sort((a,b)=>b.goals-a.goals).slice(0,5);
   const totalGoals=threats.reduce((n,pl)=>n+pl.goals,0);
-  const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
-  const oppGoalsByZone=z=>games.flatMap(g=>g.events.map(e=>({g,e}))).filter(({g,e})=>{
-    const isTeam=(sameTeam(g.teamName,team)&&e.equipa==="MinhaEquipa")||(sameTeam(g.oppName,team)&&e.equipa==="Adversário");
-    return isTeam&&!isAnnulledEvent(e)&&e.resultado==="Golo"&&((e.tipo+" "+e.zona)===z||e.tipo===z||(z==="CA"&&(e.tipo||"").startsWith("CA")));}).length;
   const fapTeam=officialTeamMatch(team,esc,season).team;
   const fapThreats=fapTeam?(fapTeam.plantel||[]).slice().sort((a,b)=>(b.golosFAP||0)-(a.golosFAP||0)).slice(0,5):[];
   $("perfilOverlay").innerHTML=`<div class="relVisual">
@@ -479,9 +499,9 @@ function scoutingVisual(){
       reportPlayersHtml(threats,()=>team,esc,season,
         pl=>[[pl.goals,"golos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.xgShots),"xG total"],[fmtRel(pl.rating,1),"rating ajustado"],[fmtMinutesRel(pl),"minutos jogados"],[pl.deltaPer60==null?"—":fmtRel(pl.deltaPer60,1),"contribuição/60"],[pl.confidencePct+"%","confiança"],[pl.perdas,"perdas"],[(pl.roubosFeitos||0)+"/"+(pl.roubosSofridos||0),"roubos F/S"],[(pl.blocosFeitos||0)+"/"+(pl.blocosSofridos||0),"blocos F/S"],[pl.games.size,"jogos"]],true),
       t&&t.goals?"Top 5 = "+Math.round(100*totalGoals/t.goals)+"% dos golos registados da equipa.":"")}
-    ${reportSectionHtml("Dados obtidos · app","De onde marca",
-      HandballCourt.shotZoneMapSvg(Object.fromEntries(zones.map(z=>{const n=oppGoalsByZone(z);return [z,{value:String(n),bg:"var(--border)",title:z+": "+n+" golos registados · contagem, não eficácia; cor só intensidade encolhida, sem denominador de remates nesta leitura"}];})),{interactive:true})+'<div id="scoutGoalConsult"></div>',
-      "Contagem de golos, sem denominador de remates.")}
+    ${reportSectionHtml("Dados obtidos · app","Cartões de análise",
+      kickCardsHtml("rel-scout",games,team,"Adversárias (soma)",t||{},
+        sumAggTeams(agg,x=>!sameTeam(x.name,team)))+'<div id="scoutGoalConsult"></div>')}
     ${reportSectionHtml("Dados obtidos · app","Tendências da adversária e playlists",
       HandballPlaybookTendencies.opponentTendenciesHtml(games,team,
         {clipsByGame:clipsByGameForReports(games)}),
@@ -492,6 +512,7 @@ function scoutingVisual(){
     ${officialHistoricoHtml(team,esc,season)}
     ${reportActionsHtml()}</div>`;
   if(typeof ctx.abrirOverlayPerfil==="function")ctx.abrirOverlayPerfil();else{$("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;}
+  HandballAnalysisCards.bindAnalysisCards($("perfilOverlay"),()=>scoutingVisual());
   bindReportGoalConsult("scoutGoalConsult",destinoEventsForTeam(games,team),
     "Destino na baliza — scouting "+team);
 }
@@ -563,10 +584,8 @@ function relatorioVisual(tipo){
         pl=>[[pl.goals,"golos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.xgShots),"xG total"],
               [pl.perdas,"perdas sem remate"],[(pl.blocosFeitos||0)+"/"+(pl.blocosSofridos||0),"blocos F/S"],[(pl.roubosFeitos||0)+"/"+(pl.roubosSofridos||0),"roubos F/S"],[fmtRel(pl.rating,1),"rating ajustado"],[fmtMinutesRel(pl),"minutos jogados"],[pl.deltaPer60==null?"—":fmtRel(pl.deltaPer60,1),"contribuição/60"],[pl.confidencePct+"%","confiança"]],true),
       "Foto FPA quando existe e está autorizada; posição manual manda; FAP só preenche vazio quando existe.")).join("");
-    body=reportSectionHtml("Dados obtidos · app","Confronto",
-      vsBarHtml("Golos",A.goals||0,B.goals||0)+vsBarHtml("Remates",A.shots||0,B.shots||0)+
-      vsBarHtml("xG total",A.xg||0,B.xg||0)+vsBarHtml("Perdas/roubos sofridos",(A.perdas||0)+(A.roubos||0),(B.perdas||0)+(B.roubos||0))+
-      vsBarHtml("Blocos feitos",A.blocosFeitos||0,B.blocosFeitos||0)+vsBarHtml("Roubos feitos",A.roubosFeitos||0,B.roubosFeitos||0)+
+    body=reportSectionHtml("Dados obtidos · app","Cartões de análise",
+      kickCardsHtml("rel-jogo",[g],g.teamName,g.oppName,A,B)+
       `<div class="relTeamGrid">${teamReportCardHtml(A,false)}${teamReportCardHtml(B,true)}</div>`)+
       possessionHtml(g)+reportSectionHtml("Dados obtidos · app","Plus / Minus",`<pre style="white-space:pre-wrap">${escHtml(HandballPlusMinus.plusMinusText(g,{nowSec:3600,possessions:HandballPossessions.stats(g).possessions}))}</pre>`)+byTeam;
     fap=officialHistoricoHtml(g.teamName,g.escalao,g.season)+officialHistoricoHtml(g.oppName,g.escalao,g.season);
@@ -582,6 +601,9 @@ function relatorioVisual(tipo){
         [fmtRel(t.goals/t.games,1),"golos/jogo","green"],[fmtRel(t.conceded/t.games,1),"sofridos/jogo","red"],
         [fmtXgRel(t.xg,t.xgShots),"xG total","purple"],[fmtRel(t.paceSimples/t.games,1),"PACE simples","amber"]]):
         '<p class="relEmpty">Sem jogos registados desta equipa nos dados obtidos.</p>')+
+      reportSectionHtml("Dados obtidos · app","Cartões de análise",
+        kickCardsHtml("rel-adv",gs,team,"Adversárias (soma)",t||{},
+          sumAggTeams(agg,x=>!sameTeam(x.name,team))))+
       reportSectionHtml("Dados obtidos · app","Jogadoras registadas",
         reportPlayersHtml(playersForTeamGames(gs,team).sort((a,b)=>b.goals-a.goals),()=>team,esc,season,
           pl=>[[pl.goals,"golos"],[pl.games.size,"jogos"],[pl.shots,"remates"],[fmtXgRel(pl.xg,pl.xgShots),"xG total"],[fmtRel(pl.rating,1),"rating ajustado"],[fmtMinutesRel(pl),"minutos jogados"],[pl.deltaPer60==null?"—":fmtRel(pl.deltaPer60,1),"contribuição/60"],[pl.confidencePct+"%","confiança"],[pl.perdas,"perdas"],[(pl.roubosFeitos||0)+"/"+(pl.roubosSofridos||0),"roubos F/S"],[(pl.blocosFeitos||0)+"/"+(pl.blocosSofridos||0),"blocos F/S"]],true),
@@ -595,6 +617,7 @@ function relatorioVisual(tipo){
     <p class="relSource">${new Date().toLocaleString("pt-PT")}</p>
     ${reportActionsHtml()}</div>`;
   if(typeof ctx.abrirOverlayPerfil==="function")ctx.abrirOverlayPerfil();else{$("perfilOverlay").hidden=false;$("perfilOverlay").scrollTop=0;}
+  HandballAnalysisCards.bindAnalysisCards($("perfilOverlay"),()=>relatorioVisual(tipo));
   if(tipo==="jogo"&&relGame)bindReportGoalConsult("reportGoalConsult",
     [...destinoEventsForTeam([relGame],relGame.teamName),
      ...destinoEventsForTeam([relGame],relGame.oppName)],

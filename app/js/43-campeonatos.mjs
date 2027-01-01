@@ -1,9 +1,11 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.175.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.175.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.175.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.175.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.175.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.175.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.176.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.176.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.176.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.176.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.176.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.176.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.176.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.176.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
@@ -294,6 +296,37 @@ export function renderCampeonatosTab() {
       ${dim("Atleta", st.dimensions.atleta)}`;
   }
 
+  // Cartoes etapa 3: equipa das tendencias contra resto do campeonato.
+  const kickTeam = sel.trendTeam || mapTeams[0]?.name || "";
+  const kickAggA = mapTeams.find(t => t.name === kickTeam)?.agg || {};
+  const kickAggB = {};
+  mapTeams.filter(t => t.name !== kickTeam).forEach(t => {
+    ["goals","shots","xg","xgShots","perdas","roubos","seteWon","blocosFeitos",
+     "roubosFeitos","excl","paceSimples"].forEach(k =>
+      kickAggB[k] = (kickAggB[k] || 0) + (t.agg[k] || 0));
+  });
+  const kickMeta = (ctx.store.posjogo && ctx.store.posjogo.games) || {};
+  const kickClips = {};
+  finished.forEach(g => kickClips[g.id] =
+    Object.values((kickMeta[g.id] || {}).clips || {}));
+  const kickCards = kickTeam && finished.length
+    ? HandballAnalysisCards.analysisCardsHtml({
+        id: "campeonato", labelA: kickTeam,
+        labelB: "Resto do campeonato (soma)", games: finished,
+        aggA: kickAggA, aggB: kickAggB, clipsByGame: kickClips,
+        sideOf: (g, e) => {
+          const aHome = keyOf(g.teamName) === keyOf(kickTeam);
+          const aAway = keyOf(g.oppName) === keyOf(kickTeam);
+          if (!aHome && !aAway) return null;
+          if (e.equipa === "MinhaEquipa") return aHome ? 0 : 1;
+          if (e.equipa === "Adversário") return aAway ? 0 : 1;
+          return null;
+        },
+        urlFor: (g, sec) => sec != null && kickMeta[g.id]?.videoUrl
+          ? HostedVideoAdapter.timestampUrl(kickMeta[g.id].videoUrl, sec) : ""
+      })
+    : `<p class="emptyState">Sem jogos obtidos terminados para cartões neste campeonato.</p>`;
+
   const obtainedGames = games.length ? `<div class="calendarList">${games.map(g => {
     const [a, b] = scoreOf(g);
     return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(g.date || "")}</b>
@@ -340,6 +373,8 @@ export function renderCampeonatosTab() {
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
       <h3>Acumuladas colectivas em confronto</h3></div>${collective}</section>
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
+      <h3>Cartões de análise</h3></div>${kickCards}</section>
+    <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
       <h3>Atletas e rankings com amostra</h3></div>
       ${rankings}${athletes}</section>
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
@@ -361,5 +396,6 @@ export function renderCampeonatosTab() {
       .filter(e=>!sel.mapTeam||e._equipaLabel===sel.mapTeam),
     {title:"Destino na baliza — "+(sel.mapTeam||"todas as equipas do campeonato")},panel);
   const tt = $("champTrendTeam"); if (tt) tt.onchange = () => { sel.trendTeam = tt.value; renderCampeonatosTab(); };
+  HandballAnalysisCards.bindAnalysisCards(panel, renderCampeonatosTab);
 }
 export const api = registerModule("43-campeonatos.mjs", { renderCampeonatosTab }, "campeonatos");

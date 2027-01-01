@@ -1,10 +1,10 @@
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.175.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.175.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.176.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.176.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget, applyManualOrganization,
-  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.175.0";
+  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.176.0";
 export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget };
