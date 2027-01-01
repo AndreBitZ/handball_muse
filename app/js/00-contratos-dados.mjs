@@ -1,5 +1,5 @@
 // @ts-check
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.168.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.169.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -875,9 +875,12 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.168.0";
     if(["desligado","opcional","obrigatorio"].indexOf(store.goalZoneMode)<0)
       store.goalZoneMode="opcional";
     store.goalZoneEnabled=store.goalZoneMode!=="desligado";
-    // Plantéis no Ao vivo v8.168.0: ambos (actual) ou foco posse.
-    if(["ambos","foco-posse"].indexOf(store.liveRosterMode)<0)
-      store.liveRosterMode="ambos";
+    // Plantéis no Ao vivo v8.169.0: Foco posse predefinido. Ambos só
+    // fica quando houve escolha explícita em Definições; aparelhos/jogos
+    // v8.168.0 sem marcador adoptam foco sem perder dados.
+    store.liveRosterModeExplicit=store.liveRosterModeExplicit===true&&
+      ["ambos","foco-posse"].indexOf(store.liveRosterMode)>=0;
+    if(!store.liveRosterModeExplicit)store.liveRosterMode="foco-posse";
     if(!Array.isArray(store.games))store.games=[];
     if(!isObj(store.atletas))store.atletas={};
     if(!Array.isArray(store.treinos))store.treinos=[];
@@ -945,7 +948,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.168.0";
       deletedTreinos:s.deletedTreinos||{},deletedAtletas:s.deletedAtletas||{},photosSenior:s.photosSenior!==false,photosYouth:!!s.photosYouth,minhaEquipa:s.minhaEquipa||"",
       pendingDriveSync:!!s.pendingDriveSync,deviceId:s.deviceId||"",localRevision:Number(s.localRevision)||0,storageVersion:Number(s.storageVersion)||0,appVersion:s.appVersion||"",prefsUpdatedAt:s.prefsUpdatedAt||null,uiTab:s.uiTab||null,
       equipas:s.equipas||[],plays:s.plays||[],
-      fastModeDefault:!!s.fastModeDefault,focusModeEnabled:!!s.focusModeEnabled,goalZoneEnabled:!!s.goalZoneEnabled,goalZoneMode:["desligado","opcional","obrigatorio"].includes(s.goalZoneMode)?s.goalZoneMode:"opcional",liveRosterMode:["ambos","foco-posse"].includes(s.liveRosterMode)?s.liveRosterMode:"ambos",dashboardTiles:s.dashboardTiles||[],
+      fastModeDefault:!!s.fastModeDefault,focusModeEnabled:!!s.focusModeEnabled,goalZoneEnabled:!!s.goalZoneEnabled,goalZoneMode:["desligado","opcional","obrigatorio"].includes(s.goalZoneMode)?s.goalZoneMode:"opcional",liveRosterMode:s.liveRosterModeExplicit===true&&["ambos","foco-posse"].includes(s.liveRosterMode)?s.liveRosterMode:"foco-posse",liveRosterModeExplicit:s.liveRosterModeExplicit===true&&["ambos","foco-posse"].includes(s.liveRosterMode),dashboardTiles:s.dashboardTiles||[],
       playEnabled:!!s.playEnabled,voiceEnabled:s.voiceEnabled===true,posjogo:s.posjogo||null,playbook:s.playbook||{version:1,plays:[],deletedPlays:{}},recuperacao:s.recuperacao||{version:1,records:[],deletedRecords:{}},coachOs:s.coachOs||{version:1,accent:"azul",sections:["semana","estado","carga","prioridades","recuperacao"],updatedAt:"",escaloes:{}},gestao:s.gestao||{version:1,events:[],deletedEvents:{}},organizacao:s.organizacao||{version:4,countries:[],seasons:[],clubs:[],teams:[],memberships:[],competitions:[],phases:[],participations:[],escaloes:[],manual:{countries:[],seasons:[],clubs:[],teams:[],competitions:[],phases:[],escaloes:[],memberships:[],participations:[]},deleted:{},audit:[],fapTeams:[],counts:{},migratedAt:null},
       updatedAt:new Date().toISOString()};
     return {games:games,events:events,athletes:athletes,trainings:trainings,meta:meta,fap:s.fap||null};
@@ -973,7 +976,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.168.0";
     var m=entities.meta||{};
     ["current","activeGameId","deletedGames","deletedTreinos","deletedAtletas","photosSenior","photosYouth","minhaEquipa",
      "pendingDriveSync","deviceId","equipas","plays","fastModeDefault","localRevision","storageVersion","appVersion","prefsUpdatedAt","uiTab",
-     "goalZoneEnabled","goalZoneMode","liveRosterMode","focusModeEnabled","playEnabled","voiceEnabled","dashboardTiles","posjogo","playbook","recuperacao","coachOs","organizacao","gestao"].forEach(function(k){
+     "goalZoneEnabled","goalZoneMode","liveRosterMode","liveRosterModeExplicit","focusModeEnabled","playEnabled","voiceEnabled","dashboardTiles","posjogo","playbook","recuperacao","coachOs","organizacao","gestao"].forEach(function(k){
        if(m[k]!==undefined)s[k]=clone(m[k]);
      });
     if(entities.fap!==undefined)s.fap=clone(entities.fap);

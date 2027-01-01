@@ -1,12 +1,12 @@
 // handball_muse dominio definicoes: 08c-definicoes.mjs (etapa 4, extraido de 08-tabs-consulta.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.168.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.168.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.168.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.168.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.168.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.168.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.168.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.168.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.169.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.169.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.169.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.169.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.169.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.169.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.169.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.169.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -237,8 +237,8 @@ export function renderSettingsTab(){
     </select></label></p>
     <p class="hint"><label>Plantéis no Ao vivo
     <select id="liveRosterMode" aria-label="Plantéis no Ao vivo: ambos plantéis ou foco posse">
-      ${[["ambos","Ambos plantéis"],["foco-posse","Foco posse"]]
-        .map(([v,l])=>`<option value="${v}"${(ctx.store.liveRosterMode==="foco-posse"?"foco-posse":"ambos")===v?" selected":""}>${l}</option>`).join("")}
+      ${[["foco-posse","Foco posse (predefinido)"],["ambos","Ambos plantéis"]]
+        .map(([v,l])=>`<option value="${v}"${((ctx.store.liveRosterModeExplicit===true&&ctx.store.liveRosterMode==="ambos")?"ambos":"foco-posse")===v?" selected":""}>${l}</option>`).join("")}
     </select></label></p>
     <p class="hint"><label><input type="checkbox" id="playEnabled" ${ctx.store.playEnabled?"checked":""}>
     Jogada nomeada do Playbook no Ao vivo</label></p>
@@ -309,9 +309,10 @@ export function renderSettingsTab(){
   },{snapshotKeys:["goalZoneEnabled","goalZoneMode","prefsUpdatedAt"]});save({touchGame:false});render();};
   const lrm=$("liveRosterMode");
   if(lrm)lrm.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{
-    store.liveRosterMode=lrm.value==="foco-posse"?"foco-posse":"ambos";
+    store.liveRosterMode=lrm.value==="ambos"?"ambos":"foco-posse";
+    store.liveRosterModeExplicit=true;
     store.prefsUpdatedAt=new Date().toISOString();
-  },{snapshotKeys:["liveRosterMode","prefsUpdatedAt"]});save({touchGame:false});render();};
+  },{snapshotKeys:["liveRosterMode","liveRosterModeExplicit","prefsUpdatedAt"]});save({touchGame:false});render();};
   const ple=$("playEnabled");
   if(ple)ple.onchange=()=>{ctx.mutateStore(ctx.domainActions.PREFERENCES_UPDATED,store=>{store.playEnabled=!!ple.checked;store.prefsUpdatedAt=new Date().toISOString();},{snapshotKeys:["playEnabled","prefsUpdatedAt"]});save({touchGame:false});render();};
   const ven=$("voiceEnabled");

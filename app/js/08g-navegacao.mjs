@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.168.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.168.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.168.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.168.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.168.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.168.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.168.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.168.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.169.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.169.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.169.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.169.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.169.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.169.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.169.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.169.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.168.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.169.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -359,7 +359,7 @@ const FAQ_GROUPS=[
   ["Onde está cada coisa no telemóvel/portrait?","Barra inferior: Hoje, Ao vivo, Jogos, Clubes e Mais. Em Mais, os mesmos grupos da barra lateral: Principal, Sistema Treinador e Ferramentas (Definições e FAQ). O registo continua só em Ao vivo."]]],
  ["Ao vivo e registo",[
   ["Plantéis: tocar, Entrar/Sair e GR","Em Definições, Plantéis no Ao vivo: Ambos plantéis (predefinido) mostra os dois plantéis lado a lado (adversária à esquerda, a tua à direita), Em campo x/7 em cima e banco abaixo; Foco posse mostra só a equipa com posse. Tocar no cartão selecciona equipa e jogadora para registar; Entrar/Sair mexe só no campo (máximo 7 por equipa, GR incluída) e GR escolhe a guarda-redes em campo. Substituição: Entrar no banco e tocar em quem sai; GR só entra marcada como GR."],
-  ["Foco posse e popup da adversária","Com Foco posse em Definições, o Ao vivo mostra só o plantel da equipa com posse (7 em campo + banco), a faixa Posse com equipa, tempo da posse e situação, e o botão ⇄ Trocar posse. O botão Plantel da outra equipa abre um popup opaco com as 7 em campo (GR identificada), separador Banco e substituições (Entrar/Sair/GR); Cancelar fecha sem seleccionar e tocar numa atleta selecciona-a e continua o registo (eventos defensivos, bloco/roubo sofrido, falta, cartões e GR da adversária registam-se assim). A posse troca automaticamente só em roubo, perda de bola/falha técnica, defesa da GR e golo após a reposição (Trocar posse ou retomar o relógio abre a posse de quem repõe); ressalto, poste/fora, bloco, falta sofrida, 7m ganho e cartões não trocam. Cada posse fechada guarda início, fim, equipa, duração, resultado e situação; as estatísticas de posse registada (total, tempo e média por situação e por resultado) aparecem no Ao vivo (Geral), jogo terminado, equipa, perfil da atleta e relatórios, separadas das posses ligadas derivadas. Jogos antigos ou em Ambos plantéis ficam sem posse registada — não é reconstruída. Desfazer o último evento repõe a posse anterior; editar/apagar eventos antigos na Time Line não reescreve posses já fechadas, corrige com ⇄ Trocar posse."],
+  ["Foco posse e popup da adversária","Foco posse é o predefinido no Ao vivo (Ambos plantéis só fica com escolha explícita em Definições). Mostra só o plantel da equipa com posse (7 em campo + banco), a faixa Posse com equipa, tempo da posse e situação, e o botão ⇄ Trocar posse. O botão Plantel da outra equipa abre um popup opaco com as 7 em campo (GR identificada), separador Banco e substituições (Entrar/Sair/GR); Cancelar fecha sem seleccionar e tocar numa atleta selecciona-a e continua o registo (eventos defensivos, bloco/roubo sofrido, falta, cartões e GR da adversária registam-se assim). A posse troca automaticamente só em roubo, perda de bola/falha técnica, defesa da GR e golo após a reposição (Trocar posse ou retomar o relógio abre a posse de quem repõe); ressalto, poste/fora, bloco, falta sofrida, 7m ganho e cartões não trocam. Cada posse fechada guarda início, fim, equipa, duração, resultado e situação; as estatísticas de posse registada (total, tempo e média por situação e por resultado) aparecem no Ao vivo (Geral), jogo terminado, equipa, perfil da atleta e relatórios, separadas das posses ligadas derivadas. Jogos antigos sem posse aberta ou em Ambos plantéis explícito ficam sem posse registada — não é reconstruída. Desfazer o último evento repõe a posse anterior; editar/apagar eventos antigos na Time Line não reescreve posses já fechadas, corrige com ⇄ Trocar posse."],
   ["Fluxo de um evento","Evento sem remate grava logo. Remate: atleta → zona de campo → destino na baliza. O sistema defensivo em campo muda só quando o sistema muda e fica registado em cada evento. A situação numérica (Igualdade, Superioridade, Inferioridade, 7x6) deriva das exclusões e pode ser corrigida manualmente."],
   ["Bloco Sofrido e Roubo Sofrido","Na recolha só existem Bloco Sofrido e Roubo Sofrido: a atleta tocada sofreu, depois escolhes a adversária que fez. Um evento conta para as duas (bloco +4/−4, roubo +6/−8) e no PACE conta uma vez, na equipa que sofreu."],
   ["7m com exclusão (guiado)","Três linhas por esta ordem: 7m ganho (Igualdade), exclusão (Igualdade, fora do PACE) e remate de 7m executado em Superioridade."],

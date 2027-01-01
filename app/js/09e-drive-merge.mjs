@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.168.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.168.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.168.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.168.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.168.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.168.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.168.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.168.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.168.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.168.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.168.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.168.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.169.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.169.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.169.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.169.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.169.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.169.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.169.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.169.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.169.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.169.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.169.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.169.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -61,7 +61,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.168.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.169.0";
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
   if(!atletas.length) return;
@@ -223,6 +223,11 @@ export function mergeCloudDatabase(remote){
         !["desligado","opcional","obrigatorio"].includes(store.goalZoneMode)){
       // Remoto antigo sem modo: nao apaga desligado explicito local.
       store.goalZoneMode="opcional";store.goalZoneEnabled=true;
+    }
+    if(remote.liveRosterModeExplicit===true&&["ambos","foco-posse"].includes(remote.liveRosterMode)){
+      store.liveRosterMode=remote.liveRosterMode;store.liveRosterModeExplicit=true;
+    }else if(store.liveRosterModeExplicit!==true){
+      store.liveRosterMode="foco-posse";store.liveRosterModeExplicit=false;
     }
     if(remote.playEnabled!==undefined)store.playEnabled=!!remote.playEnabled;
     if(Array.isArray(remote.plays))store.plays=remote.plays;
@@ -461,6 +466,8 @@ export async function cloudDatabasePayload(revision,ancestry){
     fap: fapCompleto,
     fastModeDefault: !!ctx.store.fastModeDefault, focusModeEnabled: !!ctx.store.focusModeEnabled,
     goalZoneEnabled: !!ctx.store.goalZoneEnabled, goalZoneMode: ctx.store.goalZoneMode||"opcional",
+    liveRosterMode: ctx.store.liveRosterModeExplicit===true&&ctx.store.liveRosterMode==="ambos"?"ambos":"foco-posse",
+    liveRosterModeExplicit: ctx.store.liveRosterModeExplicit===true,
     playEnabled: !!ctx.store.playEnabled, plays: ctx.store.plays||[], voiceEnabled: ctx.store.voiceEnabled===true,
     prefsUpdatedAt: ctx.store.prefsUpdatedAt||null,
     treinos: ctx.store.treinos||[], deletedTreinos: ctx.store.deletedTreinos||{},

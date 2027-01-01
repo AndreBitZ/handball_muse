@@ -4,14 +4,14 @@
 //   modulo nunca decide escrever.
 //   nunca e sobrescrito nem apagado. Por isso uma sincronizacao interrompida
 
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.168.0";
-import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.168.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.168.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.168.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.168.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.168.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.168.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.168.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.169.0";
+import { OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.169.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.169.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.169.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.169.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.169.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.169.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.169.0";
 export const FRAGMENT_SCHEMA = HandballContracts.SYNC_FRAGMENT_SCHEMA;
 export const MANIFEST_SCHEMA = HandballContracts.SYNC_MANIFEST_SCHEMA;
 export const MANIFEST_NAME = "handball_muse_manifesto.json";
@@ -285,6 +285,8 @@ export async function buildFragments(store, revision, opts) {
           focusModeEnabled: !!store.focusModeEnabled,
           goalZoneEnabled: !!store.goalZoneEnabled,
           goalZoneMode: store.goalZoneMode || "opcional",
+          liveRosterMode: store.liveRosterModeExplicit===true&&store.liveRosterMode==="ambos"?"ambos":"foco-posse",
+          liveRosterModeExplicit: store.liveRosterModeExplicit===true,
           playEnabled: !!store.playEnabled,
           plays: clone(store.plays || []),
           voiceEnabled: store.voiceEnabled === true,
@@ -453,6 +455,8 @@ export async function assembleFragments(manifest, fragmentsByKey, opts) {
     focusModeEnabled: prefs.focusModeEnabled===undefined?undefined:!!prefs.focusModeEnabled,
     goalZoneEnabled: !!prefs.goalZoneEnabled,
     goalZoneMode: prefs.goalZoneMode || "opcional",
+    liveRosterMode: prefs.liveRosterModeExplicit===true&&prefs.liveRosterMode==="ambos"?"ambos":"foco-posse",
+    liveRosterModeExplicit: prefs.liveRosterModeExplicit===true,
     playEnabled: !!prefs.playEnabled, plays: clone(prefs.plays || []),
     voiceEnabled: prefs.voiceEnabled === true, prefsUpdatedAt: prefs.prefsUpdatedAt || null,
     photosSenior: prefs.photosSenior !== false, photosYouth: !!prefs.photosYouth,

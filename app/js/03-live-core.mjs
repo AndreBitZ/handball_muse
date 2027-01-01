@@ -1,9 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.168.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.168.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.168.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.168.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.168.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.168.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.169.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.169.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.169.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.169.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.169.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.169.0";
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
@@ -65,7 +65,7 @@ function situacaoParaEquipa(team){
   const theirs=act.filter(e=>e.equipa!==team).length;
   return mine<theirs?"Superioridade":mine>theirs?"Inferioridade":"Igualdade";
 }
-const focoPosseAtivo=()=>!!ctx.store&&ctx.store.liveRosterMode==="foco-posse";
+const focoPosseAtivo=()=>!!ctx.store&&(ctx.store.liveRosterModeExplicit!==true||ctx.store.liveRosterMode==="foco-posse");
 function equipaQueGanhaPosse(ev){
   const other=ev.equipa==="MinhaEquipa"?"Adversário":"MinhaEquipa";
   if(["Golo","Defesa","Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado))return other;
