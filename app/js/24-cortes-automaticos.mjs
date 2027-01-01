@@ -1,7 +1,7 @@
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.179.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.179.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.179.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.179.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.180.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.180.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.180.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.180.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];

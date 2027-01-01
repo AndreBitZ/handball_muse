@@ -382,3 +382,5 @@ variantes nomeadas (`videoCard`, `rosterCard`, `perfilCard`, `dashCard`,
 nascem `hm-card <variante>` nos templates e a variante só dá
 layout/superfície própria; a superfície comum vive em `hm-card-pad`.
 O verificador falha se um cartão variante nascer sem `hm-card`.
+
+Template PDF premium A4 (v8.180.0): `49-pdf-premium.mjs` constrói no `beforeprint` documento próprio (capa, resumo executivo KPI/confronto, secções limpas, apêndice detalhe e apêndice FAP) a partir da vista actual — Clube, atleta, campeonato, jogo, Relatórios e Análise de vídeo. Sem dados novos nem controlos; tabelas/listas longas cortadas com nota de denominador.

@@ -3152,3 +3152,46 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .teamMapsSection .liveMapsGrid,.athleteMapsSection .liveMapsGrid{grid-template-columns:minmax(0,1fr)!important}.teamMapsSection .hm-map,.athleteMapsSection .hm-map{max-width:150mm;margin:0 auto}
 .rosterGrid,.teamRosterGrid{grid-template-columns:repeat(4,minmax(0,1fr))!important}.rosterPhotoWrap,.rosterSilhouette{height:22mm!important;flex-basis:22mm!important}.rosterPhotoWrap img{height:22mm!important}
 .tcFapGames .tcFapGame:nth-child(n+13){display:none!important}details:not([open])>*:not(summary){display:none!important}}
+
+/* Template PDF premium A4 v8.180.0: documento proprio, nao despejo
+   de ecra. Capa slate/teal/amber, resumo executivo, secoes com
+   respiro e apendices; so existe em impressao. */
+#hmPrintPremium{display:none}
+@media print{
+  body.printPremium>*{display:none!important}
+  body.printPremium #hmPrintPremium{display:block!important;color:rgb(20,33,61);font-size:10.5pt;line-height:1.45}
+  .pdfCover{display:block!important;background:rgb(38,55,70);border-bottom:2mm solid rgb(18,100,124);color:rgb(255,255,255);border-radius:6mm;padding:16mm 14mm 12mm;break-inside:avoid;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pdfCoverTop{display:flex;justify-content:space-between;font-size:9pt;font-weight:800;letter-spacing:.14em;text-transform:uppercase;opacity:.85;margin-bottom:12mm}
+  .pdfEyebrow{display:block;font-size:8.5pt;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:rgb(18,100,124)}
+  .pdfEyebrowLight{color:rgb(242,181,68)}
+  .pdfCover h1{font-family:Georgia,serif;font-size:30pt;line-height:1.08;margin:4mm 0 5mm;overflow-wrap:anywhere}
+  .pdfCoverSub{font-size:11.5pt;margin:0 0 2mm;opacity:.92;overflow-wrap:anywhere}
+  .pdfCoverRule{height:1.2mm;width:34mm;background:rgb(242,181,68);border-radius:2mm;margin:7mm 0 5mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pdfCoverNote{font-size:9.5pt;margin:0;opacity:.85;max-width:130mm}
+  .pdfSummary{margin-top:10mm;break-inside:avoid}
+  .pdfSummary h2,.pdfAppendix>h2{font-family:Georgia,serif;font-size:19pt;margin:2mm 0 6mm;color:rgb(38,55,70)}
+  .pdfKpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4mm}
+  .pdfKpi{border:1px solid rgb(203,213,225);border-top:1.2mm solid rgb(18,100,124);border-radius:4mm;padding:4mm;break-inside:avoid;background:rgb(248,250,252);print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pdfKpi span{display:block;font-size:8pt;font-weight:800;letter-spacing:.1em;text-transform:uppercase;color:rgb(100,116,139);overflow-wrap:anywhere}
+  .pdfKpi b{display:block;font-size:19pt;line-height:1.1;margin:1.5mm 0;color:rgb(38,55,70);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+  .pdfKpi small{color:rgb(100,116,139);font-weight:650;overflow-wrap:anywhere}
+  .pdfCmp{margin-top:6mm;border:1px solid rgb(203,213,225);border-radius:4mm;padding:4mm 5mm;break-inside:avoid}
+  .pdfCmpHead,.pdfCmpRow{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2.2fr) minmax(0,1fr);gap:4mm;align-items:center;padding:2mm 0;border-bottom:1px solid rgb(226,232,240)}
+  .pdfCmpHead{font-size:9pt;text-transform:uppercase;letter-spacing:.06em;color:rgb(100,116,139)}
+  .pdfCmpHead b:last-child,.pdfCmpRow b:last-child{text-align:right}
+  .pdfCmpRow b{font-size:13pt;color:rgb(38,55,70);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+  .pdfCmpRow span,.pdfCmpHead span{text-align:center;color:rgb(71,85,105);font-weight:650;overflow-wrap:anywhere}
+  .pdfSection{margin-top:9mm}
+  .pdfSecHead{display:flex;gap:4mm;align-items:flex-start;border-bottom:.6mm solid rgb(242,181,68);padding-bottom:3mm;margin-bottom:5mm;break-after:avoid}
+  .pdfSecNum{font-family:Georgia,serif;font-size:17pt;color:rgb(18,100,124);line-height:1}
+  .pdfSecHead h3{font-size:15pt;margin:1mm 0 0;color:rgb(38,55,70);overflow-wrap:anywhere}
+  .pdfSecBody .hm-card,.pdfSecBody .kickCard{box-shadow:none!important;border:1px solid rgb(226,232,240);border-radius:4mm;padding:4mm;margin:0 0 4mm}
+  .pdfSecBody table{width:100%;border-collapse:collapse;font-size:9pt;font-variant-numeric:tabular-nums}
+  .pdfSecBody th{background:rgb(38,55,70)!important;color:rgb(255,255,255)!important;text-align:left;padding:2.2mm;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .pdfSecBody td{padding:2mm 2.2mm;border-bottom:1px solid rgb(226,232,240);overflow-wrap:anywhere}
+  .pdfSecBody tr:nth-child(even) td{background:rgb(248,250,252)}
+  .pdfSecBody svg{max-width:150mm;height:auto;display:block;margin:0 auto}
+  .pdfNote{font-size:9pt;color:rgb(100,116,139);font-weight:650;margin:2mm 0}
+  .pdfAppendix{break-before:page;margin-top:0}
+  .pdfAppendixFap .pdfEyebrow{color:rgb(180,83,9)}
+}

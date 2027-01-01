@@ -5,7 +5,7 @@
 //   conflito visivel, nunca fusao silenciosa automatica.
 // - Credenciais (Google/Nvidia) ficam locais mascaradas e nunca entram em
 
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.179.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.180.0";
 
 export const DEVICE_ROLES = Object.freeze(["principal", "live"]);
 export const ROLE_LABELS = Object.freeze({

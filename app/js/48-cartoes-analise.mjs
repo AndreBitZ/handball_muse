@@ -1,6 +1,6 @@
 import { escHtml, fmtPt, xgOf, isAnnulledEvent, zoneRateStyle }
-  from "./01-utils-xg.mjs?v=v8.179.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.179.0";
+  from "./01-utils-xg.mjs?v=v8.180.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.180.0";
 
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
 const modes = new Map();
