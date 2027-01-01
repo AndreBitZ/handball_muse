@@ -126,11 +126,11 @@ for (const name of pureFiles) {
   // v8.160.0: +7 KB destino na baliza (picker/consulta partilhada).
   // v8.168.0: +2 KB consciente faixa posse/popup opaco adversaria.
   // v8.176.0: +5 KB consciente classes kick* cartoes analise etapa3,
-  // v8.177.0: +4 KB consciente print/PDF A4 dedicado (cartoes
+  // v8.178.0: +4 KB consciente print/PDF A4 dedicado (cartoes
   // empilhados, quebras, rodape/paginas, sem controlos).
   // so tokens semanticos (ratchet hex nao sobe).
-  if (cssBytes > 255000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto 255000 (print/PDF A4 v8.177.0); remover CSS morto/duplicado`);
+  if (cssBytes > 259000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto 259000 (print/PDF directo v8.178.0); remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#12647c",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",

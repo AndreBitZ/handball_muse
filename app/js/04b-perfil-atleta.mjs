@@ -1,14 +1,14 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.177.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.177.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.177.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.177.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.177.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.177.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.177.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.177.0";
-import { gestaoAthleteHtml, athleteVisualDashboardHtml } from "./04e-perfil-gestao.mjs?v=v8.177.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.177.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.178.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.178.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.178.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.178.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.178.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.178.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.178.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.178.0";
+import { gestaoAthleteHtml, athleteVisualDashboardHtml } from "./04e-perfil-gestao.mjs?v=v8.178.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.178.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -21,8 +21,8 @@ const scoreOf = (...args) => callModule("scoreOf", ...args);
 const trainingHistoryHtml = (...args) => callModule("trainingHistoryHtml", ...args);
 const deleteAthleteWithTombstone = (...args) => callModule("deleteAthleteWithTombstone", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.177.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.177.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.178.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.178.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -173,7 +173,7 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
           <label>Objectivo rating ${escHtml(seasonSel)} <input id="perfilObjRating" type="number" min="4" max="10" step="0.1" value="${escHtml(objectivo.rating||"")}" style="width:80px;font-size:16px;padding:8px"></label></div>
         </details>
       </div>
-      <button class="hm-btn" data-action="fechar-perfil" style="font-weight:800">Fechar</button>
+      <button class="hm-btn hm-btn-primary" type="button" data-action="print">Imprimir / guardar PDF</button><button class="hm-btn" data-action="fechar-perfil" style="font-weight:800">Fechar</button>
     </header>
     <section class="athleteSection athleteOrganization"><div class="athleteSectionHead"><div><span>Clube → equipas</span><h3>Ligações da atleta</h3></div><strong>${memberships.length}</strong></div>
       ${memberships.length?memberships.map(m=>`<div class="gameRow"><span><b>${escHtml(m.teamEntityName)}</b></span><span class="hint">${escHtml(m.clubName)} · escalão ${escHtml(m.escalao)} · ${escHtml(m.season||"época por definir")} · nº ${escHtml(m.numero??"—")}</span></div>`).join(""):'<p class="hint">Sem membership registada; sincroniza plantéis/FAP.</p>'}

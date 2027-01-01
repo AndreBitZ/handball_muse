@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.177.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.177.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.177.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.177.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.177.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.177.0";
-import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.177.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.177.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.178.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.178.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.178.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.178.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.178.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.178.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.178.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.178.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
@@ -129,8 +129,11 @@ export function renderCampeonatosTab() {
         <p>${fap0 ? `${(fap0.equipas || []).length} equipa(s) · ${(fap0.classificacao || []).length} na classificação · ${fapGames0} jogo(s) oficiais` : "Sem Dados FAP neste âmbito."}</p></section>
         <p class="hint">Classificação e acumuladas ›</p></article>`;
     };
+    const filterContext = [["countryId","País"],["season","Época"],["genero","Género"],["escalaoBase","Escalão"]]
+      .map(([k,label]) => label+": "+(cardFilter[k] ? labelFor(k, list.find(s => s[k] === cardFilter[k]) || {}) : "Todos")).join(" · ");
     panel.innerHTML = `<section class="hm-card hm-card-pad"><div class="screenHero">
       <span class="screenEyebrow">Campeonatos</span><h2>Campeonatos criados</h2>
+      <p class="printContext">Âmbito actual · ${escHtml(filterContext)} · ${shown.length} campeonato(s)</p>
       <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button>
     <button type="button" class="hm-btn hm-btn-primary" data-action="print">Imprimir / guardar PDF</button></p></div>
       <div class="filters">${opts("countryId", "País")}${opts("season", "Época")}
@@ -361,6 +364,7 @@ export function renderCampeonatosTab() {
     <div class="screenHero"><span class="screenEyebrow">Campeonatos · análise individual</span>
     <h2>${escHtml(scope.competitionName || "Campeonato")}${scope.phaseLabel ? " · " + escHtml(scope.phaseLabel) : ""}</h2>
     <p>${escHtml(scope.countryName)} → ${escHtml(scope.season)} → ${escHtml(generoLabel(scope.genero, scope.escalao))} → ${escHtml(scope.escalaoBase)} → ${escHtml(scope.competitionName)} → ${escHtml(scope.phaseLabel || "Fase por definir")}.</p>
+    <p class="printContext">Âmbito actual · mapas: ${escHtml(sel.mapTeam || "todas as equipas")} · tendências/cartões: ${escHtml(sel.trendTeam || "equipa por definir")}</p>
     <div class="heroStats">
       <div class="heroStat"><b>${finished.length}</b><span>jogos obtidos terminados (${events} eventos)</span></div>
       <div class="heroStat"><b>${teamRows.length}</b><span>equipas no âmbito</span></div>

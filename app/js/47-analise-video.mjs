@@ -1,15 +1,15 @@
-// Analise de video v8.177.0: YouTube cima, Recolha baixo.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.177.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.177.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.177.0";
-import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.177.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.177.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.177.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.177.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.177.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.177.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.177.0";
-import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.177.0";
+// Analise de video v8.178.0: YouTube cima, Recolha baixo.
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.178.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.178.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.178.0";
+import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.178.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.178.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.178.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.178.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.178.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.178.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.178.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.178.0";
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
 const render = (...a) => callModule("render", ...a);

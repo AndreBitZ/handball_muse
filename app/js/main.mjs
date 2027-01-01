@@ -1,46 +1,46 @@
-import { ctx, registerModule } from "./contexto.mjs?v=v8.177.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.177.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.177.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.177.0";
-import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.177.0";
-import { HandballUI } from "./00d-componentes-ui.mjs?v=v8.177.0";
-import { HandballAdapters } from "./00e-adaptadores.mjs?v=v8.177.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.177.0";
-import { HandballStats } from "./01a-nucleo-estatistico.mjs?v=v8.177.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.177.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.177.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.177.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.177.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.177.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.177.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.177.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.177.0";
-import { HandballAccessGate } from "./21-bloqueio-local.mjs?v=v8.177.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.177.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.177.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.177.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.177.0";
-import { HandballCoachOs } from "./35-coach-os.mjs?v=v8.177.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.177.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.177.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.177.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.177.0";
-import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.177.0";
-import { HandballSmartSyncConflicts } from "./46b-sync-conflitos.mjs?v=v8.177.0";
-import "./02-store-migracao.mjs?v=v8.177.0";
-import "./03-live-core.mjs?v=v8.177.0";
-import "./04-jogos-equipas-perfis.mjs?v=v8.177.0";
-import "./06-live-render.mjs?v=v8.177.0";
-import "./06b-live-leitura.mjs?v=v8.177.0";
-import "./07-export-drive-config.mjs?v=v8.177.0";
-import "./08-tabs-consulta.mjs?v=v8.177.0";
-import "./08b-consulta-abas.mjs?v=v8.177.0";
-import "./09-drive.mjs?v=v8.177.0";
-import "./09b-drive-merge-sync.mjs?v=v8.177.0";
-import "./23-onboarding-google.mjs?v=v8.177.0";
-import "./11b-etapa3-voz.mjs?v=v8.177.0";
-import "./17b-pacote-ui.mjs?v=v8.177.0";
-import "./10-main-boot.mjs?v=v8.177.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.178.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.178.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.178.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.178.0";
+import { HandballCentralState } from "./00c-estado-central.mjs?v=v8.178.0";
+import { HandballUI } from "./00d-componentes-ui.mjs?v=v8.178.0";
+import { HandballAdapters } from "./00e-adaptadores.mjs?v=v8.178.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.178.0";
+import { HandballStats } from "./01a-nucleo-estatistico.mjs?v=v8.178.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.178.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.178.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.178.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.178.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.178.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.178.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.178.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.178.0";
+import { HandballAccessGate } from "./21-bloqueio-local.mjs?v=v8.178.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.178.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.178.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.178.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.178.0";
+import { HandballCoachOs } from "./35-coach-os.mjs?v=v8.178.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.178.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.178.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.178.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.178.0";
+import { HandballSmartSync } from "./46-sync-inteligente.mjs?v=v8.178.0";
+import { HandballSmartSyncConflicts } from "./46b-sync-conflitos.mjs?v=v8.178.0";
+import "./02-store-migracao.mjs?v=v8.178.0";
+import "./03-live-core.mjs?v=v8.178.0";
+import "./04-jogos-equipas-perfis.mjs?v=v8.178.0";
+import "./06-live-render.mjs?v=v8.178.0";
+import "./06b-live-leitura.mjs?v=v8.178.0";
+import "./07-export-drive-config.mjs?v=v8.178.0";
+import "./08-tabs-consulta.mjs?v=v8.178.0";
+import "./08b-consulta-abas.mjs?v=v8.178.0";
+import "./09-drive.mjs?v=v8.178.0";
+import "./09b-drive-merge-sync.mjs?v=v8.178.0";
+import "./23-onboarding-google.mjs?v=v8.178.0";
+import "./11b-etapa3-voz.mjs?v=v8.178.0";
+import "./17b-pacote-ui.mjs?v=v8.178.0";
+import "./10-main-boot.mjs?v=v8.178.0";
 
 export const EAGER_MODULES = Object.freeze([
   "contexto.mjs","00-contratos-dados.mjs","00b-versao.mjs","00c-estado-central.mjs","00d-componentes-ui.mjs","00e-adaptadores.mjs","00f-ecra-escalao.mjs","00g-carregamento-lazy.mjs","00h-contratos-gestao.mjs","01a-nucleo-estatistico.mjs","01-utils-xg.mjs","01b-campo-oficial.mjs","12-etapa4-posses.mjs",
@@ -138,8 +138,11 @@ function preparePrint(){
   const overlay=document.getElementById("perfilOverlay");
   const panel=["panel-campeonatos","panel-analise-video","panel-relatorios"]
     .map(id=>document.getElementById(id)).find(el=>el&&!el.hidden);
+  const live=document.getElementById("panel-live");
+  const liveConsult=!!(live&&!live.hidden&&live.querySelector('.liveView:not([hidden]):not([data-live-panel="recolha"])'));
   document.body.classList.toggle("printOverlay",!!(overlay&&!overlay.hidden));
   document.body.classList.toggle("printPanel",!!(!(overlay&&!overlay.hidden)&&panel));
+  document.body.classList.toggle("printLive",!!(!(overlay&&!overlay.hidden)&&!panel&&liveConsult));
   const foot=document.getElementById("printFooter");
   if(foot)foot.textContent="handball_muse · "+new Date().toLocaleString("pt-PT")+
     " · dados obtidos e dados FAP separados no relatório";
@@ -157,7 +160,14 @@ document.addEventListener("click",ev=>{
   else if(d.action==="voltar-equipas"){ctx.fecharPerfil(); if(typeof ctx.setTab==="function")ctx.setTab("equipas");}
   else if(d.action==="fechar-perfil")ctx.fecharPerfil();
   else if(d.action==="base-dados")lazyCall(["baseDados"],"openBaseDados",d.type||"teams",d.id||"");
-  else if(d.action==="print"){preparePrint();window.print();}
+  else if(d.action==="print"){
+    const live=document.getElementById("panel-live");
+    if(live&&!live.hidden&&el.closest("#panel-live")&&ctx.game&&ctx.game.clockStart){
+      if(typeof ctx.mostrarMensagem==="function")ctx.mostrarMensagem("Pausa o relógio antes de gerar o PDF Ao vivo, para não perderes o registo.");
+      return;
+    }
+    preparePrint();window.print();
+  }
 });
 document.addEventListener("keydown",ev=>{
   const perfilOverlay=document.getElementById("perfilOverlay");

@@ -3029,7 +3029,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
   .goalEmergencyRow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Calendario popup dia + selector analise video v8.177.0 */
+/* Calendario popup dia + selector analise video v8.178.0 */
 .calendarDayDialog{width:min(980px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:var(--hm-opaque);color:var(--hm-text)}
 .calendarDayHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
 .calendarDayHead h3{margin:2px 0;font-size:26px}.calendarDayHead p{margin:0;color:var(--hm-muted);font-weight:700}
@@ -3043,7 +3043,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .avFixtureSelected{outline:3px solid var(--hm-focus)}
 @media(max-width:700px){.avFixtureRow{align-items:stretch;flex-direction:column}.avFixtureRow button{width:100%}.calendarDayHead{flex-direction:column}.calendarDayHead button{width:100%}}
 
-/* Cartoes analise etapa 3 design v8.177.0: arquitectura Kickoff Lens
+/* Cartoes analise etapa 3 design v8.178.0: arquitectura Kickoff Lens
    adaptada, pele slate/teal/sage/amber glass premium via tokens.
    Sem paleta clara plana, sem donut. Ao vivo nao usa estas classes. */
 .kickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
@@ -3096,9 +3096,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .kickZoneHead{background:transparent;border:0;padding-bottom:2px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 @media(max-width:640px){.kickZoneRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kickZoneRow small{grid-column:1/-1}}
 
-/* Print/PDF A4 dedicado v8.177.0: Relatorios (overlay), Campeonatos e
-   Analise de video (painel visivel). Cartoes empilhados largura total,
-   sem controlos, sem overlap; quebra entre cartoes/linhas. */
+/* Print/PDF A4 dedicado */
 .printFooter{display:none}
 @page{size:A4 portrait;margin:12mm 11mm 15mm;
   @bottom-left{content:"handball_muse · relatório · dados obtidos/FAP separados";font-size:8pt;color:rgb(100,116,139)}
@@ -3112,7 +3110,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
   .noPrint,button,select,input,textarea,.kickToggle,.kickEvidenceBtn,.goalConsultFilters,.goalZoneChips,.relActions,iframe,video{display:none!important}
   .perfilCard,.relVisual{width:auto;max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:rgb(255,255,255)!important;color:rgb(20,33,61)!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
   .hm-card,.kickCard,.relSection,.goalConsult{box-shadow:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
-  .relHero{padding:14px;break-inside:avoid;page-break-inside:avoid;background:rgb(38,55,70)!important;color:rgb(255,255,255)8e7!important}.relHero h2,.relHero p,.relHero span,.relHero b{color:rgb(255,255,255)8e7!important}
+  .relHero{padding:14px;break-inside:avoid;page-break-inside:avoid;background:rgb(38,55,70)!important;color:rgb(255,255,255)!important}.relHero h2,.relHero p,.relHero span,.relHero b{color:rgb(255,255,255)!important}
   .relSection{margin-top:14px;break-inside:auto}
   .relSectionHead,.kickHead,.goalConsultHead{break-after:avoid;page-break-after:avoid}
   .relKpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.relKpi b{font-size:16pt;overflow-wrap:anywhere}
@@ -3150,6 +3148,41 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
   .relGameList{display:block}.relGameCard{margin:0 0 8px;flex-wrap:wrap}
   .kickCard:nth-child(2),.kickCard:nth-child(3){break-inside:avoid;page-break-inside:avoid}
   .relSection:has(.goalConsult){break-before:page;page-break-before:always}
+}
+
+
+/* Print/PDF directo v8.178.0 */
+.printContext{font-weight:750}
+@media print{
+  body.printLive #panel-live{display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
+  body.printLive #panel-live .liveView{display:none!important}
+  body.printLive #panel-live .liveView:not([hidden]):not([data-live-panel="recolha"]){display:block!important}
+  body.printLive .liveViewHead{break-after:avoid;page-break-after:avoid;margin:0 0 12px}
+  .hm-dialog-overlay,.appFeedback,.perfilOverlay .hm-dialog-overlay{display:none!important}
+  .perfilCard .hm-tabs,.perfilCard .tcTopActions,.perfilCard .tcReportRow,.perfilCard .athleteEdit{display:none!important}
+  .perfilTopo,.gameScoreHero,.screenHero{break-inside:avoid;page-break-inside:avoid;overflow:visible!important}
+  .perfilTopo h2,.gameScoreHero .teams,.screenHero h2{overflow-wrap:anywhere}
+  .athleteKpiGrid,.athleteRankGrid,.tcKpiGrid,.tcMetricGrid,.finishedRateGrid{grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:8px}
+  .athleteMapsGrid,.athleteChartGrid,.athleteGradeGrid,.athleteClipGrid,.mapsGrid,.liveMapsGrid,.tcGamesGrid,.tcDepthGrid{grid-template-columns:minmax(0,1fr)!important;gap:10px}
+  .rosterGrid,.teamRosterGrid,.finishedPlayerGrid,.finishedGrGrid{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .athleteSection,.teamCollectiveSection,.liveStatCard,.rosterCard,.finishedPlayerCard,.finishedGrCard,.tcGameCard,.athleteClipCard{break-inside:avoid;page-break-inside:avoid;box-shadow:none!important;overflow:visible!important}
+  .athleteSection,.teamCollectiveSection{break-inside:auto;page-break-inside:auto}
+  .liveStatsGrid{display:block!important}.liveStatCard{margin:0 0 12px}
+  .livePlayerStatGrid,.liveMapKpis,.tcPaceGrid,.tcCompare{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:8px}
+  .gameRow,.calendarRow,.kickEvidenceRow{break-inside:avoid;page-break-inside:avoid;overflow-wrap:anywhere}
+  .tableWrap{max-width:100%!important}
+  .perfilCard svg,.liveView svg{max-width:100%!important;height:auto!important}
+  .printContext{break-after:avoid;page-break-after:avoid;overflow-wrap:anywhere}
+  .perfilTopo{background:rgb(38,55,70)!important;color:rgb(255,255,255)!important;padding:14px}
+  .perfilTopo h2,.perfilTopo p,.perfilTopo span,.perfilTopo b,.perfilTopo small{color:rgb(255,255,255)!important}
+  .perfilTopo .tcHeroChips span,.perfilTopo .athleteChips span,.perfilTopo .tcHeroRecord{background:transparent!important;border:1px solid rgb(255,255,255)!important}
+  .tableWrap table,.teamCollective table{min-width:0!important;width:100%!important;table-layout:auto}
+  th,td{overflow-wrap:anywhere;word-break:break-word}
+  header.perfilTopo{display:flex!important}
+  .rosterCard,.rosterVisualCard{display:block!important}
+  .rosterPhotoWrap,.rosterSilhouette{height:38mm!important;flex-basis:38mm!important}
+  .rosterPhotoWrap img.foto,.rosterPhotoWrap img{height:38mm!important;width:100%!important;object-fit:cover}
+  .gameScoreHero .scoreBig{font-size:42pt!important;letter-spacing:normal!important}
 }
 
 @media print{*,*::before,*::after{animation:none!important;transition:none!important}header.relHero{display:block!important}}
