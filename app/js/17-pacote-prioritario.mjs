@@ -1,5 +1,5 @@
-import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.180.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.180.0";
+import { semAcentos, xgOf, pairInfo, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.181.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
 
 const norm = v => semAcentos(String(v || "")).toLowerCase()
   .replace(/\b(fc|ac|cd|sc|ad|csc|cdc|ca|arc|acd|cj)\b/g, " ")
@@ -55,7 +55,9 @@ export function weekendFixtures(fap,minhaEquipa,now=new Date()){
         competicao:j.competicao||(esc&&esc.competicao)||"",
         countryName:j.countryName||j.pais||(esc&&(esc.countryName||esc.pais))||"Portugal",
         faseNome:j.faseNome||(esc&&esc.faseNome)||"",zona:j.zona||(esc&&esc.zona)||"",
-        phaseLabel:j.phaseLabel||"",realizado:j.golosCasa!=null&&j.golosFora!=null});
+        phaseLabel:j.phaseLabel||"",eliminatoria:j.eliminatoria||"",
+        competitionCode:j.competitionCode||j.codigo||"",
+        realizado:j.golosCasa!=null&&j.golosFora!=null});
     });
   });
   return {janela:w,jogos:out.sort((a,b)=>String(a.data+a.hora).localeCompare(String(b.data+b.hora))),

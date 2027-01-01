@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.180.0 JS", d.body.textContent.includes("v8.180.0 (JS)"));
+  check("rodapé v8.181.0 JS", d.body.textContent.includes("v8.181.0 (JS)"));
   check("foco posse predefinido aparelho novo sem escolha explicita",
     w.__ctx.store.liveRosterMode==="foco-posse"&&w.__ctx.store.liveRosterModeExplicit===false);
   // Suite legada de dois planteis prova Ambos como escolha explicita.
@@ -1706,7 +1706,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.180.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.181.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -3256,7 +3256,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.180.0")&&idx.includes("app.css?v=v8.180.0")&&
+      idx.includes("main.mjs?v=v8.181.0")&&idx.includes("app.css?v=v8.181.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3277,17 +3277,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.180.0')&&vig.includes('TARGET = "v8.180.0"')&&
+      idx.includes('js/atualizar.js?v=v8.181.0')&&vig.includes('TARGET = "v8.181.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.180.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.180.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.181.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.181.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.180.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.181.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -5165,6 +5165,98 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       avOwn.analise.propria===true&&
       d.getElementById("panel-analise-video").textContent.includes("conta nas próprias"));
   }catch(e){ fail.push("excepção análise de vídeo: "+(e.stack||e.message)); }
+
+  try{
+    // v8.181: campeonato Fase/Zona, Taca Eliminatoria (filtros dinamicos).
+    if(d.getElementById("avBackList"))click(d.getElementById("avBackList"));
+    w.__ctx.store.activeAnalysisId=null;
+    const mkCup=(id,opp,phaseLabel)=>({id,date:"2026-10-10",finished:true,
+      season:seasonNow,escalao:"Sénior Feminino",competition:"PO23",
+      competitionName:"Taça de Portugal",competitionCode:"PO23",phaseLabel,
+      phaseEntityId:"fase:generica-eliminatorias",teamName:"Lusitano FC",
+      oppName:opp,jornada:"",events:[{id:id+"-e",t:60,parte:1,
+        equipa:"MinhaEquipa",numero:11,jogadora:"Maria Silva",cipa:"9002",
+        resultado:"Golo",tipo:"9m",zona:"Centro",situacao:"Igualdade"}],
+      rosters:{MinhaEquipa:[[11,"Maria Silva","9002"]],"Adversário":[]}});
+    w.__ctx.store.games.push(
+      mkCup("po23-monte","Monte","1.ª eliminatória"),
+      mkCup("po23-batalha","Batalha","2.ª eliminatória"),
+      mkCup("po23-arca","ARCA","16 avos de final"),
+      mkCup("po23-alpendorada","Alpendorada","16 avos de final"),
+      {...mkCup("po10-j1","Monte","Fase 1 · Zona 2"),competition:"PO10",
+       competitionName:"PO10",competitionCode:"PO10",phaseEntityId:""});
+    w.__ctx.setTab("campeonatos");
+    if(d.getElementById("champBack"))click(d.getElementById("champBack"));
+    const champComp=()=>d.querySelector('[data-card-filter="competitionId"]');
+    const champPhase=()=>d.querySelector('[data-card-filter="phaseId"]');
+    const cupOpt=[...champComp().options].find(o=>o.textContent.includes("Taça de Portugal"));
+    champComp().value=cupOpt.value;
+    champComp().dispatchEvent(new w.Event("change",{bubbles:true}));
+    check("campeonatos taca filtro eliminatoria opcoes ordenadas sem zona",
+      champPhase().closest("label").textContent.includes("Eliminatória")&&
+      [...champPhase().options].map(o=>o.textContent).join("|")===
+      "Todas as eliminatórias|1.ª eliminatória|2.ª eliminatória|16 avos de final|8 avos de final|Quartos de final|Meias-finais|Final"&&
+      !d.getElementById("panel-campeonatos").textContent.includes("Eliminatórias ·")&&
+      d.getElementById("panel-campeonatos").textContent.includes("Taça de Portugal · 16 avos de final"));
+    const avos=[...champPhase().options].find(o=>o.textContent==="16 avos de final");
+    champPhase().value=avos.value;
+    champPhase().dispatchEvent(new w.Event("change",{bubbles:true}));
+    check("campeonatos taca 16 avos um ambito sem inventar final",
+      d.querySelectorAll("#panel-campeonatos [data-champ-card]").length===1&&
+      d.getElementById("panel-campeonatos").textContent.includes("16 avos de final")&&
+      !d.querySelector("#panel-campeonatos [data-champ-card]").textContent.includes("Final"));
+    const leagueOpt=[...champComp().options].find(o=>o.value.includes(":po10:")&&o.value.includes(seasonNow));
+    champComp().value=leagueOpt.value;
+    champComp().dispatchEvent(new w.Event("change",{bubbles:true}));
+    check("campeonatos campeonato filtro fase zona",
+      champPhase().closest("label").textContent.includes("Fase/Zona")&&
+      [...champPhase().options].some(o=>o.textContent.includes("Fase 1 · Zona 2"))&&
+      ![...champPhase().options].some(o=>o.textContent.includes("eliminatória")));
+    // Jogos: mesmo filtro dinamico.
+    w.__ctx.setTab("jogos");w.__ctx.renderGamesTab();
+    await new Promise(r=>setTimeout(r,30));
+    const gamesComp=d.getElementById("gamesCompetition");
+    const cupGamesOpt=[...gamesComp.options].find(o=>o.textContent.includes("Taça de Portugal"));
+    gamesComp.value=cupGamesOpt.value;
+    gamesComp.dispatchEvent(new w.Event("change",{bubbles:true}));
+    await new Promise(r=>setTimeout(r,30));
+    check("jogos taca filtro eliminatoria ordenado",
+      d.getElementById("gamesPhaseLabel").textContent==="Eliminatória"&&
+      [...d.getElementById("gamesPhase").options].map(o=>o.textContent).join("|")===
+      "Todas as eliminatórias|1.ª eliminatória|2.ª eliminatória|16 avos de final|8 avos de final|Quartos de final|Meias-finais|Final");
+    // Hoje: escrever Taca muda label/opcoes; campeonato volta a Fase/Zona.
+    w.__ctx.setTab("inicio");w.__ctx.renderCreateTab();
+    const createComp=d.getElementById("createCompetition");
+    createComp.value="Taça de Portugal";
+    createComp.dispatchEvent(new w.Event("input",{bubbles:true}));
+    check("hoje taca eliminatoria datalist ordenado",
+      d.getElementById("createPhaseLabel").textContent==="Eliminatória"&&
+      [...d.getElementById("createPhaseList").options].map(o=>o.value).join("|")===
+      "1.ª eliminatória|2.ª eliminatória|16 avos de final|8 avos de final|Quartos de final|Meias-finais|Final");
+    createComp.value="PO10";
+    createComp.dispatchEvent(new w.Event("input",{bubbles:true}));
+    check("hoje campeonato fase zona",
+      d.getElementById("createPhaseLabel").textContent==="Fase/Zona");
+    // Relatorios: filtro competicao/etapa dinamico.
+    click(d.querySelector('[data-tab="relatorios"]'));
+    w.__ctx.flushVisibleRender();
+    await waitFor(()=>[...(d.getElementById("reportCompetition")?.options||[])]
+      .some(o=>o.textContent.includes("Taça de Portugal")));
+    const repComp=d.getElementById("reportCompetition");
+    const repCup=[...repComp.options].find(o=>o.textContent.includes("Taça de Portugal"));
+    check("relatorios filtro taca existe",!!repCup);
+    if(repCup){repComp.value=repCup.value;
+      repComp.dispatchEvent(new w.Event("change",{bubbles:true}));
+      check("relatorios taca eliminatoria ordenada",
+        d.getElementById("reportPhaseLabel").textContent==="Eliminatória"&&
+        [...d.getElementById("reportPhase").options].map(o=>o.textContent).join("|")===
+        "Todas as eliminatórias|1.ª eliminatória|2.ª eliminatória|16 avos de final|8 avos de final|Quartos de final|Meias-finais|Final");}
+    // FAQ modelo novo.
+    w.__ctx.setTab("faq");
+    check("faq taca eliminatorias campeonato fase zona",
+      d.getElementById("panel-faq").textContent.includes("1.ª eliminatória, 2.ª eliminatória, 16 avos de final")&&
+      d.getElementById("panel-faq").textContent.includes("Fase/Zona no campeonato ou Eliminatória na Taça"));
+  }catch(e){ fail.push("excepção taca eliminatorias: "+(e.stack||e.message)); }
 
 clearTimeout(testWatchdog);
 const shownOk=testFilter?ok.filter(x=>x.toLowerCase().includes(testFilter)):ok;

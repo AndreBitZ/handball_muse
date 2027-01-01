@@ -797,18 +797,22 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
 // equipa, atleta global CIPA, rendimento separado, carga somada, Drive
 // pais/epoca/clube/equipa/competicao/fase-zona/Jogos, fragmento proprio.
 {
-  const org = fs.readFileSync(path.join(root, "app/js/38-organizacao-equipas.mjs"), "utf8");
+  const org = fs.readFileSync(path.join(root, "app/js/38-organizacao-equipas.mjs"), "utf8") +
+    fs.readFileSync(path.join(root, "app/js/38a-etapas-competicao.mjs"), "utf8");
   for (const needle of ["deriveOrganization", "applyOrganization",
       "mergeOrganization", "membershipsForAthlete", "physicalLoad",
       "cloudGamePathParts", "migrationPreserved", "DEFAULT_COUNTRY",
       "parseCompetition", "participationsForTeam", "competitionForGame",
-      "TACA-PORTUGAL", "Fase por definir"])
+      "TACA-PORTUGAL", "TACA_ELIMINATORIAS", "normalizeCupRound",
+      "Eliminatória por definir", "Fase/Zona por definir",
+      "1.ª eliminatória", "16 avos de final", "Meias-finais"])
     if (!org.includes(needle)) throw new Error("organizacao equipas sem " + needle);
   if (/\b(document|localStorage|fetch|contexto\.mjs)\b/.test(org))
     throw new Error("38-organizacao-equipas atravessou fronteira pura");
   for (const [file, needle] of [
       ["app/js/main.mjs", "38-organizacao-equipas.mjs"],
       ["app/sw.js", "38-organizacao-equipas.mjs"],
+      ["app/sw.js", "38a-etapas-competicao.mjs"],
       ["app/js/02-store-migracao.mjs", "applyOrganization(store)"],
       ["app/js/13-fragmentos-drive.mjs", 'kind: "organizacao"'],
       ["app/js/09e-drive-merge.mjs", "mergeOrganization"],
@@ -823,7 +827,10 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/js/08e-criar-hoje.mjs", "createCountry"],
       ["app/js/08e-criar-hoje.mjs", "createPhase"],
       ["app/js/08f-consulta-jogos-equipas.mjs", "participationsForTeam"],
-      ["docs/estrutura-drive.md", "País → Época → Clube → Equipa do escalão → Competições → Fases/zonas → Jogos"],
+      ["docs/estrutura-drive.md", "País → Época → Clube → Equipa do escalão → Competições → Fase/Zona no campeonato ou Eliminatória na Taça → Jogos"],
+      ["app/js/43-campeonatos.mjs", "Todas as eliminatórias"],
+      ["app/js/08h-faq.mjs", "1.ª eliminatória, 2.ª eliminatória, 16 avos de final"],
+      ["app/js/44-base-dados.mjs", "Fases/Zonas e eliminatórias"],
       ["teste-contratos.mjs", "organizacao pais competicoes fases"],
       ["teste-app.js", "organizacao pais competicoes fases"],
       ["app/js/08f-consulta-jogos-equipas.mjs", "<h2>Clubes</h2>"],

@@ -384,3 +384,15 @@ layout/superfície própria; a superfície comum vive em `hm-card-pad`.
 O verificador falha se um cartão variante nascer sem `hm-card`.
 
 Template PDF premium A4 (v8.180.0): `49-pdf-premium.mjs` constrói no `beforeprint` documento próprio (capa, resumo executivo KPI/confronto, secções limpas, apêndice detalhe e apêndice FAP) a partir da vista actual — Clube, atleta, campeonato, jogo, Relatórios e Análise de vídeo. Sem dados novos nem controlos; tabelas/listas longas cortadas com nota de denominador.
+
+Campeonato Fase/Zona, Taça Eliminatória (v8.181.0): `38-organizacao-equipas.mjs`
+exporta `TACA_ELIMINATORIAS` (1.ª eliminatória, 2.ª eliminatória, 16 avos de
+final, 8 avos de final, Quartos de final, Meias-finais, Final),
+`normalizeCupRound`, `competitionKindFor`, `stageFieldLabel` e
+`compareStageLabels`. PO23 e "Taça de Portugal" são a mesma competição;
+eliminatória não tem zona nem fase genérica e opções futuras não criam jogos.
+Filtros/formulários dinâmicos em Campeonatos e Taça, Clubes, Jogos,
+Calendário, Hoje, Análise de vídeo, Base de dados e Relatórios/PDF; FAQ e
+estrutura Drive com o mesmo modelo. Migração preserva IDs de jogos/eventos e
+funde organização/participações/FAP genéricas antigas sem duplicar. Ao vivo
+só muda label/contexto de etapa; registo de eventos intacto.

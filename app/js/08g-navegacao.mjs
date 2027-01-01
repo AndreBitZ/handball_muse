@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.180.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.180.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.180.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.180.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.180.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.180.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.180.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.180.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.181.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.181.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.181.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.181.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.181.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.181.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,8 +49,8 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.180.0";
-import { renderFaqTab } from "./08h-faq.mjs?v=v8.180.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.181.0";
+import { renderFaqTab } from "./08h-faq.mjs?v=v8.181.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -182,12 +182,28 @@ export function renderCalendarTab(){
     .sort((a,b)=>a.club.localeCompare(b.club,"pt")||a.escalao.localeCompare(b.escalao,"pt"));
   const countryOptions=[...new Map(calendarRows.map(j=>[j.countryId,
     {id:j.countryId,name:j.countryName}])).values()];
-  const competitionOptions=[...new Map(calendarRows.map(j=>[j.competitionEntityId,
-    {id:j.competitionEntityId,label:j.competitionName+" · "+j.season}])).values()]
+  const competitionOptions=[...new Map(calendarRows.filter(j=>j.competitionEntityId)
+    .map(j=>[j.competitionEntityId,
+    {id:j.competitionEntityId,kind:j.competitionKind||"",
+     label:j.competitionName+" · "+j.season}])).values()]
     .sort((a,b)=>a.label.localeCompare(b.label,"pt"));
-  const phaseOptions=[...new Map(calendarRows.filter(j=>j.phaseLabel)
-    .map(j=>[j.phaseEntityId,{id:j.phaseEntityId,label:j.phaseLabel}])).values()]
-    .sort((a,b)=>a.label.localeCompare(b.label,"pt"));
+  const selectedComp=competitionOptions.find(c=>c.id===selectedCompetition);
+  const stageLabel=selectedComp
+    ?HandballOrganization.stageFieldLabel(selectedComp.kind)
+    :"Fase/Zona · Eliminatória";
+  const stageAll=selectedComp&&selectedComp.kind==="taca"
+    ?"Todas as eliminatórias":selectedComp
+      ?"Todas as fases/zonas":"Todas as fases/zonas e eliminatórias";
+  const phaseOptions=selectedComp&&selectedComp.kind==="taca"
+    ?HandballOrganization.TACA_ELIMINATORIAS.map(r=>{
+      const hit=calendarRows.find(j=>j.competitionEntityId===selectedCompetition&&
+        j.phaseLabel===r.label);
+      return {id:hit?hit.phaseEntityId:"eliminatoria:"+r.label,label:r.label};})
+    :[...new Map(calendarRows.filter(j=>j.phaseLabel&&
+      (!selectedCompetition||j.competitionEntityId===selectedCompetition))
+      .map(j=>[j.phaseEntityId,{id:j.phaseEntityId,label:j.phaseLabel}])).values()]
+      .sort((a,b)=>HandballOrganization.compareStageLabels(a.label,b.label));
+  const effectivePhase=phaseOptions.some(t=>t.id===selectedPhase)?selectedPhase:"";
   const rows=calendarRows.filter(j=>(calendarScope!=="minhas"||
       (j.season===selectedSeason&&(selectedIds.has(j.casaTeamEntityId)||
         selectedIds.has(j.foraTeamEntityId))))&&
@@ -198,7 +214,8 @@ export function renderCalendarTab(){
     (!selectedCountry||j.countryId===selectedCountry)&&
     (!selectedType||j.type===selectedType)&&
     (!selectedCompetition||j.competitionEntityId===selectedCompetition)&&
-    (!selectedPhase||j.phaseEntityId===selectedPhase));
+    (!effectivePhase||j.phaseEntityId===effectivePhase||
+      effectivePhase==="eliminatoria:"+j.phaseLabel));
   if(!calendarMonth)calendarMonth=todayIso.slice(0,7);
   if(!calendarDay)calendarDay=todayIso;
   if(calendarReposition){calendarReposition=false;
@@ -264,8 +281,8 @@ export function renderCalendarTab(){
     ${teamOptions.map(t=>`<option value="${escHtml(t.id)}" ${t.id===selected?"selected":""}>${escHtml(t.name)} · ${escHtml(t.escalao)}</option>`).join("")}</select></label>
     <label>Competição <select id="calendarCompetition"><option value="">Todas as competições</option>
     ${competitionOptions.map(t=>`<option value="${escHtml(t.id)}" ${t.id===selectedCompetition?"selected":""}>${escHtml(t.label)}</option>`).join("")}</select></label>
-    <label>Fase/zona <select id="calendarPhase"><option value="">Todas as fases/zonas</option>
-    ${phaseOptions.map(t=>`<option value="${escHtml(t.id)}" ${t.id===selectedPhase?"selected":""}>${escHtml(t.label)}</option>`).join("")}</select></label>
+    <label>${escHtml(stageLabel)} <select id="calendarPhase" aria-label="${escHtml(stageLabel)}"><option value="">${escHtml(stageAll)}</option>
+    ${phaseOptions.map(t=>`<option value="${escHtml(t.id)}" ${t.id===effectivePhase?"selected":""}>${escHtml(t.label)}</option>`).join("")}</select></label>
     <label>Tipo <select id="calendarType"><option value="">Jogos e gestão</option>
     ${GESTAO_TYPES.map(t=>`<option value="${t.key}" ${t.key===selectedType?"selected":""}>${t.label}</option>`).join("")}</select></label></div>
     <div class="agendaHead"><button class="hm-btn" data-calendar-month="-1" aria-label="Mês anterior">‹</button>
@@ -290,7 +307,7 @@ export function renderCalendarTab(){
       const j=calendarRows[Number(btn.dataset.calendarAnalysis)];if(!j)return;
       if(closePopup)closePopup();
       ctx._avFixture={...j};setTab("analise-video");
-      mostrarMensagem("Jogo do calendário escolhido para análise de vídeo. Cola o YouTube e confirma as âncoras; equipas, data, jornada, fase e plantéis já vêm preenchidos.");
+      mostrarMensagem("Jogo do calendário escolhido para análise de vídeo. Cola o YouTube e confirma as âncoras; equipas, data, jornada, etapa da competição e plantéis já vêm preenchidos.");
     });
     root.querySelectorAll("[data-calendar-analysis-open]").forEach(btn=>btn.onclick=()=>{
       if(closePopup)closePopup();
@@ -310,6 +327,7 @@ export function renderCalendarTab(){
       if($("createCountry"))$("createCountry").value=j.countryName||"Portugal";
       if($("createCompetition"))$("createCompetition").value=j.competitionName||j.competicao||"Campeonato";
       if($("createPhase"))$("createPhase").value=j.phaseLabel||"";
+      if($("createCompetition"))$("createCompetition").dispatchEvent(new Event("change",{bubbles:true}));
       if($("createJornada"))$("createJornada").value=j.jornada||"";
       if($("createDate"))$("createDate").value=j.data;
       if($("createFpa"))$("createFpa").value=[j.jogoNum,j.id].filter(Boolean).join(" / ");

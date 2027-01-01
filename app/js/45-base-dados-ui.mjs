@@ -1,9 +1,10 @@
 // @ts-check
 // Definições · Base de dados: André cria/edita/apaga; Muse/FAP contribuem.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.180.0";
-import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.180.0";
-import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.180.0";
-import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.180.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.181.0";
+import { escHtml, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.181.0";
+import { GENEROS } from "./00f-ecra-escalao.mjs?v=v8.181.0";
+import { HandballDatabase as DB } from "./44-base-dados.mjs?v=v8.181.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
 const $ = id => document.getElementById(id);
 const save = (...a) => callModule("save", ...a);
 const download = (...a) => callModule("download", ...a);
@@ -14,6 +15,7 @@ const idbOpen = (...a) => callModule("idbOpen", ...a);
 const idbGet = (...a) => callModule("idbGet", ...a);
 const idbTxDone = (...a) => callModule("idbTxDone", ...a);
 let state = { type: "teams", id: "", q: "", creating: false, deleteMode: "block", undoAvailable: false };
+let phaseDraft = null;
 const UNDO_KEY = "hm_database_undo_v1";
 const typeLabel = t => DB.DATABASE_TYPES[t] || t;
 const rowsOf = t => DB.listDatabaseEntities(ctx.store, t);
@@ -71,24 +73,36 @@ function formHtml(row) {
         </div></div>`
         : `<p class="hint">Cria a equipa primeiro; depois edita-a para montar o plantel sem duplicar atletas.</p>`);
   }
-  else if (t === "competitions") fields = field("name", "Nome do campeonato", r.name) +
+  else if (t === "competitions") fields = field("name", "Nome da competição", r.name) +
     field("code", "Código", r.code || "") +
     selectField("countryId", "País", options("countries", r.countryId)) +
     field("season", "Época", r.season || "") +
     field("escalaoBase", "Escalão base", r.escalaoBase || "") +
     selectField("genero", "Género", generoOptions(r.genero)) +
     (row ? `<div style="flex:2;min-width:300px"><b>Participações</b>
-      <p class="hint">${(r.participations || []).length} equipa(s) neste campeonato.</p>
-      <ul>${(r.participations || []).map(part => `<li>${escHtml(part.teamEntityName || part.teamEntityId)} · ${escHtml(part.phaseLabel || "Fase por definir")}</li>`).join("")}</ul>
+      <p class="hint">${(r.participations || []).length} equipa(s) nesta competição · ${escHtml(HandballOrganization.stageFieldLabel(r.kind))}.</p>
+      <ul>${(r.participations || []).map(part => `<li>${escHtml(part.teamEntityName || part.teamEntityId)} · ${escHtml(part.phaseLabel || HandballOrganization.stageUnknownLabel(r.kind))}</li>`).join("")}</ul>
       <div class="row" style="flex-wrap:wrap">
         <label style="flex:1;min-width:170px">Equipa participante<select id="db-participation-team">${options("teams", "", "Não acrescentar")}</select></label>
-        <label style="flex:1;min-width:170px">Fase<select id="db-participation-phase">${rowsOf("phases").filter(ph => ph.competitionId === r.id).map(ph => `<option value="${escHtml(ph.id)}">${escHtml(label("phases", ph))}</option>`).join("")}</select></label>
+        <label style="flex:1;min-width:170px">${escHtml(HandballOrganization.stageFieldLabel(r.kind))}<select id="db-participation-phase">${rowsOf("phases").filter(ph => ph.competitionId === r.id).sort((a, b) => HandballOrganization.compareStageLabels(a.label, b.label)).map(ph => `<option value="${escHtml(ph.id)}">${escHtml(label("phases", ph))}</option>`).join("")}</select></label>
       </div></div>` : ``);
-  else if (t === "phases") fields =
-    selectField("competitionId", "Campeonato", options("competitions", r.competitionId, "Escolhe campeonato")) +
-    field("name", "Fase", r.name || "", 'placeholder="Fase 1, Eliminatórias…"') +
-    field("zone", "Zona", r.zone || "", 'placeholder="Zona 2"') +
-    field("label", "Rótulo", r.label || "");
+  else if (t === "phases") {
+    const draft = phaseDraft || {};
+    const compId = draft.competitionId || r.competitionId || "";
+    const comp = rowsOf("competitions").find(c => c.id === compId);
+    const kind = comp ? (comp.kind ||
+      HandballOrganization.competitionKindFor(comp.name, comp.code)) : "";
+    fields = selectField("competitionId", "Competição",
+      options("competitions", compId, "Escolhe competição")) +
+      (kind === "taca"
+        ? selectField("eliminatoria", "Eliminatória",
+            HandballOrganization.TACA_ELIMINATORIAS.map(x =>
+              `<option value="${escHtml(x.label)}"${x.label === (draft.eliminatoria || r.eliminatoria || r.label) ? " selected" : ""}>${escHtml(x.label)}</option>`).join(""))
+        : field("name", "Fase", draft.name ?? r.name ?? "", 'placeholder="Fase 1"') +
+          field("zone", "Zona", draft.zone ?? r.zone ?? "", 'placeholder="Zona 2"') +
+          field("label", "Rótulo Fase/Zona", draft.label ?? r.label ?? "",
+            'placeholder="Fase 1 · Zona 2"'));
+  }
   else if (t === "escaloes") fields = field("escalaoBase", "Escalão base", r.escalaoBase || "") +
     selectField("genero", "Género", generoOptions(r.genero));
   else if (t === "athletes") {
@@ -183,7 +197,8 @@ function readForm(row) {
   const val = name => $("db-" + name)?.value?.trim() || "";
   const input = { id: row?.id || "" };
   ["name", "code", "season", "label", "countryId", "clubId", "escalaoBase",
-    "genero", "variant", "seasons", "competitionId", "zone", "nomeCurto",
+    "genero", "variant", "seasons", "competitionId", "zone", "eliminatoria",
+    "nomeCurto",
     "nome", "cipa", "anoNascimento", "posicao"].forEach(k => {
       if ($("db-" + k)) input[k] = val(k);
     });
@@ -262,20 +277,30 @@ export function bindBaseDados() {
     }
   }).catch(() => {});
   root.querySelectorAll("[data-db-type]").forEach(b => b.onclick = () => {
+    phaseDraft = null;
     state = { ...state, type: b.dataset.dbType, id: "", creating: false, q: "" };
     renderSettingsTab();
   });
   root.querySelectorAll("[data-db-id]").forEach(b => b.onclick = () => {
+    phaseDraft = null;
     state = { ...state, id: b.dataset.dbId, creating: false };
     renderSettingsTab();
   });
+  const phaseComp = $("db-competitionId");
+  if (phaseComp && state.type === "phases") phaseComp.onchange = () => {
+    phaseDraft = { competitionId: phaseComp.value,
+      eliminatoria: $("db-eliminatoria")?.value || "",
+      name: $("db-name")?.value || "", zone: $("db-zone")?.value || "",
+      label: $("db-label")?.value || "" };
+    renderSettingsTab();
+  };
   const search = $("dbSearch");
   if (search) search.oninput = () => { state.q = search.value; renderSettingsTab();
     const next = $("dbSearch"); if (next) { next.focus(); /** @type {HTMLInputElement} */ (next).setSelectionRange(next.value.length, next.value.length); } };
   const create = $("dbCreate");
-  if (create) create.onclick = () => { state = { ...state, id: "", creating: true }; renderSettingsTab(); };
+  if (create) create.onclick = () => { phaseDraft = null; state = { ...state, id: "", creating: true }; renderSettingsTab(); };
   const cancel = $("dbCancel");
-  if (cancel) cancel.onclick = () => { state = { ...state, creating: false }; renderSettingsTab(); };
+  if (cancel) cancel.onclick = () => { phaseDraft = null; state = { ...state, creating: false }; renderSettingsTab(); };
   const form = $("dbForm");
   if (form) form.onsubmit = async ev => {
     ev.preventDefault();
@@ -285,6 +310,7 @@ export function bindBaseDados() {
       ctx.mutateStore(ctx.domainActions.DATABASE_UPDATED, store => {
         result = DB.upsertDatabaseEntity(store, state.type, readForm(row));
       }, { snapshotKeys: ["organizacao", "atletas", "equipas", "games", "gestao"] });
+      phaseDraft = null;
       state = { ...state, id: result.row.id, creating: false };
       await persist((result.created ? "Criado: " : "Guardado: ") + label(state.type, result.row),
         result.snapshot);

@@ -1,15 +1,15 @@
 // Analise de video v8.179.0: YouTube cima, Recolha baixo.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.180.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.180.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.180.0";
-import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.180.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.180.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.180.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.180.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.180.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.180.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.180.0";
-import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.180.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.181.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.181.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.181.0";
+import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.181.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.181.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.181.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.181.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.181.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.181.0";
 const $ = (...a) => callModule("$", ...a);
 const save = (...a) => callModule("save", ...a);
 const render = (...a) => callModule("render", ...a);
@@ -61,19 +61,24 @@ export const filterCalendarFixtures = (rows, filters = {}) => {
     (!filters.genero || row.genero === filters.genero) &&
     (!filters.date || row.data === filters.date) &&
     (!filters.competition || row.competitionEntityId === filters.competition) &&
+    (!filters.phase || row.phaseEntityId === filters.phase ||
+      filters.phase === "eliminatoria:" + row.phaseLabel) &&
     (!q || semAcentos([row.casa, row.fora, row.casaTeamEntityName,
       row.foraTeamEntityName, row.competitionName, row.phaseLabel,
       row.jornada, row.recinto, row.data].join(" ")).toLowerCase().includes(q)));
 };
 let avFixtureFilters = { search: "", season: "", escalaoBase: "",
-  genero: "", date: "", competition: "" };
+  genero: "", date: "", competition: "", phase: "" };
 let avSelectedFixture = null;
 const fixtureSnapshot = row => row ? {
   fixtureKey: row.fixtureKey || HandballOrganization.calendarFixtureKey(row),
   data: row.data, hora: row.hora || "", casa: row.casa, fora: row.fora,
   season: row.season, escalao: row.escalao, genero: row.genero,
   competitionName: row.competitionName || row.competicao || "",
-  phaseLabel: row.phaseLabel || "", jornada: row.jornada || "",
+  competitionCode: row.competitionCode || "",
+  competitionKind: row.competitionKind || "", stageKind: row.stageKind || "",
+  phaseLabel: row.phaseLabel || "", eliminatoria: row.eliminatoria || "",
+  jornada: row.jornada || "",
   recinto: row.recinto || "", jogoNum: row.jogoNum || "", id: row.id || ""
 } : null;
 
@@ -557,9 +562,31 @@ function listHtml() {
   const fixtureCompetitions = [...new Map(fixtures
     .filter(r => r.competitionEntityId)
     .map(r => [r.competitionEntityId,
-      { id: r.competitionEntityId,
+      { id: r.competitionEntityId, kind: r.competitionKind || "",
         label: (r.competitionName || r.competicao) + " · " + r.season }]))
     .values()].sort((a, b) => a.label.localeCompare(b.label, "pt"));
+  const fixtureComp = fixtureCompetitions
+    .find(c => c.id === avFixtureFilters.competition);
+  const fixtureStageLabel = fixtureComp
+    ? HandballOrganization.stageFieldLabel(fixtureComp.kind)
+    : "Fase/Zona · Eliminatória";
+  const fixtureStageAll = fixtureComp && fixtureComp.kind === "taca"
+    ? "Todas as eliminatórias" : fixtureComp
+      ? "Todas as fases/zonas" : "Todas as fases/zonas e eliminatórias";
+  const fixtureStages = fixtureComp && fixtureComp.kind === "taca"
+    ? HandballOrganization.TACA_ELIMINATORIAS.map(r => {
+        const hit = fixtures.find(x =>
+          x.competitionEntityId === fixtureComp.id &&
+          x.phaseLabel === r.label);
+        return { id: hit ? hit.phaseEntityId : "eliminatoria:" + r.label,
+          label: r.label }; })
+    : [...new Map(fixtures.filter(r => r.phaseLabel &&
+        (!avFixtureFilters.competition ||
+          r.competitionEntityId === avFixtureFilters.competition))
+        .map(r => [r.phaseEntityId,
+          { id: r.phaseEntityId, label: r.phaseLabel }])).values()]
+        .sort((a, b) => HandballOrganization.compareStageLabels(
+          a.label, b.label));
   const sel = avSelectedFixture;
   const list = analisesVideo(ctx.store);
   const open = list.filter(g => !g.finished), done = list.filter(g => g.finished);
@@ -595,6 +622,8 @@ function listHtml() {
         <label>Data<input id="avFixtureDate" type="date" value="${escHtml(avFixtureFilters.date)}"></label>
         <label>Competição<select id="avFixtureCompetition"><option value="">Todas as competições</option>
           ${fixtureCompetitions.map(x => `<option value="${escHtml(x.id)}"${x.id === avFixtureFilters.competition ? " selected" : ""}>${escHtml(x.label)}</option>`).join("")}</select></label>
+        <label>${escHtml(fixtureStageLabel)}<select id="avFixturePhase" aria-label="${escHtml(fixtureStageLabel)}"><option value="">${escHtml(fixtureStageAll)}</option>
+          ${fixtureStages.map(x => `<option value="${escHtml(x.id)}"${x.id === avFixtureFilters.phase ? " selected" : ""}>${escHtml(x.label)}</option>`).join("")}</select></label>
       </div>
       <p class="hint" id="avFixtureCount"></p>
       <div class="avFixtureList" id="avFixtureList"></div>
@@ -607,8 +636,8 @@ function listHtml() {
       <label>Género<select id="avGenero">${GENEROS.map(x =>
         `<option value="${x.key}"${x.key === (sel?.genero || "feminino") ? " selected" : ""}>${x.label}</option>`).join("")}</select></label>
       <input id="avDate" type="date" value="${escHtml(sel?.data || today.toISOString().slice(0, 10))}" aria-label="Data do jogo">
-      <input id="avCompetition" value="${escHtml(sel?.competitionName || sel?.competicao || "Campeonato")}" placeholder="Competição" aria-label="Competição">
-      <input id="avPhase" value="${escHtml(sel?.phaseLabel || "")}" placeholder="Fase/zona" aria-label="Fase ou zona">
+      <label>Competição<input id="avCompetition" value="${escHtml(sel?.competitionName || sel?.competicao || "Campeonato")}" placeholder="Campeonato ou Taça de Portugal" aria-label="Competição"></label>
+      <label><span id="avPhaseLabel">${escHtml(HandballOrganization.stageFieldLabel(sel?.competitionKind || HandballOrganization.competitionKindFor(sel?.competitionName || sel?.competicao || "", sel?.competitionCode || "")))}</span><input id="avPhase" list="avPhaseList" value="${escHtml(sel?.phaseLabel || "")}" placeholder="${escHtml(HandballOrganization.stageFieldLabel(sel?.competitionKind || HandballOrganization.competitionKindFor(sel?.competitionName || sel?.competicao || "", sel?.competitionCode || "")))}" aria-label="Etapa da competição"><datalist id="avPhaseList"></datalist></label>
       <input id="avJornada" value="${escHtml(sel?.jornada || "")}" placeholder="Jornada" aria-label="Jornada">
     </div>
     <div class="filters" style="margin-top:8px">
@@ -679,6 +708,7 @@ function bindList() {
     $("avJornada").value = row.jornada || "";
     $("avHome").value = row.casa || "";
     $("avAway").value = row.fora || "";
+    $("avCompetition").dispatchEvent(new Event("change", { bubbles: true }));
     preview(); renderFixtureRows();
     mostrarMensagem("Jogo do calendário preenchido: " + row.casa + " x " +
       row.fora + ". Cola o YouTube e confirma as âncoras.");
@@ -724,7 +754,39 @@ function bindList() {
   bindFixtureFilter("avFixtureEscalaoBase", "escalaoBase", "change");
   bindFixtureFilter("avFixtureGenero", "genero", "change");
   bindFixtureFilter("avFixtureDate", "date", "change");
-  bindFixtureFilter("avFixtureCompetition", "competition", "change");
+  const refreshAvStage = () => {
+    const comp = $("avCompetition")?.value || "";
+    const parsed = HandballOrganization.parseCompetition(comp || "Campeonato",
+      { season: $("avSeason")?.value,
+        escalao: escalaoComGenero($("avEscalaoBase").value, $("avGenero").value),
+        phaseLabel: $("avPhase")?.value || "" });
+    const label = HandballOrganization.stageFieldLabel(parsed.kind);
+    const lab = $("avPhaseLabel"); if (lab) lab.textContent = label;
+    const input = $("avPhase");
+    if (input) { input.placeholder = label;
+      input.setAttribute("aria-label", label);
+      if (parsed.kind === "taca" && parsed.phaseLabel)
+        input.value = parsed.phaseLabel;
+      if (parsed.kind !== "taca" &&
+          HandballOrganization.normalizeCupRound(input.value))
+        input.value = ""; }
+    const list = $("avPhaseList");
+    if (list) list.innerHTML = (parsed.kind === "taca"
+      ? HandballOrganization.TACA_ELIMINATORIAS.map(r => r.label)
+      : [...new Set(fixtures.map(r => r.phaseLabel).filter(Boolean)
+          .filter(x => !HandballOrganization.normalizeCupRound(x)))].sort())
+      .map(x => `<option value="${escHtml(x)}">`).join("");
+  };
+  bindFixtureFilter("avFixturePhase", "phase", "change");
+  const fixtureCompEl = $("avFixtureCompetition");
+  if (fixtureCompEl) fixtureCompEl.addEventListener("change", () => {
+    avFixtureFilters = { ...avFixtureFilters,
+      competition: fixtureCompEl.value, phase: "" };
+    renderAnaliseVideoTab(true);
+  });
+  $("avCompetition").addEventListener("change", refreshAvStage);
+  $("avCompetition").addEventListener("input", refreshAvStage);
+  refreshAvStage();
   const clearFixtureIfEdited = () => {
     if (!avSelectedFixture) { preview(); return; }
     const row = avSelectedFixture;
@@ -804,7 +866,10 @@ function bindList() {
       countryId: fixture?.countryId || "",
       competition: $("avCompetition").value.trim() || "Campeonato",
       phaseName: fixture?.phaseName || "", zone: fixture?.zone || "",
-      phaseLabel: $("avPhase").value.trim(), jornada: $("avJornada").value.trim(),
+      phaseLabel: $("avPhase").value.trim(),
+      eliminatoria: HandballOrganization.normalizeCupRound(
+        $("avPhase").value.trim())?.label || fixture?.eliminatoria || "",
+      jornada: $("avJornada").value.trim(),
       date: $("avDate").value, analiseVideo: true,
       fpaGame: fixture ? [fixture.jogoNum, fixture.id].filter(Boolean).join(" / ") : "",
       fixtureHome: fixture?.casa || home, fixtureAway: fixture?.fora || away,

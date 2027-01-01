@@ -2,14 +2,15 @@
 // Base de dados sob controlo de Andre: CRUD de epocas, paises, clubes,
 // campeonatos/fases, equipas, escaloes e atletas. Muse/FAP contribuem;
 // o registo manual + tombstones em organizacao mandam e nao ressuscitam.
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.180.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
 import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero,
-  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.180.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.180.0";
+  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.181.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
 
 export const DATABASE_TYPES = Object.freeze({
   seasons: "Épocas", countries: "Países", clubs: "Clubes",
-  competitions: "Campeonatos", phases: "Fases/zonas", teams: "Equipas",
+  competitions: "Competições", phases: "Fases/Zonas e eliminatórias",
+  teams: "Equipas",
   escaloes: "Escalões", athletes: "Atletas"
 });
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
@@ -49,7 +50,10 @@ function orgOf(store) {
 export function databaseLabel(type, row) {
   if (!row) return "";
   if (type === "seasons") return row.label || row.season || "";
-  if (type === "phases") return row.label || [row.name, row.zone].filter(Boolean).join(" · ") || "Fase por definir";
+  if (type === "phases") return row.label ||
+    [row.name, row.zone].filter(Boolean).join(" · ") ||
+    HandballOrganization.stageUnknownLabel(row.kind ||
+      HandballOrganization.competitionKindFor(row.competitionName, row.competitionCode));
   if (type === "escaloes") return row.label || "";
   if (type === "athletes") return row.nomeCurto || row.nome || row.id || "";
   return row.name || row.label || row.id || "";
@@ -62,6 +66,19 @@ export function listDatabaseEntities(store, type) {
       memberships: clone(org.memberships.filter(m => String(m.cipa) === String(id))) }))
     .sort((a, b) => databaseLabel(type, a).localeCompare(databaseLabel(type, b), "pt"));
   const rows = clone(org[type] || []);
+  if (type === "phases") {
+    rows.forEach(r => {
+      const comp = (org.competitions || []).find(c => c.id === r.competitionId);
+      if (comp) { r.competitionName = comp.name; r.competitionCode = comp.code;
+        r.kind = r.kind || comp.kind; r.stageKind = r.stageKind || comp.stageKind; }
+      if (!r.label || /por definir$/i.test(r.label) ||
+          /^eliminatorias$/i.test(r.label))
+        r.label = HandballOrganization.stageUnknownLabel(r.kind);
+    });
+    rows.sort((a, b) =>
+      String(a.competitionName || "").localeCompare(String(b.competitionName || ""), "pt") ||
+      HandballOrganization.compareStageLabels(a.label, b.label));
+  }
   if (type === "competitions") rows.forEach(r => {
     r.participations = clone((org.participations || [])
       .filter(part => part.competitionId === r.id));
@@ -169,8 +186,9 @@ function matches(store, type, row, rec) {
   }
   if (type === "phases") {
     if (rec.phaseEntityId === id || rec.phaseId === id) return true;
-    const label = rec.phaseLabel || [rec.phaseName, rec.zone].filter(Boolean).join(" · ");
-    if (!label || slug(label) !== slug(row.label)) return false;
+    const label = rec.phaseLabel || rec.eliminatoria ||
+      [rec.phaseName, rec.zone].filter(Boolean).join(" · ");
+    if (!label || !row.label || slug(label) !== slug(row.label)) return false;
     return !rec.competitionEntityId && !rec.competitionId ||
       rec.competitionEntityId === row.competitionId ||
       rec.competitionId === row.competitionId;
@@ -290,6 +308,10 @@ function replaceManualAndOfficialRefs(store, type, oldRow, newRow) {
       if (rec.phaseId === oldId) {
         rec.phaseId = newId; rec.phaseLabel = newRow.label;
         rec.phaseName = newRow.name || ""; rec.zone = newRow.zone || "";
+        rec.eliminatoria = newRow.eliminatoria || "";
+        rec.eliminatoriaOrder = newRow.eliminatoriaOrder ?? null;
+        rec.stageKind = newRow.stageKind || rec.stageKind;
+        rec.kind = newRow.kind || rec.kind;
       }
     } else if (type === "escaloes" &&
         normalizeEscalao(rec.escalao) === normalizeEscalao(oldRow.label)) {
@@ -395,6 +417,10 @@ function replaceRefs(store, type, oldRow, newRow) {
         rec.phaseEntityId = newId; rec.phaseId = newId;
         rec.phaseName = newRow.name || ""; rec.zone = newRow.zone || "";
         rec.phaseLabel = newRow.label || "";
+        rec.eliminatoria = newRow.eliminatoria || "";
+        rec.eliminatoriaOrder = newRow.eliminatoriaOrder ?? null;
+        rec.stageKind = newRow.stageKind || rec.stageKind;
+        rec.competitionKind = newRow.kind || rec.competitionKind;
         if (rec.competitionName && "competition" in rec)
           rec.competition = rec.phaseLabel ? rec.competitionName + " · " + rec.phaseLabel : rec.competitionName;
       }
@@ -517,17 +543,48 @@ function normalizeInput(store, type, input, existing) {
     row.genero = normalizeGenero(row.genero || row.gender, row.escalao);
     row.escalaoBase = escalaoBase(row.escalaoBase || row.escalao);
     row.escalao = escalaoComGenero(row.escalaoBase, row.genero);
+    const parsedComp = HandballOrganization.parseCompetition(row.name,
+      { season: row.season, escalao: row.escalao, countryId: row.countryId,
+        countryName: row.countryName, competitionCode: row.code });
+    row.kind = parsedComp.kind; row.competitionKind = parsedComp.kind;
+    row.stageKind = parsedComp.stageKind;
+    if (parsedComp.kind === "taca") row.name = parsedComp.name;
+    if (!row.code && parsedComp.code) row.code = parsedComp.code;
     if (!row.name || !row.season || !row.escalaoBase || !row.genero)
-      throw new Error("Campeonato precisa de nome, epoca, escalao e genero.");
+      throw new Error("Competicao precisa de nome, epoca, escalao e genero.");
   } else if (type === "phases") {
     const comp = org.competitions.find(c => c.id === row.competitionId);
-    if (!comp) throw new Error("Fase precisa de um campeonato existente.");
-    row.name = clean(row.name); row.zone = clean(row.zone);
-    row.label = clean(row.label) || [row.name, row.zone].filter(Boolean).join(" · ");
+    if (!comp) throw new Error("Etapa precisa de uma competicao existente.");
+    const kind = comp.kind ||
+      HandballOrganization.competitionKindFor(comp.name, comp.code);
+    row.kind = kind; row.competitionKind = kind;
+    row.competitionName = comp.name; row.competitionCode = comp.code || "";
+    if (kind === "taca") {
+      row.stageKind = "eliminatoria";
+      const round = HandballOrganization.normalizeCupRound(
+        row.eliminatoria || row.name || row.label);
+      if (!round) throw new Error("Eliminatoria precisa de uma opcao: " +
+        HandballOrganization.TACA_ELIMINATORIAS.map(r => r.label).join(", ") + ".");
+      row.eliminatoria = round.label;
+      row.eliminatoriaKey = round.key;
+      row.eliminatoriaOrder = round.order;
+      row.name = round.label; row.zone = ""; row.label = round.label;
+    } else {
+      row.stageKind = "fase-zona";
+      row.eliminatoria = ""; row.eliminatoriaKey = "";
+      row.eliminatoriaOrder = null;
+      row.name = clean(row.name); row.zone = clean(row.zone);
+      if (HandballOrganization.normalizeCupRound(row.name) ||
+          HandballOrganization.normalizeCupRound(row.zone) ||
+          /^eliminatorias$/i.test(row.name))
+        throw new Error("Campeonato organiza-se por Fase/Zona, nao por eliminatoria.");
+      row.label = clean(row.label) ||
+        [row.name, row.zone].filter(Boolean).join(" · ");
+      if (!row.label) throw new Error("Fase/Zona precisa de fase ou zona.");
+    }
     row.countryId = comp.countryId; row.countryName = comp.countryName;
     row.season = comp.season; row.escalao = comp.escalao;
     row.escalaoBase = comp.escalaoBase; row.genero = comp.genero;
-    if (!row.label) throw new Error("Fase precisa de nome ou zona.");
   } else if (type === "escaloes") {
     row.genero = normalizeGenero(row.genero || row.gender, row.label);
     row.escalaoBase = escalaoBase(row.escalaoBase || row.label);
@@ -607,7 +664,7 @@ export function upsertDatabaseEntity(store, type, input, opts = {}) {
         const phase = orgNow.phases.find(ph => ph.id === part.phaseId &&
           ph.competitionId === row.id);
         if (!team || !phase)
-          throw new Error("Participacao precisa de equipa e fase deste campeonato.");
+          throw new Error("Participacao precisa de equipa e etapa desta competicao.");
         return { id: "participacao:manual:" + slug(team.id) + ":" + slug(phase.id),
           countryId: row.countryId, countryName: row.countryName,
           season: row.season, seasonId: row.seasonId, clubId: team.clubId,
@@ -617,7 +674,12 @@ export function upsertDatabaseEntity(store, type, input, opts = {}) {
           competitionId: row.id, competitionCode: row.code || "",
           competitionName: row.name, phaseId: phase.id,
           phaseName: phase.name || "", zone: phase.zone || "",
-          phaseLabel: phase.label || "", updatedAt: new Date().toISOString() };
+          phaseLabel: phase.label || "", kind: phase.kind || row.kind || "",
+          competitionKind: phase.kind || row.kind || "",
+          stageKind: phase.stageKind || row.stageKind || "",
+          eliminatoria: phase.eliminatoria || "",
+          eliminatoriaOrder: phase.eliminatoriaOrder ?? null,
+          updatedAt: new Date().toISOString() };
       });
       store.organizacao.manual.participations =
         store.organizacao.manual.participations.filter(r => r.competitionId !== row.id);
@@ -629,10 +691,12 @@ export function upsertDatabaseEntity(store, type, input, opts = {}) {
       if (Array.isArray(input.rosterRows))
         setTeamRosterRows(store, row.id, input.rosterRows, opts);
     }
-    if (type === "competitions" && !existing) {
-      // Campeonato novo nasce com fase por definir editavel.
+    if (type === "competitions" && !existing && row.kind !== "taca") {
+      // Campeonato novo nasce com Fase/Zona por definir editavel.
+      // Taca nao nasce com eliminatorias inventadas: escolhem-se as
+      // opcoes ordenadas ao criar cada eliminatoria/jogo.
       const phase = normalizeInput(store, "phases",
-        { competitionId: row.id, name: "Fase por definir", label: "Fase por definir" }, null);
+        { competitionId: row.id, name: "Fase/Zona por definir", label: "Fase/Zona por definir" }, null);
       store.organizacao.manual.phases.push(phase);
     }
   }

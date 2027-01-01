@@ -1,17 +1,17 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.180.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.180.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.180.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.180.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.180.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.180.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.180.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.180.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.180.0";
-import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.180.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.180.0";
-import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.180.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.180.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.181.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.181.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.181.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.181.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.181.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.181.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.181.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
+import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.181.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.181.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.181.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.181.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 const teamEnt=(name,escalao)=>HandballOrganization.teamEntityFor(name,escalao);
@@ -97,6 +97,32 @@ function bindReportGoalConsult(id,evs,title){
 }
 function gamesForTeam(games,team,escalao,season){
   return games.filter(g=>(!escalao||g.escalao===escalao)&&(!season||g.season===season)&&(sameTeam(g.teamName,team)||sameTeam(g.oppName,team)));
+}
+function parsedGameStage(g){
+  return HandballOrganization.parseCompetition(g.competition,
+    {season:g.season,escalao:g.escalao,countryId:g.countryId,
+     countryName:g.countryName,phaseName:g.phaseName,zone:g.zone,
+     phaseLabel:g.phaseLabel,eliminatoria:g.eliminatoria,
+     competitionCode:g.competitionCode,competitionName:g.competitionName,
+     competitionEntityId:g.competitionEntityId,
+     phaseEntityId:g.phaseEntityId});
+}
+function reportStageScopeText(){
+  const comp=/** @type {HTMLSelectElement|null} */ (document.getElementById("reportCompetition"));
+  const phase=/** @type {HTMLSelectElement|null} */ (document.getElementById("reportPhase"));
+  const compLabel=comp&&comp.value?comp.options[comp.selectedIndex]?.textContent:"";
+  const phaseLabel=phase&&phase.value?phase.options[phase.selectedIndex]?.textContent:"";
+  const stageName=document.getElementById("reportPhaseLabel")?.textContent||"Etapa";
+  return [compLabel?"Competição: "+compLabel:"",
+    phaseLabel?stageName+": "+phaseLabel:""].filter(Boolean).join(" · ");
+}
+function reportGamesFiltered(gs){
+  const comp=document.getElementById("reportCompetition")?.value||"";
+  const phase=document.getElementById("reportPhase")?.value||"";
+  if(!comp&&!phase)return gs;
+  return gs.filter(g=>{const p=parsedGameStage(g);
+    return (!comp||p.competitionId===comp)&&
+      (!phase||p.phaseId===phase||phase==="eliminatoria:"+p.phaseLabel);});
 }
 function reportSeasonValue(games){
   const el=document.getElementById("reportSeason");
@@ -284,9 +310,9 @@ function relatorioTexto(tipo){
   }
   if(tipo==="adversario"){
     const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(games);
-    const gs=gamesForTeam(games,team,esc,season);
+    const gs=reportGamesFiltered(gamesForTeam(games,team,esc,season));
     const agg=aggregateEvents(gs,{allowAnaliseVideo:true});const t=mergedTeamAgg(agg,team);
-    const lines=[`FICHA DE ADVERSARIO — ${teamLabel(team,esc)} (${teamEnt(team,esc).clubName} · escalão ${esc}${season?" · "+season:""})`,"","Dados obtidos (app):"];
+    const lines=[`FICHA DE ADVERSARIO — ${teamLabel(team,esc)} (${teamEnt(team,esc).clubName} · escalão ${esc}${season?" · "+season:""}${reportStageScopeText()?" · "+reportStageScopeText():""})`,"","Dados obtidos (app):"];
     if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG total ${fmtRel(t.xg)} (n=${t.xgShots} com xG), ${t.perdas+t.roubos} perdas sem remate, blocos ${t.blocosFeitos||0} feitos/${t.blocosSofridos||0} sofridos, roubos ${t.roubosFeitos||0} feitos/${t.roubosSofridos||0} sofridos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1).replace(".",","):"-"}`);
     else lines.push("Sem jogos registados desta equipa nos dados obtidos.");
     lines.push("","Principais jogadoras:");
@@ -336,12 +362,14 @@ function renderReportsTab(){
     <span>Relatórios</span><h2>Relatórios</h2>
     <div class="heroStats"><div class="heroStat"><b>${games.filter(g=>(!g.analiseVideo||g.analise?.propria)).length}</b><span>jogos terminados</span></div><div class="heroStat"><b>${games.filter(g=>g.analiseVideo).length}</b><span>análises de vídeo</span></div>
     <div class="heroStat"><b>${teams.length}</b><span>equipas no recorte</span></div></div></div>
-    <div class="hm-card relHubCard"><h3>Ficha de jogo</h3>    <div class="filters"><select id="reportGame">${games.filter(g=>(!g.analiseVideo||g.analise?.propria)).map(g=>`<option value="${escHtml(g.id)}">${escHtml(g.date)} · escalão ${escHtml(g.escalao)} · ${escHtml(g.teamEntityName||teamLabel(g.teamName,g.escalao))} ${scoreOf(g).join("–")} ${escHtml(g.oppTeamEntityName||teamLabel(g.oppName,g.escalao))}</option>`).join("")}</select>
+    <div class="hm-card relHubCard"><h3>Ficha de jogo</h3>    <div class="filters"><select id="reportGame">${games.filter(g=>(!g.analiseVideo||g.analise?.propria)).map(g=>`<option value="${escHtml(g.id)}">${escHtml(g.date)} · escalão ${escHtml(g.escalao)} · ${escHtml(HandballOrganization.competitionLabel(g))} · ${escHtml(g.teamEntityName||teamLabel(g.teamName,g.escalao))} ${scoreOf(g).join("–")} ${escHtml(g.oppTeamEntityName||teamLabel(g.oppName,g.escalao))}</option>`).join("")}</select>
     <button id="reportGameBtn" class="hm-btn hm-btn-primary">Gerar ficha de jogo</button><button class="hm-btn" id="reportGameVisualBtn">Visual com fotos e logos</button></div></div>
     <div class="hm-card relHubCard"><h3>Ficha de adversário e scouting</h3>    <div class="filters"><select id="reportSeason">${seasons.map(x=>`<option value="${escHtml(x)}" ${x===curSeason?"selected":""}>${escHtml(x)}</option>`).join("")}</select><select id="reportTeam">${teams.map((t,i)=>`<option value="${escHtml(t)}" ${i===Math.max(0,teams.findIndex(x=>!sameTeam(x,ctx.store.minhaEquipa||"")))?"selected":""}>${escHtml(teamLabel(t,defaultEsc))}</option>`).join("")}</select>
     <label>Escalão<select id="reportEscalaoBase">${["Sénior","Sub18","Sub16","Sub14","Sub12"].map(x=>`<option${x===escalaoBase(defaultEsc)?" selected":""}>${x}</option>`).join("")}</select></label>
     <label>Género<select id="reportGenero">${GENEROS.map(g=>`<option value="${g.key}"${g.key===(normalizeGenero("",defaultEsc)||"feminino")?" selected":""}>${g.label}</option>`).join("")}</select></label>
     <input id="reportEscalao" type="hidden" value="${escHtml(defaultEsc)}">
+    <label>Competição<select id="reportCompetition"><option value="">Todas as competições</option></select></label>
+    <label><span id="reportPhaseLabel">Fase/Zona · Eliminatória</span><select id="reportPhase" aria-label="Etapa da competição"><option value="">Todas as fases/zonas e eliminatórias</option></select></label>
     <button id="reportTeamBtn" class="hm-btn hm-btn-primary">Gerar ficha de adversário</button><button class="hm-btn" id="reportTeamVisualBtn">Visual com fotos e logos</button><button id="reportScoutBtn" class="hm-btn hm-btn-primary">Scouting pré-jogo</button></div></div>
     <div class="relHubGrid"><div class="hm-card relHubCard"><h3>Resumo da semana</h3>    <div class="filters"><button id="reportWeekBtn" class="hm-btn hm-btn-primary">Gerar resumo da semana</button><button class="hm-btn" id="reportWeekVisualBtn">Visual da semana</button></div></div>
     <div class="hm-card relHubCard"><h3>Foco da semana de treino</h3>    <button id="reportTrainBtn" class="hm-btn hm-btn-primary" style="width:100%;padding:14px">Gerar foco de treino do último jogo</button></div></div>
@@ -355,14 +383,59 @@ function renderReportsTab(){
     $("reportTeam").innerHTML=list.map(t=>`<option value="${escHtml(t)}" ${sameTeam(t,cur)?"selected":""}>${escHtml(teamLabel(t,esc))}</option>`).join("")||
       '<option value="">Sem equipas neste escalão/época</option>';
     if(!$("reportTeam").value&&list.length)$("reportTeam").value=list[Math.max(0,list.findIndex(x=>!sameTeam(x,ctx.store.minhaEquipa||"")))]||list[0];};
-  $("reportEscalaoBase").onchange=refreshTeams;
-  $("reportGenero").onchange=refreshTeams;
-  $("reportSeason").onchange=refreshTeams;
+  const refreshReportStage=()=>{
+    const esc=$("reportEscalao").value,season=$("reportSeason").value;
+    const compEl=$("reportCompetition"),phaseEl=$("reportPhase");
+    if(!compEl||!phaseEl)return;
+    const rows=new Map();
+    games.filter(g=>g.escalao===esc&&(!season||g.season===season))
+      .forEach(g=>{const p=parsedGameStage(g);
+        if(!rows.has(p.competitionId))rows.set(p.competitionId,
+          {id:p.competitionId,kind:p.kind,
+           label:p.name+(g.season?" · "+g.season:"")});});
+    const curComp=compEl.value;
+    compEl.innerHTML='<option value="">Todas as competições</option>'+
+      [...rows.values()].sort((a,b)=>a.label.localeCompare(b.label,"pt"))
+        .map(c=>`<option value="${escHtml(c.id)}"${c.id===curComp?" selected":""}>${escHtml(c.label)}</option>`).join("");
+    if(compEl.value!==curComp)compEl.value="";
+    const comp=[...rows.values()].find(c=>c.id===compEl.value);
+    const stageLabel=comp?HandballOrganization.stageFieldLabel(comp.kind)
+      :"Fase/Zona · Eliminatória";
+    const stageAll=comp&&comp.kind==="taca"?"Todas as eliminatórias"
+      :comp?"Todas as fases/zonas":"Todas as fases/zonas e eliminatórias";
+    $("reportPhaseLabel").textContent=stageLabel;
+    phaseEl.setAttribute("aria-label",stageLabel);
+    const curPhase=phaseEl.value;
+    let stages;
+    if(comp&&comp.kind==="taca")
+      stages=HandballOrganization.TACA_ELIMINATORIAS.map(r=>{
+        const hit=games.map(g=>parsedGameStage(g)).find(p=>
+          p.competitionId===comp.id&&p.phaseLabel===r.label);
+        return {id:hit?hit.phaseId:"eliminatoria:"+r.label,label:r.label};});
+    else{
+      const map=new Map();
+      games.filter(g=>g.escalao===esc&&(!season||g.season===season))
+        .forEach(g=>{const p=parsedGameStage(g);
+          if(compEl.value&&p.competitionId!==compEl.value)return;
+          if(p.phaseLabel)map.set(p.phaseId,{id:p.phaseId,label:p.phaseLabel});});
+      stages=[...map.values()].sort((a,b)=>
+        HandballOrganization.compareStageLabels(a.label,b.label));
+    }
+    phaseEl.innerHTML=`<option value="">${stageAll}</option>`+
+      stages.map(x=>`<option value="${escHtml(x.id)}"${x.id===curPhase?" selected":""}>${escHtml(x.label)}</option>`).join("");
+    if(phaseEl.value!==curPhase)phaseEl.value="";
+  };
+  const refreshAll=()=>{refreshTeams();refreshReportStage();};
+  $("reportCompetition").onchange=()=>{$("reportPhase").value="";refreshReportStage();};
+  refreshReportStage();
+  $("reportEscalaoBase").onchange=refreshAll;
+  $("reportGenero").onchange=refreshAll;
+  $("reportSeason").onchange=refreshAll;
   $("reportGame").onchange=()=>{const g=games.find(x=>x.id===$("reportGame").value);if(!g)return;
     if(g.season&&[...$("reportSeason").options].some(o=>o.value===g.season))$("reportSeason").value=g.season;
     $("reportEscalaoBase").value=escalaoBase(g.escalao);
     $("reportGenero").value=normalizeGenero(g.genero,g.escalao)||"feminino";
-    $("reportEscalao").value=g.escalao;refreshTeams();
+    $("reportEscalao").value=g.escalao;refreshAll();
     const opt=[...$("reportTeam").options].find(o=>sameTeam(o.value,g.oppName));
     if(opt)$("reportTeam").value=opt.value;};
   const show=tipo=>{$("reportOut").value=relatorioTexto(tipo);};
@@ -479,7 +552,7 @@ function treinoVisual(escalaoArg,seasonArg){
 }
 function scoutingVisual(){
   const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(ctx.store.games.filter(g=>g.finished&&!g.teste));
-  const games=gamesForTeam(ctx.store.games.filter(g=>g.finished&&!g.teste),team,esc,season);
+  const games=reportGamesFiltered(gamesForTeam(ctx.store.games.filter(g=>g.finished&&!g.teste),team,esc,season));
   const agg=aggregateEvents(games,{allowAnaliseVideo:true});const t=mergedTeamAgg(agg,team);
   const analises=games.filter(g=>g.analiseVideo).length;
   const threats=playersForTeamGames(games,team).sort((a,b)=>b.goals-a.goals).slice(0,5);
@@ -576,7 +649,7 @@ function relatorioVisual(tipo){
     header=reportHeaderHtml("Ficha de jogo",(g.teamEntityName||teamLabel(g.teamName,g.escalao))+" x "+(g.oppTeamEntityName||teamLabel(g.oppName,g.escalao)),
       g.date+" · "+(g.countryName||"Portugal")+" · "+(g.season||"")+" · "+
       (g.jornada||"")+" · "+g.escalao+" · "+(g.competitionName||g.competition||"")+
-      (g.phaseLabel?" · "+g.phaseLabel:""),
+      (g.phaseLabel?" · "+HandballOrganization.stageFieldLabel(g.competitionKind)+": "+g.phaseLabel:""),
       g.teamName,g.oppName,g.escalao,scoreOf(g).join(" – "));
     const byTeam=[g.teamName,g.oppName].map(team=>reportSectionHtml("Dados obtidos · app","Jogadoras · "+teamLabel(team,g.escalao),
       reportPlayersHtml(Object.values(agg.players).filter(pl=>sameTeam(pl.team,team)).sort(compareRatingRows),
@@ -591,10 +664,11 @@ function relatorioVisual(tipo){
     fap=officialHistoricoHtml(g.teamName,g.escalao,g.season)+officialHistoricoHtml(g.oppName,g.escalao,g.season);
   }else{
     const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(games);
-    const gs=gamesForTeam(games,team,esc,season);
+    const gs=reportGamesFiltered(gamesForTeam(games,team,esc,season));
     const agg=aggregateEvents(gs,{allowAnaliseVideo:true});const t=mergedTeamAgg(agg,team);
     header=reportHeaderHtml("Ficha de adversário",team,
-      esc+(season?" · "+season:"")+" · "+gs.length+" jogo(s) registado(s)",
+      esc+(season?" · "+season:"")+" · "+gs.length+" jogo(s) registado(s)"+
+      (reportStageScopeText()?" · "+reportStageScopeText():""),
       team,ctx.store.minhaEquipa&&!sameTeam(ctx.store.minhaEquipa,team)?ctx.store.minhaEquipa:"",esc);
     body=reportSectionHtml("Dados obtidos · app","Perfil registado",
       t?reportKpisHtml([[t.games,"jogos","blue"],[t.wins+"-"+t.draws+"-"+t.losses,"V-E-D","slate"],
@@ -625,7 +699,7 @@ function relatorioVisual(tipo){
   else{const team=$("reportTeam").value,esc=$("reportEscalao").value,
       season=reportSeasonValue(games);
     bindReportGoalConsult("reportGoalConsult",
-      destinoEventsForTeam(gamesForTeam(games,team,esc,season),team),
+      destinoEventsForTeam(reportGamesFiltered(gamesForTeam(games,team,esc,season)),team),
       "Destino na baliza — "+team);}
 }
 export const api = registerModule("05-relatorios-fap.mjs", { relatorioTexto, renderReportsTab, officialData, logoEquipaUrl, logoMinhaEquipaHtml, officialEscalaoHtml, officialHistoricoHtml, treinoVisual, scoutingVisual, semanaVisual, relatorioVisual });

@@ -1,10 +1,11 @@
 // handball_muse dominio equipas: 04a-jogos.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.180.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.180.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.180.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.180.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.180.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.180.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.181.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.181.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.181.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.181.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.181.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -43,7 +44,7 @@ export function renderGames(){
     `<option value="${escHtml(g.id)}" ${g.id===ctx.game.id?"selected":""}>${escHtml(g.date)} · ${escHtml(g.name)}</option>`).join("");
   classifyGame(ctx.game);
   const issues=validateGame(ctx.game);
-  $("gameInfo").textContent = `${ctx.game.season} · ${ctx.game.escalao} · ${ctx.game.teamName} · ${ctx.game.competition}${ctx.game.jornada?" · "+ctx.game.jornada:""} · ${ctx.game.events.length} eventos`+
+  $("gameInfo").textContent = `${ctx.game.season} · ${ctx.game.escalao} · ${ctx.game.teamName} · ${ctx.game.competition}${ctx.game.phaseLabel?" · "+HandballOrganization.stageFieldLabel(ctx.game.competitionKind)+": "+ctx.game.phaseLabel:""}${ctx.game.jornada?" · "+ctx.game.jornada:""} · ${ctx.game.events.length} eventos`+
     (issues.length ? ` · ⚠ validar: ${issues.slice(0,3).join("; ")}${issues.length>3?" (+"+(issues.length-3)+")":""}` : " · ✓ classificação e CIPA validados");
   $("preGame").innerHTML = ctx.game.events.length ? "" :
     `<p class="hint"><b>Antes do apito:</b> 1) confirmar plantéis e números do ${escHtml(oppLabel())} no boletim, ` +
@@ -51,7 +52,8 @@ export function renderGames(){
     `4) iPad carregado e app aberta, 5) carregar <b>Iniciar</b> no apito inicial.</p>`;
   // Edicao nao guardada nao morre num render; trocar de jogo forca valores novos.
   const gameFields={season:ctx.game.season,escalao:ctx.game.escalao,teamName:ctx.game.teamName,
-    competition:ctx.game.competition,jornada:ctx.game.jornada,gameDate:ctx.game.date,fpaGame:ctx.game.fpaGame,
+    competition:ctx.game.competition,competitionPhase:ctx.game.phaseLabel||"",
+    jornada:ctx.game.jornada,gameDate:ctx.game.date,fpaGame:ctx.game.fpaGame,
     oppName:ctx.game.oppName,homeName:ctx.game.homeName||"MinhaEquipa",
     rosterLus:ctx.game.rosters.MinhaEquipa.map(p=>p[0]+" "+p[1]).join("\n"),
     rosterAdv:ctx.game.rosters["Adversário"].map(p=>p[0]+" "+p[1]).join("\n")};
@@ -62,6 +64,18 @@ export function renderGames(){
     if(el.dataset.dirty==="1"&&el.dataset.dirtyGameId===String(ctx.game.id))return;
     el.value=value; delete el.dataset.dirty; delete el.dataset.dirtyGameId;
   });
+  const stageKind=HandballOrganization.competitionKindFor(
+    $("competition")?.value||ctx.game.competition,ctx.game.competitionCode);
+  const stageLabel=HandballOrganization.stageFieldLabel(stageKind);
+  const lab=$("competitionPhaseLabel"); if(lab)lab.textContent=stageLabel;
+  const stageInput=$("competitionPhase");
+  if(stageInput){stageInput.placeholder=stageLabel;
+    stageInput.setAttribute("aria-label",stageLabel);}
+  const stageList=$("competitionPhaseCatalog");
+  if(stageList)stageList.innerHTML=(stageKind==="taca"
+    ?HandballOrganization.TACA_ELIMINATORIAS.map(r=>r.label)
+    :["Fase 1 · Zona 1","Fase 1 · Zona 2","Fase 2 · Zona 1"])
+    .map(x=>`<option value="${escHtml(x)}">`).join("");
 }
 export function renderTimers(){
   const act = activeExclusions();

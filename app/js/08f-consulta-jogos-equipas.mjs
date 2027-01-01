@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.180.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.180.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.180.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.180.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.180.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.180.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.180.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.181.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.181.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.181.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.181.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.181.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -48,7 +48,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.180.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.181.0";
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
   const detail = String((err && err.message) || err || "erro desconhecido");
@@ -98,6 +98,7 @@ export function showLazyError(tab, err, retry) {
   if (typeof mostrarMensagem === "function") mostrarMensagem(msg);
 }
 export function renderGamesTab(){
+  HandballOrganization.applyOrganization(ctx.store);
   const preserved=captureFormState($("panel-jogos"));
   $("panel-jogos").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Jogos</span>
     <h2>Jogos</h2>
@@ -117,7 +118,7 @@ export function renderGamesTab(){
     document.querySelectorAll("[data-delete-empty-warning]").forEach(btn=>btn.onclick=async ev=>{
       ev.stopPropagation(); if(await deleteEmptyGame(btn.dataset.deleteEmptyWarning))draw();});
     const q=semAcentos(($("gamesSearch")&&$("gamesSearch").value)||"").toLowerCase().trim();
-    const matchesQ=g=>!q||semAcentos([g.teamName,g.oppName,g.clubName,g.oppClubName,g.teamEntityName,g.oppTeamEntityName,g.jornada,g.date,g.name,g.countryName,g.competition,g.competitionName,g.phaseLabel,normalizeEscalao(g.escalao),g.season].join(" ")).toLowerCase().includes(q);
+    const matchesQ=g=>!q||semAcentos([g.teamName,g.oppName,g.clubName,g.oppClubName,g.teamEntityName,g.oppTeamEntityName,g.jornada,g.date,g.name,g.countryName,g.competition,g.competitionName,g.phaseLabel,g.eliminatoria,normalizeEscalao(g.escalao),g.season].join(" ")).toLowerCase().includes(q);
     const filtered=q
       ? [...ctx.store.games].filter(matchesQ).sort((a,b)=>String(b.date).localeCompare(String(a.date)))
       : filteredGames("games",false);
@@ -326,7 +327,7 @@ export function renderTeamsTab(){
         .filter(row=>(!f.country||row.countryId===f.country)&&
           (!f.season||row.season===f.season)&&
           (!f.competition||row.competitionId===f.competition)&&
-          (!f.phase||row.phaseId===f.phase));
+          (!f.phase||row.phaseId===f.phase||f.phase==="eliminatoria:"+row.phaseLabel));
       if((f.competition||f.phase)&&!participations.length)return null;
       const participationHtml=participations.length?`<p class="teamIdentityBadges">${
         participations.map(row=>`<span>${escHtml(row.countryName)} · ${escHtml(row.season)} · ${escHtml(row.competitionName)}${row.phaseLabel?" · "+escHtml(row.phaseLabel):""}</span>`).join("")}</p>`:"";

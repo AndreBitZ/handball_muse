@@ -7,10 +7,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<link rel="manifest" href="manifest.webmanifest?v=v8.180.0">
-<link rel="icon" href="icon.svg?v=v8.180.0">
+<link rel="manifest" href="manifest.webmanifest?v=v8.181.0">
+<link rel="icon" href="icon.svg?v=v8.181.0">
 <title>muse_andebol — registo ao vivo</title>
-<link rel="stylesheet" href="css/app.css?v=v8.180.0">
+<link rel="stylesheet" href="css/app.css?v=v8.181.0">
 </head>
 <body class="hm-locked">
 <div id="localLockOverlay" class="localLockOverlay" role="dialog" aria-modal="true" aria-labelledby="localLockTitle">
@@ -55,7 +55,7 @@
     </div>
   </section>
 </div>
-<script src="js/atualizar.js?v=v8.180.0"></script>
+<script src="js/atualizar.js?v=v8.181.0"></script>
 <div id="flash"></div>
 <div class="printFooter" id="printFooter" aria-hidden="true"></div>
 <div id="perfilOverlay" class="perfilOverlay" role="dialog" aria-modal="true" aria-labelledby="perfilTitulo" hidden></div>
@@ -272,8 +272,10 @@
         <input id="teamName" list="teamCatalog" placeholder="A minha equipa" style="flex:1"><datalist id="teamCatalog"></datalist>
         <input id="jornada" placeholder="Jornada: J07" style="flex:1">
       </div>
-      <p class="hint">Campeonato</p>
-      <input id="competition" list="competitionCatalog" placeholder="Campeonato"><datalist id="competitionCatalog"></datalist>
+      <p class="hint">Competição</p>
+      <input id="competition" list="competitionCatalog" placeholder="Campeonato ou Taça de Portugal" aria-label="Competição"><datalist id="competitionCatalog"></datalist>
+      <p class="hint" id="competitionPhaseLabel">Fase/Zona · Eliminatória</p>
+      <input id="competitionPhase" list="competitionPhaseCatalog" placeholder="Fase/Zona ou Eliminatória" aria-label="Etapa da competição"><datalist id="competitionPhaseCatalog"></datalist>
       <div class="row" style="margin-top:6px">
         <input id="gameDate" type="date" style="flex:1">
         <input id="fpaGame" placeholder="Jogo FPA: número / ID" style="flex:1">
@@ -346,8 +348,8 @@
   </section>
   </div>
 </main>
-<footer><span id="appVersion">muse_andebol app · v8.180.0</span> · dados guardados neste aparelho até apagares
+<footer><span id="appVersion">muse_andebol app · v8.181.0</span> · dados guardados neste aparelho até apagares
   <br><button class="hm-btn" id="updateBtn" style="margin-top:8px">Actualizar app (mantém os jogos)</button></footer>
-<script type="module" src="js/main.mjs?v=v8.180.0"></script>
+<script type="module" src="js/main.mjs?v=v8.181.0"></script>
 </body>
 </html>

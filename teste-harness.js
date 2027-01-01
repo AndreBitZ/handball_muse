@@ -61,7 +61,7 @@ function inlineModules() {
     "const HandballAnalysisCards=(()=>{\n"+strip(read("48-cartoes-analise.mjs"))+"\nreturn HandballAnalysisCards;})();",
     "const HandballPdfPremium=(()=>{\n"+strip(read("49-pdf-premium.mjs"))+"\nreturn HandballPdfPremium;})();",
     "const HandballIdentity=(()=>{\n"+strip(read("18-identidade-posicoes.mjs"))+"\nreturn HandballIdentity;})();",
-    "const HandballOrganization=(()=>{\n"+strip(read("38b-organizacao-manual.mjs"))+"\n"+strip(read("38-organizacao-equipas.mjs"))+"\nreturn HandballOrganization;})();",
+    "const HandballOrganization=(()=>{\n"+strip(read("38a-etapas-competicao.mjs"))+"\n"+strip(read("38b-organizacao-manual.mjs"))+"\n"+strip(read("38-organizacao-equipas.mjs"))+"\nreturn HandballOrganization;})();",
     "const HandballPossessions=(()=>{\n"+strip(read("12-etapa4-posses.mjs"))+"\nreturn HandballPossessions;})();",
     "const HandballPlaybookEfficacy=(()=>{\n"+strip(read("33-playbook-eficacia.mjs"))+"\nreturn HandballPlaybookEfficacy;})();",
     "const playbookGameStats=HandballPlaybookEfficacy.playbookGameStats;",

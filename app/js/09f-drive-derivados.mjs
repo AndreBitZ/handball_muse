@@ -1,13 +1,13 @@
 // handball_muse dominio drive: 09f-drive-derivados.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.180.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.180.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.180.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.180.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.180.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.180.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.180.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.180.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.180.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.181.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.181.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.181.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.181.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.181.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.181.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.181.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.181.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.181.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -58,7 +58,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { syncGames } from "./09e-drive-merge.mjs?v=v8.180.0";
+import { syncGames } from "./09e-drive-merge.mjs?v=v8.181.0";
 // __HM_BODY__
 // Assinatura incremental por conteudo (nao so updatedAt/contagens):
 // editar zona/jogadora/resultado/plantel/nome/video muda a assinatura e
@@ -94,7 +94,9 @@ export function derivedEntryForGame(g){
     season:g.season,escalao:g.escalao,oppName:g.oppName,competition:g.competition,
     countryId:g.countryId||null,countryName:g.countryName||"Portugal",
     competitionEntityId:g.competitionEntityId||null,competitionName:g.competitionName||null,
+    competitionKind:g.competitionKind||null,stageKind:g.stageKind||null,
     phaseEntityId:g.phaseEntityId||null,phaseLabel:g.phaseLabel||null,
+    eliminatoria:g.eliminatoria||null,
     clubId:g.clubId||null,teamEntityId:g.teamEntityId||null,oppClubId:g.oppClubId||null,
     oppClubName:g.oppClubName||null,oppTeamEntityId:g.oppTeamEntityId||null,
     oppTeamEntityName:g.oppTeamEntityName||null,
@@ -283,7 +285,7 @@ cloudStatus("Derivados pendentes ("+(keys.length+cleanupCount)+"): retomam quand
     await HandballFragments.mapLimit(oppKeys,2,async g=>{
       try{
         const oppFolderId=await ensureCloudPath(HandballOrganization.cloudOpponentPathParts(g,ctx.store&&ctx.store.organizacao));
-        const pointer={pais:g.countryName||"Portugal",paisId:g.countryId||null,epoca:g.season,equipa:g.oppTeamEntityName||g.oppName,clube:g.oppClubName||null,equipaId:g.oppTeamEntityId||null,escalao:g.escalao,competicao:g.competitionName||g.competition,competicaoId:g.competitionEntityId||null,fase:g.phaseLabel||null,faseId:g.phaseEntityId||null,nota:"Índice de apontadores. O registo canónico vive nos fragmentos/manifesto e no espelho central.",
+        const pointer={pais:g.countryName||"Portugal",paisId:g.countryId||null,epoca:g.season,equipa:g.oppTeamEntityName||g.oppName,clube:g.oppClubName||null,equipaId:g.oppTeamEntityId||null,escalao:g.escalao,competicao:g.competitionName||g.competition,competicaoId:g.competitionEntityId||null,etapa:g.phaseLabel||null,etapaId:g.phaseEntityId||null,eliminatoria:g.eliminatoria||null,tipoCompeticao:g.competitionKind||null,tipoEtapa:g.stageKind||null,nota:"Índice de apontadores. O registo canónico vive nos fragmentos/manifesto e no espelho central.",
           jogos:syncGames().filter(x=>!x.teste&&!x.analiseVideo&&(g.oppTeamEntityId?x.oppTeamEntityId===g.oppTeamEntityId:x.oppName===g.oppName&&x.escalao===g.escalao)&&x.season===g.season&&(g.phaseEntityId?x.phaseEntityId===g.phaseEntityId:x.competition===g.competition))
             .map(x=>({id:x.id,data:x.date,jornada:x.jornada,
               caminhoCanonico:"handballmuse/"+cloudGamePath(x).join("/")}))};

@@ -3,17 +3,17 @@
 // recusado, manifesto incompleto recusado, migracao idempotente e
 // project/reconstruct sem perda de entidades.
 import assert from "node:assert/strict";
-import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.180.0";
-import { ctx } from "./app/js/contexto.mjs?v=v8.180.0";
-import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.180.0";
-import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.180.0";
-import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.180.0";
-import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.180.0";
-import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.180.0";
-import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.180.0";
-import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.180.0";
-import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.180.0";
-import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.180.0";
+import { HandballContracts as C } from "./app/js/00-contratos-dados.mjs?v=v8.181.0";
+import { ctx } from "./app/js/contexto.mjs?v=v8.181.0";
+import { HandballPlaybook as PB } from "./app/js/32-playbook.mjs?v=v8.181.0";
+import { HandballPlaybookEfficacy as PBE } from "./app/js/33-playbook-eficacia.mjs?v=v8.181.0";
+import { HandballPlaybookTendencies as PBT } from "./app/js/34-playbook-tendencias.mjs?v=v8.181.0";
+import { HandballCoachOs as COS } from "./app/js/35-coach-os.mjs?v=v8.181.0";
+import { HandballRecovery as REC } from "./app/js/36-recuperacao.mjs?v=v8.181.0";
+import { HandballCoachCoverage as COV } from "./app/js/37-coach-os-cobertura.mjs?v=v8.181.0";
+import { HandballOrganization as ORG } from "./app/js/38-organizacao-equipas.mjs?v=v8.181.0";
+import { HandballGestao as G } from "./app/js/39-gestao.mjs?v=v8.181.0";
+import { HandballDatabase as DB } from "./app/js/44-base-dados.mjs?v=v8.181.0";
 
 
 const myTeam=(season,team,escalao,extra={})=>{const e=ORG.teamEntityFor(team,escalao,extra);
@@ -608,7 +608,7 @@ ok("organizacao clube equipas atleta global memberships carga separada", () => {
   assert.equal(store.games[0].clubId, store.games[1].clubId);
   assert.deepEqual(ORG.cloudGamePathParts(store.games[0], org).slice(0,7),
     ["Portugal", "2026-27", "Clube X", "Clube X Sénior Feminino", "PO10",
-     "Fase por definir", "Jogos"]);
+     "Fase-Zona por definir", "Jogos"]);
   assert.equal(org.countries[0].name, "Portugal");
   assert.ok(org.competitions.some(c=>c.code==="PO10"));
   assert.ok(org.participations.length>=4);
@@ -639,7 +639,7 @@ ok("organizacao pais competicoes fases participacoes mesma equipa", () => {
       competition:"PO10",phaseLabel:"Fase 2"}],
     games:[mk("j1","PO10 - Campeonato Nacional 2a Divisao Feminina",
       {phaseLabel:"Fase 1 · Zona 2"}),
-      mk("j2","Taça de Portugal",{phaseLabel:"Eliminatórias"}),
+      mk("j2","Taça de Portugal",{phaseLabel:"16 avos de final"}),
       mk("j3","PO10",{phaseLabel:"Fase 2"})],
     atletas:{},treinos:[],fap:{escaloes:{senior:{prova:10025,
       competicao:"PO10",zona:"1a Fase - Zona 2",equipas:[],calendario:[]}}}};
@@ -653,7 +653,8 @@ ok("organizacao pais competicoes fases participacoes mesma equipa", () => {
   const parts=ORG.participationsForTeam(org,senior.id);
   assert.equal(parts.length,3);
   assert.ok(parts.some(x=>x.competitionCode==="PO10"&&x.phaseLabel==="Fase 1 · Zona 2"));
-  assert.ok(parts.some(x=>x.competitionCode==="TACA-PORTUGAL"&&x.phaseLabel==="Eliminatórias"));
+  assert.ok(parts.some(x=>x.competitionCode==="TACA-PORTUGAL"&&x.phaseLabel==="16 avos de final"&&
+    x.kind==="taca"&&x.stageKind==="eliminatoria"&&x.eliminatoria==="16 avos de final"&&!x.zone));
   assert.ok(parts.some(x=>x.competitionCode==="PO10"&&x.phaseLabel==="Fase 2"));
   assert.equal(new Set(store.games.map(g=>g.teamEntityId)).size,1);
   assert.equal(new Set(store.games.map(g=>g.phaseEntityId)).size,3);
@@ -670,6 +671,69 @@ ok("organizacao pais competicoes fases participacoes mesma equipa", () => {
   assert.equal(C.validateOrganization(bad).ok,false);
   const old={version:1,clubs:org.clubs,teams:org.teams,memberships:[]};
   assert.equal(C.validateOrganization(old).ok,true);
+});
+
+ok("taca eliminatorias ordenadas campeonato fase zona migracao sem duplicar", () => {
+  assert.deepEqual(ORG.TACA_ELIMINATORIAS.map(r => r.label),
+    ["1.ª eliminatória", "2.ª eliminatória", "16 avos de final",
+     "8 avos de final", "Quartos de final", "Meias-finais", "Final"]);
+  assert.equal(ORG.normalizeCupRound("oitavos").label, "8 avos de final");
+  assert.equal(ORG.normalizeCupRound("Eliminatórias"), null);
+  const cup = ORG.parseCompetition("PO23", { season: "2026-27",
+    escalao: "Sénior Feminino", phaseLabel: "16 avos de final", zone: "Zona 2" });
+  const cupText = ORG.parseCompetition("Taça de Portugal", { season: "2026-27",
+    escalao: "Sénior Feminino", phaseLabel: "16 avos de final" });
+  assert.equal(cup.competitionId, cupText.competitionId);
+  assert.equal(cup.kind, "taca"); assert.equal(cup.stageKind, "eliminatoria");
+  assert.equal(cup.zone, ""); assert.equal(cup.eliminatoriaOrder, 3);
+  assert.match(cup.phaseId, /:eliminatoria:16-avos-de-final$/);
+  const league = ORG.parseCompetition("PO10", { season: "2026-27",
+    escalao: "Sénior Feminino", phaseLabel: "Fase 1 · Zona 2" });
+  assert.equal(league.kind, "campeonato");
+  assert.equal(league.stageKind, "fase-zona");
+  assert.equal(league.phaseName, "Fase 1"); assert.equal(league.zone, "Zona 2");
+  assert.equal(league.eliminatoria, "");
+  const mk = (id, opp, phaseLabel) => ({ id, date: "2026-10-10",
+    finished: true, season: "2026-27", escalao: "Sénior Feminino",
+    competition: "PO23", competitionName: "Taça de Portugal",
+    competitionCode: "PO23", phaseLabel,
+    phaseEntityId: "fase:pt:2026-27:senior-feminino:taca-portugal:eliminatorias",
+    teamName: "Lusitano", oppName: opp, events: [{ id: id + "-e1" }],
+    rosters: { MinhaEquipa: [], "Adversário": [] } });
+  const games = [mk("po23-monte", "Monte", "1.ª eliminatória"),
+    mk("po23-batalha", "Batalha", "2.ª eliminatória"),
+    mk("po23-arca", "ARCA", "16 avos de final"),
+    mk("po23-alpendorada", "Alpendorada", "16 avos de final")];
+  const store = { minhaEquipa: "Lusitano", deletedAtletas: {},
+    deletedTreinos: {}, equipas: [], games, atletas: {}, treinos: [],
+    organizacao: { version: 4, countries: [], clubs: [], teams: [],
+      memberships: [],
+      competitions: [{ id: cup.competitionId, code: "PO23",
+        name: "Taça de Portugal", season: "2026-27",
+        escalao: "Sénior Feminino" }],
+      phases: [{ id: "fase:pt:2026-27:senior-feminino:taca-portugal:eliminatorias",
+        competitionId: cup.competitionId, name: "Eliminatórias",
+        label: "Eliminatórias", zone: "" }],
+      participations: [], fapTeams: [],
+      manual: { competitions: [], phases: [], participations: [] } },
+    fap: { escaloes: {} } };
+  const org = ORG.applyOrganization(store);
+  assert.deepEqual(store.games.map(g => g.id),
+    ["po23-monte", "po23-batalha", "po23-arca", "po23-alpendorada"]);
+  assert.equal(store.games.reduce((n, g) => n + g.events.length, 0), 4);
+  assert.deepEqual(store.games.map(g => g.phaseLabel),
+    ["1.ª eliminatória", "2.ª eliminatória", "16 avos de final", "16 avos de final"]);
+  assert.ok(store.games.every(g => g.competitionKind === "taca" &&
+    g.stageKind === "eliminatoria" && !g.zone &&
+    /:eliminatoria:/.test(g.phaseEntityId)));
+  assert.equal(org.competitions.filter(c => c.kind === "taca").length, 1);
+  assert.deepEqual(org.phases.map(p => p.label),
+    ["1.ª eliminatória", "2.ª eliminatória", "16 avos de final"]);
+  assert.ok(!org.phases.some(p => p.label === "Eliminatórias"));
+  const again = ORG.deriveOrganization(store);
+  assert.equal(again.phases.length, org.phases.length);
+  assert.equal(again.participations.length, org.participations.length);
+  assert.equal(C.validateOrganization(org).ok, true);
 });
 
 ok("gestao etapa1 agenda recorrencia excepcoes denominadores exportacao", () => {
