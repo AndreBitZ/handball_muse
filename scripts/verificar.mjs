@@ -125,8 +125,8 @@ for (const name of pureFiles) {
   const cssBytes = Buffer.byteLength(css);
   // v8.160.0: +7 KB destino na baliza (picker/consulta partilhada).
   // v8.168.0: +2 KB consciente faixa posse/popup opaco adversaria.
-  if (cssBytes > 244000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto 244000 (design etapas1+2 242000 + foco posse v8.168.0); remover CSS morto/duplicado`);
+  if (cssBytes > 246000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto 246000 (design etapas1+2 + foco posse + calendario/analise v8.174.0); remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#12647c",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",

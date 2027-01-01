@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.173.0 JS", d.body.textContent.includes("v8.173.0 (JS)"));
+  check("rodapé v8.174.0 JS", d.body.textContent.includes("v8.174.0 (JS)"));
   check("foco posse predefinido aparelho novo sem escolha explicita",
     w.__ctx.store.liveRosterMode==="foco-posse"&&w.__ctx.store.liveRosterModeExplicit===false);
   // Suite legada de dois planteis prova Ambos como escolha explicita.
@@ -1700,7 +1700,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.173.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.174.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -3250,7 +3250,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.173.0")&&idx.includes("app.css?v=v8.173.0")&&
+      idx.includes("main.mjs?v=v8.174.0")&&idx.includes("app.css?v=v8.174.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3271,17 +3271,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.173.0')&&vig.includes('TARGET = "v8.173.0"')&&
+      idx.includes('js/atualizar.js?v=v8.174.0')&&vig.includes('TARGET = "v8.174.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.173.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.173.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.174.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.174.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.173.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.174.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -4968,7 +4968,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     wP.__ctx.HandballPossessions.recordedHtml(antigoP).includes("Sem posse registada neste jogo"));
   }catch(e){ fail.push("excepção foco posse: "+(e.stack||e.message)); }
 
-  // Analise de video v8.173.0: Mac Principal cria duas adversarias,
+  // Analise de video v8.174.0: Mac Principal cria duas adversarias,
   // YouTube em cima + Recolha por baixo, ancoras/relogio, timestamp,
   // pausar ao registar/retomar, undo, terminar com estatisticas/
   // tendencias/relatorio/cortes; iPad so consulta.
@@ -4982,7 +4982,44 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       avAth["AVG"+i]={cipa:"AVG"+i,nomeCurto:"Gama Atleta "+i,inscricoes:[{equipa:"Equipa Gama",escalao:"Sénior Feminino",epoca:seasonNow,numero:i}]};
     }
     w.__ctx.store.atletas=avAth;
-    w.__ctx.setTab("analise-video");
+    const avTodayDate=new Date();avTodayDate.setMinutes(avTodayDate.getMinutes()-avTodayDate.getTimezoneOffset());
+    const avToday=avTodayDate.toISOString().slice(0,10);
+    w.__ctx.store.gestao={...(w.__ctx.store.gestao||{}),...myTeamsFixture(seasonNow)};
+    w.__ctx.store.fap={escaloes:{senior:{label:"Sénior Feminino",epoca:seasonNow,
+      competicao:"PO10",equipas:[],classificacao:[],jogos:[],calendario:[
+        {id:991,jogoNum:1192,data:avToday,hora:"18:00",jornada:"J09",
+         casa:"Equipa Beta",fora:"Equipa Gama",golosCasa:24,golosFora:21,
+         recinto:"Pavilhão Beta",faseNome:"Fase 1",zona:"Zona 2"},
+        {id:992,data:avToday,hora:"20:00",jornada:"J09",
+         casa:"Equipa Delta",fora:"Equipa Epsilon",recinto:"Pavilhão Delta"}]}}};
+    w.__ctx.renderCalendarTab();
+    click(d.querySelector('[data-calendar-month="today"]'));
+    click(d.querySelector(`[data-calendar-day="${avToday}"]`));
+    const avPopup=d.querySelector(".calendarDayOverlay");
+    check("calendario popup dia todos jogos adversarias analise video logo",
+      !!avPopup&&avPopup.textContent.includes("Equipa Beta")&&
+      avPopup.textContent.includes("Equipa Delta")&&
+      avPopup.querySelectorAll("[data-calendar-analysis]").length===2&&
+      avPopup.textContent.includes("Análise de vídeo"));
+    click([...avPopup.querySelectorAll("[data-calendar-analysis]")]
+      .find(b=>b.closest("article").textContent.includes("Equipa Beta")));
+    await waitFor(()=>!!d.getElementById("avFixtureSearch"));
+    check("analise video calendario preenche equipas data jornada fase planteis",
+      d.getElementById("avHome").value==="Equipa Beta"&&
+      d.getElementById("avAway").value==="Equipa Gama"&&
+      d.getElementById("avDate").value===avToday&&
+      d.getElementById("avJornada").value==="J09"&&
+      d.getElementById("avPhase").value.includes("Zona 2")&&
+      d.getElementById("avRosterPreview").textContent.includes("9 atleta")&&
+      d.getElementById("avFixtureList").textContent.includes("Seleccionado"));
+    const avSearch=d.getElementById("avFixtureSearch");avSearch.value="Delta";
+    avSearch.dispatchEvent(new w.Event("input",{bubbles:true}));
+    check("analise video selector pesquisa filtros calendario",
+      d.getElementById("avFixtureList").textContent.includes("Equipa Delta")&&
+      !d.getElementById("avFixtureList").textContent.includes("Equipa Beta")&&
+      !!d.getElementById("avFixtureSeason")&&!!d.getElementById("avFixtureDate")&&
+      !!d.getElementById("avFixtureCompetition"));
+    avSearch.value="";avSearch.dispatchEvent(new w.Event("input",{bubbles:true}));
     check("analise video lista criar Mac Principal",
       !d.getElementById("panel-analise-video").hidden&&!!d.getElementById("avCreate")&&
       d.getElementById("panel-analise-video").textContent.includes("Fora das estatísticas próprias"));
@@ -4998,6 +5035,8 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const avG=w.__ctx.store.games.find(g=>g.analiseVideo);
     check("analise video criada marcada lock navegacao recolha baixo youtube cima",
       !!avG&&w.__ctx.store.activeAnalysisId===avG.id&&!avG.teste&&
+      avG.analise.fonte==="calendario"&&!!avG.analise.fixtureKey&&
+      avG.fpaGame.includes("1192")&&avG.jornada==="J09"&&
       d.getElementById("avPlayer").src.includes("youtube-nocookie")&&
       d.getElementById("panel-analise-video").contains(d.getElementById("panel-live"))&&
       d.getElementById("panel-analise-video").innerHTML.indexOf("avPlayer")<
@@ -5056,6 +5095,21 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
       d.getElementById("panel-analise-video").textContent.includes("Estatísticas da análise")&&
       !!d.getElementById("avReport")&&!d.getElementById("avFinish"));
     w.__ctx.driveConfig.deviceRole="principal";
+    click(d.getElementById("avBackList"));
+    check("analise video selector existente reabre sem duplicar",
+      w.__ctx.store.games.filter(g=>g.analiseVideo).length===1&&
+      !!d.querySelector("[data-av-fixture-open]")&&
+      d.getElementById("avFixtureList").textContent.includes("análise já existe"));
+    w.__ctx.renderCalendarTab();
+    click(d.querySelector('[data-calendar-month="today"]'));
+    click(d.querySelector(`[data-calendar-day="${avToday}"]`));
+    const avPopup2=d.querySelector(".calendarDayOverlay");
+    check("calendario popup analise existente consultar sem criar outra",
+      !!avPopup2&&!!avPopup2.querySelector("[data-calendar-analysis-open]")&&
+      avPopup2.textContent.includes("Consultar análise de vídeo")&&
+      w.__ctx.store.games.filter(g=>g.analiseVideo).length===1);
+    click(avPopup2.querySelector("[data-calendar-day-close]"));
+    check("calendario popup fecha",!d.querySelector(".calendarDayOverlay"));
   }catch(e){ fail.push("excepção análise de vídeo: "+(e.stack||e.message)); }
 
 clearTimeout(testWatchdog);

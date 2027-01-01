@@ -1,10 +1,10 @@
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.173.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.174.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.174.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget, applyManualOrganization,
-  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.173.0";
+  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.174.0";
 export { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget };
@@ -137,6 +137,59 @@ export function parseCompetition(rawCompetition, meta = {}) {
     slug(phaseLabel || "por-definir");
   return { country, season, escalao, code, name, label: raw, competitionId: id,
     phaseId, phaseName, zone, phaseLabel };
+}
+export function calendarFixtureKey(row) {
+  if (!row) return "";
+  const refs = [row.jogoNum, row.id, row.fpaGameId, row.fpaGame]
+    .filter(Boolean).map(v => clean(v)).filter(Boolean);
+  return ["calendario", seasonClean(row.season || row.epoca),
+    normalizeEscalao(row.escalao), dateOnly(row.data || row.date),
+    row.casaTeamEntityId || slug(row.casa || row.fixtureHome || row.teamName),
+    row.foraTeamEntityId || slug(row.fora || row.fixtureAway || row.oppName),
+    refs.join("/")].join("|");
+}
+export function calendarFixtureRows(store) {
+  const seen = new Set(), rows = [];
+  Object.entries((store?.fap && store.fap.escaloes) || {}).forEach(([key, esc]) => {
+    const escalao = normalizeEscalao(esc?.label || esc?.escalao, key);
+    [...((esc && esc.calendario) || []), ...((esc && esc.jogos) || [])].forEach(j => {
+      if (!j) return;
+      const data = dateOnly(j.data || j.date);
+      const casaEnt = teamEntityFor(j.casa, escalao);
+      const foraEnt = teamEntityFor(j.fora, escalao);
+      const season = seasonClean(j.epoca || j.season || esc.epoca || esc.season) ||
+        (() => { const y = +data.slice(0, 4), m = +data.slice(5, 7),
+          start = m >= 7 ? y : y - 1;
+          return data ? `${start}-${String(start + 1).slice(2)}` : ""; })();
+      const parsed = parseCompetition(j.competicao || esc.competicao || "",
+        { season, escalao, countryId: j.countryId || esc.countryId,
+          countryName: j.countryName || j.pais || esc.countryName || esc.pais,
+          phaseName: j.faseNome || esc.faseNome, zone: j.zona || esc.zona,
+          officialCompetitionId: esc.prova });
+      const row = { ...j, data, escalao, escalaoBase: escalaoBase(escalao),
+        genero: normalizeGenero(j.genero || esc.genero, escalao), season,
+        countryId: parsed.country.id, countryName: parsed.country.name,
+        competicao: j.competicao || esc.competicao || "",
+        competitionEntityId: parsed.competitionId,
+        competitionName: parsed.name, phaseEntityId: parsed.phaseId,
+        phaseName: parsed.phaseName, zone: parsed.zone,
+        phaseLabel: parsed.phaseLabel,
+        casaClubId: casaEnt.clubId, casaClubName: casaEnt.clubName,
+        casaTeamEntityId: casaEnt.teamEntityId,
+        casaTeamEntityName: casaEnt.teamEntityName,
+        foraClubId: foraEnt.clubId, foraClubName: foraEnt.clubName,
+        foraTeamEntityId: foraEnt.teamEntityId,
+        foraTeamEntityName: foraEnt.teamEntityName, type: "jogo" };
+      row.fixtureKey = calendarFixtureKey(row);
+      const id = [data, String(row.casa || "").toLowerCase(),
+        String(row.fora || "").toLowerCase(), escalao].join("|");
+      if (!data || seen.has(id)) return;
+      seen.add(id); rows.push(row);
+    });
+  });
+  return rows.sort((a, b) => a.data.localeCompare(b.data) ||
+    String(a.hora || "").localeCompare(String(b.hora || "")) ||
+    String(a.casa || "").localeCompare(String(b.casa || ""), "pt"));
 }
 export function competitionLabel(row) {
   if (!row) return "";
@@ -957,7 +1010,7 @@ export function canonicalOrganization(org) {
 
 export const HandballOrganization = Object.freeze({ ORGANIZATION_VERSION,
   ORGANIZATION_MANUAL_KEYS, DEFAULT_COUNTRY, countryFor, parseCompetition,
-  competitionLabel, emptyOrganization, emptyManualOrganization,
+  competitionLabel, calendarFixtureKey, calendarFixtureRows, emptyOrganization, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget, teamEntityFor,
   deriveOrganization, normalizeOrganization,

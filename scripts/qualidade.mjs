@@ -10,7 +10,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.173.0: +38 KB consciente analise de video de duas
+// Orcamentos v8.174.0: +16 KB consciente selector jogos calendario/
+// popup dia/nao-duplicacao analise video (CSS +2 KB); antes v8.173.0
+// +38 KB consciente analise de video de duas
 // adversarias (modulo lazy 47: criar/abrir, YouTube+controlos, ancoras
 // das metades/relogio, pausar-ao-registar, terminar com cortes/
 // estatisticas/tendencias/relatorio, consulta iPad; Recolha/Ao vivo,
@@ -50,10 +52,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_848_000,       // destino baliza v8.160.0 +45 KB consciente
-  jsBytes: 2_567_000,        // destino baliza v8.160.0 componente partilhado
-  cssBytes: 244_000,         // design etapas1+2: tokens consolidados (era 245000)
-  precacheBytes: 2_837_000,  // destino baliza v8.160.0
+  appBytes: 2_864_000,       // destino baliza v8.160.0 +45 KB consciente
+  jsBytes: 2_583_000,        // destino baliza v8.160.0 componente partilhado
+  cssBytes: 246_000,         // design etapas1+2: tokens consolidados (era 245000)
+  precacheBytes: 2_853_000,  // destino baliza v8.160.0
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>
