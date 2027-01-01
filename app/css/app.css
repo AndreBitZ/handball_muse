@@ -1115,7 +1115,6 @@
 .posseBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--hm-border-strong);border-radius:var(--hm-radius-lg);background:var(--hm-surface);color:var(--hm-text)}
 .posseBar strong{font-size:17px;overflow-wrap:anywhere}
 .posseBar #posseTempo{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
-.posseBar .posseSituacao{font-weight:700;color:var(--hm-muted)}
 .posseBar button{min-height:44px;padding:10px 14px;font-weight:800}
 .posseBar .posseSwapBtn{margin-left:auto}
 .possePopupBackdrop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:12px;background:rgba(8,12,20,.72)}
@@ -1123,6 +1122,7 @@
 .possePopupHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
 .possePopupHead strong{font-size:19px;overflow-wrap:anywhere}
 .possePopupHead button{min-height:44px;padding:10px 16px;font-weight:800}
+.possePopup.indPopup{width:min(1120px,100%)}.indPopup .livePlayerPhoto{margin:0}.indPopupFilters{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}.indPopupFilters button{min-height:44px}
 .possePopup .liveBenchZone{border-top:2px solid var(--hm-border-strong);margin-top:10px;padding-top:8px}
 .possRecorded{margin-top:14px;min-width:0}
 @media (max-width:699px){
@@ -3006,7 +3006,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 @media(orientation:portrait),(max-width:760px){.faqSearch{align-items:stretch}.faqItem{padding:2px 13px}}
 @media(prefers-reduced-motion:reduce){.faqItem,.faqSearch input{transition:none!important;animation:none!important}}
 
-/* Recolha v8.170.0: contexto compacto antes dos planteis; resultado/
+/* Recolha v8.171.0: contexto compacto antes dos planteis; resultado/
    accao ao lado do mapa na mesma linha em landscape; baliza so depois
    de tocar a zona de campo. */
 .liveContextCard{padding:10px 14px}
@@ -3017,7 +3017,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .liveContextCard .row{flex-wrap:wrap}
 .liveContextCard .sit{min-height:44px}
 #posseContext:empty{display:none}
-#posseContext .posseBar{margin:0 0 8px}
+#posseContext .posseBar{margin:8px 0 0}
 .goalEmergencyRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .goalEmergencyRow .res{min-height:56px}
 @media (min-width:980px){

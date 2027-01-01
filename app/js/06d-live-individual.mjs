@@ -1,11 +1,11 @@
 // handball_muse dominio ao-vivo: 06d-live-individual.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.170.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.170.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.170.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.170.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.170.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.170.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.170.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.171.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.171.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.171.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.171.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.171.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.171.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.171.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -43,8 +43,9 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.170.0";
+import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi, grField, grIdentity, grRosterPlayer, grShotEvents, grAggregate } from "./06c-live-resumo.mjs?v=v8.171.0";
 // __HM_BODY__
+const fotoHtml = (...args) => callModule("fotoHtml", ...args);
 export function renderScorers(){
   const scorerList = team => {
     const m = {};
@@ -196,6 +197,7 @@ export function bindIndividualTabs(){
   });
 }
 export function renderIndividual(){
+  if(ctx._indPopup&&(!ctx.game||ctx._indPopup.gameId!==ctx.game.id))closeIndPopup(false);
   const m = playerStats();
   const allRows = Object.entries(m).sort((a,b)=>compareRatingRows(a[1],b[1]));
   if(!["geral","MinhaEquipa","Adversário"].includes(ctx.indTeamTab))ctx.indTeamTab="geral";
@@ -220,7 +222,7 @@ export function renderIndividual(){
       ?'<p class="hint liveNoMinutesSeparator">Sem minutos — ordenadas por pontos absolutos, sem rating comparável.</p>':"";
     const eff=v.remates?Math.round(100*v.golos/v.remates):0;
     const rating=v.rating||6.5;
-    return separator+`<button type="button" class="hm-card hm-btn livePlayerStatCard ${tone} ${ctx.indSel===k?" sel":""}" data-ind="${escHtml(k)}" aria-pressed="${ctx.indSel===k?"true":"false"}">
+    return separator+`<button type="button" class="hm-card hm-btn livePlayerStatCard ${tone} ${ctx.indSel===k?" sel":""}" data-ind="${escHtml(k)}" aria-haspopup="dialog" aria-pressed="${ctx.indSel===k?"true":"false"}">
       <span class="livePlayerStatTop"><span class="liveRank">${i+1}</span><span class="liveRatingBadge">${fmt1(rating)}<small>rating</small></span></span>
       <b>${escHtml(v.nome)}</b><small>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${Math.floor(v.minutos||0)}' em campo</small>
       <span class="livePlayerStatKpis"><span><strong>${v.golos}</strong><small>golos</small></span><span><strong>${v.xgShots}</strong><small>remates</small></span><span><strong>${v.remates?eff+"%":"—"}</strong><small>eficácia</small></span><span><strong>${fmt2(v.xg)}</strong><small>xG (n=${v.xgShots})</small></span></span>
@@ -231,34 +233,159 @@ export function renderIndividual(){
     liveExact("Ver estatística individual exacta",exactTable);
   bindIndividualTabs();
   document.querySelectorAll("[data-ind]").forEach(r => r.onclick = () => {
-    ctx.indSel = ctx.indSel===r.dataset.ind ? null : r.dataset.ind; renderIndividual(); });
-  if(ctx.indSel && m[ctx.indSel]){
-    const v = m[ctx.indSel];
-    const tab = (title,obj) => `<p style="margin:8px 0 2px"><b>${title}</b></p><table>`+
-      Object.entries(obj).map(([k,[g,t]])=>`<tr><td>${escHtml(k)}</td><td>${g}/${t}</td><td>${t?Math.round(100*g/t)+"%":"—"}</td></tr>`).join("")+"</table>";
-    const visualDim=(title,obj)=>{
-      const entries=Object.entries(obj);
-      if(!entries.length)return `<div class="hm-card liveDimCard"><b>${escHtml(title)}</b><p class="hint">Sem remates nesta dimensão.</p></div>`;
-      return `<div class="hm-card liveDimCard"><div class="liveDimTop"><b>${escHtml(title)}</b><span>${entries.reduce((a,[,[g]])=>a+g,0)}/${entries.reduce((a,[,[,t]])=>a+t,0)}</span></div>`+
-        entries.map(([k,[g,t]])=>{const pct=t?Math.round(100*g/t):0;const bar=t?Math.round(100*(zoneRateStyle(g,t).adjustedRate||0)):0;return `<div class="liveDimTeam"><span>${escHtml(k)}</span><b>${g}/${t} · ${pct}%</b></div><div class="liveMiniTrack ${v.equipa==="MinhaEquipa"?"home":"away"}"><i style="width:${bar}%"></i></div>`;}).join("")+`</div>`;
-    };
-    const exactDetail=`<p style="margin:12px 0 2px"><b>Ficha: ${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())} · ${escHtml(v.nome)}</b> — `+
-      `${v.golos} golos em ${v.remates} remates, xG total ${v.xg.toFixed(2).replace(".",",")} (n=${v.xgShots} com xG), ${v.perdas} perdas, `+
-      `${v.blocosFeitos} blocos feitos, ${v.blocosSofridos} sofridos, ${v.roubosFeitos} roubos feitos, ${v.roubosSofridos} sofridos, ${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.advN} advertências, ${v.exclN} exclusões/desqualificações, ${Math.floor(v.minutos||0)} minutos, rating ajustado ${fmt1(v.rating||6.5)}, ${v.ptsAbsolute.toFixed(1).replace(".",",")} pontos absolutos, contribuição/60 ${v.deltaPer60==null?"sem minutos":fmt1(v.deltaPer60)}, confiança ${v.confidencePct}% (${v.confidenceLabel}).</p>`+
-      tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits);
-    $("individualDetail").innerHTML=
-      `<article class="livePlayerDetail ${v.equipa==="MinhaEquipa"?"home":"away"}">
-        <div class="livePlayerDetailHead"><div><small>${escHtml(v.equipa==="MinhaEquipa"?homeLabel():oppLabel())}</small><h3>${escHtml(v.nome)}</h3><p>${Math.floor(v.minutos||0)} minutos · ${fmt1(v.ptsAbsolute)} pontos absolutos · contribuição/60 ${v.deltaPer60==null?"—":fmt1(v.deltaPer60)} · confiança ${v.confidencePct}% (${escHtml(v.confidenceLabel)}${v.ratingKnown===false?", sem minutos":""})</p></div>
-        <div class="liveRatingRing" style="--live-rating:${Math.round((v.rating||6.5)*10)}"><div><b>${fmt1(v.rating||6.5)}</b><span>rating</span></div></div></div>
-        <div class="liveKpiGrid">
-          ${liveKpi(v.golos+"/"+v.remates,"Golos / remates",(v.remates?Math.round(100*v.golos/v.remates)+"%":"—")+" de eficácia","green")}
-          ${liveKpi(fmt2(v.xg),"xG total","n="+v.xgShots+" remates","violet")}
-          ${liveKpi(v.perdas,"Perdas",v.faltas+" faltas sofridas","red")}
-          ${liveKpi(Math.floor(v.minutos||0)+"'","Minutos",v.sete+" 7m ganhos · "+v.advN+" advertências · "+v.exclN+" exclusões/desqualificações","blue")}
-        </div>
-        <div class="liveDimGrid">${visualDim("Por tipo de remate",v.tipos)}${visualDim("Por zona",v.zonas)}${visualDim("Por situação numérica",v.sits)}</div>
-      </article>`+liveExact("Ver ficha individual exacta",exactDetail);
-  } else $("individualDetail").innerHTML = "";
+    ctx.indSel = r.dataset.ind; openIndPopup(r.dataset.ind, r); });
+  $("individualDetail").innerHTML = "";
+}
+// Popup individual (v8.171.0): clicar no card abre resumo pequeno +
+// mapa de zonas de remate + destino na baliza 1-9. Nao duplica o
+// perfil completo; GR ganha leitura propria de defesas/enfrentados.
+ctx._indPopup=null;
+const indParteOf=e=>e.parte||(e.t!=null&&Number(e.t)>=1800?2:e.t!=null?1:null);
+function indFilterShots(evs,f){
+  return evs.filter(e=>(!f.parte||indParteOf(e)===Number(f.parte))&&
+    (!f.situacao||(e.situacao||"")===f.situacao));
+}
+function indFieldMap(shots,grMode,interactive){
+  const zones={};let unknown=0;
+  shots.forEach(e=>{const z=HandballCourt.fieldZoneOf(e);
+    if(!z){unknown++;return;}
+    const r=zones[z]=zones[z]||{shots:0,goals:0,saves:0,xg:0,xgShots:0};
+    r.shots++;if(e.resultado==="Golo")r.goals++;if(e.resultado==="Defesa")r.saves++;
+    r.xg+=xgOf(e)||0;if(xgOf(e)!=null)r.xgShots++;});
+  const cells=Object.fromEntries(HandballCourt.FIELD_ZONES.map(z=>{
+    const r=zones[z]||{shots:0,goals:0,saves:0,xg:0,xgShots:0};
+    const made=grMode?r.saves:r.goals;
+    const style=zoneRateStyle(made,r.shots,{priorRate:grMode?0.35:0.5});
+    return [z,{value:made+"/"+r.shots,bg:style.bg,
+      title:z+": "+(grMode?made+" defesas em "+r.shots+" remates enquadrados enfrentados"
+        :r.goals+" golos em "+r.shots+" remates")+" · "+
+        (r.shots?Math.round(100*made/r.shots)+"%":"—")+" · "+style.sample+
+        " · cor encolhida pela amostra · xG "+fmt2(r.xg)+" (n="+r.xgShots+")"}];
+  }));
+  return `<div class="hm-map liveMapCourt">${HandballCourt.shotZoneMapSvg(cells,{interactive:!!interactive})}</div>`+
+    (unknown?`<p class="hint">Tipo/zona não registado: <b>${unknown}</b> remate(s) fora do mapa de campo.</p>`:"");
+}
+function indGrOf(v){
+  const team=v.equipa,field=grField(team);
+  const bare=v.nome.replace(/^\d+\s+/,"");
+  const values=[ctx.game[field],...(ctx.game.events||[]).map(e=>e[field])].filter(Boolean);
+  const value=values.find(val=>{
+    if(v.cipa&&String(val)===String(v.cipa))return true;
+    const pl=grRosterPlayer(team,val);
+    return !!pl&&String(pl[0])===String(v.numero)&&semAcentos(pl[1])===bare;
+  });
+  if(value==null)return null;
+  const evs=grShotEvents(team,value);
+  const current=grIdentity(team,ctx.game[field]||null)===grIdentity(team,value);
+  if(!evs.length&&!current)return null;
+  return {value,evs,current,agg:grAggregate(evs,team,value)};
+}
+export function closeIndPopup(restoreFocus=true){
+  const st=ctx._indPopup;ctx._indPopup=null;
+  const el=document.getElementById("indPopupBackdrop");
+  if(el)el.remove();
+  if(restoreFocus&&st){
+    const card=document.querySelector(`[data-ind="${CSS.escape(st.key)}"]`);
+    if(card)card.focus();
+  }
+}
+export function openIndPopup(key,trigger){
+  const m=playerStats(),v=m[key];
+  if(!v||!ctx.game)return;
+  closeIndPopup(false);
+  ctx._indPopup={key,gameId:ctx.game.id,parte:"",situacao:""};
+  const backdrop=document.createElement("div");
+  backdrop.className="possePopupBackdrop";backdrop.id="indPopupBackdrop";
+  document.body.appendChild(backdrop);
+  renderIndPopup();
+  backdrop.onclick=e=>{if(e.target===backdrop)closeIndPopup();};
+  backdrop.onkeydown=e=>{
+    if(e.key==="Escape"){e.preventDefault();closeIndPopup();return;}
+    if(e.key!=="Tab")return;
+    const f=[...backdrop.querySelectorAll("button,select,[tabindex]")]
+      .filter(el=>!el.disabled&&el.offsetParent!==null);
+    if(!f.length)return;
+    const first=f[0],last=f[f.length-1];
+    if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+    else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+  };
+  const close=document.getElementById("indPopupClose");
+  if(close)close.focus();
+}
+function renderIndPopup(focusSel){
+  const st=ctx._indPopup,backdrop=document.getElementById("indPopupBackdrop");
+  if(!st||!backdrop||!ctx.game||ctx.game.id!==st.gameId){closeIndPopup(false);return;}
+  const v=playerStats()[st.key];
+  if(!v){closeIndPopup(false);return;}
+  const teamLabel=v.equipa==="MinhaEquipa"?homeLabel():oppLabel();
+  const bare=v.nome.replace(/^\d+\s+/,"");
+  const words=semAcentos(bare).split(/\s+/).filter(Boolean);
+  const initials=((words[0]||"?")[0]+(words.length>1?words[words.length-1][0]:"")).toUpperCase();
+  const shotsAll=ctx.game.events.filter(e=>!isAnnulledEvent(e)&&e.equipa===v.equipa&&
+    e.jogadora&&(e.numero+" "+e.jogadora)===v.nome&&SHOT_RESULTS.includes(e.resultado));
+  const shots=indFilterShots(shotsAll,st);
+  const gr=indGrOf(v);
+  const grShots=gr?indFilterShots(gr.evs,st):[];
+  const eff=v.remates?Math.round(100*v.golos/v.remates)+"%":"—";
+  const chip=(attr,val,label)=>`<button type="button" class="hm-btn${String(st[attr])===String(val)?" sel":""}"
+    data-ind-filter="${attr}" data-ind-value="${escHtml(val)}"
+    aria-pressed="${String(st[attr])===String(val)}">${escHtml(label)}</button>`;
+  const sits=[...new Set(shotsAll.map(e=>e.situacao).filter(Boolean))];
+  const tab=(title,obj)=>`<p style="margin:8px 0 2px"><b>${title}</b></p><table>`+
+    Object.entries(obj).map(([k,[g,t]])=>`<tr><td>${escHtml(k)}</td><td>${g}/${t}</td><td>${t?Math.round(100*g/t)+"%":"—"}</td></tr>`).join("")+"</table>";
+  backdrop.innerHTML=`<div class="possePopup indPopup ${v.equipa==="MinhaEquipa"?"home":"away"}"
+    role="dialog" aria-modal="true" aria-label="Resumo individual de ${escHtml(v.nome)}">
+    <div class="possePopupHead">
+      <span class="livePlayerPhoto" aria-hidden="true"><span class="livePlayerInitials">${escHtml(initials)}</span>${fotoHtml(v.cipa||"",bare,false,ctx.game.escalao,"")}</span>
+      <div><small>${escHtml(teamLabel)} · nº ${escHtml(v.numero)} · ${Math.floor(v.minutos||0)}' em campo${gr&&gr.current?" · GR em campo":""}</small>
+      <h3 style="margin:2px 0">${escHtml(bare)}</h3>
+      <p style="margin:0">${fmt1(v.ptsAbsolute)} pontos absolutos · contribuição/60 ${v.deltaPer60==null?"—":fmt1(v.deltaPer60)} · confiança ${v.confidencePct}% (${escHtml(v.confidenceLabel)}${v.ratingKnown===false?", sem minutos":""})</p></div>
+      <button type="button" class="hm-btn" id="indPopupClose">Fechar</button>
+    </div>
+    <div class="liveKpiGrid">
+      ${liveKpi(v.golos+"/"+v.remates,"Golos / remates",eff+" de eficácia","green")}
+      ${liveKpi(fmt2(v.xg),"xG total","n="+v.xgShots+" remates com xG","violet")}
+      ${liveKpi(fmt1(v.rating||6.5),"Rating ajustado","confiança "+v.confidencePct+"%","blue")}
+      ${liveKpi(v.perdas,"Perdas",v.faltas+" faltas sofridas · "+v.sete+" 7m ganhos","red")}
+    </div>
+    <p class="hint">Bloco feito/sofrido ${v.blocosFeitos}/${v.blocosSofridos} · Roubo feito/sofrido ${v.roubosFeitos}/${v.roubosSofridos} · Advertências ${v.advN} · Exclusões/desqualificações ${v.exclN}</p>
+    <div class="indPopupFilters" role="group" aria-label="Filtrar mapas por parte e situação">
+      <b>Mapas:</b>${chip("parte","","Todas as partes")}${chip("parte","1","1.ª parte")}${chip("parte","2","2.ª parte")}
+      ${chip("situacao","","Todas as situações")}${sits.map(s=>chip("situacao",s,s)).join("")}
+      <span class="hint">Resumo acima é do jogo todo; filtros só mudam os mapas.</span>
+    </div>
+    <div class="goalConsultGrid">
+      <div class="goalConsultPanel"><h3>Zona de remate — golos/remates</h3>${indFieldMap(shots,false,true)}</div>
+      <div class="goalConsultPanel" id="indGoalConsult"></div>
+    </div>
+    ${gr?`<h3>Guarda-redes — defesas</h3>
+    <div class="liveKpiGrid">
+      ${liveKpi(gr.agg.saves+"/"+gr.agg.faced,"Defesas / enfrentados",gr.agg.eff+" de eficácia","green")}
+      ${liveKpi(gr.agg.conceded,"Golos sofridos","só Golo/Defesa contam","red")}
+      ${liveKpi(fmt2(gr.agg.xg),"xG enfrentado","n="+gr.agg.xgShots+" remates com xG","violet")}
+      ${liveKpi(fmt1(gr.agg.rating),"Rating GR","confiança "+gr.agg.confidencePct+"% · contrib./60 "+(gr.agg.deltaPer60==null?"—":fmt1(gr.agg.deltaPer60)),"blue")}
+    </div>
+    <div class="goalConsultGrid">
+      <div class="goalConsultPanel"><h3>Zona enfrentada — defesas/enfrentados</h3>${indFieldMap(grShots,true,false)}</div>
+      <div class="goalConsultPanel" id="indGrGoalConsult"></div>
+    </div>
+    <p class="hint">Na baliza enfrentada, G = golos sofridos e D = defesas; poste/fora não entra no denominador da GR.</p>`:""}
+    ${liveExact("Ver ficha individual exacta",
+      `<p><b>${escHtml(teamLabel)} · ${escHtml(v.nome)}</b> — ${v.golos} golos em ${v.remates} remates, xG total ${fmt2(v.xg)} (n=${v.xgShots} com xG), ${v.perdas} perdas, ${v.faltas} faltas sofridas, ${v.sete} 7m ganhos, ${v.advN} advertências, ${v.exclN} exclusões/desqualificações, ${Math.floor(v.minutos||0)} minutos.</p>`+
+      tab("Por tipo de remate",v.tipos)+tab("Por zona",v.zonas)+tab("Por situação numérica",v.sits))}
+  </div>`;
+  document.getElementById("indPopupClose").onclick=()=>closeIndPopup();
+  backdrop.querySelectorAll("[data-ind-filter]").forEach(b=>b.onclick=()=>{
+    st[b.dataset.indFilter]=b.dataset.indValue;
+    renderIndPopup(`[data-ind-filter="${b.dataset.indFilter}"][data-ind-value="${CSS.escape(b.dataset.indValue)}"]`);
+  });
+  const hide=["equipa","atleta","gr","situacao"];
+  HandballCourt.mountGoalConsult(document.getElementById("indGoalConsult"),
+    "ind-"+st.key,shots,{title:"Destino na baliza — "+bare,hideFilters:hide},backdrop);
+  if(gr){const grBox=document.getElementById("indGrGoalConsult");
+    HandballCourt.mountGoalConsult(grBox,"ind-gr-"+st.key,grShots,
+      {title:"Destino enfrentado — "+bare,hideFilters:hide},grBox);}
+  if(focusSel){const el=backdrop.querySelector(focusSel);if(el)el.focus();}
 }
 
-export const api = registerModule("06d-live-individual.mjs", { renderScorers, renderIndex, playerStats, renderIndividual }, "ao-vivo");
+export const api = registerModule("06d-live-individual.mjs", { renderScorers, renderIndex, playerStats, renderIndividual, openIndPopup, closeIndPopup }, "ao-vivo");

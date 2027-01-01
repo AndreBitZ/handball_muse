@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.170.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.170.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.170.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.170.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.170.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.170.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.170.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.170.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.171.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.171.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.171.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.171.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.171.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.171.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.171.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.171.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.170.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.171.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -344,12 +344,8 @@ export function renderVideoTab(){
 }
 
 
-// FAQ v8.167.0: unico local das explicacoes. As vistas ficam com
-// labels, valores, denominadores e avisos accionaveis. Conteudo vem
-// dos textos/regras que ja existiam nas vistas e no nucleo (formula
-// do rating e convencoes estatisticas sao as constantes do nucleo,
-// sem copia). Busca sem acentos, acordeao nativo (teclado), sem
-// animacao: Ao vivo continua estatico e reduced-motion respeitado.
+// FAQ: unico local das explicacoes; vistas ficam com labels/valores/
+// denominadores/avisos. Busca sem acentos, acordeao nativo, sem animacao.
 /** @type {[string,[string,string][]][]} */
 const FAQ_GROUPS=[
  ["Começar e navegar",[
@@ -359,8 +355,8 @@ const FAQ_GROUPS=[
   ["Onde está cada coisa no telemóvel/portrait?","Barra inferior: Hoje, Ao vivo, Jogos, Clubes e Mais. Em Mais, os mesmos grupos da barra lateral: Principal, Sistema Treinador e Ferramentas (Definições e FAQ). O registo continua só em Ao vivo."]]],
  ["Ao vivo e registo",[
   ["Plantéis: tocar, Entrar/Sair e GR","Em Definições, Plantéis no Ao vivo: Ambos plantéis mostra os dois plantéis lado a lado (adversária à esquerda, a tua à direita), Em campo x/7 em cima e banco abaixo; Foco posse (predefinido) mostra só a equipa com posse. Tocar no cartão selecciona equipa e jogadora para registar; Entrar/Sair mexe só no campo (máximo 7 por equipa, GR incluída) e GR escolhe a guarda-redes em campo. Substituição: Entrar no banco e tocar em quem sai; GR só entra marcada como GR."],
-  ["Foco posse e popup da adversária","Foco posse é o predefinido no Ao vivo (Ambos plantéis só fica com escolha explícita em Definições). Mostra só o plantel da equipa com posse (7 em campo + banco), a faixa Posse com equipa, tempo da posse e situação, e o botão ⇄ Trocar posse. O botão Plantel da outra equipa abre um popup opaco com as 7 em campo (GR identificada), separador Banco e substituições (Entrar/Sair/GR); Cancelar fecha sem seleccionar e tocar numa atleta selecciona-a e continua o registo (eventos defensivos, bloco/roubo sofrido, falta, cartões e GR da adversária registam-se assim). A posse troca automaticamente só em roubo, perda de bola/falha técnica, defesa da GR e golo após a reposição (Trocar posse ou retomar o relógio abre a posse de quem repõe); ressalto, poste/fora, bloco, falta sofrida, 7m ganho e cartões não trocam. Cada posse fechada guarda início, fim, equipa, duração, resultado e situação; as estatísticas de posse registada (total, tempo e média por situação e por resultado) aparecem no Ao vivo (Geral), jogo terminado, equipa, perfil da atleta e relatórios, separadas das posses ligadas derivadas. Jogos antigos sem posse aberta ou em Ambos plantéis explícito ficam sem posse registada — não é reconstruída. Desfazer o último evento repõe a posse anterior; editar/apagar eventos antigos na Time Line não reescreve posses já fechadas, corrige com ⇄ Trocar posse."],
-  ["Fluxo de um evento","Contexto (situação/sistema/posse) antes dos plantéis; resultado/acção ao lado do mapa. Evento sem remate grava logo. Remate: atleta → zona de campo → destino na baliza, sem botões Golo/Defesa/Fora-Poste: a baliza só aparece depois de tocar onde foi o remate e concluir volta aos plantéis. O sistema defensivo em campo muda só quando o sistema muda e fica registado em cada evento. A situação numérica (Igualdade, Superioridade, Inferioridade, 7x6) deriva das exclusões e pode ser corrigida manualmente."],
+  ["Foco posse e popup da adversária","Predefinido (Ambos plantéis só com escolha explícita em Definições). Só plantel com posse (7+banco); abaixo de situação/sistema, faixa Posse: equipa, tempo, ⇄ Trocar posse. Plantel da outra equipa abre popup opaco (7 em campo, GR, Banco, substituições); Cancelar não selecciona, tocar atleta continua o registo defensivo. Troca automática só roubo, perda/falha técnica, defesa GR e golo após reposição; ressalto, poste/fora, bloco, falta, 7m e cartões não trocam. Posse fechada guarda início/fim/equipa/duração/resultado/situação; estatísticas (total, tempo, média por situação/resultado) no Ao vivo Geral, terminado, equipa, perfil e relatórios, separadas das posses ligadas. Antigos/Ambos explícito: sem posse registada, não reconstruída. Desfazer repõe posse; editar eventos antigos não reescreve posses fechadas."],
+  ["Fluxo de um evento","Contexto antes dos plantéis: linha situação numérica + sistema defensivo em campo, abaixo a faixa de posse (equipa, tempo, ⇄ Trocar posse e popup da outra equipa), depois o plantel; resultado/acção ao lado do mapa. Evento sem remate grava logo. Remate: atleta → zona de campo → destino na baliza, sem botões Golo/Defesa/Fora-Poste: a baliza só aparece depois de tocar onde foi o remate e concluir volta aos plantéis. O sistema defensivo em campo muda só quando o sistema muda e fica registado em cada evento. A situação numérica (Igualdade, Superioridade, Inferioridade, 7x6) deriva das exclusões e pode ser corrigida manualmente."],
   ["Bloco Sofrido e Roubo Sofrido","Na recolha só existem Bloco Sofrido e Roubo Sofrido: a atleta tocada sofreu, depois escolhes a adversária que fez. Um evento conta para as duas (bloco +4/−4, roubo +6/−8) e no PACE conta uma vez, na equipa que sofreu."],
   ["7m com exclusão (guiado)","Três linhas por esta ordem: 7m ganho (Igualdade), exclusão (Igualdade, fora do PACE) e remate de 7m executado em Superioridade."],
   ["Cartões amarelo, 2' e vermelho","Na Recolha, com a atleta seleccionada: cartão amarelo grava Advertência, cartão escuro 2' grava Exclusão 2' e cartão vermelho grava Desqualificação (pede confirmação). Cada cartão mostra contadores da atleta e da equipa e avisa na segunda advertência, na terceira exclusão e na desqualificação — o aviso não grava nada sozinho. Advertência, exclusão e desqualificação ficam fora do PACE completo e das posses; a situação numérica deriva das exclusões activas. Pontos no rating: advertência −2, exclusões −3/−4/−6, desqualificação −12. Desfazer e editar o evento corrigem qualquer cartão."],
@@ -370,6 +366,7 @@ const FAQ_GROUPS=[
  ["Baliza, mapas e destino do remate",[
   ["Baliza 1–9: como se regista?","Antes de tocar a zona de campo a baliza não está visível. Depois da zona de campo, a baliza grande 3×3 está numerada 7 8 9 / 4 5 6 / 1 2 3. A bola verde Golo vem predefinida; tocar alterna para o X vermelho Defesa, a palavra está sempre visível e volta a Golo após cada remate. Tocar 1–9 grava o interruptor; tocar na moldura grava Poste; tocar fora esquerda/direita/cima grava Fora. Botões explícitos Poste/Fora são o recurso."],
   ["Desligado, opcional ou obrigatório?","Em Definições: desligado não mostra a baliza e pede só o resultado de emergência (Golo/Defesa/Poste/Fora) depois da zona de campo; opcional (predefinido) mostra o destino com Saltar destino — Saltar pede esse mesmo resultado de emergência; obrigatório não tem Saltar."],
+  ["Popup da atleta na Estatística Individual","Tocar no card (qualquer equipa) abre popup opaco: foto, número, nome, equipa, minutos, resumo (golos/remates, eficácia, xG com n, rating, confiança, contribuição/60, perdas, faltas, 7m, bloco/roubo, disciplina), mapa zona golos/remates e destino baliza 1–9 com cobertura/postes/foras/denominadores. Filtros parte/situação só mudam mapas; tocar zona filtra destino. GR: defesas/enfrentados, eficácia, sofridos, xG enfrentado, rating GR, mapas enfrentados (G sofridos, D defesas). Sem destino antigo não se inventa. Fechar/fora/Escape volta ao card."],
   ["Como ler heatmap e linhas do destino?","Tocar numa zona de campo filtra o destino dessa zona. Células: golos/defesas e eficácia com denominador n; postes na moldura, foras à volta; linhas zona→destino com espessura = quantidade (verde golo, vermelho defesa, âmbar poste, cinzento fora). A cobertura mostra remates com destino/total: remate antigo ou saltado sem destino não é inventado nem repartido. GR só conta Golo/Defesa; poste/fora não entra no denominador da GR."],
   ["Campo e cor dos mapas","Campo sempre normal, nunca espelhado: Esq à esquerda, Dir à direita nas duas partes. A cor das zonas é encolhida pela amostra (cor pálida = amostra pequena; 1/1 não parece 18/20) e o valor mostrado é golos/remates bruto, com denominador. Sem remates numa fatia não é zero de desempenho."]]],
  ["Números: xG, PACE, rating, Plus/Minus e amostras",[

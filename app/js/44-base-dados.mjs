@@ -2,10 +2,10 @@
 // Base de dados sob controlo de Andre: CRUD de epocas, paises, clubes,
 // campeonatos/fases, equipas, escaloes e atletas. Muse/FAP contribuem;
 // o registo manual + tombstones em organizacao mandam e nao ressuscitam.
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.170.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.171.0";
 import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero,
-  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.170.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.170.0";
+  generoLabel } from "./00f-ecra-escalao.mjs?v=v8.171.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.171.0";
 
 export const DATABASE_TYPES = Object.freeze({
   seasons: "Épocas", countries: "Países", clubs: "Clubes",

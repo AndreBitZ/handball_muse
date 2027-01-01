@@ -1,13 +1,13 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.170.0";
-import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.170.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.170.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.170.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.170.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.170.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.170.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.170.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.170.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.171.0";
+import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.171.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.171.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.171.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.171.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.171.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.171.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.171.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.171.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -45,10 +45,10 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.170.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.170.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.170.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.170.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.171.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.171.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.171.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.171.0";
 // __HM_BODY__
 const abrirReposicaoPosse = (...args) => { try{return callModule("abrirReposicaoPosse",...args);}catch(e){return false;} };
 const fecharPosseIntervalo = (...args) => { try{return callModule("fecharPosseIntervalo",...args);}catch(e){return false;} };
