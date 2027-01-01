@@ -1,235 +1,235 @@
 # Design — handball_muse
 
-Documento orientador criado no bloco 2 dos pontos úteis de Boris Cherny.
-Complementa `docs/PRODUCT.md` e `docs/SECURITY.md`. O André pediu «menos
-dados a ler, e mais visual e rápida de interpretação», com fasquia premium:
-diagrama, gráfico e cor antes de tabela larga, sem esconder denominadores.
+Identidade própria da app, extraída do CSS real (não de tema copiado nem
+de gerador). Complementa `docs/PRODUCT.md` e `docs/SECURITY.md`. O André
+pediu «menos dados a ler, e mais visual e rápida de interpretação», com
+fasquia premium: diagrama, gráfico e cor antes de tabela larga, sem
+esconder denominadores. Auditoria e recibos das etapas 1+2 em
+`docs/auditoria-design-etapas1-2.md`.
 
-## Regras gerais
+## 1. Tema e identidade
 
-- **Hierarquia antes de densidade.** Resultado, diferença, tendência e alerta
-  lêem-se num olhar; detalhe fica a um toque, não compete com o essencial.
-  Letra pode encolher para caber, alvos de toque não: mínimo 44 px nos
-  controlos ao vivo, inputs a 16 px para o Safari não fazer zoom.
+- **Glass premium (v8.121.0), identidade slate/teal/sage/amber.** Referência
+  trazida pelo André a 25 Dez 2026: slate, teal, sage, mint, cream e amber
+  sobre dashboard em cards. Fundo ardósia/verde-acinzentado com aurora
+  subtil teal/sage/amber; heroes slate→teal→sage com fio amber; sidebar
+  cápsula em landscape, barra inferior cápsula em portrait/telemóvel.
+- **Vidro fumado legível, nunca transparente.** Cards quase opacos com
+  brilho interior e sombra real; blur só em cabeçalho, navegação e KPI de
+  hero (tecto verificado). Popups e toasts são opacos e legíveis nos dois
+  temas, com foco visível, Escape e foco devolvido.
+- **Hierarquia antes de densidade.** Resultado, diferença, tendência e
+  alerta lêem-se num olhar; detalhe fica a um toque. Letra pode encolher
+  para caber, alvos de toque não: mínimo 44 px, inputs a 16 px para o
+  Safari não fazer zoom.
 - **Nomes exactos.** Rótulos ditados pelo André aparecem como ditados:
   Iniciar, Pausar, Retomar, Fim da 1.ª parte, Fim do jogo; navegação Hoje,
-  Calendário, Ao vivo, Jogos, Clubes, Vídeo, Relatórios e Definições, com
-  Atletas e Treino / Foco como ferramentas; Vídeo por Vídeo, Cortes, Rever, Exportar,
-  com cartão «Próximo passo» em cada painel.
-- **Sem duplicar leitura.** Recolha só regista; leitura vive nas abas abaixo
-  dos controlos (Estatística Geral, Estatística Individual, Mapas, Plus /
-  Minus, Time Line, nesta ordem; Time Out abaixo da Time Line). Mover, não
-  copiar.
-- **Componentes únicos.** Botões, cartões, abas, chips, mapas e diálogos
-  nascem dos componentes `hm-*` e tokens de cor/espaço. Variante nova de
-  cartão assenta no componente comum; CSS legado ou alias morto sai.
-- **Cor com significado e texto.** Azul é positivo/equipa de referência,
-  laranja é alerta, vermelho é perigo; nenhum estado se lê só pela cor.
-  Popups e toasts são opacos e legíveis nos dois temas, com foco visível,
-  Escape e foco devolvido. Variável CSS indefinida é defeito, não detalhe.
-- **Tamanhos fixos contidos.** Logos e fotos têm caixa fixa igual para todas
-  as equipas e atletas, com iniciais quando falta imagem. Perfil de atleta
-  usa só a foto pequena fixa, sem foto gigante, e histórico aberto por
-  defeito.
-- **Amostra visível.** Percentagens, rankings, percentis e cores de mapa
-  mostram sempre numerador/denominador ou `n`. Amostra curta não pode parecer
-  certeza: cor encolhe com a amostra e o texto diz o que falta.
+  Calendário, Ao vivo, Jogos, Clubes, Vídeo, Playbook, Relatórios,
+  Definições e FAQ, com Gestão, Coach OS, Atletas e Treino/Foco.
+- **Uma só navegação.** Landscape largo (iPad/Mac): barra lateral
+  recolhível para ícones. Portrait/telemóvel: barra inferior Hoje, Ao
+  vivo, Jogos, Clubes e Mais. Bloqueio ao vivo em toda a navegação: sem
+  jogo activo Ao vivo bloqueada; com jogo activo o resto bloqueado até
+  Fim do jogo.
+- **Sem duplicar leitura.** Recolha só regista; leitura vive nas abas
+  abaixo (Estatística Geral, Individual, Mapas, Plus/Minus, Time Line,
+  nesta ordem; Time Out abaixo da Time Line). Mover, não copiar.
 
-## Shell e navegação (redesign etapa 1, v8.109.0)
+## 2. Paleta semantica
 
-- **Uma só navegação.** Em landscape largo (iPad/Mac) é barra lateral
-  recolhível para só ícones, com preferência guardada neste aparelho; em
-  portrait e telemóvel é barra inferior Hoje, Ao vivo, Jogos, Clubes e
-  Mais. Calendário, Vídeo, Relatórios e Definições são entradas directas na
-  lateral e vivem em Mais na barra inferior, sem duplicar ecrãs.
-- **Barra lateral aprovada, visual premium.** O André adorou a barra lateral
-  (24 Dez 2026) e rejeitou a perda visual do minimalismo plano: «Quero a
-  nível tudo a nível visual mais premium. Mais fácil de ver, por cards, por
-  cores». A estrutura de navegação fica; a superfície passa a azul-marinho
-  com gradiente, activo azul cheio com indicador laranja e ícones SVG de
-  traço consistentes. Recolher nunca esconde o bloqueio Ao vivo:
-  sem jogo activo Ao vivo fica bloqueada; com jogo activo todo o resto fica
-  bloqueado até Fim do jogo.
-- **Calendário e Vídeo são portas, não cópias.** Calendário lê o calendário
-  oficial guardado, sénior/Sub18 separados, e Preparar preenche o Hoje sem
-  inventar plantel. Vídeo lista jogos terminados e abre directamente a aba
-  Vídeo desse jogo; cortes/revisão/exportação continuam no pós-jogo.
+Fonte única: bloco canónico de tokens no fim de `app/css/app.css`
+(claro + escuro; overrides só por contexto — contraste, transparência
+reduzida, print). Cor sempre semântica e acompanhada de texto/forma,
+nunca decoração saturada nem estado lido só pela cor.
 
-## Sistema visual premium (premium etapa 1, v8.117.0)
+| Papel | Token | Claro | Escuro | Uso |
+|---|---|---|---|---|
+| Identidade | `--hm-slate` | `#263746` | idem | base ardósia, sidebar, blocos de data |
+| Identidade | `--hm-teal` | `#167a7a` | idem | aurora, sénior na agenda, gradientes |
+| Identidade | `--hm-sage` | `#8fb8a8` | idem | aurora, superfícies suaves |
+| Identidade | `--hm-mint` / `--hm-cream` | `#dff3e4` / `#fff8e7` | idem | brilhos, texto sobre hero |
+| Identidade/acento | `--hm-amber` | `#f2b544` | idem | fio de hero, selecção, foco no escuro |
+| Fundo | `--hm-bg` | `#dce8e3` | `#17242e` | página (nunca preto chapado) |
+| Superfície | `--hm-surface` | `rgba(255,252,243,.94)` | `rgba(39,58,70,.94)` | cards vidro fumado |
+| Superfície 2/3 | `--hm-surface-2/3` | `rgba(231,242,235,.92)` / `#cfe0d8` | `rgba(48,72,84,.94)` / `#3d5a66` | células, tracks, chips |
+| Opaco | `--hm-opaque` | `#fffdf6` | `#273a46` | popups, toasts, perfil |
+| Texto | `--hm-text` | `#1d2b36` | `#f4f1e6` | texto principal |
+| Secundário | `--hm-muted` | `#465f63` | `#c2d2ca` | etiquetas, hints (≥4,5:1) |
+| Borda | `--hm-border` / `-strong` | `rgba(38,55,70,.20/.38)` | `rgba(223,243,228,.22/.42)` | separação sem peso |
+| Primário (equipa/informação) | `--hm-primary` / `-strong` / `-soft` / `-fill` | `#12647c` / `#0b4c63` / `#d9edf0` / `#12647c` | `#8fd0dd` / `#bde7ef` / `#234b59` / `#12647c` | acção, equipa de referência |
+| Adversária/perigo | `--hm-away` / `-strong` / `-soft` / `-fill` | `#a83232` / `#842626` / `#f7dfdc` / `#a83232` | `#ffb0a6` / `#ffd0c9` / `#56343a` / `#a83232` | adversária, perda, apagar |
+| Atenção/selecção | `--hm-accent` / `-soft` / `-fill` / `--hm-on-accent` | `#9a5b08` / `#fbeccd` / `#8a5207` / `#3d2703` | `#f4bd55` / `#57431f` / `#8a5207` / `#ffe4ae` | alerta, FAP, pendente |
+| Positivo | `--hm-ok` / `-strong` / `-soft` / `-fill` | `#1f7049` / `#175a3a` / `#dff3e4` / `#1f7049` | `#9fe0b2` / `#c4f2d2` / `#274a3a` / `#1f7049` | golo, sucesso, em campo |
+| xG | `--hm-violet` / `-fill` | `#5f4b9b` / `#5f4b9b` | `#c9b8ff` / `#5f4b9b` | xG, Sub18 na agenda |
+| Foco | `--hm-focus` | `#0b6e7e` | `#f2b544` | anel de foco 3 px |
+| Aviso/erro/info | `--hm-warn-*`, `--hm-danger-*`, `--hm-info-*` | `#fef3c7/#92400e`, `#fee2e2/#991b1b`, `#dbeafe/#1e40af` | `#451a03/#fcd34d`, `#450a0a/#fca5a5`, `#1e3a8a/#bfdbfe` | pares fundo/texto fechados |
+| Ao vivo | `--hm-live-selected-*`, `-pending-*`, `-zone*` | `#dbeafe/#1e3a8a`, `#fef3c7/#78350f`, `#bfdbfe/#2563eb` | `#1e3a8a/#dbeafe`, `#451a03/#fde68a`, `#1e40af/#93c5fd` | seleccionada, pendente, zona do campo |
+| Hero | `--hm-hero-1/2/3` | `#223442 → #24565c → #3f7d72` | idem | gradiente de hero (branco ≥4,79:1) |
 
-Substitui o sistema plano das etapas 2–3 do redesign minimalista, que o
-André rejeitou visualmente a 24 Dez 2026 mantendo a barra lateral.
+Regras: texto sobre `fill` é branco (≥5,1:1 em todos os fills); texto
+sobre amber é `--hm-on-accent`/castanho escuro, nunca branco; pares
+pastel fixos de mapa (heatmap HSL claro, Golo/Defesa) mantêm texto
+escuro nos dois temas e estão documentados como excepção fechada.
+Aliases legados (`--bg`, `--card`, `--text`, `--muted`, `--border`,
+`--lus`, `--adv`, `--accent`, `--ok`, `--surface`) apontam para os
+tokens `--hm-*` no mesmo bloco — não têm valores próprios.
 
-- **Cores com hierarquia.** Fundo azul-acinzentado claro ou azul-marinho
-  escuro (nunca preto chapado), com profundidade radial discreta; cartões
-  brancos/azul-ardósia elevados com sombra real, raio 16–20px e borda
-  legível. Azul é acção/equipa de referência, vermelho adversária/perigo,
-  verde sucesso, laranja alerta/acento, violeta xG. Cor sempre semântica e
-  acompanhada de texto, nunca decoração saturada em todo o lado.
-- **Hero de treinador.** Hoje, Calendário, Jogos e Clubes abrem com hero
-  azul-marinho em gradiente, fio laranja, eyebrow em pill, título grande
-  (27–38px) e KPI em vidro com fio de cor por métrica. Título de ecrã nunca
-  é esmagado pela regra genérica de `h2` em cartão.
-- **Hoje por cards.** Último jogo em vidro dentro do hero (crests fixos,
-  marcador dominante, forma V/E/D e estado Drive em pill); tiles do
-  dashboard em cards elevados com fio de cor; fim de semana em match cards
-  com Preparar/TESTE claros; diagnóstico da base recolhido.
-- **Calendário por cards.** Cada jogo é um card com bloco de data/hora
-  azul-marinho, confronto legível, marcador em caixa azul suave ou botão
-  Preparar azul cheio. Sénior e Sub18 separados, como sempre.
-- **Jogos por match cards.** Grelha de cards (duas colunas em landscape
-  largo, uma em portrait) com fio azul/vermelho das duas equipas, crests
-  fixos, marcador grande azul/vermelho, caixa violeta de xG total com `n`,
-  barras de confronto grossas e estado em pill de cor. Barra de remates
-  confronta remates das duas equipas, nunca remates contra remates-com-xG.
-- **Clubes só com equipas.** Só cards de equipas, sem barra/cabeçalho de clube; filtro Clube entre Época e Escalão, com
-  Dados obtidos (azul suave) e Dados FAP (laranja suave) como secções
-  distintas, sem tabela acumulada, sem secção de plantéis e sem atletas
-  visíveis. Tocar em qualquer parte do card da equipa abre acumuladas
-  colectivas e plantel; dentro da equipa, tocar numa atleta abre o perfil
-  individual com foto pequena fixa.
-- **Tipografia forte onde decide.** Pesos 800–900 só em título de ecrã,
-  marcador e KPI; etiquetas com tracking contido; alvos de toque nunca
-  abaixo de 44px por estética. Gradiente só em hero, barra lateral,
-  cabeçalho, bloco de data e estado — com tecto verificado no CSS.
+## 3. Tipografia
 
-## Superfícies de trabalho (premium etapa 2, v8.117.0)
+- **Fonte honesta:** `--hm-font: Inter, system-ui, -apple-system,
+  BlinkMacSystemFont, "Segoe UI", sans-serif`, **sem `@font-face`** e sem
+  fonte descarregada. Inter só aparece se já estiver instalada no
+  aparelho; no iPad/Mac o desenho real é a fonte do sistema. Não afirmar
+  «Inter» como se fosse servida. Títulos de hero em
+  `--hm-font-display: Georgia, "Times New Roman", serif` (serif do
+  sistema, também sem descarga).
+- **Escala:** `--hm-text-xs/sm/md/lg/xl/2xl` = 11/13/14/16/18/21 px;
+  corpo 14 px/1,4. Marcador, relógio e KPI usam `clamp()` próprio
+  (decisão lê-se maior), números sempre `tabular-nums`.
+- **Pesos:** 650–700 corpo forte/etiquetas, 800–900 só título de ecrã,
+  marcador e KPI. Etiquetas uppercase com tracking contido (≤0,1em).
+  Distribuição real medida: 12 px (61 regras), 11 px (58), 13 px (57) —
+  texto pequeno só em etiqueta/denominador, nunca em instrução.
 
-- **Ao vivo em cards com cor.** Cartões elevados com fio de cor por
-  função (Jogo laranja, Plantéis azul, Contexto violeta, Resultado
-  verde, Mapa vermelho), marcador/relógio em vidro no cabeçalho
-  azul-marinho, plantéis adversária vermelha e equipa azul em fundo
-  suave, em campo verde suave, seleccionada laranja. Resultado lê-se
-  por cor: Golo verde cheio, remate azul suave, perda vermelha suave.
-  Layout exacto, ordem, botões e alvos de toque não mudam por estética.
-- **Terminado com hero de marcador.** Marcador final em hero
-  azul-marinho com fio laranja e número dominante; cartões de
-  jogadora/GR elevados, banda de minutos azul (verde na GR).
-- **Relatórios e Vídeo com hero e KPI em cards.** Hub, relatório e
-  vídeo abrem em hero azul-marinho; KPI em cards com fio de cor por
-  métrica; secções em cards, Dados FAP em fundo laranja suave,
-  «Próximo passo» em card azul suave com fio azul. Abas
-  Vídeo/Cortes/Rever/Exportar e controlos YouTube intactos.
-- **Definições em cards.** Cada secção é um card elevado com título
-  legível; caixas de detalhe em superfície suave, campos com borda
-  forte. Nada escondido por estética.
+## 4. Componentes e estados
 
-## Auditoria visual (redesign etapa 5, v8.112.0)
+- **Componentes únicos `hm-*`:** `.hm-btn` (+`-primary`), `.hm-card`/
+  `.hm-card-pad`, `.hm-tabs`/`.hm-tab`, `.hm-chip`, `.hm-map`,
+  `.hm-dialog-*`, `.hm-toast`. Todo o `<button>` nasce `hm-btn`
+  (verificado); variante de cartão assenta no componente comum.
+- **Estados sempre com texto/forma além da cor:** seleccionada com
+  contorno + `aria-pressed`; forma V/E/D com letra; cartões disciplinares
+  com rótulo (Advertência/2'/Desqualificação); cobertura Coach OS com
+  forma (círculo=ok, quadrado=atenção, triângulo=falta) + detalhe;
+  agenda sénior/Sub18/outro com forma de chip distinta no telemóvel,
+  onde o texto do chip some, e detalhe do dia nomeia o escalão.
+- **Vazio/erro/carregamento:** `.emptyState` (tracejado, texto do que
+  falta e próximo passo), `.loadingState` (`role=status`, sem animação
+  em reduced-motion), alertas `.alert`/toast com texto completo,
+  `role=alert` no arranque. Amostra curta mostra numerador/denominador
+  ou `n`; cor de mapa encolhe com a amostra.
+- **Foco:** `:focus-visible` 3 px `--hm-focus` com offset em botões,
+  inputs, selects, summary, links, `[tabindex]` e zonas SVG (stroke).
+  Nenhum `outline:none` sem substituto visível.
+- **Tamanhos fixos contidos:** logos/fotos com caixa fixa igual e
+  iniciais quando falta imagem; perfil com foto pequena fixa e
+  histórico aberto. Cards de atleta sucintos: minutos/confiança/
+  contribuição em células próprias com cor de texto explícita nos dois
+  temas, sem parágrafo de eventos.
 
-- **Fixture sintética, quatro combinações.** Claro/escuro × portrait/
-  landscape em Hoje, Calendário, Ao vivo, Jogos, Equipas, Vídeo,
-  Relatórios, Definições, Atletas, Treino, Mais, jogo terminado,
-  colectiva, perfil e leitura ao vivo. Overflow horizontal: zero nas
-  100 capturas. Capturas simuladas não são prova Safari/iPad/Mac.
-- **Contraste e toque.** Texto/fill primário separados no escuro,
-  muted legível sobre superfícies/selecção, estados Plus/Minus, forma,
-  ranks, FAP e KPI escuros corrigidos; toggle da sidebar e links de
-  vídeo com alvo mínimo de 44px.
-- **Sem restos amadores.** Barra de bloqueio ao vivo, alertas e heroes
-  de Mapas/Time Line/terminado/colectiva planos; overlay de perfil/
-  terminado acima da sidebar em landscape. Ordem, controlos, alvos de
-  registo, definições estatísticas e dados intactos.
+## 5. Layout e espacamento
 
-## Ao vivo
+- **Escala de espaço:** `--hm-space-1..6` = 4/8/12/16/20/24 px. Uso real
+  ainda maioritariamente literal (12 px ×344, 8 px ×292, 16 px ×158 em
+  padding/margin/gap): migrar para tokens quando se tocar na regra, sem
+  reescrever layout por estética.
+- **Grelhas que não transbordam:** `minmax(min(Npx,100%),1fr)` (37 usos),
+  `min-width:0` em cards/colunas, `overflow-x:clip` na página, tabelas
+  largas dentro de `.tableWrap` com scroll próprio. Nomes longos com
+  `overflow-wrap:anywhere` (jogadora, equipa, calendário); truncagem
+  com reticências só em chip de agenda/gestão, com detalhe completo ao
+  tocar.
+- **Ao vivo — Um só dashboard.** Linha 1: Jogo à esquerda, Alvos/Alertas
+  à direita. Linha 2: dois plantéis lado a lado, adversária à esquerda e
+  equipa do André à direita, «Em campo x/7» primeiro e Banco abaixo,
+  foto/número/nome/posição, Entrar/Sair/GR próprios, máximo 7 incluindo
+  GR, minutos das duas. Linha 3: registo e leitura. **Campo sempre normal**, nunca espelhado; na recolha só Bloco Sofrido e Roubo Sofrido
+  (a tocada sofreu, depois escolhe-se quem fez, conta para as duas).
+  Modos (scouting focado, registo rápido, destino na baliza, cartões)
+  só em Definições; explicações só na FAQ.
+- **Consulta:** Hoje é o fim de semana (sénior/Sub18 separados, à
+  segunda passa ao seguinte, sem checklist); Clubes só cards de equipas
+  (plantel ao tocar), Dados obtidos e Dados FAP separados; Calendário
+  em agenda mensal com detalhe do dia; Campeonatos em cards; Coach OS
+  uma página de decisão com âncoras, sem score inventado; Gestão com
+  menu agrupado e uma «Equipa a trabalhar».
 
-- **Um só dashboard.** Linha 1: Jogo à esquerda, Alvos pré-jogo e Alertas ao
-  vivo à direita. Linha 2: só os dois plantéis lado a lado a toda a largura,
-  adversária à esquerda e equipa do André à direita. Linha 3: registo e
-  leitura. Controlos ao vivo só existem na aba Ao vivo.
-- **Plantel lê-se em campo primeiro.** «Em campo x/7» no topo e Banco abaixo,
-  nas duas equipas, com foto circular, número, nome e posição. Tocar no
-  cartão selecciona equipa e jogadora; Entrar, Sair e GR são botões próprios.
-  Máximo 7 por equipa incluindo GR; minutos das duas equipas.
-- **Substituição sem adivinhar.** Entrar no banco arma a troca e mostra quem
-  está pronta a entrar; tocar em quem sai completa a troca no mesmo lugar.
-  Cancelar não muda nada. GR só entra marcada como GR.
-- **Recolha guiada.** Atleta → Resultado → mapa/selector → plantéis, com o
-  ecrã a mover-se sozinho para o passo seguinte e marcador/relógio sempre
-  visíveis. Na recolha só existem Bloco Sofrido e Roubo Sofrido: a tocada
-  sofreu, depois escolhe-se quem fez, e conta para as duas.
-- **Campo sempre normal.** Nunca espelhado: Esq à esquerda e Dir à direita
-  nas duas partes. Mapa de remates nas quatro linhas do André, contido no
-  ecrã, com CA1, CA2, CA3, 7m e BA em botões grandes ao lado. Desenhos de
-  campo e baliza são de andebol oficial, não de futebol.
-- **Bloqueio ao vivo.** Sem jogo activo, Ao vivo bloqueada e o resto aberto;
-  criar/preparar/retomar abre Ao vivo e bloqueia o resto até Fim do jogo.
-  Saída de emergência confirma forte e deixa o jogo retomável.
-- **Modos só em Definições.** Scouting focado e registo rápido ligam e
-  desligam só em Definições; extras opcionais (heatmap GR, jogada nomeada,
-  voz) nascem desligados. Definição que o André procura não se esconde em
-  controlos vivem em Definições.
+## 6. Elevacao, raio e movimento
 
-## Consulta e relatórios
+- **Raio:** `--hm-radius-sm/md/lg/xl/pill` = 9/12/18/24/999 px;
+  `--hm-dialog-radius` 16 px. Uso real: 12 px ×156 regras, 16 px ×29,
+  50% ×28 (fotos), 999 px ×28 (pills) — o raio de card efectivo é
+  18–24 px via token; literais 10/14/18/20 px são dívida registada,
+  não escala nova.
+- **Sombra:** `--hm-shadow-sm/md/lg` (claro com brilho interior cream;
+  escuro com brilho ténue). 111 usos via token de 174 declarações;
+  sombras `inset` de fio de cor são função, não elevação.
+- **Movimento:** `--hm-motion-fast` 120 ms, `--hm-motion-med` 220 ms,
+  `--hm-ease: cubic-bezier(.2,.8,.2,1)`. Entrada de painel/card uma vez,
+  sheen/spotlight leves fora do Ao vivo. **Ao vivo estático:**
+  `#panel-live` sem animação nem transição. `prefers-reduced-motion`
+  desliga entrada, sheen, count-up e press; `prefers-reduced-transparency`
+  torna superfícies opacas e tira blur; `prefers-contrast: more` reforça
+  muted/bordas; `forced-colors` usa `Highlight` em selecção/foco.
+- **Gradiente com tecto:** 80 gradientes no CSS (verificado ≤80), só em
+  hero, sidebar, cabeçalho, bloco de data, estado e superfície glass.
 
-- **Coach OS cobertura e entrevista.** Depois dos cards sénior/Sub18, a vista Coach OS em Ferramentas mostra ligações (Drive/FAP/calendário/vídeo), cobertura por época/escalão/equipa/jogos/eventos/atletas/treinos/recuperação/cortes, faltas visíveis e validação de totais por somas independentes. A entrevista guarda só o que os dados não sabem (objectivo/data/meta/referência/hábitos/jogo em destaque por escalão, cor e secções), em fragmento Drive próprio; hábitos marcam-se por dia. Sem fonte de saúde externa.
-- **Coach OS em Ferramentas.** Um ecrã premium por cards/cores, sénior e Sub18
-  separados: próximo jogo com contagem, semana de treinos, carga de
-  minutos/atletas em risco por carga registada, recuperação manual
-  (sono/dor/disponibilidade/prontidão declarados, registo rápido por atleta),
-  prioridades da adversária com amostra e estado da equipa. Sinais
-  descritivos com limiares visíveis; sem score mágico, diagnóstico ou carga
-  muscular inventada.
-- **Hoje é o fim de semana.** Mostra sempre os jogos do fim de semana, sénior
-  e Sub18 em separado, e à segunda-feira passa ao seguinte. Sem checklist de
-  sábado/domingo.
-- **Clubes: uma identidade por equipa.** A página mostra só equipas
-  só em cards, sem agrupamento visual por clube. Tocar na equipa abre acumuladas gerais colectivas e
-  plantel; dentro da equipa, Dados obtidos e Dados FAP ficam separados e
-  tocar na atleta abre só o individual.
-- **Mapas comparáveis.** Mapas das duas equipas lado a lado com nomes reais,
-  filtros Bloco 5 min, Parte, Sistema defensivo, Situação numérica e Tipo,
-  um recorte de cada vez. Acumuladas e por jogo onde o assunto é lido.
-- **Scouting com tendências e playlists.** Barras de quota com
-  denominador, amostra nomeada e playlists tocáveis por jogada/tendência;
-  sem destaque quando a amostra é ruído.
-- **Relatório frio e visual.** Cartões premium, KPIs grandes, barras e
-  gráficos, pontos fortes e fracos sem suavizar, prioridades implementáveis.
-  Nas apresentações do Lusitano, o padrão aprovado é escuro com azul e
-  laranja, capa fotográfica e logo pequeno; não regredir o visual sem ordem.
+## 7. Fazer / nao fazer
 
-## Mudança e defeito
+**Fazer:** cor semântica com texto/forma; denominador/`n` em percentagem,
+ranking e mapa; confronto das duas equipas em toda a leitura; token novo
+só com papel semântico e par claro/escuro medido; corrigir defeito na
+causa, na app, incluindo registos; provar no aparelho em portrait e
+landscape com dados reais antes de dizer «feito».
 
-- Fotografia do André é relatório de defeito: acreditar primeiro no ecrã
-  dele, verificar se o defeito é nosso e corrigir a causa na app, incluindo
-  registos já feitos quando aplicável. Instrução de uso não substitui
-  correcção.
-- Mudança visual prova-se no aparelho em portrait e landscape, com dados
-  reais de tamanho real. Render simulado não vê layout nem toque.
-- Actualização nunca pede apagar dados do Safari, nunca entra em loop de
-  refresh e nunca recarrega durante jogo activo. Rodapé mostra a versão JS
-  realmente carregada; ver `docs/verificacao-ponta-a-ponta.md`.
+**Não fazer:** paleta nova ou tema copiado sem ordem do André; hex novo
+fora de token (orçamento abaixo só desce); estado só por cor; texto
+branco sobre amber/pastel; vidro transparente sobre texto; animação no
+Ao vivo; esconder definição em «Avançado»; duplicar leitura em dois
+sítios; inventar jogadora, minuto, amostra ou destino; pedir apagar
+dados do Safari para actualizar.
 
-## Glass premium (v8.121.0)
+**Mudança e defeito:** fotografia do André é relatório de defeito —
+acreditar primeiro no ecrã dele, verificar se é nosso e corrigir a
+causa. Render simulado não vê layout nem toque; publicado não é visto
+(rodapé mostra a versão JS realmente carregada).
 
-Referência trazida pelo André a 25 Dez 2026: «Adorei este design e
-paleta de cores, e com aspeto glass» — slate, teal, sage, mint, cream
-e amber sobre dashboard escuro em cards.
+## 8. Responsivo e toque
 
-- **Paleta e aurora.** Fundo ardósia/verde-acinzentado com aurora subtil
-  teal, sage e amber; heroes slate→teal→sage com fio amber; títulos de
-  ecrã em serif elegante, números e controlos sempre em fonte limpa forte.
-- **Vidro fumado legível.** Cards de Hoje/Coach OS, Calendário, Ao vivo,
-  Jogos, Clubes, Relatórios, Vídeo e Definições são gradiente fumado
-  quase opaco com brilho interior e sombra real — nunca vidro transparente
-  a lavar texto ou alertas no pavilhão. Cor continua semântica: teal/azul
-  informação e equipa de referência, mint/verde positivo, violeta xG,
-  amber atenção/selecção, vermelho adversária/perigo.
-- **Sidebar cápsula.** Em landscape largo a barra lateral flutua como
-  cápsula arredondada e recolhe para ícones; em portrait/telemóvel a barra
-  inferior é cápsula flutuante. Bloqueio ao vivo e ordem intactos.
-- **Blur com tecto.** `backdrop-filter` só em cabeçalho, navegação e KPI
-  de hero (verificado no CSS), para não pesar no iPad nem no registo ao
-  vivo. Popups, toasts e perfil são opacos, sem blur.
-- **Acessibilidade.** Claro/escuro, portrait/landscape, contraste
-  reforçado e transparência reduzida têm regras próprias; alvos de toque,
-  layout, ordem e controlos não mudam por estética.
-- **Cards de atleta sucintos (foto André, 25 Dez 2026).** Minutos,
-  confiança e contribuição/60 são células glass próprias com texto
-  `--hm-text` explícito nos dois temas — nunca texto branco herdado sobre
-  célula clara nem gradiente escondido atrás das células a aparecer só
-  nos intervalos. O parágrafo longo eventos/blocos/roubos/faltas/7m/
-  exclusões/pontos sai dos cards de atleta ao vivo e jogo terminado;
-  esse detalhe fica na tabela completa/detalhe exacto, perfil e
-  relatórios. GR mantém só linha curta xG/pontos/taxas.
-- **Organização por equipas.** Hoje/Coach OS, Calendário, Jogos, Clubes, perfil e Relatórios mostram clube → equipa e escalão como atributo. Clubes mostra só cards de equipas, sem barra de clube e com filtro por clube; plantel só dentro da equipa. Perfil mostra memberships e carga física total sem juntar rendimento.
-- **Calendário em agenda.** Grelha mensal navegável (anterior/seguinte/Hoje), hoje e dia seleccionado destacados, chips sénior/Sub18 em cores separadas, detalhe do dia tocado com Preparar; filtros país/equipa/competição/fase. Sem lista longa de próximos/resultados.
+- **Breakpoints reais:** landscape ≥900 px (sidebar; Mac/iPad deitado),
+  portrait 700–1024 px (iPad em pé), ≤699/760 px (telemóvel, barra
+  inferior), ≤560/480/430 px (compacto), landscape baixo ≤600 px de
+  altura (Ao vivo). Claro/escuro por `prefers-color-scheme`, sem
+  interruptor próprio.
+- **Toque ≥44 px:** `--hm-control-min` 44 px, `-lg` 52 px; navegação
+  56 px, abas 48 px, plantéis e recolha grandes. Excepções medidas e
+  registadas na auditoria: dia da agenda/gestão em telemóvel estreito
+  (7 colunas não cabem a 44 px de largura a 360 px; altura ≥74 px e
+  detalhe ao tocar) e checkbox de 24 px dentro de etiqueta ≥44 px.
+- **Print:** A4, tokens claros forçados depois do bloco canónico (antes
+  ficavam mortos sob o glass e o escuro imprimia cream sobre branco),
+  controlos fora, cartões sem partir.
+
+## 9. Recibo de fidelidade e orcamentos
+
+Extração dos valores **efectivos** de `app/css/app.css` v8.166.0
+(243 558 B, sha256 `b7156106…`), resolvendo a cascata camada a camada;
+nenhum valor foi inventado nem a paleta mudou.
+
+| Medida | Antes | Depois (etapas 1+2) |
+|---|---|---|
+| `app.css` | 243 558 B | 241 120 B (tecto 245 000 → 242 000) |
+| Definições de token | 290 em ~20 blocos `:root` | 173 em 6 blocos (canónico claro/escuro + contraste/transparência/print) |
+| Hex únicos (total) | 204 | 154 |
+| Hex fora de token | 561 ocorrências / 121 únicos | 505 / 110 |
+| Gradientes / blur | 80 / 13 | 80 / 13 (tectos mantidos) |
+
+- **orcamento decrescente** (ratchet em `scripts/verificar.mjs`):
+  hex únicos ≤154, hardcoded fora de token ≤505 ocorrências e ≤110
+  únicos. Só pode baixar; cor nova entra por token semântico ou mapeia
+  um hardcoded existente — nunca sobe o tecto para acomodar.
+- **O que os hardcoded restantes são** (mapeados por papel): branco de
+  texto sobre fill/hero (`#fff` ×115), azuis históricos de hero/sidebar
+  já substituídos pelo glass mas ainda em regras mortas (`#0a1f3d`,
+  `#12335f`, `#1557a8`, `#1b2a4a`), violetas xG antigos (`#6d28d9`),
+  âmbares de aviso (`#92400e`, `#b45309`, `#ffb340`, `#ff7a1a`), pastéis
+  de estado (`#dbeafe`, `#fef3c7`, `#fee2e2`, `#dcfce7`) e texto de mapa
+  (`#111` sobre heatmap claro, com halo). Etapa 3 pode mapear os mortos
+  sem mudar aspecto; não foi feito aqui para não misturar com Floor.
+- **Contraste medido** (WCAG, superfície composta sobre fundo): claro
+  texto 13,96, muted 6,58, primário 6,45, adversária 6,40, acento 5,23,
+  ok 5,83, violeta 6,83, foco 5,71; escuro texto 10,59, muted 7,62,
+  primário 6,98, adversária 6,85, acento 6,99, ok 7,86, violeta 6,72,
+  foco 6,54 — todos ≥4,5:1, calculado no verificador a cada corrida.
+- **Não provado aqui:** Safari/iPad/Mac reais, screenshot baseline e
+  prova no aparelho. Ver `docs/auditoria-design-etapas1-2.md`.

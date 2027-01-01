@@ -124,9 +124,9 @@ for (const name of pureFiles) {
   const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
   const cssBytes = Buffer.byteLength(css);
   // v8.160.0: +7 KB destino na baliza (picker/consulta partilhada).
-  if (cssBytes > 245000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto glass premium/gestao/plantel-perfil/destino 245000; remover CSS morto/duplicado`);
-  for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#2456c8",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
+  if (cssBytes > 242000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto design etapas1+2 242000 (baixou de 245000 na consolidacao de tokens); remover CSS morto/duplicado`);
+  for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#12647c",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
       "--hm-color-primary:var(--hm-primary)", "--hm-space-4:16px",
@@ -475,8 +475,8 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
 // cabecalho/estado, cor semantica, comportamento intacto.
 {
   const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
-  for(const needle of ["Premium etapa 1 (24 Dez 2026)","--hm-bg:#e9eef6",
-      "--hm-bg:#081426","--hm-radius-lg:16px","--hm-radius-xl:20px",
+  for(const needle of ["Premium etapa 1 (24 Dez 2026)","--hm-bg:#dce8e3",
+      "--hm-bg:#17242e","--hm-radius-lg:18px","--hm-radius-xl:24px",
       "--hm-font:Inter,system-ui",".screenHero{position:relative;overflow:hidden",
       "linear-gradient(128deg,#0a1f3d 0%,#12335f 58%,#1557a8 100%)",
       ".heroStat:first-child{padding-left:14px}",
@@ -1061,4 +1061,107 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
     if(/mutate(?:Game|Store)\([^)]*=>\{[^}]*\bfetch\s*\(/s.test(text))
       throw new Error(path.relative(root,file)+" faz fetch dentro de mutador sem efeito rede");
   }
+}
+
+// Design etapas 1+2 (1 Jan 2027): tokens canonicos fonte unica extraidos
+// do CSS real v8.167.0 sem mudar paleta/aspecto; auditoria jakub+Hallmark
+// so corrige Floor (contraste/foco/toque 44/overflow/cor nunca sozinha).
+// Orcamento hex hardcoded e decrescente (ratchet): so pode baixar, nunca
+// subir para acomodar cor nova fora de token. Antes: 748 ocorrencias /
+// 204 unicos no total, 561/121 fora de definicoes de token, 290 definicoes
+// de token em camadas. Depois da consolidacao: tectos abaixo.
+{
+  const css = fs.readFileSync(path.join(root, "app/css/app.css"), "utf8");
+  const design = fs.readFileSync(path.join(root, "docs/DESIGN.md"), "utf8");
+  const HEX_BUDGET = { totalUnique: 154, hardcodedOcc: 505, hardcodedUnique: 110 };
+  const hexAll = css.match(/#[0-9a-fA-F]{3,8}\b/g) || [];
+  const totalUnique = new Set(hexAll.map(h => h.toLowerCase())).size;
+  const outsideTokens = css.replace(/--[\w-]+\s*:[^;{}]+;/g, "");
+  const hexHard = outsideTokens.match(/#[0-9a-fA-F]{3,8}\b/g) || [];
+  const hardUnique = new Set(hexHard.map(h => h.toLowerCase())).size;
+  if (totalUnique > HEX_BUDGET.totalUnique)
+    throw new Error(`hex unicos ${totalUnique} acima do orcamento design ${HEX_BUDGET.totalUnique}; mapear para token semantico, nao subir o tecto`);
+  if (hexHard.length > HEX_BUDGET.hardcodedOcc || hardUnique > HEX_BUDGET.hardcodedUnique)
+    throw new Error(`hex hardcoded fora de tokens ${hexHard.length} ocorrencias/${hardUnique} unicos acima do orcamento design ${HEX_BUDGET.hardcodedOcc}/${HEX_BUDGET.hardcodedUnique}`);
+  // Fonte unica: um bloco canonico claro + escuro; overrides so por
+  // contexto (contraste, transparencia reduzida, print) depois dele.
+  const rootBlocks = (css.match(/:root\s*\{/g) || []).length;
+  if (rootBlocks > 6)
+    throw new Error(`blocos :root a mais (${rootBlocks}); tokens vivem no bloco canonico design etapa1`);
+  const tokenDefs = (css.match(/--[\w-]+\s*:/g) || []).length;
+  if (tokenDefs > 173)
+    throw new Error(`definicoes de token ${tokenDefs} acima de 173; nao recriar camadas historicas`);
+  for (const dead of ["--hm-bg:#e9eef6", "--hm-bg:#081426", "--hm-bg:#08101f",
+      "--hm-surface:#10223d", "--hm-primary-fill:#2456c8", "--hm-muted:#52657d",
+      "--hm-radius-lg:16px", "@font-face"])
+    if (css.includes(dead))
+      throw new Error("camada historica de tokens voltou: " + dead);
+  for (const needle of ["Design etapas 1+2 (1 Jan 2027)",
+      "fonte unica de tokens", "--hm-slate:#263746", "--hm-teal:#167a7a",
+      "--hm-sage:#8fb8a8", "--hm-amber:#f2b544", "--hm-font:Inter,system-ui",
+      "--hm-font-display:Georgia", "--hm-space-4:16px", "--hm-radius-md:12px",
+      "--hm-control-min:44px", "--hm-motion-fast:120ms",
+      "--hm-live-selected-bg:#dbeafe", "--hm-live-selected-bg:#1e3a8a"])
+    if (!css.includes(needle)) throw new Error("design etapa1 sem " + needle);
+  // Contraste WCAG calculado dos tokens canonicos (superficie composta
+  // sobre o fundo), claro e escuro: texto normal >= 4.5:1.
+  const lum = hex => {
+    let h = hex.slice(1);
+    if (h.length === 3) h = [...h].map(c => c + c).join("");
+    const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) / 255)
+      .map(c => c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+    return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+  };
+  const ratio = (a, b) => {
+    const [hi, lo] = [lum(a), lum(b)].sort((x, y) => y - x);
+    return (hi + 0.05) / (lo + 0.05);
+  };
+  const blend = (fg, alpha, bg) => "#" + [0, 2, 4].map(i =>
+    Math.round(alpha * parseInt(fg.slice(1 + i, 3 + i), 16) +
+      (1 - alpha) * parseInt(bg.slice(1 + i, 3 + i), 16))
+      .toString(16).padStart(2, "0")).join("");
+  const themes = {
+    claro: { bg: "#dce8e3", surface: blend("#fffcf3", 0.94, "#dce8e3"),
+      text: "#1d2b36", muted: "#465f63", primary: "#12647c", away: "#a83232",
+      accent: "#9a5b08", ok: "#1f7049", violet: "#5f4b9b", focus: "#0b6e7e",
+      onAccent: "#3d2703", accentSoft: "#fbeccd" },
+    escuro: { bg: "#17242e", surface: blend("#273a46", 0.94, "#17242e"),
+      text: "#f4f1e6", muted: "#c2d2ca", primary: "#8fd0dd", away: "#ffb0a6",
+      accent: "#f4bd55", ok: "#9fe0b2", violet: "#c9b8ff", focus: "#f2b544",
+      onAccent: "#ffe4ae", accentSoft: "#57431f" }
+  };
+  for (const [theme, t] of Object.entries(themes))
+    for (const fg of ["text", "muted", "primary", "away", "accent", "ok", "violet", "focus"]) {
+      const r = ratio(t[fg], t.surface);
+      if (r < 4.5)
+        throw new Error(`contraste design ${theme} ${fg}/superficie ${r.toFixed(2)} < 4.5`);
+      if (!css.includes(t[fg]))
+        throw new Error(`token de contraste ${theme} ${fg} ${t[fg]} nao esta no CSS canonico`);
+    }
+  for (const fill of ["#12647c", "#a83232", "#8a5207", "#1f7049", "#167a7a", "#5f4b9b"])
+    if (ratio("#ffffff", fill) < 4.5)
+      throw new Error(`branco sobre fill ${fill} abaixo de 4.5`);
+  // Floor etapa2: toque 44, foco visivel, cor nunca sozinha.
+  for (const needle of [".recoveryActions .hm-btn{min-height:44px",
+      ".clipEditCategories label{display:inline-flex;gap:8px;align-items:center;min-height:44px",
+      ".agendaOther{background:var(--hm-accent-fill)",
+      ".agendaSub18{background:var(--hm-violet-fill);border-radius:2px}",
+      ".coverageDot.missing{background:var(--hm-away-fill);clip-path:",
+      ".gestaoBoardSelected{outline:3px solid var(--hm-amber)",
+      ".relTone-green{color:var(--hm-ok)}", ".liveKpi-amber{color:var(--hm-accent)}",
+      ".discWarn{font-size:13px;font-weight:900;color:var(--hm-accent)}",
+      "#panel-live,#panel-live *,#panel-live *::before"])
+    if (!css.includes(needle)) throw new Error("design etapa2 Floor sem " + needle);
+  if (/\.gestaoMonthChip\{[^}]*min-height:32px/.test(css) ||
+      /\.recoveryActions \.hm-btn\{min-height:42px/.test(css))
+    throw new Error("alvo de toque abaixo de 44px voltou (design etapa2)");
+  // DESIGN.md: 9 seccoes da identidade propria + recibo de fidelidade.
+  for (const needle of ["## 1. Tema e identidade", "## 2. Paleta semantica",
+      "## 3. Tipografia", "## 4. Componentes e estados",
+      "## 5. Layout e espacamento", "## 6. Elevacao, raio e movimento",
+      "## 7. Fazer / nao fazer", "## 8. Responsivo e toque",
+      "## 9. Recibo de fidelidade e orcamentos",
+      "sem `@font-face`", "slate", "teal", "sage", "amber",
+      "orcamento decrescente"])
+    if (!design.includes(needle)) throw new Error("DESIGN.md design etapas1+2 sem " + needle);
 }

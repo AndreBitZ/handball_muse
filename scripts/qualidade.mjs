@@ -42,7 +42,7 @@ const mode = process.argv.includes("--completo") ? "completo"
 const BUDGETS = {
   appBytes: 2_778_000,       // destino baliza v8.160.0 +45 KB consciente
   jsBytes: 2_497_000,        // destino baliza v8.160.0 componente partilhado
-  cssBytes: 245_000,         // glass premium + plantel/perfil + destino
+  cssBytes: 242_000,         // design etapas1+2: tokens consolidados (era 245000)
   precacheBytes: 2_767_000,  // destino baliza v8.160.0
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };

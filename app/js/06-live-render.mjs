@@ -1,9 +1,9 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.166.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.166.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.166.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.166.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.167.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.167.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.167.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.167.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.167.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);
@@ -580,7 +580,7 @@ function finishShot(tipo,zona,voiceDest){
   };
   return false;
 }
-// Cartoes disciplinares v8.166.0, como a app antiga de Andre:
+// Cartoes disciplinares v8.167.0, como a app antiga de Andre:
 // amarelo = Advertencia, escuro 2' = Exclusao, vermelho =
 // Desqualificacao. Atleta seleccionada + toque no cartao grava;
 // contadores atleta/equipa e avisos segunda advertencia, terceira

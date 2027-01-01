@@ -1,9 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.166.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.166.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.166.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.166.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.166.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.166.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.167.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.167.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.167.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.167.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.167.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.167.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
