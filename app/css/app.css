@@ -3005,3 +3005,29 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .faqItem>p{margin:0 0 16px;color:var(--hm-text);line-height:1.55;max-width:78ch}
 @media(orientation:portrait),(max-width:760px){.faqSearch{align-items:stretch}.faqItem{padding:2px 13px}}
 @media(prefers-reduced-motion:reduce){.faqItem,.faqSearch input{transition:none!important;animation:none!important}}
+
+/* Recolha v8.170.0: contexto compacto antes dos planteis; resultado/
+   accao ao lado do mapa na mesma linha em landscape; baliza so depois
+   de tocar a zona de campo. */
+.liveContextCard{padding:10px 14px}
+#liveViewRecolha .liveRegisterCol{display:grid;gap:12px}
+.liveContextCard>h2{margin:0 0 6px}
+.liveContextGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:8px 18px;align-items:start}
+.liveContextLabel{margin:2px 0 4px}
+.liveContextCard .row{flex-wrap:wrap}
+.liveContextCard .sit{min-height:44px}
+#posseContext:empty{display:none}
+#posseContext .posseBar{margin:0 0 8px}
+.goalEmergencyRow{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.goalEmergencyRow .res{min-height:56px}
+@media (min-width:980px){
+  #liveViewRecolha .liveRegisterCol{grid-template-columns:minmax(0,.82fr) minmax(0,1.18fr);align-items:start}
+  #liveViewRecolha #courtCard{grid-column:auto}
+}
+@media (max-width:979px){
+  .liveContextGrid{grid-template-columns:minmax(0,1fr)}
+  #liveViewRecolha .liveRegisterCol{grid-template-columns:minmax(0,1fr)}
+}
+@media (max-width:560px){
+  .goalEmergencyRow{grid-template-columns:repeat(2,minmax(0,1fr))}
+}

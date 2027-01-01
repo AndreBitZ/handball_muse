@@ -1,7 +1,7 @@
 // handball_muse gestao modulos: biblioteca e quadro tactico.
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API;
 // estado/helpers partilhados em 41a-gestao-modulos-base.mjs.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.169.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.170.0";
 export function libraryRows(){
 const filters={...S.libraryFilters,
   archived:S.libraryFilters.archived?undefined:false,

@@ -1,10 +1,10 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.169.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.169.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.169.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.169.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.169.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.169.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.170.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.170.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.170.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.170.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.170.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.170.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);
@@ -297,8 +297,10 @@ function renderPlayers(){
         <button type="button" class="hm-btn" id="possePopupCancel">Cancelar</button></div>
         ${rosterHtml(otherTeam)}
       </div></div>`:"";
+    const posseContext=$("posseContext");
+    if(posseContext)posseContext.innerHTML=strip;
     $("liveRosters").className="liveRosters focoPosse"+(ctx.game.fastMode?" fastMode":"");
-    $("liveRosters").innerHTML=strip+rosterHtml(posseTeam)+popup;
+    $("liveRosters").innerHTML=rosterHtml(posseTeam)+popup;
     $("posseSwapBtn").onclick=()=>{ctx._possePopupOpen=false;trocarPosseManual();};
     $("posseOppBtn").onclick=()=>{
       ctx._possePopupOpen=true;renderPlayers();
@@ -318,6 +320,8 @@ function renderPlayers(){
     }
   }else{
     ctx._possePopupOpen=false;
+    const posseContext=$("posseContext");
+    if(posseContext)posseContext.innerHTML="";
     $("liveRosters").className="liveRosters"+(ctx.game.fastMode?" fastMode":"");
     $("liveRosters").innerHTML=rosterHtml("Adversário")+rosterHtml("MinhaEquipa");
   }
@@ -343,11 +347,11 @@ function renderPlayers(){
       const picker=$("goalZonePicker"); if(picker)picker.innerHTML="";
       mostrarMensagem("Jogadora mudou com o destino aberto: remate cancelado, nada gravado. Repete atleta → zona de campo → destino.");
     }
+    if(!ctx.pendingShot){const picker=$("goalZonePicker");if(picker)picker.innerHTML="";}
     save(); renderPlayers();
     const wiz=wizardValido();
     if(wiz&&(wiz.step===1||wiz.step===2))guidedLiveScroll("#seteGuiado");
-    else if(SHOT_RESULTS.includes(ctx.pendingResult)||HandballCourt.goalZoneModeOf(ctx.store)!=="desligado")guidedLiveScroll("#courtCard");
-    else guidedLiveScroll("#results",{offset:48});
+    else guidedLiveScroll("#courtCard");
   });
   document.querySelectorAll("[data-court]").forEach(b=>b.onclick=()=>{
     const team=b.dataset.courtPlayerTeam,key=b.dataset.court;
@@ -535,20 +539,22 @@ const GOAL_ZONES=["Alto Esq","Alto Centro","Alto Dir","Meio Esq","Meio Centro","
 // Bola verde Golo predefinida; tocar alterna X vermelho Defesa; apos
 // cada remate volta a Golo. Celula 1-9 grava o interruptor, moldura
 // grava Poste e a volta grava Fora, sempre resultado canonico
-// Golo/Defesa/"Fora / Poste". Pre-escolher Defesa/Fora nos botoes
-// continua a funcionar (Defesa pre-marca o interruptor; Fora/Poste
-// pre-escolhido grava logo, sem detalhe inventado).
+// Golo/Defesa/"Fora / Poste". Sem botoes de resultado de remate na
+// Recolha: a baliza so aparece depois de tocar a zona de campo;
+// Saltar destino (ou destino desligado) pede o resultado de emergencia.
 function finishShot(tipo,zona,voiceDest){
   const wiz=wizardValido();
   const wizardShot = !!(wiz&&wiz.step===3&&tipo==="7m"&&ctx.game.team===wiz.team);
   const shotExtra = wizardShot?{situacao:"Superioridade",wizardToken:wiz.id}:null;
   const mode=HandballCourt.goalZoneModeOf(ctx.store);
   if(voiceDest&&(voiceDest.zonaBaliza||voiceDest.destinoBaliza))
-    return addEvent(tipo,zona,Object.assign({},shotExtra||{},voiceDest));
-  if(mode==="desligado"||ctx.pendingResult==="Fora / Poste")
+    return addEvent(tipo,zona,Object.assign({},shotExtra||{},
+      {zonaBaliza:voiceDest.zonaBaliza||null,destinoBaliza:voiceDest.destinoBaliza||null}));
+  if(voiceDest&&voiceDest.voiceConfirmed&&
+      (mode==="desligado"||ctx.pendingResult==="Fora / Poste"))
     return addEvent(tipo,zona,shotExtra||undefined);
-  if(ctx.pendingResult&&!["Golo","Defesa"].includes(ctx.pendingResult)){
-    mostrarMensagem("Resultado sem remate já escolhido. Toca no resultado outra vez ou escolhe Golo/Defesa antes da zona de campo.");
+  if(ctx.pendingResult&&!["Golo","Defesa","Fora / Poste"].includes(ctx.pendingResult)){
+    mostrarMensagem("Acção sem remate já escolhida. Conclui essa acção ou toca na jogadora outra vez antes da zona de campo.");
     return false;
   }
   if(!ctx.game.player){mostrarMensagem("Escolhe primeiro a jogadora.");return false;}
@@ -566,15 +572,15 @@ function finishShot(tipo,zona,voiceDest){
   picker.innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>4 · Destino na baliza</b> —
       ${escHtml(ps.team==="MinhaEquipa"?homeLabel():oppLabel())} nº${escHtml(ps.numero)} ${escHtml(nomeCurto(ps.jogadora||""))}
       · ${escHtml(zonaLabel)}.</p>
-    <button type="button" id="goalOutcomeToggle" class="hm-btn goalToggle ${ps.outcome==="Golo"?"golo":"defesa"}"
+    ${mode!=="desligado"&&ctx.pendingResult!=="Fora / Poste"?`<button type="button" id="goalOutcomeToggle" class="hm-btn goalToggle ${ps.outcome==="Golo"?"golo":"defesa"}"
       aria-pressed="${ps.outcome==="Defesa"}" aria-label="Resultado do remate enquadrado: ${ps.outcome}. Tocar alterna Golo e Defesa">${toggleHtml()}</button>
     ${HandballCourt.goalDestinoSvg()}
     <div class="goalFallbackRow">
       <button type="button" class="hm-btn goalPosteBtn" id="goalPosteBtn">Poste</button>
       <button type="button" class="hm-btn goalForaBtn" id="goalForaBtn">Fora</button>
-    </div>
+    </div>`:""}
     <div class="goalSkipRow">
-      ${mode==="opcional"?`<button type="button" class="hm-btn" id="goalZoneSkip">Saltar destino — gravar ${ps.outcome} sem zona da baliza</button>`:""}
+      ${mode==="opcional"?`<button type="button" class="hm-btn" id="goalZoneSkip">Saltar destino</button>`:""}
       <button type="button" class="hm-btn" id="goalZoneCancel">Cancelar remate</button>
     </div>`;
   guidedLiveScroll("#goalZonePicker");
@@ -591,23 +597,19 @@ function finishShot(tipo,zona,voiceDest){
     const ok=addEvent(ps.tipo,ps.zona,Object.assign({},ps.extra||{},extraDest));
     if(ok){
       ctx.pendingShot=null;
-      const ev=ctx.game.events[ctx.game.events.length-1];
-      picker.innerHTML=`<div class="goalConfirm" data-goal-confirm="${escHtml(HandballCourt.outcomeKindOf(ev))}">
-        <p class="hint"><b>${escHtml(resultLabel(ev.resultado))}</b> · ${escHtml(zonaLabel)} → ${escHtml(HandballCourt.destinoLabel(ev)||"sem destino registado")}
-</p>
-        ${HandballCourt.trajectoriaSvg(ev)}</div>`;
+      picker.innerHTML="";
     }
     return ok;
   };
   const toggle=$("goalOutcomeToggle");
-  toggle.onclick=()=>{
+  if(toggle)toggle.onclick=()=>{
     ps.outcome=ps.outcome==="Golo"?"Defesa":"Golo";
     toggle.className="hm-btn goalToggle "+(ps.outcome==="Golo"?"golo":"defesa");
     toggle.innerHTML=toggleHtml();
     toggle.setAttribute("aria-pressed",String(ps.outcome==="Defesa"));
     toggle.setAttribute("aria-label","Resultado do remate enquadrado: "+ps.outcome+". Tocar alterna Golo e Defesa");
     const skip=$("goalZoneSkip");
-    if(skip)skip.textContent="Saltar destino — gravar "+ps.outcome+" sem zona da baliza";
+    if(skip)skip.textContent="Saltar destino";
   };
   picker.querySelectorAll("[data-goal-cell]").forEach(b=>{
     const pick=()=>record(ps.outcome,{zonaBaliza:b.dataset.goalCell,destinoBaliza:null});
@@ -619,15 +621,42 @@ function finishShot(tipo,zona,voiceDest){
     b.onclick=pick;
     b.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};
   });
-  $("goalPosteBtn").onclick=()=>record("Fora / Poste",{zonaBaliza:null,destinoBaliza:"poste"});
-  $("goalForaBtn").onclick=()=>record("Fora / Poste",{zonaBaliza:null,destinoBaliza:"fora"});
+  if($("goalPosteBtn"))$("goalPosteBtn").onclick=()=>record("Fora / Poste",{zonaBaliza:null,destinoBaliza:"poste"});
+  if($("goalForaBtn"))$("goalForaBtn").onclick=()=>record("Fora / Poste",{zonaBaliza:null,destinoBaliza:"fora"});
+  const emergency=()=>{
+    if(ctx.pendingShot!==ps)return;
+    picker.innerHTML=`<p class="hint" style="margin:12px 0 4px"><b>Resultado do remate</b> —
+        ${escHtml(ps.team==="MinhaEquipa"?homeLabel():oppLabel())} nº${escHtml(ps.numero)} ${escHtml(nomeCurto(ps.jogadora||""))}
+        · ${escHtml(zonaLabel)}.</p>
+      <div class="goalEmergencyRow" role="group" aria-label="Resultado do remate sem destino na baliza">
+        <button type="button" class="hm-btn res golo ${ps.outcome==="Golo"?"sel":""}" data-emergency-result="Golo">● Golo</button>
+        <button type="button" class="hm-btn res remate ${ps.outcome==="Defesa"?"sel":""}" data-emergency-result="Defesa">✕ Defesa</button>
+        <button type="button" class="hm-btn res" data-emergency-result="Poste">Poste</button>
+        <button type="button" class="hm-btn res" data-emergency-result="Fora">Fora</button>
+      </div>
+      <div class="goalSkipRow"><button type="button" class="hm-btn" id="goalZoneCancel">Cancelar remate</button></div>`;
+    picker.querySelectorAll("[data-emergency-result]").forEach(b=>b.onclick=()=>{
+      const r=b.dataset.emergencyResult;
+      if(r==="Poste"||r==="Fora")record("Fora / Poste",{zonaBaliza:null,destinoBaliza:r.toLowerCase()});
+      else record(r,{zonaBaliza:null,destinoBaliza:null});
+    });
+    $("goalZoneCancel").onclick=()=>{
+      ctx.pendingShot=null;ctx.pendingResult=null;picker.innerHTML="";
+      mostrarMensagem("Remate cancelado. Nada foi gravado.");
+      guidedLiveScroll("#liveRostersCard");
+    };
+    guidedLiveScroll("#goalZonePicker");
+  };
   const skip=$("goalZoneSkip");
-  if(skip)skip.onclick=()=>record(ps.outcome,{zonaBaliza:null,destinoBaliza:null});
+  if(skip)skip.onclick=emergency;
   $("goalZoneCancel").onclick=()=>{
     ctx.pendingShot=null;ctx.pendingResult=null;picker.innerHTML="";
     mostrarMensagem("Remate cancelado. Nada foi gravado.");
     guidedLiveScroll("#liveRostersCard");
   };
+  // Destino desligado ou resultado Fora/Poste vindo da voz sem detalhe:
+  // a baliza nao aparece; pede-se so o resultado de emergencia.
+  if(mode==="desligado"||ctx.pendingResult==="Fora / Poste")emergency();
   return false;
 }
 // Cartoes disciplinares v8.167.0, como a app antiga de Andre:
@@ -694,15 +723,12 @@ function renderDisciplineCards(){
 function renderResults(){
   const cls = r => r==="Golo" ? "golo" : SHOT_RESULTS.includes(r) ? "remate" :
     ["Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido"].includes(r) ? "perda" : "";
-  $("results").innerHTML = RESULTS.filter(r=>r!=="Bloco"&&r!=="Roubo Feito"&&r!=="Time-out"&&
+  $("results").innerHTML = RESULTS.filter(r=>!SHOT_RESULTS.includes(r)&&r!=="Bloco"&&r!=="Roubo Feito"&&r!=="Time-out"&&
     !DISC_CARDS.some(c=>c.resultado===r)).map(r =>
     `<button class="hm-btn res ${cls(r)} ${ctx.pendingResult===r?"sel":""}" data-r="${r}" >${resultLabel(r)}</button>`).join("");
   document.querySelectorAll("#results .res").forEach(b => b.onclick = () => {
     ctx.pendingResult = b.dataset.r;
-    if(SHOT_RESULTS.includes(ctx.pendingResult)){ renderResults();
-      $("flowHint").innerHTML = '<span class="warn">Agora toca na zona de campo.</span>';
-      guidedLiveScroll("#courtCard");
-    } else addEvent(null,null);
+    addEvent(null,null);
   });
   renderDisciplineCards();
 }
@@ -715,9 +741,7 @@ function renderCourt(){
     + `<g transform="scale(30)">${HandballCourt.halfCourtLinesSvg()}</g>`;
   document.querySelectorAll(".zone").forEach(r => {
     const pick=() => {
-      if(!ctx.pendingResult&&HandballCourt.goalZoneModeOf(ctx.store)==="desligado"){
-        mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
-      if(!ctx.game.player){ mostrarMensagem("Escolhe primeiro a jogadora."); return; }
+      if(!ctx.game.player){ mostrarMensagem("Escolhe primeiro a jogadora."); guidedLiveScroll("#liveRostersCard"); return; }
       finishShot(r.dataset.tipo, r.dataset.zona); };
     r.onclick=pick;
     r.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();pick();}};
@@ -725,9 +749,7 @@ function renderCourt(){
   const specialLabel={"CA 1ª":"CA1","CA 2ª":"CA2","CA 3ª":"CA3","7m":"7m","BA":"BA"};
   $("specialShots").innerHTML = SPECIAL.map(s => `<button class="hm-btn res" data-tipo="${s}" title="${s}" aria-label="${s}">${specialLabel[s]||s}</button>`).join("");
   document.querySelectorAll("#specialShots .res").forEach(b => b.onclick = () => {
-    if(!ctx.pendingResult&&HandballCourt.goalZoneModeOf(ctx.store)==="desligado"){
-      mostrarMensagem("Escolhe primeiro o resultado do remate."); return; }
-    if(!ctx.game.player){ mostrarMensagem("Escolhe primeiro a jogadora."); return; }
+    if(!ctx.game.player){ mostrarMensagem("Escolhe primeiro a jogadora."); guidedLiveScroll("#liveRostersCard"); return; }
     finishShot(b.dataset.tipo, null); });
 }
 function teamStats(team){

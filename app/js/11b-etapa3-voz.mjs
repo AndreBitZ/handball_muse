@@ -1,6 +1,6 @@
 // handball_muse modulo 11b-etapa3-voz.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.169.0";
-import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.169.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.170.0";
+import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.170.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const finishShot = (...args) => callModule("finishShot", ...args);
@@ -147,8 +147,8 @@ function confirmVoicePreview(){
   ctx.pendingResult=cmd.resultado;
   if($("voicePreview"))$("voicePreview").hidden=true;
   const gravou=SHOT_RESULTS.includes(cmd.resultado)
-    ? finishShot(cmd.tipo,cmd.zona,(cmd.zonaBaliza||cmd.destinoBaliza)
-        ? {zonaBaliza:cmd.zonaBaliza||null,destinoBaliza:cmd.destinoBaliza||null} : undefined)
+    ? finishShot(cmd.tipo,cmd.zona,{voiceConfirmed:true,
+        zonaBaliza:cmd.zonaBaliza||null,destinoBaliza:cmd.destinoBaliza||null})
     : addEvent(cmd.tipo,cmd.zona);
   if($("voiceStatus"))$("voiceStatus").textContent=gravou
     ? "Evento gravado após confirmação: "+voicePreviewText(cmd)

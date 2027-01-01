@@ -19,7 +19,7 @@ Aplicam-se à letra na folha muse_andebol, na web app e em todos os relatórios.
   grava **Poste** automático; tocar **fora esquerda/direita/cima** grava
   **Fora** automático. Botões explícitos Poste/Fora são o recurso.
 - Definição **desligado / opcional (predefinido) / obrigatório**. No opcional,
-  **Saltar** grava o Golo/Defesa do interruptor sem destino, sem atrasar.
+  **Saltar destino** pede o resultado de emergência (Golo/Defesa/Poste/Fora) sem zona da baliza. A baliza só aparece depois de tocar a zona de campo; contexto compacto fica antes dos plantéis e resultado/acção ao lado do mapa, sem botões Golo/Defesa/Fora-Poste na Recolha.
   Migração: sem modo guardado fica opcional (o desligado antigo era
   indistinguível do defeito); desligar passa a ser explícito e preservado.
 - Guarda-se `zonaBaliza` "1"–"9" em Golo/Defesa e `destinoBaliza`
