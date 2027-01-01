@@ -1,7 +1,7 @@
 // handball_muse nucleo lazy: relatorios/leitura/treino/pos-jogo so quando
 // abertos (bloco C, extraido de contexto.mjs sem mudar comportamento).
-import { ctx, registerModule } from "./contexto.mjs?v=v8.172.0";
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.172.0";
+import { ctx, registerModule } from "./contexto.mjs?v=v8.173.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.173.0";
 
 const LAZY_FILES = {
   relatorios: ["./05-relatorios-fap.mjs"],
@@ -19,7 +19,10 @@ const LAZY_FILES = {
   // nucleo porque store/sync/apagamentos precisam dos metadados.
   posjogo: ["./24-cortes-automaticos.mjs", "./25-revisao-cortes.mjs",
     "./26-exportacao-cortes.mjs", "./27-consulta-cortes.mjs",
-    "./31-video-abas-nvidia.mjs"]
+    "./31-video-abas-nvidia.mjs"],
+  // Analise de video (v8.173.0): fora do arranque/Ao vivo; a Recolha
+  // reutilizada ja esta no nucleo.
+  analiseVideo: ["./47-analise-video.mjs"]
 };
 const POSJOGO_APIS = [
   ["24-cortes-automaticos.mjs", "HandballAutomaticClips"],
@@ -93,7 +96,7 @@ export function prefetchLazy() {
   if (ctx.game && !ctx.game.finished) return;
   // Pos-jogo nunca entra no prefetch: nao pesar arranque/registo no iPad.
   const run = () => {
-    const p = ensureLazy(LAZY_MODULES.filter(n => n !== "posjogo" && n !== "gestao" && n !== "campeonatos" && n !== "baseDados"));
+    const p = ensureLazy(LAZY_MODULES.filter(n => n !== "posjogo" && n !== "gestao" && n !== "campeonatos" && n !== "baseDados" && n !== "analiseVideo"));
     if (p) p.catch(() => {});
   };
   if (typeof requestIdleCallback === "function") requestIdleCallback(run, { timeout: 5000 });

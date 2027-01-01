@@ -8,7 +8,13 @@ HTML; o CSS vive em `app/css/app.css` e o JavaScript em `app/js/*.js`.
 Os módulos gigantes de ecrã foram partidos sem mudar comportamento:
 Ao vivo `06c`–`06g`, Equipas/Perfil `04a`–`04d` + `08a/08e/08f`,
 Vídeo `07c`–`07i`, Drive `07a` + `09d`–`09h`, Definições
-`07b`/`08c`/`08g`/`09i`/`09c`. Os ficheiros históricos
+`07b`/`08c`/`08g`/`08h` (FAQ, partido de `08g` em v8.173.0)/`09i`/`09c`.
+Análise de vídeo de duas adversárias (v8.173.0): `47-analise-video.mjs`
+lazy — YouTube em cima + Recolha do Ao vivo movida por baixo, âncoras
+das metades/relogio, timestamp por evento, pausar-ao-registar; jogo
+marcado `analiseVideo` fora das estatísticas próprias, dentro do
+scouting/tendências; Mac Principal cria/edita, iPad consulta; sync só
+metadados (jogo+pós-jogo), vídeo nunca na Drive. Os ficheiros históricos
 (`04-jogos-equipas-perfis.mjs`, `06b-live-leitura.mjs`,
 `07-export-drive-config.mjs`, `08-tabs-consulta.mjs`,
 `08b-consulta-abas.mjs`, `09b-drive-merge-sync.mjs`) são só entradas

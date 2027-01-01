@@ -1,11 +1,11 @@
 // handball_muse 14-fase4-core.mjs - Fase 4 (desempenho e leitura), nucleo puro.
 // Agregados em cache local, mapas temporais, replay por eventos e playlists.
 // Sem dados embebidos, sem Drive: a cache e derivada e nunca e verdade.
-import { APP_VERSION } from "./00b-versao.mjs?v=v8.172.0";
-import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.172.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
+import { APP_VERSION } from "./00b-versao.mjs?v=v8.173.0";
+import { SHOT_RESULTS, xgOf, zoneOfEvent, ratingOfPoints, ratingBreakdown, goalkeeperRatingBreakdown, pairInfo, pairPoints, pointsOf, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceCompleteEvent, semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { normalizeGenero, escalaoBase } from "./00f-ecra-escalao.mjs?v=v8.173.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.173.0";
 
 const PERDAS = ["Perda Bola", "Falha Técnica", "Roubo Sofrido"];
 export const ZONE_LABELS = ["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir",
@@ -17,7 +17,7 @@ export function hashGame(g) {
   const mix = s => { s = String(s ?? ""); for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } h ^= 0x2f; h = Math.imul(h, 0x01000193); };
   mix(g && g.id); mix(g && g.teamName); mix(g && g.oppName); mix(g && g.clubId); mix(g && g.teamEntityId); mix(g && g.oppClubId); mix(g && g.oppTeamEntityId); mix(g && g.season); mix(g && g.escalao); mix(g && g.genero);
   mix(g && g.competition); mix(g && g.date); mix(g && g.jornada); mix(g && g.gr); mix(g && g.grAdv);
-  mix(g && g.finished ? 1 : 0); mix(g && g.teste ? 1 : 0);
+  mix(g && g.finished ? 1 : 0); mix(g && g.teste ? 1 : 0); mix(g && g.analiseVideo ? 1 : 0);
   for (const team of ["MinhaEquipa","Adversário"]) {
     mix("plantel:"+team);
     for (const pl of ((g && g.rosters && g.rosters[team]) || [])) {
@@ -48,9 +48,10 @@ export function aggregateGames(inputGames, options={}) {
   const finishedOnly=opts.finishedOnly!=null?!!opts.finishedOnly:raw.length!==1;
   const norm=v=>semAcentos(String(v||"")).toLowerCase().trim();
   const scopeOf=g=>`${g.season||"epoca-desconhecida"}|${g.escalao||"escalao-desconhecido"}`;
-  let excludedTest=0,excludedUnfinished=0,excludedScope=0;
+  let excludedTest=0,excludedUnfinished=0,excludedScope=0,excludedAnalise=0;
   const games=raw.filter(g=>{
     if(g.teste&&!opts.allowTest){excludedTest++;return false;}
+    if(g.analiseVideo&&!opts.allowAnaliseVideo){excludedAnalise++;return false;}
     if(finishedOnly&&!g.finished){excludedUnfinished++;return false;}
     if(opts.escalao&&norm(g.escalao)!==norm(opts.escalao)){excludedScope++;return false;}
     if(opts.escalaoBase&&escalaoBase(g.escalao)!==opts.escalaoBase){excludedScope++;return false;}
@@ -347,7 +348,7 @@ export function aggregateGames(inputGames, options={}) {
   Object.values(teams).forEach(t=>{if(teamNames[t.name]===1)alias(teams,t.name,t);});
   const cipaCounts={}; Object.values(players).forEach(p=>{if(p.cipa)cipaCounts[p.cipa]=(cipaCounts[p.cipa]||0)+1;});
   Object.values(players).forEach(p=>{if(p.cipa&&cipaCounts[p.cipa]===1)alias(players,p.cipa,p);});
-  const scope={gamesIncluded:games.length,excludedTest,excludedUnfinished,excludedScope,
+  const scope={gamesIncluded:games.length,excludedTest,excludedAnalise,excludedUnfinished,excludedScope,
     finishedOnly,escaloes:[...new Set(games.map(g=>g.escalao||""))],
     seasons:[...new Set(games.map(g=>g.season||""))],
     competitions:[...new Set(games.map(g=>g.competition||""))],

@@ -1,5 +1,5 @@
-import{normalizeEscalao}from"./00f-ecra-escalao.mjs?v=v8.172.0";
-import { createGestaoCsv, createGestaoCobertura } from "./39c-gestao-csv.mjs?v=v8.172.0";
+import{normalizeEscalao}from"./00f-ecra-escalao.mjs?v=v8.173.0";
+import { createGestaoCsv, createGestaoCobertura } from "./39c-gestao-csv.mjs?v=v8.173.0";
 export function createGestaoRelatorios(deps){
 const {isObj, clone, text, stamp, dateOnly, keyText, stampOrDate, numOrNull, pctOf, seasonOfDate, gestaoAddDays, gestaoWeekMonday, gestaoAthleteKey,
 normalizeGestao, normalizeGestaoEvent, normalizeGestaoRecord, gestaoOccurrences, gestaoWeekSummary, gestaoCounts, gestaoConvocatoriaText, GESTAO_COLLECTIONS, myTeamsForSeason, activeTeamsForSeason, gestaoRecordInSelection, GESTAO_RECORD_STRUCTURED_FIELDS, STRUCTURED_VALUE_FIELDS, appendGestaoAudit, gestaoAuditEntry, stampLocalEdit}=deps;
@@ -387,7 +387,7 @@ if(!p)return;countedTrainings.add(t.id);
       b.trainMinutes+=min;b.rpeDenominator++;
       if(Number(p.carga)>0){b.rpeKnown++;b.rpeLoad+=Math.round(Number(p.carga)*min);}}
     else b.absent++;});
-(store?.games||[]).filter(game=>game?.finished&&!game.teste&&!game.isTest)
+(store?.games||[]).filter(game=>game?.finished&&!game.teste&&!game.analiseVideo&&!game.isTest)
   .forEach(game=>{const date=dateOnly(game.date);
     if(!date||date<from||date>to)return;
     const roster=game.rosters?.MinhaEquipa||[];
@@ -816,7 +816,7 @@ if(type==="anuncio"){
     draft.message||draft.notes||""].filter(Boolean).join("\n"):
     "ANÚNCIO\nSem rascunho de anúncio neste escalão.";}
 if(type==="resumo-pos-jogo"){
-  const games=(store?.games||[]).filter(gm=>gm.finished&&!gm.teste&&
+  const games=(store?.games||[]).filter(gm=>gm.finished&&!gm.teste&&!gm.analiseVideo&&
     !gm.isTest&&escalaoEq(gm.escalao,escalao||gm.escalao))
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const game=opts.gameId?games.find(gm=>String(gm.id)===String(opts.gameId)):

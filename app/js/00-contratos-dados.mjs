@@ -1,5 +1,5 @@
 // @ts-check
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.172.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.173.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";
@@ -93,6 +93,9 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.172.0";
     if(e.t===undefined||e.t===null||!isNum(e.t)||e.t<0||e.t>3600)
       err(r,"evento tempo real: tempo fora de 0-3600");
     if([1,2].indexOf(e.parte)<0)err(r,"evento tempo real: parte obrigatoria 1-2");
+    if(e.videoSegundo!==undefined&&e.videoSegundo!==null&&
+       (!isNum(Number(e.videoSegundo))||Number(e.videoSegundo)<0))
+      err(r,"evento tempo real: videoSegundo invalido");
     if(e.resultado!=="Time-out"&&e.numero==null&&!e.jogadora&&!e.cipa)
       err(r,"evento tempo real: jogadora obrigatoria");
     return finish(r);
@@ -203,7 +206,7 @@ import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.172.0";
       warn(r,"relogio: batimento anterior ao arranque");
     if(g.finished&&g.clockStart)
       err(r,"ciclo: jogo terminado com relogio a correr");
-    ["finished","_clockStarted","clockRecoveredPaused","teste","isTest"].forEach(function(k){
+    ["finished","_clockStarted","clockRecoveredPaused","teste","isTest","analiseVideo"].forEach(function(k){
       if(g[k]!==undefined&&typeof g[k]!=="boolean")
         warn(r,"ciclo: "+k+" nao booleano");
     });

@@ -1,6 +1,6 @@
 // Metadados por jogo, fusao por campo, tombstones, scrub e resumo.
-import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.172.0";
-import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.172.0";
+import { POSTGAME_SCHEMA_VERSION, VIDEO_MARGIN_CATEGORIES, clampMargin, cleanSecond, cleanText, cleanToken, clone, eventPartAndSecond, isObj, iso, normalizeCalibrationPoints, normalizeClip, normalizeClipSelections, normalizeDeletedCalibrationPoints, normalizeExportRecords, normalizeFieldVersions, normalizeLocalMp4Reference, normalizeVideoMargins, numOrNull, parseHostedVideoUrl, privacyConfirmationKey, sanitizePostgameVideoUrl, sanitizeUnknown, videoMarginForEvent, mergeUnknown, withUnknown } from "./22a-posjogo-base.mjs?v=v8.173.0";
+import { mergeLocalAnalysis, mergeAiPoc, mergeTrackingPoc, normalizeLocalAnalysis, normalizeAiPoc, normalizeTrackingPoc } from "./22b-posjogo-analise.mjs?v=v8.173.0";
 
 const interpOff=(a,x)=>{const p=[...a].sort((u,v)=>u.x-v.x);
  if(x<=p[0].x)return p[0].off;if(x>=p[p.length-1].x)return p[p.length-1].off;
@@ -15,7 +15,10 @@ export function eventVideoWindow(metadata,event){
  const ra=pts.filter(p=>p.realSecond!=null)
   .map(p=>({x:p.realSecond,off:p.videoSecond-p.realSecond}));
  let sec,mode,conf,anchors;
- if(real!==null&&ra.length){sec=real+interpOff(ra,real);mode="real";
+ const direct=event?.videoSegundo!=null&&isFinite(Number(event.videoSegundo))&&
+  Number(event.videoSegundo)>=0?Number(event.videoSegundo):null;
+ if(direct!==null){sec=direct;mode="video-direto";anchors=0;conf="alta";}
+ else if(real!==null&&ra.length){sec=real+interpOff(ra,real);mode="real";
   anchors=ra.length;conf=anchors>=2?"alta":"media";}
  else if(pts.length){sec=at.eventSecond+interpOff(
   pts.map(p=>({x:p.eventSecond,off:p.impliedOffset})),at.eventSecond);

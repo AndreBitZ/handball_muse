@@ -1,16 +1,16 @@
 // handball_muse dominio drive: 09e-drive-merge.mjs (etapa 4, extraido de 09b-drive-merge-sync.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.172.0";
-import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.172.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.172.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.172.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.172.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.172.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.172.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.173.0";
+import { slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballFragments } from "./13-fragmentos-drive.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.173.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.173.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.173.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.173.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.173.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.173.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.173.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.173.0";
 const $ = (...args) => callModule("$", ...args);
 const CLOUD_DATABASE_NAME = ctx.CLOUD_DATABASE_NAME;
 const CLOUD_OFFICIAL_NAME = ctx.CLOUD_OFFICIAL_NAME;
@@ -61,7 +61,7 @@ const localDatabaseSummary = (...args) => callModule("localDatabaseSummary", ...
 // handball_muse modulo 09b-drive-merge-sync.js - Merge, integridade, payload e sincronizacao Drive.
 
 // ---- Etapa 1 pos-jogo: seguranca iPad/Mac ----
-import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.172.0";
+import { currentWriter } from "./09d-drive-inspeccao.mjs?v=v8.173.0";
 export function linkAthletesToRosters(){
   const atletas=Object.values(ctx.store.atletas||{});
   if(!atletas.length) return;
@@ -410,7 +410,7 @@ export async function sha256Hex(text){
   const buf=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(text));
   return [...new Uint8Array(buf)].map(b=>b.toString(16).padStart(2,"0")).join("");
 }
-export function isShellGame(g){ return !!g&&!g.teste&&!g.finished&&(!Array.isArray(g.events)||g.events.length===0); }
+export function isShellGame(g){ return !!g&&!g.teste&&!g.analiseVideo&&!g.finished&&(!Array.isArray(g.events)||g.events.length===0); }
 export function syncGames(){ return ctx.store.games.filter(g=>!g.teste&&(!isShellGame(g)||g.id===ctx.store.activeGameId)); }
 export function syncStoreView(){
   const games=syncGames();

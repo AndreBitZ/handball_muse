@@ -1,11 +1,11 @@
 // handball_muse dominio ao-vivo: 06e-live-eventos.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.172.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.172.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.173.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.173.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.173.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -43,8 +43,8 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.172.0";
-import { render } from "./06g-live-render.mjs?v=v8.172.0";
+import { fmt2, grForShot, grZoneLabel, liveExact, liveKpi } from "./06c-live-resumo.mjs?v=v8.173.0";
+import { render } from "./06g-live-render.mjs?v=v8.173.0";
 // __HM_BODY__
 // Etapa 1: edicao geral de evento registado. Mesmo id (merge/tombstones
 // intactos), confirmacao com resumo e auditoria antes/depois no evento.
@@ -108,6 +108,7 @@ export function openEventEditor(index,opts={}){
     </select></label>
     <label>Situação <select id="editSituacao"><option value="" ${!ev.situacao?"selected":""}>Situação desconhecida</option>${SITUACOES.map(x=>`<option ${x===ev.situacao?"selected":""}>${x}</option>`).join("")}</select></label>
     <label>Tempo total mm:ss <input id="editTempo" value="${semTempo?"":fmtClock(ev.t)}" placeholder="${semTempo?"tempo desconhecido":""}" inputmode="numeric" style="width:150px"></label>
+    ${game.analiseVideo||ev.videoSegundo!=null?`<label>Timestamp vídeo mm:ss <input id="editVideoSegundo" value="${ev.videoSegundo==null?"":fmtClock(ev.videoSegundo)}" placeholder="sem timestamp" inputmode="numeric" style="width:150px"></label>`:""}
     <p class="hint">${ev.realElapsed!=null?"Real "+fmtClock(ev.realElapsed)+" (edição não reescreve). ":"Sem tempo real. "}${semTempo
       ? "Este evento veio sem tempo (reconciliação): deixar vazio mantém tempo/parte desconhecidos, sem inventar. Só preencher se souberes o tempo real."
       : "A parte deriva do tempo total: antes de 30:00 é 1.ª parte, depois é 2.ª. Apagar o tempo marca-o como desconhecido."} Marcador e agregados recalculam ao gravar.</p>
@@ -159,7 +160,18 @@ export function openEventEditor(index,opts={}){
     const contraPl=pairDepois&&contraSel
       ? (game.rosters[pairDepois.counterpart.equipa]||[]).find(x=>String(x[0])===String(contraSel)) : null;
     const contraFora=pairDepois&&contraSel&&!contraPl&&String(ev.contraparteNumero)===String(contraSel);
-    const depois={equipa,
+    let videoSegundo=ev.videoSegundo??null;
+    const videoEl=$("editVideoSegundo");
+    if(videoEl){
+      const vTxt=String(videoEl.value).trim();
+      if(!vTxt)videoSegundo=null;
+      else{
+        const vm=vTxt.match(/^(?:(\d+):)?(\d{1,3}):([0-5]\d)$/)||vTxt.match(/^(\d+)$/);
+        if(!vm){mostrarMensagem("Timestamp de vídeo inválido. Usa mm:ss, h:mm:ss ou segundos, ou deixa vazio.");return;}
+        videoSegundo=vm.length===2?+vm[1]:(+(vm[1]||0))*3600+(+vm[2])*60+(+vm[3]);
+      }
+    }
+    const depois={equipa,videoSegundo,
       numero:pl?pl[0]:ev.numero,jogadora:pl?semAcentos(pl[1]):ev.jogadora,
       cipa:pl?(pl[2]?String(pl[2]):null):(ev.cipa||null),
       contraparteEquipa:pairDepois?pairDepois.counterpart.equipa:null,
@@ -173,7 +185,7 @@ export function openEventEditor(index,opts={}){
       contraparteJogadora:ev.contraparteJogadora||null,contraparteCipa:ev.contraparteCipa||null,
       contrapartePapel:ev.contrapartePapel||null,
       resultado:ev.resultado,tipo:ev.tipo||null,zona:ev.zona||null,zonaBaliza:ev.zonaBaliza||null,destinoBaliza:ev.destinoBaliza||null,situacao:ev.situacao||null,
-      t:ev.t??null,parte:ev.parte??null,tempoDesconhecido:!!ev.tempoDesconhecido||ev.t==null,recordedAt:ev.recordedAt||null,realElapsed:ev.realElapsed??null};
+      t:ev.t??null,parte:ev.parte??null,tempoDesconhecido:!!ev.tempoDesconhecido||ev.t==null,recordedAt:ev.recordedAt||null,realElapsed:ev.realElapsed??null,videoSegundo:ev.videoSegundo??null};
     if(!confirm("Gravar edição?\n\nAntes: "+eventSummary(ev,game)+"\nDepois: "+eventSummary(Object.assign({},ev,depois),game)))return;
     try{
       ctx.mutateGame(ctx.domainActions.EVENT_UPDATED,g=>{

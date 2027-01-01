@@ -33,8 +33,8 @@ export const PERFORMANCE_TARGETS = Object.freeze({
   jsdomLiveHiddenNodes: 150,
   updateProbeMinIntervalMs: 15 * 60 * 1000,
   secondSyncChangedFragments: 0,
-  appBytes: 2_810_000, jsBytes: 2_529_000, cssBytes: 244_000, // v8.168.0 foco posse +32KB/+2KB consciente (antes design etapas1+2)
-  precacheBytes: 2_799_000, indexBytes: 29_000,
+  appBytes: 2_848_000, jsBytes: 2_567_000, cssBytes: 244_000, // v8.173.0 analise de video +38KB consciente, CSS sem subida (antes v8.168.0 foco posse)
+  precacheBytes: 2_837_000, indexBytes: 29_000,
   syntheticContractsMs: 1000, syntheticFragmentsMs: 2000,
   syntheticPostgameMs: 1000
 });
@@ -82,7 +82,7 @@ await timed("contratos sinteticos jogo/evento/store", PERFORMANCE_TARGETS.synthe
   assert.match(read("app/js/04d-jogo-terminado.mjs"),
     /Jogo TESTE não entra na leitura de jogo terminado nem nas estatísticas/);
   assert.match(read("app/js/09f-drive-derivados.mjs"),
-    /syncGames\(\)\.filter\(g=>!g\.teste\)/);
+    /syncGames\(\)\.filter\(g=>!g\.teste&&!g\.analiseVideo\)/);
 });
 
 ok("estatistica sintetica xG/pontos coerente", () => {

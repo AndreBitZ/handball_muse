@@ -1,13 +1,13 @@
 // @ts-check
-import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.172.0";
-import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.172.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.172.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.172.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
+import { escHtml, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.173.0";
+import { normalizeEscalao } from "./00f-ecra-escalao.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.173.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.173.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.173.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.173.0";
 import { gestaoWeekSummary, gestaoAlerts, gestaoCoverage, GESTAO_TYPES,
-  HandballGestao } from "./39-gestao.mjs?v=v8.172.0";
+  HandballGestao } from "./39-gestao.mjs?v=v8.173.0";
 
 export const COACH_OS_ESCALOES = Object.freeze([
   { key: "senior", label: "Sénior Feminino", short: "Sénior" },
@@ -167,7 +167,7 @@ function athleteLoad(store, esc, today) {
     if (nome && !r.nome) r.nome = semAcentos(String(nome)).trim();
     return r;
   };
-  (store?.games || []).filter(g => g.finished && !g.teste && !g.isTest &&
+  (store?.games || []).filter(g => g.finished && !g.teste&&!g.analiseVideo && !g.isTest &&
     rowForTeam(esc, g) && fixtureDate(g.date) >= since &&
     fixtureDate(g.date) <= today).forEach(g => {
     const roster = g.rosters?.MinhaEquipa || [];
@@ -206,7 +206,7 @@ function athleteLoad(store, esc, today) {
   return { since, rows, flagged: rows.filter(r => r.reasons.length) };
 }
 function teamState(store, esc, candidates) {
-  const games = (store?.games || []).filter(g => g.finished && !g.teste && !g.isTest &&
+  const games = (store?.games || []).filter(g => g.finished && !g.teste&&!g.analiseVideo && !g.isTest &&
     rowForTeam({ ...esc, candidates }, g))
     .sort((a, b) => String(b.date).localeCompare(String(a.date))).slice(0, 5);
   const st = { games: games.length, wins: 0, draws: 0, losses: 0, gf: 0, ga: 0,

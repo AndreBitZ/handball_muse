@@ -445,18 +445,30 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   const nav=fs.readFileSync(path.join(root,"app/js/08g-navegacao.mjs"),"utf8");
   const css=fs.readFileSync(path.join(root,"app/css/app.css"),"utf8");
   const tabs=fs.readFileSync(path.join(root,"app/js/08a-equipas-catalogo.mjs"),"utf8");
-  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="navSecondary"','id="navTools"','id="panel-calendario"','id="panel-video"','id="panel-playbook"','id="panel-campeonatos"','id="panel-definicoes"','id="panel-faq"','>Principal<','>Sistema Treinador<','>Ferramentas<','navToolsWrap'])
+  for(const needle of ['id="sidebarToggle"','id="navPrimary"','id="navSecondary"','id="navTools"','id="panel-calendario"','id="panel-analise-video"','id="panel-video"','id="panel-playbook"','id="panel-campeonatos"','id="panel-definicoes"','id="panel-faq"','>Principal<','>Sistema Treinador<','>Ferramentas<','navToolsWrap'])
     if(!index.includes(needle))throw new Error("shell redesign sem "+needle);
   if(!(index.indexOf('id="panel-video"')<index.indexOf('id="panel-playbook"')&&
       index.indexOf('id="panel-playbook"')<index.indexOf('id="panel-relatorios"')))
     throw new Error("panel-playbook fora da ordem Video>Playbook>Relatorios");
   if(!(index.indexOf('id="panel-definicoes"')<index.indexOf('id="panel-faq"')))
     throw new Error("panel-faq fora da ordem Definicoes>FAQ");
-  for(const needle of ['"calendario","Calendário"','"campeonatos","Campeonatos"','"video","Vídeo"','"playbook","Playbook","wide"','"relatorios","Relatórios"',
+  const faq=fs.readFileSync(path.join(root,"app/js/08h-faq.mjs"),"utf8");
+  const analise=fs.readFileSync(path.join(root,"app/js/47-analise-video.mjs"),"utf8");
+  for(const needle of ['"calendario","Calendário"','"analise-video","Análise de vídeo","wide"','"campeonatos","Campeonatos"','"video","Vídeo"','"playbook","Playbook","wide"','"relatorios","Relatórios"',
       '"definicoes","Definições"','"treino","Treino/Foco"','hm_sidebar_collapsed','renderCalendarTab','renderVideoTab',
-      'btn.disabled=locked?tab!=="live":tab==="live"','TABS.forEach(t=>{const p=$("panel-"+t)','renderCampeonatosTab',
-      '["definicoes","Definições"],["faq","FAQ"]','renderFaqTab','id="faqSearchInput"'])
+      'btn.disabled=liveLocked?tab!=="live":analysisLocked?tab!=="analise-video":tab==="live"',
+      'TABS.forEach(t=>{const p=$("panel-"+t)','renderCampeonatosTab',
+      '["definicoes","Definições"],["faq","FAQ"]','["analise-video","Análise de vídeo"]',
+      'isAnalysisLocked','activeAnalysisGame'])
     if(!nav.includes(needle))throw new Error("navegacao redesign sem "+needle);
+  for(const needle of ['renderFaqTab','id="faqSearchInput"','Análise de vídeo de duas adversárias'])
+    if(!faq.includes(needle))throw new Error("FAQ sem "+needle);
+  for(const needle of ['renderAnaliseVideoTab','avPlay','avBack','avFwd','avRate',
+      'avPauseRegister','avResume','avFinish','videoSegundo','analiseClockPartSec'])
+    if(!analise.includes(needle))throw new Error("analise video sem "+needle);
+  if(!(nav.indexOf('["live","Ao vivo"]')<nav.indexOf('["analise-video","Análise de vídeo","wide"]')&&
+      nav.indexOf('["analise-video","Análise de vídeo","wide"]')<nav.indexOf('["jogos","Jogos"]')))
+    throw new Error("Analise de video fora da ordem Principal Ao vivo>Analise>Jogos");
   if(!(nav.indexOf('["video","Vídeo","wide"]')<nav.indexOf('["playbook","Playbook","wide"]')&&
       nav.indexOf('["playbook","Playbook","wide"]')<nav.indexOf('["relatorios","Relatórios","wide"]')))
     throw new Error("Playbook fora da ordem Principal Video>Playbook>Relatorios");
@@ -465,7 +477,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       '.navBrand,.navGroupLabel,#navSecondary,.navToolsWrap{display:none}',
       '.navToolsWrap{display:grid;gap:2px;margin-top:auto'])
     if(!css.includes(needle))throw new Error("CSS redesign sem "+needle);
-  if(!tabs.includes('"video","playbook","relatorios"')||!tabs.includes('"campeonatos"'))
+  if(!tabs.includes('"analise-video","jogos"')||!tabs.includes('"video","playbook","relatorios"')||!tabs.includes('"campeonatos"'))
     throw new Error("TABS sem calendario/video/playbook/relatorios redesign");
 }
 
@@ -729,7 +741,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       ["app/js/main.mjs", "36-recuperacao.mjs"],
       ["app/sw.js", "36-recuperacao.mjs"],
       ["app/js/35-coach-os.mjs", "Recuperação manual"],
-      ["app/js/08g-navegacao.mjs", "sem score mágico nem diagnóstico"],
+      ["app/js/08h-faq.mjs", "sem score mágico nem diagnóstico"],
       ["app/js/08e-criar-hoje.mjs", "data-recovery-save"],
       ["app/js/08e-criar-hoje.mjs", "RECOVERY_UPDATED"],
       ["app/js/13-fragmentos-drive.mjs", 'kind: "recuperacao"'],

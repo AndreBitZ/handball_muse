@@ -1,9 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.172.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.172.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.172.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.173.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.173.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.173.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
@@ -179,7 +179,7 @@ function addEvent(tipo, zona, extra){
   }else if(extra&&extra.wizardToken){
     situacaoOverride=null;
   }
-  if(!ctx.game.clockStart){
+  if(!ctx.game.clockStart&&!ctx.game.analiseVideo){
     const tempo=fmtClock(partSec());
     const ok=confirm("⚠ RELÓGIO PARADO\n\nO relógio está parado em "+tempo+" da "+ctx.game.part+".ª parte.\n" +
       "Se o jogo está a decorrer, cancela e toca Retomar/Iniciar antes de registar.\n\n" +
@@ -195,7 +195,10 @@ function addEvent(tipo, zona, extra){
   if(key===ctx.lastAddKey && nowMs-ctx.lastAddAt<600) return false; // anti-duplo-toque
   ctx.lastAddKey = key; ctx.lastAddAt = nowMs;
   const novoEvento={id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
-    t:Math.round(clockSec()), ...realStamp(ctx.game,nowMs), equipa:ctx.game.team,
+    t:Math.round(clockSec()), ...realStamp(ctx.game,nowMs),
+    videoSegundo:ctx.game.analiseVideo&&typeof ctx._avVideoSegundo==="function"
+      ?ctx._avVideoSegundo():null,
+    equipa:ctx.game.team,
     numero:ctx.game.player?ctx.game.player[0]:null, jogadora:ctx.game.player?semAcentos(ctx.game.player[1]):null,
     cipa:ctx.game.player&&ctx.game.player[2]?String(ctx.game.player[2]):null,
     resultado:ctx.pendingResult, tipo:tipo||null, zona:zona||null,
@@ -254,6 +257,7 @@ function addEvent(tipo, zona, extra){
     ? HandballCourt.trajectoriaSvg(ev) : "";
   le.style.display="flex"; clearTimeout(le._t); le._t=setTimeout(()=>le.style.display="none",3500);
   if(wasTimeout && ctx.game.clockStart) $("clockBtn").click();
+  if(ctx.game.analiseVideo&&typeof ctx._avAfterEvent==="function")ctx._avAfterEvent(ev);
   guidedLiveScroll(ctx.pairPrompt ? "#pairPicker" : "#liveRostersCard");
   return true;
 }

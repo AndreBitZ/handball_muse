@@ -1,14 +1,15 @@
 // @ts-check
 // Playbook etapa 3: tendencias da adversaria + playlists de video.
-// Modulo puro: le jogos terminados reais (TESTE fora), eventos e cortes
+// Modulo puro: le jogos terminados reais (TESTE fora; analise de video
+// dentro, alimenta scouting/tendencias), eventos e cortes
 // guardados. Nao inventa sistema/zona/atleta/momento/jogada sem registo:
 // o que falta fica em bucket "sem registo" com denominador visivel.
 // Amostra manda na linguagem: tendencia so e destacada com n suficiente.
 import { escHtml, semAcentos, xgOf, isAnnulledEvent, isShotEvent,
-  isLossEventForTeam, zoneOfEvent } from "./01a-nucleo-estatistico.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { playbookGameStats } from "./33-playbook-eficacia.mjs?v=v8.172.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.172.0";
+  isLossEventForTeam, zoneOfEvent } from "./01a-nucleo-estatistico.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { playbookGameStats } from "./33-playbook-eficacia.mjs?v=v8.173.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.173.0";
 
 const fold = v => semAcentos(String(v || "")).toLowerCase().trim();
 const f2 = v => v == null || !Number.isFinite(v) ? "—" : v.toFixed(2).replace(".", ",");

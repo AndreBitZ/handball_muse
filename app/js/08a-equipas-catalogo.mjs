@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.172.0";
-import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.172.0";
-import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.172.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.173.0";
+import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase, escalaoComGenero, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.173.0";
+import {APP_VERSION, COMPETITIONS, ESCALOES, ESCALOES_BASE, SHOT_RESULTS, safeHttpUrl, safeImageUrl, seasonOf, semAcentos, slugId, xgOf, escHtml, clearPhotoCacheAll, isAnnulledEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballFase4 } from "./14-fase4-core.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.173.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.173.0";
 const $ = (...args) => callModule("$", ...args);
 const classifyGame = (...args) => callModule("classifyGame", ...args);
 const download = (...args) => callModule("download", ...args);
@@ -43,7 +43,7 @@ const localIsoDate = (d = new Date()) => {
 const bindDashboard = (...args) => callModule("bindDashboard", ...args);
 ctx.currentTab= "inicio";
 ctx.selectedGameId= null;
-export const TABS = ["inicio","calendario","live","jogos","equipas","campeonatos","video","playbook","relatorios","definicoes","faq","mais","jogadoras","treino","coach","gestao"];
+export const TABS = ["inicio","calendario","live","analise-video","jogos","equipas","campeonatos","video","playbook","relatorios","definicoes","faq","mais","jogadoras","treino","coach","gestao"];
 export function teamCatalog(){
   const org=ctx.store.organizacao||{}, deleted=org.deleted||{}, manual=org.manual||{};
   const tombstone=(type,row)=>HandballOrganization.organizationTombstone(
@@ -248,10 +248,16 @@ export function aplicarEquipasAoJogo(g,opts){
 export function criarJogoComEquipas(opts,teste){
   ctx.lastCreateGameError="";
   const roleNow=ctx.driveConfig&&ctx.driveConfig.deviceRole;
+  const analiseVideo=!!opts.analiseVideo;
   // TESTE é local, não conta para estatísticas nem sincroniza: pode ser
   // criado também no Mac Principal para provar upgrades. Jogo real continua
   // reservado ao aparelho Ao vivo.
-  if(!teste&&(roleNow==="principal"||(!roleNow&&!(ctx.driveConfig&&ctx.driveConfig.lastSync)))){
+  if(analiseVideo&&roleNow!=="principal"){
+    ctx.lastCreateGameError="Análise de vídeo cria-se e edita-se no Mac Principal; no iPad Ao vivo/consulta só se consulta.";
+    mostrarMensagem(ctx.lastCreateGameError);
+    return null;
+  }
+  if(!teste&&!analiseVideo&&(roleNow==="principal"||(!roleNow&&!(ctx.driveConfig&&ctx.driveConfig.lastSync)))){
     ctx.lastCreateGameError=roleNow==="principal"
       ? "Mac Principal: gestão, base de dados, análise e pós-jogo aqui; jogos reais registam-se no iPad Ao vivo/consulta. Podes criar TESTE local."
       : "Escolhe primeiro o papel em Definições: Principal (Mac) gere/analisa e cria TESTE local; Ao vivo/consulta (iPad) regista jogos reais. Aparelho novo nasce em só leitura.";
@@ -265,16 +271,20 @@ export function criarJogoComEquipas(opts,teste){
   }
   const jornada=String(opts.jornada||"").match(/\d+/);
   const fixtureName=opts.fixtureHome&&opts.fixtureAway?opts.fixtureHome+" x "+opts.fixtureAway:opts.home+" x "+opts.away;
-  const g=newGame((teste?"TESTE ":"")+fixtureName+(jornada?" — J"+String(+jornada[0]).padStart(2,"0"):""));
+  const g=newGame((teste?"TESTE ":analiseVideo?"Análise de vídeo ":"")+fixtureName+(jornada?" — J"+String(+jornada[0]).padStart(2,"0"):""));
   g.teste=!!teste;
+  if(analiseVideo){g.analiseVideo=true;g.analise=opts.analise||{estado:"aberta"};
+    g.origem="app";}
   const applied=aplicarEquipasAoJogo(g,{...opts,jornada:jornada?"J"+String(+jornada[0]).padStart(2,"0"):""});
   if(!applied)return null;
   ctx.mutateStore(ctx.domainActions.GAME_ADDED,store=>{
-    store.games.push(g);store.current=g.id;store.activeGameId=g.id;
+    store.games.push(g);
+    if(analiseVideo){store.activeAnalysisId=g.id;store.uiTab="analise-video";}
+    else{store.current=g.id;store.activeGameId=g.id;}
     HandballOrganization.applyOrganization(store);
-  },{snapshotKeys:["games","current","activeGameId","organizacao"]});
+  },{snapshotKeys:["games","current","activeGameId","activeAnalysisId","uiTab","organizacao"]});
   ctx.game=g;
-  save();setTab("live");render();
+  save();setTab(analiseVideo?"analise-video":"live");render();
   return {game:g,...applied};
 }
 export function officialCompletoDisponivel(){

@@ -1,7 +1,7 @@
-import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.172.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.172.0";
+import { pairInfo, resultLabel, semAcentos, xgOf, isAnnulledEvent } from "./01a-nucleo-estatistico.mjs?v=v8.173.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.173.0";
 
 const TEAMS = ["MinhaEquipa", "Adversário"];
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
@@ -444,6 +444,7 @@ export function generateAutomaticClips(game, metadata, options = {}) {
   const warnings = [];
   if (!game?.finished) warnings.push("Jogo ainda nao terminado: cortes gerados apenas dos eventos ja registados.");
   if (game?.teste) warnings.push("Jogo TESTE: cortes nao contam para estatisticas nem listas reais.");
+  if (game?.analiseVideo) warnings.push("Analise de video: cortes alimentam scouting/tendencias, fora das estatisticas proprias.");
   if (!meta.videoUrl)
     warnings.push("Sem YouTube ligado: timestamps ficam guardados, mas ainda nao abrem video.");
   if (!meta.calibrationPoints.length)

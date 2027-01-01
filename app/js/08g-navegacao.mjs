@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.172.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.172.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.172.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.173.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.173.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.173.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.173.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.173.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,8 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.172.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.173.0";
+import { renderFaqTab } from "./08h-faq.mjs?v=v8.173.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -59,6 +60,7 @@ const NAV_ICONS={
  jogos:'<path d="M7 4h10v5a5 5 0 0 1-10 0zM7 5H4a3 3 0 0 0 3 4M17 5h3a3 3 0 0 1-3 4M12 14v4M8 21h8M12 18v3"/>',
  equipas:'<circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5M16 5a3 3 0 0 1 0 6M18 15c2 1 3 3 3 5"/>',
  video:'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/>',
+ 'analise-video':'<rect x="3" y="5" width="18" height="14" rx="2"/><path d="m10 9 5 3-5 3z"/><path d="M3 21h18"/>',
  playbook:'<path d="M5 4h13v16H5zM9 4v16M12 9h3M12 13h3"/>',
  relatorios:'<path d="M6 3h9l4 4v14H6zM15 3v4h4M9 16v-4M12 16V9M15 16v-2"/>',
  faq:'<path d="M9.5 9a2.5 2.5 0 1 1 3.4 2.3c-.8.3-.9 1-.9 1.7"/><circle cx="12" cy="17" r=".5"/><circle cx="12" cy="12" r="9"/>',
@@ -71,7 +73,7 @@ const NAV_ICONS={
  campeonatos:'<circle cx="12" cy="14" r="5"/><path d="M8.5 10 6 3h4l2 4 2-4h4l-2.5 7"/>'
 };
 const NAV_PRIMARY=[["inicio","Hoje"],["calendario","Calendário","wide"],["live","Ao vivo"],
- ["jogos","Jogos"],["equipas","Clubes"],["campeonatos","Campeonatos","wide"],
+ ["analise-video","Análise de vídeo","wide"],["jogos","Jogos"],["equipas","Clubes"],["campeonatos","Campeonatos","wide"],
  ["video","Vídeo","wide"],["playbook","Playbook","wide"],
  ["relatorios","Relatórios","wide"],["mais","Mais","narrow"]];
 const NAV_SECONDARY=[["gestao","Gestão"],["coach","Coach OS"],["jogadoras","Atletas"],["treino","Treino/Foco"]];
@@ -108,7 +110,7 @@ const isoFixtureDate=value=>{
 const finishedGameForFixture=j=>{
   const refs=[j.jogoNum,j.id].filter(Boolean).map(String);
   const same=(a,b)=>HandballIdentity.sameTeamIdentity(a||"",b||"");
-  const candidates=(ctx.store.games||[]).filter(g=>g.finished&&!g.teste&&
+  const candidates=(ctx.store.games||[]).filter(g=>g.finished&&!g.teste&&!g.analiseVideo&&
     normalizeEscalao(g.escalao)===normalizeEscalao(j.escalao)&&
     (!g.season||!j.season||g.season===j.season)&&
     ((same(g.teamName,j.casa)&&same(g.oppName,j.fora))||
@@ -325,118 +327,34 @@ export function renderVideoTab(){
   const panel=$("panel-video");if(!panel)return;
   const games=(ctx.store.games||[]).filter(g=>g.finished&&!g.teste)
     .sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const analises=games.filter(g=>g.analiseVideo).length;
   const metaOf=g=>((ctx.store.posjogo&&ctx.store.posjogo.games)||{})[g.id]||{};
   const withVideo=games.filter(g=>{const m=metaOf(g);
     return m.videoUrl||Object.keys(m.clips||{}).length;});
   panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Vídeo</span>
     <h2>Vídeo</h2>
     <div class="heroStats"><div class="heroStat"><b>${games.length}</b><span>jogos terminados</span></div>
-    <div class="heroStat"><b>${withVideo.length}</b><span>com YouTube ou cortes</span></div></div></div>
+    <div class="heroStat"><b>${withVideo.length}</b><span>com YouTube ou cortes</span></div><div class="heroStat"><b>${analises}</b><span>análises de vídeo</span></div></div></div>
     ${games.length?`<div class="calendarList">${games.map(g=>{const m=metaOf(g),
       clips=Object.values(m.clips||{}),confirmed=clips.filter(c=>c.status==="confirmado").length,
       proposed=clips.filter(c=>c.status==="proposto").length;
       return `<article class="calendarRow"><div class="calendarWhen"><b>${escHtml(g.date||"")}</b><span>${escHtml(normalizeEscalao(g.escalao))}</span></div>
       <div class="calendarMatch"><b>${escHtml(g.teamName)} x ${escHtml(g.oppName)}</b>
-      <small>${m.videoUrl?"YouTube ligado":"Sem YouTube ligado"} · ${clips.length} corte(s) · ${confirmed} confirmado(s) · ${proposed} por rever</small></div>
+      <small>${g.analiseVideo?"Análise de vídeo terminada · ":""}${m.videoUrl?"YouTube ligado":"Sem YouTube ligado"} · ${clips.length} corte(s) · ${confirmed} confirmado(s) · ${proposed} por rever</small></div>
       ${videoActionHtml(g)}</article>`;}).join("")}</div>`
     :"<p class=\"emptyState\">Sem jogos terminados.</p>"}
     </section>`;
 }
 
 
-// FAQ: unico local das explicacoes; vistas ficam com labels/valores/
-// denominadores/avisos. Busca sem acentos, acordeao nativo, sem animacao.
-/** @type {[string,[string,string][]][]} */
-const FAQ_GROUPS=[
- ["Começar e navegar",[
-  ["O que mostra o Hoje?","Jogos do fim de semana das equipas treinadas seleccionadas, sénior e Sub18 em separado; à segunda-feira passa ao próximo fim de semana. Preparar jogo não inventa plantel: confirma equipas e plantéis antes de criar."],
-  ["Calendário: As minhas equipas ou Todas?","As minhas equipas mostra só equipas treinadas da época; Todas é contexto de análise (países, épocas, clubes, géneros, escalões e campeonatos). Toca num dia para ver jogos e eventos de gestão e preparar."],
-  ["Porque está o Ao vivo bloqueado?","Sem jogo activo, Ao vivo fica bloqueada e as restantes abertas. Ao criar/preparar/retomar um jogo, abre Ao vivo e bloqueia as restantes — FAQ incluída — até ao Fim do jogo. Sair sem terminar é emergência com dupla confirmação; o jogo fica guardado por terminar e retoma-se em Jogos."],
-  ["Onde está cada coisa no telemóvel/portrait?","Barra inferior: Hoje, Ao vivo, Jogos, Clubes e Mais. Em Mais, os mesmos grupos da barra lateral: Principal, Sistema Treinador e Ferramentas (Definições e FAQ). O registo continua só em Ao vivo."]]],
- ["Ao vivo e registo",[
-  ["Plantéis: tocar, Entrar/Sair e GR","Em Definições, Plantéis no Ao vivo: Ambos plantéis mostra os dois plantéis lado a lado (adversária à esquerda, a tua à direita), Em campo x/7 em cima e banco abaixo; Foco posse (predefinido) mostra só a equipa com posse. Tocar no cartão selecciona equipa e jogadora para registar; Entrar/Sair mexe só no campo (máximo 7 por equipa, GR incluída) e GR escolhe a guarda-redes em campo. Substituição: Entrar no banco e tocar em quem sai; GR só entra marcada como GR."],
-  ["Foco posse e popup da adversária","Predefinido (Ambos plantéis só com escolha explícita em Definições). Só plantel com posse (7+banco); abaixo de situação/sistema, faixa Posse: equipa, tempo, ⇄ Trocar posse. Plantel da outra equipa abre popup opaco (7 em campo, GR, Banco, substituições); Cancelar não selecciona, tocar atleta continua o registo defensivo. Troca automática só roubo, perda/falha técnica, defesa GR e golo após reposição; ressalto, poste/fora, bloco, falta, 7m e cartões não trocam. Posse fechada guarda início/fim/equipa/duração/resultado/situação; estatísticas (total, tempo, média por situação/resultado) no Ao vivo Geral, terminado, equipa, perfil e relatórios, separadas das posses ligadas. Antigos/Ambos explícito: sem posse registada, não reconstruída. Desfazer repõe posse; editar eventos antigos não reescreve posses fechadas."],
-  ["Fluxo de um evento","Contexto antes dos plantéis: linha situação numérica + sistema defensivo em campo, abaixo a faixa de posse (equipa, tempo, ⇄ Trocar posse e popup da outra equipa), depois o plantel; resultado/acção ao lado do mapa. Evento sem remate grava logo. Remate: atleta → zona de campo → destino na baliza, sem botões Golo/Defesa/Fora-Poste: a baliza só aparece depois de tocar onde foi o remate e concluir volta aos plantéis. O sistema defensivo em campo muda só quando o sistema muda e fica registado em cada evento. A situação numérica (Igualdade, Superioridade, Inferioridade, 7x6) deriva das exclusões e pode ser corrigida manualmente."],
-  ["Bloco Sofrido e Roubo Sofrido","Na recolha só existem Bloco Sofrido e Roubo Sofrido: a atleta tocada sofreu, depois escolhes a adversária que fez. Um evento conta para as duas (bloco +4/−4, roubo +6/−8) e no PACE conta uma vez, na equipa que sofreu."],
-  ["7m com exclusão (guiado)","Três linhas por esta ordem: 7m ganho (Igualdade), exclusão (Igualdade, fora do PACE) e remate de 7m executado em Superioridade."],
-  ["Cartões amarelo, 2' e vermelho","Na Recolha, com a atleta seleccionada: cartão amarelo grava Advertência, cartão escuro 2' grava Exclusão 2' e cartão vermelho grava Desqualificação (pede confirmação). Cada cartão mostra contadores da atleta e da equipa e avisa na segunda advertência, na terceira exclusão e na desqualificação — o aviso não grava nada sozinho. Advertência, exclusão e desqualificação ficam fora do PACE completo e das posses; a situação numérica deriva das exclusões activas. Pontos no rating: advertência −2, exclusões −3/−4/−6, desqualificação −12. Desfazer e editar o evento corrigem qualquer cartão."],
-  ["Registo rápido, uma jogadora e voz","Registo rápido e modo uma jogadora (scouting focado) só se activam/desactivam em Definições. A voz é opcional em pt-PT, nunca substitui o toque e nunca grava sem confirmação visual."],
-  ["Segundo registador","Sem tempo real seguro entre aparelhos: exporta a sessão deste jogo e envia o ficheiro ao segundo registador antes do apito; ele importa (Importar JSON/sessão) e regista no mesmo jogo; no fim exporta a sessão dele e importas aqui — os eventos fundem por identidade, sem duplicar."],
-  ["Mac Principal e iPad Ao vivo/consulta?","Mac Principal: gestão, base de dados, análise, pós-jogo, TESTE local e sincronização completa estrutural. iPad Ao vivo/consulta: regista jogos reais/eventos e consulta, sem gestão estrutural, base de dados destrutiva ou edição pós-jogo. Papel antigo Pós-jogo migra para Principal sem perder dados; muda em Definições com confirmação."],["O que é o TESTE?","Jogo de teste local com equipas/plantéis reais, também no Mac Principal, com selo TESTE e apagar num toque. Não sincroniza para a Drive e fica fora de estatísticas, relatórios, perfis, scouting, foco, resumos e snapshots; só aparece em Jogos. Jogo real continua no iPad Ao vivo/consulta."]]],
- ["Baliza, mapas e destino do remate",[
-  ["Baliza 1–9: como se regista?","Antes de tocar a zona de campo a baliza não está visível. Depois da zona de campo, a baliza grande 3×3 está numerada 7 8 9 / 4 5 6 / 1 2 3. A bola verde Golo vem predefinida; tocar alterna para o X vermelho Defesa, a palavra está sempre visível e volta a Golo após cada remate. Tocar 1–9 grava o interruptor; tocar na moldura grava Poste; tocar fora esquerda/direita/cima grava Fora. Botões explícitos Poste/Fora são o recurso."],
-  ["Desligado, opcional ou obrigatório?","Em Definições: desligado não mostra a baliza e pede só o resultado de emergência (Golo/Defesa/Poste/Fora) depois da zona de campo; opcional (predefinido) mostra o destino com Saltar destino — Saltar pede esse mesmo resultado de emergência; obrigatório não tem Saltar."],
-  ["Popup da atleta na Estatística Individual","Tocar no card (qualquer equipa) abre popup opaco: foto, número, nome, equipa, minutos, resumo (golos/remates, eficácia, xG com n, rating, confiança, contribuição/60, perdas, faltas, 7m, bloco/roubo, disciplina), mapa zona golos/remates e destino baliza 1–9 com cobertura/postes/foras/denominadores. Filtros parte/situação só mudam mapas; tocar zona filtra destino. GR: defesas/enfrentados, eficácia, sofridos, xG enfrentado, rating GR, mapas enfrentados (G sofridos, D defesas). Sem destino antigo não se inventa. Fechar/fora/Escape volta ao card."],
-  ["Como ler o heatmap do destino?","Tocar numa zona de campo filtra o destino dessa zona. Só heatmap, sem linhas: células com golos/defesas e eficácia com denominador n; postes na moldura, foras à volta. A cobertura mostra remates com destino/total: remate antigo ou saltado sem destino não é inventado nem repartido. GR só conta Golo/Defesa; poste/fora não entra no denominador da GR."],
-  ["Campo e cor dos mapas","Campo sempre normal, nunca espelhado: Esq à esquerda, Dir à direita nas duas partes. A cor das zonas é encolhida pela amostra (cor pálida = amostra pequena; 1/1 não parece 18/20) e o valor mostrado é golos/remates bruto, com denominador. Sem remates numa fatia não é zero de desempenho."]]],
- ["Números: xG, PACE, rating, Plus/Minus e amostras",[
-  ["O que é o xG?","xG por remate entre 0 e 1, sempre positivo. xG total soma só remates com xG conhecido e mostra sempre n = remates desse recorte; xG/remate divide pelos remates com xG. Sem golos menos xG nem valores negativos nos relatórios."],
-  ["PACE simples, PACE completo e posses",STATISTICAL_CONVENTIONS_PT+" Posses ligadas são ataques derivados dos eventos: exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse; Falta Sofrida continua o ataque; a recuperação real da bola não é registada. Usa posses para eficiência e PACE para volume/ritmo; não somes os três nem compares PACE completo com contagens antigas sem dizer qual é. A posse registada do modo Foco posse é outra leitura (posse observada com início/fim/duração/resultado/situação) e nunca se soma às posses ligadas."],
-  ["Rating, contribuição/60 e confiança",RATING_FORMULA_PT+" Confiança = minutos/(minutos+30). No Ao vivo, o índice individual mostra só o top 5."],
-  ["Como ler o Plus/Minus?","Golos e xG da equipa menos golos e xG sofridos enquanto o sete exacto/atleta está em campo, com minutos, posses e confiança. Não prova causalidade: colegas, adversário, GR, exclusões, situação numérica e marcador também contam. Sem histórico de sete em campo, não é inventado a partir do plantel actual. Classificação: Vantagem repetida = positivo em golos e xG, pelo menos 5 minutos e 2 períodos; Sofre sem criar = negativo em golos e xG, criação por 60 abaixo do concedido; Confirma/contradiz cruza Plus/Minus e xG por 60 com rating, contribuição/60 e confiança; amostra curta (menos de 5 minutos ou 10 posses) não decide rotação."],
-  ["Amostras, rankings e percentis",`Ranking sério exige amostra: rating/golos ≥${SAMPLE_RULES.rankingMinutes} min e ${SAMPLE_RULES.rankingPoolMin} elegíveis; percentil ≥${SAMPLE_RULES.percentilePoolMin} elegíveis; finalização ≥${SAMPLE_RULES.finishingShots} remates; Plus/Minus ≥60 min de sete real; GR ≥${SAMPLE_RULES.goalkeeperFaced} enfrentados com minutos e ${SAMPLE_RULES.rankingPoolMin} elegíveis. Sem amostra, o valor bruto e o denominador ficam visíveis e o ranking/percentil não é inventado. Um jogo só é ruído.`]]],
- ["Jogos, Clubes, Campeonatos e Relatórios",[
-  ["Como se organiza a base?","País → Época → Clube → Equipa do escalão → Competições → Fases/zonas → Jogos. Campeonato e Taça são participações da mesma equipa, sem duplicar plantel nem histórico. Escalão é atributo/filtro; sénior e Sub18 nunca se misturam. Clubes mostra só cards: tocar numa equipa abre acumuladas colectivas e plantel; tocar numa atleta abre só o individual."],
-  ["Dados obtidos vs Dados FAP","Dados obtidos são os registados na app; Dados FAP são oficiais (portal/boletins) e ficam sempre separados, nunca somados. Plantéis FAP são acumulados dos boletins de jogos realizados, não plantéis inscritos completos. Divergências internas da FPA ficam guardadas como estão e assinaladas. A FAP complementa equipas criadas (CIPA primeiro) sem duplicar; o nome não tem de coincidir com o da federação."],
-  ["Posições: manual ou FAP?","Posição manual manda sempre, incluindo manual vazia; sem manual, só a FAP preenche quando tem posição. Sem posição registada fica posição por definir — nada é inventado."],
-  ["Campeonatos e Relatórios","Campeonatos começa em cards, um âmbito de cada vez: classificação e acumuladas só desse campeonato/fase, sem limitar às minhas equipas. A classificação obtida usa só jogos registados na app (pontos 3/2/1) e não é a oficial. Relatórios: ficha de jogo, ficha de adversário/scouting, resumo e foco da semana, sempre com as duas equipas confrontadas e Dados obtidos separados dos Dados FAP."]]],
- ["Vídeo e Playbook",[
-  ["Vídeo: o que faz e onde fica?","Só pós-jogo e só YouTube (link não listado): os cortes automáticos nascem dos eventos, usando tempo de jogo e tempo real contínuo (paragens incluídas), e são revistos depois. O vídeo nunca vai para a Drive; sincronizam só metadados (cortes, listas, calibração). Sem tempo real antigo, usam-se âncoras com confiança menor, sem inventar paragens. Filmagem parcial: zona não filmada é não observada, nunca zero. Na agenda de jogos realizados e em Jogos, Analisar vídeo abre directamente esse jogo terminado na aba Vídeo/Cortes quando o YouTube está ligado; sem ligação, Ligar vídeo abre a mesma aba para colar o link."],
-  ["Playbook e jogada nomeada","Biblioteca única por equipa, época e escalão (fase, sistema, variantes), nasce vazia e sincroniza na Drive. Criar/editar/activar é no Playbook; em Definições fica só o interruptor Jogada nomeada do Ao vivo. Sem jogada registada nos eventos não há atribuição inventada."]]],
- ["Gestão, Coach OS, Atletas e Treino/Foco",[
-  ["As minhas equipas e Equipa a trabalhar","A análise é de analista (todas as equipas, países, géneros, escalões e campeonatos). Gestão, Coach OS e Hoje usam só As minhas equipas seleccionadas por época, com função, início/fim, principal e género explícito separado do escalão. Gestão e Coach OS trabalham uma Equipa a trabalhar de cada vez, seguindo as equipas actuais de treinador e as datas — não é onde clicas."],
-  ["Gestão e Coach OS: limites","Sem contas nem chat interno; modelos de comunicação usam marcadores {data} {hora} {local} {titulo} {equipa} {escalao} {chegada} {transporte} {texto}. Coach OS é uma página de decisão (Semana, Carga, Prioridades, Recuperação, Cobertura, Entrevista), sénior/Sub18 separados, recuperação manual descritiva, sem score mágico nem diagnóstico e sem fonte de saúde externa. Disponibilidade regista estado sem diagnóstico, tratamento ou medicação; incluir continua decisão tua. Sinais de recuperação: sono <7 h, qualidade ≤2/5, dor ≥5/10, disponibilidade limitada/indisponível ou prontidão cautela/não pronta — não combinam num score. Risco de carga 14 dias: jogo ≥150', total ≥420', RPE×min ≥3000 ou último RPE ≥9."],
-  ["Atletas: uma atleta, várias equipas","Atleta global por CIPA (oculto no ecrã: só número, primeiro e último nome). Pode pertencer a dois escalões de formação ou formação+sénior na mesma época; remover uma ligação não apaga as outras. Rendimento é por equipa/escalão; carga física soma entre equipas porque o corpo é um, com detalhe por equipa."],
-  ["Treino/Foco e carga","Sessões com data, equipa/escalão, foco, duração, presença e RPE 1–10 por atleta; sincroniza na Drive. O foco da semana nasce do último jogo, separado por escalão. Sem RPE registado não se inventa carga. Objectivos activos recomendados: 2–4 por atleta/escalão."]]],
- ["Definições, sincronização, actualização e privacidade",[
-  ["Sincronização Drive: como decide?","Por ascendência da revisão, não pelo relógio: descendente directo avança/descarrega, divergente funde registos e tombstones, e o mesmo registo editado nos dois aparelhos pede a tua escolha, sem perda silenciosa. Segunda sincronização igual escreve 0 fragmentos. Nunca sincroniza ao ligar nem cria pasta paralela; aparelho novo inspecciona em só leitura e pára se houver risco."],
-  ["Drive fragmentada e espelho central","Com a fragmentada ligada (predefinido), a sincronização normal grava só fragmentos alterados e depois o manifesto; sem alterações não reescreve nada. A base central é espelho diário/manual/recuperação. Não mistures aparelhos com fragmentada ligada e desligada."],
-  ["Actualização da app","Aparelho configurado abre directamente no Hoje, sem PIN. Versão nova aparece como notificação visível; Actualizar agora força instalação/activação num clique, sem limpar caches nem dados. Detectar não recarrega sozinho e jogo activo adia. Confirma a versão no rodapé na segunda abertura: publicada não é o mesmo que vista no aparelho."],
-  ["Dados locais, credenciais e privacidade","Os dados ficam neste aparelho até apagares (apagar pede confirmação) e na Drive handballmuse. Client ID/API key Google ficam só neste aparelho, mascarados, nunca mostrados outra vez nem entram na Drive, backups, exports ou fotografias — não os envies na conversa nem em fotografia. CIPA e data de nascimento ficam ocultos; na base guarda-se só o ano de nascimento. Vídeo YouTube não listado não é segredo: não partilhes o link sem autorização."],
-  ["Base de dados: quem manda?","Tu crias/editas/apagas épocas, países, clubes, campeonatos/fases, equipas, escalões e atletas, com prévia de impacto, fusão/reatribuição ou cascata explícita, backup/undo e tombstones. Muse e FAP só contribuem: complementam, não recriam o que apagaste nem substituem o que editaste."]]]
-];
-export function renderFaqTab(){
-  const panel=$("panel-faq");if(!panel)return;
-  panel.innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Ferramentas · FAQ</span>
-    <h2>Como funciona e como se lê?</h2>
-    <div class="heroStats"><div class="heroStat"><b>${FAQ_GROUPS.reduce((n,g)=>n+g[1].length,0)}</b><span>respostas</span></div>
-    <div class="heroStat"><b>${FAQ_GROUPS.length}</b><span>temas</span></div></div></div>
-    <div class="faqSearch"><label for="faqSearchInput">Pesquisar na FAQ</label>
-    <input id="faqSearchInput" type="search" autocomplete="off" placeholder="Ex.: PACE, baliza, sincronização, rating">
-    <button type="button" class="hm-btn" id="faqClearBtn" hidden>Limpar</button></div>
-    <p class="hint" id="faqCount" role="status" aria-live="polite"></p>
-    <div id="faqGroups">${FAQ_GROUPS.map(([title,items])=>`<section class="faqGroup" data-faq-group>
-      <h3>${escHtml(title)}</h3>${items.map(([q,a])=>`<details class="faqItem" data-faq-item data-faq-text="${escHtml(semAcentos((title+" "+q+" "+a).toLowerCase()))}">
-      <summary>${escHtml(q)}</summary><p>${escHtml(a)}</p></details>`).join("")}</section>`).join("")}</div>
-    <p class="emptyState" id="faqEmpty" hidden>Sem respostas para esta pesquisa. Limpa a pesquisa ou tenta outra palavra.</p>
-    </section>`;
-  const input=$("faqSearchInput"),clear=$("faqClearBtn"),count=$("faqCount"),empty=$("faqEmpty");
-  const apply=()=>{
-    const q=semAcentos((input.value||"").toLowerCase()).trim();
-    let shown=0;
-    panel.querySelectorAll("[data-faq-group]").forEach(group=>{
-      let groupShown=0;
-      group.querySelectorAll("[data-faq-item]").forEach(item=>{
-        const hit=!q||q.split(/\s+/).every(w=>item.dataset.faqText.includes(w));
-        item.hidden=!hit; if(hit){groupShown++;shown++; if(q)item.open=true;}
-      });
-      group.hidden=!groupShown;
-    });
-    clear.hidden=!q; empty.hidden=shown>0;
-    count.textContent=q?shown+" resposta(s) para “"+input.value.trim()+"”":"";
-  };
-  input.oninput=apply;
-  clear.onclick=()=>{input.value="";panel.querySelectorAll("[data-faq-item]").forEach(i=>i.open=false);apply();input.focus();};
-  apply();
-}
-
 export function renderMaisTab(){
   const group=(title,items)=>`<h3 class="maisGroupLabel">${title}</h3><div class="maisGrid">${items.map(([tab,label])=>
     `<button class="hm-btn maisBtn" data-mais-tab="${tab}">${label}</button>`).join("")}</div>`;
   $("panel-mais").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Mais</span>
     <h2>Mais</h2></div>
-    ${group("Principal",[["calendario","Calendário"],["campeonatos","Campeonatos"],
-      ["video","Vídeo"],["playbook","Playbook"],["relatorios","Relatórios"]])}
+    ${group("Principal",[["calendario","Calendário"],["analise-video","Análise de vídeo"],
+      ["campeonatos","Campeonatos"],["video","Vídeo"],["playbook","Playbook"],
+      ["relatorios","Relatórios"]])}
     ${group("Sistema Treinador",[["gestao","Gestão"],["coach","Coach OS"],
       ["jogadoras","Atletas"],["treino","Treino/Foco"]])}
     ${group("Ferramentas",[["definicoes","Definições"],["faq","FAQ"]])}
@@ -444,7 +362,7 @@ export function renderMaisTab(){
   document.querySelectorAll("[data-mais-tab]").forEach(btn=>btn.onclick=()=>setTab(btn.dataset.maisTab));
 }
 export function renderTreinoTab(){
-  const last=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
+  const last=ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo).sort((a,b)=>String(b.date).localeCompare(String(a.date)))[0];
   $("panel-treino").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Sistema Treinador · Treino/Foco</span>
     <h2>Treino/Foco</h2>
     <div class="heroStats"><div class="heroStat"><b>${last?scoreOf(last).join("–"):"—"}</b><span>${last?escHtml(last.teamName)+" x "+escHtml(last.oppName):"sem jogo terminado"}</span></div>
@@ -484,7 +402,28 @@ export function abrirRelatorios(gameId,teamName,escalao,season){
 export function activeUnfinishedGame(){
   return (ctx.store.games||[]).find(g=>g.id===ctx.store.activeGameId&&!g.finished)||null;
 }
+// Analise de video aberta (Mac Principal): lock proprio, sem tocar no
+// Ao vivo real/TESTE (activeGameId). No iPad e so consulta, nunca lock.
+export function activeAnalysisGame(){
+  if(!ctx.driveConfig||ctx.driveConfig.deviceRole!=="principal")return null;
+  return (ctx.store.games||[]).find(g=>g.id===ctx.store.activeAnalysisId&&
+    g.analiseVideo&&!g.finished)||null;
+}
+export function isAnalysisLocked(){ return !!activeAnalysisGame(); }
 export function normalizeLiveState(){
+  const analysis=activeAnalysisGame();
+  if(analysis&&!isLiveLocked()){
+    ctx.game=analysis;
+    if(ctx.store.uiTab!=="analise-video")
+      ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
+        store.uiTab="analise-video";
+      },{snapshotKeys:["uiTab"]});
+    ctx.currentTab="analise-video";return analysis;
+  }
+  if(ctx.store.activeAnalysisId&&!analysis)
+    ctx.mutateStore(ctx.domainActions.GAME_LIFECYCLE_CHANGED,store=>{
+      store.activeAnalysisId=null;
+    },{snapshotKeys:["activeAnalysisId"]});
   const activePostgame=activeUnfinishedGame();
   if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="principal"&&
       !(activePostgame&&activePostgame.teste)) {
@@ -551,6 +490,7 @@ export function redrawPreserving(tab, draw){
 export function setTab(tab){
   const requestedTab=tab;
   if(isLiveLocked()&&tab!=="live") tab="live";
+  else if(isAnalysisLocked()&&tab!=="analise-video") tab="analise-video";
   if(tab==="live"&&!isLiveLocked()) tab="inicio";
   const sameTab=ctx.currentTab===tab;
   ctx.dispatch({type:ctx.centralActionTypes.TAB_CHANGED,payload:{tab}});
@@ -566,7 +506,7 @@ export function setTab(tab){
       else showLazyError(tab,ctx._deferredError,()=>setTab(tab));
     }).catch(e=>{ if(ctx.currentTab===tab)showLazyError(tab,e,()=>setTab(tab)); });
   }
-  const lazyNeeds=tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:tab==="gestao"?["gestao"]:tab==="campeonatos"?["campeonatos"]:[]; // Clubes/Hoje/Jogos: leitura local, sem lazy
+  const lazyNeeds=tab==="relatorios"?["relatorios"]:tab==="treino"?["relatorios","treino"]:tab==="gestao"?["gestao"]:tab==="campeonatos"?["campeonatos"]:tab==="analise-video"?["analiseVideo"]:[]; // Clubes/Hoje/Jogos: leitura local, sem lazy
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
   if(pending){
     pending.then(()=>{ if(ctx.currentTab===tab)setTab(tab); })
@@ -589,29 +529,43 @@ export function setTab(tab){
   if(!sameTab)window.scrollTo({top:0,behavior:"smooth"});
 }
 export function renderTabs(){
-  const locked=!!normalizeLiveState();
+  normalizeLiveState();
+  const liveLocked=isLiveLocked(),analysisLocked=!liveLocked&&isAnalysisLocked();
+  const locked=liveLocked||analysisLocked;
   const mainTab=ctx.currentTab;
   document.querySelectorAll(".hm-tab-nav").forEach(btn=>{
     const tab=btn.dataset.tab;
     btn.classList.toggle("sel",tab===mainTab||(tab==="mais"&&!["inicio","live","jogos","equipas"].includes(mainTab)));
     if(tab===mainTab)btn.setAttribute("aria-current","page");else btn.removeAttribute("aria-current");
-    btn.disabled=locked?tab!=="live":tab==="live";
+    btn.disabled=liveLocked?tab!=="live":analysisLocked?tab!=="analise-video":tab==="live";
     const label=(btn.querySelector(".navLabel")||{}).textContent||tab;
-    const isLocked=(locked&&tab!=="live")||(!locked&&tab==="live");
+    const isLocked=(liveLocked&&tab!=="live")||
+      (analysisLocked&&tab!=="analise-video")||(!locked&&tab==="live");
     const lock=btn.querySelector(".navLock");if(lock)lock.hidden=!isLocked;
     btn.setAttribute("title",isLocked?label+" (bloqueado)":label);
     btn.setAttribute("aria-label",isLocked?label+" bloqueado":label);
   });
-  $("liveLockBar").style.display=locked?"block":"none";
+  const lockBar=$("liveLockBar");
+  lockBar.style.display=locked?"block":"none";
+  lockBar.textContent=analysisLocked
+    ?"Análise de vídeo aberta — foco no registo. As outras abas desbloqueiam ao terminar ou sair da análise."
+    :"Modo Ao vivo bloqueado — foco no registo. As outras abas desbloqueiam no Fim do jogo.";
   TABS.forEach(t=>{const p=$("panel-"+t);if(p)p.hidden=ctx.currentTab!==t;});
+  const inAnalysis=analysisLocked&&ctx.currentTab==="analise-video";
+  const livePanel=$("panel-live");
+  if(livePanel)livePanel.hidden=!(ctx.currentTab==="live"||inAnalysis);
   ["clockBtn","partBtn","endBtn","undoBtn","exportBtn","jsonBtn"].forEach(id=>{
-    if($(id))$(id).disabled=ctx.currentTab!=="live";
+    if($(id))$(id).disabled=!(ctx.currentTab==="live"||(inAnalysis&&id==="undoBtn"));
   });
   const liveHeader=[document.querySelector(".score"),$("clock"),$("realClock"),$("partLabel"),
     $("clockBtn"),$("partBtn"),$("endBtn"),$("undoBtn"),$("exportBtn"),$("jsonBtn"),$("xgChip"),$("liveViewNav")];
-  liveHeader.forEach(el=>{ if(el)el.style.display=ctx.currentTab==="live"?(el.id==="liveViewNav"?"grid":""):"none"; }); if($("liveViewNav"))$("liveViewNav").hidden=ctx.currentTab!=="live";
+  liveHeader.forEach(el=>{ if(!el)return;
+    const analysisHidden=["realClock","clockBtn","partBtn","endBtn","exportBtn","jsonBtn"].includes(el.id);
+    el.style.display=(ctx.currentTab==="live"||(inAnalysis&&!analysisHidden))
+      ?(el.id==="liveViewNav"?"grid":""):"none"; });
+  if($("liveViewNav"))$("liveViewNav").hidden=!(ctx.currentTab==="live"||inAnalysis);
   const snap=$("preGameSnapshot");
-  if(snap)snap.innerHTML=ctx.game&&ctx.game.preGameSnapshot?`<p class="hint"><b>Antes do jogo:</b> ${escHtml(ctx.game.preGameSnapshot)}</p>`:"";
+  if(snap)snap.innerHTML=ctx.game&&ctx.game.preGameSnapshot&&!inAnalysis?`<p class="hint"><b>Antes do jogo:</b> ${escHtml(ctx.game.preGameSnapshot)}</p>`:"";
 }
 export function setupTabs(){
   if(!Array.isArray(ctx.store.equipas))
@@ -640,6 +594,7 @@ export function setupTabs(){
   const lazyNeeds=ctx.currentTab==="relatorios"?["relatorios"]:
     ctx.currentTab==="treino"?["relatorios","treino"]:
     ctx.currentTab==="gestao"?["gestao"]:
+    ctx.currentTab==="analise-video"?["analiseVideo"]:
     ctx.currentTab==="campeonatos"?["campeonatos"]:[];
   const pending=lazyNeeds.length?ensureLazy(lazyNeeds):null;
   const drawInitial=()=>{ ctx.requestRender(ctx.currentTab); };
@@ -654,7 +609,6 @@ ctx.registerViewRenderer("calendario",renderCalendarTab);
 ctx.registerViewRenderer("video",renderVideoTab);
 ctx.registerViewRenderer("relatorios",renderReportsTab);
 ctx.registerViewRenderer("definicoes",renderSettingsTab);
-ctx.registerViewRenderer("faq",renderFaqTab);
 ctx.registerViewRenderer("jogos",renderGamesTab);
 ctx.registerViewRenderer("equipas",renderTeamsTab);
 ctx.registerViewRenderer("campeonatos",(...args)=>callModule("renderCampeonatosTab",...args));
@@ -663,4 +617,4 @@ ctx.registerViewRenderer("mais",renderMaisTab);
 ctx.registerViewRenderer("treino",renderTreinoTab);
 ctx.registerViewRenderer("coach",(...args)=>callModule("renderCoachTab",...args));
 ctx.registerViewRenderer("gestao",(...args)=>callModule("renderGestaoTab",...args));
-export const api = registerModule("08g-navegacao.mjs", { buildNavigation, renderCalendarTab, renderVideoTab, renderFaqTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving }, "definicoes");
+export const api = registerModule("08g-navegacao.mjs", { buildNavigation, activeAnalysisGame, isAnalysisLocked, renderCalendarTab, renderVideoTab, renderFaqTab, renderMaisTab, renderTreinoTab, abrirRelatorios, isLiveLocked, normalizeLiveState, setTab, renderTabs, setupTabs, redrawPreserving }, "definicoes");

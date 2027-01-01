@@ -1,10 +1,10 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.172.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.172.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.173.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, normalizeGenero, escalaoBase, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.173.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.173.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.173.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -48,7 +48,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { setTab } from "./08g-navegacao.mjs?v=v8.172.0";
+import { setTab } from "./08g-navegacao.mjs?v=v8.173.0";
 export function showRenderError(tab, err, retry) {
   const panel = $("panel-" + tab) || $("panel-inicio");
   const detail = String((err && err.message) || err || "erro desconhecido");
@@ -101,8 +101,9 @@ export function renderGamesTab(){
   const preserved=captureFormState($("panel-jogos"));
   $("panel-jogos").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Jogos</span>
     <h2>Jogos</h2>
-    <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>!g.teste).length}</b><span>jogos na base</span></div>
-    <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>terminados</span></div>
+    <div class="heroStats"><div class="heroStat"><b>${ctx.store.games.filter(g=>!g.teste&&!g.analiseVideo).length}</b><span>jogos na base</span></div>
+    <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo).length}</b><span>terminados</span></div>
+    <div class="heroStat"><b>${ctx.store.games.filter(g=>g.analiseVideo).length}</b><span>análises de vídeo</span></div>
     <div class="heroStat"><b>${ctx.store.games.reduce((n,g)=>n+g.events.length,0)}</b><span>eventos</span></div></div></div>
     <details class="detailBox"><summary>Estado da base</summary><p class="hint">Última sincronização: ${escHtml(ctx.driveConfig.lastSync||"ainda não confirmada")}${ctx.store.pendingDriveSync?" · alterações por enviar":""}.</p></details>
     <div id="emptyGamesWarning"></div>
@@ -134,7 +135,7 @@ export function renderGamesTab(){
     $("gamesList").innerHTML=games.length?`<div class="gamesGrid">${games.map(g=>{
       const [a,b]=scoreOf(g);
       const sA=sideStats(g,"MinhaEquipa"),sB=sideStats(g,"Adversário");
-      const estado=g.teste?"TESTE":isEmptyGame(g)?"Vazio por terminar":g.finished?"Terminado":"Por terminar";
+      const estado=g.teste?"TESTE":g.analiseVideo?(g.finished?"Análise de vídeo terminada":"Análise de vídeo por terminar"):isEmptyGame(g)?"Vazio por terminar":g.finished?"Terminado":"Por terminar";
       const estadoCls=g.teste?"stateTest":g.finished?"stateDone":"stateOpen";
       const homeEnt=HandballOrganization.teamEntityFor(g.teamName,g.escalao,{clubId:g.clubId,clubName:g.clubName,teamEntityId:g.teamEntityId,teamEntityName:g.teamEntityName});
       const awayEnt=HandballOrganization.teamEntityFor(g.oppName,g.escalao,{clubId:g.oppClubId,clubName:g.oppClubName,teamEntityId:g.oppTeamEntityId,teamEntityName:g.oppTeamEntityName});
@@ -151,12 +152,15 @@ export function renderGamesTab(){
         ${vsBarHtml("Remates",sA.shots,sB.shots)}${vsBarHtml("xG",Math.round(sA.xg*100)/100,Math.round(sB.xg*100)/100)}
         <div class="gameFoot"><span>${g.events.length} eventos</span><span>${g.finished?"Toca para abrir →":"Retoma para continuar"}</span></div>
         ${g.finished&&!g.teste?`<button class="hm-btn hm-btn-primary" data-action="abrir-jogo-video" data-id="${escHtml(g.id)}">${ctx.store.posjogo?.games?.[g.id]?.videoUrl?"Analisar vídeo":"Ligar vídeo"}</button>`:""}
-        ${g.finished?"":`<button class="hm-btn hm-btn-primary" data-resume-game="${escHtml(g.id)}">Retomar Ao vivo</button>`}
+        ${g.analiseVideo?`<button class="hm-btn hm-btn-primary" data-open-analise="${escHtml(g.id)}">${g.finished?"Consultar análise de vídeo":"Continuar análise de vídeo"}</button>`
+          :g.finished?"":`<button class="hm-btn hm-btn-primary" data-resume-game="${escHtml(g.id)}">Retomar Ao vivo</button>`}
         ${isEmptyGame(g)?`<button class="hm-btn" data-delete-empty-game="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo vazio</button>`:""}
         ${g.teste&&!isEmptyGame(g)?`<button class="hm-btn" data-delete-test="${escHtml(g.id)}" style="color:var(--adv);font-weight:800">Apagar jogo teste</button>`:""}
       </article>`;
     }).join("")}</div>`:q?'<p class="emptyState">Sem jogos para esta pesquisa em todos os países/épocas/escalões/competições/fases.</p>':'<p class="emptyState">Sem jogos nestes filtros.</p>';
     document.querySelectorAll("[data-open-game]").forEach(btn=>btn.onclick=()=>{ctx.selectedGameId=btn.dataset.openGame;drawDetail();});
+    document.querySelectorAll("[data-open-analise]").forEach(btn=>btn.onclick=()=>{
+      ctx._avOpenId=btn.dataset.openAnalise; setTab("analise-video");});
     document.querySelectorAll("[data-resume-game]").forEach(btn=>btn.onclick=()=>{
       const resumeGame=ctx.store.games.find(g=>g.id===btn.dataset.resumeGame);
       if(ctx.driveConfig&&ctx.driveConfig.deviceRole==="principal"&&!(resumeGame&&resumeGame.teste)){
@@ -182,7 +186,7 @@ export function renderGamesTab(){
   const drawDetail=()=>{
     const g=ctx.store.games.find(x=>x.id===ctx.selectedGameId);
     if(!g){$("gameDetail").innerHTML="";return;}
-    const agg=aggregateEvents([g]);
+    const agg=aggregateEvents([g],{allowAnaliseVideo:true});
     const rows=Object.values(agg.teams).map(t=>`<tr><td>${escHtml(t.name)}</td><td>${Number.isFinite(t.goals)?t.goals:0}</td><td>${Number.isFinite(t.shots)?t.shots:0}</td>
       <td>${t.shots?Math.round(100*t.goals/t.shots)+"%":"—"}</td><td>${fmtPt(t.xg)} (n=${Number.isFinite(t.xgShots)?t.xgShots:0} com xG)</td>
       <td>${t.perdas+t.roubos}</td><td>${t.paceSimples}</td><td>${t.paceCompleto}</td></tr>`).join("");
@@ -348,7 +352,7 @@ export function renderPlayersTab(){
   $("panel-jogadoras").innerHTML=`<section class="hm-card hm-card-pad"><div class="screenHero"><span class="screenEyebrow">Atletas</span>
     <h2>Atletas</h2>
     <div class="heroStats"><div class="heroStat"><b>${Object.keys(ctx.store.atletas||{}).length}</b><span>atletas com CIPA</span></div>
-    <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste).length}</b><span>jogos terminados</span></div></div></div>
+    <div class="heroStat"><b>${ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo).length}</b><span>jogos terminados</span></div></div></div>
     <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="athletes">Gerir atletas na Base de dados</button></p>
     ${filterHtml("players")}<div id="playersAgg"></div></section>`;
   const draw=()=>{

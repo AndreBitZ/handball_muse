@@ -1,15 +1,15 @@
 // handball_muse modulo 05-relatorios-fap.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.172.0";
-import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.172.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.172.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
-import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.172.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.173.0";
+import { ESCALOES, SHOT_RESULTS, escHtml, officialCollectionSeason, officialEscalaoKey, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, ratingBreakdown, isAnnulledEvent, compareRatingRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.173.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.173.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.173.0";
+import { GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.173.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.173.0";
 const possessionHtml = HandballPossessions.html;
 const sameTeam=(a,b)=>HandballIdentity.sameTeamIdentity(a,b);
 const teamEnt=(name,escalao)=>HandballOrganization.teamEntityFor(name,escalao);
@@ -239,7 +239,8 @@ const vsBarHtml = (...args) => callModule("vsBarHtml", ...args);
 function relatorioTexto(tipo){
   const games=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   if(tipo==="jogo"){
-    const g=games.find(x=>x.id===$("reportGame").value)||games[0]; if(!g)return "Sem jogos terminados.";
+    const own=games.filter(g=>!g.analiseVideo);
+    const g=own.find(x=>x.id===$("reportGame").value)||own[0]; if(!g)return "Sem jogos terminados.";
     const agg=aggregateEvents([g]);
     const fapLines=[];
     [g.teamName,g.oppName].forEach(team=>{
@@ -260,7 +261,7 @@ function relatorioTexto(tipo){
   if(tipo==="adversario"){
     const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(games);
     const gs=gamesForTeam(games,team,esc,season);
-    const agg=aggregateEvents(gs);const t=mergedTeamAgg(agg,team);
+    const agg=aggregateEvents(gs,{allowAnaliseVideo:true});const t=mergedTeamAgg(agg,team);
     const lines=[`FICHA DE ADVERSARIO — ${teamLabel(team,esc)} (${teamEnt(team,esc).clubName} · escalão ${esc}${season?" · "+season:""})`,"","Dados obtidos (app):"];
     if(t)lines.push(`${t.games} jogo(s), ${t.wins}-${t.draws}-${t.losses}, ${t.goals} GM, ${t.conceded} GS, ${t.shots} remates, xG total ${fmtRel(t.xg)} (n=${t.xgShots} com xG), ${t.perdas+t.roubos} perdas sem remate, blocos ${t.blocosFeitos||0} feitos/${t.blocosSofridos||0} sofridos, roubos ${t.roubosFeitos||0} feitos/${t.roubosSofridos||0} sofridos, PACE simples/jogo ${t.games?(t.paceSimples/t.games).toFixed(1).replace(".",","):"-"}`);
     else lines.push("Sem jogos registados desta equipa nos dados obtidos.");
@@ -283,12 +284,13 @@ function relatorioTexto(tipo){
     return lines.join("\n");
   }
   const lines=["RESUMO DA SEMANA",""];
-  const latest=games[0]&&games[0].date;
+  const ownGames=games.filter(g=>!g.analiseVideo);
+  const latest=ownGames[0]&&ownGames[0].date;
   const from=latest?new Date(new Date(latest+"T12:00:00").getTime()-6*86400000).toISOString().slice(0,10):"";
-  [...new Map(games.map(g=>[g.teamEntityId||teamEnt(g.teamName,g.escalao).teamEntityId,g])).values()]
+  [...new Map(ownGames.map(g=>[g.teamEntityId||teamEnt(g.teamName,g.escalao).teamEntityId,g])).values()]
   .forEach(seed=>{
     const esc=seed.escalao,teamId=seed.teamEntityId||teamEnt(seed.teamName,esc).teamEntityId;
-    const gs=games.filter(g=>(g.teamEntityId||teamEnt(g.teamName,g.escalao).teamEntityId)===teamId&&(!from||g.date>=from));
+    const gs=ownGames.filter(g=>(g.teamEntityId||teamEnt(g.teamName,g.escalao).teamEntityId)===teamId&&(!from||g.date>=from));
     lines.push((seed.teamEntityName||teamLabel(seed.teamName,esc))+" · escalão "+esc+" ("+(from||"—")+" a "+(latest||"—")+"): "+(gs.length?gs.length+" jogo(s) registado(s)":"sem jogo registado"));
     gs.forEach(g=>lines.push(`- ${g.date} ${g.teamEntityName||teamLabel(g.teamName,esc)} ${scoreOf(g).join("-")} ${g.oppTeamEntityName||teamLabel(g.oppName,esc)} (${g.events.length} eventos)`));
     if(gs.length)lines.push(HandballPossessions.recordedAggregateText(seed.teamName,
@@ -308,9 +310,9 @@ function renderReportsTab(){
   const teams=teamsForEsc(defaultEsc,curSeason);
   $("panel-relatorios").innerHTML=`<section class="hm-card hm-card-pad relHub"><div class="relHubHero">
     <span>Relatórios</span><h2>Relatórios</h2>
-    <div class="heroStats"><div class="heroStat"><b>${games.length}</b><span>jogos terminados</span></div>
+    <div class="heroStats"><div class="heroStat"><b>${games.filter(g=>!g.analiseVideo).length}</b><span>jogos terminados</span></div><div class="heroStat"><b>${games.filter(g=>g.analiseVideo).length}</b><span>análises de vídeo (scouting)</span></div>
     <div class="heroStat"><b>${teams.length}</b><span>equipas no recorte</span></div></div></div>
-    <div class="hm-card relHubCard"><h3>Ficha de jogo</h3>    <div class="filters"><select id="reportGame">${games.map(g=>`<option value="${escHtml(g.id)}">${escHtml(g.date)} · escalão ${escHtml(g.escalao)} · ${escHtml(g.teamEntityName||teamLabel(g.teamName,g.escalao))} ${scoreOf(g).join("–")} ${escHtml(g.oppTeamEntityName||teamLabel(g.oppName,g.escalao))}</option>`).join("")}</select>
+    <div class="hm-card relHubCard"><h3>Ficha de jogo</h3>    <div class="filters"><select id="reportGame">${games.filter(g=>!g.analiseVideo).map(g=>`<option value="${escHtml(g.id)}">${escHtml(g.date)} · escalão ${escHtml(g.escalao)} · ${escHtml(g.teamEntityName||teamLabel(g.teamName,g.escalao))} ${scoreOf(g).join("–")} ${escHtml(g.oppTeamEntityName||teamLabel(g.oppName,g.escalao))}</option>`).join("")}</select>
     <button id="reportGameBtn" class="hm-btn hm-btn-primary">Gerar ficha de jogo</button><button class="hm-btn" id="reportGameVisualBtn">Visual com fotos e logos</button></div></div>
     <div class="hm-card relHubCard"><h3>Ficha de adversário e scouting</h3>    <div class="filters"><select id="reportSeason">${seasons.map(x=>`<option value="${escHtml(x)}" ${x===curSeason?"selected":""}>${escHtml(x)}</option>`).join("")}</select><select id="reportTeam">${teams.map((t,i)=>`<option value="${escHtml(t)}" ${i===Math.max(0,teams.findIndex(x=>!sameTeam(x,ctx.store.minhaEquipa||"")))?"selected":""}>${escHtml(teamLabel(t,defaultEsc))}</option>`).join("")}</select>
     <label>Escalão<select id="reportEscalaoBase">${["Sénior","Sub18","Sub16","Sub14","Sub12"].map(x=>`<option${x===escalaoBase(defaultEsc)?" selected":""}>${x}</option>`).join("")}</select></label>
@@ -423,7 +425,7 @@ function officialHistoricoHtml(team,escalao,season){
 }
 function treinoVisual(escalaoArg,seasonArg){
   const escSel=escalaoArg||"";
-  const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&(!escSel||g.escalao===escSel)&&(!seasonArg||g.season===seasonArg)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo&&(!escSel||g.escalao===escSel)&&(!seasonArg||g.season===seasonArg)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const g=games[0]; if(!g)return mostrarMensagem("Sem jogos terminados neste escalão.");
   const agg=aggregateEvents([g]);
   const A=Object.values(agg.teams).find(t=>sameTeam(t.name,g.teamName))||{};
@@ -454,7 +456,8 @@ function treinoVisual(escalaoArg,seasonArg){
 function scoutingVisual(){
   const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(ctx.store.games.filter(g=>g.finished&&!g.teste));
   const games=gamesForTeam(ctx.store.games.filter(g=>g.finished&&!g.teste),team,esc,season);
-  const agg=aggregateEvents(games);const t=mergedTeamAgg(agg,team);
+  const agg=aggregateEvents(games,{allowAnaliseVideo:true});const t=mergedTeamAgg(agg,team);
+  const analises=games.filter(g=>g.analiseVideo).length;
   const threats=playersForTeamGames(games,team).sort((a,b)=>b.goals-a.goals).slice(0,5);
   const totalGoals=threats.reduce((n,pl)=>n+pl.goals,0);
   const zones=["Ponta Esq","Penetração Esq","Penetração Centro","Penetração Dir","Ponta Dir","Pivot Esq","Pivot Centro","Pivot Dir","6m Esq","6m Centro","6m Dir","9m Esq","9m Centro","9m Dir","CA","7m","BA"];
@@ -465,7 +468,7 @@ function scoutingVisual(){
   const fapThreats=fapTeam?(fapTeam.plantel||[]).slice().sort((a,b)=>(b.golosFAP||0)-(a.golosFAP||0)).slice(0,5):[];
   $("perfilOverlay").innerHTML=`<div class="relVisual">
     ${reportHeaderHtml("Scouting pré-jogo",teamLabel(team,esc),
-      teamEnt(team,esc).clubName+" · escalão "+esc+(season?" · "+season:"")+" · "+games.length+" jogo(s) nos dados obtidos"+(fapTeam&&fapTeam.nome!==team?" · FAP: "+fapTeam.nome:""),
+      teamEnt(team,esc).clubName+" · escalão "+esc+(season?" · "+season:"")+" · "+games.length+" jogo(s) nos dados obtidos"+(analises?" (inclui "+analises+" análise(s) de vídeo)":"")+(fapTeam&&fapTeam.nome!==team?" · FAP: "+fapTeam.nome:""),
       team,ctx.store.minhaEquipa&&!sameTeam(ctx.store.minhaEquipa,team)?ctx.store.minhaEquipa:"",esc)}
     ${reportSectionHtml("Dados obtidos · app","Perfil registado",
       t?reportKpisHtml([[t.games,"jogos","blue"],[fmtRel(t.goals/t.games,1),"golos/jogo","green"],
@@ -493,7 +496,7 @@ function scoutingVisual(){
     "Destino na baliza — scouting "+team);
 }
 function semanaVisual(){
-  const games=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   const latest=games[0]&&games[0].date;
   const from=latest?new Date(new Date(latest+"T12:00:00").getTime()-6*86400000).toISOString().slice(0,10):"";
   const escaloes=[...new Set(games.map(g=>g.escalao))];
@@ -541,7 +544,8 @@ function teamReportCardHtml(t,alt){
     </div></article>`;
 }
 function relatorioVisual(tipo){
-  const games=ctx.store.games.filter(g=>g.finished&&!g.teste).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
+  const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&
+    (tipo!=="jogo"||!g.analiseVideo)).sort((a,b)=>String(b.date).localeCompare(String(a.date)));
   let header="",body="",fap="",relGame=null;
   const relEsc=tipo==="jogo"?(games.find(x=>x.id===$("reportGame").value)?.escalao||games[0]?.escalao||""):$("reportEscalao").value;
   if(tipo==="jogo"){
@@ -569,7 +573,7 @@ function relatorioVisual(tipo){
   }else{
     const team=$("reportTeam").value,esc=$("reportEscalao").value,season=reportSeasonValue(games);
     const gs=gamesForTeam(games,team,esc,season);
-    const agg=aggregateEvents(gs);const t=mergedTeamAgg(agg,team);
+    const agg=aggregateEvents(gs,{allowAnaliseVideo:true});const t=mergedTeamAgg(agg,team);
     header=reportHeaderHtml("Ficha de adversário",team,
       esc+(season?" · "+season:"")+" · "+gs.length+" jogo(s) registado(s)",
       team,ctx.store.minhaEquipa&&!sameTeam(ctx.store.minhaEquipa,team)?ctx.store.minhaEquipa:"",esc);

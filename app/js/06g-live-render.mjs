@@ -1,13 +1,13 @@
 // handball_muse dominio ao-vivo: 06g-live-render.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.172.0";
-import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.172.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.172.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.172.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.173.0";
+import { normalizeEscalao, GENEROS, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.173.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.173.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.173.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.173.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -45,10 +45,10 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.172.0";
-import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.172.0";
-import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.172.0";
-import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.172.0";
+import { fmt2, grForShot, grIndividual, grZoneLabel, renderBlocks, renderEfficacy, renderGrGeneral, renderLiveHeader, renderSummary } from "./06c-live-resumo.mjs?v=v8.173.0";
+import { renderIndex, renderIndividual, renderScorers } from "./06d-live-individual.mjs?v=v8.173.0";
+import { renderAlerts, renderDefSystems, renderEvents, renderIntervalo, renderTimeline } from "./06e-live-eventos.mjs?v=v8.173.0";
+import { renderLiveMaps, renderPlusMinus } from "./06f-live-mapas-plusminus.mjs?v=v8.173.0";
 // __HM_BODY__
 const abrirReposicaoPosse = (...args) => { try{return callModule("abrirReposicaoPosse",...args);}catch(e){return false;} };
 const fecharPosseIntervalo = (...args) => { try{return callModule("fecharPosseIntervalo",...args);}catch(e){return false;} };
@@ -90,7 +90,8 @@ export function setLiveView(view,scroll,opts){
   clearHiddenLivePanels(view);
   // Navegacao do utilizador constroi a vista que acabou de abrir; render()
   // passa skipRender porque constroi ele proprio a vista visivel uma vez.
-  if(!(opts&&opts.skipRender)&&ctx.game&&ctx.currentTab==="live"){
+  if(!(opts&&opts.skipRender)&&ctx.game&&(ctx.currentTab==="live"||
+      (ctx.currentTab==="analise-video"&&ctx.game.analiseVideo&&!ctx.game.finished))){
     if(view==="recolha")render();
     else {renderLiveHeader();renderLivePanel(view);}
   }
@@ -168,7 +169,9 @@ export function render(){
   setLiveView(ctx.liveView||"recolha",false,{skipRender:true});
   renderTabs();
   const liveVisible=ctx.currentTab==="live"||
-    (ctx.store.activeGameId===ctx.game.id&&!ctx.game.finished);
+    (ctx.store.activeGameId===ctx.game.id&&!ctx.game.finished)||
+    (ctx.currentTab==="analise-video"&&ctx.game.analiseVideo&&!ctx.game.finished&&
+     ctx.store.activeAnalysisId===ctx.game.id);
   if(!liveVisible){
     // Etapa 3: outra aba visivel nao constroi os paineis Ao vivo
     // escondidos. Cabecalho/selector sao chrome partilhado leve e ficam
@@ -438,7 +441,10 @@ export function registarTimeOut(equipa){
     clearTimeout(ctx._clockCapTimer); setWakeLock(false);
   }
   const novoTimeout={id:Date.now().toString(36)+Math.random().toString(36).slice(2,9),
-    t, ...realStamp(ctx.game), equipa, numero:null, jogadora:null, cipa:null, resultado:"Time-out",
+    t, ...realStamp(ctx.game),
+    videoSegundo:ctx.game.analiseVideo&&typeof ctx._avVideoSegundo==="function"
+      ?ctx._avVideoSegundo():null,
+    equipa, numero:null, jogadora:null, cipa:null, resultado:"Time-out",
     tipo:null, zona:null, zonaBaliza:null, destinoBaliza:null, jogada:null, situacao:ctx.game.situacao,
     gr:ctx.game.gr, grAdv:ctx.game.grAdv, parte:ctx.game.part,
     lineups:HandballPlusMinus.lineupSnapshot(ctx.game),
@@ -452,6 +458,7 @@ export function registarTimeOut(equipa){
     return false;
   }
   fecharTimeOutPicker(); save(); render();
+  if(ctx.game.analiseVideo&&typeof ctx._avAfterEvent==="function")ctx._avAfterEvent(novoTimeout);
   const le=$("lastEvent");
   $("lastEventTxt").textContent="Time-out · "+(equipa==="MinhaEquipa"?homeLabel():oppLabel())+" · relógio pausado";
   le.style.display="flex"; clearTimeout(le._t); le._t=setTimeout(()=>le.style.display="none",3500);
@@ -473,6 +480,7 @@ $("timeOutBtn").onclick=()=>{
   guidedLiveScroll("#timeOutPicker");
 };
 $("clockBtn").onclick = () => {
+  if(ctx.game.analiseVideo)return mostrarMensagem("Na análise de vídeo o relógio segue o vídeo pelas âncoras: usa Play/Pausa do vídeo.");
   if(ctx.game.finished)return;
   if(ctx.game.clockStart){
     const elapsed=partSec();
@@ -501,6 +509,7 @@ $("clockBtn").onclick = () => {
   save(); renderClockPartButtons();
 };
 $("partBtn").onclick = () => {
+  if(ctx.game.analiseVideo)return mostrarMensagem("Na análise de vídeo muda de parte nos controlos do vídeo (âncoras).");
   if(ctx.game.finished)return;
   if(ctx.game.part===2){ $("endBtn").click(); return; }
   limparWizard("");
@@ -518,6 +527,7 @@ $("partBtn").onclick = () => {
   save(); render();
 };
 $("endBtn").onclick = () => {
+  if(ctx.game.analiseVideo)return mostrarMensagem("Na análise de vídeo usa Terminar análise nos controlos do vídeo.");
   const L=teamStats("MinhaEquipa"), A=teamStats("Adversário");
   if(!confirm(`Terminar o jogo?\n\n${homeLabel()} ${L.goals}–${A.goals} ${oppLabel()}\n${ctx.game.events.length} eventos registados.\n\nAs outras abas desbloqueiam e o jogo abre em Jogos.`)) return;
   limparWizard("");

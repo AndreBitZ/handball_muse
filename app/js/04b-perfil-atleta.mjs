@@ -1,14 +1,14 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.172.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.172.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.172.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.172.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
-import { gestaoAthleteHtml, athleteVisualDashboardHtml } from "./04e-perfil-gestao.mjs?v=v8.172.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.172.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.173.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.173.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.173.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.173.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.173.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.173.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.173.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.173.0";
+import { gestaoAthleteHtml, athleteVisualDashboardHtml } from "./04e-perfil-gestao.mjs?v=v8.173.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.173.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -21,8 +21,8 @@ const scoreOf = (...args) => callModule("scoreOf", ...args);
 const trainingHistoryHtml = (...args) => callModule("trainingHistoryHtml", ...args);
 const deleteAthleteWithTombstone = (...args) => callModule("deleteAthleteWithTombstone", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.172.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.172.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.173.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.173.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -108,12 +108,12 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
       x.teamEntityName.localeCompare(y.teamEntityName,"pt"));
   const physical=HandballOrganization.physicalLoad(ctx.store,{cipa,days:14});
   const physicalRow=physical.rows[0]||null;
-  const chronologicalGames=ctx.store.games.filter(g=>g.finished&&!g.teste&&
+  const chronologicalGames=ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo&&
     g.events.some(e=>e.cipa===cipa||e.contraparteCipa===cipa))
     .sort((x,y)=>String(y.date).localeCompare(String(x.date)));
   let renderAthleteMaps=null;
   const sections=escSet.map(esc=>{
-    const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===esc&&g.events.some(e=>e.cipa===cipa||e.contraparteCipa===cipa));
+    const games=ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo&&g.escalao===esc&&g.events.some(e=>e.cipa===cipa||e.contraparteCipa===cipa));
     const agg=aggregateEvents(games);
     const pRows=Object.values(agg.players||{}).filter(row=>String(row.cipa||"")===String(cipa));
     // Rendimento separado por equipa: mesma CIPA em duas equipas do mesmo
@@ -189,7 +189,7 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     <details class="detailBox"><summary>Apagar atleta — o que acontece</summary><p class="hint">Apagar atleta remove identidade, foto e objectivos e limpa nome/CIPA de eventos, plantéis e treinos. Resultados e totais de equipa ficam. Tombstone sincroniza para não regressar; backups antigos e fonte oficial FAP fora da app não são apagados por este botão.</p></details>
     ${escSet.length>1?`<div class="row" style="margin:8px 0">${escSet.map(esc=>`<button data-perfil-esc="${escHtml(esc)}" class="hm-btn ${esc===escSel?"hm-btn-primary":""}" aria-pressed="${esc===escSel?"true":"false"}" style="flex:1;padding:12px">${escHtml(esc)}</button>`).join("")}</div>`:""}
     <p class="hint"><b>${escHtml(escSel||"sem escalão")} · ${escHtml(seasonSel)}</b></p>
-    ${(()=>{const scopeGames=ctx.store.games.filter(g=>g.finished&&!g.teste&&g.escalao===escSel&&g.season===seasonSel);
+    ${(()=>{const scopeGames=ctx.store.games.filter(g=>g.finished&&!g.teste&&!g.analiseVideo&&g.escalao===escSel&&g.season===seasonSel);
       const grNameEarly=value=>{const raw=semAcentos(String(value||"")).trim().toLowerCase();
         const name=semAcentos(a.nomeCurto).trim().toLowerCase();const num=inscSel&&inscSel.numero;
         return raw===name||(num!=null&&raw===(num+" "+name));};
