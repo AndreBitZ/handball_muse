@@ -1,9 +1,10 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.167.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.167.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.167.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.167.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.167.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.168.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.168.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.168.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.168.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.168.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.168.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);
@@ -16,6 +17,8 @@ const render = (...args) => callModule("render", ...args);
 const renderFocusPanel = (...args) => callModule("renderFocusPanel", ...args);
 const wizardValido = (...args) => callModule("wizardValido", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
+const fmtClock = (...args) => callModule("fmtClock", ...args);
+const trocarPosseManual = (...args) => callModule("trocarPosseManual", ...args);
 // handball_muse modulo 06-live-render.js - Jogadoras, resultados, mapa e sistemas do Ao vivo.
 // Script classico: partilha globais, ordem de carregamento deterministica em index.html.
 
@@ -270,8 +273,53 @@ function renderPlayers(){
       </div>
     </section>`;
   };
-  $("liveRosters").className="liveRosters"+(ctx.game.fastMode?" fastMode":"");
-  $("liveRosters").innerHTML=rosterHtml("Adversário")+rosterHtml("MinhaEquipa");
+  // Foco posse v8.168.0: so o plantel da equipa com posse (7+banco),
+  // faixa Posse+tempo+Trocar e popup opaco da outra equipa. Ambos
+  // plantéis (predefinido) fica exactamente como estava.
+  const focoPosse=ctx.store.liveRosterMode==="foco-posse"&&!ctx.game.finished;
+  if(focoPosse){
+    const cur=HandballPossessions.recordedCurrent(ctx.game);
+    const repo=HandballPossessions.recordedReposicao(ctx.game);
+    const posseTeam=cur?cur.equipa:(repo?repo.equipa:ctx.game.team);
+    const otherTeam=posseTeam==="MinhaEquipa"?"Adversário":"MinhaEquipa";
+    const tempo=cur?Math.max(0,Math.round(clockSec())-cur.inicio):0;
+    const strip=`<div class="posseBar" id="posseBar" role="status">
+      <strong>Posse: ${escHtml(courtLabel(posseTeam))}</strong>
+      <span id="posseTempo">${cur?fmtClock(tempo):repo?"reposição após golo":"por definir"}</span>
+      ${cur?`<span class="posseSituacao">${escHtml(cur.situacao)}</span>`:""}
+      <button type="button" class="hm-btn posseSwapBtn" id="posseSwapBtn">⇄ Trocar posse</button>
+      <button type="button" class="hm-btn posseOppBtn" id="posseOppBtn" aria-haspopup="dialog" aria-expanded="${ctx._possePopupOpen?"true":"false"}">Plantel ${escHtml(courtLabel(otherTeam))}</button>
+    </div>`;
+    const popup=ctx._possePopupOpen?`<div class="possePopupBackdrop" id="possePopupBackdrop">
+      <div class="possePopup" role="dialog" aria-modal="true" aria-label="Plantel ${escHtml(courtLabel(otherTeam))}">
+        <div class="possePopupHead"><strong>${escHtml(courtLabel(otherTeam))}</strong>
+        <button type="button" class="hm-btn" id="possePopupCancel">Cancelar</button></div>
+        ${rosterHtml(otherTeam)}
+      </div></div>`:"";
+    $("liveRosters").className="liveRosters focoPosse"+(ctx.game.fastMode?" fastMode":"");
+    $("liveRosters").innerHTML=strip+rosterHtml(posseTeam)+popup;
+    $("posseSwapBtn").onclick=()=>{ctx._possePopupOpen=false;trocarPosseManual();};
+    $("posseOppBtn").onclick=()=>{
+      ctx._possePopupOpen=true;renderPlayers();
+      const cancel=$("possePopupCancel");
+      if(cancel&&typeof cancel.focus==="function")cancel.focus({preventScroll:true});
+    };
+    const backdrop=$("possePopupBackdrop");
+    if(backdrop){
+      const fecharPopup=()=>{
+        ctx._possePopupOpen=false;renderPlayers();
+        const btn=$("posseOppBtn");
+        if(btn&&typeof btn.focus==="function")btn.focus({preventScroll:true});
+      };
+      $("possePopupCancel").onclick=fecharPopup;
+      backdrop.onclick=e=>{if(e.target===backdrop)fecharPopup();};
+      backdrop.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();fecharPopup();}};
+    }
+  }else{
+    ctx._possePopupOpen=false;
+    $("liveRosters").className="liveRosters"+(ctx.game.fastMode?" fastMode":"");
+    $("liveRosters").innerHTML=rosterHtml("Adversário")+rosterHtml("MinhaEquipa");
+  }
   document.querySelectorAll("[data-sub-cancel]").forEach(b=>b.onclick=()=>{
     ctx.pendingSubstitution=null;renderPlayers();
     mostrarMensagem("Substituição cancelada. Nada foi alterado em campo.");
@@ -284,6 +332,7 @@ function renderPlayers(){
       completeSubstitution(team,pl);return;
     }
     if(ctx.game.focusPlayer){ mostrarMensagem("Modo uma jogadora activo. Escolhe Sem jogadora focada ou desactiva o modo nas Definições."); return; }
+    ctx._possePopupOpen=false;
     ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
       g.team=team; g.player=pl;
     },{validate:"court",team});

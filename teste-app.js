@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.167.0 JS", d.body.textContent.includes("v8.167.0 (JS)"));
+  check("rodapé v8.168.0 JS", d.body.textContent.includes("v8.168.0 (JS)"));
   check("etapa2 Hoje pergunta principal e numero grande primeiro",
     d.querySelector("#panel-inicio .screenHero h2").textContent.trim()==="Hoje" &&
     !!d.querySelector("#panel-inicio .heroStat b"));
@@ -1668,7 +1668,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.167.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.168.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -3211,7 +3211,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.167.0")&&idx.includes("app.css?v=v8.167.0")&&
+      idx.includes("main.mjs?v=v8.168.0")&&idx.includes("app.css?v=v8.168.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3232,17 +3232,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.167.0')&&vig.includes('TARGET = "v8.167.0"')&&
+      idx.includes('js/atualizar.js?v=v8.168.0')&&vig.includes('TARGET = "v8.168.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.167.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.167.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.168.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.168.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.167.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.168.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));
@@ -4696,6 +4696,205 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     w.__ctx.store.current=macPrev.current;w.__ctx.game=macPrev.game;
     w.__ctx.currentTab=macPrev.tab;
   }catch(e){ fail.push("excepção Mac TESTE: "+(e.stack||e.message)); }
+
+  // Foco posse v8.168.0: fluxo completo renderizado.
+  try{
+  const domPosse=new JSDOM(html,{url:"https://andrebitz.github.io/handball_muse/app/index.html",
+    runScripts:"dangerously",pretendToBeVisual:true,
+    beforeParse(window){
+      window.alert=()=>{};window.confirm=()=>true;window.navigator.vibrate=()=>{};
+      window.URL.createObjectURL=()=> "blob:x";window.HTMLElement.prototype.scrollIntoView=()=>{};
+      window.addEventListener("error",e=>errors.push(e.message));
+    }});
+  const wP=domPosse.window,dP=wP.document;
+  const cP=el=>el.dispatchEvent(new wP.MouseEvent("click",{bubbles:true}));
+  const bP=txt=>[...dP.querySelectorAll("button")].find(b=>b.textContent.trim().startsWith(txt));
+  const selP=(team,n)=>dP.querySelector('[data-select-team="'+team+'"][data-select-player="'+n+'"]');
+  wP.__ctx.setTab("definicoes");
+  check("foco posse definicoes ambos predefinido",
+    dP.getElementById("liveRosterMode")&&dP.getElementById("liveRosterMode").value==="ambos"&&
+    dP.getElementById("panel-definicoes").textContent.includes("Ambos plantéis")&&
+    dP.getElementById("panel-definicoes").textContent.includes("Foco posse"));
+  dP.getElementById("liveRosterMode").value="foco-posse";
+  dP.getElementById("liveRosterMode").dispatchEvent(new wP.Event("change",{bubbles:true}));
+  check("foco posse preferencia guardada",wP.__ctx.store.liveRosterMode==="foco-posse");
+  cP(dP.getElementById("testGameBtn"));
+  const gP=wP.__ctx.store.games.find(g=>g.teste);
+  dP.getElementById("teamName").value="Equipa A";
+  dP.getElementById("homeName").value="Equipa A";
+  dP.getElementById("oppName").value="Equipa B";
+  dP.getElementById("rosterLus").value="1 Guarda Um\n11 Jogadora Um|123\n12 Jogadora Dois\n13 Jogadora Tres\n14 Jogadora Quatro\n15 Jogadora Cinco\n16 Jogadora Seis\n17 Jogadora Sete";
+  dP.getElementById("rosterAdv").value="18 Guarda Dois\n10 Adversaria Um\n20 Adversaria Dois\n21 Adversaria Tres\n22 Adversaria Quatro\n23 Adversaria Cinco\n24 Adversaria Seis\n25 Adversaria Sete\n26 Adversaria Oito";
+  cP(dP.getElementById("saveRosters"));
+  const keyP=(team,n)=>{const pl=gP.rosters[team].find(p=>String(p[0])===String(n));return String(pl[2]||pl[1]);};
+  gP.onCourtByTeam={MinhaEquipa:[1,11,12,13,14,15,16].map(n=>keyP("MinhaEquipa",n)),
+    "Adversário":[18,10,20,21,22,23,24].map(n=>keyP("Adversário",n))};
+  gP.onCourt=[...gP.onCourtByTeam.MinhaEquipa];
+  gP.gr="1 Guarda Um";gP.grAdv="18 Guarda Dois";gP.clockElapsed=0;gP.clockStart=null;
+  wP.__ctx.render();
+  check("foco posse so plantel posse faixa por definir trocar",
+    dP.querySelectorAll("[data-roster-team]").length===1&&
+    dP.querySelector("[data-roster-team]").dataset.rosterTeam==="MinhaEquipa"&&
+    dP.getElementById("posseBar").textContent.includes("Posse: Equipa A")&&
+    dP.getElementById("posseTempo").textContent==="por definir"&&
+    dP.getElementById("posseSwapBtn").textContent.includes("⇄ Trocar posse")&&
+    dP.querySelectorAll('[data-roster-team="MinhaEquipa"] .liveCourtZone .livePlayerCard').length===7&&
+    dP.querySelectorAll('[data-roster-team="MinhaEquipa"] .liveBenchZone .livePlayerCard').length===1);
+  cP(dP.getElementById("posseSwapBtn"));
+  check("foco posse trocar abre posse equipa seleccionada tempo zero",
+    gP.posseAtual&&gP.posseAtual.equipa==="MinhaEquipa"&&gP.posseAtual.inicio===0&&
+    dP.getElementById("posseTempo").textContent==="00:00");
+  // Popup adversaria: 7 em campo GR identificada banco cancelar sem seleccionar.
+  cP(dP.getElementById("posseOppBtn"));
+  const popupP=dP.querySelector(".possePopup");
+  check("popup adversaria opaco 7 campo GR banco cancelar",
+    !!popupP&&popupP.getAttribute("role")==="dialog"&&
+    popupP.querySelectorAll(".liveCourtZone .livePlayerCard").length===7&&
+    popupP.querySelectorAll(".liveBenchZone .livePlayerCard").length===2&&
+    popupP.textContent.includes("Banco")&&popupP.textContent.includes("GR: 18 Guarda Dois")&&
+    popupP.querySelector('[data-live-team="Adversário"].isGr').dataset.n==="18"&&
+    !!dP.getElementById("possePopupCancel"));
+  cP(dP.getElementById("possePopupCancel"));
+  check("popup cancelar fecha sem seleccionar nem trocar posse",
+    !dP.querySelector(".possePopup")&&!gP.player&&gP.posseAtual.equipa==="MinhaEquipa");
+  // Substituicao adversaria dentro do popup: entra 25 sai 10.
+  cP(dP.getElementById("posseOppBtn"));
+  cP(dP.querySelector('.possePopup [data-court-player-team="Adversário"][data-court-n="25"]'));
+  check("popup substituicao armada banner dentro popup",
+    !!dP.querySelector(".possePopup .liveSubBanner")&&
+    dP.querySelector(".possePopup").textContent.includes("PRONTA A ENTRAR"));
+  cP(selP("Adversário",10));
+  check("popup substituicao completa 25 em campo 10 banco popup aberto",
+    gP.onCourtByTeam["Adversário"].includes(keyP("Adversário",25))&&
+    !gP.onCourtByTeam["Adversário"].includes(keyP("Adversário",10))&&
+    !!dP.querySelector(".possePopup")&&
+    dP.querySelector('.possePopup .liveBenchZone [data-n="10"]')!==null);
+  // GR adversaria pelo popup: marcar 26 como GR entra e identifica.
+  cP(dP.querySelector('.possePopup [data-gr-team="Adversário"][data-gr-select="26"]'));
+  check("popup GR adversaria seleccionada identificada em campo",
+    gP.grAdv==="26 Adversaria Oito"&&
+    dP.querySelector('.possePopup [data-live-team="Adversário"].isGr').dataset.n==="26");
+  // Seleccionar adversaria continua registo: cartao amarelo adversaria.
+  gP.clockElapsed=20;wP.__ctx.lastAddAt=0;
+  cP(selP("Adversário",20));
+  check("popup seleccionar fecha continua registo adversaria seleccionada",
+    !dP.querySelector(".possePopup")&&gP.team==="Adversário"&&
+    String(gP.player[0])==="20"&&dP.getElementById("selPlayer").textContent.includes("nº20"));
+  cP(dP.querySelector('[data-disc="Advertência"]'));
+  check("foco posse cartao adversaria grava sem trocar posse",
+    gP.events.length===1&&gP.events[0].resultado==="Advertência"&&
+    gP.events[0].equipa==="Adversário"&&gP.posseAtual.equipa==="MinhaEquipa"&&
+    gP.team==="MinhaEquipa"&&!gP.player);
+  // Bloco sofrido + falta sofrida + poste nao trocam.
+  gP.clockElapsed=30;wP.__ctx.lastAddAt=0;
+  cP(selP("MinhaEquipa",11));cP(bP("Bloco Sofrido"));
+  check("foco posse bloco sofrido nao troca pede contraparte",
+    gP.posseAtual.equipa==="MinhaEquipa"&&gP.possesRegistadas.length===0&&
+    dP.getElementById("pairPicker").textContent.includes("Quem fez o bloco?"));
+  cP(dP.querySelector('[data-pair-player="20"]'));
+  gP.clockElapsed=40;wP.__ctx.lastAddAt=0;
+  cP(selP("MinhaEquipa",11));cP(bP("Falta Sofrida"));
+  check("foco posse falta sofrida nao troca",gP.posseAtual.equipa==="MinhaEquipa");
+  gP.clockElapsed=50;wP.__ctx.lastAddAt=0;
+  cP(selP("MinhaEquipa",11));cP(bP("Fora / Poste"));
+  cP([...dP.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
+  check("foco posse poste fora nao troca ressalto",
+    gP.events[gP.events.length-1].resultado==="Fora / Poste"&&
+    gP.posseAtual.equipa==="MinhaEquipa"&&gP.possesRegistadas.length===0);
+  // Golo fecha posse e fica reposicao; Trocar abre adversaria.
+  gP.clockElapsed=60;wP.__ctx.lastAddAt=0;
+  cP(selP("MinhaEquipa",11));cP(bP("Golo"));
+  cP([...dP.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
+  cP(dP.getElementById("goalZoneSkip"));
+  check("foco posse golo fecha posse reposicao pendente plantel reposicao",
+    gP.possesRegistadas.length===1&&gP.possesRegistadas[0].resultado==="Golo"&&
+    gP.possesRegistadas[0].duracao===60&&gP.possesRegistadas[0].situacao==="Igualdade"&&
+    !gP.posseAtual&&gP.posseReposicao&&gP.posseReposicao.equipa==="Adversário"&&
+    dP.getElementById("posseTempo").textContent==="reposição após golo"&&
+    dP.querySelector("[data-roster-team]").dataset.rosterTeam==="Adversário");
+  gP.clockElapsed=65;
+  cP(dP.getElementById("posseSwapBtn"));
+  check("foco posse trocar apos golo abre reposicao adversaria",
+    gP.posseAtual&&gP.posseAtual.equipa==="Adversário"&&gP.posseAtual.inicio===65&&!gP.posseReposicao);
+  // Defesa da GR troca para a equipa da GR.
+  gP.clockElapsed=90;wP.__ctx.lastAddAt=0;
+  cP(selP("Adversário",20));cP(bP("Defesa"));
+  cP([...dP.querySelectorAll("#court rect.zone")].find(r=>r.dataset.tipo==="Penetração"&&r.dataset.zona==="Centro"));
+  cP(dP.getElementById("goalZoneSkip"));
+  check("foco posse defesa GR troca fecha resultado duracao",
+    gP.posseAtual.equipa==="MinhaEquipa"&&gP.possesRegistadas.length===2&&
+    gP.possesRegistadas[1].resultado==="Defesa da GR adversária"&&
+    gP.possesRegistadas[1].duracao===25);
+  // Roubo sofrido troca; desfazer repoe.
+  gP.clockElapsed=110;wP.__ctx.lastAddAt=0;
+  cP(selP("MinhaEquipa",11));cP(bP("Roubo Sofrido"));
+  check("foco posse roubo sofrido troca",
+    gP.posseAtual.equipa==="Adversário"&&gP.possesRegistadas[2].resultado==="Roubo sofrido"&&
+    gP.possesRegistadas[2].duracao===20);
+  cP(dP.querySelector("[data-pair-cancel]"));
+  cP(dP.getElementById("undoBtn"));
+  check("foco posse desfazer roubo repoe posse anterior",
+    gP.posseAtual.equipa==="MinhaEquipa"&&gP.possesRegistadas.length===2&&
+    !gP.events.some(e=>e.resultado==="Roubo Sofrido"));
+  // Perda de bola troca.
+  gP.clockElapsed=120;wP.__ctx.lastAddAt=0;
+  cP(selP("MinhaEquipa",11));cP(bP("Perda Bola"));
+  check("foco posse perda bola troca",
+    gP.posseAtual.equipa==="Adversário"&&gP.possesRegistadas[2].resultado==="Perda de bola"&&
+    gP.possesRegistadas[2].duracao===30);
+  // Estatisticas live Geral: total/media confronto.
+  cP(dP.querySelector('[data-live-view="geral"]'));
+  check("foco posse estatisticas live geral total tempo media",
+    dP.getElementById("panel-live").textContent.includes("Posse registada (fechadas)")&&
+    dP.getElementById("panel-live").textContent.includes("Tempo posse registada")&&
+    dP.getElementById("panel-live").textContent.includes("Média posse registada"));
+  cP(dP.querySelector('[data-live-view="recolha"]'));
+  // Ambos planteis volta ao actual sem apagar posse registada.
+  wP.__ctx.store.liveRosterMode="ambos";wP.__ctx.render();
+  check("ambos planteis volta dois planteis posse guardada intacta",
+    dP.querySelectorAll("[data-roster-team]").length===2&&!dP.getElementById("posseBar")&&
+    gP.possesRegistadas.length===3);
+  wP.__ctx.store.liveRosterMode="foco-posse";wP.__ctx.render();
+  // Fim do jogo fecha posse aberta; propagacao terminado/relatorio/faq.
+  gP.clockElapsed=150;
+  cP(dP.getElementById("endBtn"));
+  check("foco posse fim jogo fecha posse aberta resultado",
+    gP.finished&&!gP.posseAtual&&gP.possesRegistadas.length===4&&
+    gP.possesRegistadas[3].resultado==="Fim do jogo"&&gP.possesRegistadas[3].duracao===30);
+  check("posse registada jogo terminado total media situacao resultado",
+    dP.getElementById("panel-jogos").textContent.includes("Posse registada")&&
+    dP.getElementById("panel-jogos").textContent.includes("posses registadas")&&
+    dP.getElementById("panel-jogos").textContent.includes("média por posse")&&
+    dP.getElementById("panel-jogos").textContent.includes("Igualdade")&&
+    dP.getElementById("panel-jogos").textContent.includes("Perda de bola"));
+  gP.teste=false;
+  wP.__ctx.store.atletas["123"]={cipa:"123",nomeCurto:"Jogadora Um",nomeCompleto:"Jogadora Um",
+    inscricoes:[{equipa:"Equipa A",epoca:gP.season,escalao:gP.escalao,numero:11}]};
+  wP.__ctx.setTab("relatorios");
+  cP(dP.getElementById("reportGameBtn"));
+  check("posse registada relatorio jogo texto total media",
+    dP.getElementById("reportOut").value.includes("Posse registada (fechadas 4)")&&
+    dP.getElementById("reportOut").value.includes("por situação")&&
+    dP.getElementById("reportOut").value.includes("por resultado"));
+  wP.__ctx.abrirPerfilJogadora("123",null,gP.escalao);
+  check("posse registada perfil atleta equipa jogos cobertura",
+    dP.body.textContent.includes("Posse registada · equipa da atleta")&&
+    dP.body.textContent.includes("1/1 jogos"));
+  wP.__ctx.abrirPerfilEquipa("Equipa A",gP.season,gP.escalao,"");
+  check("posse registada equipa colectivo total media",
+    dP.getElementById("perfilOverlay").textContent.includes("Posse registada")&&
+    dP.getElementById("perfilOverlay").textContent.includes("tempo total"));
+  wP.__ctx.setTab("faq");
+  check("posse registada faq foco posse popup trocas",
+    dP.getElementById("panel-faq").textContent.includes("Foco posse e popup da adversária")&&
+    dP.getElementById("panel-faq").textContent.includes("⇄ Trocar posse"));
+  // Jogo antigo sem registo: nada inventado.
+  const antigoP={teamName:"Equipa A",oppName:"Equipa B",events:[{equipa:"MinhaEquipa",resultado:"Golo",t:10,parte:1}]};
+  check("posse registada jogo antigo sem inventar",
+    wP.__ctx.HandballPossessions.recordedText(antigoP).includes("sem registo")&&
+    wP.__ctx.HandballPossessions.recordedHtml(antigoP).includes("Sem posse registada neste jogo"));
+  }catch(e){ fail.push("excepção foco posse: "+(e.stack||e.message)); }
+
 clearTimeout(testWatchdog);
 const shownOk=testFilter?ok.filter(x=>x.toLowerCase().includes(testFilter)):ok;
 const shownFail=testFilter?fail.filter(x=>x.toLowerCase().includes(testFilter)):fail;

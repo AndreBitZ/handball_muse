@@ -1,14 +1,14 @@
 // handball_muse dominio perfil: 04b-perfil-atleta.mjs (etapa 4, extraido de 04-jogos-equipas-perfis.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.167.0";
-import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.167.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.167.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.167.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.167.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.167.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.167.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.167.0";
-import { gestaoAthleteHtml, athleteVisualDashboardHtml } from "./04e-perfil-gestao.mjs?v=v8.167.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.167.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.168.0";
+import { SHOT_RESULTS, escHtml, pairLabel, pairInfo, resultLabel, officialCollectionSeason, officialEscalaoKey, fmtPt, isYouthEscalao, prunePhotoCache, safeImageUrl, schedulePhotoCacheClear, clearPhotoCacheUrls, seasonOf, semAcentos, xgOf, isAnnulledEvent, isLossEventForTeam, SAMPLE_RULES, compareRatingRows, compareGoalkeeperRows, zoneRateStyle , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.168.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.168.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.168.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.168.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.168.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.168.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.168.0";
+import { gestaoAthleteHtml, athleteVisualDashboardHtml } from "./04e-perfil-gestao.mjs?v=v8.168.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.168.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const abrirRelatorios = (...args) => callModule("abrirRelatorios", ...args);
@@ -21,8 +21,8 @@ const scoreOf = (...args) => callModule("scoreOf", ...args);
 const trainingHistoryHtml = (...args) => callModule("trainingHistoryHtml", ...args);
 const deleteAthleteWithTombstone = (...args) => callModule("deleteAthleteWithTombstone", ...args);
 // handball_muse modulo 04-jogos-equipas-perfis.js - Lista de jogos, perfis de atleta/equipa e pagina do jogo.
-import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.167.0";
-import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.167.0";
+import { fotoHtml, nomeCurto } from "./04a-jogos.mjs?v=v8.168.0";
+import { ratingHtml } from "./04d-jogo-terminado.mjs?v=v8.168.0";
 // __HM_BODY__
 export let perfilOpener=null;
 export function abrirOverlayPerfil(){
@@ -129,11 +129,17 @@ export function abrirPerfilJogadora(cipa,backTeam,selectedEsc){
     const teamTables=pRows.map(row=>`<h4>${escHtml(row.teamEntityName||row.team)} · ${escHtml(row.clubName||"")} · escalão ${escHtml(esc)}</h4>
       <div class="tableWrap"><table><tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>xG total</th><th>Min.</th><th>Rating</th></tr>
       <tr><td>${row.games.size||row.gamesCount||0}</td><td>${row.goals}</td><td>${row.shots}</td><td>${fmtPt(row.xg)} (n=${row.xgShots})</td><td>${Math.floor(row.minutes||0)}'</td><td>${row.rating==null?"— sem minutos":ratingHtml(row.rating,row.ratingKnown)}</td></tr></table></div>`).join("");
+    const recAgg=HandballPossessions.recordedAggregate(games,g=>{
+      const own=g.events.find(e=>e.cipa===cipa);
+      if(own)return own.equipa;
+      const contra=g.events.find(e=>e.contraparteCipa===cipa);
+      return contra?(contra.equipa==="MinhaEquipa"?"Adversário":"MinhaEquipa"):"MinhaEquipa";});
     return (typeof ctx.trainingHistoryHtml==="function"?trainingHistoryHtml(cipa,a.nomeCurto,esc):"")+
       `<h3>${escHtml(esc)} — rendimento por equipa (todas as épocas)</h3>${teamTables}`+(p?`<details class="detailBox"><summary>Tabela acumulada completa · ${escHtml(p.teamEntityName||p.team)}</summary><div class="tableWrap"><table>
       <tr><th>Jogos</th><th>Golos</th><th>Remates</th><th>Efic.</th><th>xG/rem.</th><th>Perdas</th><th>Bloco F/S</th><th>Roubo F/S</th><th>Faltas sofr.</th><th>7m ganhos</th><th>Excl.</th><th>Rating</th></tr>
       <tr><td>${p.games.size}</td><td>${p.goals}</td><td>${p.shots}</td><td>${p.shots?Math.round(100*p.goals/p.shots)+"%":"—"}</td>
       <td>${p.xgShots?(p.xg/p.xgShots).toFixed(3).replace(".",","):"—"}</td><td>${p.perdas}</td><td>${p.blocosFeitos||0}/${p.blocosSofridos||0}</td><td>${p.roubosFeitos||0}/${p.roubosSofridos||0}</td><td>${p.faltas}</td><td>${p.sete}</td><td>${p.excl}</td><td>${p.rating==null?"— sem minutos":ratingHtml(p.rating,p.ratingKnown)}</td></tr></table></div></details>
+      ${HandballPossessions.recordedAggregateHtml("equipa da atleta",recAgg)}
       <h3>Histórico de jogos</h3>${hist||'<p class="hint">Sem jogos registados.</p>'}`:'<p class="hint">Sem eventos registados neste escalão.</p>');
   }).join("");
   const equipasHist=(memberships.length?memberships.map(m=>({equipa:m.teamEntityName,

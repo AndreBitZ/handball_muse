@@ -1,12 +1,12 @@
 // handball_muse dominio ao-vivo: 06c-live-resumo.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.167.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.167.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.167.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.167.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.167.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.167.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.167.0";
-import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.167.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.168.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.168.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.168.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.168.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.168.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.168.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.168.0";
+import { HandballPlaybookEfficacy } from "./33-playbook-eficacia.mjs?v=v8.168.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -76,6 +76,7 @@ export function renderSummary(){
   const L = teamStats("MinhaEquipa"), A = teamStats("Adversário");
   renderLiveHeader();
   const poss=HandballPossessions.stats(ctx.game);
+  const rec=HandballPossessions.recordedStats(ctx.game);
   const prow=(label,a,b)=>`<tr><td>${label}</td><td>${a}</td><td>${b}</td></tr>`;
   const possTable=`<div class="tableWrap"><table>
     <tr><th></th><th>${escHtml(homeLabel())}</th><th>${escHtml(oppLabel())}</th></tr>
@@ -84,6 +85,9 @@ export function renderSummary(){
     ${prow("xG/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.xgPorPosse.toFixed(2).replace(".",","):"—",poss["Adversário"].posses?poss["Adversário"].xgPorPosse.toFixed(2).replace(".",","):"—")}
     ${prow("Remates/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.rematesPorPosse.toFixed(2).replace(".",","):"—",poss["Adversário"].posses?poss["Adversário"].rematesPorPosse.toFixed(2).replace(".",","):"—")}
     ${prow("Perdas/posse",poss.MinhaEquipa.posses?poss.MinhaEquipa.perdasPorPosse.toFixed(2).replace(".",","):"—",poss["Adversário"].posses?poss["Adversário"].perdasPorPosse.toFixed(2).replace(".",","):"—")}
+    ${prow("Posse registada (fechadas)",rec.MinhaEquipa.posses,rec["Adversário"].posses)}
+    ${prow("Tempo posse registada",HandballPossessions.recordedFmt(rec.MinhaEquipa.tempo),HandballPossessions.recordedFmt(rec["Adversário"].tempo))}
+    ${prow("Média posse registada",HandballPossessions.recordedFmt(rec.MinhaEquipa.media),HandballPossessions.recordedFmt(rec["Adversário"].media))}
     </table></div><p class="hint">${escHtml(HandballPossessions.coverageText(poss.coverage))}</p>`;
   if(!ctx.game.events.length){
     $("summary").innerHTML='<div class="liveEmptyVisual"><b>Sem dados ainda</b><span>Regista o primeiro evento para abrir o confronto visual.</span></div>'+

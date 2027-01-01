@@ -1110,6 +1110,21 @@
 .livePlayerActions button.sel{background:var(--hm-ok);color:#fff;border-color:var(--hm-ok)}
 .liveRosters.fastMode .livePlayerActions{display:none}
 .liveRosters.fastMode .livePlayerMain{min-height:92px}
+/* Foco posse v8.168.0: faixa posse + popup opaco da outra equipa. */
+.liveRosters.focoPosse{grid-template-columns:minmax(0,1fr)}
+.posseBar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:10px 12px;border:1px solid var(--hm-border-strong);border-radius:var(--hm-radius-lg);background:var(--hm-surface);color:var(--hm-text)}
+.posseBar strong{font-size:17px;overflow-wrap:anywhere}
+.posseBar #posseTempo{font-size:20px;font-weight:800;font-variant-numeric:tabular-nums}
+.posseBar .posseSituacao{font-weight:700;color:var(--hm-muted)}
+.posseBar button{min-height:44px;padding:10px 14px;font-weight:800}
+.posseBar .posseSwapBtn{margin-left:auto}
+.possePopupBackdrop{position:fixed;inset:0;z-index:80;display:grid;place-items:center;padding:12px;background:rgba(8,12,20,.72)}
+.possePopup{width:min(920px,100%);max-height:calc(100dvh - 24px);overflow:auto;padding:14px;border:1px solid var(--hm-border-strong);border-radius:var(--hm-radius-lg);background:var(--hm-surface);color:var(--hm-text);box-shadow:var(--hm-shadow-lg)}
+.possePopupHead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:10px}
+.possePopupHead strong{font-size:19px;overflow-wrap:anywhere}
+.possePopupHead button{min-height:44px;padding:10px 16px;font-weight:800}
+.possePopup .liveBenchZone{border-top:2px solid var(--hm-border-strong);margin-top:10px;padding-top:8px}
+.possRecorded{margin-top:14px;min-width:0}
 @media (max-width:699px){
   .liveRosters{grid-template-columns:1fr}
   .liveRosterGrid{grid-template-columns:repeat(auto-fill,minmax(min(96px,100%),1fr))}

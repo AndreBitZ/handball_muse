@@ -1,8 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.167.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.167.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.167.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.167.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.167.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.168.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.168.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.168.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.168.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.168.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.168.0";
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
@@ -46,6 +47,73 @@ function autoSituacao(){
     ctx.mutateGame(ctx.domainActions.COURT_CHANGED,g=>{
       g.situacao=situacao;
     },{snapshot:false});
+}
+
+
+// Foco posse v8.168.0: situacao numerica vista da equipa indicada
+// (a situacao guardada e relativa a equipa seleccionada).
+function situacaoParaEquipa(team){
+  const g=ctx.game;
+  if(g.situacaoManual){
+    if(team===g.team)return g.situacao;
+    if(g.situacao==="Superioridade")return "Inferioridade";
+    if(g.situacao==="Inferioridade")return "Superioridade";
+    return g.situacao;
+  }
+  const act=activeExclusions();
+  const mine=act.filter(e=>e.equipa===team).length;
+  const theirs=act.filter(e=>e.equipa!==team).length;
+  return mine<theirs?"Superioridade":mine>theirs?"Inferioridade":"Igualdade";
+}
+const focoPosseAtivo=()=>!!ctx.store&&ctx.store.liveRosterMode==="foco-posse";
+function equipaQueGanhaPosse(ev){
+  const other=ev.equipa==="MinhaEquipa"?"Adversário":"MinhaEquipa";
+  if(["Golo","Defesa","Perda Bola","Falha Técnica","Roubo Sofrido"].includes(ev.resultado))return other;
+  return ev.equipa;
+}
+function trocarPosseManual(){
+  if(!ctx.game||ctx.game.finished)return false;
+  const t=Math.round(clockSec()),parte=ctx.game.part;
+  const repo=HandballPossessions.recordedReposicao(ctx.game);
+  const cur=HandballPossessions.recordedCurrent(ctx.game);
+  const next=repo?repo.equipa:cur?(cur.equipa==="MinhaEquipa"?"Adversário":"MinhaEquipa"):ctx.game.team;
+  ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+    HandballPossessions.recordedManualSwap(g,t,parte,situacaoParaEquipa(next),g.team);
+    if(!g.focusPlayer){g.team=next;g.player=null;}
+  },{validate:"lifecycle",snapshot:false});
+  save();render();
+  return true;
+}
+function abrirReposicaoPosse(){
+  if(!ctx.game||ctx.game.finished||!focoPosseAtivo())return false;
+  const repo=HandballPossessions.recordedReposicao(ctx.game);
+  if(!repo)return false;
+  const t=Math.round(clockSec()),parte=ctx.game.part;
+  ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+    HandballPossessions.recordedManualSwap(g,t,parte,situacaoParaEquipa(repo.equipa),g.team);
+    if(!g.focusPlayer){g.team=repo.equipa;g.player=null;}
+  },{validate:"lifecycle",snapshot:false});
+  save();
+  return true;
+}
+function fecharPosseIntervalo(resultado,t){
+  if(!ctx.game)return false;
+  let changed=false;
+  ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+    changed=HandballPossessions.recordedCloseBreak(g,
+      t==null?Math.round(clockSec()):t,resultado);
+  },{validate:"lifecycle",snapshot:false});
+  return changed;
+}
+function reverterPosseEvento(ev){
+  if(!ctx.game||!ev)return false;
+  let changed=false;
+  ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+    changed=HandballPossessions.recordedRevertEvent(g,ev);
+    const cur=HandballPossessions.recordedCurrent(g);
+    if(changed&&cur&&!g.focusPlayer){g.team=cur.equipa;g.player=null;}
+  },{validate:"lifecycle",snapshot:false});
+  return changed;
 }
 
 const WIZARD_TTL_MS = 120000;
@@ -153,7 +221,21 @@ function addEvent(tipo, zona, extra){
   const wasTimeout = ctx.pendingResult==="Time-out";
   const ev = novoEvento;
   ctx.pairPrompt = PAIR_RESULTS.includes(ev.resultado) ? {eventId:ev.id,gameId:ctx.game.id} : null;
-  if(ctx.game.focusPlayer){
+  if(focoPosseAtivo()&&!wasTimeout){
+    // Foco posse: troca automatica so roubo/perda/defesa GR/golo
+    // (reposicao); bloco, falta, poste/fora, 7m e cartoes nao trocam.
+    const gaining=equipaQueGanhaPosse(ev);
+    ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
+      HandballPossessions.recordedTransition(g,ev,situacaoParaEquipa(gaining));
+      if(!wizardExpected&&!g.focusPlayer){
+        const cur=HandballPossessions.recordedCurrent(g);
+        const repo=HandballPossessions.recordedReposicao(g);
+        g.team=cur?cur.equipa:(repo?repo.equipa:g.team);
+        g.player=null;
+      }
+    },{validate:"lifecycle",snapshot:false});
+    if(ctx.game.focusPlayer){try{callModule("applyFocusSelection");}catch(e){}}
+  }else if(ctx.game.focusPlayer){
     try{callModule("applyFocusSelection");}catch(e){}
   }else if(["Golo","Perda Bola","Falha Técnica","Roubo Sofrido","Bloco Sofrido","Bloco","Roubo Feito"].includes(ev.resultado) && !wizardExpected){
     ctx.mutateGame(ctx.domainActions.GAME_PATCHED,g=>{
@@ -175,5 +257,5 @@ function addEvent(tipo, zona, extra){
   guidedLiveScroll(ctx.pairPrompt ? "#pairPicker" : "#liveRostersCard");
   return true;
 }
-export const api = registerModule("03-live-core.mjs", { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC, realElapsedSec, realStamp, markReal });
-export { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC, realElapsedSec, realStamp, markReal };
+export const api = registerModule("03-live-core.mjs", { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC, realElapsedSec, realStamp, markReal, situacaoParaEquipa, focoPosseAtivo, trocarPosseManual, abrirReposicaoPosse, fecharPosseIntervalo, reverterPosseEvento });
+export { partSec, clockSec, fmtClock, oppLabel, homeLabel, pointsOf, activeExclusions, autoSituacao, flash, addEvent, wizardValido, limparWizard, cancelarWizard, WIZARD_TTL_MS, PART_MAX_SEC, realElapsedSec, realStamp, markReal, situacaoParaEquipa, focoPosseAtivo, trocarPosseManual, abrirReposicaoPosse, fecharPosseIntervalo, reverterPosseEvento };

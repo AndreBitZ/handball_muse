@@ -1074,18 +1074,26 @@ const setFragmented = (dev, on) => {
     try { await devB.ctx.syncCloudDatabase(false); } catch (e) { autoErr = String(e.message || e); }
     const autoUploads = driveS.uploadsSince(mark);
     const autoRelation = savedConfig(devB).syncAncestryState?.relation;
-    if (!(autoErr.includes("Conflito") && autoUploads.length === 0 &&
+    // eventos.csv diario pode subir no mesmo dia; o que o conflito
+    // trava e a base: fragmentos/manifesto/central, nada disso sobe.
+    const autoDbUploads = autoUploads.filter(n =>
+      n.startsWith("fragmento_") || n.includes("manifesto") || n.includes("central"));
+    if (!(autoErr.includes("Conflito") && autoDbUploads.length === 0 &&
         autoRelation === "conflito"))
       console.log("DIAG smart conflito", { autoErr, autoUploads, autoRelation });
     check("smart conflito automatica para sem gravar",
-      autoErr.includes("Conflito") && autoUploads.length === 0 &&
+      autoErr.includes("Conflito") && autoDbUploads.length === 0 &&
       autoRelation === "conflito");
     const manualPromise = devB.ctx.syncCloudDatabase(true);
-    await new Promise(r => setTimeout(r, 80));
-    const keepBtn = [...devB.d.querySelectorAll("button")]
-      .find(b => b.textContent === "Manter este aparelho");
-    const applyBtn = [...devB.d.querySelectorAll("button")]
-      .find(b => b.textContent === "Aplicar escolhas e sincronizar");
+    // Espera pelo modal (poll ate 5s): 80ms fixos falhavam sob carga.
+    let keepBtn, applyBtn;
+    for (let i = 0; i < 100 && !(keepBtn && applyBtn); i++) {
+      await new Promise(r => setTimeout(r, 50));
+      keepBtn = [...devB.d.querySelectorAll("button")]
+        .find(b => b.textContent === "Manter este aparelho");
+      applyBtn = [...devB.d.querySelectorAll("button")]
+        .find(b => b.textContent === "Aplicar escolhas e sincronizar");
+    }
     check("smart modal conflito visivel com escolha Andre",
       !!keepBtn && !!applyBtn && devB.d.body.textContent.includes("Escolha Andre") &&
       devB.d.body.textContent.includes("Drive futuro"));
@@ -1106,11 +1114,14 @@ const setFragmented = (dev, on) => {
     ipadS.ctx.store.pendingDriveSync = true;
     await ipadS.ctx.syncCloudDatabase(true);
     const deletePromise = devB.ctx.syncCloudDatabase(true);
-    await new Promise(r => setTimeout(r, 80));
-    const keep2 = [...devB.d.querySelectorAll("button")]
-      .find(b => b.textContent === "Manter este aparelho");
-    const apply2 = [...devB.d.querySelectorAll("button")]
-      .find(b => b.textContent === "Aplicar escolhas e sincronizar");
+    let keep2, apply2;
+    for (let i = 0; i < 100 && !(keep2 && apply2); i++) {
+      await new Promise(r => setTimeout(r, 50));
+      keep2 = [...devB.d.querySelectorAll("button")]
+        .find(b => b.textContent === "Manter este aparelho");
+      apply2 = [...devB.d.querySelectorAll("button")]
+        .find(b => b.textContent === "Aplicar escolhas e sincronizar");
+    }
     check("smart apagar contra editar pede escolha", !!keep2 && !!apply2);
     keep2.click(); apply2.click();
     await deletePromise;

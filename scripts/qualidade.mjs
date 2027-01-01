@@ -10,7 +10,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const mode = process.argv.includes("--completo") ? "completo"
   : process.argv.includes("--so-orcamentos") ? "orcamentos" : "rapido";
 
-// Orcamentos v8.160.0: +45 KB consciente destino na baliza completo
+// Orcamentos v8.168.0: +32 KB consciente foco posse/popup adversaria
+// (posse registada inicio/fim/duracao/resultado/situacao + estatisticas
+// total/media por situacao/resultado em live/terminado/equipa/perfil/
+// relatorios/FAQ, sem modulo novo nem dados embutidos; margem curta).
+// Antes v8.160.0: +45 KB consciente destino na baliza completo
 // (picker 3x3/postes/fora + consulta heatmap/linhas partilhada por
 // Ao vivo, terminado, equipa, atleta/GR, relatorios e Campeonatos,
 // num so componente em 01b; sem modulo novo, sem dependencias,
@@ -40,10 +44,10 @@ const mode = process.argv.includes("--completo") ? "completo"
 // Render Ao vivo (200 eventos, 16+16) continua medido em teste-app.js:
 // mediana <80ms JSDOM, nos <1500, escondidos <150. JSDOM nao e Safari.
 const BUDGETS = {
-  appBytes: 2_778_000,       // destino baliza v8.160.0 +45 KB consciente
-  jsBytes: 2_497_000,        // destino baliza v8.160.0 componente partilhado
-  cssBytes: 242_000,         // design etapas1+2: tokens consolidados (era 245000)
-  precacheBytes: 2_767_000,  // destino baliza v8.160.0
+  appBytes: 2_810_000,       // destino baliza v8.160.0 +45 KB consciente
+  jsBytes: 2_529_000,        // destino baliza v8.160.0 componente partilhado
+  cssBytes: 244_000,         // design etapas1+2: tokens consolidados (era 245000)
+  precacheBytes: 2_799_000,  // destino baliza v8.160.0
   indexBytes: 29_000         // arquivo Nvidia/MP4 v8.133.0
 };
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e =>

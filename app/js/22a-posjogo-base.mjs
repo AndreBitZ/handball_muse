@@ -1,4 +1,4 @@
-import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.167.0";
+import { HostedVideoAdapter, CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.168.0";
 
 export const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 export const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);

@@ -1,18 +1,18 @@
 // So agora, depois de ler e fundir na store adoptada; base parcial nao adoptada.
 // handball_muse modulo 02-store-migracao.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.167.0";
-import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.167.0";
-import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.167.0";
-import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.167.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.167.0";
-import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.167.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.167.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.167.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.167.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.167.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.167.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.167.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.167.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.168.0";
+import { normalizeEscalao, escalaoBase, escalaoComGenero, normalizeGenero } from "./00f-ecra-escalao.mjs?v=v8.168.0";
+import { HandballContracts } from "./00-contratos-dados.mjs?v=v8.168.0";
+import { APP_VERSION, EMPTY_ROSTERS, sanitizeVideoUrl, seasonOf, semAcentos, slugId, clearPhotoCacheUrls , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.168.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.168.0";
+import { HandballLocalStorage } from "./02b-armazenamento-local.mjs?v=v8.168.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.168.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.168.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.168.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.168.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.168.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.168.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.168.0";
 const render = (...args) => callModule("render", ...args);
 const scheduleCloudSync = (...args) => callModule("scheduleCloudSync", ...args);
 const setupTabs = (...args) => callModule("setupTabs", ...args);
@@ -65,6 +65,9 @@ function classifyGame(g){
   g.fpaGameId = fpaNums[1] ? +fpaNums[1] : (g.fpaGameId||null);
   g.teamId = slugId(g.teamName); g.oppTeamId = slugId(g.oppName);
   if(!Array.isArray(g.deletedEventIds)) g.deletedEventIds=[];
+  if(!Array.isArray(g.possesRegistadas)) g.possesRegistadas=[];
+  if(!g.posseAtual||typeof g.posseAtual!=="object"||Array.isArray(g.posseAtual))g.posseAtual=null;
+  if(!g.posseReposicao||typeof g.posseReposicao!=="object"||Array.isArray(g.posseReposicao))g.posseReposicao=null;
   if(!Array.isArray(g.onCourt)) g.onCourt=[];
   if(!Array.isArray(g.lineupStints)) g.lineupStints=[];
   g.lineupStints=g.lineupStints.filter(s=>s&&["MinhaEquipa","Adversário"].includes(s.equipa)&&Array.isArray(s.jogadoras))
@@ -212,7 +215,7 @@ function newGame(name){
     clubName:primary?.clubName||"", teamEntityId:primary?.teamEntityId||"",
     teamEntityName:primary?.teamEntityName||"",
     teamName:mine||"A minha equipa", competition:"Campeonato",
-    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, onCourt:[], onCourtByTeam:{MinhaEquipa:[],"Adversário":[]}, lineupStints:[], minutesByCipa:{}, minutesByCourt:{MinhaEquipa:{},"Adversário":{}}, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
+    jornada:"", fpaGame:"", targets:{}, videoUrl:"", videoOffsetSeconds:0, videoOffsets:{1:0,2:0}, focusPlayer:null, possesRegistadas:[], posseAtual:null, posseReposicao:null, onCourt:[], onCourtByTeam:{MinhaEquipa:[],"Adversário":[]}, lineupStints:[], minutesByCipa:{}, minutesByCourt:{MinhaEquipa:{},"Adversário":{}}, reconciliacao:{decisoes:[],original:null}, rosters:EMPTY_ROSTERS(),
     events:[], team:"MinhaEquipa", player:null, situacao:"Igualdade", situacaoManual:false,
     schemaVersion:1, origem:"app", confianca:"media", confiancaScore:0.7, fastMode:!!(typeof ctx.store!=="undefined"&&ctx.store&&ctx.store.fastModeDefault), gr:null, grAdv:null, clockStart:null, clockElapsed:0, clockHeartbeatAt:null, clockRecoveredPaused:false, realStartedAt:null, realEndedAt:null, realTimeline:[], part:1, defLus:"6-0", defAdv:"6-0", courtFlip:false};
 }
@@ -236,7 +239,7 @@ if(ctx._legacyLocalStore && ctx.store.appVersion !== APP_VERSION){
   }catch(e){}
 }
 if(!ctx.store || !Array.isArray(ctx.store.games)){
-  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:true, goalZoneMode:"opcional", playEnabled:false, plays:[], playbook:HandballPlaybook.emptyPlaybook(), recuperacao:HandballRecovery.emptyRecovery(),coachOs:HandballCoachCoverage.emptyCoachOsPrefs(), gestao:HandballGestao.emptyGestao(), organizacao:HandballOrganization.emptyOrganization(), treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
+  ctx.store = {games:[], current:null, atletas:{}, equipas:[], fap:null, minhaEquipa:"", fastModeDefault:false, focusModeEnabled:false, goalZoneEnabled:true, goalZoneMode:"opcional", liveRosterMode:"ambos", playEnabled:false, plays:[], playbook:HandballPlaybook.emptyPlaybook(), recuperacao:HandballRecovery.emptyRecovery(),coachOs:HandballCoachCoverage.emptyCoachOsPrefs(), gestao:HandballGestao.emptyGestao(), organizacao:HandballOrganization.emptyOrganization(), treinos:[], deletedTreinos:{}, voiceEnabled:false,deletedAtletas:{},photosSenior:true,photosYouth:false,dashboardTiles:["base","atletas","ultimo-jogo","sincronizacao"],posjogo:HandballPostgameSync.emptyPostgameMetadata()};
 }
 ctx.mutateStore(ctx.domainActions.STORE_MIGRATED,store=>{
 store.appVersion = APP_VERSION;
@@ -257,6 +260,7 @@ if(store.focusModeEnabled===undefined)
   store.focusModeEnabled=(store.games||[]).some(g=>g&&!g.finished&&g.focusPlayer);
 HandballCourt.normalizeGoalZonePrefs(store);
 if(store.playEnabled===undefined) store.playEnabled=false;
+if(!["ambos","foco-posse"].includes(store.liveRosterMode))store.liveRosterMode="ambos";
 if(!Array.isArray(store.plays)) store.plays=[];
 store.playbook=HandballPlaybook.normalizePlaybook(store.playbook);
 store.recuperacao=HandballRecovery.normalizeRecovery(store.recuperacao);

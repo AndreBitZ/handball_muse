@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.167.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.167.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.167.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.167.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.167.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.167.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.167.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.167.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.168.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.168.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.168.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.168.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.168.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.168.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.168.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.168.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.167.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.168.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -358,7 +358,8 @@ const FAQ_GROUPS=[
   ["Porque está o Ao vivo bloqueado?","Sem jogo activo, Ao vivo fica bloqueada e as restantes abertas. Ao criar/preparar/retomar um jogo, abre Ao vivo e bloqueia as restantes — FAQ incluída — até ao Fim do jogo. Sair sem terminar é emergência com dupla confirmação; o jogo fica guardado por terminar e retoma-se em Jogos."],
   ["Onde está cada coisa no telemóvel/portrait?","Barra inferior: Hoje, Ao vivo, Jogos, Clubes e Mais. Em Mais, os mesmos grupos da barra lateral: Principal, Sistema Treinador e Ferramentas (Definições e FAQ). O registo continua só em Ao vivo."]]],
  ["Ao vivo e registo",[
-  ["Plantéis: tocar, Entrar/Sair e GR","Os dois plantéis estão sempre visíveis, lado a lado (adversária à esquerda, a tua à direita), Em campo x/7 em cima e banco abaixo. Tocar no cartão selecciona equipa e jogadora para registar; Entrar/Sair mexe só no campo (máximo 7 por equipa, GR incluída) e GR escolhe a guarda-redes em campo. Substituição: Entrar no banco e tocar em quem sai; GR só entra marcada como GR."],
+  ["Plantéis: tocar, Entrar/Sair e GR","Em Definições, Plantéis no Ao vivo: Ambos plantéis (predefinido) mostra os dois plantéis lado a lado (adversária à esquerda, a tua à direita), Em campo x/7 em cima e banco abaixo; Foco posse mostra só a equipa com posse. Tocar no cartão selecciona equipa e jogadora para registar; Entrar/Sair mexe só no campo (máximo 7 por equipa, GR incluída) e GR escolhe a guarda-redes em campo. Substituição: Entrar no banco e tocar em quem sai; GR só entra marcada como GR."],
+  ["Foco posse e popup da adversária","Com Foco posse em Definições, o Ao vivo mostra só o plantel da equipa com posse (7 em campo + banco), a faixa Posse com equipa, tempo da posse e situação, e o botão ⇄ Trocar posse. O botão Plantel da outra equipa abre um popup opaco com as 7 em campo (GR identificada), separador Banco e substituições (Entrar/Sair/GR); Cancelar fecha sem seleccionar e tocar numa atleta selecciona-a e continua o registo (eventos defensivos, bloco/roubo sofrido, falta, cartões e GR da adversária registam-se assim). A posse troca automaticamente só em roubo, perda de bola/falha técnica, defesa da GR e golo após a reposição (Trocar posse ou retomar o relógio abre a posse de quem repõe); ressalto, poste/fora, bloco, falta sofrida, 7m ganho e cartões não trocam. Cada posse fechada guarda início, fim, equipa, duração, resultado e situação; as estatísticas de posse registada (total, tempo e média por situação e por resultado) aparecem no Ao vivo (Geral), jogo terminado, equipa, perfil da atleta e relatórios, separadas das posses ligadas derivadas. Jogos antigos ou em Ambos plantéis ficam sem posse registada — não é reconstruída. Desfazer o último evento repõe a posse anterior; editar/apagar eventos antigos na Time Line não reescreve posses já fechadas, corrige com ⇄ Trocar posse."],
   ["Fluxo de um evento","Evento sem remate grava logo. Remate: atleta → zona de campo → destino na baliza. O sistema defensivo em campo muda só quando o sistema muda e fica registado em cada evento. A situação numérica (Igualdade, Superioridade, Inferioridade, 7x6) deriva das exclusões e pode ser corrigida manualmente."],
   ["Bloco Sofrido e Roubo Sofrido","Na recolha só existem Bloco Sofrido e Roubo Sofrido: a atleta tocada sofreu, depois escolhes a adversária que fez. Um evento conta para as duas (bloco +4/−4, roubo +6/−8) e no PACE conta uma vez, na equipa que sofreu."],
   ["7m com exclusão (guiado)","Três linhas por esta ordem: 7m ganho (Igualdade), exclusão (Igualdade, fora do PACE) e remate de 7m executado em Superioridade."],
@@ -373,7 +374,7 @@ const FAQ_GROUPS=[
   ["Campo e cor dos mapas","Campo sempre normal, nunca espelhado: Esq à esquerda, Dir à direita nas duas partes. A cor das zonas é encolhida pela amostra (cor pálida = amostra pequena; 1/1 não parece 18/20) e o valor mostrado é golos/remates bruto, com denominador. Sem remates numa fatia não é zero de desempenho."]]],
  ["Números: xG, PACE, rating, Plus/Minus e amostras",[
   ["O que é o xG?","xG por remate entre 0 e 1, sempre positivo. xG total soma só remates com xG conhecido e mostra sempre n = remates desse recorte; xG/remate divide pelos remates com xG. Sem golos menos xG nem valores negativos nos relatórios."],
-  ["PACE simples, PACE completo e posses",STATISTICAL_CONVENTIONS_PT+" Posses ligadas são ataques derivados dos eventos: exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse; Falta Sofrida continua o ataque; a recuperação real da bola não é registada. Usa posses para eficiência e PACE para volume/ritmo; não somes os três nem compares PACE completo com contagens antigas sem dizer qual é."],
+  ["PACE simples, PACE completo e posses",STATISTICAL_CONVENTIONS_PT+" Posses ligadas são ataques derivados dos eventos: exclusão, desqualificação e Time-out não criam posse; 7m ganho + exclusão + remate de 7m é uma só posse; Falta Sofrida continua o ataque; a recuperação real da bola não é registada. Usa posses para eficiência e PACE para volume/ritmo; não somes os três nem compares PACE completo com contagens antigas sem dizer qual é. A posse registada do modo Foco posse é outra leitura (posse observada com início/fim/duração/resultado/situação) e nunca se soma às posses ligadas."],
   ["Rating, contribuição/60 e confiança",RATING_FORMULA_PT+" Confiança = minutos/(minutos+30). No Ao vivo, o índice individual mostra só o top 5."],
   ["Como ler o Plus/Minus?","Golos e xG da equipa menos golos e xG sofridos enquanto o sete exacto/atleta está em campo, com minutos, posses e confiança. Não prova causalidade: colegas, adversário, GR, exclusões, situação numérica e marcador também contam. Sem histórico de sete em campo, não é inventado a partir do plantel actual. Classificação: Vantagem repetida = positivo em golos e xG, pelo menos 5 minutos e 2 períodos; Sofre sem criar = negativo em golos e xG, criação por 60 abaixo do concedido; Confirma/contradiz cruza Plus/Minus e xG por 60 com rating, contribuição/60 e confiança; amostra curta (menos de 5 minutos ou 10 posses) não decide rotação."],
   ["Amostras, rankings e percentis",`Ranking sério exige amostra: rating/golos ≥${SAMPLE_RULES.rankingMinutes} min e ${SAMPLE_RULES.rankingPoolMin} elegíveis; percentil ≥${SAMPLE_RULES.percentilePoolMin} elegíveis; finalização ≥${SAMPLE_RULES.finishingShots} remates; Plus/Minus ≥60 min de sete real; GR ≥${SAMPLE_RULES.goalkeeperFaced} enfrentados com minutos e ${SAMPLE_RULES.rankingPoolMin} elegíveis. Sem amostra, o valor bruto e o denominador ficam visíveis e o ranking/percentil não é inventado. Um jogo só é ruído.`]]],

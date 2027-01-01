@@ -1,7 +1,7 @@
 // handball_muse modulo 10-main-boot.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.167.0";
-import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.167.0";
-import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.167.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.168.0";
+import { prefetchLazy } from "./00g-carregamento-lazy.mjs?v=v8.168.0";
+import { ASSET_VERSION } from "./00b-versao.mjs?v=v8.168.0";
 const $ = (...args) => callModule("$", ...args);
 const clockSec = (...args) => callModule("clockSec", ...args);
 const fmtClock = (...args) => callModule("fmtClock", ...args);
@@ -51,6 +51,9 @@ setInterval(() => {
   // So agora, depois de ler e fundir na store adoptada; base parcial nao adoptada.
 if(!ctx._coreAdopted)return; // nao mexer/gravar sobre store preliminar
   $("clock").textContent = fmtClock(partSec()); renderTimers();
+  const posseTempoEl=$("posseTempo");
+  if(posseTempoEl&&ctx.game&&ctx.game.posseAtual)
+    posseTempoEl.textContent=fmtClock(Math.max(0,Math.round(clockSec())-ctx.game.posseAtual.inicio));
   const rc=$("realClock"),real=ctx.game?realElapsedSec(ctx.game):null;
   if(rc)rc.textContent=real==null?"Real --:--":"Real "+fmtClock(real)+
    " · paragens "+fmtClock(Math.max(0,real-clockSec()));

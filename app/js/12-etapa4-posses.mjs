@@ -3,7 +3,7 @@
 // Etapa 2 (numeros honestos): eventos administrativos nao criam posse,
 // 7m ganho+exclusao+remate 7m e uma posse, Bloco Feito/Roubo Feito sao
 // transicao defensiva e Falta Sofrida e continuacao do ataque.
-import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01a-nucleo-estatistico.mjs?v=v8.167.0";
+import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent } from "./01a-nucleo-estatistico.mjs?v=v8.168.0";
   var TERMINAL = {"Golo":"Golo","Perda Bola":"Perda de bola","Falha Técnica":"Falha técnica","Roubo Sofrido":"Roubo sofrido","Bloco Sofrido":"Bloco sofrido"};
   var SHOTS = ["Golo","Defesa","Fora / Poste"];
   var LOSSES = ["Perda Bola","Falha Técnica","Roubo Sofrido"];
@@ -229,7 +229,7 @@ import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamO
       (o.duracaoMedia==null?"— (sem posses com tempo)":Math.round(o.duracaoMedia)+"s")+
       ", PACE simples "+o.paceSimples+", PACE completo "+o.paceCompleto;};
     return (g.teamName||"A minha equipa")+": "+fmt(a)+" · "+(g.oppName||"Adversário")+": "+fmt(b)+
-      ". "+coverageText(st.coverage);
+      ". "+coverageText(st.coverage)+"\n"+recordedText(g);
   }
   function possessionHtml(g){
     var st=possessionStats(g),a=st.MinhaEquipa,b=st["Adversário"],c=st.coverage;
@@ -276,6 +276,211 @@ import { escHtml, xgOf, pairInfo, isAnnulledEvent, isLossEventForTeam, paceTeamO
       "<span class=\"possChip\">administrativos fora <b>"+c.administrativosExcluidos+"</b></span>"+
       "<span class=\"possChip\">transições defensivas <b>"+c.transicoes+"</b></span></div></div>"+
       "<p class=\"hint\">"+escHtml(coverageText(c))+" Denominadores: "+escHtml(c.denominadores.golosPorPosse)+"; "+escHtml(c.denominadores.xgPorPosse)+".</p>"+
-      "<details class=\"possDetails\"><summary>Ver posses ligadas uma a uma ("+st.possessions.length+")</summary>"+(list||"<p class=\"hint\">Sem posses deriváveis.</p>")+"</details></section>";
+      "<details class=\"possDetails\"><summary>Ver posses ligadas uma a uma ("+st.possessions.length+")</summary>"+(list||"<p class=\"hint\">Sem posses deriváveis.</p>")+"</details>"+recordedHtml(g)+"</section>";
   }
-export const HandballPossessions=Object.freeze({stats:possessionStats,text:possessionText,html:possessionHtml,coverageText:coverageText,buildPossessions:buildPossessions,isAnnulled:isAnnulled});
+
+  // Posse registada v8.168.0 (modo Foco posse): posse observada ao vivo,
+  // guardada no jogo (inicio/fim/equipa/duracao/resultado/situacao).
+  // Separada das posses ligadas derivadas; jogos antigos sem registo
+  // ficam sem posse registada, nunca reconstruida a partir dos eventos.
+  var REC_TEAMS=["MinhaEquipa","Adversário"];
+  var REC_SITUACOES=["Igualdade","Superioridade","Inferioridade","7x6"];
+  function recFlip(team){return team==="MinhaEquipa"?"Adversário":"MinhaEquipa";}
+  function recValidOpen(x){
+    return x&&REC_TEAMS.indexOf(x.equipa)>=0&&isNum(Number(x.inicio))&&
+      REC_SITUACOES.indexOf(x.situacao)>=0?{equipa:x.equipa,
+        inicio:Math.max(0,Math.min(3600,Number(x.inicio))),
+        parte:x.parte===2?2:1,situacao:x.situacao,
+        origem:String(x.origem||"manual"),eventoId:x.eventoId||null}:null;}
+  function recList(g){
+    return (Array.isArray(g&&g.possesRegistadas)?g.possesRegistadas:[])
+      .map(function(x){
+        var open=recValidOpen(x); if(!open||!isNum(Number(x.fim)))return null;
+        var fim=Math.max(open.inicio,Math.min(3600,Number(x.fim)));
+        return {...open,id:String(x.id||""),fim:fim,duracao:fim-open.inicio,
+          resultado:String(x.resultado||"Sem resultado registado")};})
+      .filter(Boolean);}
+  function recCurrent(g){return recValidOpen(g&&g.posseAtual);}
+  function recReposicao(g){
+    var x=g&&g.posseReposicao;
+    return x&&REC_TEAMS.indexOf(x.equipa)>=0?{equipa:x.equipa,
+      desde:isNum(Number(x.desde))?Number(x.desde):null,
+      parte:x.parte===2?2:1,eventoId:x.eventoId||null}:null;}
+  function recEnsure(g){
+    if(!Array.isArray(g.possesRegistadas))g.possesRegistadas=[];
+    if(g.posseAtual!==null&&!recValidOpen(g.posseAtual))g.posseAtual=null;
+    if(g.posseReposicao!==null&&!recReposicao(g))g.posseReposicao=null;
+    return g;}
+  function recOpen(g,equipa,t,parte,situacao,origem,eventoId){
+    recEnsure(g);
+    g.posseAtual={equipa:equipa,inicio:Math.max(0,Math.min(3600,Number(t)||0)),
+      parte:parte===2?2:1,
+      situacao:REC_SITUACOES.indexOf(situacao)>=0?situacao:"Igualdade",
+      origem:origem||"manual",eventoId:eventoId||null};
+    g.posseReposicao=null;
+    return g.posseAtual;}
+  function recClose(g,t,resultado,eventoId){
+    recEnsure(g);
+    var cur=recCurrent(g); if(!cur){g.posseAtual=null;return null;}
+    var fim=Math.max(cur.inicio,Math.min(3600,Number(t)||0));
+    var closed={...cur,id:"posse-"+(g.possesRegistadas.length+1)+"-"+fim,
+      fim:fim,duracao:fim-cur.inicio,resultado:resultado,
+      eventoId:eventoId||cur.eventoId||null};
+    g.possesRegistadas=[...recList(g),closed];
+    g.posseAtual=null;
+    return closed;}
+  function recGain(g,gaining,t,parte,situacao,resultado,origem,eventoId){
+    var cur=recCurrent(g);
+    if(cur&&cur.equipa===gaining)return false;
+    if(cur)recClose(g,t,resultado,eventoId);
+    recOpen(g,gaining,t,parte,situacao,origem,eventoId);
+    return true;}
+  // Troca automatica SO: roubo, perda, defesa da GR e golo (reposicao
+  // pendente ate Trocar posse/retomar relogio/evento da equipa que repoe).
+  // Ressalto, poste/fora, bloco, falta, 7m ganho e cartoes nao trocam.
+  function recTransition(g,ev,situacaoNova){
+    if(!g||!ev||REC_TEAMS.indexOf(ev.equipa)<0)return false;
+    recEnsure(g);
+    var team=ev.equipa,other=recFlip(team),t=Number(ev.t)||0,
+      parte=ev.parte===2?2:1,r=ev.resultado;
+    if(r==="Golo"){
+      var cur=recCurrent(g);
+      if(cur)recClose(g,t,cur.equipa===team?"Golo":"Golo da outra equipa",ev.id);
+      g.posseReposicao={equipa:other,desde:t,parte:parte,eventoId:ev.id||null};
+      return true;}
+    if(r==="Defesa")
+      return recGain(g,other,t,parte,situacaoNova,"Defesa da GR adversária","defesa-gr",ev.id);
+    if(r==="Perda Bola"||r==="Falha Técnica"||r==="Roubo Sofrido")
+      return recGain(g,other,t,parte,situacaoNova,
+        r==="Roubo Sofrido"?"Roubo sofrido":r==="Perda Bola"?"Perda de bola":"Falha técnica",
+        r==="Roubo Sofrido"?"roubo":"perda",ev.id);
+    if(r==="Roubo Feito")
+      return recGain(g,team,t,parte,situacaoNova,"Roubo sofrido","roubo",ev.id);
+    if(!recCurrent(g)){
+      var repo=recReposicao(g);
+      if(repo&&repo.equipa===team&&
+          ["Falta Sofrida","7m","Bloco Sofrido","Fora / Poste"].indexOf(r)>=0){
+        recOpen(g,team,t,parte,situacaoNova,"reposicao",ev.id);return true;}
+      if(!repo&&["Falta Sofrida","7m"].indexOf(r)>=0){
+        recOpen(g,team,t,parte,situacaoNova,"evento",ev.id);return true;}
+    }
+    return false;}
+  function recManualSwap(g,t,parte,situacao,equipaInicial){
+    recEnsure(g);
+    var repo=recReposicao(g),cur=recCurrent(g);
+    if(repo){recOpen(g,repo.equipa,t,parte,situacao,"reposicao-manual",repo.eventoId);return true;}
+    if(cur){var next=recFlip(cur.equipa);
+      recClose(g,t,"Troca manual",null);
+      recOpen(g,next,t,parte,situacao,"manual",null);return true;}
+    recOpen(g,REC_TEAMS.indexOf(equipaInicial)>=0?equipaInicial:"MinhaEquipa",
+      t,parte,situacao,"manual",null);
+    return true;}
+  function recCloseBreak(g,t,resultado){
+    recEnsure(g);
+    var closed=recClose(g,t,resultado,null);
+    g.posseReposicao=null;
+    return !!closed;}
+  function recRevertEvent(g,ev){
+    if(!g||!ev||!ev.id)return false;
+    recEnsure(g);
+    var list=recList(g),idx=-1;
+    list.forEach(function(x,i){if(x.eventoId===ev.id)idx=i;});
+    var cur=recCurrent(g),repo=recReposicao(g),changed=false;
+    if(repo&&repo.eventoId===ev.id){g.posseReposicao=null;changed=true;}
+    if(cur&&cur.eventoId===ev.id){g.posseAtual=null;changed=true;}
+    if(idx>=0){
+      var closed=list[idx];
+      g.possesRegistadas=list.filter(function(_,i){return i!==idx;});
+      g.posseAtual={equipa:closed.equipa,inicio:closed.inicio,parte:closed.parte,
+        situacao:closed.situacao,origem:closed.origem,eventoId:null};
+      changed=true;}
+    return changed;}
+  function recEmpty(){return {posses:0,tempo:0,media:null,porSituacao:{},porResultado:{}};}
+  function recAccum(out,x){
+    out.posses++;out.tempo+=x.duracao;
+    [["porSituacao",x.situacao],["porResultado",x.resultado]].forEach(function(pair){
+      var bucket=out[pair[0]][pair[1]]||(out[pair[0]][pair[1]]={n:0,tempo:0,media:null});
+      bucket.n++;bucket.tempo+=x.duracao;});
+    return out;}
+  function recFinish(out){
+    out.media=out.posses?out.tempo/out.posses:null;
+    [out.porSituacao,out.porResultado].forEach(function(map){
+      Object.values(map).forEach(function(b){b.media=b.n?b.tempo/b.n:null;});});
+    return out;}
+  function recordedStats(g){
+    var out={MinhaEquipa:recEmpty(),"Adversário":recEmpty(),
+      aberta:recCurrent(g||{}),reposicao:recReposicao(g||{}),totalFechadas:0};
+    recList(g||{}).forEach(function(x){recAccum(out[x.equipa],x);out.totalFechadas++;});
+    REC_TEAMS.forEach(function(k){recFinish(out[k]);});
+    out.comRegisto=out.totalFechadas>0||!!out.aberta||!!out.reposicao;
+    return out;}
+  function recordedAggregate(games,sideOf){
+    var out=recEmpty();out.jogos=0;out.jogosComRegisto=0;
+    (games||[]).forEach(function(g){
+      out.jogos++;
+      var side=sideOf(g),list=recList(g);
+      if(list.length||recCurrent(g)||recReposicao(g))out.jogosComRegisto++;
+      list.filter(function(x){return x.equipa===side;})
+        .forEach(function(x){recAccum(out,x);});});
+    return recFinish(out);}
+  function recFmt(s){return s==null?"—":fmtTime(Math.round(s));}
+  function recChips(map){
+    var keys=Object.keys(map||{}).sort();
+    return keys.length?keys.map(function(k){
+      var b=map[k];
+      return "<span class=\"possChip\">"+escHtml(k)+" <b>"+b.n+"</b> · "+recFmt(b.tempo)+
+        " · média "+recFmt(b.media)+"</span>";}).join("")
+      :"<span class=\"possChip\">Sem posses fechadas</span>";}
+  function recTeamHtml(nome,o){
+    return "<article class=\"possTeam\"><h4>"+escHtml(nome)+"</h4>"+
+      "<div class=\"possKpis\">"+
+      "<div><b>"+o.posses+"</b><span>posses registadas</span></div>"+
+      "<div><b>"+recFmt(o.tempo)+"</b><span>tempo total</span></div>"+
+      "<div><b>"+recFmt(o.media)+"</b><span>média por posse</span></div></div>"+
+      "<div class=\"possChips\">"+recChips(o.porSituacao)+"</div>"+
+      "<div class=\"possChips\">"+recChips(o.porResultado)+"</div></article>";}
+  function recordedHtml(g){
+    var st=recordedStats(g);
+    var estado=st.aberta?"Posse aberta: "+escHtml(teamName(g,st.aberta.equipa))+
+        " desde "+fmtTime(st.aberta.inicio)+" · "+escHtml(st.aberta.situacao)
+      :st.reposicao?"Reposição após golo: "+escHtml(teamName(g,st.reposicao.equipa))
+      :"Sem posse aberta";
+    return "<div class=\"possRecorded\" aria-label=\"Posse registada\">"+
+      "<div class=\"possHead\"><h3>Posse registada</h3>"+
+      "<span class=\"possCoverageChip\">"+st.totalFechadas+" fechada(s)</span></div>"+
+      (st.comRegisto
+        ?"<div class=\"possTeamGrid\">"+recTeamHtml(teamName(g,"MinhaEquipa"),st.MinhaEquipa)+
+          recTeamHtml(teamName(g,"Adversário"),st["Adversário"])+"</div>"+
+          "<p class=\"hint\">"+estado+"</p>"
+        :"<p class=\"hint\">Sem posse registada neste jogo.</p>")+"</div>";}
+  function recMapText(map){
+    var keys=Object.keys(map||{}).sort();
+    return keys.length?keys.map(function(k){
+      var b=map[k];return k+" "+b.n+" ("+recFmt(b.tempo)+", média "+recFmt(b.media)+")";
+    }).join("; "):"sem posses fechadas";}
+  function recordedText(g){
+    var st=recordedStats(g);
+    if(!st.comRegisto)return "Posse registada: sem registo neste jogo.";
+    var fmt=function(k){var o=st[k];
+      return teamName(g,k)+": "+o.posses+" posse(s), tempo total "+recFmt(o.tempo)+
+        ", média "+recFmt(o.media)+" | por situação: "+recMapText(o.porSituacao)+
+        " | por resultado: "+recMapText(o.porResultado);};
+    return "Posse registada (fechadas "+st.totalFechadas+"): "+
+      fmt("MinhaEquipa")+" · "+fmt("Adversário")+".";}
+  function recordedAggregateText(label,agg){
+    if(!agg||!agg.jogosComRegisto)
+      return "Posse registada "+label+": sem registo ("+
+        (agg?agg.jogosComRegisto:0)+"/"+(agg?agg.jogos:0)+" jogos).";
+    return "Posse registada "+label+": "+agg.posses+" posse(s) em "+
+      agg.jogosComRegisto+"/"+agg.jogos+" jogo(s), tempo total "+recFmt(agg.tempo)+
+      ", média "+recFmt(agg.media)+" | por situação: "+recMapText(agg.porSituacao)+
+      " | por resultado: "+recMapText(agg.porResultado)+".";}
+  function recordedAggregateHtml(label,agg){
+    return "<div class=\"possRecorded\" aria-label=\"Posse registada acumulada\">"+
+      "<div class=\"possHead\"><h3>Posse registada · "+escHtml(label)+"</h3>"+
+      "<span class=\"possCoverageChip\">"+(agg?agg.jogosComRegisto:0)+"/"+
+      (agg?agg.jogos:0)+" jogos</span></div>"+
+      (agg&&agg.jogosComRegisto?recTeamHtml(label,agg)
+        :"<p class=\"hint\">Sem posse registada.</p>")+"</div>";}
+
+export const HandballPossessions=Object.freeze({stats:possessionStats,text:possessionText,html:possessionHtml,coverageText:coverageText,buildPossessions:buildPossessions,isAnnulled:isAnnulled,recordedStats:recordedStats,recordedAggregate:recordedAggregate,recordedHtml:recordedHtml,recordedText:recordedText,recordedAggregateText:recordedAggregateText,recordedAggregateHtml:recordedAggregateHtml,recordedTransition:recTransition,recordedManualSwap:recManualSwap,recordedCloseBreak:recCloseBreak,recordedRevertEvent:recRevertEvent,recordedCurrent:recCurrent,recordedReposicao:recReposicao,recordedList:recList,recordedFmt:recFmt});
