@@ -15,7 +15,7 @@ const mode = process.argv.includes("--completo") ? "completo"
 // total/media por situacao/resultado em live/terminado/equipa/perfil/
 // relatorios/FAQ, sem modulo novo nem dados embutidos; margem curta).
 // Antes v8.160.0: +45 KB consciente destino na baliza completo
-// (picker 3x3/postes/fora + consulta heatmap/linhas partilhada por
+// (picker 3x3/postes/fora + consulta heatmap partilhada por
 // Ao vivo, terminado, equipa, atleta/GR, relatorios e Campeonatos,
 // num so componente em 01b; sem modulo novo, sem dependencias,
 // sem dados embutidos; margem volta curta).

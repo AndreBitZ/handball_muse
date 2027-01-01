@@ -41,7 +41,7 @@ const waitFor = async (fn, timeoutMs = 5000) => {
   return false;
 };
 try {
-  check("rodapé v8.171.0 JS", d.body.textContent.includes("v8.171.0 (JS)"));
+  check("rodapé v8.172.0 JS", d.body.textContent.includes("v8.172.0 (JS)"));
   check("foco posse predefinido aparelho novo sem escolha explicita",
     w.__ctx.store.liveRosterMode==="foco-posse"&&w.__ctx.store.liveRosterModeExplicit===false);
   // Suite legada de dois planteis prova Ambos como escolha explicita.
@@ -1698,7 +1698,7 @@ try {
     d2.getElementById("rosterLus").value.includes("11 Jogadora Um"));
   const snap=JSON.parse(dom2.window.localStorage.getItem("muse_andebol_snapshot_antes_migracao")||"null");
   check("snapshot pré-migração criado datado sem apagar dados",
-    !!snap && !!snap.savedAt && snap.toVersion==="v8.171.0" &&
+    !!snap && !!snap.savedAt && snap.toVersion==="v8.172.0" &&
     JSON.parse(snap.raw).games[0].events[0].resultado==="Golo");
 
   // Cascas vazias: botão só em 0 eventos, dupla confirmação, tombstone, aviso anti-sync.
@@ -2042,12 +2042,13 @@ try {
     d.getElementById("goalOutcomeToggle").textContent.includes("✕") &&
     d.getElementById("goalOutcomeToggle").textContent.includes("Defesa"));
   click(d.querySelector('[data-goal-cell="3"]'));
-  check("destino celula grava Defesa zonaBaliza 3 canonico e trajectoria vermelha",
+  check("destino celula grava Defesa zonaBaliza 3 canonico e confirmacao vermelha sem linhas",
     gameEvents().at(-1).resultado==="Defesa" &&
     gameEvents().at(-1).zonaBaliza==="3" &&
     gameEvents().at(-1).destinoBaliza===null &&
     !d.querySelector("[data-goal-cell]") &&
-    d.getElementById("lastTraj").innerHTML.includes("#dc2626"));
+    d.getElementById("lastTraj").innerHTML.includes("#dc2626") &&
+    !d.getElementById("lastTraj").innerHTML.includes("<line"));
   pickPlayer11(); pickZone("Ponta","Dir");
   check("destino reset Golo apos cada remate",
     d.getElementById("goalOutcomeToggle").textContent.includes("Golo") &&
@@ -2084,7 +2085,7 @@ try {
     gameEvents().at(-1).resultado==="Fora / Poste" &&
     gameEvents().at(-1).destinoBaliza==="poste");
   pickPlayer11(); pickZone("Pivot","Dir"); click(d.getElementById("goalForaBtn"));
-  check("destino botao Fora fallback generico trajectoria cinzenta",
+  check("destino botao Fora fallback generico confirmacao cinzenta",
     gameEvents().at(-1).resultado==="Fora / Poste" &&
     gameEvents().at(-1).destinoBaliza==="fora" &&
     !d.querySelector("[data-goal-cell]"));
@@ -2124,22 +2125,14 @@ try {
   click(d.querySelector('[data-select-team="Adversário"][data-select-player="10"]'));
   check("destino atleta muda com picker aberto cancela sem gravar",
     gameEvents().length===antesTrocaAtleta && !d.querySelector("[data-goal-cell]"));
-  // Consulta Mapas ao vivo: heatmap/linhas/ambos, filtros, zona campo.
+  // Consulta Mapas ao vivo: apenas heatmap, filtros, zona campo.
   click(d.querySelector('#liveViewNav [data-live-view="mapas"]'));
   const consult=d.getElementById("liveGoalConsult");
-  check("consulta destino Mapas ao vivo heatmap linhas cobertura denominador",
+  check("consulta destino Mapas ao vivo apenas heatmap sem linhas cobertura denominador",
     !!consult && consult.textContent.includes("Cobertura do destino") &&
-    !!consult.querySelector(".goalHeat") && !!consult.querySelector(".goalLines") &&
+    !!consult.querySelector(".goalHeat") && !consult.querySelector(".goalLines") &&
+    !consult.querySelector("[data-goal-modo]") &&
     !consult.textContent.includes("GR só conta Golo/Defesa"));
-  click(consult.querySelector('[data-goal-modo="heatmap"]'));
-  check("consulta destino modo Heatmap esconde linhas",
-    !!d.querySelector("#liveGoalConsult .goalHeat") &&
-    !d.querySelector("#liveGoalConsult .goalLines"));
-  click(d.querySelector('#liveGoalConsult [data-goal-modo="linhas"]'));
-  check("consulta destino modo Linhas esconde heatmap espessura quantidade",
-    !d.querySelector("#liveGoalConsult .goalHeat") &&
-    !!d.querySelector("#liveGoalConsult .goalLines line[stroke-width]"));
-  click(d.querySelector('#liveGoalConsult [data-goal-modo="ambos"]'));
   click(d.querySelector('#liveGoalConsult [data-goal-field-zone="Ponta Esq"]'));
   check("consulta destino tocar zona campo filtra heatmap",
     d.getElementById("liveGoalConsult").textContent.includes("Ponta Esq") &&
@@ -3255,7 +3248,7 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const idx=fs.readFileSync(APP_DIR+"index.html","utf8"),sw=fs.readFileSync(APP_DIR+"sw.js","utf8"),
       ctxm=fs.readFileSync(APP_DIR+"js/contexto.mjs","utf8"),ui=fs.readFileSync(APP_DIR+"js/14c-fase4-ui.mjs","utf8");
     check("actualizacao assets versionados e SW sem cache HTTP",
-      idx.includes("main.mjs?v=v8.171.0")&&idx.includes("app.css?v=v8.171.0")&&
+      idx.includes("main.mjs?v=v8.172.0")&&idx.includes("app.css?v=v8.172.0")&&
       sw.includes("?v=") || sw.includes("VERSION")&&ctxm.includes('14c-fase4-ui.mjs?v=" + ASSET_VERSION'));
     const boot=fs.readFileSync(APP_DIR+"js/10-main-boot.mjs","utf8"),
       rootIdx=fs.readFileSync(APP_DIR+"../index.html","utf8");
@@ -3276,17 +3269,17 @@ waitFor(()=>d.querySelectorAll("[data-temporal-value]").length===13 &&
     const vig=fs.readFileSync(APP_DIR+"js/atualizar.js","utf8");
     const mainM=fs.readFileSync(APP_DIR+"js/main.mjs","utf8");
     check("actualizacao vigilante HTML/JS desencontrados sem tocar dados",
-      idx.includes('js/atualizar.js?v=v8.171.0')&&vig.includes('TARGET = "v8.171.0"')&&
+      idx.includes('js/atualizar.js?v=v8.172.0')&&vig.includes('TARGET = "v8.172.0"')&&
       vig.includes('fetch("versao.txt?hm=" + now, { cache: "no-store" })')&&vig.includes('Nova actualização')&&vig.includes('Actualizar agora')&&vig.includes('__hmForceUpdate')&&!vig.includes('fetch("index.html"')&&vig.includes("activeGame()")&&
       vig.includes("hm-update-state-v1")&&!vig.includes("unregister")&&
       !vig.includes("localStorage.clear")&&!vig.includes("indexedDB.deleteDatabase")&&
       sw.includes("atualizar.js?v="));
     check("imports internos todos versionados anti cache HTTP",
       !/from "\.\/[^"?]+\.mjs"/.test(mainM)&&
-      mainM.includes('from "./contexto.mjs?v=v8.171.0"')&&
-      mainM.includes('import "./10-main-boot.mjs?v=v8.171.0"'));
+      mainM.includes('from "./contexto.mjs?v=v8.172.0"')&&
+      mainM.includes('import "./10-main-boot.mjs?v=v8.172.0"'));
     check("SW precache exacto versionado completo e preserva fotos",
-      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.171.0")&&
+      sw.includes("Array.from({ length: 6 }")&&sw.includes("14c-fase4-ui.mjs?v=v8.172.0")&&
       sw.includes("14b-fase4-worker.mjs?v=")&&sw.includes("fetchPrecache")&&sw.includes("attempt < 3")&&
       sw.includes('own.match("./index.html")')&&!sw.includes('caches.match("./index.html")')&&sw.includes('/versao.txt')&&sw.includes('cache: "no-store"')&&!sw.includes('./versao.txt')&&
       sw.includes('k !== "fotos-fpa"'));

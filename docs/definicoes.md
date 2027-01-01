@@ -28,10 +28,9 @@ Aplicam-se à letra na folha muse_andebol, na web app e em todos os relatórios.
   GR só conta Golo/Defesa, xG/rating/histórico intactos. Zonas antigas
   ("Alto Esq"…) lêem-se como 7… sem reescrever eventos.
 - Consulta em Mapas (ao vivo, terminado, equipa, atleta/GR, relatórios,
-  Campeonatos): tocar zona de campo filtra; heatmap células
-  golos/defesas/eficácia com denominador, postes na moldura, foras à volta,
-  linhas zona→destino (espessura = quantidade; verde golo, vermelho defesa,
-  âmbar poste, cinzento fora), modos Heatmap/Linhas/Ambos e filtros
+  Campeonatos): tocar zona de campo filtra; apenas heatmap, sem linhas,
+  células golos/defesas/eficácia com denominador, postes na moldura, foras
+  à volta e filtros
   equipa/atleta/GR/tipo/situação/bloco. Cobertura sempre com denominador;
   remate antigo/saltado sem destino não é inventado nem repartido.
 

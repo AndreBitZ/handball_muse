@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.171.0";
-import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.171.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.171.0";
-import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.171.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.171.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.171.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.171.0";
-import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.171.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.172.0";
+import { normalizeEscalao, officialKeyForEscalao, captureFormState, restoreFormState, GENEROS, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.172.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.172.0";
+import { escHtml, resultLabel, safeHttpUrl, safeImageUrl, officialCollectionSeason, fmtPt, semAcentos, xgOf, isAnnulledEvent, compareRatingRows, compareGoalkeeperRows, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.172.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.172.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.172.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.172.0";
+import { HandballGestao, gestaoOccurrences, gestaoAddDays, GESTAO_TYPES } from "./39-gestao.mjs?v=v8.172.0";
 const possessionHtml = HandballPossessions.html;
 const $ = (...args) => callModule("$", ...args);
 const TABS = ctx.TABS;
@@ -49,7 +49,7 @@ const logoEquipaUrl = (name, escalao) => {
     (t.logoUrl || t.logo));
   return created ? (created.logoUrl || created.logo) : null;
 };
-import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.171.0";
+import { renderGamesTab, renderPlayersTab, renderTeamsTab, showLazyError, showRenderError } from "./08f-consulta-jogos-equipas.mjs?v=v8.172.0";
 // __HM_BODY__
 
 const NAV_ICONS={
@@ -367,7 +367,7 @@ const FAQ_GROUPS=[
   ["Baliza 1–9: como se regista?","Antes de tocar a zona de campo a baliza não está visível. Depois da zona de campo, a baliza grande 3×3 está numerada 7 8 9 / 4 5 6 / 1 2 3. A bola verde Golo vem predefinida; tocar alterna para o X vermelho Defesa, a palavra está sempre visível e volta a Golo após cada remate. Tocar 1–9 grava o interruptor; tocar na moldura grava Poste; tocar fora esquerda/direita/cima grava Fora. Botões explícitos Poste/Fora são o recurso."],
   ["Desligado, opcional ou obrigatório?","Em Definições: desligado não mostra a baliza e pede só o resultado de emergência (Golo/Defesa/Poste/Fora) depois da zona de campo; opcional (predefinido) mostra o destino com Saltar destino — Saltar pede esse mesmo resultado de emergência; obrigatório não tem Saltar."],
   ["Popup da atleta na Estatística Individual","Tocar no card (qualquer equipa) abre popup opaco: foto, número, nome, equipa, minutos, resumo (golos/remates, eficácia, xG com n, rating, confiança, contribuição/60, perdas, faltas, 7m, bloco/roubo, disciplina), mapa zona golos/remates e destino baliza 1–9 com cobertura/postes/foras/denominadores. Filtros parte/situação só mudam mapas; tocar zona filtra destino. GR: defesas/enfrentados, eficácia, sofridos, xG enfrentado, rating GR, mapas enfrentados (G sofridos, D defesas). Sem destino antigo não se inventa. Fechar/fora/Escape volta ao card."],
-  ["Como ler heatmap e linhas do destino?","Tocar numa zona de campo filtra o destino dessa zona. Células: golos/defesas e eficácia com denominador n; postes na moldura, foras à volta; linhas zona→destino com espessura = quantidade (verde golo, vermelho defesa, âmbar poste, cinzento fora). A cobertura mostra remates com destino/total: remate antigo ou saltado sem destino não é inventado nem repartido. GR só conta Golo/Defesa; poste/fora não entra no denominador da GR."],
+  ["Como ler o heatmap do destino?","Tocar numa zona de campo filtra o destino dessa zona. Só heatmap, sem linhas: células com golos/defesas e eficácia com denominador n; postes na moldura, foras à volta. A cobertura mostra remates com destino/total: remate antigo ou saltado sem destino não é inventado nem repartido. GR só conta Golo/Defesa; poste/fora não entra no denominador da GR."],
   ["Campo e cor dos mapas","Campo sempre normal, nunca espelhado: Esq à esquerda, Dir à direita nas duas partes. A cor das zonas é encolhida pela amostra (cor pálida = amostra pequena; 1/1 não parece 18/20) e o valor mostrado é golos/remates bruto, com denominador. Sem remates numa fatia não é zero de desempenho."]]],
  ["Números: xG, PACE, rating, Plus/Minus e amostras",[
   ["O que é o xG?","xG por remate entre 0 e 1, sempre positivo. xG total soma só remates com xG conhecido e mostra sempre n = remates desse recorte; xG/remate divide pelos remates com xG. Sem golos menos xG nem valores negativos nos relatórios."],

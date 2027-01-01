@@ -1,5 +1,5 @@
 // @ts-check
-import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.171.0";
+import { createGestaoContracts } from "./00h-contratos-gestao.mjs?v=v8.172.0";
   var SCHEMA_VERSION=1;
   var ENTITIES=["jogo","evento","atleta","treino","store","sync","video","playbook","recuperacao","coachOs","organizacao","gestao"];
   var DATABASE_SCHEMA="handball_muse_database";

@@ -1,7 +1,7 @@
 // handball_muse 01b-campo-oficial.mjs - desenhos oficiais de andebol.
 // Geometria em metros: campo 40x20, area de baliza 6m, tiro livre 9m,
 // marcas 7m/4m, baliza 3x2m com postes quadrados de 8cm. Sem dados.
-import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.171.0";
+import { uiChip, uiMapShell } from "./00d-componentes-ui.mjs?v=v8.172.0";
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 export const COURT = Object.freeze({
   lengthM: 40, widthM: 20, goalAreaM: 6, freeThrowM: 9,
@@ -295,7 +295,7 @@ export function outcomeKindOf(ev){
   if(ev.resultado==="Defesa")return "defesa";
   return destinoKindOf(ev)||"fora";
 }
-// Confirmacao com trajectoria zona de campo -> destino.
+// Confirmacao do destino: zona de campo e baliza, sem linhas.
 export function trajectoriaSvg(ev){
   const kind=outcomeKindOf(ev),color=KIND_COLOR[kind];
   const cell=goalCellOf(ev),d=destinoOf(ev);
@@ -304,11 +304,10 @@ export function trajectoriaSvg(ev){
     :d==="fora-direita"||d==="poste-direito"?630:541;
   const ty=cell?34+Math.floor(idx/3)*44+22:d==="fora-cima"||d==="trave"?16:100;
   const zona=fieldZoneOf(ev)||"zona campo";
-  return `<svg class="goalTraj" viewBox="0 0 660 190" role="img" aria-label="Trajectória ${esc(zona)} para ${esc(destinoLabel(ev)||"sem destino")}">
+  return `<svg class="goalTraj" viewBox="0 0 660 190" role="img" aria-label="Destino ${esc(zona)} para ${esc(destinoLabel(ev)||"sem destino")}">
     <rect x="18" y="18" width="210" height="154" rx="14" class="goalTrajField"/>
     <text class="goalTrajZone" x="123" y="88">${esc(zona)}</text>
     <text class="goalTrajSub" x="123" y="112">zona de campo</text>
-    <line x1="228" y1="95" x2="${tx}" y2="${ty}" stroke="${color}" stroke-width="5" stroke-linecap="round"/>
     <circle cx="228" cy="95" r="8" fill="${color}"/>
     <rect x="470" y="34" width="138" height="132" class="goalNet"/>
     ${GOAL_CELLS.map((n,i)=>`<rect x="${470+(i%3)*46}" y="${34+Math.floor(i/3)*44}" width="46" height="44" class="goalCellRect"/><text class="goalTrajCell" x="${493+(i%3)*46}" y="${62+Math.floor(i/3)*44}">${n}</text>`).join("")}
@@ -316,10 +315,10 @@ export function trajectoriaSvg(ev){
     <text class="goalTrajDest" x="541" y="186">${esc(destinoLabel(ev)||"sem destino registado")}</text>
   </svg>`;
 }
-// ---- Consulta destino: heatmap / linhas / ambos, com filtros ----
+// ---- Consulta destino: apenas heatmap, com filtros ----
 const consultState=new Map();
 export function goalConsultState(id){
-  if(!consultState.has(id))consultState.set(id,{zona:"",modo:"ambos",
+  if(!consultState.has(id))consultState.set(id,{zona:"",
     equipa:"",atleta:"",gr:"",tipo:"",situacao:"",bloco:"",resultado:""});
   return consultState.get(id);
 }
@@ -377,50 +376,6 @@ function heatSvg(st){
     <text class="goalHeatOut" x="150" y="224">postes ${st.postes.total} · foras ${st.foras.total}</text>
   </svg>`;
 }
-function linesSvg(events){
-  const agg=new Map();
-  events.forEach(e=>{
-    const cell=goalCellOf(e),d=destinoOf(e);
-    if(e.resultado!=="Fora / Poste"&&!cell)return;
-    if(e.resultado==="Fora / Poste"&&!d)return;
-    const zona=fieldZoneOf(e)||"sem zona campo";
-    const dest=cell?"baliza "+cell:DESTINO_LABEL[d];
-    const kind=outcomeKindOf(e);
-    const key=zona+"|"+dest+"|"+kind;
-    const row=agg.get(key)||{zona,dest,kind,n:0,cell,d};
-    row.n++;agg.set(key,row);
-  });
-  const rows=[...agg.values()].sort((a,b)=>b.n-a.n);
-  const zones=[...new Set(rows.map(r=>r.zona))];
-  const zy=z=>zones.length<=1?150:36+zones.indexOf(z)*(268/(zones.length-1));
-  const destXY=r=>{
-    if(r.cell){const i=GOAL_CELLS.indexOf(Number(r.cell));
-      return [478+(i%3)*52+26,58+Math.floor(i/3)*56+28];}
-    if(r.d==="poste-esquerdo")return [466,142];
-    if(r.d==="poste-direito")return [646,142];
-    if(r.d==="trave"||r.d==="poste")return [556,46];
-    if(r.d==="fora-esquerda")return [438,142];
-    if(r.d==="fora-direita")return [674,142];
-    return [556,22];
-  };
-  const lines=rows.map(r=>{
-    const [tx,ty]=destXY(r);
-    return `<line x1="196" y1="${f(zy(r.zona))}" x2="${tx}" y2="${ty}"
-      stroke="${KIND_COLOR[r.kind]}" stroke-width="${f(Math.min(10,1.6+Math.sqrt(r.n)*2.2))}"
-      stroke-linecap="round" opacity="0.72"><title>${esc(r.zona)} → ${esc(r.dest)} · ${r.kind} · ${r.n} remate(s)</title></line>`;
-  }).join("");
-  return `<svg class="goalLines" viewBox="0 0 712 340" role="img"
-    aria-label="Linhas da zona de campo para o destino na baliza; espessura é quantidade, cor é desfecho">
-    ${zones.map(z=>`<text class="goalLineZone" x="188" y="${f(zy(z)+5)}">${esc(z)}</text><circle cx="196" cy="${f(zy(z))}" r="5" class="goalLineDot"/>`).join("")}
-    ${lines}
-    <rect x="478" y="58" width="156" height="168" class="goalNet"/>
-    ${GOAL_CELLS.map((n,i)=>`<rect x="${478+(i%3)*52}" y="${58+Math.floor(i/3)*56}" width="52" height="56" class="goalCellRect"/><text class="goalTrajCell" x="${504+(i%3)*52}" y="${92+Math.floor(i/3)*56}">${n}</text>`).join("")}
-    ${frameStripes(468,58,10,168,true)}${frameStripes(634,58,10,168,true)}
-    ${frameStripes(478,48,156,10,false)}
-    <text class="goalHeatOut" x="556" y="252">baliza 7 8 9 / 4 5 6 / 1 2 3 · moldura = poste/trave · fora à volta</text>
-    <text class="goalHeatOut" x="356" y="330">verde golo · vermelho defesa · âmbar poste · cinzento fora · espessura = quantidade</text>
-  </svg>${rows.length?"":'<p class="hint">Sem destinos registados nesta fatia (sem cobertura).</p>'}`;
-}
 export function goalConsultHtml(id,events,opts={}){
   const st=goalConsultState(id);
   const shots=(events||[]).filter(isShotEv);
@@ -441,15 +396,10 @@ export function goalConsultHtml(id,events,opts={}){
   const zoneChips=FIELD_ZONES.filter(z=>zoneCounts[z]||st.zona===z).map(z=>
     `<button type="button" class="hm-btn goalZoneChip${st.zona===z?" sel":""}"
       data-goal-field-zone="${esc(z)}" aria-pressed="${st.zona===z}">${esc(z)}<small>n=${zoneCounts[z]||0}</small></button>`).join("");
-  const modoBtn=(m,label)=>`<button type="button" class="hm-btn${st.modo===m?" sel":""}"
-    data-goal-modo="${m}" aria-pressed="${st.modo===m}">${label}</button>`;
   return `<section class="goalConsult" data-goal-consult="${esc(id)}"
     aria-label="Consulta do destino na baliza">
     <div class="goalConsultHead"><div><span class="goalConsultEyebrow">Destino na baliza · 7 8 9 / 4 5 6 / 1 2 3</span>
-      <h3>${esc(opts.title||"Para onde foi o remate?")}</h3></div>
-      <div class="goalConsultModes" role="group" aria-label="Modo da consulta do destino">
-        ${modoBtn("heatmap","Heatmap")}${modoBtn("linhas","Linhas")}${modoBtn("ambos","Ambos")}
-      </div></div>
+      <h3>${esc(opts.title||"Para onde foi o remate?")}</h3></div></div>
     <p class="hint">Cobertura do destino: <b>${stats.comDestino}/${stats.remates} remates</b>
       ${stats.coberturaPct==null?"":"("+stats.coberturaPct+"%)"}
       ${stats.semDestino?"· "+stats.semDestino+" sem destino (dados antigos ou saltado, não inventado)":""}
@@ -469,8 +419,7 @@ export function goalConsultHtml(id,events,opts={}){
       ${zoneChips}</div>
     ${st.zona?`<p class="hint">Zona de campo: <b>${esc(st.zona)}</b></p>`:""}
     <div class="goalConsultGrid">
-      ${st.modo!=="linhas"?`<div class="goalConsultPanel">${heatSvg(stats)}</div>`:""}
-      ${st.modo!=="heatmap"?`<div class="goalConsultPanel">${linesSvg(filtered)}</div>`:""}
+      <div class="goalConsultPanel">${heatSvg(stats)}</div>
     </div>
     <p class="hint">Postes ${stats.postes.total} (esq ${stats.postes["poste-esquerdo"]} · dir ${stats.postes["poste-direito"]} · trave ${stats.postes.trave}${stats.postes.poste?" · lado por registar "+stats.postes.poste:""})
       · Foras ${stats.foras.total} (esq ${stats.foras["fora-esquerda"]} · dir ${stats.foras["fora-direita"]} · cima ${stats.foras["fora-cima"]}${stats.foras.fora?" · lado por registar "+stats.foras.fora:""}).</p>
@@ -482,8 +431,6 @@ export function bindGoalConsult(container,id,events,opts={}){
     container.innerHTML=goalConsultHtml(id,events,opts);
     bindGoalConsult(container,id,events,opts);
   };
-  container.querySelectorAll("[data-goal-modo]").forEach(b=>b.onclick=()=>{
-    goalConsultState(id).modo=b.dataset.goalModo;rerender();});
   container.querySelectorAll("[data-goal-field-zone]").forEach(b=>b.onclick=()=>{
     setGoalConsultZone(id,b.dataset.goalFieldZone);rerender();});
   container.querySelectorAll("[data-goal-filter]").forEach(sel=>sel.onchange=()=>{
