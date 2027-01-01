@@ -3029,7 +3029,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
   .goalEmergencyRow{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 
-/* Calendario popup dia + selector analise video v8.176.0 */
+/* Calendario popup dia + selector analise video v8.177.0 */
 .calendarDayDialog{width:min(980px,100%);max-height:calc(100dvh - 40px);overflow:auto;background:var(--hm-opaque);color:var(--hm-text)}
 .calendarDayHead{display:flex;align-items:flex-start;justify-content:space-between;gap:14px;margin-bottom:14px}
 .calendarDayHead h3{margin:2px 0;font-size:26px}.calendarDayHead p{margin:0;color:var(--hm-muted);font-weight:700}
@@ -3043,7 +3043,7 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .avFixtureSelected{outline:3px solid var(--hm-focus)}
 @media(max-width:700px){.avFixtureRow{align-items:stretch;flex-direction:column}.avFixtureRow button{width:100%}.calendarDayHead{flex-direction:column}.calendarDayHead button{width:100%}}
 
-/* Cartoes analise etapa 3 design v8.176.0: arquitectura Kickoff Lens
+/* Cartoes analise etapa 3 design v8.177.0: arquitectura Kickoff Lens
    adaptada, pele slate/teal/sage/amber glass premium via tokens.
    Sem paleta clara plana, sem donut. Ao vivo nao usa estas classes. */
 .kickGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:14px 0}
@@ -3095,3 +3095,61 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .kickZoneRow small{color:var(--hm-muted);font-weight:700}
 .kickZoneHead{background:transparent;border:0;padding-bottom:2px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}
 @media(max-width:640px){.kickZoneRow{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.kickZoneRow small{grid-column:1/-1}}
+
+/* Print/PDF A4 dedicado v8.177.0: Relatorios (overlay), Campeonatos e
+   Analise de video (painel visivel). Cartoes empilhados largura total,
+   sem controlos, sem overlap; quebra entre cartoes/linhas. */
+.printFooter{display:none}
+@page{size:A4 portrait;margin:12mm 11mm 15mm;
+  @bottom-left{content:"handball_muse · relatório · dados obtidos/FAP separados";font-size:8pt;color:rgb(100,116,139)}
+  @bottom-right{content:"página " counter(page) " de " counter(pages);font-size:8pt;color:rgb(100,116,139)}}
+@media print{
+  html,body{background:rgb(255,255,255)!important;color:rgb(20,33,61)!important;font-size:10.5pt}
+  body>*{display:none!important}
+  body.printOverlay #perfilOverlay{display:block!important;position:static!important;inset:auto!important;width:auto!important;height:auto!important;overflow:visible!important;background:rgb(255,255,255)!important;padding:0!important}
+  body.printPanel #panel-campeonatos:not([hidden]),body.printPanel #panel-analise-video:not([hidden]),body.printPanel #panel-relatorios:not([hidden]){display:block!important;width:auto!important;max-width:none!important;margin:0!important;padding:0!important}
+  .printFooter{display:none!important}
+  .noPrint,button,select,input,textarea,.kickToggle,.kickEvidenceBtn,.goalConsultFilters,.goalZoneChips,.relActions,iframe,video{display:none!important}
+  .perfilCard,.relVisual{width:auto;max-width:none;margin:0;padding:0;border:0;border-radius:0;box-shadow:none;background:rgb(255,255,255)!important;color:rgb(20,33,61)!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .hm-card,.kickCard,.relSection,.goalConsult{box-shadow:none!important;print-color-adjust:exact;-webkit-print-color-adjust:exact}
+  .relHero{padding:14px;break-inside:avoid;page-break-inside:avoid;background:rgb(38,55,70)!important;color:rgb(255,255,255)8e7!important}.relHero h2,.relHero p,.relHero span,.relHero b{color:rgb(255,255,255)8e7!important}
+  .relSection{margin-top:14px;break-inside:auto}
+  .relSectionHead,.kickHead,.goalConsultHead{break-after:avoid;page-break-after:avoid}
+  .relKpis{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.relKpi b{font-size:16pt;overflow-wrap:anywhere}
+  .relKpi{break-inside:avoid;page-break-inside:avoid}
+  .kickGrid{display:block;margin:0}
+  .kickCard{width:auto;margin:0 0 12px;padding:13px;break-inside:auto;page-break-inside:auto}
+  .kickHead h4{font-size:14pt}.kickHead p,.kickNote{font-size:9.5pt}
+  .kickCmpHead,.kickCmpRow{grid-template-columns:minmax(0,1fr) minmax(0,2.4fr) minmax(0,1fr);gap:10px}
+  .kickCmpRow{break-inside:avoid;page-break-inside:avoid;padding:7px 0}
+  .kickCmpVal{font-size:13pt;overflow-wrap:anywhere}
+  .kickCmpMid>b{font-size:9pt;overflow-wrap:anywhere}
+  .kickCmpHead b{overflow-wrap:anywhere}
+  .kickMap,.kickMapCentral{max-width:138mm;margin:0 auto}
+  .kickMap svg,.hm-map svg{width:100%!important;height:auto!important;max-height:190mm}
+  .kickHeatCompare,.kickShotResults{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+  .kickFlow{width:100%;height:auto}
+  .kickEvidenceRow{grid-template-columns:64px minmax(0,1fr);break-inside:avoid;page-break-inside:avoid;padding:7px 10px;margin:6px 0}
+  .kickZoneRow{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) minmax(0,1fr) minmax(0,.85fr);gap:8px;break-inside:avoid;page-break-inside:avoid;padding:7px 10px}
+  .kickZoneRow>*{min-width:0;overflow-wrap:anywhere}
+  .goalConsultGrid{display:block}
+  .goalConsultPanel{max-width:150mm;margin:0 auto;break-inside:avoid;page-break-inside:avoid}
+  .goalConsultPanel svg{width:100%!important;height:auto!important}
+  .relPlayerGrid,.relTeamGrid,.relFocusGrid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+  .relPlayerCard,.relTeamCard,.relGameCard,.relFocusCard{break-inside:avoid;page-break-inside:avoid;box-shadow:none}
+  .relPlayerCard h4,.relGameCard b,.calendarMatch b{overflow-wrap:anywhere}
+  .calendarRow{break-inside:avoid;page-break-inside:avoid}
+  .tableWrap{overflow:visible!important}
+  table{width:100%;font-size:8.5pt}th,td{padding:4px}
+  thead{display:table-header-group}tr{break-inside:avoid;page-break-inside:avoid}
+  img{max-width:100%!important}
+  a{color:inherit!important;text-decoration:none!important}
+  pre{white-space:pre-wrap;overflow-wrap:anywhere;font-size:9pt}
+}
+@media print{
+  .relGameList{display:block}.relGameCard{margin:0 0 8px;flex-wrap:wrap}
+  .kickCard:nth-child(2),.kickCard:nth-child(3){break-inside:avoid;page-break-inside:avoid}
+  .relSection:has(.goalConsult){break-before:page;page-break-before:always}
+}
+
+@media print{*,*::before,*::after{animation:none!important;transition:none!important}header.relHero{display:block!important}}

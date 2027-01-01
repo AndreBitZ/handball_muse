@@ -1,11 +1,11 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.176.0";
-import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.176.0";
-import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.176.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.176.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.176.0";
-import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.176.0";
-import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.176.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.176.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.177.0";
+import { normalizeEscalao, escalaoBase, normalizeGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.177.0";
+import { escHtml, fmtPt, semAcentos, officialCollectionSeason, compareRatingRows, compareGoalkeeperRows, zoneRateStyle, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.177.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.177.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.177.0";
+import { opponentTendencies } from "./34-playbook-tendencias.mjs?v=v8.177.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.177.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.177.0";
 const $ = id => document.getElementById(id);
 const aggregateEvents = (...a) => callModule("aggregateEvents", ...a);
 const scoreOf = (...a) => callModule("scoreOf", ...a);
@@ -131,7 +131,8 @@ export function renderCampeonatosTab() {
     };
     panel.innerHTML = `<section class="hm-card hm-card-pad"><div class="screenHero">
       <span class="screenEyebrow">Campeonatos</span><h2>Campeonatos criados</h2>
-      <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button></p></div>
+      <p class="row"><button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button>
+    <button type="button" class="hm-btn hm-btn-primary" data-action="print">Imprimir / guardar PDF</button></p></div>
       <div class="filters">${opts("countryId", "País")}${opts("season", "Época")}
       ${opts("genero", "Género")}${opts("escalaoBase", "Escalão")}</div>
       ${shown.length ? `<div class="teamCards">${shown.map(card).join("")}</div>`
@@ -366,7 +367,8 @@ export function renderCampeonatosTab() {
       <div class="heroStat"><b>${fapOk ? (fapOk.classificacao || []).length : 0}</b><span>equipas na classificação FAP</span></div>
     </div>
     <p class="row"><button type="button" class="hm-btn" id="champBack">← Campeonatos</button>
-    <button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button></p></div>
+    <button type="button" class="hm-btn" data-action="base-dados" data-type="competitions">Gerir na Base de dados</button>
+    <button type="button" class="hm-btn hm-btn-primary" data-action="print">Imprimir / guardar PDF</button></p></div>
     ${testeCount ? `<p class="hint">${testeCount} jogo(s) TESTE neste âmbito ficam fora de todas as estatísticas.</p>` : ""}
     <section class="relSection"><div class="relSectionHead"><span>Dados obtidos · app</span>
       <h3>Classificação obtida</h3></div>${obtainedStandings}</section>

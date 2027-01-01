@@ -4,8 +4,8 @@
 // amber glass premium via tokens; sem paleta clara, sem donut, sem IA.
 // So leitura: Ao vivo/Foco posse nao importam este modulo.
 import { escHtml, fmtPt, xgOf, isAnnulledEvent, zoneRateStyle }
-  from "./01-utils-xg.mjs?v=v8.176.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.176.0";
+  from "./01-utils-xg.mjs?v=v8.177.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.177.0";
 
 const SHOTS = ["Golo", "Defesa", "Fora / Poste"];
 const modes = new Map();
