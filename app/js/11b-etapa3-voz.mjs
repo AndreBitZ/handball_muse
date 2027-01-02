@@ -1,6 +1,6 @@
 // handball_muse modulo 11b-etapa3-voz.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.182.0";
-import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.182.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.183.0";
+import { SHOT_RESULTS, semAcentos } from "./01-utils-xg.mjs?v=v8.183.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const finishShot = (...args) => callModule("finishShot", ...args);

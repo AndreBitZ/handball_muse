@@ -1,11 +1,11 @@
 // handball_muse dominio ao-vivo: 06d-live-individual.mjs (etapa 4, extraido de 06b-live-leitura.mjs sem mudar comportamento).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.182.0";
-import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.182.0";
-import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.182.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.182.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.182.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.182.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.182.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.183.0";
+import {COMPETITIONS, RESULTS, SHOT_RESULTS, SITUACOES, seasonOf, semAcentos, xgOf, escHtml, pairInfo, pairLabel, pairPoints, resultLabel, ratingBreakdown, goalkeeperRatingBreakdown, compareRatingRows, zoneRateStyle, isAnnulledEvent, isLossEventForTeam , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.183.0";
+import { HandballDecision } from "./16-etapa8-decisao.mjs?v=v8.183.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.183.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.183.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.183.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.183.0";
 const TEAMS_PM=["MinhaEquipa","Adversário"];
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
@@ -43,7 +43,7 @@ const limparWizard = (...args) => callModule("limparWizard", ...args);
 // handball_muse modulo 06b-live-leitura.js - Confronto, eficacia, blocos, timeline, alertas e intervalo.
 
 // v8.45.0: leitura visual premium das tres vistas de consulta ao vivo.
-import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi, grField, grIdentity, grRosterPlayer, grShotEvents, grAggregate } from "./06c-live-resumo.mjs?v=v8.182.0";
+import { fmt1, fmt2, liveBarPct, liveCompare, liveExact, liveKpi, grField, grIdentity, grRosterPlayer, grShotEvents, grAggregate } from "./06c-live-resumo.mjs?v=v8.183.0";
 // __HM_BODY__
 const fotoHtml = (...args) => callModule("fotoHtml", ...args);
 export function renderScorers(){
@@ -302,12 +302,12 @@ export function openIndPopup(key,trigger){
   backdrop.onkeydown=e=>{
     if(e.key==="Escape"){e.preventDefault();closeIndPopup();return;}
     if(e.key!=="Tab")return;
-    const f=[...backdrop.querySelectorAll("button,select,[tabindex]")]
-      .filter(el=>!el.disabled&&el.offsetParent!==null);
+    const f=[...backdrop.querySelectorAll('button:not([disabled]),select:not([disabled]),[tabindex]:not([tabindex="-1"])')];
     if(!f.length)return;
     const first=f[0],last=f[f.length-1];
     if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
     else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+    else if(!backdrop.contains(document.activeElement)){e.preventDefault();first.focus();}
   };
   const close=document.getElementById("indPopupClose");
   if(close)close.focus();

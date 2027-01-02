@@ -1,7 +1,7 @@
-import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.182.0";
-import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.182.0";
-import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.182.0";
-export { APP_VERSION } from "./00b-versao.mjs?v=v8.182.0";
+import { semAcentos } from "./01a-nucleo-estatistico.mjs?v=v8.183.0";
+import { UI_CLASSES, cx, mountConfirmDialog } from "./00d-componentes-ui.mjs?v=v8.183.0";
+import { CloudFilesAdapter, OfficialDataAdapter } from "./00e-adaptadores.mjs?v=v8.183.0";
+export { APP_VERSION } from "./00b-versao.mjs?v=v8.183.0";
 export {
   EMPTY_ROSTERS, RESULTS, RESULT_LABELS, resultLabel, PAIR_RESULTS,
   pairInfo, pairPoints, pairLabel, SHOT_RESULTS, SITUACOES, XG, XG_MODEL,
@@ -14,7 +14,7 @@ export {
   isBlockedShotForTeam, paceTeamOfEvent, isPaceSimpleEvent,
   isPaceCompleteEvent, STATISTICAL_CONVENTIONS_PT, pointsOf,
   HandballStats
-} from "./01a-nucleo-estatistico.mjs?v=v8.182.0";
+} from "./01a-nucleo-estatistico.mjs?v=v8.183.0";
 export const seasonOf = date => { const d=new Date((date||new Date().toISOString().slice(0,10))+"T12:00:00");
   const y=d.getFullYear(), start=d.getMonth()>=6?y:y-1; return start+"-"+String(start+1).slice(2); };
 export const COMPETITIONS = {};
@@ -110,7 +110,7 @@ export function prunePhotoCache(force){
   return photoPrunePromise;
 }
 
-let feedbackQueue=[], feedbackShowing=false, feedbackTimer=null;
+let feedbackQueue=[], feedbackShowing=false, feedbackTimer=null, feedbackGeneration=0, confirmActive=false;
 function feedbackHost(){
   if(typeof document==="undefined") return null;
   let h=document.getElementById("appFeedback");
@@ -120,13 +120,15 @@ function feedbackHost(){
 }
 function showNextFeedback(){
   const h=feedbackHost(); if(!h||feedbackShowing||!feedbackQueue.length)return;
-  feedbackShowing=true; const item=feedbackQueue.shift();
+  feedbackShowing=true; const generation=++feedbackGeneration, item=feedbackQueue.shift();
   const box=document.createElement("div"); box.className=cx(UI_CLASSES.toast,item.kind||"info");
   box.setAttribute("role",item.kind==="erro"?"alert":"status");
   const txt=document.createElement("span"); txt.textContent=String(item.message??"");
   const close=document.createElement("button"); close.type="button"; close.className=UI_CLASSES.button; close.textContent="Fechar";
   close.setAttribute("aria-label","Fechar mensagem");
-  const done=()=>{clearTimeout(feedbackTimer);box.remove();feedbackShowing=false;showNextFeedback();};
+  let closed=false;
+  const done=()=>{if(closed||generation!==feedbackGeneration)return;closed=true;
+    clearTimeout(feedbackTimer);box.remove();feedbackShowing=false;showNextFeedback();};
   close.onclick=done; box.append(txt);
   if(item.detail){
     const details=document.createElement("details");
@@ -140,17 +142,21 @@ function showNextFeedback(){
 export function mostrarMensagem(message,kind,detail){
   const text=String(message??"");
   if(typeof document==="undefined") return text;
+  feedbackGeneration++; clearTimeout(feedbackTimer);
   feedbackQueue=[{message:text,detail:detail||null,kind:kind||(/erro|falh|inv[aá]lid|não foi|nao foi/i.test(text)?"erro":"info")}];
-  feedbackShowing=false; clearTimeout(feedbackTimer); showNextFeedback(); return text;
+  feedbackShowing=false; showNextFeedback(); return text;
 }
 export function confirmarNaApp(message,confirmLabel){
-  if(typeof document==="undefined") return Promise.resolve(false);
+  if(typeof document==="undefined"||confirmActive) return Promise.resolve(false);
+  confirmActive=true;
   return new Promise(resolve=>{
-    const {overlay,card,txt,row,cancel,ok}=mountConfirmDialog(document,{
+    const {overlay,cancel,ok}=mountConfirmDialog(document,{
       message,confirmLabel:confirmLabel||"Confirmar"});
     const previousFocus=document.activeElement;
-    const done=value=>{document.removeEventListener("keydown",onKey);overlay.remove();
-      if(previousFocus&&previousFocus.focus)previousFocus.focus();resolve(value);};
+    let closed=false;
+    const done=value=>{if(closed)return;closed=true;confirmActive=false;
+      document.removeEventListener("keydown",onKey);overlay.remove();
+      if(previousFocus&&previousFocus.isConnected&&previousFocus.focus)previousFocus.focus();resolve(value);};
     const onKey=e=>{if(e.key==="Escape")done(false);
       if(e.key==="Tab"){const f=[cancel,ok],i=f.indexOf(document.activeElement);
         e.preventDefault();f[(i+(e.shiftKey?-1:1)+f.length)%f.length].focus();}};

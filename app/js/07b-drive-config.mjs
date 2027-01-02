@@ -1,9 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.182.0";
-import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.182.0";
-import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.182.0";
-import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.182.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.182.0";
-import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.182.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.183.0";
+import { escHtml, resultLabel, isYouthEscalao, sanitizeVideoUrl, semAcentos, xgOf , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.183.0";
+import { HandballPriority } from "./17-pacote-prioritario.mjs?v=v8.183.0";
+import { HandballDeviceSafety } from "./20-seguranca-aparelhos.mjs?v=v8.183.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.183.0";
+import { CloudFilesAdapter } from "./00e-adaptadores.mjs?v=v8.183.0";
 /** @type {(name: string) => any} */ const lazyPostgameApi = name => new Proxy({}, {
   get(_target, prop) {
     const api = ctx[name];

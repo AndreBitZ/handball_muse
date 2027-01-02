@@ -1,16 +1,16 @@
 import { normalizeEscalao, officialKeyForEscalao, normalizeGenero, escalaoBase,
-  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.182.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.182.0";
+  escalaoComGenero, generoLabel } from "./00f-ecra-escalao.mjs?v=v8.183.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.183.0";
 import { ORGANIZATION_MANUAL_KEYS, emptyManualOrganization,
   organizationIdentityKeys, organizationTombstone,
   organizationTombstoneTarget, applyManualOrganization,
-  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.182.0";
+  manualOf, deletedOf, auditOf } from "./38b-organizacao-manual.mjs?v=v8.183.0";
 import { DEFAULT_COUNTRY, countryFor, TACA_ELIMINATORIAS,
   normalizeCupRound, competitionKindFor, stageFieldLabel,
   stageUnknownLabel, compareStageLabels, parseCompetition,
   splitTeamName, teamEntityFor, calendarFixtureKey,
   calendarFixtureRows, stageLabelFor, competitionLabel }
-  from "./38a-etapas-competicao.mjs?v=v8.182.0";
+  from "./38a-etapas-competicao.mjs?v=v8.183.0";
 export { DEFAULT_COUNTRY, countryFor, TACA_ELIMINATORIAS,
   normalizeCupRound, competitionKindFor, stageFieldLabel,
   stageUnknownLabel, compareStageLabels, parseCompetition,

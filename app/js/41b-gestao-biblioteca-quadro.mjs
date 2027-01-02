@@ -1,7 +1,7 @@
 // handball_muse gestao modulos: biblioteca e quadro tactico.
 // Extraido de 41-gestao-modulos-ui.mjs sem mudar comportamento/API;
 // estado/helpers partilhados em 41a-gestao-modulos-base.mjs.
-import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.182.0";
+import { domainFn, save, renderGestaoTab, gestaoPdfBlob, winAnsiBytes, todayIso, uid, ESCALOES, LIBRARY_CATEGORIES, CONFIG, book, persist, download, copyText, playbookPlays, eventOptions, attachSelectHtml, fieldHtml, versionOf, startEdit, ctx, escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp, HandballGestao, gestaoConvocatoriaText, S, selectedTeams, selectedEscaloes, selectedSeason, visibleRows } from "./41a-gestao-modulos-base.mjs?v=v8.183.0";
 export function libraryRows(){
 const filters={...S.libraryFilters,
   archived:S.libraryFilters.archived?undefined:false,
@@ -470,32 +470,36 @@ if(boardSvg){
       if(S.boardSelected!==Number(el.dataset.boardItem)){
         S.boardSelected=Number(el.dataset.boardItem);renderGestaoTab();}});});}
 panel.querySelectorAll("[data-board-play]").forEach(play=>play.onclick=()=>{
-  if(S.boardPlaying){clearInterval(S.boardPlaying);S.boardPlaying=null;
+  if(S.boardPlaying){clearInterval(S.boardPlaying);clearTimeout(S.boardPlayTimer);
+    S.boardPlaying=null;S.boardPlayTimer=null;S.boardPlayGeneration=(S.boardPlayGeneration||0)+1;
     renderGestaoTab();return;}
   const frames=parseFrames(currentBoard()?.frames);
   if(frames.length<2)return mostrarMensagem("Animação precisa de pelo menos 2 molduras.");
   S.boardFrame=0;renderGestaoTab();
-  let step=0;
+  let step=0; const generation=(S.boardPlayGeneration=(S.boardPlayGeneration||0)+1);
   S.boardPlaying=setInterval(()=>{
     const svg=document.querySelector("#gestaoBoardSvg");
     const from=frames[step],to=frames[step+1];
-    if(!svg||!to){clearInterval(S.boardPlaying);S.boardPlaying=null;
-      renderGestaoTab();return;}
+    if(generation!==S.boardPlayGeneration)return;
+    if(!svg||!to){clearInterval(S.boardPlaying);clearTimeout(S.boardPlayTimer);
+      S.boardPlaying=null;S.boardPlayTimer=null;renderGestaoTab();return;}
     const courtW=boardCourtOf(currentBoard())==="meio"?200:400;
     // Transicao: itens casados por indice+tipo deslizam para a
     // posicao da moldura seguinte antes de esta ser desenhada.
     svg.querySelectorAll("[data-board-item]").forEach(el=>{
       const i=Number(el.dataset.boardItem);
       if(from[i]&&to[i]&&from[i].kind===to[i].kind){
-        el.style.transition="transform 800ms ease";
+        el.style.transition="transform 700ms ease";
         el.setAttribute("transform","translate("+
           ((to[i].x-from[i].x)/100*courtW)+" "+
           ((to[i].y-from[i].y)/100*200)+")");}});
     step++;
-    setTimeout(()=>{S.boardFrame=step;
+    clearTimeout(S.boardPlayTimer);
+    S.boardPlayTimer=setTimeout(()=>{if(generation!==S.boardPlayGeneration)return;
+      S.boardFrame=step;
       if(step>=frames.length-1){clearInterval(S.boardPlaying);
-        S.boardPlaying=null;}
-      renderGestaoTab();},850);
+        S.boardPlaying=null;S.boardPlayTimer=null;}
+      renderGestaoTab();},750);
   },950);});
 const boardForm=panel.querySelector("[data-board-form]");
 if(boardForm)boardForm.onsubmit=ev=>{ev.preventDefault();

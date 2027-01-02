@@ -117,6 +117,7 @@ function budgets() {
 const SUITES = {
   rapido: [
     ["verificar", "scripts/verificar.mjs", 60_000],
+    ["movimento-d3motion", "scripts/teste-movimento.mjs", 60_000],
     ["tipos-jsdoc", "scripts/tipos.mjs", 120_000],
     ["contratos", "teste-contratos.mjs", 60_000],
     ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],
@@ -127,6 +128,7 @@ const SUITES = {
   ],
   completo: [
     ["verificar", "scripts/verificar.mjs", 60_000],
+    ["movimento-d3motion", "scripts/teste-movimento.mjs", 60_000],
     ["tipos-jsdoc", "scripts/tipos.mjs", 120_000],
     ["contratos", "teste-contratos.mjs", 60_000],
     ["nucleo-puro", "teste-nucleo-puro.mjs", 60_000],

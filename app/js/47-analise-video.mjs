@@ -1,18 +1,18 @@
 // Analise de video: YouTube cima/popup/destacado, Recolha baixo.
-import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.182.0";
-import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.182.0";
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.182.0";
-import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.182.0";
-import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.182.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.182.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.182.0";
-import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.182.0";
-import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.182.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.182.0";
-import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.182.0";
+import { ctx, registerModule, callModule, tryCallModule } from "./contexto.mjs?v=v8.183.0";
+import { escHtml, semAcentos, seasonOf, mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.183.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.183.0";
+import { escalaoComGenero, escalaoBase, normalizeEscalao, GENEROS } from "./00f-ecra-escalao.mjs?v=v8.183.0";
+import { HandballIdentity } from "./18-identidade-posicoes.mjs?v=v8.183.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.183.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.183.0";
+import { ensureLazy } from "./00g-carregamento-lazy.mjs?v=v8.183.0";
+import { HandballPlaybookTendencies } from "./34-playbook-tendencias.mjs?v=v8.183.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.183.0";
+import { HandballAnalysisCards } from "./48-cartoes-analise.mjs?v=v8.183.0";
 import { createAvWindowController, AV_VIDEO_MODES,
   clampAvPopupGeometry, avVideoBusMessage, isAvVideoBusMessage }
-  from "./47a-video-janela.mjs?v=v8.182.0";
+  from "./47a-video-janela.mjs?v=v8.183.0";
 export { AV_VIDEO_MODES, clampAvPopupGeometry, avVideoBusMessage,
   isAvVideoBusMessage };
 const $ = (...a) => callModule("$", ...a);

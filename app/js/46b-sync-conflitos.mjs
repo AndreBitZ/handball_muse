@@ -1,11 +1,11 @@
 // @ts-check
 // Aplicacao de decisoes e modal de conflitos da sincronizacao inteligente.
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.182.0";
-import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.182.0";
-import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.182.0";
-import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.182.0";
-import { HandballGestao } from "./39-gestao.mjs?v=v8.182.0";
-import { syncableStore, extractRecords, mergedObject, valueText, groupConflicts, conflictSummaryText } from "./46-sync-inteligente.mjs?v=v8.182.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.183.0";
+import { HandballRecovery } from "./36-recuperacao.mjs?v=v8.183.0";
+import { HandballCoachCoverage } from "./37-coach-os-cobertura.mjs?v=v8.183.0";
+import { HandballOrganization } from "./38-organizacao-equipas.mjs?v=v8.183.0";
+import { HandballGestao } from "./39-gestao.mjs?v=v8.183.0";
+import { syncableStore, extractRecords, mergedObject, valueText, groupConflicts, conflictSummaryText } from "./46-sync-inteligente.mjs?v=v8.183.0";
 const isObj = v => !!v && typeof v === "object" && !Array.isArray(v);
 const clone = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 const text = (v, max = 160) => String(v ?? "").replace(/\s+/g, " ").trim().slice(0, max);
@@ -499,11 +499,23 @@ export function resolveConflictsUi(conflicts, opts) {
     const cancel = document.createElement("button");
     cancel.type = "button"; cancel.className = "hm-btn"; cancel.textContent = "Cancelar";
     const previousFocus = document.activeElement;
+    let closed = false;
     const done = value => {
+      if (closed) return; closed = true;
       document.removeEventListener("keydown", onKey); overlay.remove();
-      if (previousFocus?.focus) previousFocus.focus(); resolve(value);
+      if (previousFocus?.isConnected && previousFocus.focus) previousFocus.focus();
+      resolve(value);
     };
-    const onKey = e => { if (e.key === "Escape") done(null); };
+    const onKey = e => {
+      if (e.key === "Escape") { done(null); return; }
+      if (e.key !== "Tab") return;
+      const f = [...overlay.querySelectorAll('button:not([disabled])')];
+      if (!f.length) { e.preventDefault(); return; }
+      const first = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+      else if (!overlay.contains(document.activeElement)) { e.preventDefault(); first.focus(); }
+    };
     cancel.addEventListener("click", () => done(null));
     applyBtn.addEventListener("click", () => done(choices));
     overlay.addEventListener("click", e => { if (e.target === overlay) done(null); });

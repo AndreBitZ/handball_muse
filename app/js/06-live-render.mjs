@@ -1,10 +1,10 @@
 // handball_muse modulo 06-live-render.mjs - ES module (fase 2 completa).
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.182.0";
-import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.182.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.182.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.182.0";
-import { HandballPlaybook } from "./32-playbook.mjs?v=v8.182.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.182.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.183.0";
+import {RESULTS, SHOT_RESULTS, SISTEMAS, SITUACOES, SPECIAL, ZONES, xgOf, escHtml, semAcentos, pairInfo, resultLabel, isAnnulledEvent, isLossEventForTeam, paceTeamOfEvent, isPaceSimpleEvent, isPaceCompleteEvent , mostrarMensagem, confirmarNaApp} from "./01-utils-xg.mjs?v=v8.183.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.183.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.183.0";
+import { HandballPlaybook } from "./32-playbook.mjs?v=v8.183.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.183.0";
 const $ = (...args) => callModule("$", ...args);
 const addEvent = (...args) => callModule("addEvent", ...args);
 const autoSituacao = (...args) => callModule("autoSituacao", ...args);
@@ -315,7 +315,16 @@ function renderPlayers(){
       };
       $("possePopupCancel").onclick=fecharPopup;
       backdrop.onclick=e=>{if(e.target===backdrop)fecharPopup();};
-      backdrop.onkeydown=e=>{if(e.key==="Escape"){e.preventDefault();fecharPopup();}};
+      backdrop.onkeydown=e=>{
+        if(e.key==="Escape"){e.preventDefault();fecharPopup();return;}
+        if(e.key!=="Tab")return;
+        const f=[...backdrop.querySelectorAll('button:not([disabled]),[tabindex]:not([tabindex="-1"])')];
+        if(!f.length){e.preventDefault();return;}
+        const first=f[0],last=f[f.length-1];
+        if(e.shiftKey&&document.activeElement===first){e.preventDefault();last.focus();}
+        else if(!e.shiftKey&&document.activeElement===last){e.preventDefault();first.focus();}
+        else if(!backdrop.contains(document.activeElement)){e.preventDefault();first.focus();}
+      };
     }
   }else{
     ctx._possePopupOpen=false;

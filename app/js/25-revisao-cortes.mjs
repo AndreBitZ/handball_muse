@@ -1,5 +1,5 @@
-import { semAcentos } from "./01-utils-xg.mjs?v=v8.182.0";
-import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.182.0";
+import { semAcentos } from "./01-utils-xg.mjs?v=v8.183.0";
+import { HandballPostgameSync } from "./22-posjogo-sync.mjs?v=v8.183.0";
 
 export const CLIP_REVIEW_STATUSES = Object.freeze([
   { key: "proposto", label: "Por rever" },

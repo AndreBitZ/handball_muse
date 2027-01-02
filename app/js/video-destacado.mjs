@@ -1,7 +1,7 @@
 // Janela separada da Analise de video (segundo ecra). Sem dados da
 // base: recebe so videoId/tempo/estado da janela principal e devolve
 // heartbeat. BroadcastChannel primeiro, storage como fallback.
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.182.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.183.0";
 
 const params = new URLSearchParams(window.location.search);
 const session = String(params.get("session") || "");

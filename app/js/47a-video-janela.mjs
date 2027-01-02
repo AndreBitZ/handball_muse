@@ -1,6 +1,6 @@
 // Janela do video da Analise de video: normal, popup fixo e
 // destacada para segundo ecra. BroadcastChannel + fallback storage.
-import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.182.0";
+import { HostedVideoAdapter } from "./00e-adaptadores.mjs?v=v8.183.0";
 
 export const AV_VIDEO_MODES = ["normal", "popup", "detached"];
 export const clampAvPopupGeometry = (g = {}, view = {}) => {
@@ -201,10 +201,12 @@ export function createAvWindowController(deps) {
     if (!shell || shell.dataset.dragBound) return;
     shell.dataset.dragBound = "1";
     const startDrag = (e, resize) => {
-      if (AV.mode !== "popup" || e.target.closest("button")) return;
-      e.preventDefault();
+      if (AV.mode !== "popup" || e.target.closest("button") || shell.dataset.dragging) return;
+      e.preventDefault(); shell.dataset.dragging = String(e.pointerId ?? "mouse");
+      try { shell.setPointerCapture?.(e.pointerId); } catch (err) { /* sem captura */ }
       const geo = { ...avPopupGeometry() }, x0 = e.clientX, y0 = e.clientY;
-      const move = ev => {
+      const samePointer = ev => String(ev.pointerId ?? "mouse") === shell.dataset.dragging;
+      const move = ev => { if (!samePointer(ev)) return;
         AV.geometry = clampAvPopupGeometry(resize
           ? { ...geo, width: geo.width + ev.clientX - x0 }
           : { ...geo, left: geo.left + ev.clientX - x0,
@@ -214,14 +216,27 @@ export function createAvWindowController(deps) {
         shell.style.left = AV.geometry.left + "px";
         shell.style.top = AV.geometry.top + "px";
       };
-      const up = () => {
+      const finish = (ev, cancelled) => {
+        if (!samePointer(ev)) return;
         window.removeEventListener("pointermove", move);
         window.removeEventListener("pointerup", up);
+        window.removeEventListener("pointercancel", cancel);
+        delete shell.dataset.dragging;
+        if (cancelled) {
+          AV.geometry = geo;
+          shell.style.width = geo.width + "px";
+          shell.style.left = geo.left + "px";
+          shell.style.top = geo.top + "px";
+          return;
+        }
         try { localStorage.setItem(AV_POPUP_KEY, JSON.stringify(AV.geometry)); }
         catch (err) { /* geometria so nesta sessao */ }
       };
+      const up = ev => finish(ev, false);
+      const cancel = ev => finish(ev, true);
       window.addEventListener("pointermove", move);
       window.addEventListener("pointerup", up);
+      window.addEventListener("pointercancel", cancel);
     };
     bar?.addEventListener("pointerdown", e => startDrag(e, false));
     handle?.addEventListener("pointerdown", e => startDrag(e, true));

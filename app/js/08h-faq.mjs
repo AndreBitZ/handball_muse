@@ -1,7 +1,7 @@
 // handball_muse FAQ (v8.179.0, partido de 08g-navegacao pelo tecto de
 // modulo): unico local das explicacoes, busca sem acentos.
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.182.0";
-import { escHtml, semAcentos, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.182.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.183.0";
+import { escHtml, semAcentos, RATING_FORMULA_PT, STATISTICAL_CONVENTIONS_PT, SAMPLE_RULES } from "./01-utils-xg.mjs?v=v8.183.0";
 const $ = (...args) => callModule("$", ...args);
 // FAQ: unico local das explicacoes; vistas ficam com labels/valores/
 // denominadores/avisos. Busca sem acentos, acordeao nativo, sem animacao.
@@ -53,7 +53,7 @@ const FAQ_GROUPS=[
  ["Definições, sincronização, actualização e privacidade",[
   ["Sincronização Drive: como decide?","Por ascendência da revisão, não pelo relógio: descendente directo avança/descarrega, divergente funde registos e tombstones, e o mesmo registo editado nos dois aparelhos pede a tua escolha, sem perda silenciosa. Segunda sincronização igual escreve 0 fragmentos. Nunca sincroniza ao ligar nem cria pasta paralela; aparelho novo inspecciona em só leitura e pára se houver risco."],
   ["Drive fragmentada e espelho central","Com a fragmentada ligada (predefinido), a sincronização normal grava só fragmentos alterados e depois o manifesto; sem alterações não reescreve nada. A base central é espelho diário/manual/recuperação. Não mistures aparelhos com fragmentada ligada e desligada."],
-  ["Actualização da app","Aparelho configurado abre directamente no Hoje, sem PIN. Versão nova aparece como notificação visível; Actualizar agora força instalação/activação num clique, sem limpar caches nem dados. Detectar não recarrega sozinho e jogo activo adia. Confirma a versão no rodapé na segunda abertura: publicada não é o mesmo que vista no aparelho."],
+  ["Actualização da app","Aparelho configurado abre directamente no Hoje, sem PIN. Versão nova aparece como notificação visível; Actualizar agora força instalação/activação num clique, sem limpar caches nem dados. Detectar não recarrega sozinho e jogo activo adia. Confirma a versão no rodapé na segunda abertura: publicada não é vista no aparelho. Movimento só em consulta; Ao vivo estático, toques rápidos/cancelar nunca deixam ecrã entre estados."],
   ["Dados locais, credenciais e privacidade","Os dados ficam neste aparelho até apagares (apagar pede confirmação) e na Drive handballmuse. Client ID/API key Google ficam só neste aparelho, mascarados, nunca mostrados outra vez nem entram na Drive, backups, exports ou fotografias — não os envies na conversa nem em fotografia. CIPA e data de nascimento ficam ocultos; na base guarda-se só o ano de nascimento. Vídeo YouTube não listado não é segredo: não partilhes o link sem autorização."],
   ["Base de dados: quem manda?","Tu crias/editas/apagas épocas, países, clubes, campeonatos/fases, equipas, escalões e atletas, com prévia de impacto, fusão/reatribuição ou cascata explícita, backup/undo e tombstones. Muse e FAP só contribuem: complementam, não recriam o que apagaste nem substituem o que editaste."]]]
 ];

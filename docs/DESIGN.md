@@ -154,9 +154,21 @@ tokens `--hm-*` no mesmo bloco — não têm valores próprios.
 - **Sombra:** `--hm-shadow-sm/md/lg` (claro com brilho interior cream;
   escuro com brilho ténue). 111 usos via token de 174 declarações;
   sombras `inset` de fio de cor são função, não elevação.
-- **Movimento:** `--hm-motion-fast` 120 ms, `--hm-motion-med` 220 ms,
-  `--hm-ease: cubic-bezier(.2,.8,.2,1)`. Entrada de painel/card uma vez,
-  sheen/spotlight leves fora do Ao vivo. **Ao vivo estático:**
+- **Movimento D3motion (v8.183.0):** uma frase antes de animar
+  (quando X, Y move-se de A para B porque Z, deixando W visível;
+  registo em `MOTION_SENTENCES`). Orçamentos medidos em tokens:
+  press 120 ms (90–150), feedback 200 ms (160–240), label/hover
+  260 ms, painel/separador 420 ms (350–550), desdobrar 700 ms
+  (480–780). Congelamento 0/35/70/100% modelado em
+  `scripts/teste-movimento.mjs` (opacidade ≥0,72, deslocamento ≤8px,
+  PDF/print estático); troca auditada Hoje/Clubes/Campeonatos/
+  Relatórios/cartões com fios e hierarquias de domínio distintas.
+  Interrupção parte do estado visível: timers/callbacks velhos são
+  invalidados (flash, feedback, confirmação única, quadro, count-up,
+  spotlight, drag de vídeo com pointercancel a repor geometria);
+  popups têm Cancelar/Fechar, fora, Escape e Tab preso. Entrada de
+  painel/card uma vez, sheen/spotlight leves fora do Ao vivo.
+  **Ao vivo estático:**
   `#panel-live` sem animação nem transição. `prefers-reduced-motion`
   desliga entrada, sheen, count-up e press; `prefers-reduced-transparency`
   torna superfícies opacas e tira blur; `prefers-contrast: more` reforça

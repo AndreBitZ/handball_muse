@@ -129,8 +129,10 @@ for (const name of pureFiles) {
   // v8.179.0: +4 KB consciente print/PDF A4 dedicado (cartoes
   // empilhados, quebras, rodape/paginas, sem controlos).
   // so tokens semanticos (ratchet hex nao sobe).
-  if (cssBytes > 263000)
-    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto 263000 (template PDF premium v8.180.0); remover CSS morto/duplicado`);
+  // v8.183.0: +1 KB consciente D3motion (tokens movimento, assinaturas
+  // troca, dialogo/popup estatico Ao vivo; sem paleta/hex novo).
+  if (cssBytes > 264000)
+    throw new Error(`app.css tem ${cssBytes} bytes, acima do tecto 264000 (D3motion v8.183.0); remover CSS morto/duplicado`);
   for (const needle of ["Redesign etapa 5: auditoria visual","--hm-primary-fill:#12647c",".perfilOverlay{z-index:1200}","width:44px;min-height:44px"])
     if (!css.includes(needle)) throw new Error(`redesign etapa5 em falta: ${needle}`);
   for (const token of ["--hm-color-surface:var(--hm-surface)",
@@ -1116,8 +1118,10 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
   if (rootBlocks > 6)
     throw new Error(`blocos :root a mais (${rootBlocks}); tokens vivem no bloco canonico design etapa1`);
   const tokenDefs = (css.match(/--[\w-]+\s*:/g) || []).length;
-  if (tokenDefs > 173)
-    throw new Error(`definicoes de token ${tokenDefs} acima de 173; nao recriar camadas historicas`);
+  // v8.183.0: +6 tokens semanticos de movimento D3motion (press,
+  // feedback, label, hover, panel, unfold), fonte unica; nao e camada.
+  if (tokenDefs > 179)
+    throw new Error(`definicoes de token ${tokenDefs} acima de 179; nao recriar camadas historicas`);
   for (const dead of ["--hm-bg:#e9eef6", "--hm-bg:#081426", "--hm-bg:#08101f",
       "--hm-surface:#10223d", "--hm-primary-fill:#2456c8", "--hm-muted:#52657d",
       "--hm-radius-lg:16px", "@font-face"])
@@ -1127,7 +1131,7 @@ console.log(`verificar OK · ${version} · ${jsFiles.length} ficheiros JS · mó
       "fonte unica de tokens", "--hm-slate:#263746", "--hm-teal:#167a7a",
       "--hm-sage:#8fb8a8", "--hm-amber:#f2b544", "--hm-font:Inter,system-ui",
       "--hm-font-display:Georgia", "--hm-space-4:16px", "--hm-radius-md:12px",
-      "--hm-control-min:44px", "--hm-motion-fast:120ms",
+      "--hm-control-min:44px", "--hm-motion-press:120ms","--hm-motion-panel:420ms",
       "--hm-live-selected-bg:#dbeafe", "--hm-live-selected-bg:#1e3a8a"])
     if (!css.includes(needle)) throw new Error("design etapa1 sem " + needle);
   // Contraste WCAG calculado dos tokens canonicos (superficie composta

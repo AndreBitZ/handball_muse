@@ -1,4 +1,27 @@
 // Componentes hm-*; texto/atributos escapados.
+// Movimento D3motion v8.183.0: uma frase antes de animar — quando o
+// treinador muda de separador, o painel entra 4px porque a ancora e o
+// titulo ficam, deixando o destino legivel; quando toca num controlo,
+// ele comprime no contacto porque o registo foi aceite, deixando o
+// rotulo visivel; quando abre popup de consulta, o cartao sobe 8px
+// porque nasceu do toque, deixando Cancelar/Fechar visivel. Ao vivo
+// nao anima: interrupcao parte sempre do estado visivel.
+export const MOTION_BUDGETS=Object.freeze({
+ press:Object.freeze({min:90,max:150,value:120}),
+ feedback:Object.freeze({min:160,max:240,value:200}),
+ label:Object.freeze({min:240,max:280,value:260}),
+ hover:Object.freeze({min:200,max:320,value:260}),
+ panel:Object.freeze({min:350,max:550,value:420}),
+ unfold:Object.freeze({min:480,max:780,value:700})});
+export const MOTION_SENTENCES=Object.freeze([
+ "Quando muda de separador, o painel entra de 4px abaixo para o lugar porque a ancora fica, deixando titulo e primeira accao visiveis.",
+ "Quando toca num controlo, ele comprime no contacto para o estado seleccionado porque o toque foi aceite, deixando o rotulo visivel.",
+ "Quando abre popup de consulta, o cartao sobe 8px para o centro porque nasceu do toque, deixando Cancelar ou Fechar visivel.",
+ "Quando um valor entra em consulta, conta uma vez ate ao total porque e leitura nova, deixando denominador e rotulo visiveis.",
+ "Quando arrasta o popup de video, ele segue o dedo para a nova posicao porque a geometria e do treinador, deixando Voltar ao normal visivel.",
+ "Ao vivo nao anima: quando toca rapido ou cancela, o estado visivel muda ja para o estado final porque registar manda, deixando plantel e saida visiveis."]);
+export function latestGuard(){let token=0;return Object.freeze({
+ next:()=>++token,isCurrent:t=>t===token,invalidate:()=>++token});}
 const esc = value => String(value ?? "").replace(/[&<>"']/g, c => ({
   "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
 }[c]));
@@ -163,24 +186,33 @@ export function enhancePremium(root=document){
   const target=Number(String(el.textContent).replace(/[^0-9]/g,""));
   const key=(el.closest("[id]")?.id||"")+"|"+(el.nextElementSibling?.textContent||"");
   el.dataset.counted="1"; if(!target||target<2||premiumSeen.has(key))return;
-  premiumSeen.add(key); const start=performance.now();
-  const tick=now=>{const t=Math.min(1,(now-start)/550);
+  premiumSeen.add(key); const start=performance.now(),guard=latestGuard(),token=guard.next();
+  el._hmCountGuard=guard;
+  const tick=now=>{if(!guard.isCurrent(token)||!el.isConnected)return;
+   const t=Math.min(1,(now-start)/MOTION_BUDGETS.panel.max);
    el.textContent=Math.round(target*(1-Math.pow(1-t,3))).toLocaleString("pt-PT");
-   if(t<1)requestAnimationFrame(tick)}; requestAnimationFrame(tick);
+   if(t<1)el._hmCountRaf=requestAnimationFrame(tick);else el._hmCountRaf=0};
+  el._hmCountRaf=requestAnimationFrame(tick);
  });
 }
 if(typeof document!=="undefined"){
- let raf=0;
+ let raf=0,latest=null;
+ const cancelSpot=()=>{latest=null;if(raf)cancelAnimationFrame(raf);raf=0;};
  document.addEventListener("pointermove",e=>{
   const card=e.target.closest?.("#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard");
-  if(!card||raf)return; raf=requestAnimationFrame(()=>{raf=0;const r=card.getBoundingClientRect();
-   card.style.setProperty("--mx",((e.clientX-r.left)/r.width*100)+"%");
-   card.style.setProperty("--my",((e.clientY-r.top)/r.height*100)+"%")});
+  if(!card){cancelSpot();return;}
+  latest={card,x:e.clientX,y:e.clientY};
+  if(raf)return; raf=requestAnimationFrame(()=>{raf=0;const cur=latest;latest=null;
+   if(!cur||!cur.card.isConnected)return;const r=cur.card.getBoundingClientRect();
+   cur.card.style.setProperty("--mx",((cur.x-r.left)/r.width*100)+"%");
+   cur.card.style.setProperty("--my",((cur.y-r.top)/r.height*100)+"%")});
  },{passive:true});
+ document.addEventListener("pointercancel",cancelSpot,{passive:true});
+ document.addEventListener("pointerleave",cancelSpot,{passive:true});
  const start=()=>{enhancePremium();new MutationObserver(ms=>ms.forEach(m=>m.addedNodes.forEach(n=>{const el=/** @type {any} */(n);if(el.nodeType===1&&(el.matches?.(".heroStat")||el.querySelector?.(".heroStat b")))enhancePremium(el)}))).observe(document.body,{childList:true,subtree:true})};
  document.body?start():document.addEventListener("DOMContentLoaded",start,{once:true});
 }
 export const HandballUI = Object.freeze({
   UI_CLASSES, cx, uiButton, uiCard, uiTabs, uiTabPanel, uiTabPanelOpen, uiChip,
-  uiMapShell, mountConfirmDialog, enhancePremium
+  uiMapShell, mountConfirmDialog, enhancePremium, MOTION_BUDGETS, MOTION_SENTENCES, latestGuard
 });

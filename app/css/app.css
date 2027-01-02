@@ -58,7 +58,7 @@
   .bar{display:flex;align-items:center;gap:8px;font-size:13px}
   .bar .track{flex:1;height:14px;background:var(--border);border-radius:8px;overflow:hidden;display:flex}
   .bar .fillL{background:var(--lus)} .bar .fillA{background:var(--adv)}
-  #flash{position:fixed;inset:0;pointer-events:none;background:var(--ok);opacity:0;transition:opacity .35s;z-index:9}
+  #flash{position:fixed;inset:0;pointer-events:none;background:var(--ok);opacity:0;transition:opacity var(--hm-motion-feedback,200ms) ease;z-index:9}
   details summary{cursor:pointer;font-weight:700;padding:8px 0}
   .alert{border-radius:10px;padding:12px 12px;font-weight:700;margin:0 0 8px}
   .alert.red{background:#fee2e2;color:#991b1b}
@@ -392,7 +392,7 @@
   .hm-btn{font-family:var(--hm-font);min-height:var(--hm-control-min);border:1px solid var(--hm-border);
     border-radius:var(--hm-radius-md);background:var(--hm-surface);color:var(--hm-text);
     box-shadow:var(--hm-shadow-sm);font-weight:700;line-height:1.2;
-    transition:background-color .15s ease,border-color .15s ease,box-shadow .15s ease,transform .08s ease}
+    transition:background-color var(--hm-motion-feedback,200ms) ease,border-color var(--hm-motion-feedback,200ms) ease,box-shadow var(--hm-motion-feedback,200ms) ease,transform var(--hm-motion-press,120ms) ease}
   .hm-btn:hover{border-color:var(--hm-border-strong)}
   .hm-btn:active{transform:scale(.985);box-shadow:none}
   .hm-btn:disabled{opacity:.42;cursor:not-allowed;box-shadow:none;transform:none}
@@ -760,28 +760,28 @@
   }
   ::selection{background:var(--hm-primary);color:#fff}
   html{scrollbar-color:var(--hm-border-strong) var(--hm-bg)}
-  .hm-tab-panel:not([hidden]),main:not([hidden]){animation:hmPanelIn var(--hm-motion-med) var(--hm-ease) both}
-  .perfilOverlay:not([hidden]){animation:hmFadeIn var(--hm-motion-fast) ease-out both}
-  .perfilOverlay:not([hidden]) .perfilCard{animation:hmCardIn var(--hm-motion-med) var(--hm-ease) both}
+  .hm-tab-panel:not([hidden]),main:not([hidden]){animation:hmPanelIn var(--hm-motion-panel) var(--hm-ease) both}
+  .perfilOverlay:not([hidden]),.hm-dialog-overlay{animation:hmFadeIn var(--hm-motion-feedback) ease-out both}
+  .perfilOverlay:not([hidden]) .perfilCard,.hm-dialog-card{animation:hmCardIn var(--hm-motion-panel) var(--hm-ease) both}
   @keyframes hmPanelIn{from{opacity:.72;transform:translateY(4px)}to{opacity:1;transform:none}}
-  @keyframes hmFadeIn{from{opacity:0}to{opacity:1}}
+  @keyframes hmFadeIn{from{opacity:.72}to{opacity:1}}
   @keyframes hmCardIn{from{opacity:.78;transform:translateY(8px) scale(.995)}to{opacity:1;transform:none}}
   .hm-btn,.gameCard,.rosterCard,.maisBtn,.relHubCard,.dashCard{
-    transition:background-color var(--hm-motion-fast) ease,border-color var(--hm-motion-fast) ease,
-      box-shadow var(--hm-motion-med) var(--hm-ease),transform var(--hm-motion-fast) var(--hm-ease),opacity var(--hm-motion-fast) ease}
+    transition:background-color var(--hm-motion-feedback) ease,border-color var(--hm-motion-feedback) ease,
+      box-shadow var(--hm-motion-hover) var(--hm-ease),transform var(--hm-motion-press) var(--hm-ease),opacity var(--hm-motion-feedback) ease}
   @media (hover:hover) and (pointer:fine){
     .gameCard:hover,.rosterCard:hover,.maisBtn:hover,.relHubCard:hover{transform:translateY(-1px)}
   }
   .gameCard:active,.rosterCard:active,.maisBtn:active,.relHubCard:active{transform:scale(.992)}
   .hm-tab-nav{position:relative}
   .hm-tab-nav.sel{box-shadow:inset 0 -4px 0 rgba(255,255,255,.34),var(--hm-shadow-sm)}
-  details>summary{transition:background-color var(--hm-motion-fast) ease,color var(--hm-motion-fast) ease}
+  details>summary{transition:background-color var(--hm-motion-feedback) ease,color var(--hm-motion-feedback) ease}
   details>summary:hover{background:var(--hm-surface-2)}
   details[open]>summary{color:var(--hm-primary-strong)}
   @media (prefers-color-scheme:dark){details[open]>summary{color:#93c5fd}}
   .bar .fillL,.bar .fillA,.vsL,.vsA,.possBars i,.possCoverageTrack i,.blockBarL,.blockBarA{
-    transition:width var(--hm-motion-med) var(--hm-ease),height var(--hm-motion-med) var(--hm-ease)}
-  #lastEvent{animation:hmCardIn var(--hm-motion-med) var(--hm-ease) both}
+    transition:width var(--hm-motion-feedback) var(--hm-ease),height var(--hm-motion-feedback) var(--hm-ease)}
+  #lastEvent{animation:hmCardIn var(--hm-motion-panel) var(--hm-ease) both}
 
     .emptyState,.relEmpty{
     position:relative;overflow:hidden;margin:var(--hm-space-3) 0;padding:20px 20px 20px 52px;
@@ -825,7 +825,7 @@
   }
   @media (prefers-reduced-motion:reduce){
     .hm-tab-panel:not([hidden]),main:not([hidden]),.perfilOverlay:not([hidden]),
-    .perfilOverlay:not([hidden]) .perfilCard,#lastEvent{animation:none!important}
+    .perfilOverlay:not([hidden]) .perfilCard,.hm-dialog-overlay,.hm-dialog-card,#lastEvent{animation:none!important}
     .loadingState::before,.loadingState::after{animation:none!important}
     .gameCard:hover,.rosterCard:hover,.maisBtn:hover,.relHubCard:hover,
     .gameCard:active,.rosterCard:active,.maisBtn:active,.relHubCard:active{transform:none!important}
@@ -2011,9 +2011,9 @@ summary:focus-visible,a:focus-visible,[tabindex]:focus-visible{
 .calendarMatch small{color:var(--hm-muted);line-height:1.35}.calendarScore{font-size:20px;font-variant-numeric:tabular-nums}
 @media(max-width:640px){.calendarRow{grid-template-columns:minmax(0,1fr) auto}.calendarWhen{grid-column:1/-1;display:flex;gap:8px}}
 @media (orientation:landscape) and (min-width:900px){
- body{padding:0 0 0 var(--hm-sidebar-w);transition:padding-left .18s ease}
+ body{padding:0 0 0 var(--hm-sidebar-w);transition:padding-left var(--hm-motion-hover) ease}
  body.sidebar-collapsed{padding-left:var(--hm-sidebar-collapsed-w)}
- #tabNav{left:0;right:auto;top:0;bottom:0;width:var(--hm-sidebar-w);display:flex;flex-direction:column;gap:2px;padding:16px 12px calc(16px + env(safe-area-inset-bottom));border-top:0;border-right:1px solid #0a1f3d;background:linear-gradient(180deg,#0a1f3d 0%,#12335f 70%,#1557a8 135%);box-shadow:var(--hm-shadow-lg);color:#fff;transition:width .18s ease;overflow-y:auto}
+ #tabNav{left:0;right:auto;top:0;bottom:0;width:var(--hm-sidebar-w);display:flex;flex-direction:column;gap:2px;padding:16px 12px calc(16px + env(safe-area-inset-bottom));border-top:0;border-right:1px solid #0a1f3d;background:linear-gradient(180deg,#0a1f3d 0%,#12335f 70%,#1557a8 135%);box-shadow:var(--hm-shadow-lg);color:#fff;transition:width var(--hm-motion-hover) ease;overflow-y:auto}
  body.sidebar-collapsed #tabNav{width:var(--hm-sidebar-collapsed-w);padding-inline:12px}
  .navBrand{display:flex;align-items:center;gap:8px;min-height:44px;margin-bottom:14px;padding:0 4px}
  .navMark{display:grid;place-items:center;width:32px;height:32px;flex:none;border-radius:9px;background:linear-gradient(145deg,#ffb340,#ff7a1a);color:#fff;font-weight:850;box-shadow:var(--hm-shadow-md)}
@@ -2144,7 +2144,7 @@ font-weight:800;border-radius:11px;padding:11px 16px;box-shadow:var(--hm-shadow-
 #panel-jogos .gamesGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:14px;margin-top:14px;border-top:0}
 #panel-jogos .gameCard{position:relative;overflow:hidden;border-radius:18px;padding:17px;background:var(--hm-surface);border:1px solid var(--hm-border);
 box-shadow:var(--hm-shadow-md);border:1px solid var(--hm-border);cursor:pointer;
-transition:transform .15s ease,box-shadow .15s ease}
+transition:transform var(--hm-motion-press) ease,box-shadow var(--hm-motion-feedback) ease}
 .gameCard::before{content:"";position:absolute;left:0;right:0;top:0;height:5px;
 background:linear-gradient(90deg,var(--hm-primary) 0 50%,var(--hm-away) 50% 100%)}
 #panel-jogos .gameCard:hover{transform:translateY(-2px);box-shadow:var(--hm-shadow-lg);background:var(--hm-surface)}
@@ -2340,7 +2340,7 @@ header #xgChip{background:rgba(167,139,250,.24);color:#ddd6fe;border:1px solid r
 .liveHero::before,.finishedIndividualHero::before{content:"";position:absolute;left:0;top:0;bottom:0;width:6px;background:linear-gradient(180deg,#ffb340,#ff7a1a)}
 .liveHeroTeam b,.liveMapsHero b,.liveTimelineHero b,.liveReplayHero b{color:#fff;font-weight:900}
 .liveHeroTeam small,.liveHeroTeam span,.liveMapsHero small,.liveTimelineHero small,.liveReplayHero small,.finishedIndividualHero p,.finishedIndividualHeroStats small{color:#bcd4f2}
-.liveHeroMid,.liveMapsHeroMid,.liveTimelineMid,.liveReplayMid,.finishedIndividualHeroStats span{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);color:#fff;border-radius:14px}
+.liveHeroMid,.liveMapsHeroMid,.liveTimelineMid,.liveReplayMid,.finishedIndividualHeroStats span{background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.22);color:var(--hm-on-accent);border-radius:14px}
 .liveHeroMid em,.liveMapsHeroMid small{color:#ffd9a8}
 .finishedIndividualHero h3{color:#fff}
 .liveKpiGrid{gap:10px}
@@ -2563,7 +2563,7 @@ header #xgChip{background:rgba(167,139,250,.24);color:#ddd6fe;border:1px solid r
   --hm-dialog-backdrop:rgba(2,6,23,.78);
   --hm-sidebar-w:232px;--hm-sidebar-collapsed-w:72px;
   --hm-ease:cubic-bezier(.2,.8,.2,1);
-  --hm-motion-fast:120ms;--hm-motion-med:220ms;
+  --hm-motion-press:120ms;--hm-motion-feedback:200ms;--hm-motion-label:260ms;--hm-motion-hover:260ms;--hm-motion-panel:420ms;--hm-motion-unfold:700ms;--hm-motion-fast:var(--hm-motion-press);--hm-motion-med:var(--hm-motion-feedback);
   --hm-color-bg:var(--hm-bg);--hm-color-surface:var(--hm-surface);
   --hm-color-text:var(--hm-text);--hm-color-muted:var(--hm-muted);
   --hm-color-border:var(--hm-border);--hm-color-primary:var(--hm-primary);
@@ -2938,16 +2938,21 @@ header{background:linear-gradient(100deg,rgba(30,48,61,.96),rgba(22,92,96,.94));
 @media(orientation:portrait),(max-width:760px){.activeTeamPicker{grid-template-columns:1fr;padding:14px}.activeTeamOptions{grid-template-columns:1fr 1fr}}
 @media(max-width:480px){.activeTeamOptions{grid-template-columns:1fr}.activeTeamOption{min-height:52px}}
 
-:is(#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard){position:relative;isolation:isolate;overflow:hidden;box-shadow:inset 5px 0 var(--hm-primary),var(--hm-shadow-md)}
-:is(#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard)::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .18s ease;background:radial-gradient(420px circle at var(--mx,50%) var(--my,0%),rgba(143,184,168,.26),transparent 48%)}
+:is(#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard){position:relative;isolation:isolate;overflow:hidden;box-shadow:var(--hm-shadow-md)}
+#panel-inicio .dashCard{box-shadow:inset 0 5px var(--hm-amber),var(--hm-shadow-md)}
+#panel-equipas .clubTeamCard{box-shadow:inset 5px 0 var(--hm-primary),var(--hm-shadow-md)}
+#panel-campeonatos .clubTeamCard{box-shadow:inset 5px 0 var(--hm-violet),var(--hm-shadow-md)}
+#panel-relatorios .relHubCard{box-shadow:inset 0 5px var(--hm-primary),var(--hm-shadow-md)}
+.kickCard{box-shadow:inset 0 5px var(--hm-amber),var(--hm-shadow-md)}
+:is(#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard)::before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity var(--hm-motion-hover) ease;background:radial-gradient(420px circle at var(--mx,50%) var(--my,0%),rgba(143,184,168,.26),transparent 48%)}
 :is(#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard):is(:hover,:focus-within,:focus-visible){border-color:rgba(22,122,122,.72);box-shadow:0 14px 34px rgba(38,55,70,.20),inset 0 1px 0 rgba(255,248,231,.55)}
 :is(#panel-inicio .dashCard,#panel-equipas .clubTeamCard,#panel-campeonatos .clubTeamCard):is(:hover,:focus-within)::before{opacity:1}
-.teamCards>*,.gamesGrid>*,#panel-inicio .gameCard{animation:hmPremiumIn .3s var(--hm-ease) both}
+.teamCards>*,.gamesGrid>*,#panel-inicio .gameCard{animation:hmPremiumIn var(--hm-motion-panel) var(--hm-ease) both}
 .teamCards>:nth-child(2),.gamesGrid>:nth-child(2){animation-delay:.03s}.teamCards>:nth-child(3),.gamesGrid>:nth-child(3){animation-delay:.06s}.teamCards>:nth-child(4),.gamesGrid>:nth-child(4){animation-delay:.09s}.teamCards>:nth-child(n+5),.gamesGrid>:nth-child(n+5){animation-delay:.12s}
-@keyframes hmPremiumIn{from{opacity:.55;transform:translateY(7px)}to{opacity:1;transform:none}}
+@keyframes hmPremiumIn{from{opacity:.72;transform:translateY(7px)}to{opacity:1;transform:none}}
 .heroStat{background:rgba(255,248,231,.13);box-shadow:inset 0 1px 0 rgba(255,248,231,.42),0 8px 20px rgba(0,0,0,.12)}
 .hm-btn-primary,.activeTeamOption.isActive,.gestaoMenuItem.isActive,#tabNav .hm-tab-nav.sel{position:relative;overflow:hidden}
-.hm-btn-primary::after,.activeTeamOption.isActive::after,.gestaoMenuItem.isActive::after,#tabNav .hm-tab-nav.sel::after{content:"";position:absolute;inset:-40% auto -40% -30%;width:42%;pointer-events:none;background:rgba(255,248,231,.22);transform:translateX(-160%) skewX(-18deg);transition:transform .45s var(--hm-ease)}
+.hm-btn-primary::after,.activeTeamOption.isActive::after,.gestaoMenuItem.isActive::after,#tabNav .hm-tab-nav.sel::after{content:"";position:absolute;inset:-40% auto -40% -30%;width:42%;pointer-events:none;background:rgba(255,248,231,.22);transform:translateX(-160%) skewX(-18deg);transition:transform var(--hm-motion-panel) var(--hm-ease)}
 .hm-btn-primary:hover::after,.hm-btn-primary:focus-visible::after,.activeTeamOption.isActive:hover::after,.gestaoMenuItem.isActive:hover::after,#tabNav .hm-tab-nav.sel:hover::after{transform:translateX(390%) skewX(-18deg)}
 body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
 .loadingState::after{width:45%;background:var(--hm-loading-shine);opacity:.45}
@@ -3195,3 +3200,17 @@ body:not(:has(#panel-live:not([hidden]))) .hm-btn:active{transform:scale(.985)}
   .pdfAppendix{break-before:page;margin-top:0}
   .pdfAppendixFap .pdfEyebrow{color:rgb(180,83,9)}
 }
+
+/* Analise de video: normal, popup fixo e janela destacada. */
+.avPlayerShell{position:relative}
+.avPlayerBar{display:flex;align-items:center;gap:10px;min-height:48px;padding:6px 8px 6px 14px;background:var(--hm-slate);color:var(--hm-on-accent);border-radius:14px 14px 0 0;cursor:move;touch-action:none;font-weight:800}
+.avPlayerBar span{flex:1;min-width:0}.avPlayerBar button{min-height:44px}
+.avPlayerShell.avPlayerPopup{position:fixed;z-index:900;max-width:calc(100vw - 16px);background:var(--hm-opaque);border:2px solid var(--hm-amber);border-radius:16px;box-shadow:var(--hm-shadow-lg);overflow:hidden}
+.avPlayerShell.avPlayerPopup .clipConsultPlayerWrap{border-radius:0}
+.avPopupResize{display:none;position:absolute;right:0;bottom:0;width:44px;height:44px;border:0;background:transparent;cursor:nwse-resize;touch-action:none}
+.avPlayerShell.avPlayerPopup .avPopupResize{display:block}
+.avPopupResize::after{content:"";position:absolute;right:8px;bottom:8px;width:18px;height:18px;border-right:4px solid var(--hm-amber);border-bottom:4px solid var(--hm-amber)}
+.avWindowControls button{min-height:48px;font-weight:800}
+@media print{.avPlayerShell{position:static!important;width:auto!important}.avPlayerBar,.avPopupResize,.avWindowControls,#avWindowStatus{display:none!important}}
+
+#indPopupBackdrop,#indPopupBackdrop *,#panel-live .possePopupBackdrop,#panel-live .possePopupBackdrop *{animation:none!important;transition:none!important}

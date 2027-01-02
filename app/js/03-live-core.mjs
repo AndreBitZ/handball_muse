@@ -1,9 +1,9 @@
-import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.182.0";
-import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.182.0";
-import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.182.0";
-import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.182.0";
-import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.182.0";
-import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.182.0";
+import { ctx, registerModule, callModule } from "./contexto.mjs?v=v8.183.0";
+import { semAcentos, escHtml, PAIR_RESULTS, resultLabel, pointsOf } from "./01a-nucleo-estatistico.mjs?v=v8.183.0";
+import { mostrarMensagem, confirmarNaApp } from "./01-utils-xg.mjs?v=v8.183.0";
+import { HandballCourt } from "./01b-campo-oficial.mjs?v=v8.183.0";
+import { HandballPlusMinus } from "./19-plus-minus.mjs?v=v8.183.0";
+import { HandballPossessions } from "./12-etapa4-posses.mjs?v=v8.183.0";
 const $ = (...args) => callModule("$", ...args);
 const render = (...args) => callModule("render", ...args);
 const save = (...args) => callModule("save", ...args);
@@ -150,7 +150,9 @@ function cancelarWizard(){
     (passo>1?"; as linhas já registadas ficam (Desfazer se estiverem erradas).":"."));
   return true;
 }
-function flash(){ const f=$("flash"); f.style.opacity=.18; setTimeout(()=>f.style.opacity=0,120);
+function flash(){ const f=$("flash"); clearTimeout(f._hmTimer); f.style.opacity=.18;
+  const token=(f._hmToken=(f._hmToken||0)+1);
+  f._hmTimer=setTimeout(()=>{if(f._hmToken===token)f.style.opacity=0;},120);
   if(navigator.vibrate) navigator.vibrate(30); }
 ctx.lastAddAt= 0; ctx.lastAddKey= "";
 function addEvent(tipo, zona, extra){
